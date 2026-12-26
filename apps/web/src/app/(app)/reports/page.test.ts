@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   getReportExportAvailability: vi.fn(),
   getReportExportQuotaSnapshot: vi.fn(),
   loadConfirmedReportActionIds: vi.fn(),
+  loadConfirmedReportRegistrationActionIds: vi.fn(),
+  getSupabaseServerClient: vi.fn(),
   resolveSingleActionReportContract: vi.fn(),
   getSingleActionReportScopeLabel: vi.fn(),
   SingleActionReportTargetUnavailableError: class SingleActionReportTargetUnavailableError extends Error {},
@@ -242,6 +244,14 @@ vi.mock("@/lib/reports/report-action-participation", () => ({
   loadConfirmedReportActionIds: mocks.loadConfirmedReportActionIds,
 }));
 
+vi.mock("@/lib/reports/report-action-registration", () => ({
+  loadConfirmedReportRegistrationActionIds: mocks.loadConfirmedReportRegistrationActionIds,
+}));
+
+vi.mock("@/lib/supabase/server", () => ({
+  getSupabaseServerClient: mocks.getSupabaseServerClient,
+}));
+
 vi.mock("@/lib/reports/single-action-report", () => ({
   resolveSingleActionReportContract: mocks.resolveSingleActionReportContract,
   getSingleActionReportScopeLabel: mocks.getSingleActionReportScopeLabel,
@@ -287,6 +297,8 @@ describe("/reports page contract", () => {
     mocks.getReportExportAvailability.mockResolvedValue("available");
     mocks.getReportExportQuotaSnapshot.mockResolvedValue(null);
     mocks.loadConfirmedReportActionIds.mockResolvedValue(new Set());
+    mocks.loadConfirmedReportRegistrationActionIds.mockResolvedValue(new Set());
+    mocks.getSupabaseServerClient.mockReturnValue({});
     mocks.resolveSingleActionReportContract.mockResolvedValue(contract);
     mocks.getSingleActionReportScopeLabel.mockReturnValue("Action canonique");
   });

@@ -49,7 +49,18 @@ export function isSafeReportPackagePath(path: string): boolean {
 
 function csvCell(value: string | number | null): string {
   if (value === null) return "";
-  const text = String(value);
+  const rawText = String(value);
+  let formulaPrefix = false;
+  if (typeof value === "string") {
+    for (const character of rawText) {
+      if ("=+-@\t\r".includes(character)) {
+        formulaPrefix = true;
+        break;
+      }
+      if (!/\s/u.test(character)) break;
+    }
+  }
+  const text = formulaPrefix ? `'${rawText}` : rawText;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 

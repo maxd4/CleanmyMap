@@ -49,6 +49,13 @@ function getDownloadFilename(response: Response, fallback: string): string {
   return filename ?? fallback;
 }
 
+function triggerDownload(url: string, filename: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+}
+
 async function requestMarkdown(request: ReportGenerationRequest, fallbackFilename: string, isFrench: boolean): Promise<{ blob: Blob; filename: string; quotaRemaining?: number }> {
   const response = await fetch("/api/reports/ai-export", {
     method: "POST",
@@ -159,11 +166,16 @@ export function AiMarkdownExportConfirmation({
       }
       const url = URL.createObjectURL(result.blob);
       setDownload({ url, filename: result.filename });
-      if (mobileDownload) {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = result.filename;
-        link.click();
+      const isZip = result.blob.type.split(";")[0]?.trim().toLowerCase() === "application/zip"
+        || result.filename.toLowerCase().endsWith(".zip");
+      if (isZip) {
+        reportWindow?.close();
+        triggerDownload(url, result.filename);
+        setDeliveryNotice(isFrench
+          ? "Le téléchargement du ZIP a été lancé. Le bouton de téléchargement reste disponible ci-dessous."
+          : "The ZIP download was started. The download button remains available below.");
+      } else if (mobileDownload) {
+        triggerDownload(url, result.filename);
         setDeliveryNotice(isFrench
           ? "Le téléchargement a été lancé. Le bouton de téléchargement reste disponible ci-dessous."
           : "The download was started. The download button remains available below.");
@@ -323,8 +335,8 @@ export function AiMarkdownExportConfirmation({
         </div>
         <p className="text-xs leading-5 text-slate-600">
           {isFrench
-            ? "La pagination éventuelle n’est pas estimée : elle dépendra de la composition finale et du service externe. Aucun ZIP ni document joint n’est produit ici."
-            : "Any page count is not estimated: it depends on the final composition and external service. No ZIP or attachment is produced here."}
+            ? "La pagination éventuelle n’est pas estimée : elle dépendra de la composition finale et du service externe. Le téléchargement fournit le Markdown seul ou un ZIP avec le brief, le manifeste et le CSV agrégé utile et autorisé; aucune carte, photo ni gabarit n’est joint."
+            : "Any page count is not estimated: it depends on the final composition and external service. The download is Markdown alone or a ZIP with the brief, manifest, and useful authorized aggregate CSV; no map, photo, or template is attached."}
         </p>
       </section>
     </CmmPopover>

@@ -32,7 +32,7 @@ function mount(requestValue: ReportGenerationRequest = request, locale?: Locale)
       <AiMarkdownExportConfirmation
         request={requestValue}
         triggerLabel="Exporter les données"
-        fallbackFilename="cleanmymap-action-00000000-0000-4000-8000-000000000001-rapport-ia.md"
+        fallbackFilename="cleanmymap-rapport-ia-action.md"
         locale={locale}
         dailyQuotaRequired={false}
         effectiveConfiguration={{
@@ -118,6 +118,24 @@ describe("AiMarkdownExportConfirmation", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("explains conditional Markdown and ZIP contents in both locales", () => {
+    const french = mount(request, "fr");
+    act(() => french.trigger.click());
+    const frenchText = document.querySelector<HTMLElement>('[role="dialog"]')?.textContent ?? "";
+    expect(frenchText).toContain("Le téléchargement fournit le Markdown seul ou un ZIP avec le brief, le manifeste et le CSV agrégé utile et autorisé");
+    expect(frenchText).toContain("aucune carte, photo ni gabarit n’est joint");
+
+    act(() => {
+      [...document.querySelectorAll("button")].find((button) => button.textContent === "Retour")?.click();
+    });
+    const english = mount(request, "en");
+    act(() => english.trigger.click());
+    const englishText = document.querySelector<HTMLElement>('[role="dialog"]')?.textContent ?? "";
+    expect(englishText).toContain("The download is Markdown alone or a ZIP with the brief, manifest, and useful authorized aggregate CSV");
+    expect(englishText).toContain("no map, photo, or template is attached");
+    expect(englishText).not.toContain("No ZIP or attachment is produced here");
+  });
+
   it("opens and closes with keyboard, restoring focus to its trigger", () => {
     const { trigger } = mount();
     trigger.focus();
@@ -151,6 +169,29 @@ describe("AiMarkdownExportConfirmation", () => {
     expect(clicked).toHaveLength(1);
     expect(clicked[0]?.download).toBe("cleanmymap-rapport-ia.zip");
     expect(document.querySelector('[role="status"]')?.textContent).toBe("Fichier prêt.");
+  });
+
+  it("downloads a desktop ZIP directly and closes the prepared report window", async () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("PK", {
+      headers: { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="cleanmymap-rapport-ia.zip"' },
+    })));
+    vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn().mockReturnValue("blob:report"), revokeObjectURL: vi.fn() });
+    const replace = vi.fn();
+    const close = vi.fn();
+    vi.spyOn(window, "open").mockReturnValue({ location: { replace }, close, opener: null } as unknown as Window);
+    const clicked: HTMLAnchorElement[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this); });
+    const { trigger } = mount();
+    act(() => trigger.click());
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer le fichier de synthèse");
+    await act(async () => { confirm?.click(); await Promise.resolve(); });
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(replace).not.toHaveBeenCalled();
+    expect(clicked).toHaveLength(1);
+    expect(clicked[0]?.download).toBe("cleanmymap-rapport-ia.zip");
+    expect([...document.querySelectorAll('[role="status"]')].map((status) => status.textContent).join(" ")).toContain("téléchargement du ZIP");
   });
 
   it("keeps a desktop download link when the browser blocks opening a tab", async () => {

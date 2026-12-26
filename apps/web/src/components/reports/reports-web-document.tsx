@@ -24,7 +24,7 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
   const { actionMediaAvailability = "available" } = props;
   const aiExportRequest = buildAiMarkdownExportRequest(config);
   const aiExportFallbackFilename = aiExportRequest.input.type === "single_action"
-    ? `cleanmymap-action-${aiExportRequest.input.actionId}-rapport-ia.md`
+    ? "cleanmymap-rapport-ia-action.md"
     : "cleanmymap-multi-action-rapport-ia.md";
   const {
     model,

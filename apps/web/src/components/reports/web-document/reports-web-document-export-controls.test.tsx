@@ -35,8 +35,30 @@ describe("ReportsWebDocumentExportControls", () => {
     expect(markup).toContain("aucun quota PDF n’est consommé ici");
     expect(markup).toContain("Générer le rapport Markdown");
     expect(markup).toContain("Comment utiliser le générateur Markdown");
+    expect(markup).toContain("Markdown (.md) seul, ou un ZIP (.zip) contenant le brief, le manifeste et le CSV agrégé");
+    expect(markup).not.toContain("Aucun paquet ZIP");
     expect(markup).toContain("Le service externe peut ne pas produire de PDF");
     expect(markup).not.toContain("<details open");
     expect(markup).not.toContain("Étape 3");
+  });
+
+  it("describes Markdown and conditional ZIP contents in English", () => {
+    const markup = renderToStaticMarkup(React.createElement(ReportsWebDocumentExportControls, {
+      request: {
+        input: { type: "multi_action", period: { id: "current_year" }, scope: { kind: "global" } },
+        detailLevel: "default",
+        modules: { dataAndCartography: true, transparencyAndMethods: true, rawData: false, detailedFiles: true },
+        theme: "impact",
+      },
+      fallbackFilename: "cleanmymap-multi-action-rapport-ia.md",
+      disabled: false,
+      reportRole: "admin",
+      locale: "en",
+      effectiveConfiguration: configuration,
+    }));
+
+    expect(markup).toContain("Markdown (.md) alone, or a ZIP (.zip) containing the brief, manifest, and aggregate CSV");
+    expect(markup).toContain("No map, photo, or template is included.");
+    expect(markup).not.toContain("No ZIP package");
   });
 });

@@ -77,7 +77,7 @@ export function ReportsWebDocumentExportControls({
           {isFrench ? "Comment utiliser le générateur Markdown" : "How to use the Markdown generator"}
         </summary>
         <ol className="mt-2 list-inside list-decimal space-y-1 leading-5 text-slate-700">
-          <li>{isFrench ? "Téléchargez le fichier Markdown (.md). Aucun paquet ZIP ni pièce jointe n’est produit ici." : "Download the Markdown file (.md). No ZIP package or attachment is produced here."}</li>
+          <li>{isFrench ? "Téléchargez le Markdown (.md) seul, ou un ZIP (.zip) contenant le brief, le manifeste et le CSV agrégé si une pièce utile et autorisée est produite. Aucune carte, photo ni gabarit n’est incluse." : "Download Markdown (.md) alone, or a ZIP (.zip) containing the brief, manifest, and aggregate CSV when a useful, authorized attachment is produced. No map, photo, or template is included."}</li>
           <li>{isFrench ? "Importez le fichier dans une conversation avec un service d’IA." : "Import the file into a conversation with an AI service."}</li>
           <li>{isFrench ? "Choisissez un modèle et un niveau de raisonnement adaptés parmi ceux disponibles dans ce service." : "Choose a suitable model and reasoning level from those available in that service."}</li>
           <li>{isFrench ? "Demandez la production du PDF en suivant les consignes du fichier." : "Ask for a PDF following the instructions in the file."}</li>

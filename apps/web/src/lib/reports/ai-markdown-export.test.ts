@@ -4,6 +4,8 @@ import { buildAiMarkdownExport } from "./ai-markdown-export";
 import { buildReportAiPackage, isSafeReportPackagePath, ReportAiPackageLimitError } from "./report-ai-package";
 import { unzipSync } from "fflate";
 import type { AiReportProjection } from "./report-ai-projection";
+import { buildAiReportProjection } from "./report-ai-projection";
+import type { ReportModel } from "./report-model/types";
 import { REPORT_ADVANCED_FILTER_DEFAULTS } from "./report-advanced-filters";
 
 const aiProjection: AiReportProjection = {
@@ -292,6 +294,54 @@ describe("buildReportAiPackage", () => {
     expect(manifest.files.find((file) => file.path === "manifest.json")?.sizeBytes).toBe(files["manifest.json"]?.byteLength);
     expect(manifest.omissions).toContainEqual({ role: "map", status: "OMITTED", reason: "geometry-or-basemap-rights-unverified" });
     expect(manifest.omissions).toContainEqual({ role: "photos", status: "OMITTED", reason: "reuse-rights-and-source-provenance-unverified" });
+  });
+
+  it("neutralizes spreadsheet formulas in text CSV cells while preserving numeric values and null", () => {
+    const report = input();
+    report.payload.data.chapters = [{ id: "resultats-terrain", title: "ignored", lines: [], rows: [], stats: [] }];
+    report.aiProjection = {
+      ...aiProjection,
+      wasteCategories: {
+        categories: [
+          { key: "equals", label: "=1+1", kg: 0, actions: 1 },
+          { key: "plus", label: "  +SUM(A1:A2)", kg: -1, actions: 1 },
+          { key: "minus", label: "-danger", kg: 2, actions: 1 },
+          { key: "at", label: "@danger", kg: 3, actions: 1 },
+          { key: "tab", label: "\tcmd", kg: 4, actions: 1 },
+          { key: "cr", label: "  \rcmd", kg: 5, actions: 1 },
+        ],
+        coveragePercent: null,
+      },
+    };
+
+    const result = buildReportAiPackage(report);
+    expect(result.kind).toBe("zip");
+    if (result.kind !== "zip") return;
+    const files = unzipSync(result.bytes);
+    const csv = new TextDecoder().decode(files["pieces/donnees-agregees.csv"]);
+
+    expect(csv).toContain("'=1+1");
+    expect(csv).toContain("'  +SUM(A1:A2)");
+    expect(csv).toContain("'-danger");
+    expect(csv).toContain("'@danger");
+    expect(csv).toContain("'\tcmd");
+    expect(csv).toContain("'  \rcmd");
+    expect(csv).toContain(",0,kg,DERIVED");
+    expect(csv).toContain(",-1,kg,DERIVED");
+    expect(csv).toContain("waste.categories.coverage,Waste category coverage,,percent,DERIVED");
+  });
+
+  it("keeps omitted waste category coverage unavailable instead of treating it as zero", () => {
+    const report = {
+      totals: { actions: 0, kg: 0, butts: 0, volunteers: 0 },
+      community: { totalEvents: 0 },
+      climate: { streetCleaningSavings: undefined },
+      impactMethodology: { qualityRulesVersion: "quality-v1", formulas: [] },
+      executive: { readinessScore: 0 },
+    } as unknown as ReportModel;
+
+    const projection = buildAiReportProjection({ report, contracts: [], eventAvailability: "unavailable" });
+    expect(projection.wasteCategories).toEqual({ categories: [], coveragePercent: null });
   });
 
   it("keeps Markdown alone when no allowed data module can produce a useful attachment", () => {
