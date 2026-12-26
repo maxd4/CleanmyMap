@@ -1702,6 +1702,38 @@ test("commits attributed files without consuming another writer's staged changes
   }
 });
 
+test("resynchronizes an obsolete staged revert when the worktree matches both base and candidate", () => {
+  const root = fixtureRepository();
+  const staleRelative = "foreign-stale-index.txt";
+  const targetRelative = "apps/web/src/page.tsx";
+  const stalePath = path.join(root, staleRelative);
+  try {
+    fs.writeFileSync(stalePath, "base content\n");
+    execFileSync("git", ["add", "--", staleRelative], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "stale index baseline"], { cwd: root });
+
+    fs.writeFileSync(stalePath, "obsolete staged revert\n");
+    execFileSync("git", ["add", "--", staleRelative], { cwd: root });
+    fs.writeFileSync(stalePath, "base content\n");
+    assert.equal(execFileSync("git", ["status", "--porcelain", "--", staleRelative], { cwd: root, encoding: "utf8" }).slice(0, 2), "MM");
+
+    fs.writeFileSync(path.join(root, ...targetRelative.split("/")), "export default null;\n");
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: [targetRelative] });
+    try {
+      const committed = commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
+      assert.equal(execFileSync("git", ["show", `${committed.commitSha}:${staleRelative}`], { cwd: root, encoding: "utf8" }), "base content\n");
+      assert.equal(fs.readFileSync(stalePath, "utf8"), "base content\n");
+      assert.equal(execFileSync("git", ["show", `:${staleRelative}`], { cwd: root, encoding: "utf8" }), "base content\n");
+      assert.equal(execFileSync("git", ["status", "--porcelain", "--", staleRelative], { cwd: root, encoding: "utf8" }), "");
+      assert.equal(execFileSync("git", ["diff", "--cached", "--name-only", "--", staleRelative], { cwd: root, encoding: "utf8" }), "");
+    } finally {
+      candidate.cleanup();
+    }
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
 test("refuses an overlapping staged hunk before committing the attributed path", () => {
   const root = fixtureRepository();
   try {

@@ -358,7 +358,22 @@ function callerIndexConflict(candidate, file, error, phase) {
   return conflict;
 }
 
-function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock, reconciledPaths = new Set()) {
+function findStaleNoopCallerIndexPaths(repositoryRoot, candidate, candidateTreeSha) {
+  const stagedPaths = gitTextAt(repositoryRoot, ["diff", "--cached", "--name-only", "--no-renames", "-z", candidate.baseSha, "--"], { env: candidate.callerIndexEnv })
+    .split("\0").filter(Boolean);
+  const staleNoopPaths = new Set();
+  for (const file of stagedPaths) {
+    const status = gitTextAt(repositoryRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=no", "--", file], { env: candidate.callerIndexEnv });
+    if (!status.startsWith("MM ")) continue;
+    const matchesBase = runGitAt(repositoryRoot, ["diff", "--quiet", candidate.baseSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
+    if (matchesBase.status !== 0) continue;
+    const matchesCandidate = runGitAt(repositoryRoot, ["diff", "--quiet", candidateTreeSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
+    if (matchesCandidate.status === 0) staleNoopPaths.add(file);
+  }
+  return staleNoopPaths;
+}
+
+function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock, reconciledPaths = new Set(), staleNoopPaths = new Set()) {
   const indexPath = resolveCallerIndexPath(repositoryRoot, candidate);
   if (!callerIndexLock || callerIndexLock.indexPath !== indexPath || callerIndexLock.consumed) {
     throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_LOCK_REQUIRED: synchronization must use the lock held across final preflight and commit.");
@@ -371,8 +386,25 @@ function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerInde
     const temporaryIndexPath = path.join(temporaryDirectory, "index");
     fs.copyFileSync(indexPath, temporaryIndexPath);
     const isolatedIndexEnv = { ...candidate.callerIndexEnv, GIT_INDEX_FILE: temporaryIndexPath };
-    for (const file of candidate.candidateFiles) {
+    const filesToSynchronize = sortedUnique([...candidate.candidateFiles, ...staleNoopPaths]);
+    for (const file of filesToSynchronize) {
       const stagedPatch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", file], { env: isolatedIndexEnv }).stdout;
+      if (staleNoopPaths.has(file)) {
+        const status = gitTextAt(repositoryRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=no", "--", file], { env: candidate.callerIndexEnv });
+        const matchesBase = runGitAt(repositoryRoot, ["diff", "--quiet", candidate.baseSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
+        const matchesCommit = runGitAt(repositoryRoot, ["diff", "--quiet", commitSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
+        if (!status.startsWith("MM ") || matchesBase.status !== 0 || matchesCommit.status !== 0) {
+          throw callerIndexConflict(candidate, file, new Error("the worktree no longer matches both the base and committed candidate."), "stale no-op revalidation");
+        }
+        const committedNoopEntry = runGitAt(repositoryRoot, ["ls-tree", "-z", commitSha, "--", file], { env: isolatedIndexEnv }).stdout.split("\0").filter(Boolean)[0];
+        if (!committedNoopEntry) throw callerIndexConflict(candidate, file, new Error("stale no-op path is absent from the committed candidate."), "stale no-op revalidation");
+        const tab = committedNoopEntry.indexOf("\t");
+        const [mode, objectType, objectSha] = committedNoopEntry.slice(0, tab).split(" ");
+        if (tab < 0 || (objectType !== "blob" && objectType !== "commit")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_ENTRY_INVALID: ${file}`);
+        runGitAt(repositoryRoot, ["update-index", "--add", "--cacheinfo", mode, objectSha, file], { env: isolatedIndexEnv });
+        console.log(`PUBLISH_CALLER_INDEX_STALE_NOOP_RESYNC: ${file} matched base and candidate; removed the staged revert.`);
+        continue;
+      }
       const committedEntry = runGitAt(repositoryRoot, ["ls-tree", "-z", commitSha, "--", file], { env: isolatedIndexEnv });
       const entry = committedEntry.stdout.split("\0").filter(Boolean)[0];
       if (!entry) {
@@ -413,13 +445,16 @@ function preflightCallerIndexSynchronization(repositoryRoot, candidate, phase = 
   try {
     fs.copyFileSync(sourceIndexPath, callerIndexPath);
     const callerEnv = { ...candidate.callerIndexEnv, GIT_INDEX_FILE: callerIndexPath };
+    const staleNoopPaths = findStaleNoopCallerIndexPaths(repositoryRoot, candidate, candidate.candidateTreeSha);
     for (const file of candidate.candidateFiles) {
+      if (staleNoopPaths.has(file)) continue;
       const patch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", file], { env: callerEnv }).stdout;
       if (patch && !reconciledPaths.has(file)) {
         try { runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: index.env, input: patch }); }
         catch (error) { throw callerIndexConflict(candidate, file, error, phase); }
       }
     }
+    return staleNoopPaths;
   } finally {
     fs.rmSync(index.directory, { recursive: true, force: true });
     fs.rmSync(callerIndexDirectory, { recursive: true, force: true });
@@ -597,6 +632,7 @@ export function commitCandidate({
     const recoverySnapshots = [];
     let callerIndexReconciliationEvidence = [];
     let reconciledCallerIndexPaths = new Set();
+    let staleNoopCallerIndexPaths = new Set();
     const preserveSharedIndexBeforeRecovery = (phase) => {
       const snapshot = preserveCallerIndexBeforeRecovery({ repositoryRoot, candidate, phase });
       if (snapshot) recoverySnapshots.push(snapshot);
@@ -623,7 +659,7 @@ export function commitCandidate({
       const reconciliation = verifyCallerIndexReconciliation(repositoryRoot, candidate, callerIndexReconciliation);
       reconciledCallerIndexPaths = reconciliation.paths;
       callerIndexReconciliationEvidence = reconciliation.evidence;
-      preflightCallerIndexSynchronization(repositoryRoot, candidate, phase, reconciledCallerIndexPaths);
+      staleNoopCallerIndexPaths = preflightCallerIndexSynchronization(repositoryRoot, candidate, phase, reconciledCallerIndexPaths);
     };
 
     preserveSharedIndexBeforeRecovery("before initial candidate preflight");
@@ -661,7 +697,7 @@ export function commitCandidate({
     const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
     if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
     finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, evidence: commitEvidence, intentId: intent.intentId });
-    synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock, reconciledCallerIndexPaths);
+    synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock, reconciledCallerIndexPaths, staleNoopCallerIndexPaths);
     return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
     } finally {
       releaseCallerIndexLock(callerIndexLock);
