@@ -209,6 +209,14 @@ Les fiches détaillées de ces compatibilités sont classées hors des packages
 | /partners/network/pepite | `/sections/annuaire` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /onboarding/localisation | `/onboarding` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
 
+Les anciennes références A23 ci-dessous ne sont pas des routes actives et ne
+doivent pas être réintroduites comme pages ou redirections :
+
+| Référence historique | Statut courant | Surface de remplacement |
+| --- | --- | --- |
+| `/declaration-simple` | Route retirée | `/actions/new`, formulaire canonique de déclaration |
+| `/form-comparison` | Outil interne retiré, sans route produit publique | Aucune surface publique de remplacement |
+
 `/en` n'est pas une version anglaise : aucune page anglaise autonome n'existe
 actuellement et cette route ne doit pas être annoncée comme une version
 `hreflang` `en-US`.
