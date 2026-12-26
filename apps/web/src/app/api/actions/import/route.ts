@@ -66,6 +66,24 @@ type PreparedImport = {
 };
 
 type ImportStage = "preparation" | "item_write" | "audit_finalize";
+type ImportProgress = {
+  dryRun: boolean;
+  attemptedCount: number;
+  importedCount: number;
+  currentItemIndex: number | null;
+  totalCount: number;
+  stage: ImportStage;
+  stats: ReturnType<typeof buildImportStats> | undefined;
+  finalAuditAttempted: boolean;
+};
+type ParsedImportPayload = z.infer<typeof importPayloadSchema>;
+type PreparedImportBatch = {
+  preparedItems: PreparedImport[];
+  payloadHash: string;
+  stats: ReturnType<typeof buildImportStats>;
+  proofToken: string | null;
+  confirmationPhrase: string | null;
+};
 
 function extractProofFromRequest(
   parsed: z.infer<typeof importPayloadSchema>,
@@ -175,17 +193,175 @@ function buildImportStats(items: PreparedImport[]) {
   return stats;
 }
 
+async function buildImportPreview(params: {
+  preparedItems: PreparedImport[];
+  payloadHash: string;
+  stats: ReturnType<typeof buildImportStats>;
+  operationId: string;
+  userId: string;
+}) {
+  const proof = createDryRunProof({ userId: params.userId, payloadHash: params.payloadHash });
+  await appendAdminOperationAudit({
+    operationId: params.operationId,
+    at: new Date().toISOString(),
+    actorUserId: params.userId,
+    operationType: "import_dry_run",
+    outcome: "success",
+    details: { count: params.preparedItems.length, payloadHash: params.payloadHash, stats: params.stats },
+  });
+  return adminSuccessResponse({
+    operationId: params.operationId,
+    payload: { status: "dry_run", count: params.preparedItems.length, stats: params.stats, dryRunProof: proof },
+  });
+}
+
+async function validateImportConfirmation(params: {
+  confirmationPhrase: string | null;
+  proofToken: string | null;
+  userId: string;
+  payloadHash: string;
+  stats: ReturnType<typeof buildImportStats>;
+  operationId: string;
+  dryRun: boolean;
+}): Promise<Response | null> {
+  if (!isValidImportConfirmationPhrase(params.confirmationPhrase)) {
+    await auditImportFailure({ operationId: params.operationId, userId: params.userId, dryRun: params.dryRun, code: "confirmation_required" });
+    return adminErrorResponse({
+      status: 409,
+      code: "confirmation_required",
+      message: "Explicit confirmation phrase required",
+      hint: `Renseigne exactement la phrase: ${IMPORT_CONFIRM_PHRASE}`,
+      operationId: params.operationId,
+    });
+  }
+  const verification = verifyDryRunProof({ token: params.proofToken ?? "", userId: params.userId, payloadHash: params.payloadHash });
+  if (!verification.ok) {
+    const outcome = verification.code === "expired"
+      ? { code: "dry_run_expired" as const, message: "Dry-run proof expired", hint: "Relance la previsualisation dry-run avant de confirmer." }
+      : verification.code === "mismatch"
+        ? { code: "dry_run_mismatch" as const, message: "Dry-run proof mismatch", hint: "Le payload confirme ne correspond pas au dry-run valide." }
+        : { code: "dry_run_required" as const, message: "Invalid dry-run proof", hint: "Regenerer un dry-run valide puis confirmer." };
+    await auditImportFailure({ operationId: params.operationId, userId: params.userId, dryRun: params.dryRun, code: outcome.code });
+    return adminErrorResponse({ status: 409, ...outcome, operationId: params.operationId });
+  }
+  if (params.stats.blockingAnomalies > 0) {
+    await appendAdminOperationAudit({
+      operationId: params.operationId,
+      at: new Date().toISOString(),
+      actorUserId: params.userId,
+      operationType: "import_confirm",
+      outcome: "error",
+      details: { code: "data_quality_blocking", stats: params.stats },
+    });
+    return adminErrorResponse({
+      status: 422,
+      code: "data_quality_blocking",
+      message: "L'import contient des anomalies bloquantes.",
+      hint: "Corrige les dates, mesures ou geolocalisations partielles/invalides puis relance le dry-run.",
+      operationId: params.operationId,
+      details: params.stats,
+    });
+  }
+  return null;
+}
+
+async function parseImportPayload(request: Request, operationId: string, userId: string, dryRun: boolean): Promise<ParsedImportPayload | Response> {
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    await auditImportFailure({ operationId, userId, dryRun, code: "invalid_json" });
+    return adminErrorResponse({
+      status: 400,
+      code: "invalid_json",
+      message: "Invalid JSON payload",
+      hint: "Verifie le JSON puis relance la previsualisation dry-run.",
+      operationId,
+    });
+  }
+  const parsed = importPayloadSchema.safeParse(payload);
+  if (parsed.success) return parsed.data;
+  await auditImportFailure({ operationId, userId, dryRun, code: "invalid_payload" });
+  return adminErrorResponse({
+    status: 400,
+    code: "invalid_payload",
+    message: "Invalid payload",
+    hint: "Le payload doit contenir items[] avec les champs attendus.",
+    operationId,
+    details: parsed.error.flatten().fieldErrors,
+  });
+}
+
+function prepareImportBatch(parsed: ParsedImportPayload, request: Request): PreparedImportBatch {
+  const preparedItems = parsed.items.map(prepareImportItem);
+  const payloadHash = hashImportPayload({ items: parsed.items });
+  const stats = buildImportStats(preparedItems);
+  return {
+    preparedItems,
+    payloadHash,
+    stats,
+    proofToken: extractProofFromRequest(parsed, request),
+    confirmationPhrase: extractConfirmationPhrase(parsed, request),
+  };
+}
+
+async function executeConfirmedImport(params: {
+  batch: PreparedImportBatch;
+  operationId: string;
+  userId: string;
+  progress: ImportProgress;
+}) {
+  const { batch, operationId, userId, progress } = params;
+  const supabase = getSupabaseServerClient(true);
+  progress.stage = "item_write";
+  for (const [index, item] of batch.preparedItems.entries()) {
+    progress.currentItemIndex = index;
+    progress.attemptedCount = index + 1;
+    await createAction(supabase, {
+      userId,
+      payload: item.payload,
+      // The ingestion actor is persisted as the technical creator required by the current actions schema.
+      organizers: [],
+      organizerRequirement: "optional",
+      status: item.status,
+      departmentAttribution: { trust: "trusted", source: "admin_import" },
+    });
+    progress.importedCount += 1;
+  }
+  progress.stage = "audit_finalize";
+  progress.finalAuditAttempted = true;
+  await appendAdminOperationAudit({
+    operationId,
+    at: new Date().toISOString(),
+    actorUserId: userId,
+    operationType: "import_confirm",
+    outcome: "success",
+    details: {
+      count: progress.importedCount,
+      attemptedCount: progress.attemptedCount,
+      importedCount: progress.importedCount,
+      currentItemIndex: progress.currentItemIndex,
+      totalCount: progress.totalCount,
+      stage: progress.stage,
+      stats: progress.stats,
+    },
+  });
+  return adminSuccessResponse({ status: 201, operationId, payload: { status: "imported", count: progress.importedCount, stats: batch.stats } });
+}
+
 export async function POST(request: Request) {
   const operationId = newOperationId();
   const bp = acquireBackpressure("import", operationId);
-  let dryRun = false;
-  let attemptedCount = 0;
-  let importedCount = 0;
-  let currentItemIndex: number | null = null;
-  let totalCount = 0;
-  let stage: ImportStage = "preparation";
-  let stats: ReturnType<typeof buildImportStats> | undefined;
-  let finalAuditAttempted = false;
+  const progress: ImportProgress = {
+    dryRun: false,
+    attemptedCount: 0,
+    importedCount: 0,
+    currentItemIndex: null,
+    totalCount: 0,
+    stage: "preparation",
+    stats: undefined,
+    finalAuditAttempted: false,
+  };
   if (!bp.allowed) {
     return adminErrorResponse({
       status: 429,
@@ -204,204 +380,44 @@ export async function POST(request: Request) {
   }
 
   try {
-    let payload: unknown;
-    try {
-      payload = await request.json();
-    } catch {
-      await auditImportFailure({
-        operationId,
-        userId: access.userId,
-        dryRun,
-        code: "invalid_json",
-      });
-      return adminErrorResponse({
-        status: 400,
-        code: "invalid_json",
-        message: "Invalid JSON payload",
-        hint: "Verifie le JSON puis relance la previsualisation dry-run.",
-        operationId,
-      });
-    }
-
-    const parsed = importPayloadSchema.safeParse(payload);
-    if (!parsed.success) {
-      await auditImportFailure({
-        operationId,
-        userId: access.userId,
-        dryRun,
-        code: "invalid_payload",
-      });
-      return adminErrorResponse({
-        status: 400,
-        code: "invalid_payload",
-        message: "Invalid payload",
-        hint: "Le payload doit contenir items[] avec les champs attendus.",
-        operationId,
-        details: parsed.error.flatten().fieldErrors,
-      });
-    }
-
-    const preparedItems = parsed.data.items.map(prepareImportItem);
-    totalCount = preparedItems.length;
-    const normalizedPayload = { items: parsed.data.items };
-    const payloadHash = hashImportPayload(normalizedPayload);
-    const preparedStats = buildImportStats(preparedItems);
-    stats = preparedStats;
-    const proofToken = extractProofFromRequest(parsed.data, request);
-    const confirmationPhrase = extractConfirmationPhrase(parsed.data, request);
+    const parsed = await parseImportPayload(request, operationId, access.userId, progress.dryRun);
+    if (parsed instanceof Response) return parsed;
+    const batch = prepareImportBatch(parsed, request);
+    progress.totalCount = batch.preparedItems.length;
+    progress.stats = batch.stats;
 
     // A request without proof or confirmation is always a preview. The URL
     // must not decide whether the write path is reachable.
-    if (!proofToken && !confirmationPhrase) {
-      dryRun = true;
-      const proof = createDryRunProof({ userId: access.userId, payloadHash });
-      await appendAdminOperationAudit({
-        operationId,
-        at: new Date().toISOString(),
-        actorUserId: access.userId,
-        operationType: "import_dry_run",
-        outcome: "success",
-        details: { count: preparedItems.length, payloadHash, stats },
-      });
-
-      return adminSuccessResponse({
-        operationId,
-        payload: {
-          status: "dry_run",
-          count: preparedItems.length,
-          stats,
-          dryRunProof: proof,
-        },
-      });
-    }
-
-    if (!isValidImportConfirmationPhrase(confirmationPhrase)) {
-      await auditImportFailure({
+    if (!batch.proofToken && !batch.confirmationPhrase) {
+      progress.dryRun = true;
+      return await buildImportPreview({
+        preparedItems: batch.preparedItems,
+        payloadHash: batch.payloadHash,
+        stats: batch.stats,
         operationId,
         userId: access.userId,
-        dryRun,
-        code: "confirmation_required",
-      });
-      return adminErrorResponse({
-        status: 409,
-        code: "confirmation_required",
-        message: "Explicit confirmation phrase required",
-        hint: `Renseigne exactement la phrase: ${IMPORT_CONFIRM_PHRASE}`,
-        operationId,
       });
     }
-
-    const verification = verifyDryRunProof({
-      token: proofToken ?? "",
+    const confirmationError = await validateImportConfirmation({
+      confirmationPhrase: batch.confirmationPhrase,
+      proofToken: batch.proofToken,
       userId: access.userId,
-      payloadHash,
-    });
-    if (!verification.ok) {
-      await auditImportFailure({
-        operationId,
-        userId: access.userId,
-        dryRun,
-        code: verification.code === "expired"
-          ? "dry_run_expired"
-          : verification.code === "mismatch"
-            ? "dry_run_mismatch"
-            : "dry_run_required",
-      });
-      const mapping =
-        verification.code === "expired"
-          ? {
-              code: "dry_run_expired" as const,
-              message: "Dry-run proof expired",
-              hint: "Relance la previsualisation dry-run avant de confirmer.",
-            }
-          : verification.code === "mismatch"
-            ? {
-                code: "dry_run_mismatch" as const,
-                message: "Dry-run proof mismatch",
-                hint: "Le payload confirme ne correspond pas au dry-run valide.",
-              }
-            : {
-                code: "dry_run_required" as const,
-                message: "Invalid dry-run proof",
-                hint: "Regenerer un dry-run valide puis confirmer.",
-              };
-      return adminErrorResponse({
-        status: 409,
-        code: mapping.code,
-        message: mapping.message,
-        hint: mapping.hint,
-        operationId,
-      });
-    }
-
-    if (preparedStats.blockingAnomalies > 0) {
-      await appendAdminOperationAudit({
-        operationId,
-        at: new Date().toISOString(),
-        actorUserId: access.userId,
-        operationType: "import_confirm",
-        outcome: "error",
-        details: { code: "data_quality_blocking", stats: preparedStats },
-      });
-      return adminErrorResponse({
-        status: 422,
-        code: "data_quality_blocking",
-        message: "L'import contient des anomalies bloquantes.",
-        hint: "Corrige les dates, mesures ou geolocalisations partielles/invalides puis relance le dry-run.",
-        operationId,
-        details: preparedStats,
-      });
-    }
-
-    const supabase = getSupabaseServerClient(true);
-    stage = "item_write";
-    for (const [index, item] of preparedItems.entries()) {
-      currentItemIndex = index;
-      attemptedCount = index + 1;
-      await createAction(supabase, {
-        userId: access.userId,
-        payload: item.payload,
-        // The ingestion actor is persisted as the technical creator required
-        // by the current actions schema, not as a business organizer.
-        organizers: [],
-        organizerRequirement: "optional",
-        status: item.status,
-        departmentAttribution: {
-          trust: "trusted",
-          source: "admin_import",
-        },
-      });
-      importedCount += 1;
-    }
-
-    stage = "audit_finalize";
-    finalAuditAttempted = true;
-    await appendAdminOperationAudit({
+      payloadHash: batch.payloadHash,
+      stats: batch.stats,
       operationId,
-      at: new Date().toISOString(),
-      actorUserId: access.userId,
-      operationType: "import_confirm",
-      outcome: "success",
-      details: {
-        count: importedCount,
-        attemptedCount,
-        importedCount,
-        currentItemIndex,
-        totalCount,
-        stage,
-        stats,
-      },
+      dryRun: progress.dryRun,
     });
-
-    return adminSuccessResponse({
-      status: 201,
+    if (confirmationError) return confirmationError;
+    return await executeConfirmedImport({
+      batch,
       operationId,
-      payload: { status: "imported", count: importedCount, stats: preparedStats },
+      userId: access.userId,
+      progress,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     console.error("[Admin Import] Import failed", { operationId, message });
-    if (!dryRun && !finalAuditAttempted) {
+    if (!progress.dryRun && !progress.finalAuditAttempted) {
       await appendAdminOperationAudit({
         operationId,
         at: new Date().toISOString(),
@@ -410,14 +426,14 @@ export async function POST(request: Request) {
         outcome: "error",
         details: {
           code: "server_error",
-          attemptedCount,
-          importedCount,
-          currentItemIndex,
-          failedItemIndex: currentItemIndex,
-          totalCount,
-          stage,
-          partialMutation: importedCount > 0,
-          ...(stats ? { stats } : {}),
+          attemptedCount: progress.attemptedCount,
+          importedCount: progress.importedCount,
+          currentItemIndex: progress.currentItemIndex,
+          failedItemIndex: progress.currentItemIndex,
+          totalCount: progress.totalCount,
+          stage: progress.stage,
+          partialMutation: progress.importedCount > 0,
+          ...(progress.stats ? { stats: progress.stats } : {}),
         },
       });
     }

@@ -9,6 +9,17 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ actionId: string }> };
 const choice = z.object({ key: z.string().uuid().nullable(), revision: z.number().int().min(0) }).strict();
+
+function responseStatus(code: string | undefined) {
+  switch (code) {
+    case "P0002": return 404;
+    case "PT409": return 409;
+    case "42501": return 403;
+    case undefined: return 200;
+    default: return 400;
+  }
+}
+
 async function respond(request: Request, context: Context, set: boolean) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) return unauthorizedJsonResponse();
@@ -22,7 +33,7 @@ async function respond(request: Request, context: Context, set: boolean) {
     p_action_id: actionId, p_actor: access.userId, p_set: set, p_key: data?.key ?? null,
     p_expected_revision: data?.revision ?? null,
   });
-  const status = result.error?.code === "P0002" ? 404 : result.error?.code === "PT409" ? 409 : result.error?.code === "42501" ? 403 : result.error ? 400 : 200;
+  const status = responseStatus(result.error?.code);
   // Justification no-store : Le choix de structure dépend de la participation et de l’identité authentifiée.
   return NextResponse.json(result.error ? { error: "Participation indisponible ou modifiée." } : result.data, {
     status, headers: { "Cache-Control": "private, no-store" },

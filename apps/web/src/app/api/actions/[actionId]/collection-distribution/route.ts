@@ -25,6 +25,34 @@ function failure(error: unknown) {
   return reply({ error: "Attribution indisponible ou modification refusée." }, error instanceof CollectionDistributionError ? error.status : 503);
 }
 
+async function readAuditDistribution(actionId: string, userId: string, participantId: string, scopeOrg: string | null) {
+  const audit = await getSupabaseServerClient(true).rpc("read_collection_part_audit", {
+    p_action: actionId, p_actor: userId, p_participant: participantId,
+  });
+  if (audit.error) return reply({ error: "Audit inaccessible." }, audit.error.code === "42501" ? 403 : 404);
+  const view = await readCollectionDistribution(actionId, userId, scopeOrg);
+  const entries = z.array(z.object({ revision: z.number().int() }).passthrough()).parse(audit.data);
+  return reply({ sourceRevision: view.revision, expectedRevision: Math.max(0, ...entries.map(entry => entry.revision)), audit: entries });
+}
+
+async function readParticipantDistribution(actionId: string, userId: string) {
+  const view = await readCollectionDistribution(actionId, userId);
+  const person = view.source.participants.find(participant => participant.user_id === userId && participant.participation_status === "confirmed");
+  if (!person) return reply({ error: "Participation indisponible." }, 404);
+  return reply({
+    cooperation: assessInterstructureCooperation(view.source)?.id ?? null,
+    sourceRevision: view.revision, expectedRevision: person.revision,
+    decision: person.decision ?? "collective", organizationId: person.organizationId,
+    wasteKg: view.projection.wasteKg.historical.get(person.id) ?? null,
+    butts: view.projection.butts.historical.get(person.id) ?? null,
+    wasteKind: view.projection.wasteKg.provenance.get(person.id) ?? null,
+    massBreakdown: view.massDistribution?.["personal:" + person.id] ?? null,
+    historicalMassBreakdown: view.historicalMassDistribution?.["personal:" + person.id] ?? null,
+    massQualification: view.massDistribution?.["personal:" + person.id] ? "proportional_estimate" : null,
+    buttsKind: view.projection.butts.provenance.get(person.id) ?? null, options: view.options,
+  });
+}
+
 export async function GET(request: Request, context: Context) {
   const access = await requireCollectionDistributionAccess(request);
   if (!access.ok) return unauthorizedJsonResponse();
@@ -34,31 +62,12 @@ export async function GET(request: Request, context: Context) {
   const scope = uuid.optional().safeParse(search.get("scopeOrg") ?? undefined);
   if (!id.success || !target.success || !scope.success) return reply({ error: "Paramètres invalides." }, 400);
   try {
-    if (target.data) {
-      const audit = await getSupabaseServerClient(true).rpc("read_collection_part_audit", {
-        p_action: id.data, p_actor: access.userId, p_participant: target.data,
-      });
-      if (audit.error) return reply({ error: "Audit inaccessible." }, audit.error.code === "42501" ? 403 : 404);
-      const view = await readCollectionDistribution(id.data, access.userId, scope.data ?? null);
-      const entries = z.array(z.object({ revision: z.number().int() }).passthrough()).parse(audit.data);
-      return reply({ sourceRevision: view.revision, expectedRevision: Math.max(0, ...entries.map(e => e.revision)), audit: entries });
-    }
-    const view = await readCollectionDistribution(id.data, access.userId);
-    const person = view.source.participants.find(p => p.user_id === access.userId && p.participation_status === "confirmed");
-    if (!person) return reply({ error: "Participation indisponible." }, 404);
-    return reply({
-      cooperation: assessInterstructureCooperation(view.source)?.id ?? null,
-      sourceRevision: view.revision, expectedRevision: person.revision,
-      decision: person.decision ?? "collective", organizationId: person.organizationId,
-      wasteKg: view.projection.wasteKg.historical.get(person.id) ?? null,
-      butts: view.projection.butts.historical.get(person.id) ?? null,
-      wasteKind: view.projection.wasteKg.provenance.get(person.id) ?? null,
-      massBreakdown: view.massDistribution?.["personal:" + person.id] ?? null,
-      historicalMassBreakdown: view.historicalMassDistribution?.["personal:" + person.id] ?? null,
-      massQualification: view.massDistribution?.["personal:" + person.id] ? "proportional_estimate" : null,
-      buttsKind: view.projection.butts.provenance.get(person.id) ?? null, options: view.options,
-    });
-  } catch (error) { return failure(error); }
+    return target.data
+      ? await readAuditDistribution(id.data, access.userId, target.data, scope.data ?? null)
+      : await readParticipantDistribution(id.data, access.userId);
+  } catch (error) {
+    return failure(error);
+  }
 }
 
 export async function PUT(request: Request, context: Context) {

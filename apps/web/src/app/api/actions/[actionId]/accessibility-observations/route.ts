@@ -27,6 +27,54 @@ function invalidResponse(message: string) {
   return NextResponse.json({ error: message }, { status: 422, headers: PRIVATE_HEADERS });
 }
 
+type ObservationCommand =
+  | { expectedRevision: string; measurementKey: string; definitionHash: string; observed: false }
+  | {
+      expectedRevision: string;
+      measurementKey: string;
+      definitionHash: string;
+      observed: true;
+      evidenceKind: "organizer_observation" | "participant_feedback";
+      observedAt: string;
+    };
+
+function parseObservationCommand(body: unknown):
+  | { ok: true; value: ObservationCommand }
+  | { ok: false; response: Response } {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false as const, response: invalidResponse("Invalid observation payload.") };
+  }
+  const value = body as Record<string, unknown>;
+  const allowedKeys = new Set(["expectedRevision", "measurementKey", "definitionHash", "observed", "evidenceKind", "observedAt"]);
+  if (
+    Object.keys(value).some((key) => !allowedKeys.has(key))
+    || typeof value.expectedRevision !== "string" || value.expectedRevision.length > 64
+    || typeof value.measurementKey !== "string" || !/^[a-z0-9][a-z0-9._:-]{0,127}$/i.test(value.measurementKey)
+    || typeof value.definitionHash !== "string" || !/^[a-f0-9]{64}$/i.test(value.definitionHash)
+    || typeof value.observed !== "boolean"
+  ) return { ok: false as const, response: invalidResponse("Invalid observation fields.") };
+
+  const command = {
+    expectedRevision: value.expectedRevision,
+    measurementKey: value.measurementKey,
+    definitionHash: value.definitionHash,
+  };
+  if (!value.observed) return { ok: true, value: { ...command, observed: false } };
+  if (
+    (value.evidenceKind !== "organizer_observation" && value.evidenceKind !== "participant_feedback")
+    || !isValidAccessibilityObservedDate(value.observedAt)
+  ) return { ok: false as const, response: invalidResponse("Invalid observation evidence or date.") };
+  return {
+    ok: true,
+    value: {
+      ...command,
+      observed: true,
+      evidenceKind: value.evidenceKind,
+      observedAt: value.observedAt,
+    },
+  };
+}
+
 export async function GET(_request: Request, context: Context) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) return unauthorizedJsonResponse();
@@ -57,23 +105,9 @@ export async function PATCH(request: Request, context: Context) {
     if (!actionId) return NextResponse.json({ error: "Action introuvable." }, { status: 404, headers: PRIVATE_HEADERS });
     let body: unknown;
     try { body = await request.json(); } catch { return invalidResponse("Invalid JSON payload."); }
-    if (!body || typeof body !== "object" || Array.isArray(body)) return invalidResponse("Invalid observation payload.");
-
-    const value = body as Record<string, unknown>;
-    const allowedKeys = new Set(["expectedRevision", "measurementKey", "definitionHash", "observed", "evidenceKind", "observedAt"]);
-    if (Object.keys(value).some((key) => !allowedKeys.has(key))
-      || typeof value.expectedRevision !== "string" || value.expectedRevision.length > 64
-      || typeof value.measurementKey !== "string" || !/^[a-z0-9][a-z0-9._:-]{0,127}$/i.test(value.measurementKey)
-      || typeof value.definitionHash !== "string" || !/^[a-f0-9]{64}$/i.test(value.definitionHash)
-      || typeof value.observed !== "boolean") {
-      return invalidResponse("Invalid observation fields.");
-    }
-    if (value.observed && (
-      (value.evidenceKind !== "organizer_observation" && value.evidenceKind !== "participant_feedback")
-      || !isValidAccessibilityObservedDate(value.observedAt)
-    )) {
-      return invalidResponse("Invalid observation evidence or date.");
-    }
+    const parsed = parseObservationCommand(body);
+    if (!parsed.ok) return parsed.response;
+    const { value } = parsed;
 
     const supabase = getSupabaseServerClient(true);
     const resolved = await resolveAccessibilitySupportOrganizerAccess(supabase, { actionId, userId: access.userId });
@@ -85,9 +119,9 @@ export async function PATCH(request: Request, context: Context) {
       measurementKey: value.measurementKey,
       definitionHash: value.definitionHash,
       observed: value.observed,
-      ...(value.observed ? {
-        evidenceKind: value.evidenceKind as "organizer_observation" | "participant_feedback",
-        observedAt: value.observedAt as string,
+    ...(value.observed ? {
+        evidenceKind: value.evidenceKind,
+        observedAt: value.observedAt,
       } : {}),
     });
     return NextResponse.json({ status: "ok", ...state }, { headers: PRIVATE_HEADERS });

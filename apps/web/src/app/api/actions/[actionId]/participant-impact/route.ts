@@ -26,9 +26,6 @@ import {
   captureActionParticipantImpactSnapshot,
   emitActionParticipantImpactNotifications,
 } from "@/lib/actions/action-participant-impact-notifications";
-import {
-  type ActionParticipantImpactSnapshot,
-} from "@/lib/actions/participation/group-participation-read";
 
 const wasteSchema = z.object({
   kg: z.number().min(0).max(100_000),
@@ -185,11 +182,10 @@ function rejectAmbiguousLegacyReplacement(
   return null;
 }
 
-function buildMeasurementUpdate(
+function resolveMeasurementValues(
   payload: ParticipantImpactPayload,
   current: ReturnType<typeof toIndividualImpactMeasurement>,
-  actorUserId: string,
-): { measuredAt: string | null; updatePayload: IndividualImpactRow } {
+) {
   const nextWaste = resolveWasteMeasurement(payload, current);
   const nextButts = resolveButtsMeasurement(payload, current);
   const preservesExistingButts = payload.butts === undefined;
@@ -201,26 +197,42 @@ function buildMeasurementUpdate(
   const hasMeasurement = nextWaste !== null || hasButtsMeasurement;
   const nextLegacyButts = nextButts && "lots" in nextButts ? null : nextButts;
   const measuredAt = hasMeasurement ? new Date().toISOString() : null;
-  const stored = buildStoredIndividualImpactMeasurement({
-    wasteKg: nextWaste?.kg ?? null,
-    wasteCondition: nextWaste?.condition ?? null,
-    wasteMeasurementMethod: nextWaste?.measurementMethod ?? null,
-    wasteNormalizationVersion: payload.waste === undefined
-      ? current?.wasteNormalizationVersion
-      : undefined,
-    cigaretteButtsCount: nextLegacyButts?.count ?? null,
-    cigaretteButtsMassKg: nextLegacyButts?.massKg ?? null,
-    cigaretteButtsCondition: nextLegacyButts?.condition ?? null,
-    cigaretteButtsLots: explicitLots,
-    cigaretteButtsProvenance: preservesExistingButts ? current?.cigaretteButtsProvenance : undefined,
-    cigaretteButtsConversionVersion: preservesExistingButts ? current?.cigaretteButtsConversionVersion : undefined,
-    measuredBy: hasMeasurement ? actorUserId : null,
-    measuredAt,
-  }, {
-    preservedCigaretteButtsLots: preservesExistingButts ? current?.cigaretteButtsLots : undefined,
+  return { nextWaste, preservesExistingButts, explicitLots, nextLegacyButts, hasMeasurement, measuredAt };
+}
+
+function buildStoredMeasurementInput(
+  payload: ParticipantImpactPayload,
+  current: ReturnType<typeof toIndividualImpactMeasurement>,
+  actorUserId: string,
+  values: ReturnType<typeof resolveMeasurementValues>,
+) {
+  return {
+    wasteKg: values.nextWaste?.kg ?? null,
+    wasteCondition: values.nextWaste?.condition ?? null,
+    wasteMeasurementMethod: values.nextWaste?.measurementMethod ?? null,
+    wasteNormalizationVersion: payload.waste === undefined ? current?.wasteNormalizationVersion : undefined,
+    cigaretteButtsCount: values.nextLegacyButts?.count ?? null,
+    cigaretteButtsMassKg: values.nextLegacyButts?.massKg ?? null,
+    cigaretteButtsCondition: values.nextLegacyButts?.condition ?? null,
+    cigaretteButtsLots: values.explicitLots,
+    cigaretteButtsProvenance: values.preservesExistingButts ? current?.cigaretteButtsProvenance : undefined,
+    cigaretteButtsConversionVersion: values.preservesExistingButts ? current?.cigaretteButtsConversionVersion : undefined,
+    measuredBy: values.hasMeasurement ? actorUserId : null,
+    measuredAt: values.measuredAt,
+  };
+}
+
+function buildMeasurementUpdate(
+  payload: ParticipantImpactPayload,
+  current: ReturnType<typeof toIndividualImpactMeasurement>,
+  actorUserId: string,
+): { measuredAt: string | null; updatePayload: IndividualImpactRow } {
+  const values = resolveMeasurementValues(payload, current);
+  const stored = buildStoredIndividualImpactMeasurement(buildStoredMeasurementInput(payload, current, actorUserId, values), {
+    preservedCigaretteButtsLots: values.preservesExistingButts ? current?.cigaretteButtsLots : undefined,
   });
   return {
-    measuredAt,
+    measuredAt: values.measuredAt,
     updatePayload: {
       individual_waste_kg: stored.wasteKg,
       individual_waste_condition: stored.wasteCondition,
@@ -238,6 +250,48 @@ function buildMeasurementUpdate(
   };
 }
 
+type PersistedIndividualImpact = {
+  ok?: unknown;
+  code?: unknown;
+  changed?: unknown;
+  id?: unknown;
+  updatedAt?: unknown;
+  userId?: unknown;
+} | null;
+
+async function persistIndividualImpactAttempt(
+  supabase: ReturnType<typeof getSupabaseServerClient>,
+  actionId: string,
+  participantId: string,
+  payload: ParticipantImpactPayload,
+  context: ImpactContext,
+) {
+  const previousImpactSnapshot = await captureActionParticipantImpactSnapshot(supabase, actionId);
+  const measurementUpdate = buildMeasurementUpdate(payload, context.current, context.reviewerUserId);
+  const values = measurementUpdate.updatePayload;
+  const result = await supabase.rpc("persist_action_participant_individual_impact", {
+    p_action_id: actionId,
+    p_participant_id: participantId,
+    p_reviewer_user_id: context.reviewerUserId,
+    p_admin_override: context.reviewerCanOverride,
+    p_expected_participant_updated_at: context.participant.updated_at ?? null,
+    p_individual_waste_kg: values.individual_waste_kg,
+    p_individual_waste_condition: values.individual_waste_condition,
+    p_individual_waste_measurement_method: values.individual_waste_measurement_method,
+    p_individual_waste_normalization_version: values.individual_waste_normalization_version,
+    p_individual_cigarette_butts_count: values.individual_cigarette_butts_count,
+    p_individual_cigarette_butts_mass_kg: values.individual_cigarette_butts_mass_kg,
+    p_individual_cigarette_butts_condition: values.individual_cigarette_butts_condition,
+    p_individual_cigarette_butts_provenance: values.individual_cigarette_butts_provenance,
+    p_individual_cigarette_butts_conversion_version: values.individual_cigarette_butts_conversion_version,
+    p_individual_cigarette_butts_lots: values.individual_cigarette_butts_lots,
+    p_individual_impact_measured_by: values.individual_impact_measured_by,
+    p_individual_impact_measured_at: values.individual_impact_measured_at,
+  });
+  if (result.error) throw new Error(result.error.message);
+  return { previousImpactSnapshot, measurementUpdate, persisted: result.data as PersistedIndividualImpact };
+}
+
 async function persistParticipantImpact(
   supabase: ReturnType<typeof getSupabaseServerClient>,
   actionId: string,
@@ -247,41 +301,8 @@ async function persistParticipantImpact(
 ) {
   let currentContext = context;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const previousImpactSnapshot: ActionParticipantImpactSnapshot | null =
-      await captureActionParticipantImpactSnapshot(supabase, actionId);
-    const measurementUpdate = buildMeasurementUpdate(
-      payload,
-      currentContext.current,
-      currentContext.reviewerUserId,
-    );
-    const atomicResult = await supabase.rpc("persist_action_participant_individual_impact", {
-      p_action_id: actionId,
-      p_participant_id: participantId,
-      p_reviewer_user_id: currentContext.reviewerUserId,
-      p_admin_override: currentContext.reviewerCanOverride,
-      p_expected_participant_updated_at: currentContext.participant.updated_at ?? null,
-      p_individual_waste_kg: measurementUpdate.updatePayload.individual_waste_kg,
-      p_individual_waste_condition: measurementUpdate.updatePayload.individual_waste_condition,
-      p_individual_waste_measurement_method: measurementUpdate.updatePayload.individual_waste_measurement_method,
-      p_individual_waste_normalization_version: measurementUpdate.updatePayload.individual_waste_normalization_version,
-      p_individual_cigarette_butts_count: measurementUpdate.updatePayload.individual_cigarette_butts_count,
-      p_individual_cigarette_butts_mass_kg: measurementUpdate.updatePayload.individual_cigarette_butts_mass_kg,
-      p_individual_cigarette_butts_condition: measurementUpdate.updatePayload.individual_cigarette_butts_condition,
-      p_individual_cigarette_butts_provenance: measurementUpdate.updatePayload.individual_cigarette_butts_provenance,
-      p_individual_cigarette_butts_conversion_version: measurementUpdate.updatePayload.individual_cigarette_butts_conversion_version,
-      p_individual_cigarette_butts_lots: measurementUpdate.updatePayload.individual_cigarette_butts_lots,
-      p_individual_impact_measured_by: measurementUpdate.updatePayload.individual_impact_measured_by,
-      p_individual_impact_measured_at: measurementUpdate.updatePayload.individual_impact_measured_at,
-    });
-    if (atomicResult.error) throw new Error(atomicResult.error.message);
-    const persisted = atomicResult.data as {
-      ok?: unknown;
-      code?: unknown;
-      changed?: unknown;
-      id?: unknown;
-      updatedAt?: unknown;
-      userId?: unknown;
-    } | null;
+    const attemptResult = await persistIndividualImpactAttempt(supabase, actionId, participantId, payload, currentContext);
+    const { previousImpactSnapshot, measurementUpdate, persisted } = attemptResult;
     if (persisted?.ok !== true) {
       if (persisted?.code === "revision_conflict" && attempt === 0) {
         const refreshed = await loadImpactContext(

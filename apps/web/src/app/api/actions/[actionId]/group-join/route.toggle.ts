@@ -69,6 +69,74 @@ async function recordToggleError({
   }
 }
 
+async function resolveToggleAction(params: {
+  supabase: ReturnType<typeof getSupabaseServerClient>;
+  actionId: string;
+  userId: string;
+  resolveAdminAuditIdentity: GroupJoinModerationParams["resolveAdminAuditIdentity"];
+  appendAuditOnce: ModerationAuditAppender;
+}): Promise<
+  | { ok: true; action: NonNullable<Awaited<ReturnType<typeof loadGroupJoinAction>>> }
+  | { ok: false; response: Response; actionKnown: boolean }
+> {
+  const action = await loadGroupJoinAction(params.supabase, params.actionId);
+  if (!action) {
+    const adminIdentity = await params.resolveAdminAuditIdentity(params.userId);
+    if (adminIdentity) {
+      await params.appendAuditOnce({
+        operationId: `action-group-join-toggle-${params.actionId}-${Date.now()}`,
+        actorUserId: adminIdentity.actorUserId,
+        targetActionId: params.actionId,
+        operation: "toggle_group_join",
+        outcome: "error",
+        details: { stage: "lookup", partialMutation: false },
+      });
+    }
+    return { ok: false, response: NextResponse.json({ error: "Action introuvable." }, { status: 404 }), actionKnown: false };
+  }
+  if (action.access_mode === "internal" && !(await canAccessOrganizationAction(params.userId, params.actionId))) {
+    return { ok: false, response: NextResponse.json({ error: "Action introuvable." }, { status: 404 }), actionKnown: false };
+  }
+  if (action.status === "cancelled" || (action.status !== "approved" && action.action_phase !== "pre_action")) {
+    return {
+      ok: false,
+      response: validationErrorResponse({ actionId: ["Le formulaire ne peut être modifié qu'en pré-action ou après validation."] }),
+      actionKnown: true,
+    };
+  }
+  return { ok: true, action };
+}
+
+async function persistGroupJoinSetting(params: {
+  supabase: ReturnType<typeof getSupabaseServerClient>;
+  actionId: string;
+  updatedNotes: string | null;
+  auditContext: ToggleAuditContext | null;
+  appendAuditOnce: ModerationAuditAppender;
+}) {
+  const updateResult = await params.supabase
+    .from("actions")
+    .update({ notes: params.updatedNotes })
+    .eq("id", params.actionId)
+    .select("id, notes")
+    .single();
+  if (updateResult.error || !updateResult.data) throw new Error("Action update failed.");
+  const updatedMetadata = extractActionMetadataFromNotes(updateResult.data.notes ?? params.updatedNotes);
+  if (params.auditContext) {
+    await params.appendAuditOnce({
+      operationId: `action-group-join-toggle-${params.actionId}-${Date.now()}`,
+      actorUserId: params.auditContext.actorUserId,
+      targetActionId: params.actionId,
+      operation: "toggle_group_join",
+      outcome: "success",
+      previousValue: params.auditContext.previousValue,
+      newValue: { groupJoinEnabled: updatedMetadata.groupJoinEnabled },
+      ...(params.auditContext.targetUserId ? { targetUserId: params.auditContext.targetUserId } : {}),
+    });
+  }
+  return NextResponse.json({ status: "ok", actionId: params.actionId, groupJoinEnabled: updatedMetadata.groupJoinEnabled });
+}
+
 export async function handleGroupJoinToggle(
   request: Request,
   ctx: GroupJoinRouteContext,
@@ -93,41 +161,16 @@ export async function handleGroupJoinToggle(
 
   try {
     const supabase = getSupabaseServerClient(true);
-    const actionResult = await loadGroupJoinAction(supabase, trimmedActionId);
-
-    if (!actionResult) {
-      const adminIdentity = await resolveAdminAuditIdentity(userId);
-      if (adminIdentity) {
-        await appendToggleAuditOnce({
-          operationId: `action-group-join-toggle-${trimmedActionId}-${Date.now()}`,
-          actorUserId: adminIdentity.actorUserId,
-          targetActionId: trimmedActionId,
-          operation: "toggle_group_join",
-          outcome: "error",
-          details: { stage: "lookup", partialMutation: false },
-        });
-      }
-      return NextResponse.json(
-        { error: "Action introuvable." },
-        { status: 404 },
-      );
-    }
-    if (actionResult.access_mode === "internal" && !(await canAccessOrganizationAction(userId, trimmedActionId))) {
-      return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
-    }
-
-    toggleActionKnown = true;
-
-    if (
-      actionResult.status === "cancelled" ||
-      (actionResult.status !== "approved" && actionResult.action_phase !== "pre_action")
-    ) {
-      return validationErrorResponse({
-        actionId: [
-          "Le formulaire ne peut être modifié qu'en pré-action ou après validation.",
-        ],
-      });
-    }
+    const resolution = await resolveToggleAction({
+      supabase,
+      actionId: trimmedActionId,
+      userId,
+      resolveAdminAuditIdentity,
+      appendAuditOnce: appendToggleAuditOnce,
+    });
+    toggleActionKnown = resolution.ok || resolution.actionKnown;
+    if (!resolution.ok) return resolution.response;
+    const actionResult = resolution.action;
 
     const access = await resolveReviewerAccess({
       supabase,
@@ -169,40 +212,12 @@ export async function handleGroupJoinToggle(
       parsed.data.groupJoinEnabled,
     );
 
-    const updateResult = await supabase
-      .from("actions")
-      .update({ notes: updatedNotes })
-      .eq("id", trimmedActionId)
-      .select("id, notes")
-      .single();
-
-    if (updateResult.error || !updateResult.data) {
-      throw new Error("Action update failed.");
-    }
-
-    const updatedMetadata = extractActionMetadataFromNotes(
-      updateResult.data?.notes ?? updatedNotes,
-    );
-
-    if (toggleAdminAuditContext) {
-      await appendToggleAuditOnce({
-        operationId: `action-group-join-toggle-${trimmedActionId}-${Date.now()}`,
-        actorUserId: toggleAdminAuditContext.actorUserId,
-        targetActionId: trimmedActionId,
-        operation: "toggle_group_join",
-        outcome: "success",
-        previousValue: toggleAdminAuditContext.previousValue,
-        newValue: { groupJoinEnabled: updatedMetadata.groupJoinEnabled },
-        ...(toggleAdminAuditContext.targetUserId
-          ? { targetUserId: toggleAdminAuditContext.targetUserId }
-          : {}),
-      });
-    }
-
-    return NextResponse.json({
-      status: "ok",
+    return await persistGroupJoinSetting({
+      supabase,
       actionId: trimmedActionId,
-      groupJoinEnabled: updatedMetadata.groupJoinEnabled,
+      updatedNotes,
+      auditContext: toggleAdminAuditContext,
+      appendAuditOnce: appendToggleAuditOnce,
     });
   } catch (error) {
     await recordToggleError({

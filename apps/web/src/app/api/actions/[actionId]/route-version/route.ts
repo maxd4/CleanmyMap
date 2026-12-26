@@ -173,6 +173,33 @@ function guidedRouteParametersMatchActiveVersion(
   return true;
 }
 
+function guidedRouteCountEvidenceMatches(
+  current: ActionRouteVersioning["active"]["calculation"]["parameters"],
+  next: RoutePlannerSnapshot["parameters"],
+  confirmedParticipants: number | null,
+  currentCounts: readonly (number | undefined)[],
+  nextCounts: readonly (number | undefined)[],
+) {
+  const countsChanged = guidedVolunteerCountsChanged(currentCounts, nextCounts);
+  if (countsChanged === null || (countsChanged && confirmedParticipants === null)) return false;
+  const hasCountEvidence = currentCounts.some((count) => count !== undefined)
+    || nextCounts.some((count) => count !== undefined);
+  if (!countsChanged && !hasCountEvidence && current.volunteers !== next.volunteers) return false;
+  if (countsChanged && !hasDeterministicGuidedVolunteerCounts(nextCounts, next.volunteers, next.groupCount)) return false;
+  return confirmedParticipants !== null || (current.volunteers === next.volunteers && current.groupCount === next.groupCount);
+}
+
+function guidedRouteProposalMatches(
+  current: ActionRouteVersioning["active"]["calculation"]["parameters"],
+  next: RoutePlannerSnapshot["parameters"],
+  confirmedParticipants: number | null,
+  currentCounts: readonly (number | undefined)[],
+  nextCounts: readonly (number | undefined)[],
+) {
+  return guidedRouteParametersMatchActiveVersion(current, next, nextCounts)
+    && guidedRouteCountEvidenceMatches(current, next, confirmedParticipants, currentCounts, nextCounts);
+}
+
 function routeParametersMatchActiveVersion(
   current: ActionRouteVersioning["active"]["calculation"]["parameters"],
   next: RoutePlannerSnapshot["parameters"],
@@ -190,34 +217,7 @@ function routeParametersMatchActiveVersion(
   }
   if (current.planningMode.type === "territorial-guided" ||
     next.planningMode.type === "territorial-guided") {
-    if (!guidedRouteParametersMatchActiveVersion(
-      current,
-      next,
-      nextGuidedGroupCounts,
-    )) return false;
-    const guidedCountsChanged = guidedVolunteerCountsChanged(
-      currentGuidedGroupCounts,
-      nextGuidedGroupCounts,
-    );
-    if (guidedCountsChanged === null || (guidedCountsChanged && confirmedParticipants === null)) {
-      return false;
-    }
-    const hasGuidedCountEvidence = currentGuidedGroupCounts.some((count) => count !== undefined) ||
-      nextGuidedGroupCounts.some((count) => count !== undefined);
-    if (!guidedCountsChanged && !hasGuidedCountEvidence && current.volunteers !== next.volunteers) {
-      return false;
-    }
-    if (guidedCountsChanged && !hasDeterministicGuidedVolunteerCounts(
-      nextGuidedGroupCounts,
-      next.volunteers,
-      next.groupCount,
-    )) {
-      return false;
-    }
-    return confirmedParticipants !== null || (
-      current.volunteers === next.volunteers &&
-      current.groupCount === next.groupCount
-    );
+    return guidedRouteProposalMatches(current, next, confirmedParticipants, currentGuidedGroupCounts, nextGuidedGroupCounts);
   }
   return structurallyEqual({
     ...current,
@@ -443,6 +443,64 @@ async function persistRouteVersionUpdate(params: {
   return null;
 }
 
+async function applyRouteVersionProposal(params: {
+  supabase: ReturnType<typeof getSupabaseServerClient>;
+  current: NonNullable<Awaited<ReturnType<typeof loadActionById>>>;
+  actionId: string;
+  userId: string;
+  currentVersioning: ActionRouteVersioning;
+  proposal: z.infer<typeof routeVersionApplySchema>;
+  snapshotHash: string;
+}) {
+  const { current, actionId, userId, supabase, proposal, snapshotHash, currentVersioning } = params;
+  if (!current.published_at || !current.updated_at) return conflict("L'action a changé avant l'application de l'itinéraire.");
+  const appliedAt = new Date().toISOString();
+  const nextVersioning = buildNextRouteVersioning({
+    current,
+    currentVersioning,
+    proposal,
+    snapshotHash,
+    appliedAt,
+    appliedByUserId: userId,
+  });
+  const preparationData = current.preparation_data ?? {};
+  const routeGeometry = proposal.operationalRoute.routes[0]!.geometry;
+  const geometrySource = resolvePersistedRouteGeometrySource(routeGeometry);
+  const persistedGeometry = buildPersistedGeometry({
+    drawing: { kind: "polyline", coordinates: routeGeometry.coordinates },
+    geometrySourceHint: geometrySource,
+    latitude: current.latitude,
+    longitude: current.longitude,
+    locationLabel: current.location_label,
+    departureLocationLabel: preparationData.pointDeRendezVous,
+    arrivalLocationLabel: preparationData.zoneCiblePrevue,
+  });
+  const nextPreparationData = {
+    ...preparationData,
+    operationalRoute: proposal.operationalRoute,
+    routeVersioning: nextVersioning,
+    ...(geometrySource === "routed"
+      ? { routeGeometryProvenance: "server_verified" as const }
+      : { routeGeometryProvenance: undefined }),
+  };
+  const persistenceConflict = await persistRouteVersionUpdate({
+    supabase,
+    actionId,
+    currentPublishedAt: current.published_at,
+    currentUpdatedAt: current.updated_at,
+    actorUserId: userId,
+    updateData: {
+      preparation_data: nextPreparationData,
+      derived_geometry_kind: persistedGeometry.kind,
+      derived_geometry_geojson: persistedGeometry.geojson,
+      geometry_confidence: persistedGeometry.confidence,
+      geometry_source: persistedGeometry.geometrySource,
+    },
+  });
+  if (persistenceConflict) return persistenceConflict;
+  return NextResponse.json({ status: "applied", actionId, activeRouteVersion: nextVersioning.active, history: nextVersioning.history });
+}
+
 export async function POST(
   request: Request,
   ctx: { params: Promise<{ actionId: string }> },
@@ -487,62 +545,14 @@ export async function POST(
         history: validated.currentVersioning.history,
       });
     }
-    const currentPublishedAt = current.published_at;
-    const currentUpdatedAt = current.updated_at;
-    if (!currentPublishedAt || !currentUpdatedAt) {
-      return conflict("L'action a changé avant l'application de l'itinéraire.");
-    }
-
-    const appliedAt = new Date().toISOString();
-    const nextVersioning = buildNextRouteVersioning({
+    return await applyRouteVersionProposal({
+      supabase,
       current,
+      actionId: trimmedActionId,
+      userId: access.userId,
       currentVersioning: validated.currentVersioning,
       proposal: parsed.data,
       snapshotHash: validated.snapshotHash,
-      appliedAt,
-      appliedByUserId: access.userId,
-    });
-    const preparationData = current.preparation_data ?? {};
-    const routeGeometry = parsed.data.operationalRoute.routes[0]!.geometry;
-    const geometrySource = resolvePersistedRouteGeometrySource(routeGeometry);
-    const persistedGeometry = buildPersistedGeometry({
-      drawing: { kind: "polyline", coordinates: routeGeometry.coordinates },
-      geometrySourceHint: geometrySource,
-      latitude: current.latitude,
-      longitude: current.longitude,
-      locationLabel: current.location_label,
-      departureLocationLabel: preparationData.pointDeRendezVous,
-      arrivalLocationLabel: preparationData.zoneCiblePrevue,
-    });
-    const nextPreparationData = {
-      ...preparationData,
-      operationalRoute: parsed.data.operationalRoute,
-      routeVersioning: nextVersioning,
-      ...(geometrySource === "routed"
-        ? { routeGeometryProvenance: "server_verified" as const }
-        : { routeGeometryProvenance: undefined }),
-    };
-    const persistenceConflict = await persistRouteVersionUpdate({
-      supabase,
-      actionId: trimmedActionId,
-      currentPublishedAt,
-      currentUpdatedAt,
-      actorUserId: access.userId,
-      updateData: {
-        preparation_data: nextPreparationData,
-        derived_geometry_kind: persistedGeometry.kind,
-        derived_geometry_geojson: persistedGeometry.geojson,
-        geometry_confidence: persistedGeometry.confidence,
-        geometry_source: persistedGeometry.geometrySource,
-      },
-    });
-    if (persistenceConflict) return persistenceConflict;
-
-    return NextResponse.json({
-      status: "applied",
-      actionId: trimmedActionId,
-      activeRouteVersion: nextVersioning.active,
-      history: nextVersioning.history,
     });
   } catch (error) {
     return handleApiError(error, "POST /api/actions/:actionId/route-version");

@@ -189,6 +189,64 @@ type ReviewMutationResult =
   | Awaited<ReturnType<typeof addActionParticipationByAdmin>>
   | Awaited<ReturnType<typeof reviewActionParticipation>>;
 
+function shouldReconcileParticipantImpact(data: ReviewInput, result: ReviewMutationResult, staleRegistrationRequest: boolean) {
+  if (staleRegistrationRequest) return false;
+  const administrativelyAdded = "participantUserId" in data;
+  const accepted = "decision" in data && data.decision === "accept";
+  const wasConfirmed = result.previousValue?.participationStatus === "confirmed";
+  const alreadyRejected = "decision" in data && data.decision === "reject"
+    && "alreadyReviewed" in result && result.alreadyReviewed === true;
+  return administrativelyAdded || accepted || wasConfirmed || alreadyRejected;
+}
+
+async function reconcileParticipantProgression(
+  supabase: ReturnType<typeof getSupabaseServerClient>,
+  participantUserId: string,
+) {
+  try {
+    await refreshProgressionProfile(supabase, participantUserId, { reconcileLegacyImpact: true });
+    await rebuildUserGamificationBadges(supabase, participantUserId).catch(() => null);
+  } catch {
+    // Keep the persisted participation transition idempotent when reconciliation is unavailable.
+  }
+}
+
+async function recordReviewSuccess(params: {
+  administrativeRejectionRetry: boolean;
+  staleRegistrationRequest: boolean;
+  isPostActionClaim: boolean;
+  access: Extract<Awaited<ReturnType<GroupJoinModerationParams["resolveReviewerAccess"]>>, { ok: true }>;
+  canOverrideActionParticipants: GroupJoinModerationParams["canOverrideActionParticipants"];
+  appendAudit: ModerationAuditAppender;
+  actionId: string;
+  userId: string;
+  data: ReviewInput;
+  reason: string | null;
+  result: ReviewMutationResult;
+}) {
+  const shouldRecord = !params.administrativeRejectionRetry && !params.staleRegistrationRequest
+    && (params.isPostActionClaim || params.canOverrideActionParticipants(params.access.identity));
+  if (!shouldRecord) return;
+  const { actionId, userId, data, reason, result, access } = params;
+  await params.appendAudit({
+    operationId: `action-group-join-${actionId}-${Date.now()}`,
+    actorUserId: access.identity?.userId ?? userId,
+    targetActionId: actionId,
+    operation: getReviewSuccessOperation(data, result, params.isPostActionClaim),
+    outcome: "success",
+    reason,
+    previousValue: result.previousValue,
+    newValue: result.newValue,
+    targetUserId: result.participantUserId,
+    details: {
+      participantUserId: result.participantUserId,
+      participationStatus: result.participationStatus,
+      participationSource: result.participationSource,
+      decision: "decision" in data ? data.decision : "accept",
+    },
+  });
+}
+
 async function finalizeReviewResult(params: {
   supabase: ReturnType<typeof getSupabaseServerClient>;
   actionId: string;
@@ -204,65 +262,23 @@ async function finalizeReviewResult(params: {
 }) {
   const {
     actionId,
-    userId,
     data,
-    access,
-    reason,
     result,
-    appendAudit,
-    canOverrideActionParticipants,
   } = params;
   const administrativeRejectionRetry = params.administrativeRejectionRetry === true;
   const alreadyReviewed = "alreadyReviewed" in result && result.alreadyReviewed === true;
   const staleRegistrationRequest =
     "requestKind" in data && data.requestKind === "registration_request" && alreadyReviewed;
   const isPostActionClaim = result.participationSource === POST_ACTION_CLAIM_PARTICIPATION_SOURCE;
-
-  const wasConfirmed = result.previousValue?.participationStatus === "confirmed";
-  const alreadyRejectedTransition = alreadyReviewed && "decision" in data && data.decision === "reject";
-  const requiresImpactReconciliation =
-    !staleRegistrationRequest &&
-    ("participantUserId" in data || data.decision === "accept" || wasConfirmed || alreadyRejectedTransition);
-  if (requiresImpactReconciliation) {
-    let progressionRefreshed = false;
-    try {
-      await refreshProgressionProfile(params.supabase, result.participantUserId, {
-        reconcileLegacyImpact: true,
-      });
-      progressionRefreshed = true;
-    } catch {
-      // The participation mutation is already persisted. Keep the HTTP
-      // transition idempotent, but do not refresh badges from a stale Mohs
-      // projection; a later retry can converge the same user again.
-    }
-    if (progressionRefreshed) {
-      await rebuildUserGamificationBadges(params.supabase, result.participantUserId).catch(() => null);
-    }
+  if (shouldReconcileParticipantImpact(data, result, staleRegistrationRequest)) {
+    await reconcileParticipantProgression(params.supabase, result.participantUserId);
   }
-
-  if (
-    !administrativeRejectionRetry &&
-    !staleRegistrationRequest &&
-    (isPostActionClaim || canOverrideActionParticipants(access.identity))
-  ) {
-    await appendAudit({
-      operationId: `action-group-join-${actionId}-${Date.now()}`,
-      actorUserId: access.identity?.userId ?? userId,
-      targetActionId: actionId,
-      operation: getReviewSuccessOperation(data, result, isPostActionClaim),
-      outcome: "success",
-      reason,
-      previousValue: result.previousValue,
-      newValue: result.newValue,
-      targetUserId: result.participantUserId,
-      details: {
-        participantUserId: result.participantUserId,
-        participationStatus: result.participationStatus,
-        participationSource: result.participationSource,
-        decision: "decision" in data ? data.decision : "accept",
-      },
-    });
-  }
+  await recordReviewSuccess({
+    ...params,
+    administrativeRejectionRetry,
+    staleRegistrationRequest,
+    isPostActionClaim,
+  });
 
   if (params.previousImpactSnapshot && !administrativeRejectionRetry) {
     await emitActionParticipantImpactNotifications({
@@ -330,6 +346,114 @@ async function recordReviewError(
   }
 }
 
+async function respondToReviewError(
+  error: unknown,
+  auditContext: ReviewAuditContext | null,
+  data: ReviewInput,
+  userId: string,
+  resolveAdminAuditIdentity: GroupJoinModerationParams["resolveAdminAuditIdentity"],
+  appendError: ReviewAuditErrorAppender,
+) {
+  await recordReviewError(error, auditContext, data, userId, resolveAdminAuditIdentity, appendError);
+  if (error instanceof Error && error.name === "NotFoundError") {
+    return NextResponse.json({ error: "Demande introuvable." }, { status: 404 });
+  }
+  if (error instanceof Error && error.name === "ValidationError") {
+    return validationErrorResponse({ participantId: [error.message] });
+  }
+  return handleApiError(error, "POST /api/actions/:actionId/group-join");
+}
+
+async function applyReviewMutation(params: {
+  supabase: ReturnType<typeof getSupabaseServerClient>;
+  actionId: string;
+  userId: string;
+  data: ReviewInput;
+  actionPhase: GroupJoinAction["action_phase"];
+  administrativeRejectionRetry: boolean;
+}) {
+  if ("participantUserId" in params.data) {
+    return addActionParticipationByAdmin(params.supabase, {
+      actionId: params.actionId,
+      targetUserId: params.data.participantUserId,
+      actionPhase: params.actionPhase,
+    });
+  }
+  return reviewActionParticipation(params.supabase, {
+    actionId: params.actionId,
+    participantId: params.data.participantId,
+    decision: params.data.decision,
+    reviewerUserId: params.userId,
+    actionPhase: params.actionPhase,
+    allowAdministrativeRejectionRetry: params.administrativeRejectionRetry,
+    requirePending:
+      params.data.requestKind === "registration_request" ||
+      params.data.requestKind === "post_action_claim",
+  });
+}
+
+async function resolveReviewModeration(params: {
+  actionId: string;
+  userId: string;
+  data: ReviewInput;
+  resolveAdminAuditIdentity: GroupJoinModerationParams["resolveAdminAuditIdentity"];
+  appendError: ReviewAuditErrorAppender;
+  canOverrideActionParticipants: GroupJoinModerationParams["canOverrideActionParticipants"];
+  resolveReviewerAccess: GroupJoinModerationParams["resolveReviewerAccess"];
+}) {
+  const supabase = getSupabaseServerClient(true);
+  const actionResolution = await loadReviewableAction(
+    supabase,
+    params.actionId,
+    params.userId,
+    params.resolveAdminAuditIdentity,
+    getAdminParticipationOperation(params.data),
+    normalizeModerationReason(params.data.reason),
+    getReviewTargetUserId(params.data),
+    params.appendError,
+  );
+  if ("response" in actionResolution) return { ok: false as const, response: actionResolution.response };
+  const moderation = await prepareReviewModeration({
+    action: actionResolution.action,
+    actionId: params.actionId,
+    appendError: params.appendError,
+    canOverrideActionParticipants: params.canOverrideActionParticipants,
+    data: params.data,
+    resolveReviewerAccess: params.resolveReviewerAccess,
+    supabase,
+    userId: params.userId,
+  });
+  if (!moderation.ok) return moderation;
+  return { ok: true as const, supabase, action: actionResolution.action, moderation };
+}
+
+async function prepareReviewMutationState(params: {
+  supabase: ReturnType<typeof getSupabaseServerClient>;
+  actionId: string;
+  userId: string;
+  data: ReviewInput;
+  action: GroupJoinAction;
+  access: Extract<Awaited<ReturnType<GroupJoinModerationParams["resolveReviewerAccess"]>>, { ok: true }>;
+  canOverrideActionParticipants: GroupJoinModerationParams["canOverrideActionParticipants"];
+}) {
+  const { data, action, access } = params;
+  const administrativeRejectionRetry = "decision" in data && data.decision === "reject"
+    && !("requestKind" in data && data.requestKind)
+    && params.canOverrideActionParticipants(access.identity)
+    ? await hasPersistedAdministrativeParticipantRejection({ actionId: params.actionId, participantUserId: data.participantId }).catch(() => false)
+    : false;
+  const previousImpactSnapshot = await captureActionParticipantImpactSnapshot(params.supabase, params.actionId);
+  const result = await applyReviewMutation({
+    supabase: params.supabase,
+    actionId: params.actionId,
+    userId: params.userId,
+    data,
+    actionPhase: action.action_phase,
+    administrativeRejectionRetry,
+  });
+  return { administrativeRejectionRetry, previousImpactSnapshot, result };
+}
+
 export async function handleGroupJoinReview(
   request: Request,
   ctx: GroupJoinRouteContext,
@@ -351,63 +475,28 @@ export async function handleGroupJoinReview(
   let adminParticipationAuditContext: ReviewAuditContext | null = null;
 
   try {
-    const supabase = getSupabaseServerClient(true);
-    const actionResolution = await loadReviewableAction(
-      supabase,
-      trimmedActionId,
-      userId,
-      resolveAdminAuditIdentity,
-      getAdminParticipationOperation(parsed.data),
-      normalizeModerationReason(parsed.data.reason),
-      getReviewTargetUserId(parsed.data),
-      appendAdminParticipationError,
-    );
-    if ("response" in actionResolution) return actionResolution.response;
-    const actionResult = actionResolution.action;
-    const moderation = await prepareReviewModeration({
-      action: actionResult,
+    const prepared = await resolveReviewModeration({
       actionId: trimmedActionId,
+      userId,
+      data: parsed.data,
+      resolveAdminAuditIdentity,
       appendError: appendAdminParticipationError,
       canOverrideActionParticipants,
-      data: parsed.data,
       resolveReviewerAccess,
-      supabase,
-      userId,
     });
-    if (!moderation.ok) return moderation.response;
+    if (!prepared.ok) return prepared.response;
+    const { supabase, action: actionResult, moderation } = prepared;
     const { access, reason } = moderation;
     adminParticipationAuditContext = moderation.auditContext;
-    const administrativeRejectionRetry =
-      "decision" in parsed.data &&
-      parsed.data.decision === "reject" &&
-      !("requestKind" in parsed.data && parsed.data.requestKind) &&
-      canOverrideActionParticipants(access.identity)
-        ? await hasPersistedAdministrativeParticipantRejection({
-            actionId: trimmedActionId,
-            participantUserId: parsed.data.participantId,
-          }).catch(() => false)
-        : false;
-    const previousImpactSnapshot: ActionParticipantImpactSnapshot | null =
-      await captureActionParticipantImpactSnapshot(supabase, trimmedActionId);
-
-    const result =
-      "participantUserId" in parsed.data
-        ? await addActionParticipationByAdmin(supabase, {
-            actionId: trimmedActionId,
-            targetUserId: parsed.data.participantUserId,
-            actionPhase: actionResult.action_phase,
-          })
-        : await reviewActionParticipation(supabase, {
-            actionId: trimmedActionId,
-            participantId: parsed.data.participantId,
-            decision: parsed.data.decision,
-            reviewerUserId: userId,
-            actionPhase: actionResult.action_phase,
-            allowAdministrativeRejectionRetry: administrativeRejectionRetry,
-            requirePending:
-              parsed.data.requestKind === "registration_request" ||
-              parsed.data.requestKind === "post_action_claim",
-          });
+    const mutationState = await prepareReviewMutationState({
+      supabase,
+      actionId: trimmedActionId,
+      userId,
+      data: parsed.data,
+      action: actionResult,
+      access,
+      canOverrideActionParticipants,
+    });
     return await finalizeReviewResult({
       supabase,
       actionId: trimmedActionId,
@@ -415,14 +504,12 @@ export async function handleGroupJoinReview(
       data: parsed.data,
       access,
       reason,
-      result,
-      previousImpactSnapshot,
-      administrativeRejectionRetry,
+      ...mutationState,
       appendAudit: appendAdminParticipationAuditOnce,
       canOverrideActionParticipants,
     });
   } catch (error) {
-    await recordReviewError(
+    return respondToReviewError(
       error,
       adminParticipationAuditContext,
       parsed.data,
@@ -430,20 +517,5 @@ export async function handleGroupJoinReview(
       resolveAdminAuditIdentity,
       appendAdminParticipationError,
     );
-    if (error instanceof Error) {
-      if (error.name === "NotFoundError") {
-        return NextResponse.json(
-          { error: "Demande introuvable." },
-          { status: 404 },
-        );
-      }
-      if (error.name === "ValidationError") {
-        return validationErrorResponse({
-          participantId: [error.message],
-        });
-      }
-    }
-
-    return handleApiError(error, "POST /api/actions/:actionId/group-join");
   }
 }

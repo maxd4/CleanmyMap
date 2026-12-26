@@ -134,6 +134,35 @@ function sameIdentifiers(left: string[] | undefined, right: string[]): boolean {
   return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right));
 }
 
+function delegatedIdentityFieldsMatch(params: {
+  parsed: ActionUpdateInput;
+  current: ActionRow;
+  displayedOrganizerIds: string[];
+  displayedOrganizerName: string;
+  manualParticipantIds: string[];
+  associationName: string | null | undefined;
+  groupJoinEnabled: boolean | undefined;
+}) {
+  const { parsed, current } = params;
+  return sameIdentifiers(parsed.organizerAccounts, params.displayedOrganizerIds)
+    && (parsed.organizerType === undefined || parsed.organizerType === current.organizer_type)
+    && (parsed.organizerId === undefined || (parsed.organizerId?.trim() || null) === (current.organizer_id?.trim() || null))
+    && (parsed.organizerName === undefined || parsed.organizerName.trim() === params.displayedOrganizerName.trim())
+    && (parsed.associationName === undefined || parsed.associationName === params.associationName)
+    && sameIdentifiers(parsed.participantAccounts, params.manualParticipantIds)
+    && (parsed.accessMode === undefined || parsed.accessMode === (current.access_mode ?? "public"))
+    && (parsed.groupJoinEnabled === undefined || parsed.groupJoinEnabled === params.groupJoinEnabled);
+}
+
+function delegatedPreparationFieldsMatch(parsed: ActionUpdateInput, current: ActionRow, groupJoinEnabled: boolean | undefined) {
+  const preparationData = parsed.preparationData;
+  if (!preparationData) return true;
+  const currentPreparation = (current.preparation_data ?? {}) as Record<string, unknown>;
+  return (preparationData.groupJoinEnabled === undefined || preparationData.groupJoinEnabled === groupJoinEnabled)
+    && (preparationData.organizerReferenceStatus === undefined
+      || preparationData.organizerReferenceStatus === currentPreparation.organizerReferenceStatus);
+}
+
 async function restrictDelegatedFormPayload(
   supabase: ReturnType<typeof getSupabaseServerClient>,
   actionId: string,
@@ -147,27 +176,24 @@ async function restrictDelegatedFormPayload(
     ? organizerIds
     : organizerIds.filter((organizerId) => organizerId !== current.created_by_clerk_id);
   const displayedOrganizerName = current.organizer_name ?? metadata.associationName ?? "";
-  const forbidden = () => NextResponse.json(
-    { error: "Ce privilège autorise uniquement les champs du formulaire, pas la gestion des personnes, invitations ou organisateurs." },
-    { status: 403 },
-  );
-  if (!sameIdentifiers(parsed.organizerAccounts, displayedOrganizerIds)
-      || (parsed.organizerType !== undefined && parsed.organizerType !== current.organizer_type)
-      || (parsed.organizerId !== undefined && (parsed.organizerId?.trim() || null) !== (current.organizer_id?.trim() || null))
-      || (parsed.organizerName !== undefined && parsed.organizerName.trim() !== displayedOrganizerName.trim())
-      || (parsed.associationName !== undefined && parsed.associationName !== metadata.associationName)
-      || !sameIdentifiers(parsed.participantAccounts, manualParticipantIds)
-      || (parsed.accessMode !== undefined && parsed.accessMode !== (current.access_mode ?? "public"))
-      || (parsed.groupJoinEnabled !== undefined && parsed.groupJoinEnabled !== metadata.groupJoinEnabled)) {
-    return forbidden();
+  const hasUnchangedIdentity = delegatedIdentityFieldsMatch({
+    parsed,
+    current,
+    displayedOrganizerIds,
+    displayedOrganizerName,
+    manualParticipantIds,
+    associationName: metadata.associationName,
+    groupJoinEnabled: metadata.groupJoinEnabled,
+  });
+  const hasUnchangedPreparation = delegatedPreparationFieldsMatch(parsed, current, metadata.groupJoinEnabled);
+  if (!hasUnchangedIdentity || !hasUnchangedPreparation) {
+    return NextResponse.json(
+      { error: "Ce privilège autorise uniquement les champs du formulaire, pas la gestion des personnes, invitations ou organisateurs." },
+      { status: 403 },
+    );
   }
 
   const preparationData = parsed.preparationData ? { ...parsed.preparationData } : undefined;
-  const currentPreparation = (current.preparation_data ?? {}) as Record<string, unknown>;
-  if (preparationData?.groupJoinEnabled !== undefined
-      && preparationData.groupJoinEnabled !== metadata.groupJoinEnabled) return forbidden();
-  if (preparationData?.organizerReferenceStatus !== undefined
-      && preparationData.organizerReferenceStatus !== currentPreparation.organizerReferenceStatus) return forbidden();
   if (preparationData) {
     delete preparationData.groupJoinEnabled;
     delete preparationData.organizerReferenceStatus;

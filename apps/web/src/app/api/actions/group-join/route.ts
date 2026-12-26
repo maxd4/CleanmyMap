@@ -40,6 +40,7 @@ const joinSchema = z.object({
   actionId: z.string().trim().min(1),
   organizationId: z.string().uuid().optional(),
 });
+type GroupJoinListQuery = z.infer<typeof listQuerySchema>;
 
 async function resolveUserIdForGroupJoin(): Promise<string | null> {
   try {
@@ -50,6 +51,53 @@ async function resolveUserIdForGroupJoin(): Promise<string | null> {
       error: error instanceof Error ? error.message : String(error),
     });
     return null;
+  }
+}
+
+async function loadRegistrationOpportunityPage(query: GroupJoinListQuery) {
+  try {
+    const page = await loadPublicRegistrationOpportunityPage(getSupabaseServerClient(true), {
+      limit: query.limit,
+      cursor: query.cursor,
+    });
+    return NextResponse.json({ status: "ok", count: page.items.length, ...page });
+  } catch (error) {
+    return handleApiError(error, "GET /api/actions/group-join registration opportunities");
+  }
+}
+
+async function loadGroupJoinList(query: GroupJoinListQuery) {
+  try {
+    const userId = await resolveUserIdForGroupJoin();
+    let organizationActionIds: string[] | null = null;
+    if (query.organizationId) {
+      if (!userId) return unauthorizedJsonResponse();
+      const workspace = await readOrganization(userId, query.organizationId, 0);
+      organizationActionIds = workspace.actions.map(({ id }) => id);
+    }
+    if (query.organizationId && organizationActionIds?.length === 0) {
+      return NextResponse.json({ status: "ok", authenticated: Boolean(userId), count: 0, items: [], history: [] });
+    }
+    const scopedActionIds = query.organizationId ? organizationActionIds : query.actionIds;
+    const supabase = getSupabaseServerClient(true);
+    const items = await loadJoinableActions(supabase, {
+      limit: query.limit,
+      userId: userId ?? null,
+      actionId: query.actionId ?? null,
+      actionIds: scopedActionIds ?? null,
+      accessScope: query.organizationId ? "organization" : "public",
+    });
+    const history = userId
+      ? await loadUserParticipationHistory(supabase, {
+          userId,
+          limit: query.historyLimit,
+          actionIds: query.organizationId ? organizationActionIds : query.actionIds,
+        })
+      : [];
+    return NextResponse.json({ status: "ok", authenticated: Boolean(userId), count: items.length, items, history });
+  } catch (error) {
+    if (error instanceof OrganizationServiceError) return NextResponse.json({ error: "Organization access denied." }, { status: error.status });
+    return handleApiError(error, "GET /api/actions/group-join");
   }
 }
 
@@ -68,58 +116,9 @@ export async function GET(request: Request) {
   if (!parsed.success) {
     return validationErrorResponse(parsed.error.flatten().fieldErrors);
   }
-
-  if (parsed.data.view === "registration_opportunities") {
-    try {
-      const page = await loadPublicRegistrationOpportunityPage(getSupabaseServerClient(true), {
-        limit: parsed.data.limit,
-        cursor: parsed.data.cursor,
-      });
-      return NextResponse.json({ status: "ok", count: page.items.length, ...page });
-    } catch (error) {
-      return handleApiError(error, "GET /api/actions/group-join registration opportunities");
-    }
-  }
-
-  try {
-    const userId = await resolveUserIdForGroupJoin();
-    let organizationActionIds: string[] | null = null;
-    if (parsed.data.organizationId) {
-      if (!userId) return unauthorizedJsonResponse();
-      const workspace = await readOrganization(userId, parsed.data.organizationId, 0);
-      organizationActionIds = workspace.actions.map(({ id }) => id);
-    }
-    if (parsed.data.organizationId && organizationActionIds?.length === 0) {
-      return NextResponse.json({ status: "ok", authenticated: Boolean(userId), count: 0, items: [], history: [] });
-    }
-    const scopedActionIds = parsed.data.organizationId ? organizationActionIds : parsed.data.actionIds;
-    const supabase = getSupabaseServerClient(true);
-    const items = await loadJoinableActions(supabase, {
-      limit: parsed.data.limit,
-      userId: userId ?? null,
-      actionId: parsed.data.actionId ?? null,
-      actionIds: scopedActionIds ?? null,
-      accessScope: parsed.data.organizationId ? "organization" : "public",
-    });
-    const history = userId
-      ? await loadUserParticipationHistory(supabase, {
-          userId,
-          limit: parsed.data.historyLimit,
-          actionIds: parsed.data.organizationId ? organizationActionIds : parsed.data.actionIds,
-        })
-      : [];
-
-    return NextResponse.json({
-      status: "ok",
-      authenticated: Boolean(userId),
-      count: items.length,
-      items,
-      history,
-    });
-  } catch (error) {
-    if (error instanceof OrganizationServiceError) return NextResponse.json({ error: "Organization access denied." }, { status: error.status });
-    return handleApiError(error, "GET /api/actions/group-join");
-  }
+  return parsed.data.view === "registration_opportunities"
+    ? await loadRegistrationOpportunityPage(parsed.data)
+    : await loadGroupJoinList(parsed.data);
 }
 
 export async function POST(request: Request) {

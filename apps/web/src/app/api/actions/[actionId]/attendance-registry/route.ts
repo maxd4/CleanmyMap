@@ -1,11 +1,12 @@
-import { NextResponse } from "next/server";
+import { applyAuthorizedMutation, validateMutationInput } from "./route.mutations";
+import { buildAttendanceRoleEntries, buildAttendanceStructures } from "./route.projection";
+import { privateJson } from "./route.shared";
 import { z } from "zod";
 import { canManageAction, canManageActionFormEditors } from "@/lib/actions/permissions";
 import { loadActionById } from "@/lib/actions/store";
 import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
-import { normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
-import { createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition, setActionAttendanceTeamLeader } from "@/lib/actions/participation/attendance-registry";
+import { listActionAttendanceEntries, listActionAttendanceTeams } from "@/lib/actions/participation/attendance-registry";
 import { projectAttendanceAccountDemographics } from "@/lib/actions/participation/attendance-demographic-projection";
 import { deriveAttendanceDemographicSummary } from "@/lib/actions/participation/attendance-demographics";
 import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
@@ -46,15 +47,7 @@ const mutationSchema = z.object({
   assignments: z.array(z.object({ entryId: z.string().uuid(), targetTeamId: z.string().uuid().nullable() })).max(500).optional(),
   roleCodes: z.array(z.string().trim().min(1)).max(12).optional(),
 });
-
-function privateJson(body: unknown, status = 200) {
-  // Justification no-store: attendance entries and account links are private, mutable action data.
-  return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
-}
-
-async function privateRegistryJson(supabase: Awaited<ReturnType<typeof getSupabaseServerClient>>, actionId: string, body: unknown) {
-  return privateJson(await projectAttendanceAccountDemographics(supabase, actionId, body));
-}
+export type MutationInput = z.infer<typeof mutationSchema>;
 
 async function authorizeAction(actionId: string, userId: string) {
   const supabase = getSupabaseServerClient(true);
@@ -73,6 +66,7 @@ async function authorizeAction(actionId: string, userId: string) {
     ? { ok: true as const, supabase, action, identity, canManage }
     : { ok: false as const, status: 403 as const };
 }
+export type AuthorizedAction = Extract<Awaited<ReturnType<typeof authorizeAction>>, { ok: true }>;
 
 function mutationStatus(error: unknown): number {
   const value = error as { code?: string };
@@ -103,39 +97,9 @@ export async function GET(request: Request, context: Context) {
       loadActionOrganizerRowsForAction(access.supabase, access.action.id),
     ]);
     if (fieldRoles.error) throw fieldRoles.error;
-    const rolesByEntry = new Map<string, Set<string>>();
-    const rolesByUser = new Map<string, Set<string>>();
-    for (const assignment of fieldRoles.data ?? []) {
-      if (assignment.role_code === "group_lead" || assignment.role_code === "organizer_primary") continue;
-      if (assignment.attendance_entry_id) {
-        if (assignment.role_code === "coorganizer"
-          && storedEntries.find(({ id }) => id === assignment.attendance_entry_id)?.clerk_user_id) continue;
-        const codes = rolesByEntry.get(assignment.attendance_entry_id) ?? new Set<string>();
-        codes.add(assignment.role_code); rolesByEntry.set(assignment.attendance_entry_id, codes);
-      }
-      if (assignment.role_code !== "coorganizer" && assignment.user_id && !assignment.attendance_entry_id) {
-        const codes = rolesByUser.get(assignment.user_id) ?? new Set<string>();
-        codes.add(assignment.role_code); rolesByUser.set(assignment.user_id, codes);
-      }
-    }
-    const organizerRolesByUser = new Map(organizerRows.map((row) => [row.organizer_clerk_id, "coorganizer"] as const));
-    const teamsByEntry = new Set(teams.flatMap((team) => team.leader_entry_ids ?? []));
-    const roleEntries = storedEntries.map((entry) => {
-      const codes = new Set(rolesByEntry.get(entry.id) ?? []);
-      if (entry.clerk_user_id) for (const code of rolesByUser.get(entry.clerk_user_id) ?? []) codes.add(code);
-      if (teamsByEntry.has(entry.id)) codes.add("group_lead");
-      const organizerRole = entry.clerk_user_id ? organizerRolesByUser.get(entry.clerk_user_id) : undefined;
-      if (organizerRole) codes.add(organizerRole);
-      return { ...entry, field_role_codes: [...codes] };
-    });
+    const roleEntries = buildAttendanceRoleEntries(storedEntries, teams, fieldRoles.data ?? [], organizerRows);
     const relations = normalizeActionOrganizationalRelations(access.action.preparation_data?.organizationalRelations);
-    const structures = access.action.organizer_type === "spontaneous"
-      ? [{ structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: access.action.volunteers_count ?? 0, isPrimary: false, isIndependent: true }]
-      : [
-      { structureKey: "00000000-0000-4000-8000-000000000001", name: access.action.organizer_name ?? "Structure principale", organizerType: access.action.organizer_type ?? null, organizerId: access.action.organizer_id ?? null, expectedParticipants: relations?.primaryExpectedParticipants ?? 0, isPrimary: true, isIndependent: false },
-      ...(relations?.coorganizers ?? []).map((structure) => ({ structureKey: structure.structureKey, name: structure.name, organizerType: structure.organizerType, organizerId: structure.organizerId, expectedParticipants: structure.expectedParticipants, isPrimary: false, isIndependent: false })),
-      { structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: relations?.independentExpectedParticipants ?? 0, isPrimary: false, isIndependent: true },
-    ];
+    const structures = buildAttendanceStructures(access.action, relations);
     const selected = new Set(relations?.collectionContributorKeys ?? []);
     const identities = await resolveCollectionDirectoryIdentities(collectionOrganizerIds(access.action.organizer_id, relations));
     const directoryStructures = collectionStructureOptions(access.action.organizer_name, access.action.organizer_type === "spontaneous", relations, { primaryOrganizerId: access.action.organizer_id, resolvedDirectoryEntryIdsByOrganizerId: identities })
@@ -167,170 +131,14 @@ export async function POST(request: Request, context: Context) {
   const parsed = mutationSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return privateJson({ error: "Paramètres invalides.", details: parsed.error.flatten().fieldErrors }, 400);
   const input = parsed.data;
-  if (input.operation === "link" || input.operation === "assign_structure" || input.clerkUserId !== undefined) {
-    return privateJson({ error: "Le rattachement individuel est réservé à la réclamation du participant et aux corrections administratives." }, 403);
-  }
-  const teamOperation = isAttendanceTeamOperation(input.operation);
-  if (!teamOperation && ((input.operation === "add" && !input.displayLabel) || (["rename", "link", "delete", "mark", "category_set", "assign_structure"].includes(input.operation) && (!input.entryId || !input.expectedRevision)))) {
-    return privateJson({ error: "Les paramètres de cette opération sont incomplets." }, 400);
-  }
-  if (teamOperation && ((input.operation === "team_create" && !input.teamName)
-    || (["team_rename", "team_delete", "leader_set"].includes(input.operation) && !input.teamId)
-    || (input.operation === "leader_set" && (!input.entryId || input.isLeader === undefined))
-    || (input.operation === "team_rename" && !input.teamName)
-    || (input.operation === "member_assign" && (!input.entryId || input.targetTeamId === undefined))
-    || (input.operation === "member_assign_many" && !input.assignments?.length)
-    || (input.operation === "member_add" && (!input.displayLabel || !input.structureKey))
-    || (input.operation === "auto_distribute" && input.teamCount === undefined))) {
-    return privateJson({ error: "Les paramètres de cette opération d’équipe sont incomplets." }, 400);
-  }
-  if (input.operation === "rename" && !input.displayLabel) return privateJson({ error: "Le libellé est requis." }, 400);
-  if (input.operation === "mark" && !input.attendanceStatus) return privateJson({ error: "Le pointage est requis." }, 400);
-  if (input.operation === "category_set" && !input.demographicCategory) return privateJson({ error: "La catégorie démographique est requise." }, 400);
-  if (input.operation === "category_set_many" && !input.categoryAssignments?.length) return privateJson({ error: "Sélectionnez des personnes et une catégorie." }, 400);
-  if (input.operation === "field_roles_set" && (!input.entryId || !input.expectedRevision || !input.roleCodes)) return privateJson({ error: "Les responsabilités et la personne sont requises." }, 400);
-  if (input.operation === "organizer_set" && (!input.entryId || !input.expectedRevision || input.isOrganizer === undefined)) return privateJson({ error: "La responsabilité de coorganisation et la personne sont requises." }, 400);
-  if (input.operation === "add" && input.attendanceStatus === "absent") return privateJson({ error: "Une entrée commence sans présence observée." }, 400);
+  const validationResponse = validateMutationInput(input);
+  if (validationResponse) return validationResponse;
   try {
     const { actionId } = await context.params;
     const access = await authorizeAction(actionId.trim(), auth.userId);
     if (!access.ok) return privateJson({ error: access.status === 404 ? "Action introuvable." : "Accès refusé." }, access.status);
-    if (input.operation === "team_structure_set") {
-      const revision = input.expectedRevisions?.find(({ teamId }) => teamId === input.teamId)?.revision;
-      if (!input.teamId || revision === undefined || input.structureKey === undefined) return privateJson({ error: "Paramètres incomplets." }, 400);
-      const result = await access.supabase.rpc("set_action_attendance_team_structure", {
-        p_action_id: access.action.id, p_actor: auth.userId, p_request_id: input.requestId,
-        p_team_id: input.teamId, p_revision: revision, p_key: input.structureKey,
-      });
-      if (result.error) throw Object.assign(new Error(result.error.message), { code: result.error.code });
-      return privateRegistryJson(access.supabase, access.action.id, { teamMutation: result.data });
-    }
-    if ((input.operation === "mark" || input.operation === "field_roles_set"
-      || (input.operation === "add" && input.attendanceStatus === "present")) && !access.canManage) {
-      return privateJson({ error: "Cette opération nécessite une responsabilité opérationnelle sur l’action." }, 403);
-    }
-    if (input.operation === "organizer_set") {
-      const { data: result, error } = await access.supabase.rpc("mutate_action_attendance_entry_coorganizer", {
-        p_action_id: access.action.id,
-        p_actor_clerk_id: auth.userId,
-        p_active_role: access.identity?.activeRole ?? null,
-        p_request_id: input.requestId,
-        p_entry_id: input.entryId,
-        p_is_coorganizer: input.isOrganizer,
-        p_expected_revision: input.expectedRevision,
-      });
-      if (error) throw Object.assign(new Error(error.message), { code: error.code });
-      return privateRegistryJson(access.supabase, access.action.id, { roleMutation: result });
-    }
-    if (input.operation === "field_roles_set") {
-      const requested = input.roleCodes ?? [];
-      const normalized = normalizeActionFieldRoleCodes(requested);
-      if (normalized.length !== new Set(requested).size || normalized.some((code) => code === "group_lead" || code === "coorganizer" || code === "organizer_primary" || code === "welcome_contact")) {
-        return privateJson({ error: "Une responsabilité sélectionnée est invalide ou se gère depuis un parcours spécialisé." }, 400);
-      }
-      const result = await access.supabase.rpc("set_action_attendance_entry_field_roles", {
-        p_action_id: access.action.id,
-        p_entry_id: input.entryId,
-        p_expected_revision: input.expectedRevision,
-        p_role_codes: normalized,
-        p_actor_clerk_id: auth.userId,
-        p_request_id: input.requestId,
-      });
-      if (result.error) throw Object.assign(new Error(result.error.message), { code: result.error.code });
-      return privateRegistryJson(access.supabase, access.action.id, { fieldRoleMutation: result.data });
-    }
-    if (input.operation === "category_set_many") {
-      const assignments = input.categoryAssignments;
-      if (!assignments?.length) return privateJson({ error: "Sélectionnez des personnes et une catégorie." }, 400);
-      const demographicMutation = await mutateActionAttendanceDemographicBatch(access.supabase, {
-        actionId: access.action.id,
-        actorClerkId: auth.userId,
-        requestId: input.requestId,
-        assignments,
-      });
-      return privateRegistryJson(access.supabase, access.action.id, { demographicMutation });
-    }
-    const payload: Record<string, string | null> = {};
-    if (input.displayLabel !== undefined) payload.display_label = input.displayLabel;
-    if (input.attendanceStatus) payload.attendance_status = input.attendanceStatus;
-    if (input.demographicCategory) payload.demographic_category = input.demographicCategory;
-    if (isAttendanceTeamOperation(input.operation)) {
-      if (input.operation === "leader_set") {
-        const team = (await listActionAttendanceTeams(access.supabase, access.action.id)).find(({ id }) => id === input.teamId);
-        const expectedRevision = input.expectedRevisions?.find(({ teamId }) => teamId === input.teamId)?.revision;
-        if (!team || expectedRevision === undefined) return privateJson({ error: "L’équipe ou sa révision est introuvable." }, 409);
-        const teamMutation = await setActionAttendanceTeamLeader(access.supabase, {
-          actionId: access.action.id,
-          actorClerkId: auth.userId,
-          requestId: input.requestId,
-          teamId: team.id,
-          entryId: input.entryId!,
-          isLeader: input.isLeader!,
-          expectedRevision,
-        });
-        return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
-      }
-      if (input.operation === "member_assign_many") {
-        const assignments = input.assignments;
-        if (!assignments?.length) return privateJson({ error: "Sélectionnez au moins un membre." }, 400);
-        const teamMutation = await mutateActionAttendanceTeamBatch(access.supabase, {
-          actionId: access.action.id,
-          actorClerkId: auth.userId,
-          requestId: input.requestId,
-          expectedRevisions: input.expectedRevisions,
-          assignments,
-        });
-        return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
-      }
-      if (input.operation === "team_create") {
-        const teamMutation = await createActionAttendanceTeamForStructure(access.supabase, {
-          actionId: access.action.id,
-          actorClerkId: auth.userId,
-          requestId: input.requestId,
-          name: input.teamName!,
-          structureKey: input.structureKey ?? null,
-        });
-        return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
-      }
-      if (input.operation === "member_add" || input.operation === "auto_distribute") {
-        const teamMutation = await mutateActionAttendanceTeamComposition(access.supabase, {
-          actionId: access.action.id,
-          actorClerkId: auth.userId,
-          requestId: input.requestId,
-          operation: input.operation,
-          teamId: input.teamId,
-          expectedRevisions: input.expectedRevisions,
-          payload: input.operation === "member_add"
-            ? { displayLabel: input.displayLabel!, structureKey: input.structureKey!, ...(input.demographicCategory ? { demographicCategory: input.demographicCategory } : {}) }
-            : { teamCount: String(input.teamCount) },
-        });
-        return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
-      }
-      const teamMutation = await mutateActionAttendanceTeam(access.supabase, {
-        actionId: access.action.id,
-        actorClerkId: auth.userId,
-        requestId: input.requestId,
-        operation: input.operation,
-        teamId: input.teamId,
-        entryId: input.entryId,
-        targetTeamId: input.targetTeamId,
-        expectedRevisions: input.expectedRevisions,
-        payload: input.teamName !== undefined ? { name: input.teamName, ...(input.structureKey !== undefined ? { structureKey: input.structureKey } : {}) }
-          : input.leaderEntryId !== undefined ? { leaderEntryId: input.leaderEntryId } : {},
-      });
-      return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
-    }
-    if (!isAttendanceRegistryOperation(input.operation)) return privateJson({ error: "Cette opération du registre n’est pas reconnue." }, 400);
-    const entry = await mutateActionAttendanceEntry(access.supabase, {
-      actionId: access.action.id,
-      actorClerkId: auth.userId,
-      requestId: input.requestId,
-      operation: input.operation,
-      entryId: input.entryId,
-      expectedRevision: input.expectedRevision,
-      payload,
-    });
-    return privateRegistryJson(access.supabase, access.action.id, { entry });
+    const response = await applyAuthorizedMutation(access, auth.userId, input);
+    return response;
   } catch (error) {
     const value = error as { code?: string };
     const status = mutationStatus(error);

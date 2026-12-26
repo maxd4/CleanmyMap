@@ -63,23 +63,8 @@ function withoutPreActionResults(payload: CreateActionRequest): CreateActionRequ
   };
 }
 
-export async function executeActionCreation({
-  request,
-  userId,
-  payload,
-  idempotencyKey,
-  identity,
-  isCreatorGlobalAdmin,
-}: {
-  request: Request;
-  userId: string;
-  payload: CreateActionRequest;
-  idempotencyKey?: string;
-  identity: UserIdentity | null;
-  isCreatorGlobalAdmin: boolean;
-}) {
-  const includesFinalResults =
-    hasFinalResultsPayload(payload);
+function validateCreationPhase(payload: CreateActionRequest): NextResponse | null {
+  const includesFinalResults = hasFinalResultsPayload(payload);
   const isActionSubmission = (payload.recordType ?? "action") === "action";
   if (isActionSubmission && payload.actionPhase === "pre_action" && includesFinalResults) {
     return NextResponse.json(
@@ -87,47 +72,35 @@ export async function executeActionCreation({
       { status: 409 },
     );
   }
-  const isFinalActionSubmission =
-    isActionSubmission &&
-    payload.actionPhase !== "pre_action" &&
-    includesFinalResults;
-  if (isFinalActionSubmission) {
-    let eventEndAt: string | null = null;
-    try {
-      eventEndAt = resolveActionTemporalInstants({
-        actionDate: payload.actionDate,
-        actionTimezone: payload.actionTimezone,
-        eventStartTime: payload.eventStartTime,
-        eventEndTime: payload.eventEndTime,
-      }).endAt?.toISOString() ?? null;
-    } catch (error) {
-      return validationErrorResponse({
-        actionDate: [error instanceof Error ? error.message : "Les horaires de l'action sont invalides."],
-      });
-    }
-    if (!hasActionEventEnded({
-      action_date: payload.actionDate,
-      action_timezone: payload.actionTimezone,
-      event_end_at: eventEndAt,
-    })) {
-      return NextResponse.json(
-        { error: "Les résultats finaux ne peuvent être envoyés qu'après la fin de l'action.", code: "finalization_not_eligible" },
-        { status: 409 },
-      );
-    }
-  }
+  if (!isActionSubmission || payload.actionPhase === "pre_action" || !includesFinalResults) return null;
 
-  const supabase = getSupabaseServerClient(true);
-  const {
-    ActionCreationValidationError,
-    createActionSubmission,
-  } = await import("@/lib/actions/create-submission");
-  const resolvedIdentity = identity ?? {
-    displayName: userId,
-    handle: userId,
-    username: userId,
-    email: null,
-  };
+  let eventEndAt: string | null = null;
+  try {
+    eventEndAt = resolveActionTemporalInstants({
+      actionDate: payload.actionDate,
+      actionTimezone: payload.actionTimezone,
+      eventStartTime: payload.eventStartTime,
+      eventEndTime: payload.eventEndTime,
+    }).endAt?.toISOString() ?? null;
+  } catch (error) {
+    return validationErrorResponse({
+      actionDate: [error instanceof Error ? error.message : "Les horaires de l'action sont invalides."],
+    });
+  }
+  if (hasActionEventEnded({
+    action_date: payload.actionDate,
+    action_timezone: payload.actionTimezone,
+    event_end_at: eventEndAt,
+  })) return null;
+
+  return NextResponse.json(
+    { error: "Les résultats finaux ne peuvent être envoyés qu'après la fin de l'action.", code: "finalization_not_eligible" },
+    { status: 409 },
+  );
+}
+
+function normalizeCreationPayload(payload: CreateActionRequest, identity: UserIdentity | null) {
+  const isActionSubmission = (payload.recordType ?? "action") === "action";
   const frameRelations = normalizeActionOrganizationalRelationsForFrame(
     payload.organizerType,
     payload.preparationData?.organizationalRelations,
@@ -136,10 +109,12 @@ export async function executeActionCreation({
   const spontaneousTotal = payload.organizerType === "spontaneous"
     ? resolveActionExpectedParticipants({ legacyTotal: payload.volunteersCount, relations: frameRelations }).total
     : undefined;
-  const normalizedPayload = {
-    ...(isActionSubmission && payload.actionPhase === "pre_action"
-      ? withoutPreActionResults(payload)
-      : payload),
+  const preparedPayload = isActionSubmission && payload.actionPhase === "pre_action"
+    ? withoutPreActionResults(payload)
+    : payload;
+
+  return {
+    ...preparedPayload,
     actorName: pickTraceableActorName(identity, payload.actorName),
     ...(payload.organizerType === "spontaneous" ? {
       organizerId: null,
@@ -157,7 +132,75 @@ export async function executeActionCreation({
           })
         : payload.volunteerParticipation,
   };
+}
 
+async function submitActionCreation(params: {
+  request: Request;
+  userId: string;
+  payload: ReturnType<typeof normalizeCreationPayload>;
+  idempotencyKey?: string;
+  identity: UserIdentity | null;
+  isCreatorGlobalAdmin: boolean;
+}) {
+  const supabase = getSupabaseServerClient(true);
+  const { ActionCreationValidationError, createActionSubmission } = await import("@/lib/actions/create-submission");
+  const resolvedIdentity = params.identity ?? {
+    displayName: params.userId,
+    handle: params.userId,
+    username: params.userId,
+    email: null,
+  };
+
+  try {
+    const created = await createActionSubmission({
+      supabase,
+      userId: params.userId,
+      payload: params.payload,
+      idempotencyKey: params.idempotencyKey,
+      creator: {
+        userId: params.userId,
+        displayName: resolvedIdentity.displayName,
+        handle: resolvedIdentity.handle,
+        username: resolvedIdentity.username,
+        email: resolvedIdentity.email,
+      },
+      isCreatorGlobalAdmin: params.isCreatorGlobalAdmin,
+      consentGranted: hasAnalyticsConsentCookie(params.request.headers.get("cookie")),
+    });
+    return NextResponse.json({
+      status: "created",
+      id: created.id,
+      source: created.source,
+      retentionLoop: created.kind === "action" ? created.retentionLoop : null,
+      geometryContribution: created.kind === "action" ? created.geometryContribution ?? null : null,
+    }, { status: 201 });
+  } catch (error) {
+    if (error instanceof ActionCreationValidationError) return validationErrorResponse(error.fieldErrors);
+    if (error instanceof CigaretteButtsLotsTotalLimitError) {
+      return validationErrorResponse({ cigaretteButtsLots: [error.message] });
+    }
+    throw error;
+  }
+}
+
+export async function executeActionCreation({
+  request,
+  userId,
+  payload,
+  idempotencyKey,
+  identity,
+  isCreatorGlobalAdmin,
+}: {
+  request: Request;
+  userId: string;
+  payload: CreateActionRequest;
+  idempotencyKey?: string;
+  identity: UserIdentity | null;
+  isCreatorGlobalAdmin: boolean;
+}) {
+  const phaseError = validateCreationPhase(payload);
+  if (phaseError) return phaseError;
+  const normalizedPayload = normalizeCreationPayload(payload, identity);
   if (normalizedPayload.submissionMode !== "quick") {
     const volunteerIssues = getVolunteerActionValidationIssues(normalizedPayload);
     if (volunteerIssues.length > 0) {
@@ -165,39 +208,5 @@ export async function executeActionCreation({
     }
   }
 
-  try {
-    const created = await createActionSubmission({
-      supabase,
-      userId,
-      payload: normalizedPayload,
-      idempotencyKey,
-      creator: {
-        userId,
-        displayName: resolvedIdentity.displayName,
-        handle: resolvedIdentity.handle,
-        username: resolvedIdentity.username,
-        email: resolvedIdentity.email,
-      },
-      isCreatorGlobalAdmin,
-      consentGranted: hasAnalyticsConsentCookie(request.headers.get("cookie")),
-    });
-    return NextResponse.json(
-      {
-        status: "created",
-        id: created.id,
-        source: created.source,
-        retentionLoop: created.kind === "action" ? created.retentionLoop : null,
-        geometryContribution: created.kind === "action" ? created.geometryContribution ?? null : null,
-      },
-      { status: 201 },
-    );
-  } catch (error) {
-    if (error instanceof ActionCreationValidationError) {
-      return validationErrorResponse(error.fieldErrors);
-    }
-    if (error instanceof CigaretteButtsLotsTotalLimitError) {
-      return validationErrorResponse({ cigaretteButtsLots: [error.message] });
-    }
-    throw error;
-  }
+  return submitActionCreation({ request, userId, payload: normalizedPayload, idempotencyKey, identity, isCreatorGlobalAdmin });
 }

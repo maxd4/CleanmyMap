@@ -44,6 +44,75 @@ export function shouldSyncOrganizersBeforeFinalization(params: {
   );
 }
 
+function normalizeSpontaneousPreparationData(current: ActionRow, body: ActionUpdateInput): ActionUpdateInput {
+  if ((body.organizerType ?? current.organizer_type) !== "spontaneous") return body;
+  const preparation = body.preparationData ?? (current.preparation_data as ActionUpdateInput["preparationData"] | null) ?? {};
+  const legacyTotal = body.volunteersCount ?? current.volunteers_count;
+  const relations = preparation.organizationalRelations as Record<string, unknown> | null | undefined;
+  const hasExplicitParticipantCount = typeof legacyTotal === "number"
+    || typeof relations?.primaryExpectedParticipants === "number"
+    || typeof relations?.independentExpectedParticipants === "number"
+    || (Array.isArray(relations?.coorganizers) && relations.coorganizers.length > 0);
+  const normalizedRelations = normalizeActionOrganizationalRelationsForFrame("spontaneous", preparation.organizationalRelations, legacyTotal);
+  const total = resolveActionExpectedParticipants({ legacyTotal, relations: normalizedRelations }).total;
+  return {
+    ...body,
+    organizerId: null,
+    preparationData: { ...preparation, organizationalRelations: normalizedRelations },
+    ...(total !== undefined && hasExplicitParticipantCount ? { volunteersCount: total } : {}),
+  };
+}
+
+function validatePatchLifecycle(current: ActionRow, preparedUpdate: PreparedActionUpdate, parsedBody: ActionUpdateInput): Response | null {
+  const nextPhase = preparedUpdate.updateData.action_phase as ActionRow["action_phase"] | undefined ?? current.action_phase;
+  if (current.action_phase === "post_action_complete" && nextPhase !== "post_action_complete") {
+    return NextResponse.json({ error: "Une action finalisée ne peut pas revenir à une phase antérieure.", code: "state_conflict" }, { status: 409 });
+  }
+  const hasFinalResults = hasFinalReportFields(parsedBody);
+  const isFinalizationWork = current.action_phase !== "post_action_complete"
+    && (nextPhase === "post_action_draft" || nextPhase === "post_action_complete")
+    && (parsedBody.actionPhase !== undefined || hasFinalResults);
+  const effectiveTemporalAction = {
+    ...current,
+    action_date: typeof preparedUpdate.updateData.action_date === "string" ? preparedUpdate.updateData.action_date : current.action_date,
+    action_timezone: typeof preparedUpdate.updateData.action_timezone === "string" ? preparedUpdate.updateData.action_timezone : current.action_timezone,
+    event_end_at: Object.prototype.hasOwnProperty.call(preparedUpdate.updateData, "event_end_at")
+      ? preparedUpdate.updateData.event_end_at as string | null
+      : current.event_end_at,
+  };
+  if (isFinalizationWork && !isActionFinalizationEligible(effectiveTemporalAction)) {
+    return NextResponse.json({ error: "Le bilan ne peut être complété qu'après la fin de l'action.", code: "finalization_not_eligible" }, { status: 409 });
+  }
+  if (current.action_phase === "pre_action" && nextPhase === "pre_action" && hasFinalResults) {
+    return NextResponse.json({ error: "Les résultats terrain doivent être enregistrés dans le bilan après l'action.", code: "final_results_require_post_action_phase" }, { status: 409 });
+  }
+  return null;
+}
+
+function validatePatchImpactCorrection(params: {
+  current: ActionRow;
+  identity: Awaited<ReturnType<typeof getCurrentUserIdentity>>;
+  preparedUpdate: PreparedActionUpdate;
+  parsedBody: ActionUpdateInput;
+}): Response | { validatedImpactCorrection: boolean; moderationReason: string | null } {
+  const firstFinalization = params.current.action_phase !== "post_action_complete"
+    && params.preparedUpdate.updateData.action_phase === "post_action_complete";
+  const validatedImpactCorrection = !firstFinalization
+    && params.current.action_phase === "post_action_complete"
+    && params.current.status === "approved"
+    && hasActionImpactUpdate(params.parsedBody);
+  if (validatedImpactCorrection && !canEditValidatedImpact(params.identity)) {
+    return NextResponse.json({ error: "La correction d'un impact validé est réservée aux administrateurs autorisés." }, { status: 403 });
+  }
+  const moderationReason = validatedImpactCorrection
+    ? normalizeModerationReason(params.parsedBody.reason, { required: isModerationReasonRequired("correct_impact") })
+    : null;
+  if (validatedImpactCorrection && !moderationReason) {
+    return validationErrorResponse({ reason: ["Un motif d'au moins 5 caractères est requis pour corriger un impact validé."] });
+  }
+  return { validatedImpactCorrection, moderationReason };
+}
+
 async function canonicalizePersistedPrimaryOrganizerName({
   supabase,
   actionId,
@@ -77,6 +146,34 @@ async function canonicalizePersistedPrimaryOrganizerName({
   return { ...parsed, organizerName: normalizedPrimaryName };
 }
 
+function organizerIdentityUnchanged(current: ActionRow, parsed: ActionUpdateInput) {
+  return parsed.organizerAccounts === undefined
+    && (parsed.organizerType === undefined || parsed.organizerType === current.organizer_type)
+    && (parsed.organizerId === undefined || (parsed.organizerId?.trim() || null) === (current.organizer_id?.trim() || null))
+    && (parsed.organizerName === undefined || parsed.organizerName.trim() === (current.organizer_name ?? "").trim());
+}
+
+function validateOrganizerReferenceProvenance(current: ActionRow, parsed: ActionUpdateInput): Response | null {
+  const currentPreparationData = current.preparation_data && typeof current.preparation_data === "object"
+    ? current.preparation_data as { organizerReferenceStatus?: unknown }
+    : {};
+  if (organizerIdentityUnchanged(current, parsed) && parsed.preparationData?.organizerReferenceStatus !== undefined
+    && parsed.preparationData.organizerReferenceStatus !== currentPreparationData.organizerReferenceStatus) {
+    return validationErrorResponse({ preparationData: ["La provenance de l'organisateur ne peut pas être modifiée sans résoudre à nouveau son identité."] });
+  }
+  return null;
+}
+
+function validateOrganizerPatchIdentity(current: ActionRow, parsed: ActionUpdateInput, organizerIds: string[]): Response | null {
+  const provenanceError = validateOrganizerReferenceProvenance(current, parsed);
+  if (provenanceError) return provenanceError;
+  const nextOrganizerType = parsed.organizerType ?? current.organizer_type;
+  if (parsed.organizerAccounts?.length === 0 && nextOrganizerType !== "spontaneous") {
+    return validationErrorResponse({ organizerAccounts: ["Une action structurée doit conserver au moins un compte organisateur réel."] });
+  }
+  return validateSpontaneousOrganizerPatch(current, parsed, organizerIds);
+}
+
 async function preparePatchOrganizerFields({
   supabase,
   actionId,
@@ -94,40 +191,8 @@ async function preparePatchOrganizerFields({
   organizerIds: string[];
   parsed: ActionUpdateInput;
 }): Promise<Response | ActionUpdateInput> {
-  const nextOrganizerType = parsed.organizerType ?? current.organizer_type;
-  const organizerIdentityUnchanged =
-    parsed.organizerAccounts === undefined
-    &&
-    (parsed.organizerType === undefined || parsed.organizerType === current.organizer_type)
-    && (parsed.organizerId === undefined
-      || (parsed.organizerId?.trim() || null) === (current.organizer_id?.trim() || null))
-    && (parsed.organizerName === undefined
-      || parsed.organizerName.trim() === (current.organizer_name ?? "").trim());
-  const currentPreparationData = current.preparation_data && typeof current.preparation_data === "object"
-    ? current.preparation_data as { organizerReferenceStatus?: unknown }
-    : {};
-  if (
-    organizerIdentityUnchanged
-    && parsed.preparationData?.organizerReferenceStatus !== undefined
-    && parsed.preparationData.organizerReferenceStatus !== currentPreparationData.organizerReferenceStatus
-  ) {
-    return validationErrorResponse({
-      preparationData: ["La provenance de l'organisateur ne peut pas être modifiée sans résoudre à nouveau son identité."],
-    });
-  }
-  if (parsed.organizerAccounts?.length === 0 && nextOrganizerType !== "spontaneous") {
-    return validationErrorResponse({
-      organizerAccounts: [
-        "Une action structurée doit conserver au moins un compte organisateur réel.",
-      ],
-    });
-  }
-  const spontaneousOrganizerError = validateSpontaneousOrganizerPatch(
-    current,
-    parsed,
-    organizerIds,
-  );
-  if (spontaneousOrganizerError) return spontaneousOrganizerError;
+  const identityError = validateOrganizerPatchIdentity(current, parsed, organizerIds);
+  if (identityError) return identityError;
   const canonicalizedBody = await canonicalizePersistedPrimaryOrganizerName({
     supabase,
     actionId,
@@ -181,25 +246,7 @@ export async function preparePatchMutation({
     parsed,
   });
   if (parsedBodyResult instanceof Response) return parsedBodyResult;
-  let parsedBody = parsedBodyResult;
-  const nextOrganizerType = parsedBody.organizerType ?? current.organizer_type;
-  if (nextOrganizerType === "spontaneous") {
-    const sourcePreparation = parsedBody.preparationData ?? (current.preparation_data as ActionUpdateInput["preparationData"] | null) ?? {};
-    const legacyTotal = parsedBody.volunteersCount ?? current.volunteers_count;
-    const sourceRelations = sourcePreparation.organizationalRelations as Record<string, unknown> | null | undefined;
-    const hasExplicitParticipantCount = typeof legacyTotal === "number"
-      || typeof sourceRelations?.primaryExpectedParticipants === "number"
-      || typeof sourceRelations?.independentExpectedParticipants === "number"
-      || (Array.isArray(sourceRelations?.coorganizers) && sourceRelations.coorganizers.length > 0);
-    const relations = normalizeActionOrganizationalRelationsForFrame(nextOrganizerType, sourcePreparation.organizationalRelations, legacyTotal);
-    const total = resolveActionExpectedParticipants({ legacyTotal, relations }).total;
-    parsedBody = {
-      ...parsedBody,
-      organizerId: null,
-      preparationData: { ...sourcePreparation, organizationalRelations: relations },
-      ...(total !== undefined && hasExplicitParticipantCount ? { volunteersCount: total } : {}),
-    };
-  }
+  const parsedBody = normalizeSpontaneousPreparationData(current, parsedBodyResult);
 
   const routeReferenceMediaId = parsedBody.preparationData?.routeReferenceImageMediaId;
   if (typeof routeReferenceMediaId === "string") {
@@ -219,70 +266,11 @@ export async function preparePatchMutation({
   });
   if (preparedUpdate instanceof Response) return preparedUpdate;
 
-  const nextPhase = preparedUpdate.updateData.action_phase as ActionRow["action_phase"] | undefined
-    ?? current.action_phase;
-  if (current.action_phase === "post_action_complete" && nextPhase !== "post_action_complete") {
-    return NextResponse.json(
-      { error: "Une action finalisée ne peut pas revenir à une phase antérieure.", code: "state_conflict" },
-      { status: 409 },
-    );
-  }
-  const hasFinalResults = hasFinalReportFields(parsedBody);
-  const isFinalizationWork =
-    current.action_phase !== "post_action_complete" &&
-    (nextPhase === "post_action_draft" || nextPhase === "post_action_complete") &&
-    (parsedBody.actionPhase !== undefined || hasFinalResults);
-  const effectiveTemporalAction = {
-    ...current,
-    action_date: typeof preparedUpdate.updateData.action_date === "string"
-      ? preparedUpdate.updateData.action_date
-      : current.action_date,
-    action_timezone: typeof preparedUpdate.updateData.action_timezone === "string"
-      ? preparedUpdate.updateData.action_timezone
-      : current.action_timezone,
-    event_end_at: Object.prototype.hasOwnProperty.call(preparedUpdate.updateData, "event_end_at")
-      ? preparedUpdate.updateData.event_end_at as string | null
-      : current.event_end_at,
-  };
-  if (isFinalizationWork && !isActionFinalizationEligible(effectiveTemporalAction)) {
-    return NextResponse.json(
-      {
-        error: "Le bilan ne peut être complété qu'après la fin de l'action.",
-        code: "finalization_not_eligible",
-      },
-      { status: 409 },
-    );
-  }
-  if (current.action_phase === "pre_action" && nextPhase === "pre_action" && hasFinalResults) {
-    return NextResponse.json(
-      {
-        error: "Les résultats terrain doivent être enregistrés dans le bilan après l'action.",
-        code: "final_results_require_post_action_phase",
-      },
-      { status: 409 },
-    );
-  }
-
-  const isFirstFinalization =
-    current.action_phase !== "post_action_complete" &&
-    preparedUpdate.updateData.action_phase === "post_action_complete";
-  const validatedImpactCorrection =
-    !isFirstFinalization &&
-    current.action_phase === "post_action_complete" &&
-    current.status === "approved" &&
-    hasActionImpactUpdate(parsedBody);
-  if (validatedImpactCorrection && !canEditValidatedImpact(identity)) {
-    return NextResponse.json(
-      { error: "La correction d'un impact validé est réservée aux administrateurs autorisés." },
-      { status: 403 },
-    );
-  }
-  const moderationReason = validatedImpactCorrection
-    ? normalizeModerationReason(parsedBody.reason, { required: isModerationReasonRequired("correct_impact") })
-    : null;
-  if (validatedImpactCorrection && !moderationReason) {
-    return validationErrorResponse({ reason: ["Un motif d'au moins 5 caractères est requis pour corriger un impact validé."] });
-  }
+  const lifecycleError = validatePatchLifecycle(current, preparedUpdate, parsedBody);
+  if (lifecycleError) return lifecycleError;
+  const impactCorrection = validatePatchImpactCorrection({ current, identity, preparedUpdate, parsedBody });
+  if (impactCorrection instanceof Response) return impactCorrection;
+  const { validatedImpactCorrection, moderationReason } = impactCorrection;
 
   return {
     preparedUpdate,

@@ -5,6 +5,7 @@ import { handleApiError } from "@/lib/http/api-errors";
 import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
 import { summarizeCollectionAttributions } from "@/lib/actions/action-collection-balance";
 import { loadActionParticipantImpactSnapshot } from "@/lib/actions/participation/group-participation-impact-read";
+import type { ActionPhase } from "@/lib/actions/types";
 import {
   loadActionParticipationReviews,
   searchActionParticipationCandidates,
@@ -16,6 +17,71 @@ import {
   resolveGroupJoinActionId,
   searchSchema,
 } from "./route.shared";
+
+type QueueAccess = {
+  supabase: ReturnType<typeof getSupabaseServerClient>;
+  action: NonNullable<Awaited<ReturnType<typeof loadGroupJoinAction>>>;
+  access: Awaited<ReturnType<ReviewerAccessResolver>>;
+};
+
+async function resolveQueueAccess(
+  actionId: string,
+  userId: string | null,
+  resolveReviewerAccess: ReviewerAccessResolver,
+): Promise<QueueAccess | Response> {
+  const supabase = getSupabaseServerClient(true);
+  const action = await loadGroupJoinAction(supabase, actionId);
+  if (!action || action.status === "cancelled" || (action.status !== "approved" && action.action_phase !== "pre_action")) {
+    return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
+  }
+  if (action.access_mode === "internal" && (!userId || !(await canAccessOrganizationAction(userId, actionId)))) {
+    return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
+  }
+  const access = userId
+    ? await resolveReviewerAccess({ supabase, actionId, creatorUserId: action.created_by_clerk_id, actorUserId: userId })
+    : { ok: false as const };
+  return { supabase, action, access };
+}
+
+async function collectionAttributionSummary(
+  supabase: ReturnType<typeof getSupabaseServerClient>,
+  actionId: string,
+  action: NonNullable<Awaited<ReturnType<typeof loadGroupJoinAction>>>,
+  canReview: boolean,
+  requested: boolean,
+) {
+  if (!canReview || !requested || action.action_phase !== "post_action_complete"
+    || !extractActionMetadataFromNotes(action.notes).wasteBreakdown?.collectionDeclaration) return null;
+  try {
+    const snapshot = await loadActionParticipantImpactSnapshot(supabase, actionId, { strict: true, collectionBalance: true });
+    return snapshot.available ? summarizeCollectionAttributions([...snapshot.attributions.values()]) : null;
+  } catch {
+    console.warn("[group-join] collection attribution summary unavailable");
+    return null;
+  }
+}
+
+async function loadQueueParticipants(
+  supabase: ReturnType<typeof getSupabaseServerClient>,
+  actionId: string,
+  actionPhase: ActionPhase,
+  canReview: boolean,
+) {
+  if (!canReview) return { pendingRequests: [], confirmedParticipants: [] };
+  const pendingRequests = await loadActionParticipationReviews(supabase, {
+    actionId,
+    limit: 50,
+    statuses: ["pending"],
+    actionPhase,
+  });
+  const confirmedParticipants = await loadActionParticipationReviews(supabase, {
+    actionId,
+    limit: 50,
+    statuses: ["confirmed"],
+    actionPhase,
+  });
+  return { pendingRequests, confirmedParticipants };
+}
 
 export async function handleGroupJoinQueue(
   request: Request,
@@ -40,31 +106,9 @@ export async function handleGroupJoinQueue(
   const trimmedActionId = actionIdResult.value;
 
   try {
-    const supabase = getSupabaseServerClient(true);
-    const actionResult = await loadGroupJoinAction(supabase, trimmedActionId);
-
-    if (
-      !actionResult ||
-      actionResult.status === "cancelled" ||
-      (actionResult.status !== "approved" && actionResult.action_phase !== "pre_action")
-    ) {
-      return NextResponse.json(
-        { error: "Action introuvable." },
-        { status: 404 },
-      );
-    }
-    if (actionResult.access_mode === "internal" && (!userId || !(await canAccessOrganizationAction(userId, trimmedActionId)))) {
-      return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
-    }
-
-    const access = userId
-      ? await resolveReviewerAccess({
-          supabase,
-          actionId: trimmedActionId,
-          creatorUserId: actionResult.created_by_clerk_id,
-          actorUserId: userId,
-        })
-      : { ok: false as const };
+    const queueAccess = await resolveQueueAccess(trimmedActionId, userId, resolveReviewerAccess);
+    if (queueAccess instanceof Response) return queueAccess;
+    const { supabase, action: actionResult, access } = queueAccess;
 
     if (searchParsed.success && searchParsed.data.q.length > 0) {
       if (!access.ok) {
@@ -89,34 +133,20 @@ export async function handleGroupJoinQueue(
       });
     }
 
-    const pendingRequests = access.ok
-      ? await loadActionParticipationReviews(supabase, {
-          actionId: trimmedActionId,
-          limit: 50,
-          statuses: ["pending"],
-          actionPhase: actionResult.action_phase,
-        })
-      : [];
-    const confirmedParticipants = access.ok
-      ? await loadActionParticipationReviews(supabase, {
-          actionId: trimmedActionId,
-          limit: 50,
-          statuses: ["confirmed"],
-          actionPhase: actionResult.action_phase,
-        })
-      : [];
+    const { pendingRequests, confirmedParticipants } = await loadQueueParticipants(
+      supabase,
+      trimmedActionId,
+      actionResult.action_phase,
+      access.ok,
+    );
 
-    let collectionAttributions = null;
-    if (access.ok && url.searchParams.get("collectionBalance") === "1" &&
-        actionResult.action_phase === "post_action_complete" &&
-        extractActionMetadataFromNotes(actionResult.notes).wasteBreakdown?.collectionDeclaration) {
-      try {
-        const snapshot = await loadActionParticipantImpactSnapshot(supabase, trimmedActionId, { strict: true, collectionBalance: true });
-        if (snapshot.available) collectionAttributions = summarizeCollectionAttributions([...snapshot.attributions.values()]);
-      } catch {
-        console.warn("[group-join] collection attribution summary unavailable");
-      }
-    }
+    const collectionAttributions = await collectionAttributionSummary(
+      supabase,
+      trimmedActionId,
+      actionResult,
+      access.ok,
+      url.searchParams.get("collectionBalance") === "1",
+    );
 
     return NextResponse.json({
       status: "ok",

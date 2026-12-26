@@ -55,6 +55,59 @@ function pickMostFrequentLabel(counts: Map<string, number>): string | null {
  return topLabel;
 }
 
+type RecentPrefillAction = Awaited<ReturnType<typeof fetchRecentActionsByUser>>[number];
+
+function collectRecentActionSignals(recent: RecentPrefillAction[]) {
+ const locationCounts = new Map<string, number>();
+ const associationCounts = new Map<string, number>();
+ const organizerTypeCounts = new Map<OrganizerType, number>();
+ const volunteersSamples: number[] = [];
+ const durationSamples: number[] = [];
+
+ for (const item of recent) {
+  const location = item.location_label?.trim();
+  if (location) locationCounts.set(location, (locationCounts.get(location) ?? 0) + 1);
+
+  const associationName = extractActionMetadataFromNotes(item.notes).associationName;
+  const normalizedAssociation = associationName
+   ? normalizeAssociationSelectionForPrefill(associationName)
+   : null;
+  if (normalizedAssociation) {
+   associationCounts.set(normalizedAssociation, (associationCounts.get(normalizedAssociation) ?? 0) + 1);
+  }
+
+  if (isOrganizerType(item.organizer_type)) {
+   organizerTypeCounts.set(item.organizer_type, (organizerTypeCounts.get(item.organizer_type) ?? 0) + 1);
+  }
+  if (typeof item.volunteers_count === "number" && Number.isFinite(item.volunteers_count) && item.volunteers_count > 0) {
+   volunteersSamples.push(item.volunteers_count);
+  }
+  if (typeof item.duration_minutes === "number" && Number.isFinite(item.duration_minutes) && item.duration_minutes >= 0) {
+   durationSamples.push(item.duration_minutes);
+  }
+ }
+
+ return { locationCounts, associationCounts, organizerTypeCounts, volunteersSamples, durationSamples };
+}
+
+function buildActionPrefill(recent: RecentPrefillAction[], userId: string, identity: Awaited<ReturnType<typeof getCurrentUserIdentity>>) {
+ const signals = collectRecentActionSignals(recent);
+ const firstAction = recent[0];
+ const preferredLocation = pickMostFrequentLabel(signals.locationCounts);
+ const preferredAssociation = pickMostFrequentLabel(signals.associationCounts) ?? ASSOCIATION_SELECTION_OPTIONS[0];
+ const preferredOrganizerType = pickMostFrequentLabel(signals.organizerTypeCounts) as OrganizerType | null;
+
+ return {
+  actionDate: new Date().toISOString().slice(0, 10),
+  actorName: identity?.displayName ?? firstAction?.actor_name ?? userId,
+  associationName: preferredAssociation,
+  organizerType: preferredOrganizerType,
+  locationLabel: preferredLocation ?? firstAction?.location_label?.trim() ?? null,
+  volunteersCount: median(signals.volunteersSamples, 1),
+  durationMinutes: median(signals.durationSamples, 60),
+ };
+}
+
 async function loadCachedRecentActionsForPrefill(userId: string) {
  const supabase = getSupabaseServerClient(true);
  return fetchRecentActionsByUser(supabase, {
@@ -74,66 +127,9 @@ export async function GET() {
  const identity = await getCurrentUserIdentity();
  const recent = await loadCachedRecentActionsForPrefill(userId);
 
- const locationCounts = new Map<string, number>();
- const associationCounts = new Map<string, number>();
- const organizerTypeCounts = new Map<OrganizerType, number>();
- const volunteersSamples: number[] = [];
- const durationSamples: number[] = [];
-
- for (const item of recent) {
- const location = item.location_label?.trim();
- if (location) {
- locationCounts.set(location, (locationCounts.get(location) ?? 0) + 1);
- }
- const associationName = extractActionMetadataFromNotes(
- item.notes,
- ).associationName;
- const normalizedAssociation = associationName
- ? normalizeAssociationSelectionForPrefill(associationName)
- : null;
- if (normalizedAssociation) {
- associationCounts.set(
- normalizedAssociation,
- (associationCounts.get(normalizedAssociation) ?? 0) + 1,
- );
- }
- if (isOrganizerType(item.organizer_type)) {
- organizerTypeCounts.set(
- item.organizer_type,
- (organizerTypeCounts.get(item.organizer_type) ?? 0) + 1,
- );
- }
- if (typeof item.volunteers_count === "number" && Number.isFinite(item.volunteers_count) && item.volunteers_count > 0) {
- volunteersSamples.push(item.volunteers_count);
- }
- if (
- typeof item.duration_minutes === "number" &&
- Number.isFinite(item.duration_minutes) &&
- item.duration_minutes >= 0
- ) {
- durationSamples.push(item.duration_minutes);
- }
- }
-
-  const preferredLocation = pickMostFrequentLabel(locationCounts);
-  const preferredAssociation =
-  pickMostFrequentLabel(associationCounts) ??
-  ASSOCIATION_SELECTION_OPTIONS[0];
-  const preferredOrganizerType = pickMostFrequentLabel(organizerTypeCounts) as OrganizerType | null;
-  const firstAction = recent[0];
-  const locationLabel = preferredLocation ?? firstAction?.location_label?.trim() ?? null;
-
   return NextResponse.json({
   status:"ok",
-  prefill: {
-  actionDate: new Date().toISOString().slice(0, 10),
-  actorName: identity?.displayName ?? firstAction?.actor_name ?? userId,
-  associationName: preferredAssociation,
-  organizerType: preferredOrganizerType,
-  locationLabel,
-  volunteersCount: median(volunteersSamples, 1),
-  durationMinutes: median(durationSamples, 60),
-  },
+  prefill: buildActionPrefill(recent, userId, identity),
  basedOn: { recentDeclarations: recent.length },
  }, {
   headers: ACTIONS_PREFILL_CACHE_HEADERS,
