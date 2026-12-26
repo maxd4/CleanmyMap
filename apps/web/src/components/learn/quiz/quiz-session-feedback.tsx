@@ -38,20 +38,10 @@ type QuizSessionFeedbackProps = {
   reviewTargetFollowUp: QuizReviewFollowUp;
 };
 
-export function QuizSessionFeedback({
-  locale,
-  question,
-  lastCheckResult,
-  answerFeedbackTitle,
-  answerFeedbackBody,
-  resolvedErrorType,
-  errorTargetFollowUp,
-  selectedOptionsLabel,
-  correctOptionsLabel,
-  reviewTargetFollowUp,
-}: QuizSessionFeedbackProps) {
+
+function AnswerStatus(props: Pick<QuizSessionFeedbackProps, "locale" | "question" | "lastCheckResult" | "answerFeedbackTitle" | "answerFeedbackBody" | "resolvedErrorType" | "errorTargetFollowUp" | "selectedOptionsLabel" | "correctOptionsLabel" | "reviewTargetFollowUp">) {
+  const { locale, question, lastCheckResult, answerFeedbackTitle, answerFeedbackBody, resolvedErrorType, errorTargetFollowUp, selectedOptionsLabel } = props;
   return (
-    <>
       <div
         className={cn(
           "flex items-start gap-4 rounded-3xl border p-6 shadow-sm",
@@ -135,7 +125,12 @@ export function QuizSessionFeedback({
           ) : null}
         </div>
       </div>
+  );
+}
 
+function AnswerExplanation(props: Pick<QuizSessionFeedbackProps, "locale" | "question" | "lastCheckResult" | "answerFeedbackTitle" | "answerFeedbackBody" | "resolvedErrorType" | "errorTargetFollowUp" | "selectedOptionsLabel" | "correctOptionsLabel" | "reviewTargetFollowUp">) {
+  const { locale, question, lastCheckResult, correctOptionsLabel, reviewTargetFollowUp } = props;
+  return (
       <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 p-6 text-sm leading-relaxed text-white shadow-xl">
         <div className="absolute right-0 top-0 p-4 opacity-5">
           <Lightbulb size={80} aria-hidden="true" />
@@ -211,6 +206,26 @@ export function QuizSessionFeedback({
           </div>
         </div>
       </div>
+  );
+}
+
+export function QuizSessionFeedback({
+  locale,
+  question,
+  lastCheckResult,
+  answerFeedbackTitle,
+  answerFeedbackBody,
+  resolvedErrorType,
+  errorTargetFollowUp,
+  selectedOptionsLabel,
+  correctOptionsLabel,
+  reviewTargetFollowUp,
+}: QuizSessionFeedbackProps) {
+  const props: QuizSessionFeedbackProps = { locale, question, lastCheckResult, answerFeedbackTitle, answerFeedbackBody, resolvedErrorType, errorTargetFollowUp, selectedOptionsLabel, correctOptionsLabel, reviewTargetFollowUp };
+  return (
+    <>
+      <AnswerStatus {...props} />
+      <AnswerExplanation {...props} />
     </>
   );
 }

@@ -45,33 +45,10 @@ type QuizSessionQuestionProps = {
   onRevealAnswer?: () => void;
 };
 
-export function QuizSessionQuestion({
-  locale,
-  isSchoolMode,
-  isCollectiveMode,
-  showChoices,
-  question,
-  questionIndex,
-  totalQuestions,
-  currentQuestionState,
-  currentQuestionReviewDate,
-  selectedOption,
-  selectedOptions,
-  showAnswer,
-  questionFormatLabel,
-  displayOptions,
-  canonicalOptions,
-  sourceIsExternal,
-  collectiveRevealLabel,
-  shouldHideChoices,
-  onSelectOption,
-  onToggleOption,
-  onCheckAnswer,
-  onRevealChoices,
-  onRevealAnswer,
-}: QuizSessionQuestionProps) {
-  return (
-    <>
+
+function QuestionHeader(props: QuizSessionQuestionProps) {
+  const { locale, isSchoolMode, isCollectiveMode, question, questionFormatLabel, questionIndex, totalQuestions, currentQuestionState } = props;
+  return (<>
       <div className="relative z-10 mb-8 flex items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <CognitiveSignalChip
@@ -100,7 +77,12 @@ export function QuizSessionQuestion({
           <span>{totalQuestions}</span>
         </div>
       </div>
+  </>);
+}
 
+function QuestionModeBanner(props: QuizSessionQuestionProps) {
+  const { isSchoolMode, isCollectiveMode, currentQuestionReviewDate, shouldHideChoices } = props;
+  return (<>
       {isSchoolMode ? (
         <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--bg-muted)] px-4 py-3">
           <CognitiveSignalChip label={isCollectiveMode ? "Vote collectif" : "Travail individuel"} tone="amber" />
@@ -121,11 +103,12 @@ export function QuizSessionQuestion({
           </span>
         </div>
       )}
+  </>);
+}
 
-      <p className={cn("mb-6 font-bold leading-relaxed text-slate-950", isSchoolMode ? "text-2xl md:text-3xl" : "text-xl")}>
-        {getQuizLocalizedTextFallback(locale, question.localized?.question, question.question)}
-      </p>
-
+function QuestionSourceDetails(props: QuizSessionQuestionProps) {
+  const { locale, question, sourceIsExternal } = props;
+  return (<>
       {(question.sourceLabel || question.localized?.sourceLabel) ? (
         <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-xs text-sky-900">
           <span className="font-black uppercase tracking-[0.18em] text-sky-700">
@@ -168,7 +151,12 @@ export function QuizSessionQuestion({
           ) : null}
         </div>
       ) : null}
+  </>);
+}
 
+function HiddenQuestionChoices(props: QuizSessionQuestionProps) {
+  const { locale, question, shouldHideChoices, onRevealChoices, onRevealAnswer } = props;
+  return (<>
       {shouldHideChoices ? (
         <div className="mb-6 rounded-3xl border border-amber-200 bg-amber-50 p-5 shadow-sm md:p-6">
           <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-amber-700 md:text-xs">
@@ -199,7 +187,12 @@ export function QuizSessionQuestion({
           </div>
         </div>
       ) : null}
+  </>);
+}
 
+function QuestionOptionButtons(props: QuizSessionQuestionProps) {
+  const { question, displayOptions, showAnswer, canonicalOptions, onToggleOption, onSelectOption, isSchoolMode, selectedOptions, selectedOption } = props;
+  return (<>
       {(question.type === "multiple-choice" || question.type === "multiple-select" || question.type === "true-false") && displayOptions.length > 0 ? (
         <div className="space-y-3">
           {displayOptions.map((option, index) => (
@@ -241,7 +234,12 @@ export function QuizSessionQuestion({
           ))}
         </div>
       ) : null}
+  </>);
+}
 
+function QuestionPromptActions(props: QuizSessionQuestionProps) {
+  const { isSchoolMode, isCollectiveMode, showChoices, showAnswer, question, shouldHideChoices, onSelectOption } = props;
+  return (<>
       {isSchoolMode && isCollectiveMode && showChoices && !showAnswer ? (
         <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
           {getQuizUiCopy(locale, "session.school.promptCollective")}
@@ -261,7 +259,12 @@ export function QuizSessionQuestion({
           </button>
         </div>
       ) : null}
+  </>);
+}
 
+function QuestionSubmitActions(props: QuizSessionQuestionProps) {
+  const { locale, isSchoolMode, isCollectiveMode, showAnswer, question, selectedOption, selectedOptions, onRevealAnswer, onCheckAnswer, collectiveRevealLabel } = props;
+  return (<>
       {(question.type === "multiple-choice" || question.type === "true-false") && selectedOption && !showAnswer ? (
         <button
           type="button"
@@ -291,6 +294,54 @@ export function QuizSessionQuestion({
           {getQuizUiCopy(locale, "session.school.revealAnswer")}
         </button>
       ) : null}
+  </>);
+}
+
+export function QuizSessionQuestion({
+  locale,
+  isSchoolMode,
+  isCollectiveMode,
+  showChoices,
+  question,
+  questionIndex,
+  totalQuestions,
+  currentQuestionState,
+  currentQuestionReviewDate,
+  selectedOption,
+  selectedOptions,
+  showAnswer,
+  questionFormatLabel,
+  displayOptions,
+  canonicalOptions,
+  sourceIsExternal,
+  collectiveRevealLabel,
+  shouldHideChoices,
+  onSelectOption,
+  onToggleOption,
+  onCheckAnswer,
+  onRevealChoices,
+  onRevealAnswer,
+}: QuizSessionQuestionProps) {
+  const props: QuizSessionQuestionProps = { locale, isSchoolMode, isCollectiveMode, showChoices, question, questionIndex, totalQuestions, currentQuestionState, currentQuestionReviewDate, selectedOption, selectedOptions, showAnswer, questionFormatLabel, displayOptions, canonicalOptions, sourceIsExternal, collectiveRevealLabel, shouldHideChoices, onSelectOption, onToggleOption, onCheckAnswer, onRevealChoices, onRevealAnswer };
+  return (
+    <>
+      <QuestionHeader {...props} />
+
+      <QuestionModeBanner {...props} />
+
+      <p className={cn("mb-6 font-bold leading-relaxed text-slate-950", isSchoolMode ? "text-2xl md:text-3xl" : "text-xl")}>
+        {getQuizLocalizedTextFallback(locale, question.localized?.question, question.question)}
+      </p>
+
+      <QuestionSourceDetails {...props} />
+
+      <HiddenQuestionChoices {...props} />
+
+      <QuestionOptionButtons {...props} />
+
+      <QuestionPromptActions {...props} />
+
+      <QuestionSubmitActions {...props} />
     </>
   );
 }
