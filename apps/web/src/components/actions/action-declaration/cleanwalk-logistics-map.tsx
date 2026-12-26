@@ -3,8 +3,7 @@
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
 import "leaflet/dist/leaflet.css";
-import snapshotJson from "../../../../data/geospatial/cleanwalk-logistics-paris.snapshot.json";
-import parisDataJson from "../../../../data/geospatial/cleanwalk-paris-data.snapshot.json";
+import { logisticsSnapshot, parisDataSnapshot } from "@/lib/geo/cleanwalk-public-snapshots.mjs";
 import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 import {
   isCleanwalkParisDataSnapshot,
@@ -13,8 +12,8 @@ import {
   isCleanwalkLogisticsSnapshotStale,
 } from "@/lib/actions/cleanwalk-logistics-contract";
 
-const snapshot = isCleanwalkLogisticsSnapshot(snapshotJson) ? snapshotJson : null;
-const parisData = isCleanwalkParisDataSnapshot(parisDataJson) ? parisDataJson : null;
+const snapshot = isCleanwalkLogisticsSnapshot(logisticsSnapshot) ? logisticsSnapshot : null;
+const parisData = isCleanwalkParisDataSnapshot(parisDataSnapshot) ? parisDataSnapshot : null;
 
 function displayDate(value: string | null | undefined) {
   if (!value) return "date inconnue";

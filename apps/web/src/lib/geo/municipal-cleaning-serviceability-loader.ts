@@ -1,5 +1,5 @@
 import "server-only";
-import snapshot from "@/../data/geospatial/paris-municipal-cleaning-serviceability-snapshot.json";
+import { snapshot } from "./municipal-cleaning-snapshot.mjs";
 import {
   MUNICIPAL_CLEANING_SERVICEABILITY_SCHEMA_VERSION,
   type MunicipalCleaningServiceabilitySnapshot,
