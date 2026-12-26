@@ -128,7 +128,19 @@ function QuickSignalementLocationAndCategories({ isCleanPlace, locStatus, setRec
       <div className="flex items-center justify-between"><h3 className="text-xs font-black text-white/40 uppercase tracking-[0.3em]">01 • État observé du lieu</h3><div className="flex items-center gap-2">{locStatus === "locating" && <Loader2 className="animate-spin text-emerald-400" size={14} />}{locStatus === "success" && <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-400/10 border border-emerald-400/20 text-xs font-black text-emerald-400 uppercase tracking-widest"><MapPin size={10} /> Localisé</div>}{locStatus === "error" && <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-rose-400/10 border border-rose-400/20 text-xs font-black text-rose-400 uppercase tracking-widest"><AlertTriangle size={10} /> GPS Error</div>}</div></div>
       <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="État observé du lieu">
         <button type="button" onClick={() => { setRecordType("spot"); setError(null); }} aria-pressed={!isCleanPlace} className={`rounded-2xl border px-5 py-4 text-left transition ${!isCleanPlace ? "border-rose-300 bg-rose-400/15 text-white" : "border-white/10 bg-white/[0.04] text-white/55 hover:border-white/20"}`}><span className="block text-sm font-black">Pollution constatée</span><span className="mt-1 block text-xs font-medium text-current/65">Créer un spot à qualifier</span></button>
-        <button type="button" onClick={() => { setRecordType("clean_place"); setSelectedCategories([]); setError(null); }} aria-pressed={isCleanPlace} className={`rounded-2xl border px-5 py-4 text-left transition ${isCleanPlace ? "border-emerald-300 bg-emerald-400/15 text-white" : "border-white/10 bg-white/[0.04] text-white/55 hover:border-white/20"}`}><span className="block text-sm font-black">Lieu constaté propre</span><span className="mt-1 block text-xs font-medium text-current/65">Créer une observation clean_place</span></button>
+        <button
+          type="button"
+          onClick={() => {
+            setRecordType("clean_place");
+            setSelectedCategories([]);
+            setError(null);
+          }}
+          aria-pressed={isCleanPlace}
+          className={`rounded-2xl border px-5 py-4 text-left transition ${isCleanPlace ? "border-emerald-300 bg-emerald-400/15 text-white" : "border-white/10 bg-white/[0.04] text-white/55 hover:border-white/20"}`}
+        >
+          <span className="block text-sm font-black">Lieu constaté propre</span>
+          <span className="mt-1 block text-xs font-medium text-current/65">Signaler un lieu propre</span>
+        </button>
       </div>
     </div>
     <div className="space-y-6">

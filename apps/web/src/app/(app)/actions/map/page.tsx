@@ -40,7 +40,7 @@ export default function ActionsMapPage() {
         <PageHeader
           family={resolvePageFamily("/actions/map")}
           title="Cartographie des actions"
-          subtitle="Les couleurs distinguent les observations des projections, qui ne sont pas des mesures actuelles du terrain."
+          subtitle="Les estimations sont distinctes des observations et ne décrivent pas l’état actuel du terrain."
           action={
             <CmmButtonGroup>
               <CmmButton href="/actions/new" tone="primary" variant="pill">
