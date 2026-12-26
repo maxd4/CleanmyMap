@@ -131,6 +131,22 @@ test("detects a dynamic import replacing the removed static import in the diff",
 
   const independent = record("apps/web/src/lib/loader.ts", ["const optional = await import('@/lib/optional');"]);
   assert.equal(has(analyzeQualityGaming([independent]), "cycles/architecture-boundary", "dynamic-static-import-swap"), false);
+
+  const acrossFiles = analyzeQualityGaming([
+    record("apps/web/src/lib/fileA.ts", [], {
+      afterText: "export const value = 1;",
+      deletedLines: ["import { readDomain } from '@/lib/domain';"],
+    }),
+    record("apps/web/src/lib/fileB.ts", ["const domain = await import('@/lib/domain');"]),
+  ]);
+  assert.equal(has(acrossFiles, "cycles/architecture-boundary", "dynamic-static-import-swap"), false);
+});
+
+test("parses JSX before detecting changed non-null assertions in .jsx files", () => {
+  const jsx = record("apps/web/src/components/value.jsx", [
+    "const Value = ({ payload }) => <span>{payload!.value}</span>;",
+  ]);
+  assert.equal(has(analyzeQualityGaming([jsx]), "type-safety/ASYNC_SAFETY", "non-null-assertion"), true);
 });
 
 test("detects active documentation exclusions and large section loss without relocation", () => {

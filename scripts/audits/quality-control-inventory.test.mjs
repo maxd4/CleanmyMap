@@ -14,6 +14,22 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 test("every catalog entry resolves to an existing native owner and every check has a disposition", () => {
   const scripts = JSON.parse(read("package.json")).scripts;
+  assert.deepEqual(classifyQualityOwner("scripts/checks/check-quality-gaming.mjs"), {
+    kind: "excluded",
+    reason: "Consultative targeted anti-gaming review; not a gate or hook",
+  });
+  assert.deepEqual(classifyQualityCommand("quality:gaming", scripts["quality:gaming"]), {
+    kind: "excluded",
+    reason: "Consultative targeted anti-gaming review; not a gate or hook",
+  });
+  assert.deepEqual(classifyQualityOwner("scripts/checks/check-ui-copy-jargon.mjs"), {
+    kind: "excluded",
+    reason: "Consultative UI wording scan; non-blocking advisory debt",
+  });
+  assert.deepEqual(classifyQualityCommand("check:ui-copy-jargon", scripts["check:ui-copy-jargon"]), {
+    kind: "excluded",
+    reason: "Consultative UI wording scan; non-blocking advisory debt",
+  });
   assert.deepEqual(Object.keys(QUALITY_CONTROL_ROUTES).sort(), Object.keys(QUALITY_CATALOG).sort());
   for (const [id, route] of Object.entries(QUALITY_CONTROL_ROUTES)) {
     assert.ok(fs.existsSync(path.join(root, route.owner)), `${id}: ${route.owner}`);

@@ -71,6 +71,7 @@ export const QUALITY_CONTROL_EXCLUSIONS = Object.freeze({
   "overlays-governance": "Functional design-system contract",
   "page-header-governance": "Functional design-system contract",
   "public-e2e-artifact": "External E2E evidence integrity",
+  "quality-gaming": "Consultative targeted anti-gaming review; not a gate or hook",
   "readable-typography": "Incremental UI typography contract",
   reception: "Publication reception of coverage and duplication evidence",
   "report-model-boundary": "Functional report model contract",
@@ -78,6 +79,7 @@ export const QUALITY_CONTROL_EXCLUSIONS = Object.freeze({
   "semgrep-architecture": "Security scanner integration",
   "states-governance": "Functional design-system contract",
   "surface-governance": "Functional design-system contract",
+  "ui-copy-jargon": "Consultative UI wording scan; non-blocking advisory debt",
   "utf8-fr-files": "Localized text encoding contract",
   "white-text-variants": "Functional design-system contract; text-colors is an alias",
 });
@@ -120,6 +122,8 @@ export const QUALITY_REPOSITORY_AUDIT_OPERATIONS = Object.freeze({
 });
 
 export const QUALITY_COMMAND_DISPOSITIONS = Object.freeze({
+  "check:ui-copy-jargon": "Consultative UI wording scan; non-blocking advisory debt",
+  "quality:gaming": "Consultative targeted anti-gaming review; not a gate or hook",
   "quality:formal": "On-demand bounded TLC model checking; its model files and execution evidence are documented separately and are not part of CI quality profiles",
   "lint:audit": "Diagnostic grouping of Web ESLint output with its own warning limit; workspace-lint owns the workspace policy",
   "lint:typed:oxlint": "Benchmark of an alternative lint engine",

@@ -188,6 +188,7 @@ Les contrôles suivants gardent leur contrat propre. Les validations métier et 
 | `check-overlays-governance` | Functional design-system contract |
 | `check-page-header-governance` | Functional design-system contract |
 | `check-public-e2e-artifact` | External E2E evidence integrity |
+| `check-quality-gaming` | Consultative targeted anti-gaming review; not a gate or hook |
 | `check-readable-typography` | Incremental UI typography contract |
 | `check-reception` | Publication reception of coverage and duplication evidence |
 | `check-report-model-boundary` | Functional report model contract |
@@ -195,6 +196,7 @@ Les contrôles suivants gardent leur contrat propre. Les validations métier et 
 | `check-semgrep-architecture` | Security scanner integration |
 | `check-states-governance` | Functional design-system contract |
 | `check-surface-governance` | Functional design-system contract |
+| `check-ui-copy-jargon` | Consultative UI wording scan; non-blocking advisory debt |
 | `check-utf8-fr-files` | Localized text encoding contract |
 | `check-white-text-variants` | Functional design-system contract; text-colors is an alias |
 
@@ -202,6 +204,7 @@ Les contrôles suivants gardent leur contrat propre. Les validations métier et 
 |---|---|
 | `lint:audit` | Diagnostic grouping of Web ESLint output with its own warning limit; workspace-lint owns the workspace policy |
 | `lint:typed:oxlint` | Benchmark of an alternative lint engine |
+| `quality:gaming` | Consultative targeted anti-gaming review; not a gate or hook |
 | `query:architecture-import-graph` | Query interface for the shared import graph |
 | `report:quality-index` | Report and query projection of existing quality evidence |
 | `modularize:report` | Exploratory modularization report |
@@ -210,3 +213,4 @@ Les contrôles suivants gardent leur contrat propre. Les validations métier et 
 | `checks:full` | Full validation orchestration |
 | `checks:global` | Alias of full validation orchestration |
 | `checks` | Alias of full validation orchestration |
+| `check:ui-copy-jargon` | Consultative UI wording scan; non-blocking advisory debt |

@@ -378,7 +378,7 @@ function detectTypeAndAsync(records) {
       if (!justified && /\bas\s+unknown\s+as\s+|\bas\s+any\b|:\s*any\b|@ts-(?:ignore|expect-error)/.test(line)) {
         findings.push(makeFinding("type-safety/ASYNC_SAFETY", "type-suppression", record, null, "Suppression de type ou conversion large ajoutée; elle exige une justification de cause racine.", `added-line=${addedLine}`));
       }
-      if (!/(?:\.tsx?|\.jsx?)$/i.test(record.path) && !/\.tsx?$/i.test(record.path)) continue;
+      if (!/\.(?:tsx?|jsx?)$/i.test(record.path)) continue;
       if (!justified && /\bcatch\s*\{\s*\}/.test(line)) {
         findings.push(makeFinding("type-safety/ASYNC_SAFETY", "empty-catch", record, null, "Bloc catch vide ajouté sans traitement ni justification visible.", `added-line=${addedLine}`));
       }
@@ -387,8 +387,12 @@ function detectTypeAndAsync(records) {
         findings.push(makeFinding("type-safety/ASYNC_SAFETY", "swallowed-catch", record, null, "Rejet asynchrone converti en `undefined`, `null` ou résultat vide.", `added-line=${addedLine}`));
       }
     }
-    const sourceFile = ts.createSourceFile(record.path, record.afterText, ts.ScriptTarget.Latest, true,
-      record.path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const scriptKind = /\.tsx$/i.test(record.path)
+      ? ts.ScriptKind.TSX
+      : /\.jsx$/i.test(record.path)
+        ? ts.ScriptKind.JSX
+        : ts.ScriptKind.TS;
+    const sourceFile = ts.createSourceFile(record.path, record.afterText, ts.ScriptTarget.Latest, true, scriptKind);
     const changed = new Set(changedLineRanges(record));
     const visit = (node) => {
       if (ts.isNonNullExpression(node)) {
@@ -410,10 +414,10 @@ function importSpecifiers(line) {
 
 function detectDynamicBoundaryBypass(records) {
   const findings = [];
-  const removedStatic = new Set(records.flatMap((record) => record.deletedLines
-    .flatMap((line) => /^\s*import\s+(?!\()/.test(line) ? importSpecifiers(line) : [])));
-  if (!removedStatic.size) return findings;
   for (const record of records) {
+    const removedStatic = new Set(record.deletedLines
+      .flatMap((line) => /^\s*import\s+(?!\()/.test(line) ? importSpecifiers(line) : []));
+    if (!removedStatic.size) continue;
     for (const [index, line] of record.addedLines.entries()) {
       if (!/\bimport\s*\(|\brequire\s*\(/.test(line)) continue;
       const matching = importSpecifiers(line).find((specifier) => removedStatic.has(specifier));
