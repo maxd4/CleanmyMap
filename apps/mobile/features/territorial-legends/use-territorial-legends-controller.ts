@@ -22,12 +22,10 @@ function errorMessage(value: unknown): string {
   return value instanceof Error ? value.message : 'Les Légendes territoriales sont indisponibles.'
 }
 
-function useCurrentLegendRequest(requestGeneration: React.MutableRefObject<number>) {
-  return useCallback(async (expectedOwnerId: string, generation: number) => {
-    if (requestGeneration.current !== generation) return false
-    const currentOwnerId = await getClerkUserId()
-    return requestGeneration.current === generation && currentOwnerId === expectedOwnerId
-  }, [requestGeneration])
+async function isCurrentLegendRequest(requestGeneration: MutableRefObject<number>, expectedOwnerId: string, generation: number) {
+  if (requestGeneration.current !== generation) return false
+  const currentOwnerId = await getClerkUserId()
+  return requestGeneration.current === generation && currentOwnerId === expectedOwnerId
 }
 
 function syncLegendControllerScope(previous: { ownerId: string | null; shouldLoadOverview: boolean }, current: { ownerId: string | null; shouldLoadOverview: boolean }, apply: () => void) {
@@ -35,12 +33,11 @@ function syncLegendControllerScope(previous: { ownerId: string | null; shouldLoa
   apply()
 }
 
-function useSetTerritorialLegendConsent({ ownerId, savingConsent, shouldLoadOverview, requestGeneration, isCurrentRequest, setConsent, setOverview, setError, setMessage, setSavingConsent, onSessionExpired }: {
+function useSetTerritorialLegendConsent({ ownerId, savingConsent, shouldLoadOverview, requestGeneration, setConsent, setOverview, setError, setMessage, setSavingConsent, onSessionExpired }: {
   ownerId: string | null
   savingConsent: boolean
   shouldLoadOverview: boolean
   requestGeneration: MutableRefObject<number>
-  isCurrentRequest: (ownerId: string, generation: number) => Promise<boolean>
   setConsent: Dispatch<SetStateAction<MobileTerritorialLegendConsent | null>>
   setOverview: Dispatch<SetStateAction<MobileTerritorialLegendOverview | null>>
   setError: Dispatch<SetStateAction<string | null>>
@@ -56,21 +53,21 @@ function useSetTerritorialLegendConsent({ ownerId, savingConsent, shouldLoadOver
     setMessage(null)
     try {
       const nextConsent = await updateMobileTerritorialLegendConsent(enabled)
-      if (!(await isCurrentRequest(ownerId, generation))) return
+      if (!(await isCurrentLegendRequest(requestGeneration, ownerId, generation))) return
       setConsent(nextConsent)
       setMessage(enabled ? 'Consentement territorial activé.' : 'Consentement territorial révoqué.')
       if (shouldLoadOverview) {
         const nextOverview = await loadMobileTerritorialLegendOverview()
-        if (await isCurrentRequest(ownerId, generation)) setOverview(nextOverview)
+        if (await isCurrentLegendRequest(requestGeneration, ownerId, generation)) setOverview(nextOverview)
       }
     } catch (value) {
-      if (!(await isCurrentRequest(ownerId, generation))) return
+      if (!(await isCurrentLegendRequest(requestGeneration, ownerId, generation))) return
       if (isUnauthorized(value)) onSessionExpired()
       else setError(errorMessage(value))
     } finally {
       if (requestGeneration.current === generation) setSavingConsent(false)
     }
-  }, [isCurrentRequest, onSessionExpired, ownerId, requestGeneration, savingConsent, setConsent, setError, setMessage, setOverview, setSavingConsent, shouldLoadOverview])
+  }, [onSessionExpired, ownerId, requestGeneration, savingConsent, setConsent, setError, setMessage, setOverview, setSavingConsent, shouldLoadOverview])
 }
 
 export function useTerritorialLegendsController({ ownerId, shouldLoadOverview, onSessionExpired }: TerritorialLegendsControllerProps) {
@@ -82,8 +79,6 @@ export function useTerritorialLegendsController({ ownerId, shouldLoadOverview, o
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const requestGeneration = useRef(0)
-
-  const isCurrentRequest = useCurrentLegendRequest(requestGeneration)
 
   const refresh = useCallback(async () => {
     if (!ownerId) return
@@ -97,11 +92,11 @@ export function useTerritorialLegendsController({ ownerId, shouldLoadOverview, o
         loadMobileTerritorialLegendConsent(),
         shouldLoadOverview ? loadMobileTerritorialLegendOverview() : Promise.resolve(null),
       ])
-      if (!(await isCurrentRequest(ownerId, generation))) return
+      if (!(await isCurrentLegendRequest(requestGeneration, ownerId, generation))) return
       setConsent(nextConsent)
       if (nextOverview) setOverview(nextOverview)
     } catch (value) {
-      if (!(await isCurrentRequest(ownerId, generation))) return
+      if (!(await isCurrentLegendRequest(requestGeneration, ownerId, generation))) return
       if (isUnauthorized(value)) onSessionExpired()
       else setError(errorMessage(value))
     } finally {
@@ -110,7 +105,7 @@ export function useTerritorialLegendsController({ ownerId, shouldLoadOverview, o
         setOverviewLoading(false)
       }
     }
-  }, [isCurrentRequest, onSessionExpired, ownerId, shouldLoadOverview])
+  }, [onSessionExpired, ownerId, requestGeneration, shouldLoadOverview])
 
   const [previousScope, setPreviousScope] = useState({ ownerId, shouldLoadOverview })
   syncLegendControllerScope(previousScope, { ownerId, shouldLoadOverview }, () => {
@@ -144,11 +139,11 @@ export function useTerritorialLegendsController({ ownerId, shouldLoadOverview, o
           loadMobileTerritorialLegendConsent(),
           shouldLoadOverview ? loadMobileTerritorialLegendOverview() : Promise.resolve(null),
         ])
-        if (!(await isCurrentRequest(ownerId, generation))) return
+        if (!(await isCurrentLegendRequest(requestGeneration, ownerId, generation))) return
         setConsent(nextConsent)
         if (nextOverview) setOverview(nextOverview)
       } catch (value) {
-        if (!(await isCurrentRequest(ownerId, generation))) return
+        if (!(await isCurrentLegendRequest(requestGeneration, ownerId, generation))) return
         if (isUnauthorized(value)) onSessionExpired()
         else setError(errorMessage(value))
       } finally {
@@ -162,10 +157,10 @@ export function useTerritorialLegendsController({ ownerId, shouldLoadOverview, o
       requestGeneration.current += 1
       unsubscribe()
     }
-  }, [isCurrentRequest, onSessionExpired, ownerId, shouldLoadOverview])
+  }, [onSessionExpired, ownerId, requestGeneration, shouldLoadOverview])
 
   const setTerritorialLegendConsent = useSetTerritorialLegendConsent({
-    ownerId, savingConsent, shouldLoadOverview, requestGeneration, isCurrentRequest,
+    ownerId, savingConsent, shouldLoadOverview, requestGeneration,
     setConsent, setOverview, setError, setMessage, setSavingConsent, onSessionExpired,
   })
 
