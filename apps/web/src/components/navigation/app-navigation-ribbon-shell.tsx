@@ -6,6 +6,7 @@ import useSWR from "swr";
 import Link from "next/link";
 
 import type { UserIdentity } from "@/lib/authz";
+import type { AppProfile } from "@/lib/profiles";
 import {
   fetchCurrentAccountIdentity,
   type CurrentAccountIdentity,
@@ -60,7 +61,7 @@ function RibbonDesktopSpaceNavigation({ spaces, activeSpaceId, locale, onTrackNa
 }
 
 
-function RibbonPrimaryAndUtilityNavigation({locale,effectiveProfile,activeSpaceId,pathname,ribbonChrome,spaces,onTrackNavigation,openUtilityMenuId,handleUtilityMenuChange}:{locale:Parameters<typeof AppNavigationBlockDropdown>[0]["locale"];effectiveProfile:AppNavigationRibbonProps["currentProfile"];activeSpaceId:NavigationSpace["id"]|null;pathname:string;ribbonChrome:Parameters<typeof RibbonFeedbackMenu>[0]["ribbonChrome"];spaces:NavigationSpace[];onTrackNavigation:Parameters<typeof AppNavigationBlockDropdown>[0]["onTrackNavigation"];openUtilityMenuId:RibbonUtilityMenuId|null;handleUtilityMenuChange:(menuId:RibbonUtilityMenuId,open:boolean)=>void}) {
+function RibbonPrimaryAndUtilityNavigation({locale,effectiveProfile,activeSpaceId,pathname,ribbonChrome,spaces,onTrackNavigation,openUtilityMenuId,handleUtilityMenuChange}:{locale:Parameters<typeof AppNavigationBlockDropdown>[0]["locale"];effectiveProfile:AppProfile;activeSpaceId:NavigationSpace["id"]|null;pathname:string;ribbonChrome:Parameters<typeof RibbonFeedbackMenu>[0]["ribbonChrome"];spaces:NavigationSpace[];onTrackNavigation:Parameters<typeof AppNavigationBlockDropdown>[0]["onTrackNavigation"];openUtilityMenuId:RibbonUtilityMenuId|null;handleUtilityMenuChange:(menuId:RibbonUtilityMenuId,open:boolean)=>void}) {
   return (
           <div className="contents xl:col-start-1 xl:flex xl:min-w-0 xl:items-center xl:justify-start xl:gap-2">
             <div data-navigation-group="primary" data-navigation-tutorial-target="primary" role="group" aria-label={locale === "fr" ? "Navigation principale" : "Primary navigation"} className="cmm-navigation-group cmm-navigation-group--primary flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">

@@ -143,6 +143,9 @@ function sourceData(
     communityEventsAvailability: "available",
     actionMediaReadyCountByActionId: {},
     actionMediaAvailability: "available",
+    actionParticipation: { availability: "unavailable", actionIds: [] },
+    actionRegistrations: { availability: "unavailable", actionIds: [] },
+    actionCorpusAvailability: "available",
     ...overrides,
   };
 }
@@ -179,6 +182,9 @@ describe("multi-action report server resolver", () => {
       communityEventsAvailability: "available",
       actionMediaReadyCountByActionId: {},
       actionMediaAvailability: "available",
+      actionParticipation: { availability: "unavailable", actionIds: [] },
+      actionRegistrations: { availability: "unavailable", actionIds: [] },
+      actionCorpusAvailability: "available",
     });
     mocks.computeReportModel.mockReturnValue(reportModelFixture());
     mocks.buildPdfData.mockReturnValue(pdfDataFixture());
@@ -242,6 +248,9 @@ describe("multi-action report server resolver", () => {
       communityEventsAvailability: "available",
       actionMediaReadyCountByActionId: { "with-ready-media": 1 },
       actionMediaAvailability: "available",
+      actionParticipation: { availability: "unavailable", actionIds: [] },
+      actionRegistrations: { availability: "unavailable", actionIds: [] },
+      actionCorpusAvailability: "available",
     });
 
     const filters = {

@@ -157,7 +157,7 @@ export function buildReportGenerationResumeConfig(
 ): ReportGenerationResumeConfig {
   const period = resolvePeriod(record);
   const scope = resolveScope(record);
-  const { detailLevel, modules, filters, theme } = resolveResumeMetadata(record);
+  const { detailLevel, modules, filters, selection, theme } = resolveResumeMetadata(record);
 
   return {
     generationId: record.id,
@@ -167,6 +167,7 @@ export function buildReportGenerationResumeConfig(
     detailLevel,
     modules,
     filters,
+    selection,
     theme,
     unknownParameters: buildResumeUnknownParameters(
       period,

@@ -1,15 +1,30 @@
 import { describe, expect, it } from "vitest";
-import type { ActionDataContract } from "@/lib/actions/data-contract";
+import { buildActionDataContract, type ActionDataContract } from "@/lib/actions/data-contract";
 import { buildReportDepartmentOptions, DEFAULT_REPORT_SELECTION, filterContractsByReportSelection, normalizeReportSelection } from "./report-selection";
 
-function contract(id: string, values: Partial<Pick<ActionDataContract, "location" | "metadata">> = {}): ActionDataContract {
-  return {
-    id, type: "action", status: "approved", source: "public.actions", publishedAt: "2026-01-02T00:00:00Z", moderationVisibility: "visible",
-    location: values.location ?? { label: "Paris", latitude: null, longitude: null, departmentCode: "75", departmentName: "Paris" },
-    geometry: { kind: "point", coordinates: [], geojson: null, confidence: null, geometrySource: "missing", origin: "unknown" },
-    dates: { observedAt: "2026-01-02", createdAt: null, importedAt: null, validatedAt: null },
-    metadata: { actorName: null, associationName: null, organizerType: "association", groupJoinEnabled: false, actionPhase: "post_action_complete", preparationData: null, placeType: null, departureLocationLabel: null, arrivalLocationLabel: null, routeStyle: null, routeAdjustmentMessage: null, notes: null, notesPlain: null, submissionMode: null, wasteBreakdown: null, photos: null, visionEstimate: null, wasteKg: null, cigaretteButts: null, volunteersCount: null, durationMinutes: 0, manualDrawing: null, ...values.metadata },
-  };
+function contract(
+  id: string,
+  values: {
+    location?: ActionDataContract["location"];
+    metadata?: Pick<ActionDataContract["metadata"], "organizerType">;
+  } = {},
+): ActionDataContract {
+  const location = values.location ?? { label: "Paris", latitude: null, longitude: null, departmentCode: "75", departmentName: "Paris" };
+  const base = buildActionDataContract({
+    id,
+    type: "action",
+    status: "approved",
+    source: "public.actions",
+    observedAt: "2026-01-02",
+    createdAt: null,
+    locationLabel: location.label,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    departmentCode: location.departmentCode,
+    departmentName: location.departmentName,
+    organizerType: values.metadata?.organizerType ?? "association",
+  });
+  return { ...base, location };
 }
 
 describe("report selection", () => {

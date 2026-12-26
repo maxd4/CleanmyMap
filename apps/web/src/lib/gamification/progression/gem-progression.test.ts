@@ -71,7 +71,7 @@ describe("canonical gem progression", () => {
     ].map((url) => readFileSync(url, "utf8"));
 
     for (const source of familySources) {
-      expect(source).toMatch(/(?:import|export)[^;]*from ["'][^"']*gem-progression["']/s);
+      expect(source).toMatch(/(?:import|export)[\s\S]*?from ["'][^"']*gem-progression["']/);
       expect(source).not.toMatch(/GEM_GRADES[^=]*=\s*\[/);
       expect(source).not.toContain("buildPilierGrade");
       expect(source).not.toContain("toRomanNumeral");

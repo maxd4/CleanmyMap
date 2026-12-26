@@ -354,7 +354,7 @@ export function useAccountSetupController({
   const publicDisplayName = buildAccountSetupPublicName({
     firstName: trimmedFirstName,
     lastName: trimmedLastName,
-    handle: initialHandle,
+    handle: initialHandle ?? undefined,
     userId: user?.id,
     mode: displayNameMode,
   });

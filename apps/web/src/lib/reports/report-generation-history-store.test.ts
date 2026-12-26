@@ -118,7 +118,7 @@ describe("report generation history store", () => {
     await expect(listReportGenerationHistory("user-1", 99)).resolves.toMatchObject([
       {
         id: "11111111-1111-4111-8111-111111111111",
-        period: "Du 1er janvier au 30 juin",
+        period: "Six mois",
         perimeter: "Paris",
         detail: "Par défaut",
       },

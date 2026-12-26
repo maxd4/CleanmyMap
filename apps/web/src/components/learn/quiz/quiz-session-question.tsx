@@ -238,7 +238,7 @@ function QuestionOptionButtons(props: QuizSessionQuestionProps) {
 }
 
 function QuestionPromptActions(props: QuizSessionQuestionProps) {
-  const { isSchoolMode, isCollectiveMode, showChoices, showAnswer, question, shouldHideChoices, onSelectOption } = props;
+  const { locale, isSchoolMode, isCollectiveMode, showChoices, showAnswer, question, shouldHideChoices, onSelectOption } = props;
   return (<>
       {isSchoolMode && isCollectiveMode && showChoices && !showAnswer ? (
         <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">

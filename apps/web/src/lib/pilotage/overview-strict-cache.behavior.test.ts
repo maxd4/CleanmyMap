@@ -27,7 +27,7 @@ vi.mock("@/lib/supabase/server", () => ({
   getSupabaseServerClient: vi.fn(() => ({})),
 }));
 
-vi.mock("../actions/unified-source", () => ({
+vi.mock("../actions/unified-source/fetch", () => ({
   fetchUnifiedActionContracts: fetchUnifiedMock,
 }));
 
@@ -151,7 +151,7 @@ describe("strict public completed corpus cache recovery", () => {
       });
 
     const first = await loadPilotageOverview({
-      periodDays: 30,
+      periodDays: 365,
       limit: 1500,
       publishedCompletedOnly: true,
     });
@@ -159,7 +159,7 @@ describe("strict public completed corpus cache recovery", () => {
     expect(first.comparison.current.approvedActions).toBe(0);
 
     const second = await loadPilotageOverview({
-      periodDays: 30,
+      periodDays: 365,
       limit: 1500,
       publishedCompletedOnly: true,
     });
@@ -169,7 +169,7 @@ describe("strict public completed corpus cache recovery", () => {
 
     // Valid overview is cached
     const third = await loadPilotageOverview({
-      periodDays: 30,
+      periodDays: 365,
       limit: 1500,
       publishedCompletedOnly: true,
     });

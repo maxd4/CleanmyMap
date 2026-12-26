@@ -14,7 +14,7 @@ import {
 } from "./api-boundary-analysis";
 import { extractLocalFunctionBodies } from "./api-boundary-function-analysis";
 
-function isSourceFile(filePath: string): boolean {
+function isSourceFile(filePath: Parameters<typeof statSync>[0]): boolean {
   try {
     return statSync(filePath).isFile();
   } catch {

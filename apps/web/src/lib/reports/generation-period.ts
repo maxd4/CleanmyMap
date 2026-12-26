@@ -85,8 +85,10 @@ function addCivilDays(value: string, days: number): string {
   return formatUtcCivilDate(new Date(Date.UTC(parts.year, parts.month, parts.day + days)));
 }
 
-function isVersionedCivilPeriod(period: ReportGenerationPeriodId): boolean {
-  return period.endsWith("_v2");
+function isVersionedCivilPeriod(
+  period: ReportGenerationPeriodId,
+): period is Exclude<ReportGenerationPeriodId, "custom_range" | "custom_range_v2"> {
+  return period !== "custom_range" && period !== "custom_range_v2" && period.endsWith("_v2");
 }
 
 function parseCivilDate(value: string): Date | null {
@@ -238,7 +240,10 @@ export function filterReportGenerationContracts(
   period: ReportGenerationPeriodId | ReportGenerationPeriodSelection,
   now: Date,
 ): ActionDataContract[] {
-  if (typeof period === "string" && isVersionedCivilPeriod(period)) {
+  if (typeof period === "string" && (period === "custom_range_v2" || isVersionedCivilPeriod(period))) {
+    if (period === "custom_range_v2") {
+      throw new RangeError("Custom report generation dates require an explicit selection.");
+    }
     const bounds = getReportGenerationPeriodDateBounds({ id: period }, now);
     return contracts.filter((contract) => {
       if (contract.status !== "approved") return false;

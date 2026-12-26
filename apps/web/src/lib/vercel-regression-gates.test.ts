@@ -36,10 +36,6 @@ function readBaseline(): VercelBaseline {
   return JSON.parse(raw) as VercelBaseline;
 }
 
-function readBaselineApiRoutes(): string[] {
-  return readBaseline().apiRoutes ?? [];
-}
-
 function scanFixture(files: Record<string, string>) {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-vercel-audit-"));
 

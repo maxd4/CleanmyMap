@@ -158,7 +158,7 @@ export type ExecutiveNarrative = {
   watchouts: string[];
 };
 
-export function buildExecutiveNarrative(report: ReportModel): ExecutiveNarrative {
+export function buildExecutiveNarrative(report: Omit<ReportModel, "executive">): ExecutiveNarrative {
   const wasteKnown = report.totals.knownWasteActions === undefined
     ? true
     : report.totals.knownWasteActions > 0;

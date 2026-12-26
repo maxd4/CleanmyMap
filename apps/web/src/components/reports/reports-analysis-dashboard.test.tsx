@@ -8,6 +8,7 @@ import { ReportsAnalysisDashboard } from "./reports-analysis-dashboard";
 
 const displayPreferences = vi.hoisted(() => ({
   displayMode: "exhaustif" as "exhaustif" | "minimaliste" | "sobre",
+  locale: "fr" as const,
 }));
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({

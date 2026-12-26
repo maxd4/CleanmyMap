@@ -69,7 +69,7 @@ function makeInputs() {
   } satisfies ParisPressureSnapshot;
   const graph = {
     networkKey: "paris-pantheon-jardin-des-plantes" as const,
-    importerVersion: "pedestrian-network-v2" as const,
+    importerVersion: "pedestrian-network-v3" as const,
     bounds: { south: 48.85, west: 2.34, north: 48.86, east: 2.36 },
     sourceSha256: "a".repeat(64),
     sourceRetrievedAt: "2026-11-04T00:00:00.000Z",
