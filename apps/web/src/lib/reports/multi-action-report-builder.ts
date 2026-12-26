@@ -116,6 +116,10 @@ export function buildMultiActionReportGenerationResult(params: {
       report: model.report,
       contracts: selection.filteredContracts,
       eventAvailability: model.dataAvailability.communityEventsAvailability,
+      wasteCategories: {
+        categories: model.wasteProfile.categories,
+        coveragePercent: model.wasteProfile.coveragePercent,
+      },
     }),
     payload: {
       title: snapshot.data.title,

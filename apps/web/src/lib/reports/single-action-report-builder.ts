@@ -110,6 +110,10 @@ export function buildSingleActionReportGenerationResult(params: {
       report: model.report,
       contracts: [params.contract],
       eventAvailability: "unavailable",
+      wasteCategories: {
+        categories: model.wasteProfile.categories,
+        coveragePercent: model.wasteProfile.coveragePercent,
+      },
     }),
     payload: {
       title: data.title,

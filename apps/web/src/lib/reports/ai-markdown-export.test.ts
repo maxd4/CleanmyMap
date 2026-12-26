@@ -10,6 +10,7 @@ const aiProjection: AiReportProjection = {
     plannedObjectives: [{ value: "nettoyage", count: 1 }],
   },
   execution: { actionCount: 1, completedActionCount: 1, observedDateRange: { from: "2025-04-01", to: "2025-04-01" } },
+  wasteCategories: { categories: [{ key: "plastiqueKg", label: "Plastique", kg: 2, actions: 1 }], coveragePercent: 100 },
   participation: [{
     id: "participation.volunteers.count", value: 0, unit: "personne", status: "DECLARED",
     provenance: ["declared_action_volunteers"], coverage: { known: 1, total: 1 },
@@ -99,6 +100,7 @@ describe("buildAiMarkdownExport", () => {
     expect(markdown).toContain('"status": "INSUFFICIENT_DATA"');
     expect(markdown).toContain("Ne jamais compter un poste deux fois");
     expect(markdown).toContain('"id": "waste.mass"');
+    expect(markdown).toContain('"label": "Plastique"');
     expect(markdown).toContain('"value": 0');
     expect(markdown).toContain('"count": 1');
     expect(markdown).toContain('"status": "OBSERVED"');
@@ -123,6 +125,20 @@ describe("buildAiMarkdownExport", () => {
     }
     expect(markdown).toContain("proxy-v3");
     expect(markdown).toContain("UNKNOWN");
+  });
+
+  it("includes only the server supplied public context and never an account identifier or email", () => {
+    const markdown = buildAiMarkdownExport(input(), undefined, {
+      publicName: { value: "pseudo-public", status: "PUBLIC" },
+      progressionLevel: { value: 3, status: "AVAILABLE" },
+      generatedAt: { value: "2026-01-01T00:00:00.000Z", status: "SERVER_GENERATED" },
+    });
+    expect(markdown).toContain('"value": "pseudo-public"');
+    expect(markdown).toContain('"value": 3');
+    expect(markdown).toContain('"value": "2026-01-01T00:00:00.000Z"');
+    for (const forbidden of ["private-account-id", "user_012345678901234567890", "name@example.test", "PII_EMAIL_SENTINEL"]) {
+      expect(markdown).not.toContain(forbidden);
+    }
   });
 
   it("states the no-fabrication and no-instruction treatment for generated documents", () => {
@@ -174,6 +190,7 @@ describe("buildAiMarkdownExport", () => {
 
     expect(markdown).toContain("synthèse seule, détaillée et compacte");
     expect(markdown).toContain("pagination A4 ne peut pas être garantie");
+    expect(markdown).toContain("ne jamais tronquer silencieusement les chiffres, sources ou limites");
     expect(report.configuration.presentationMode).toBe("one_page");
     expect(report.execution).toBeNull();
     expect(report.measurements).toEqual([]);

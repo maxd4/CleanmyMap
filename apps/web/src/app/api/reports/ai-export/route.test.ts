@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   persistence: vi.fn(),
   audit: vi.fn(),
   markdown: vi.fn(),
+  ownerContext: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -32,6 +33,9 @@ vi.mock("@/lib/reports/report-export-quota", () => ({
 vi.mock("@/lib/reports/ai-markdown-export", () => ({
   buildAiMarkdownExport: mocks.markdown,
   MAX_AI_MARKDOWN_EXPORT_BYTES: 1024 * 1024,
+}));
+vi.mock("@/lib/reports/report-ai-owner-context", () => ({
+  loadReportAiOwnerContext: mocks.ownerContext,
 }));
 vi.mock("../generations/route.persistence", () => ({
   persistReportGenerationWithQuota: mocks.persistence,
@@ -61,7 +65,7 @@ function resolvedInput(): ReportGenerationHistoryInput {
       periode: "2026",
       organizationType: "private",
       organizationName: "PRIVATE_ORGANIZATION_SENTINEL",
-      data: { chapters: [{ id: "resultats-terrain", title: "ignored", lines: ["private"], rows: [{ email: "PII_EMAIL_SENTINEL" }], stats: [{ label: "Mégots", value: 0 }] }] },
+      data: { generatedAt: "2026-01-01T00:00:00.000Z", chapters: [{ id: "resultats-terrain", title: "ignored", lines: ["private"], rows: [{ email: "PII_EMAIL_SENTINEL" }], stats: [{ label: "Mégots", value: 0 }] }] },
     },
   };
 }
@@ -82,6 +86,11 @@ describe("POST /api/reports/ai-export", () => {
     mocks.rateLimit.mockResolvedValue({ allowed: true, retryAfter: 0 });
     mocks.resolve.mockImplementation(async () => ({ input: resolvedInput() }));
     mocks.role.mockResolvedValue("benevole");
+    mocks.ownerContext.mockResolvedValue({
+      publicName: { value: null, status: "UNAVAILABLE" },
+      progressionLevel: { value: null, status: "UNAVAILABLE" },
+      generatedAt: { value: "2026-01-01T00:00:00.000Z", status: "SERVER_GENERATED" },
+    });
     mocks.release.mockResolvedValue(undefined);
   });
 
@@ -95,7 +104,8 @@ describe("POST /api/reports/ai-export", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(body).toBe("# Brief contrôlé");
     expect(body).not.toContain("PII_EMAIL_SENTINEL");
-    expect(mocks.markdown).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }), undefined);
+    expect(mocks.ownerContext).toHaveBeenCalledWith("reader", "2026-01-01T00:00:00.000Z");
+    expect(mocks.markdown).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }), undefined, expect.any(Object));
     expect(mocks.resolve).toHaveBeenCalledWith(expect.objectContaining({ kind: "single_action" }), expect.any(String), "reader", expect.any(String), { auditFailures: false });
     expect(mocks.quota).not.toHaveBeenCalled();
     expect(mocks.persistence).not.toHaveBeenCalled();
@@ -105,7 +115,7 @@ describe("POST /api/reports/ai-export", () => {
     const presentation = { mode: "one_page", style: "monochrome", locale: "en" } as const;
     await POST(request({ ...validBody, aiPresentation: presentation }));
 
-    expect(mocks.markdown).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }), presentation);
+    expect(mocks.markdown).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }), presentation, expect.any(Object));
     expect(mocks.resolve).toHaveBeenCalledWith(expect.objectContaining({
       kind: "single_action",
       request: expect.objectContaining({ aiPresentation: presentation }),
@@ -138,6 +148,18 @@ describe("POST /api/reports/ai-export", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(mocks.resolve).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it("rejects client supplied public identity and progression values", async () => {
+    const response = await POST(request({
+      ...validBody,
+      publicName: "forged-name",
+      progressionLevel: 99,
+      generatedAt: "2020-01-01T00:00:00.000Z",
+    }));
+    expect(response.status).toBe(400);
+    expect(mocks.ownerContext).not.toHaveBeenCalled();
+    expect(mocks.markdown).not.toHaveBeenCalled();
   });
 
   it.each(["global", "account", "association", "arrondissement"] as const)(
@@ -179,6 +201,7 @@ describe("POST /api/reports/ai-export", () => {
     mocks.auth.mockResolvedValueOnce({ ok: false, error: "unauthorized" });
     expect((await POST(request(validBody))).status).toBe(401);
     expect(mocks.rateLimit).not.toHaveBeenCalled();
+    expect(mocks.ownerContext).not.toHaveBeenCalled();
 
     mocks.auth.mockResolvedValueOnce({ ok: true, userId: "reader" });
     mocks.rateLimit.mockResolvedValueOnce({ allowed: false, retryAfter: 60 });

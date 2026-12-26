@@ -35,6 +35,10 @@ export type AiReportProjection = {
     completedActionCount: number;
     observedDateRange: { from: string; to: string } | null;
   };
+  wasteCategories: {
+    categories: Array<{ key: string; label: string; kg: number; actions: number }>;
+    coveragePercent: number;
+  };
   participation: AiReportMetric[];
   measurements: AiReportMetric[];
   analyses: AiReportMetric[];
@@ -289,6 +293,7 @@ export function buildAiReportProjection(params: {
   report: ReportModel;
   contracts: ActionDataContract[];
   eventAvailability: "available" | "partial" | "unavailable";
+  wasteCategories?: AiReportProjection["wasteCategories"];
 }): AiReportProjection {
   const { report, contracts, eventAvailability } = params;
   const actionCount = report.totals.actions;
@@ -314,6 +319,7 @@ export function buildAiReportProjection(params: {
       completedActionCount: contracts.filter(({ metadata }) => metadata.actionPhase === "post_action_complete").length,
       observedDateRange: dates.length > 0 ? { from: dates[0]!, to: dates.at(-1)! } : null,
     },
+    wasteCategories: params.wasteCategories ?? { categories: [], coveragePercent: 0 },
     participation: buildParticipationMetrics(report, eventAvailability, actionCount),
     measurements: buildMeasurementMetrics({ report, actionCount, knownWasteActions, knownButtsActions, wasteMethods, buttsVersions }),
     analyses: buildAnalysisMetrics(report, knownWasteActions, knownButtsActions, actionCount),

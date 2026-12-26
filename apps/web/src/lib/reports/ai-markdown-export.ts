@@ -1,6 +1,7 @@
 import type { ReportGenerationHistoryInput } from "@/lib/reports/report-generation-history-contract";
 import type { ReportAdvancedFilters } from "@/lib/reports/report-advanced-filters";
 import type { AiReportMetric } from "@/lib/reports/report-ai-projection";
+import type { ReportAiOwnerContext } from "@/lib/reports/report-ai-owner-context";
 import { buildReportProductionFootprintReference } from "@/lib/reports/report-production-footprint";
 import {
   resolveReportAiPresentation,
@@ -175,6 +176,9 @@ function projectAiData(input: ReportGenerationHistoryInput, locale: ReportAiLoca
   return {
     context,
     execution,
+    wasteCategories: input.modules.dataAndCartography && projection
+      ? projection.wasteCategories
+      : { categories: [], coveragePercent: null },
     participation: input.modules.dataAndCartography
       ? metrics.filter(({ id }) => id.startsWith("participation."))
       : [],
@@ -196,6 +200,7 @@ function projectAiData(input: ReportGenerationHistoryInput, locale: ReportAiLoca
 export function buildAiMarkdownExport(
   input: ReportGenerationHistoryInput,
   requestedPresentation?: Partial<ReportAiPresentation>,
+  ownerContext?: ReportAiOwnerContext,
 ): string {
   const presentation = resolveReportAiPresentation({
     requested: requestedPresentation,
@@ -228,6 +233,15 @@ export function buildAiMarkdownExport(
     },
     context: projected.context,
     execution: projected.execution,
+    wasteCategories: projected.wasteCategories,
+    ownerContext: ownerContext ?? {
+      publicName: { value: null, status: "UNAVAILABLE" },
+      progressionLevel: { value: null, status: "UNAVAILABLE" },
+      generatedAt: {
+        value: input.payload.data.generatedAt,
+        status: "SERVER_GENERATED",
+      },
+    },
     participation: projected.participation,
     measurements: projected.measurements,
     analyses: projected.analyses,

@@ -4,6 +4,7 @@ import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { buildAiMarkdownExport, MAX_AI_MARKDOWN_EXPORT_BYTES } from "@/lib/reports/ai-markdown-export";
 import { REPORT_API_RATE_LIMIT } from "@/lib/reports/report-export-quota-contract";
 import { getReportExportDailyLimit } from "@/lib/reports/report-export-quota-contract";
+import { loadReportAiOwnerContext } from "@/lib/reports/report-ai-owner-context";
 import { releaseReportExportSlot, reserveReportExportSlot, resolveReportExportRole } from "@/lib/reports/report-export-quota";
 import { createServerRateLimitResponse, verifyRateLimit } from "@/lib/rate-limit/server";
 import {
@@ -93,7 +94,15 @@ export async function POST(request: Request): Promise<Response> {
 
   let markdown: string;
   try {
-    markdown = buildAiMarkdownExport(resolved.input, parsed.request.request.aiPresentation);
+    const ownerContext = await loadReportAiOwnerContext(
+      access.userId,
+      resolved.input.payload.data.generatedAt,
+    );
+    markdown = buildAiMarkdownExport(
+      resolved.input,
+      parsed.request.request.aiPresentation,
+      ownerContext,
+    );
   } catch (error) {
     if (reservation?.allowed) {
       await releaseReportExportSlot({ userId: access.userId, reservation }).catch(() => undefined);
