@@ -360,7 +360,14 @@ export function planRoute(input: RoutePlannerInput): RoutePlannerResult {
   }
 
   return {
-    stops,
+    stops: optimizeSelectedStopsOrder({
+      stops,
+      origin: input.origin,
+      arrival: input.arrival,
+      routeTopology,
+      budgetMinutes,
+      buildOperationalBudget,
+    }),
     diagnostics: {
       excludedUnsafe: input.candidates.length - safeCandidates.length,
       excludedByTravelBudget,
@@ -377,6 +384,124 @@ export function planRoute(input: RoutePlannerInput): RoutePlannerResult {
       ],
     },
   };
+}
+
+function totalPathDistanceKm(
+  stops: readonly PlannedRouteStop[],
+  origin: RoutePlannerOrigin,
+  end: { latitude: number; longitude: number } | null,
+): number {
+  let distance = 0;
+  let previous: { latitude: number; longitude: number } = origin;
+  for (const stop of stops) {
+    distance += routeDistanceKm(previous, stop.candidate);
+    previous = stop.candidate;
+  }
+  if (end) {
+    distance += routeDistanceKm(previous, end);
+  }
+  return distance;
+}
+
+/**
+ * Deterministic 2-opt pass over already-selected stops to eliminate
+ * back-and-forth zig-zags (especially on open routes where a high-priority
+ * stop near the arrival is picked greedily first). Preserves budget invariants.
+ */
+function optimizeSelectedStopsOrder(params: {
+  stops: PlannedRouteStop[];
+  origin: RoutePlannerOrigin;
+  arrival?: RoutePlannerOrigin;
+  routeTopology: RouteTopology;
+  budgetMinutes: number;
+  buildOperationalBudget: (
+    candidates: readonly RoutePlannerCandidate[],
+    travelMinutes: number,
+  ) => RouteOperationalBudget | null;
+}): PlannedRouteStop[] {
+  const { stops, origin, arrival, routeTopology, budgetMinutes, buildOperationalBudget } = params;
+  if (stops.length < 2) return stops;
+
+  const end: { latitude: number; longitude: number } | null =
+    routeTopology === "loop" ? origin : (arrival ?? null);
+
+  let bestOrder = [...stops];
+  let bestDistance = totalPathDistanceKm(bestOrder, origin, end);
+  const initialDistance = bestDistance;
+  const maxPasses = stops.length * stops.length;
+
+  for (let pass = 0; pass < maxPasses; pass += 1) {
+    let improved = false;
+    for (let i = 0; i < bestOrder.length - 1; i += 1) {
+      for (let j = i + 1; j < bestOrder.length; j += 1) {
+        const candidateOrder = [
+          ...bestOrder.slice(0, i),
+          ...bestOrder.slice(i, j + 1).reverse(),
+          ...bestOrder.slice(j + 1),
+        ];
+        const candidateDistance = totalPathDistanceKm(candidateOrder, origin, end);
+        if (candidateDistance < bestDistance - 1e-9) {
+          bestOrder = candidateOrder;
+          bestDistance = candidateDistance;
+          improved = true;
+        }
+      }
+    }
+    if (!improved) break;
+  }
+
+  if (bestDistance >= initialDistance - 1e-9) {
+    return stops;
+  }
+
+  const reordered: PlannedRouteStop[] = [];
+  let current: { latitude: number; longitude: number } = origin;
+  let cumulativeDistanceKm = 0;
+  let cumulativeTravelMinutes = 0;
+
+  for (const stop of bestOrder) {
+    const incrementalDistanceKm = routeDistanceKm(current, stop.candidate);
+    const incrementalTravelMinutes = travelMinutesForDistance(incrementalDistanceKm);
+    const nextCumulativeDistanceKm = cumulativeDistanceKm + incrementalDistanceKm;
+    const nextCumulativeTravelMinutes = cumulativeTravelMinutes + incrementalTravelMinutes;
+    const returnDistanceKm = end ? routeDistanceKm(stop.candidate, end) : 0;
+    const returnTravelMinutes = travelMinutesForDistance(returnDistanceKm);
+    const loopDistanceKm = nextCumulativeDistanceKm + returnDistanceKm;
+    const loopTravelMinutes = nextCumulativeTravelMinutes + returnTravelMinutes;
+    const operationalBudget = buildOperationalBudget(
+      [...reordered.map(({ candidate }) => candidate), stop.candidate],
+      loopTravelMinutes,
+    );
+    const loopOperationalMinutes = operationalBudget?.totalMinutes ?? null;
+    const feasible = operationalBudget === null
+      ? (loopOperationalMinutes ?? loopTravelMinutes) <= budgetMinutes + 1e-9
+      : operationalBudget.totalMinutes === null
+        ? loopTravelMinutes <= budgetMinutes + 1e-9
+        : operationalBudget.withinBudget === true;
+
+    if (!feasible) {
+      // Fall back to original greedy order if prefix operational constraints differ.
+      return stops;
+    }
+
+    reordered.push({
+      candidate: stop.candidate,
+      incrementalDistanceKm,
+      incrementalTravelMinutes,
+      cumulativeTravelMinutes: nextCumulativeTravelMinutes,
+      returnDistanceKm,
+      returnTravelMinutes,
+      loopDistanceKm,
+      loopTravelMinutes,
+      loopOperationalMinutes,
+      ...(operationalBudget ? { operationalBudget } : {}),
+    });
+    current = stop.candidate;
+    cumulativeDistanceKm = nextCumulativeDistanceKm;
+    cumulativeTravelMinutes = nextCumulativeTravelMinutes;
+  }
+
+  return reordered;
 }
 
 export function fallbackRoutePrefixWithinBudget<T extends {

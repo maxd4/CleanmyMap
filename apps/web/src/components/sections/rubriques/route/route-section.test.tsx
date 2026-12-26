@@ -199,14 +199,14 @@ describe("RouteSection explainability wiring", () => {
     });
   });
 
-  it("keeps the event selector and explanation in the route domain", () => {
+  it("keeps the event selector and trigger in the route domain without hypothesis explanation clutter", () => {
     const markup = renderToStaticMarkup(
       <EffectiveAuthStateProvider localDevAuth={{ active: true, role: "benevole" }}>
         <RouteSection />
       </EffectiveAuthStateProvider>,
     );
     expect(markup).toContain("data-route-event-selector");
-    expect(markup).toContain("data-route-explanation");
+    expect(markup).not.toContain("data-route-explanation");
     expect(markup).toContain("Calculer la recommandation");
   });
 
@@ -255,22 +255,25 @@ describe("RouteSection explainability wiring", () => {
     );
   });
 
-  it("renders a complete open multi-group result with unavailable operational budgets", () => {
+  it("renders a simplified open multi-group result without technical provenance clutter", () => {
     const markup = renderRouteResults();
 
-    expect(markup).toContain("Keep groups separate");
-    expect(markup).toContain("Pas de rendez-vous commun");
-    expect(markup).toContain("majorité mégots");
-    expect(markup).toContain("Passages planifiés (ordre)");
-    expect(markup).toContain("hors périmètre");
-    expect(markup).toContain("inconnu (géométrie non vérifiable)");
+    expect(markup).toContain("Passages (ordre)");
     expect(markup).toContain("Trait : continu");
     expect(markup).toContain("data-route-alternative-comparison");
     expect(markup).toContain("data-route-weather-summary");
     expect(markup).toContain("Use patterns");
+    expect(markup).not.toContain("Keep groups separate");
+    expect(markup).not.toContain("Méthode de sélection");
+    expect(markup).not.toContain("data-route-explanation");
+    expect(markup).not.toContain("data-route-risk-summary");
+    expect(markup).not.toContain("data-meeting-opportunities");
+    expect(markup).not.toContain("projection-v1");
+    expect(markup).not.toContain("inconnu (géométrie non vérifiable)");
+    expect(markup).not.toContain("La durée d’action complète n’est pas encore fiable");
   });
 
-  it("renders an English loop with a manual meeting point, measured distances and no method tradeoffs", () => {
+  it("renders a simplified English loop with meeting point coordinates only", () => {
     const markup = renderRouteResults({
       routeTopology: "loop",
       isLoop: true,
@@ -301,12 +304,11 @@ describe("RouteSection explainability wiring", () => {
       ],
     });
 
-    expect(markup).toContain("Boucle de 4.00 km");
-    expect(markup).toContain("waste majority");
-    expect(markup).toContain("relative distance unavailable");
-    expect(markup).toContain("relative time unavailable");
-    expect(markup).toContain("manual point preserved");
-    expect(markup).toContain("No admissible local opportunity.");
+    expect(markup).toContain("4.00 km loop");
+    expect(markup).toContain("48.86000, 2.36000");
+    expect(markup).not.toContain("manual point preserved");
+    expect(markup).not.toContain("No admissible local opportunity.");
+    expect(markup).not.toContain("relative distance unavailable");
   });
 
   it("operates the group selectors, representation radios and PDF pattern handoff", async () => {
@@ -386,9 +388,9 @@ describe("RouteSection explainability wiring", () => {
 
     expect(markup).toContain("Créer une action avec cet itinéraire");
     expect(markup).toContain("Secteur 1");
-    expect(markup).toContain("Passages planifiés (ordre)");
-    expect(markup).toContain("inconnu (géométrie non vérifiable)");
+    expect(markup).toContain("Passages (ordre)");
     expect(markup).toContain("1.50 km");
+    expect(markup).not.toContain("inconnu (géométrie non vérifiable)");
     expect(markup).not.toContain("Aucune boucle exploitable");
   });
 
@@ -445,21 +447,13 @@ describe("RouteSection explainability wiring", () => {
     expect(markup).toContain("Groupe 1 — 4 bénévoles");
     expect(markup).toContain("Groupe 2 — 4 bénévoles");
     expect(markup).toContain("Groupe 3 — 4 bénévoles");
-    expect(markup).toContain("Pas de rendez-vous commun");
     expect(markup).toContain("Rendez-vous intermédiaire");
     expect(markup.match(/data-meeting-point-state="available"/g)).toHaveLength(3);
-    expect(markup).not.toContain("Rendez-vous intermédiaire indisponible pour ce tracé.");
-    expect(markup).toContain("Opportunités locales à proximité");
-    expect(markup).toContain("75 m à vol d’oiseau");
-    expect(markup).toContain("prédiction");
     expect(markup).toContain('aria-label="Légende des boucles"');
-    expect(markup).toContain("La durée d’action complète n’est pas encore fiable");
-    expect(markup).toContain("Pertinence théorique");
-    expect(markup).toContain("Référence parisienne : Référence parisienne théorique");
-    expect(markup).toContain("Groupe 2");
-    expect(markup).toContain("Alerte : pertinence faible pour cet itinéraire.");
-    expect(markup).toContain("Trouver l’itinéraire pertinent le plus proche");
-    expect(markup).toContain('role="status"');
+    expect(markup).not.toContain("Opportunités locales à proximité");
+    expect(markup).not.toContain("La durée d’action complète n’est pas encore fiable");
+    expect(markup).not.toContain("Pertinence théorique");
+    expect(markup).not.toContain("Référence parisienne");
   });
 
   it("labels multi-group open guided routes without treating loop verification as a failure", () => {
@@ -515,7 +509,6 @@ describe("RouteSection explainability wiring", () => {
     );
 
     expect(markup).toContain("Trajets ouverts coordonnés");
-    expect(markup).toContain("Trajet ouvert · ordre respecté");
     expect(markup).not.toContain("Boucle à vérifier");
     expect(markup).not.toContain("Légende des boucles");
     expect(markup).not.toContain("Trouver l’itinéraire pertinent le plus proche");

@@ -593,6 +593,65 @@ describe("route planner V1", () => {
   });
 });
 
+describe("route planner 2-opt stop ordering", () => {
+  it("reorders open-route stops with 2-opt to avoid backtracking from arrival", () => {
+    const pantheon = origin(48.8462, 2.3464);
+    const jardinDesPlantes = origin(48.8439, 2.3587);
+    const candidates = [
+      candidate("rue-saint-jacques", 48.8438, 2.3453, 68),
+      candidate("mouffetard", 48.8415, 2.3495, 88),
+      candidate("contrescarpe", 48.8442, 2.3497, 92),
+      candidate("jardin-plantes-entree", 48.8441, 2.3568, 95),
+    ];
+    const input = plannerInput({
+      origin: pantheon,
+      arrival: jardinDesPlantes,
+      routeTopology: "open",
+      candidates,
+      travelBudgetMinutes: 60,
+      maxStops: 6,
+      priorityVsTravel: 65,
+    });
+
+    const forward = planRoute(input);
+    const reversed = planRoute({ ...input, candidates: [...candidates].reverse() });
+    const ids = forward.stops.map(({ candidate: item }) => item.id);
+
+    expect(ids).toEqual(reversed.stops.map(({ candidate: item }) => item.id));
+    expect(ids.at(-1)).toBe("jardin-plantes-entree");
+    expect(ids[0]).not.toBe("jardin-plantes-entree");
+    expect(forward.stops.at(-1)?.loopDistanceKm).toBeLessThan(2);
+    expect(forward.stops.at(-1)?.loopTravelMinutes).toBeLessThanOrEqual(60);
+  });
+
+  it("reorders loop stops with 2-opt to shorten the tour while staying within budget", () => {
+    const pantheon = origin(48.8462, 2.3464);
+    const candidates = [
+      candidate("east-high", 48.8462, 2.3550, 99),
+      candidate("east-mid", 48.8462, 2.3505, 65),
+      candidate("west-high", 48.8462, 2.3380, 95),
+      candidate("west-mid", 48.8462, 2.3420, 62),
+    ];
+    const result = planRoute(plannerInput({
+      origin: pantheon,
+      routeTopology: "loop",
+      candidates,
+      travelBudgetMinutes: 80,
+      maxStops: 4,
+      priorityVsTravel: 90,
+    }));
+    const ids = result.stops.map(({ candidate: item }) => item.id);
+
+    expect(ids).toHaveLength(4);
+    // Avoids crossing east-high -> west-high -> east-mid -> west-mid.
+    const naiveCrossedOrder = ["east-high", "west-high", "east-mid", "west-mid"];
+    expect(ids).not.toEqual(naiveCrossedOrder);
+    expect(result.stops.at(-1)?.loopTravelMinutes).toBeLessThanOrEqual(80);
+    // East stops stay contiguous and west stops stay contiguous.
+    expect(Math.abs(ids.indexOf("east-high") - ids.indexOf("east-mid"))).toBe(1);
+  });
+});
+
 describe("route planner closed-loop fallback helper", () => {
   it("keeps the fallback prefix and includes the real origin in provider input", () => {
     const stops = [
