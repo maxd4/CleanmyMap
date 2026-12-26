@@ -1,10 +1,11 @@
 # Paquet de pièces du rapport IA — `CURRENT` / pipeline `PLAN`
 
-> **Statut : `CURRENT` pour le paquet v1 produit par l'export IA; `PLAN` pour
-> les gabarits et tout pipeline de rédaction externe.** Le serveur produit un
+> **Statut : `CURRENT` pour le paquet v1 et les six PDF de référence des
+> gabarits; `PLAN` pour l'intégration des gabarits dans le paquet, un pipeline
+> de rédaction externe et la génération de rapports finaux par ces gabarits.** Le serveur produit un
 > Markdown autonome quand aucun CSV utile et autorisé n'est disponible, sinon
 > un ZIP contenant le brief, le CSV agrégé et `manifest.json`. Aucun modèle
-> n'est appelé et aucun gabarit HTML/PDF n'est inclus.
+> n'est appelé et aucun gabarit HTML/PDF n'est inclus dans ce paquet v1.
 
 ## Sélection du conteneur
 
@@ -117,17 +118,16 @@ normalisés et contrôlés pour les collisions; le consommateur doit extraire
 uniquement dans un dossier privé neuf. Le paquet compressé et son contenu
 décompressé sont bornés à 1 Mio, le nombre de fichiers à 16 et les lignes CSV à
 100. Un dépassement renvoie une erreur explicite; rien n'est tronqué. Cette
-version v1 ne déclare ni gabarit futur ni PDF intégré opérationnel.
+version v1 n'intègre pas les gabarits de référence et ne génère pas le PDF
+final d'un rapport IA.
 
-## Gabarits externes — `PLAN`
+## Gabarits externes — références `CURRENT`, intégration `PLAN`
 
-Les structures ci-dessous décrivent des travaux futurs. Aucun gabarit n'est
-encore généré : il n'existe actuellement ni source modifiable ni PDF de
-référence vérifié pour ces variantes. Le plan de mise en page devra avoir sa
-propre version. La source éditable (par exemple HTML/CSS) et le PDF de
-référence seront des fichiers distincts; ce dernier ne sera pas le rapport
-final produit pour une sélection donnée. Aucun de ces éléments n'est créé ou
-embarqué par l'export actuel.
+Les six variantes ont une source HTML/CSS éditable, une fixture explicitement
+fictive et un PDF de référence séparé du rapport final. Les fichiers versionnés
+sont des références visuelles; ils ne sont ni des rapports produits depuis une
+sélection utilisateur ni une activation de génération intégrée. Le ZIP IA v1
+ne les joint pas.
 
 ### Structures et couche de style
 
@@ -151,38 +151,80 @@ jamais la structure ni l'identifiant de variante. Une partie entière omise
 faute de données reste omise; un emplacement vide ne concerne qu'une donnée
 indisponible dans une partie conservée.
 
-### Inventaire maintenable des variantes — `PLAN`
+### Contrat de composition — `template-v1`
 
-Les identifiants sont stables et les lignes ne sont promues à `Généré` qu'après
-vérification de l'existence des deux fichiers, de leurs versions et de leurs
-liens. `En cours` désignera une source modifiable existante dont le PDF de
-référence reste à produire ou vérifier. `plan-v1` versionne ici l'inventaire,
-pas un fichier de gabarit.
+Les trois HTML de structure, le CSS commun, les deux feuilles de style et la
+fixture bilingue sont mutualisés dans
+[`reference-templates/source/`](./reference-templates/source/). Le générateur
+[`render-report-reference-templates.mjs`](../../../apps/web/scripts/render-report-reference-templates.mjs)
+utilise Chromium et Puppeteer du workspace Web et les mêmes dimensions A4 et
+options d'impression que le renderer PDF existant. Il n'appelle aucun modèle
+IA et ne lit aucune donnée applicative.
+
+| Règle | Contrat |
+| --- | --- |
+| Page | A4 portrait, 210 × 297 mm; marges d'impression de 10 mm; zone de contenu 190 × 277 mm. |
+| Composition détaillée — action unique | 2 pages : page 1, titre et avertissement fictif, période/périmètre/date, quatre indicateurs, synthèse, participation et couverture; page 2, catégories et quantités, état des valeurs, détail de l'action, provenance, limites, impacts des actions, empreinte de production et données/parties manquantes. |
+| Composition détaillée — plusieurs actions | 2 pages : page 1, sélection, période, agrégats, synthèse et composition; page 2, tableau ventilé par action, participation, couverture, provenance, limites, impacts des actions, empreinte de production et omissions. |
+| Composition — Une page | 1 page A4 : titre, contexte, quatre KPI, synthèse, résultats agrégés, participation/couverture, impacts des actions, empreinte de production séparée et limites visibles. |
+| Composants communs | En-tête et avertissement, métadonnées, cartes d'indicateurs, tableaux à en-têtes, encadrés de méthode/limites, pied de page et pagination explicite. Aucun composant ne porte une information uniquement par sa couleur. |
+| Styles | Le HTML et les données ne changent pas entre thèmes. `style-monochrome.css` et `style-colorful.css` ne modifient que les variables de présentation. Le contrôle compare le texte extrait des deux styles. |
+| Locales | `lang` et les libellés/contenus viennent de la même fixture `fr`/`en`; les structures ne sont pas dupliquées. Les mêmes valeurs fictives, zones et nombres de pages sont contrôlés dans les deux langues. |
+| Ressources | Aucune image, carte, photo, police distante, lien ou requête externe. Les gabarits n'inventent pas de ressource indisponible. |
+| Données absentes | Une section entièrement sans données est omise dans tout rapport futur. Une valeur inconnue dans une partie conservée garde un état explicite et ne devient jamais zéro. Un module désactivé n'obtient pas de section de remplacement. |
+| Débordement | Le générateur refuse un fichier si une page déborde, si ses blocs sortent de la zone, se chevauchent ou recouvrent le pied de page, ou si le nombre de pages diffère du contrat. Aucun contenu n'est tronqué pour respecter la pagination. |
+
+La fixture `fictional-fixture.json` porte `FICTIONAL_DEMONSTRATION_ONLY`; chaque
+page indique que son contenu est fictif et ne doit pas être cité comme un
+résultat réel. Les masses et comptages ne sont pas des données observées. Les
+impacts des actions sont signalés non calculés; l'empreinte de production est
+indisponible faute de fournisseur, modèle, tokens et outils attestés. Aucun
+facteur environnemental n'est extrapolé.
+
+Reproduction et contrôles locaux, depuis `apps/web` :
+
+```bash
+node scripts/render-report-reference-templates.mjs
+```
+
+La commande régénère les six références françaises, puis rend aussi les six
+variantes anglaises en mémoire pour contrôler leur pagination et leur texte.
+Elle extrait le texte des PDF avec `pdfjs-dist`, vérifie l'avertissement fictif
+sur chaque page, les titres et les agrégats, compare le contenu entre styles,
+et refuse le résultat en cas de débordement, chevauchement, collision avec le
+pied ou pagination inattendue. Les PDF sont des binaires Chromium; leur
+empreinte n'est pas déclarée stable entre versions d'OS ou de navigateur. La
+fidélité d'un outil d'IA externe qui consommerait ces sources reste à démontrer.
+
+### Inventaire maintenable des variantes
+
+`template-v1` versionne les sources et références. Les six identifiants de
+variante restent stables. `Généré` est réservé à une ligne dont le PDF et les
+sources correspondantes existent et ont passé les contrôles ci-dessus. `En
+cours` désigne une source présente avec une référence manquante ou non
+vérifiée. `À générer` désigne l'absence de source ou de PDF vérifié. La date
+indiquée est celle des références v1, pas celle d'un rapport utilisateur.
 
 | Identifiant stable | Structure | Conditions de contenu | Style | Statut | PDF de référence | Source modifiable | Date | Version de fichier | Modèle de production ou révision |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `report-template.single-action.default.monochrome.v1` | Action unique — Par défaut | Une action conservée; parties selon sélection et données | Noir et blanc, sobre | À générer | — | — | — | — | — |
-| `report-template.single-action.default.colorful.v1` | Action unique — Par défaut | Une action conservée; parties selon sélection et données | Coloré | À générer | — | — | — | — | — |
-| `report-template.multi-action.default.monochrome.v1` | Plusieurs actions — Par défaut | Sélection multi-actions; résultats agrégés et parties autorisées | Noir et blanc, sobre | À générer | — | — | — | — | — |
-| `report-template.multi-action.default.colorful.v1` | Plusieurs actions — Par défaut | Sélection multi-actions; résultats agrégés et parties autorisées | Coloré | À générer | — | — | — | — | — |
-| `report-template.one-page-summary.monochrome.v1` | Synthèse — Une page | Résultats connus, couverture et limites conservés | Noir et blanc, sobre | À générer | — | — | — | — | — |
-| `report-template.one-page-summary.colorful.v1` | Synthèse — Une page | Résultats connus, couverture et limites conservés | Coloré | À générer | — | — | — | — | — |
-
-Les tirets indiquent qu'aucune donnée ni aucun fichier n'est disponible; ils
-ne sont pas des liens. Cet inventaire décrit un plan, pas une capacité du
-produit. La reproductibilité du plan et le respect de ses pages et zones par
-différents outils d'IA restent à démontrer.
+| `report-template.single-action.default.monochrome.v1` | Action unique — Par défaut | Une action retenue; parties selon sélection et disponibilité | Noir et blanc, sobre | Généré | [PDF](./reference-templates/pdf/single-action-monochrome.v1.pdf) | [HTML](./reference-templates/source/single-action.html), [CSS commun](./reference-templates/source/common.css), [style](./reference-templates/source/style-monochrome.css), [fixture](./reference-templates/source/fictional-fixture.json), [générateur](../../../apps/web/scripts/render-report-reference-templates.mjs) | 2026-12-26 | `template-v1` | Chromium + Puppeteer; aucun modèle IA |
+| `report-template.single-action.default.colorful.v1` | Action unique — Par défaut | Une action retenue; parties selon sélection et disponibilité | Coloré | Généré | [PDF](./reference-templates/pdf/single-action-colorful.v1.pdf) | [HTML](./reference-templates/source/single-action.html), [CSS commun](./reference-templates/source/common.css), [style](./reference-templates/source/style-colorful.css), [fixture](./reference-templates/source/fictional-fixture.json), [générateur](../../../apps/web/scripts/render-report-reference-templates.mjs) | 2026-12-26 | `template-v1` | Chromium + Puppeteer; aucun modèle IA |
+| `report-template.multi-action.default.monochrome.v1` | Plusieurs actions — Par défaut | Actions retenues; détails ventilés seulement selon sélection et données | Noir et blanc, sobre | Généré | [PDF](./reference-templates/pdf/multi-action-monochrome.v1.pdf) | [HTML](./reference-templates/source/multi-action.html), [CSS commun](./reference-templates/source/common.css), [style](./reference-templates/source/style-monochrome.css), [fixture](./reference-templates/source/fictional-fixture.json), [générateur](../../../apps/web/scripts/render-report-reference-templates.mjs) | 2026-12-26 | `template-v1` | Chromium + Puppeteer; aucun modèle IA |
+| `report-template.multi-action.default.colorful.v1` | Plusieurs actions — Par défaut | Actions retenues; détails ventilés seulement selon sélection et données | Coloré | Généré | [PDF](./reference-templates/pdf/multi-action-colorful.v1.pdf) | [HTML](./reference-templates/source/multi-action.html), [CSS commun](./reference-templates/source/common.css), [style](./reference-templates/source/style-colorful.css), [fixture](./reference-templates/source/fictional-fixture.json), [générateur](../../../apps/web/scripts/render-report-reference-templates.mjs) | 2026-12-26 | `template-v1` | Chromium + Puppeteer; aucun modèle IA |
+| `report-template.one-page-summary.monochrome.v1` | Synthèse — Une page | Sélection conservée; synthèse, couverture et limites visibles | Noir et blanc, sobre | Généré | [PDF](./reference-templates/pdf/one-page-summary-monochrome.v1.pdf) | [HTML](./reference-templates/source/one-page-summary.html), [CSS commun](./reference-templates/source/common.css), [style](./reference-templates/source/style-monochrome.css), [fixture](./reference-templates/source/fictional-fixture.json), [générateur](../../../apps/web/scripts/render-report-reference-templates.mjs) | 2026-12-26 | `template-v1` | Chromium + Puppeteer; aucun modèle IA |
+| `report-template.one-page-summary.colorful.v1` | Synthèse — Une page | Sélection conservée; synthèse, couverture et limites visibles | Coloré | Généré | [PDF](./reference-templates/pdf/one-page-summary-colorful.v1.pdf) | [HTML](./reference-templates/source/one-page-summary.html), [CSS commun](./reference-templates/source/common.css), [style](./reference-templates/source/style-colorful.css), [fixture](./reference-templates/source/fictional-fixture.json), [générateur](../../../apps/web/scripts/render-report-reference-templates.mjs) | 2026-12-26 | `template-v1` | Chromium + Puppeteer; aucun modèle IA |
 
 ### Paquet futur et compatibilité — `PLAN`
 
-Si une variante correspondante existe, un futur ZIP pourra inclure uniquement
+Quand le contrat sera intégré, un futur ZIP pourra inclure uniquement
 son gabarit, sa source modifiable et son PDF de référence, en plus du Markdown,
 du manifeste et des pièces utiles et autorisées. Les fichiers inexistants sont
 omis; le paquet ne doit pas embarquer d'autres variantes. Le contrat v1 du
 paquet continue à s'appliquer aux chemins, droits, tailles, statuts et
 compatibilité. Toute extension au manifeste ou aux consommateurs devra être
-versionnée et rétrocompatible selon les règles de ce contrat. Ce plan ne
-déclare ni ZIP de gabarit, ni source, ni référence PDF opérationnels.
+versionnée et rétrocompatible selon les règles de ce contrat. Ces fichiers de
+référence n'activent pas cette intégration et ne sont pas joints au paquet v1
+actuel.
 
 ## Pipeline rédactionnel éventuel — `PLAN`
 

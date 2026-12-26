@@ -49,9 +49,9 @@ au runtime et à ses tests, pas à une copie documentaire.
   contrat `CURRENT` du paquet v1 : Markdown seul sans pièce utile autorisée,
   sinon ZIP avec manifeste et CSV agrégé issu des parties et modules retenus.
   Carte et photos restent omises tant que géométrie, droits et provenance ne
-  sont pas vérifiables. Le même document inventorie en `PLAN` les six futurs
-  gabarits (trois structures et deux styles communs); aucune variante n'est
-  marquée générée sans sa source modifiable et son PDF de référence.
+  sont pas vérifiables. Le même document inventorie les six gabarits de
+  référence `Généré` et maintient en `PLAN` leur intégration au paquet et à la
+  génération finale.
 - Le rapport mono-action réutilise le renderer PDF et l’historique existants.
   Le navigateur envoie seulement le type de périmètre, l’identifiant de
   l’action, le niveau de détail et les modules ; le payload final est celui
@@ -125,10 +125,10 @@ au runtime et à ses tests, pas à une copie documentaire.
 ## `PLAN`
 
 - [`ai-report-package-plan.md`](./ai-report-package-plan.md) décrit les
-  structures de gabarits à produire, leur inventaire versionné et les pièces
-  correspondantes qui pourront rejoindre un ZIP après création et vérification.
-  Les six variantes sont actuellement `À générer`; aucun lien de source ou de
-  référence n'est inventé.
+  fichiers de référence existants pour les trois structures et deux styles,
+  leur inventaire versionné et leur contrat de composition. Leur intégration
+  dans le paquet IA et les rapports finaux reste planifiée; le ZIP actuel et le
+  bouton PDF ne les utilisent pas.
 
 - [`reports-generation-parameters.md`](./reports-generation-parameters.md)
   — contrat CURRENT des paramètres et filtres effectivement acceptés par le

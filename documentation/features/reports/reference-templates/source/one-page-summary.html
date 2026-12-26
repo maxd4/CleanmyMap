@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{title}}</title><style>{{css}}</style></head>
+<body>
+<main class="reference-page one-page">
+  <header class="page-header">
+    <p class="eyebrow">{{docType}}</p>
+    <p class="fictional-banner">{{fictionalBanner}}</p>
+    <h1>{{title}}</h1>
+    <p class="subtitle">{{subtitle}}</p>
+  </header>
+  <div class="meta-grid">{{meta}}</div>
+  <div class="metric-grid">{{metrics}}</div>
+  <section class="section lede"><h2>{{summaryHeading}}</h2><p>{{summary}}</p></section>
+  <section class="section columns">
+    <article class="panel"><h2>{{resultsHeading}}</h2>
+      <table><thead><tr><th>{{categoryHeading}}</th><th class="numeric">{{amountHeading}}</th></tr></thead><tbody>{{categoryRows}}</tbody></table>
+    </article>
+    <article class="panel"><h2>{{participationHeading}}</h2><p>{{participation}}</p><h3>{{coverageHeading}}</h3><p>{{coverage}}</p></article>
+  </section>
+  <section class="section limit-grid">
+    <article class="panel"><h3>{{actionImpactHeading}}</h3><p>{{actionImpactText}}</p></article>
+    <article class="panel"><h3>{{productionHeading}}</h3><p>{{productionText}}</p></article>
+  </section>
+  <section class="section callout"><h3>{{limitHeading}}</h3><p>{{limitText}}</p><p><strong>{{missingHeading}}:</strong> {{missingText}}</p></section>
+  <footer class="footer"><span>{{fictionalFooter}}</span><span>{{pageLabel}} 1 / 1</span></footer>
+</main>
+</body>
+</html>

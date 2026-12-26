@@ -42,9 +42,10 @@ aux valeurs suivantes : mode `default` (« Par défaut ») ou `one_page` (« Une
 page »), style `monochrome` (« Noir et blanc, sobre ») ou `colorful`
 (« Coloré »), langue `fr` ou `en` (français par défaut). Le mode `one_page`
 demande une synthèse seule, détaillée et compacte, sans chapitres détaillés.
-Ces modes et styles configurent le brief actuel; ils ne signifient pas qu'un
-gabarit PDF externe existe. Le plan des trois structures et de leurs six
-combinaisons est documenté en `PLAN` dans
+Ces modes et styles configurent le brief actuel; ils ne déclenchent pas le
+rendu des six gabarits de référence. Ceux-ci ont une source HTML/CSS et un PDF
+distincts, mais ne sont pas utilisés par l'export actuel ni le bouton PDF.
+Leur contrat de composition et leur inventaire `Généré` sont documentés dans
 [`ai-report-package-plan.md`](./ai-report-package-plan.md). Une pagination A4
 exacte n’est pas garantie; les chiffres, sources et limites ne doivent jamais
 être tronqués silencieusement. Les valeurs legacy restent intactes dans les
