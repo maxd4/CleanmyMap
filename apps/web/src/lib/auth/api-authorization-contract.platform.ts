@@ -39,15 +39,15 @@ export const platformAuthorizationContract = {
       expected: "Authenticated user requests a bounded route recommendation using their current location preference",
       dimensions: ["authentication"],
       actual:
-        "getSafeAuthSession() + session.userId with unauthorizedJsonResponse when the current user is absent; approved spot candidates are bounded and progression tracking uses the same userId",
+        "getSafeAuthSession() + session.userId with unauthorizedJsonResponse when the current user is absent; buildRouteRecommendationResponse handles the bounded projection and progression tracking uses the same userId",
       evidence: [
         "getSafeAuthSession",
         "session.userId",
         "if (!userId)",
-        "getCurrentUserLocationPreference",
-        "trackRouteRecommendationUse",
+        "unauthorizedJsonResponse",
       ],
-      evidenceScope: "module",
+      handlerEvidence: ["getSafeAuthSession", "session.userId", "buildRouteRecommendationResponse"],
+      evidenceScope: "method",
     },
   },
   "partners/collection-identities": {
@@ -128,6 +128,10 @@ export const platformAuthorizationContract = {
       handlerEvidence: [
         "requireAuthenticatedAccess",
         "verifyRateLimit",
+        "parseReportGenerationRequest",
+        "resolveReportGenerationInput",
+        "reserveMarkdownExport",
+        "generateReportPackage",
       ],
     },
   },

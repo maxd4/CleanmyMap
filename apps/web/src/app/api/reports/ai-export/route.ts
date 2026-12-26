@@ -85,7 +85,12 @@ async function generateReportPackage(params: {
     );
   } catch (error) {
     if (params.reservation?.allowed) {
-      await releaseReportExportSlot({ userId: params.userId, reservation: params.reservation }).catch(() => undefined);
+      await releaseReportExportSlot({ userId: params.userId, reservation: params.reservation }).catch((releaseError: unknown) => {
+        console.error("Markdown report quota reservation release failed", {
+          userId: params.userId,
+          error: releaseError instanceof Error ? releaseError.message : "unknown_error",
+        });
+      });
     }
     if (error instanceof ReportAiPackageLimitError) {
       return privateResponse(JSON.stringify({ error: error.message }), {

@@ -20,11 +20,15 @@ function hasRealRouteGeometry(
   return context.multiRoute.totalDistanceKm > 0 || context.multiRoute.totalDurationMinutes > 0;
 }
 
-function routeHasNoPlannedStopsOrGeometry(
+function buildRouteRecommendationPayload(
   input: RouteRecommendationResponseInput,
   context: ReturnType<typeof buildRouteOperationalContext>,
-): boolean {
-  return input.planning.plannedStops.length === 0 && !hasRealRouteGeometry(context);
+  proofs: ReturnType<typeof buildRouteProofContext>,
+) {
+  if (input.planning.plannedStops.length === 0 && !hasRealRouteGeometry(context)) {
+    return buildEmptyRouteResponsePayload(input, context, proofs);
+  }
+  return buildResultRouteResponsePayload(input, context, proofs);
 }
 
 export function buildRouteRecommendationResponse(
@@ -32,8 +36,6 @@ export function buildRouteRecommendationResponse(
 ): NextResponse {
   const context = buildRouteOperationalContext(input);
   const proofs = buildRouteProofContext(input, context);
-  const responsePayload = routeHasNoPlannedStopsOrGeometry(input, context)
-    ? buildEmptyRouteResponsePayload(input, context, proofs)
-    : buildResultRouteResponsePayload(input, context, proofs);
+  const responsePayload = buildRouteRecommendationPayload(input, context, proofs);
   return NextResponse.json(responsePayload);
 }

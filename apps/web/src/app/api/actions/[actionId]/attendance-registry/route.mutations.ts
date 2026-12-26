@@ -39,14 +39,22 @@ function validateTeamMutation(input: MutationInput) {
   return validateTeamDefinition(input) ?? validateTeamTarget(input) ?? validateTeamAssignments(input);
 }
 
-function validateSpecificMutation(input: MutationInput) {
+function validateAttendanceDetails(input: MutationInput) {
   if (input.operation === "rename" && !input.displayLabel) return "Le libellé est requis.";
   if (input.operation === "mark" && !input.attendanceStatus) return "Le pointage est requis.";
+  if (input.operation === "add" && input.attendanceStatus === "absent") return "Une entrée commence sans présence observée.";
+  return null;
+}
+
+function validateDemographicDetails(input: MutationInput) {
   if (input.operation === "category_set" && !input.demographicCategory) return "La catégorie démographique est requise.";
   if (input.operation === "category_set_many" && !input.categoryAssignments?.length) return "Sélectionnez des personnes et une catégorie.";
+  return null;
+}
+
+function validateResponsibilityDetails(input: MutationInput) {
   if (input.operation === "field_roles_set" && (!input.entryId || !input.expectedRevision || !input.roleCodes)) return "Les responsabilités et la personne sont requises.";
   if (input.operation === "organizer_set" && (!input.entryId || !input.expectedRevision || input.isOrganizer === undefined)) return "La responsabilité de coorganisation et la personne sont requises.";
-  if (input.operation === "add" && input.attendanceStatus === "absent") return "Une entrée commence sans présence observée.";
   return null;
 }
 
@@ -54,7 +62,11 @@ export function validateMutationInput(input: MutationInput) {
   if (input.operation === "link" || input.operation === "assign_structure" || input.clerkUserId !== undefined) {
     return privateJson({ error: "Le rattachement individuel est réservé à la réclamation du participant et aux corrections administratives." }, 403);
   }
-  const error = validateEntryMutation(input) ?? validateTeamMutation(input) ?? validateSpecificMutation(input);
+  const error = validateEntryMutation(input)
+    ?? validateTeamMutation(input)
+    ?? validateAttendanceDetails(input)
+    ?? validateDemographicDetails(input)
+    ?? validateResponsibilityDetails(input);
   return error ? privateJson({ error }, 400) : null;
 }
 
@@ -121,58 +133,71 @@ async function applyDemographicBatchMutation(access: AuthorizedAction, actorCler
   return privateRegistryJson(access.supabase, access.action.id, { demographicMutation });
 }
 
+async function applyTeamLeaderMutation(access: AuthorizedAction, actorClerkId: string, input: MutationInput) {
+  if (!input.entryId || input.isLeader === undefined) return privateJson({ error: "Le responsable et son équipe sont requis." }, 400);
+  const team = (await listActionAttendanceTeams(access.supabase, access.action.id)).find(({ id }) => id === input.teamId);
+  const expectedRevision = input.expectedRevisions?.find(({ teamId }) => teamId === input.teamId)?.revision;
+  if (!team || expectedRevision === undefined) return privateJson({ error: "L’équipe ou sa révision est introuvable." }, 409);
+  const teamMutation = await setActionAttendanceTeamLeader(access.supabase, {
+    actionId: access.action.id,
+    actorClerkId,
+    requestId: input.requestId,
+    teamId: team.id,
+    entryId: input.entryId,
+    isLeader: input.isLeader,
+    expectedRevision,
+  });
+  return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
+}
+
+async function applyTeamBatchMutation(access: AuthorizedAction, actorClerkId: string, input: MutationInput) {
+  const assignments = input.assignments;
+  if (!assignments?.length) return privateJson({ error: "Sélectionnez au moins un membre." }, 400);
+  const teamMutation = await mutateActionAttendanceTeamBatch(access.supabase, {
+    actionId: access.action.id,
+    actorClerkId,
+    requestId: input.requestId,
+    expectedRevisions: input.expectedRevisions,
+    assignments,
+  });
+  return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
+}
+
+async function applyTeamCreationMutation(access: AuthorizedAction, actorClerkId: string, input: MutationInput) {
+  if (!input.teamName) return privateJson({ error: "Le nom de l’équipe est requis." }, 400);
+  const teamMutation = await createActionAttendanceTeamForStructure(access.supabase, {
+    actionId: access.action.id,
+    actorClerkId,
+    requestId: input.requestId,
+    name: input.teamName,
+    structureKey: input.structureKey ?? null,
+  });
+  return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
+}
+
+async function applyTeamCompositionMutation(access: AuthorizedAction, actorClerkId: string, input: MutationInput) {
+  if (input.operation === "member_add" && (!input.displayLabel || !input.structureKey)) {
+    return privateJson({ error: "Le nom et la structure de la personne sont requis." }, 400);
+  }
+  const teamMutation = await mutateActionAttendanceTeamComposition(access.supabase, {
+    actionId: access.action.id,
+    actorClerkId,
+    requestId: input.requestId,
+    operation: input.operation,
+    teamId: input.teamId,
+    expectedRevisions: input.expectedRevisions,
+    payload: input.operation === "member_add"
+      ? { displayLabel: input.displayLabel ?? "", structureKey: input.structureKey ?? "", ...(input.demographicCategory ? { demographicCategory: input.demographicCategory } : {}) }
+      : { teamCount: String(input.teamCount) },
+  });
+  return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
+}
+
 async function applyTeamMutation(access: AuthorizedAction, actorClerkId: string, input: MutationInput) {
-  if (input.operation === "leader_set") {
-    const team = (await listActionAttendanceTeams(access.supabase, access.action.id)).find(({ id }) => id === input.teamId);
-    const expectedRevision = input.expectedRevisions?.find(({ teamId }) => teamId === input.teamId)?.revision;
-    if (!team || expectedRevision === undefined) return privateJson({ error: "L’équipe ou sa révision est introuvable." }, 409);
-    const teamMutation = await setActionAttendanceTeamLeader(access.supabase, {
-      actionId: access.action.id,
-      actorClerkId,
-      requestId: input.requestId,
-      teamId: team.id,
-      entryId: input.entryId!,
-      isLeader: input.isLeader!,
-      expectedRevision,
-    });
-    return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
-  }
-  if (input.operation === "member_assign_many") {
-    const assignments = input.assignments;
-    if (!assignments?.length) return privateJson({ error: "Sélectionnez au moins un membre." }, 400);
-    const teamMutation = await mutateActionAttendanceTeamBatch(access.supabase, {
-      actionId: access.action.id,
-      actorClerkId,
-      requestId: input.requestId,
-      expectedRevisions: input.expectedRevisions,
-      assignments,
-    });
-    return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
-  }
-  if (input.operation === "team_create") {
-    const teamMutation = await createActionAttendanceTeamForStructure(access.supabase, {
-      actionId: access.action.id,
-      actorClerkId,
-      requestId: input.requestId,
-      name: input.teamName!,
-      structureKey: input.structureKey ?? null,
-    });
-    return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
-  }
-  if (input.operation === "member_add" || input.operation === "auto_distribute") {
-    const teamMutation = await mutateActionAttendanceTeamComposition(access.supabase, {
-      actionId: access.action.id,
-      actorClerkId,
-      requestId: input.requestId,
-      operation: input.operation,
-      teamId: input.teamId,
-      expectedRevisions: input.expectedRevisions,
-      payload: input.operation === "member_add"
-        ? { displayLabel: input.displayLabel!, structureKey: input.structureKey!, ...(input.demographicCategory ? { demographicCategory: input.demographicCategory } : {}) }
-        : { teamCount: String(input.teamCount) },
-    });
-    return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
-  }
+  if (input.operation === "leader_set") return applyTeamLeaderMutation(access, actorClerkId, input);
+  if (input.operation === "member_assign_many") return applyTeamBatchMutation(access, actorClerkId, input);
+  if (input.operation === "team_create") return applyTeamCreationMutation(access, actorClerkId, input);
+  if (input.operation === "member_add" || input.operation === "auto_distribute") return applyTeamCompositionMutation(access, actorClerkId, input);
   if (!isAttendanceTeamOperation(input.operation)) return privateJson({ error: "Cette opération d’équipe n’est pas reconnue." }, 400);
   const payload: Record<string, string | null> = {};
   if (input.teamName !== undefined) {

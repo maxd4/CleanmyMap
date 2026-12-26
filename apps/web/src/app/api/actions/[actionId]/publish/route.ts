@@ -15,30 +15,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type PublicationResult = Awaited<ReturnType<typeof publishPreActionCanonical>>;
-type PublishableAction =
-  | { response: NextResponse }
-  | { current: NonNullable<Awaited<ReturnType<typeof loadActionById>>>; organizerIds: string[] };
-
-async function loadPublishableAction(
-  supabase: ReturnType<typeof getSupabaseServerClient>,
-  actionId: string,
-  userId: string,
-): Promise<PublishableAction> {
-  const current = await loadActionById(supabase, actionId);
-  if (!current) return { response: NextResponse.json({ error: "Action introuvable." }, { status: 404 }) };
-  const identity = await getCurrentUserIdentity({ userId });
-  const permissionIdentity = identity?.userId === userId
-    ? { userId, role: identity.role, activeRole: identity.activeRole }
-    : null;
-  const organizerIds = await loadCanonicalActionOrganizerIdsForAction(supabase, actionId);
-  if (!canManageAction(permissionIdentity, { createdByClerkId: current.created_by_clerk_id }, organizerIds)) {
-    return { response: NextResponse.json({ error: "Vous n'êtes pas autorisé à publier cette action." }, { status: 403 }) };
-  }
-  if (!current.published_at && !canPublishPreAction({ actionPhase: current.action_phase, publishedAt: null })) {
-    return { response: NextResponse.json({ error: "Seule une pré-action peut être publiée depuis ce flux." }, { status: 422 }) };
-  }
-  return { current, organizerIds };
-}
 
 function publicationResponse(result: PublicationResult): NextResponse {
   switch (result.status) {
@@ -95,15 +71,26 @@ export async function POST(
 
   try {
     const supabase = getSupabaseServerClient(true);
-    const publication = await loadPublishableAction(supabase, actionId, access.userId);
-    if ("response" in publication) return publication.response;
+    const current = await loadActionById(supabase, actionId);
+    if (!current) return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
+    const identity = await getCurrentUserIdentity({ userId: access.userId });
+    const permissionIdentity = identity?.userId === access.userId
+      ? { userId: access.userId, role: identity.role, activeRole: identity.activeRole }
+      : null;
+    const organizerIds = await loadCanonicalActionOrganizerIdsForAction(supabase, actionId);
+    if (!canManageAction(permissionIdentity, { createdByClerkId: current.created_by_clerk_id }, organizerIds)) {
+      return NextResponse.json({ error: "Vous n'êtes pas autorisé à publier cette action." }, { status: 403 });
+    }
+    if (!current.published_at && !canPublishPreAction({ actionPhase: current.action_phase, publishedAt: null })) {
+      return NextResponse.json({ error: "Seule une pré-action peut être publiée depuis ce flux." }, { status: 422 });
+    }
 
     const result = await publishPreActionCanonical({
       supabase,
-      current: publication.current,
+      current,
       actionId,
       userId: access.userId,
-      organizerIds: publication.organizerIds,
+      organizerIds,
     });
     return publicationResponse(result);
   } catch (error) {

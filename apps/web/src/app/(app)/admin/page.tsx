@@ -48,8 +48,20 @@ async function loadAdminPageContext(userId: string | null, clerkReachable: boole
   if (!clerkReachable) return { authorized: false, authUnavailable: true };
   if (!userId) return { authorized: false, authUnavailable: false };
 
-  const accountCompletion = await loadAccountCompletionGateState({ userId, clerkReachable }).catch(() => null);
-  const identity = await getCurrentUserIdentity().catch(() => null);
+  let accountCompletion: Awaited<ReturnType<typeof loadAccountCompletionGateState>>;
+  try {
+    accountCompletion = await loadAccountCompletionGateState({ userId, clerkReachable });
+  } catch (error) {
+    console.error("Admin account completion state could not be loaded", { errorName: error instanceof Error ? error.name : "unknown" });
+    return { authorized: false, authUnavailable: true };
+  }
+  let identity: AdminPageIdentity | null;
+  try {
+    identity = await getCurrentUserIdentity();
+  } catch (error) {
+    console.error("Admin identity could not be resolved", { errorName: error instanceof Error ? error.name : "unknown" });
+    return { authorized: false, authUnavailable: true };
+  }
   const role = identity?.activeRole ?? "benevole";
   const grantedRole = identity?.role ?? "benevole";
   const profile = toProfile(role);

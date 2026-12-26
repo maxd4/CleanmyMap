@@ -189,17 +189,6 @@ function guidedRouteCountEvidenceMatches(
   return confirmedParticipants !== null || (current.volunteers === next.volunteers && current.groupCount === next.groupCount);
 }
 
-function guidedRouteProposalMatches(
-  current: ActionRouteVersioning["active"]["calculation"]["parameters"],
-  next: RoutePlannerSnapshot["parameters"],
-  confirmedParticipants: number | null,
-  currentCounts: readonly (number | undefined)[],
-  nextCounts: readonly (number | undefined)[],
-) {
-  return guidedRouteParametersMatchActiveVersion(current, next, nextCounts)
-    && guidedRouteCountEvidenceMatches(current, next, confirmedParticipants, currentCounts, nextCounts);
-}
-
 function routeParametersMatchActiveVersion(
   current: ActionRouteVersioning["active"]["calculation"]["parameters"],
   next: RoutePlannerSnapshot["parameters"],
@@ -217,7 +206,8 @@ function routeParametersMatchActiveVersion(
   }
   if (current.planningMode.type === "territorial-guided" ||
     next.planningMode.type === "territorial-guided") {
-    return guidedRouteProposalMatches(current, next, confirmedParticipants, currentGuidedGroupCounts, nextGuidedGroupCounts);
+    return guidedRouteParametersMatchActiveVersion(current, next, nextGuidedGroupCounts)
+      && guidedRouteCountEvidenceMatches(current, next, confirmedParticipants, currentGuidedGroupCounts, nextGuidedGroupCounts);
   }
   return structurallyEqual({
     ...current,
@@ -464,7 +454,9 @@ async function applyRouteVersionProposal(params: {
     appliedByUserId: userId,
   });
   const preparationData = current.preparation_data ?? {};
-  const routeGeometry = proposal.operationalRoute.routes[0]!.geometry;
+  const primaryRoute = proposal.operationalRoute.routes[0];
+  if (!primaryRoute) return NextResponse.json({ error: "Le calcul ne contient aucun itinéraire exploitable.", code: "route_geometry_missing" }, { status: 409 });
+  const routeGeometry = primaryRoute.geometry;
   const geometrySource = resolvePersistedRouteGeometrySource(routeGeometry);
   const persistedGeometry = buildPersistedGeometry({
     drawing: { kind: "polyline", coordinates: routeGeometry.coordinates },

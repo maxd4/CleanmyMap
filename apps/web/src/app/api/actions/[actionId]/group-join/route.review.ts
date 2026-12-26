@@ -205,9 +205,10 @@ async function reconcileParticipantProgression(
 ) {
   try {
     await refreshProgressionProfile(supabase, participantUserId, { reconcileLegacyImpact: true });
-    await rebuildUserGamificationBadges(supabase, participantUserId).catch(() => null);
-  } catch {
+    await rebuildUserGamificationBadges(supabase, participantUserId);
+  } catch (error) {
     // Keep the persisted participation transition idempotent when reconciliation is unavailable.
+    console.error("Post-review progression reconciliation failed", { errorName: error instanceof Error ? error.name : "unknown" });
   }
 }
 
@@ -440,7 +441,10 @@ async function prepareReviewMutationState(params: {
   const administrativeRejectionRetry = "decision" in data && data.decision === "reject"
     && !("requestKind" in data && data.requestKind)
     && params.canOverrideActionParticipants(access.identity)
-    ? await hasPersistedAdministrativeParticipantRejection({ actionId: params.actionId, participantUserId: data.participantId }).catch(() => false)
+    ? await hasPersistedAdministrativeParticipantRejection({ actionId: params.actionId, participantUserId: data.participantId }).catch((error: unknown) => {
+      console.error("Administrative rejection retry lookup failed", { errorName: error instanceof Error ? error.name : "unknown" });
+      return false;
+    })
     : false;
   const previousImpactSnapshot = await captureActionParticipantImpactSnapshot(params.supabase, params.actionId);
   const result = await applyReviewMutation({

@@ -104,7 +104,11 @@ async function storeTeamChallenge(params: {
     const submission = await submitSpogomiTeamChallenge({ supabase: params.supabase, eventId: params.eventId, divisionId: params.divisionId, teamId: params.teamId, actorClerkId: params.userId, photoStoragePath: path, comment: params.comment, challengeVersion: params.challengeVersion });
     return NextResponse.json({ submission }, { status: 201 });
   } catch (error) {
-    await params.supabase.storage.from(BUCKET).remove([path]).catch(() => undefined);
+    await params.supabase.storage.from(BUCKET).remove([path]).then(({ error: cleanupError }) => {
+      if (cleanupError) console.error("SPOGOMI team challenge photo cleanup failed", { error: cleanupError });
+    }).catch((cleanupError: unknown) => {
+      console.error("SPOGOMI team challenge photo cleanup failed", { error: cleanupError });
+    });
     throw error;
   }
 }
@@ -137,6 +141,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ event
   if (!access.ok) return unauthorizedJsonResponse();
   const limited = await enforceServerRateLimitForAuthenticatedUser(request, access.userId, { limit: 20, window: 60 });
   if (limited) return limited;
+  // Invalid JSON is an expected client input failure and maps to the existing validation response.
   const body = await request.json().catch(() => null) as { divisionId?: unknown; submissionId?: unknown; decision?: unknown; reason?: unknown; expectedDecisionRevision?: unknown } | null;
   if (!body || typeof body.divisionId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.divisionId) || typeof body.submissionId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.submissionId) || typeof body.reason !== "string" || !Number.isInteger(body.expectedDecisionRevision) || Number(body.expectedDecisionRevision) < 0 || body.reason.trim().length < 1 || body.reason.length > 1000 || (body.decision !== "approved" && body.decision !== "rejected")) return validationErrorResponse({ body: ["Décision du défi invalide."] });
   try {
@@ -159,6 +164,7 @@ export async function GET(request: Request, context: { params: Promise<{ eventId
     const result = await supabase.from("spogomi_team_challenge_submissions").select("id, division_id, challenge_version, submission_revision, duration_minutes, photo_storage_path, photo_bucket_id, source_application_id, source_application_decision_id, comment, submitted_at").eq("event_id", eventId).eq("division_id", divisionId).eq("team_id", teamId).order("submission_revision", { ascending: false }).limit(1).maybeSingle();
     if (result.error) throw result.error;
     if (!result.data) return NextResponse.json({ submission: null });
+    const submission = result.data;
     const decisions = result.data.source_application_decision_id
       ? await supabase.from("spogomi_team_application_decisions").select("id, application_id, decision_revision, team_challenge_decision, team_challenge_reason, actor_clerk_id, decided_at").eq("id", result.data.source_application_decision_id).limit(1)
       : await supabase.from("spogomi_team_challenge_decisions").select("id, submission_id, decision_revision, decision, reason, actor_clerk_id, decided_at").eq("event_id", eventId).eq("division_id", divisionId).eq("team_id", teamId).order("decision_revision", { ascending: true });
@@ -168,7 +174,7 @@ export async function GET(request: Request, context: { params: Promise<{ eventId
     const decisionHistory = result.data.source_application_decision_id
       ? (decisions.data ?? []).map((decision) => {
         const applicationDecision = decision as { id: string; decision_revision: number; team_challenge_decision: string | null; team_challenge_reason: string | null; actor_clerk_id: string; decided_at: string };
-        return { id: applicationDecision.id, submission_id: result.data!.id, decision_revision: applicationDecision.decision_revision, decision: applicationDecision.team_challenge_decision, reason: applicationDecision.team_challenge_reason, actor_clerk_id: applicationDecision.actor_clerk_id, decided_at: applicationDecision.decided_at };
+        return { id: applicationDecision.id, submission_id: submission.id, decision_revision: applicationDecision.decision_revision, decision: applicationDecision.team_challenge_decision, reason: applicationDecision.team_challenge_reason, actor_clerk_id: applicationDecision.actor_clerk_id, decided_at: applicationDecision.decided_at };
       })
       : (decisions.data ?? []).map((decision) => decision as { id: string; submission_id: string; decision_revision: number; decision: string; reason: string; actor_clerk_id: string; decided_at: string });
     return NextResponse.json({ submission: { id: result.data.id, revision: result.data.submission_revision, divisionId, challengeVersion: result.data.challenge_version, durationMinutes: result.data.duration_minutes, comment: result.data.comment, submittedAt: result.data.submitted_at, photoUrl: signed.data?.signedUrl ?? null, reusedCollectiveApplication: Boolean(result.data.source_application_id), decisions: decisionHistory } });

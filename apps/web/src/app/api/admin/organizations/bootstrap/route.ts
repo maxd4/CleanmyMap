@@ -25,6 +25,65 @@ function json(body: unknown, status = 200) { return NextResponse.json(body, { st
 type ClaimReview = z.infer<typeof reviewSchema>;
 type BootstrapRequest = z.infer<typeof schema>;
 type BootstrapClient = ReturnType<typeof getSupabaseServerClient>;
+type AcceptedBootstrapSource = {
+  submitted_by_user_id: string;
+  status: string;
+  organization_type: string;
+  legal_identity: string | null;
+  organization_name: string;
+};
+
+async function loadAcceptedBootstrapSource(
+  client: BootstrapClient,
+  request: BootstrapRequest,
+): Promise<{ source: AcceptedBootstrapSource } | { response: Response }> {
+  const entry = await client.from("partner_annuaire_entries").select("source_request_id,publication_status")
+    .eq("id", request.entryId).maybeSingle();
+  if (entry.error) return { response: json({ error: "Source indisponible." }, 503) };
+  if (!entry.data || entry.data.publication_status !== "accepted") {
+    return { response: json({ error: "Mandat non admissible." }, 409) };
+  }
+
+  const source = await client.from("partner_onboarding_requests")
+    .select("submitted_by_user_id,status,organization_type,legal_identity,organization_name")
+    .eq("id", entry.data.source_request_id).maybeSingle();
+  if (source.error) return { response: json({ error: "Source indisponible." }, 503) };
+  if (!source.data || source.data.status !== "accepted"
+    || !["entreprise", "commerce", "association"].includes(source.data.organization_type)
+    || source.data.legal_identity !== request.organizerRef) {
+    return { response: json({ error: "Mandat non admissible." }, 409) };
+  }
+  return { source: source.data };
+}
+
+async function resolveVerifiedBootstrapOrganizer(
+  client: BootstrapClient,
+  source: AcceptedBootstrapSource,
+  request: BootstrapRequest,
+): Promise<{ organizerId: string } | { response: Response }> {
+  const organizer = await resolveActionOrganizer({
+    supabase: client,
+    organizerType: source.organization_type === "association" ? "association" : "company",
+    organizerId: request.organizerRef,
+  });
+  if (organizer.organizerId !== request.organizerRef) {
+    return { response: json({ error: "Référence non vérifiée." }, 409) };
+  }
+  return { organizerId: organizer.organizerId };
+}
+
+async function cleanMyMapFounderReportResponse(client: BootstrapClient, organizationId: string) {
+  const persistedReport = await client.from("organization_environmental_reports")
+    .select("id, organization_environmental_report_versions!inner(version, source)")
+    .eq("organization_id", organizationId)
+    .eq("organization_environmental_report_versions.version", 1)
+    .eq("organization_environmental_report_versions.source", "cleanmymap_2027")
+    .limit(1)
+    .maybeSingle();
+  if (persistedReport.error) return json({ organizationId, founderReportInitialized: null, pendingReportRecovery: null });
+  const founderReportInitialized = Boolean(persistedReport.data?.id);
+  return json({ organizationId, founderReportInitialized, pendingReportRecovery: !founderReportInitialized });
+}
 
 async function reviewClaim(client: BootstrapClient, claim: ClaimReview, userId: string): Promise<Response> {
   if (claim.approve && (!claim.mandateVerified || !claim.organizerRef)) return json({ error: "Mandat vérifié requis." }, 400);
@@ -55,31 +114,14 @@ async function reviewClaim(client: BootstrapClient, claim: ClaimReview, userId: 
 }
 
 async function bootstrapAcceptedEntry(client: BootstrapClient, request: BootstrapRequest, userId: string): Promise<Response> {
-  const entry = await client.from("partner_annuaire_entries").select("source_request_id,publication_status")
-    .eq("id", request.entryId).maybeSingle();
-  if (entry.error) return json({ error: "Source indisponible." }, 503);
-  if (!entry.data || entry.data.publication_status !== "accepted") return json({ error: "Mandat non admissible." }, 409);
-
-  const source = await client.from("partner_onboarding_requests")
-    .select("submitted_by_user_id,status,organization_type,legal_identity,organization_name")
-    .eq("id", entry.data.source_request_id).maybeSingle();
-  if (source.error) return json({ error: "Source indisponible." }, 503);
-  if (
-    !source.data
-    || source.data.status !== "accepted"
-    || !["entreprise", "commerce", "association"].includes(source.data.organization_type)
-    || source.data.legal_identity !== request.organizerRef
-  ) return json({ error: "Mandat non admissible." }, 409);
-  const isCleanMyMap = source.data.organization_name.trim().toLowerCase() === "cleanmymap";
+  const sourceResult = await loadAcceptedBootstrapSource(client, request);
+  if ("response" in sourceResult) return sourceResult.response;
+  const { source } = sourceResult;
+  const isCleanMyMap = source.organization_name.trim().toLowerCase() === "cleanmymap";
   if (request.cleanMyMapFounderVerified && !isCleanMyMap) return json({ error: "Identité incompatible." }, 409);
-
-  const organizer = await resolveActionOrganizer({
-    supabase: client,
-    organizerType: source.data.organization_type === "association" ? "association" : "company",
-    organizerId: request.organizerRef,
-  });
-  if (organizer.organizerId !== request.organizerRef) return json({ error: "Référence non vérifiée." }, 409);
-  await (await clerkClient()).users.getUser(source.data.submitted_by_user_id);
+  const organizer = await resolveVerifiedBootstrapOrganizer(client, source, request);
+  if ("response" in organizer) return organizer.response;
+  await (await clerkClient()).users.getUser(source.submitted_by_user_id);
   const { data, error } = await client.rpc("bootstrap_organization_atomic", {
     p_entry: request.entryId,
     p_ref: organizer.organizerId,
@@ -89,17 +131,7 @@ async function bootstrapAcceptedEntry(client: BootstrapClient, request: Bootstra
   });
   if (error) return json({ error: "Activation non aboutie." }, error.code === "42501" ? 403 : error.code === "23505" || error.code === "22023" ? 409 : 503);
   if (!isCleanMyMap) return json({ organizationId: data, founderReportInitialized: false, pendingReportRecovery: false });
-
-  const persistedReport = await client.from("organization_environmental_reports")
-    .select("id, organization_environmental_report_versions!inner(version, source)")
-    .eq("organization_id", data)
-    .eq("organization_environmental_report_versions.version", 1)
-    .eq("organization_environmental_report_versions.source", "cleanmymap_2027")
-    .limit(1)
-    .maybeSingle();
-  if (persistedReport.error) return json({ organizationId: data, founderReportInitialized: null, pendingReportRecovery: null });
-  const founderReportInitialized = Boolean(persistedReport.data?.id);
-  return json({ organizationId: data, founderReportInitialized, pendingReportRecovery: !founderReportInitialized });
+  return cleanMyMapFounderReportResponse(client, data);
 }
 
 export async function GET(request: Request) {

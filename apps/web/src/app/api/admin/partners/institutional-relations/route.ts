@@ -94,6 +94,7 @@ function withPrivateNoStore<T extends Response>(response: T): T {
 }
 
 async function parseInstitutionalPayload(request: Request, operationId: string): Promise<InstitutionalPayload | Response> {
+  // Invalid JSON is an expected client input failure and is returned as the route's existing 400 response.
   const body = await request.json().catch(() => null);
   const parsed = postSchema.safeParse(body);
   if (parsed.success) return parsed.data;
@@ -237,6 +238,7 @@ export async function PATCH(request: Request) {
     return withPrivateNoStore(adminAccessErrorJsonResponse(access));
   }
   const operationId = newOperationId();
+  // Invalid JSON is an expected client input failure and is returned as the route's existing 400 response.
   const body = await request.json().catch(() => null);
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {

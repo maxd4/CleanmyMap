@@ -167,11 +167,16 @@ async function loadSponsorActionCreationContext(tab: SponsorPortalTab): Promise<
 }
 
 async function loadSponsorPortalData(tab: SponsorPortalTab, userId: string, clerkReachable: boolean) {
-  const accountCompletion = await loadAccountCompletionGateState({ userId, clerkReachable }).catch(() => null);
+  const accountCompletion = await loadAccountCompletionGateState({ userId, clerkReachable });
   const isResourceTab = tab === "actions" || tab === "opportunities" || tab === "organization";
-  const overview = isResourceTab
-    ? null
-    : await loadPilotageOverview({ periodDays: SPONSOR_WINDOW_DAYS, limit: 5000, publishedCompletedOnly: true }).catch(() => null);
+  let overview: SponsorOverview | null = null;
+  if (!isResourceTab) {
+    try {
+      overview = await loadPilotageOverview({ periodDays: SPONSOR_WINDOW_DAYS, limit: 5000, publishedCompletedOnly: true });
+    } catch (error) {
+      console.error("Sponsor portal overview is unavailable", { errorName: error instanceof Error ? error.name : "unknown" });
+    }
+  }
   const actionsUnavailable = !overview || Boolean(overview.dataAvailability?.sourceHealth?.failedSources.includes("actions"));
   return { accountCompletion, overview, actionsUnavailable };
 }
@@ -183,8 +188,18 @@ async function loadSponsorPortalModel(
   locale: "fr" | "en",
 ): Promise<SponsorPortalModel> {
   const isEn = locale === "en";
-  const hasOrganizationAccess = (await listOrganizations(userId).catch(() => [])).length > 0;
-  const isEnterprise = await getCurrentUserActiveRole().then((role) => role === "entreprise").catch(() => false);
+  let hasOrganizationAccess = false;
+  try {
+    hasOrganizationAccess = (await listOrganizations(userId)).length > 0;
+  } catch (error) {
+    console.error("Sponsor portal organization access could not be resolved", { errorName: error instanceof Error ? error.name : "unknown" });
+  }
+  let isEnterprise = false;
+  try {
+    isEnterprise = (await getCurrentUserActiveRole()) === "entreprise";
+  } catch (error) {
+    console.error("Sponsor portal active role could not be resolved", { errorName: error instanceof Error ? error.name : "unknown" });
+  }
   const tabs = buildSponsorPortalTabs(isEn, isEnterprise, hasOrganizationAccess);
   const tab = resolveSponsorPortalTab(params, tabs);
   const actionCreationContext = await loadSponsorActionCreationContext(tab);
