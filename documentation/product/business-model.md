@@ -6,6 +6,8 @@
 >
 > **Mise à jour du modèle hybride : 10 novembre 2026.** La séparation association / activité professionnelle reste `PLAN / TARGET` et ne modifie pas les hypothèses chiffrées sans nouvelle preuve.
 >
+> **Synthèse visuelle (26 décembre 2026) :** [`CleanMyMap_Business_Model_Canvas.pdf`](./CleanMyMap_Business_Model_Canvas.pdf) (`PLAN`, 1 page A4 paysage) résume visuellement le présent document sans constituer une seconde source de vérité.
+>
 > **Source canonique économique :** ce document. **Source des priorités produit :** [`roadmap-priorisee.md`](./roadmap-priorisee.md). Les comportements effectivement livrés relèvent du code sur `main` et des fiches `CURRENT` des pages. La doctrine juridique et fiscale relève de [`../legal/README.md`](../legal/README.md) et du [plan de transition associative](../legal/association-ess-transition-plan.md). Ne pas dupliquer ces contrats ici.
 
 ## 1. Objectif et principes
@@ -375,3 +377,39 @@ Le modèle pourra être stabilisé lorsqu'existeront au minimum :
 - une mesure du temps et de la qualité des prestations pilotes.
 
 **Critère d'arrêt :** si les acheteurs ne valorisent pas la prestation, si les risques contractuels dépassent les moyens disponibles ou si la contribution après coûts est trop faible, **ne pas construire un module payant pour compenser l'absence de demande**. Réduire le périmètre, proposer une prestation adaptée ou rechercher un financement de projet plus cohérent.
+
+## 13. Concurrence, SWOT synthétique et approche IA (cadrage 26 décembre 2026)
+
+> **Statut : `PLAN / SYNTHÈSE` — synthèse de présentation alignée sur l'état du dépôt et des vérifications publiques du 26 décembre 2026.** Elle ne remplace ni les contrats techniques, ni les règles juridiques, ni les critères de validation ci-dessus.
+
+### 13.1 Concurrence et positionnement
+
+- **Utilisateurs (accès gratuit)** : bénévoles citoyens, associations environnementales locales, étudiants et établissements scolaires.
+- **Clients et financeurs cibles (`PLAN`)** : entreprises (RSE, RH, team building), collectivités territoriales, fondations, mécènes et laboratoires de recherche (conventions spécifiques).
+- **Concurrents directs** : plateformes et applications de cartographie, de signalement ou d'organisation de cleanwalks (**Cleanwalk.org**, **Trash Spotter**, **Litterati**, **Clean4Green / Clean4Public**), ainsi que les dispositifs propres aux grands réseaux de collecte (Cleanwalker, World Cleanup Day France).
+- **Concurrents indirects** : plateformes généralistes de bénévolat (**JeVeuxAider.gouv.fr**), prestataires d'animation et de team building RSE, et **outils informels** (réseaux sociaux, formulaires et tableurs Excel).
+- **Avantages différenciants** : gratuité pour les citoyens, code open source (`AGPL-3.0-only`), autonomie technique, boucle terrain réunie dans une même plateforme (carte, itinéraires piétons multi-groupes, suivi de collectes, bilans PDF/CSV/Markdown, module événementiel type SPOGOMI et supports pédagogiques), sans vente de données personnelles ni de priorité de modération.
+
+### 13.2 SWOT synthétique
+
+| Dimension | Points retenus |
+| --- | --- |
+| **Forces** | Autonomie et faibles coûts de développement, code open source (`AGPL-3.0-only`), connaissance du terrain, premiers relais locaux, complémentarité numérique et pédagogique |
+| **Faiblesses** | Maintenance et développement assurés seul, ressources financières limitées, notoriété et adoption de la plateforme encore faibles, application mobile en développement, modèle économique non encore prouvé |
+| **Opportunités** | Essor de l'ESS et des démarches RSE, dynamique des sciences participatives, politiques publiques de prévention des déchets, mutualisation des ressources associatives (matérielles et humaines), outillage événementiel type SPOGOMI |
+| **Menaces** | Difficulté à mobiliser et fidéliser les utilisateurs dans la durée, financement incertain des projets bénévoles, concurrence des plateformes établies, dépendance aux services numériques tiers (hébergement, auth, base de données), méfiance de l'écosystème écologique vis-à-vis de l'IA générative |
+
+### 13.3 Approche IA sobre et optionnelle (`PLAN`)
+
+L'IA générative **n'est pas intégrée** dans le site web courant. Dans l'écosystème des cleanwalks, elle suscite une méfiance légitime (empreinte énergétique et hydrique, crainte de greenwashing). CleanMyMap reste donc **100 % utilisable sans IA** et exclut tout usage imposé ou gadget.
+
+Seules trois pistes optionnelles, sobres et validées par l'humain sont retenues pour évaluation :
+
+1. **OCR sur photos terrain (`PLAN`)** : lecture assistée d'écrans de balance, tickets de pesée et fiches papier (ex. événements SPOGOMI) afin de réduire la ressaisie et les erreurs, avec validation humaine obligatoire.
+2. **Estimateur de tokens et d'empreinte IA (socle présent, enrichissements `PLAN`)** : aider à visualiser et réduire le coût et l'empreinte des usages IA (transparence, choix de modèles plus légers, sobriété).
+3. **Aide à la synthèse de bilans (`PLAN`)** : produire des synthèses adaptées au public cible à partir de données vérifiées (via l'export structuré existant), uniquement si le gain réel et la sobriété sont prouvés.
+
+### 13.4 Propriété intellectuelle et sécurité (renvois synthétiques)
+
+- **Propriété intellectuelle** : code source propre à CleanMyMap sous **`AGPL-3.0-only`** ([`../../LICENSE`](../../LICENSE)), composants tiers sous leurs licences d'origine, données personnelles exclues de la licence ouverte, nom/logo/identité visuelle réservés.
+- **Sécurité et qualité** : authentification Clerk, politiques RLS Supabase, contrôle serveur par rôle, principes du RGPD (minimisation, consentements, séparation privé/public) ; contrôles CI automatisés (CodeQL, OWASP ZAP, SonarQube, OpenSSF Scorecard, Zizmor, détection de secrets, vulnérabilités des dépendances, sauvegardes Supabase avec preuve de restauration) et objectif qualité de 80 % de couverture de tests. Références canoniques : [`../security/README.md`](../security/README.md) et [`../development/TESTING.md`](../development/TESTING.md).
