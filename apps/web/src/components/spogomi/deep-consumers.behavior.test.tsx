@@ -94,6 +94,8 @@ describe("SPOGOMI deep consumer states", () => {
     await settle();
     expect(propsOf<StatusProps>(renderer.root.findByType("h2")).children).toContain("Terrain");
     expect(renderer.root.findAllByType("h3").map((node) => propsOf<StatusProps>(node).children)).toContain("Phase officielle");
+    expect(JSON.stringify(renderer.toJSON())).toContain("L’heure officielle est enregistrée automatiquement.");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("L’horloge du navigateur");
     const phaseButton = renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === "collection");
     expect(phaseButton).toBeTruthy();
     await act(async () => { phaseButton?.onClick(); });

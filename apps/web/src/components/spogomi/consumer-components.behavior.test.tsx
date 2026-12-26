@@ -411,7 +411,7 @@ describe("SPOGOMI consumer components", () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
     });
     expect(renderer.root.findAll((node) => node.type === "button" && nodeText(node).includes("Demander à intégrer l’équipe"))).toHaveLength(0);
-    expect(renderer.root.findAll((node) => node.type === "p" && nodeText(node).includes("Aucune nouvelle inscription n’est proposée"))).toHaveLength(1);
+    expect(renderer.root.findAll((node) => node.type === "p" && nodeText(node).includes("Les inscriptions ne peuvent pas être ouvertes pour le moment."))).toHaveLength(1);
     renderer.unmount();
   });
 
@@ -798,6 +798,7 @@ describe("SPOGOMI consumer components", () => {
     act(() => { renderer = create(<SpogomiObserverCockpitPanel eventId="event-a" view="results" />); });
     await act(flushEffects);
     expect(JSON.stringify(renderer.toJSON())).toContain("Alpha");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Lecture seule · les données privées restent protégées.");
 
     act(() => { renderer.update(<SpogomiObserverCockpitPanel eventId="event-b" view="results" />); });
     await act(flushEffects);

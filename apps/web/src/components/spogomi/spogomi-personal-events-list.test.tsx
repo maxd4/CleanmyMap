@@ -62,6 +62,7 @@ describe("SpogomiPersonalEventsList", () => {
   it("links an operational reviewer to the capability-scoped space", () => {
     const markup = renderToStaticMarkup(<SpogomiPersonalEventsList events={[event("observer", ["observer"])]} />);
     expect(markup).toContain('/spogomi/observer-slug/espace');
+    expect(markup).not.toContain("contrôles serveur");
   });
 
   it("labels and filters check-in events without changing their server-scoped link", () => {

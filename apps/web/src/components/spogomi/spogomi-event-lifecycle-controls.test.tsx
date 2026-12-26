@@ -33,5 +33,6 @@ describe("SpogomiEventLifecycleControls", () => {
     await act(async () => { await confirm?.props.onClick(); });
     expect(fetchMock).toHaveBeenCalledWith("/api/spogomi/events/event-a/closure", expect.objectContaining({ method: "POST", body: JSON.stringify({ action: "close", expectedRevision: 4 }) }));
     expect(onCompleted).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByProps({ role: "status" }).props.children).toContain("État mis à jour.");
   });
 });

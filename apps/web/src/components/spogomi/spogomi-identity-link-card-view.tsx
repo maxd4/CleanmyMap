@@ -137,7 +137,7 @@ function IdentityStatePanel({ identityState, isSubmitting, message, error, onLoa
 
 function VerificationUnavailablePanel({ isSubmitting, message, error, onLoadState }: Pick<Props, "isSubmitting" | "message" | "error" | "onLoadState">) {
   return <div className="space-y-3">
-    <p className="text-sm font-semibold text-slate-800">L’état de votre liaison est indisponible. Aucune équipe, présence ou distinction n’est affichée.</p>
+    <p className="text-sm font-semibold text-slate-800">Impossible de vérifier votre liaison pour le moment. Aucune équipe, présence ou distinction n’est affichée.</p>
     <CmmButton type="button" tone="secondary" disabled={isSubmitting} onClick={onLoadState}>Réessayer</CmmButton>
     <Feedback message={message} error={error} />
   </div>;

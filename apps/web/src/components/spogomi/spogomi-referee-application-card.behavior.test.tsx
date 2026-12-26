@@ -39,7 +39,7 @@ describe("SpogomiRefereeApplicationCard behavior", () => {
 
     casual.resolve(response({ application: { applicationId: "casual-app", eventId: "event-1", divisionId: "casual", status: "theory_qualified", quizVersion: "casual-v1", regulationVersion: "casual-v1", theoryQualified: true, practicalConfirmed: false, qualificationCurrent: true } }));
     await settle();
-    expect(text(renderer, "Qualification théorique réussie")).toHaveLength(0);
+    expect(text(renderer, "Quiz d’arbitre réussi")).toHaveLength(0);
     expect(text(renderer, "Candidature reçue · quiz à passer")).toHaveLength(1);
   });
 });
