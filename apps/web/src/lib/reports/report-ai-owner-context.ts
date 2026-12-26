@@ -1,9 +1,9 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export type ReportAiOwnerContext = {
-  publicName: { value: string | null; status: "PUBLIC" | "UNAVAILABLE" };
-  progressionLevel: { value: number | null; status: "AVAILABLE" | "UNAVAILABLE" };
-  generatedAt: { value: string; status: "SERVER_GENERATED" };
+  publicName: { value: string | null; status: "PUBLIC" | "UNAVAILABLE"; provenance: string | null };
+  progressionLevel: { value: number | null; status: "AVAILABLE" | "UNAVAILABLE"; provenance: string | null };
+  generatedAt: { value: string; status: "SERVER_GENERATED"; provenance: "server_clock" };
 };
 
 function safeText(value: unknown): string | null {
@@ -34,12 +34,17 @@ export function projectReportAiOwnerContext(params: {
       ? Number(level)
       : null;
   return {
-    publicName: { value: publicName, status: publicName ? "PUBLIC" : "UNAVAILABLE" },
+    publicName: {
+      value: publicName,
+      status: publicName ? "PUBLIC" : "UNAVAILABLE",
+      provenance: publicName ? "profiles.public_name_mode" : null,
+    },
     progressionLevel: {
       value: progressionLevel,
       status: progressionLevel === null ? "UNAVAILABLE" : "AVAILABLE",
+      provenance: progressionLevel === null ? null : "progression_profiles.current_level",
     },
-    generatedAt: { value: params.generatedAt, status: "SERVER_GENERATED" },
+    generatedAt: { value: params.generatedAt, status: "SERVER_GENERATED", provenance: "server_clock" },
   };
 }
 

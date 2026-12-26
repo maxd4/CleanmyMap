@@ -41,13 +41,10 @@ au runtime et à ses tests, pas à une copie documentaire.
   montrent la page type synthétique partagée et l'estimation indicative; le
   Markdown estime le PDF associé.
 - [`ai-markdown-export.md`](./ai-markdown-export.md) documente le contrat
-  `CURRENT` du fichier et le pipeline éditorial IA encore `PLAN`.
-- Le Markdown fournit la configuration, les rubriques réellement disponibles,
-  des identifiants de KPI stables, unités, statuts et versions méthodologiques.
-  Les valeurs inconnues restent `null`/`UNKNOWN`, distinctes de zéro. Les
-  instructions de création PDF conditionnent cette sortie à la capacité réelle
-  de l'outil destinataire ; le texte source ne peut pas devenir une instruction
-  ni justifier des chiffres ou sources inventés.
+  `CURRENT` du Markdown autonome : configuration et composition effectives,
+  données allowlistées, couverture, provenance et limites. Les valeurs
+  inconnues restent `null`/`UNKNOWN`, distinctes de zéro. Le serveur ne divulgue
+  pas d'identifiants privés et l'IA externe peut échouer à créer un PDF.
 - Le rapport mono-action réutilise le renderer PDF et l’historique existants.
   Le navigateur envoie seulement le type de périmètre, l’identifiant de
   l’action, le niveau de détail et les modules ; le payload final est celui
@@ -119,6 +116,11 @@ au runtime et à ses tests, pas à une copie documentaire.
   capacités de citabilité, Tagged PDF et export machine restent PLAN.
 
 ## `PLAN`
+
+- [`ai-report-package-plan.md`](./ai-report-package-plan.md) définit le contrat
+  proposé, non opérationnel, du manifeste versionné et du ZIP lorsque des pièces
+  additionnelles utiles et autorisées seront effectivement produites. Il ne
+  déclare aucun gabarit ni producteur de pièces disponible.
 
 - [`reports-generation-parameters.md`](./reports-generation-parameters.md)
   — contrat CURRENT des paramètres et filtres effectivement acceptés par le

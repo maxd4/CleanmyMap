@@ -128,7 +128,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const requestInput = parsed.request.request.input;
   const filename = requestInput.type === "single_action"
-    ? `cleanmymap-action-${requestInput.actionId}-rapport-ia.md`
+    ? "cleanmymap-rapport-ia-action.md"
     : "cleanmymap-multi-action-rapport-ia.md";
   const headers = new Headers({
     "Content-Type": "text/markdown; charset=utf-8",

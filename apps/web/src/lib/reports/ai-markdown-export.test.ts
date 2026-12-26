@@ -90,12 +90,17 @@ describe("buildAiMarkdownExport", () => {
   it("projects canonical KPI values while excluding arbitrary text and identifying fields", () => {
     const markdown = buildAiMarkdownExport(input());
 
-    expect(markdown).toContain('"schemaVersion": 3');
+    expect(markdown).toContain('"schemaVersion": 4');
+    expect(markdown).toContain('"availableSelectedParts"');
+    expect(markdown).toContain('"selectedModules"');
+    expect(markdown).toContain('"detailLevel": "default"');
+    expect(markdown).toContain('"theme": "scientific"');
     expect(markdown).toContain('"productionFootprint"');
     expect(markdown).toContain('"aiModelCalledByCleanMyMap": false');
     expect(markdown).toContain('"status": "UNAVAILABLE"');
     expect(markdown).toContain("Empreinte environnementale de la production du rapport");
     expect(markdown).toContain("Ne jamais qualifier d’observation ou de mesure un chiffre estimé par une IA.");
+    expect(markdown).toContain("Ne pas demander ni fabriquer d’image, carte, graphique, photo ou chiffre absent des données autorisées.");
     expect(markdown).toContain("- Distinguer OBSERVED, DERIVED, DECLARED, PROXY et UNKNOWN ; une valeur null n’est pas un zéro explicite.");
     expect(markdown).toContain('"status": "INSUFFICIENT_DATA"');
     expect(markdown).toContain("Ne jamais compter un poste deux fois");
@@ -129,13 +134,14 @@ describe("buildAiMarkdownExport", () => {
 
   it("includes only the server supplied public context and never an account identifier or email", () => {
     const markdown = buildAiMarkdownExport(input(), undefined, {
-      publicName: { value: "pseudo-public", status: "PUBLIC" },
-      progressionLevel: { value: 3, status: "AVAILABLE" },
-      generatedAt: { value: "2026-01-01T00:00:00.000Z", status: "SERVER_GENERATED" },
+      publicName: { value: "pseudo-public", status: "PUBLIC", provenance: "profiles.public_name_mode" },
+      progressionLevel: { value: 3, status: "AVAILABLE", provenance: "progression_profiles.current_level" },
+      generatedAt: { value: "2026-01-01T00:00:00.000Z", status: "SERVER_GENERATED", provenance: "server_clock" },
     });
     expect(markdown).toContain('"value": "pseudo-public"');
     expect(markdown).toContain('"value": 3');
     expect(markdown).toContain('"value": "2026-01-01T00:00:00.000Z"');
+    expect(markdown).toContain('"provenance": "progression_profiles.current_level"');
     for (const forbidden of ["private-account-id", "user_012345678901234567890", "name@example.test", "PII_EMAIL_SENTINEL"]) {
       expect(markdown).not.toContain(forbidden);
     }
@@ -181,17 +187,23 @@ describe("buildAiMarkdownExport", () => {
     }), { mode: "one_page", style: "colorful", locale: "fr" });
     const report = JSON.parse(markdown.split("```json\n")[1]?.split("\n```")[0] ?? "{}") as {
       configuration: { presentationMode: string; modules: Record<string, boolean> };
+      composition: { selectedModules: Record<string, boolean>; summaryOnly: boolean; availableSelectedParts: unknown[]; selectedActionCount: number | null };
       execution: unknown;
       measurements: unknown[];
       analyses: unknown[];
       chapters: unknown[];
-      sources: { sourceIds: unknown[] };
+      sources: { count: number | null; sourceIds: unknown[] };
     };
 
     expect(markdown).toContain("synthèse seule, détaillée et compacte");
     expect(markdown).toContain("pagination A4 ne peut pas être garantie");
     expect(markdown).toContain("ne jamais tronquer silencieusement les chiffres, sources ou limites");
     expect(report.configuration.presentationMode).toBe("one_page");
+    expect(report.composition.summaryOnly).toBe(true);
+    expect(report.composition.selectedModules.dataAndCartography).toBe(false);
+    expect(report.composition.availableSelectedParts).toEqual([]);
+    expect(report.composition.selectedActionCount).toBeNull();
+    expect(report.sources.count).toBeNull();
     expect(report.execution).toBeNull();
     expect(report.measurements).toEqual([]);
     expect(report.analyses).toEqual([]);
@@ -210,6 +222,8 @@ describe("buildAiMarkdownExport", () => {
 
     expect(markdown).toContain("# CleanMyMap report brief");
     expect(markdown).toContain("The one-page request means a detailed, compact summary only");
+    expect(markdown).toContain("Do not request or invent an image, map, chart, photo, or figure absent from the authorized data.");
+    expect(markdown).toContain("The external AI may fail to create the PDF");
     expect(report.localization.status).toBe("PARTIAL");
     expect(report.localization.untranslatedFields).toContain("Existing source-provided limitation statements");
     expect(report.measurements[0]?.unit).toBe("kg");

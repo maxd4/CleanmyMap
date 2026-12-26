@@ -10,9 +10,9 @@ describe("report AI owner context", () => {
       progression: { current_level: 4 },
       generatedAt,
     })).toEqual({
-      publicName: { value: "Camille Martin", status: "PUBLIC" },
-      progressionLevel: { value: 4, status: "AVAILABLE" },
-      generatedAt: { value: generatedAt, status: "SERVER_GENERATED" },
+      publicName: { value: "Camille Martin", status: "PUBLIC", provenance: "profiles.public_name_mode" },
+      progressionLevel: { value: 4, status: "AVAILABLE", provenance: "progression_profiles.current_level" },
+      generatedAt: { value: generatedAt, status: "SERVER_GENERATED", provenance: "server_clock" },
     });
     expect(projectReportAiOwnerContext({
       profile: { display_name: "Camille Martin", display_name_mode: "pseudo", handle: "camille-eco" },
@@ -23,8 +23,8 @@ describe("report AI owner context", () => {
 
   it("fails closed for missing profile or progression and rejects identity shaped values", () => {
     const absent = projectReportAiOwnerContext({ profile: null, progression: null, generatedAt });
-    expect(absent.publicName).toEqual({ value: null, status: "UNAVAILABLE" });
-    expect(absent.progressionLevel).toEqual({ value: null, status: "UNAVAILABLE" });
+    expect(absent.publicName).toEqual({ value: null, status: "UNAVAILABLE", provenance: null });
+    expect(absent.progressionLevel).toEqual({ value: null, status: "UNAVAILABLE", provenance: null });
     expect(projectReportAiOwnerContext({
       profile: { display_name: "name@example.test", display_name_mode: "full_name" },
       progression: { current_level: 0 },
