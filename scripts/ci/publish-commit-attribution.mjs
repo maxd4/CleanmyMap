@@ -44,7 +44,11 @@ function writeAtomicJson(root, name, record) {
   }
 }
 
-export function finalizeCommitAttribution({ repositoryRoot = process.cwd(), commitSha, parentSha, parentShas, treeSha, files, evidence = [], provenance = null, deliveryState = "PENDING_VALIDATION", intentId, patchSha256 } = {}) {
+export function finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, parentShas, treeSha, files, evidence, provenance, deliveryState, intentId } = {}) {
+  return finalizeCommitAttributionInternal({ repositoryRoot, commitSha, parentSha, parentShas, treeSha, files, evidence, provenance, deliveryState, intentId });
+}
+
+function finalizeCommitAttributionInternal({ repositoryRoot = process.cwd(), commitSha, parentSha, parentShas, treeSha, files, evidence = [], provenance = null, deliveryState = "PENDING_VALIDATION", intentId, trustedPatchSha256 } = {}) {
   if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(commitSha ?? "")) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(parentSha ?? "")) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(treeSha ?? ""))) throw new Error("PUBLISH_ATTRIBUTION_INVALID: commit identity is incomplete.");
   const normalizedParents = (parentShas ?? [parentSha]).map((sha) => String(sha).toLowerCase());
   if (normalizedParents.length < 1 || normalizedParents.length > 2 || normalizedParents.some((sha) => !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(sha)) || normalizedParents[0] !== parentSha.toLowerCase()) {
@@ -53,7 +57,7 @@ export function finalizeCommitAttribution({ repositoryRoot = process.cwd(), comm
   const normalizedFiles = sortedUnique(files);
   if (!intentId) throw new Error("PUBLISH_ATTRIBUTION_INTENT_MISSING: a pre-commit intent is required.");
   assertCommitIntentTrailer({ repositoryRoot, commitSha, intentId });
-  const intent = verifyCommitAttributionIntent({ repositoryRoot, intentId, parentSha, parentShas: normalizedParents, treeSha, files: normalizedFiles, patchSha256 });
+  const intent = verifyCommitAttributionIntentInternal({ repositoryRoot, intentId, parentSha, parentShas: normalizedParents, treeSha, files: normalizedFiles, trustedPatchSha256 });
   const actualPatchSha256 = intent.patchSha256;
   if (intent.patchSha256 !== actualPatchSha256) throw new Error("PUBLISH_ATTRIBUTION_INTENT_MISMATCH: committed Git objects differ from the pre-commit intent.");
   const gitOwner = commitGitFacts({ repositoryRoot, commitSha }).author;
@@ -159,7 +163,11 @@ export function readCommitAttributionIntent({ repositoryRoot = process.cwd(), in
   catch (error) { if (error?.code === "ENOENT") return null; throw error; }
 }
 
-export function verifyCommitAttributionIntent({ repositoryRoot = process.cwd(), intentId, parentSha, parentShas = [parentSha], treeSha, files, runGitCommand, patchSha256: suppliedPatchSha256 } = {}) {
+export function verifyCommitAttributionIntent({ repositoryRoot, intentId, parentSha, parentShas, treeSha, files, runGitCommand } = {}) {
+  return verifyCommitAttributionIntentInternal({ repositoryRoot, intentId, parentSha, parentShas, treeSha, files, runGitCommand });
+}
+
+function verifyCommitAttributionIntentInternal({ repositoryRoot = process.cwd(), intentId, parentSha, parentShas = [parentSha], treeSha, files, runGitCommand, trustedPatchSha256 } = {}) {
   const intent = readCommitAttributionIntent({ repositoryRoot, intentId });
   const normalizedParents = parentShas.map((sha) => String(sha).toLowerCase());
   const normalizedFiles = sortedUnique(files);
@@ -167,8 +175,8 @@ export function verifyCommitAttributionIntent({ repositoryRoot = process.cwd(), 
     && JSON.stringify(intent.parentShas) === JSON.stringify(normalizedParents) && intent.treeSha === String(treeSha).toLowerCase()
     && JSON.stringify(intent.files) === JSON.stringify(normalizedFiles) && /^[0-9a-f]{64}$/i.test(intent.patchSha256 ?? "");
   if (!metadataMatches) throw new Error("PUBLISH_ATTRIBUTION_INTENT_MISMATCH: candidate differs from the prepared pre-commit intent.");
-  if (suppliedPatchSha256 !== undefined && !/^[0-9a-f]{64}$/i.test(String(suppliedPatchSha256))) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: supplied patch digest is invalid.");
-  const patchSha256 = suppliedPatchSha256 ?? commitPatchHash({ repositoryRoot, parentSha, treeSha, runGitCommand });
+  if (trustedPatchSha256 !== undefined && !/^[0-9a-f]{64}$/i.test(String(trustedPatchSha256))) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: supplied patch digest is invalid.");
+  const patchSha256 = trustedPatchSha256 ?? commitPatchHash({ repositoryRoot, parentSha, treeSha, runGitCommand });
   if (intent.patchSha256 !== patchSha256) throw new Error("PUBLISH_ATTRIBUTION_INTENT_MISMATCH: candidate differs from the prepared pre-commit intent.");
   return intent;
 }
@@ -280,7 +288,7 @@ export function recoverPostCommitAttribution({ repositoryRoot = process.cwd(), r
     if (matching.length === 1) {
       const intent = readCommitAttributionIntent({ repositoryRoot, intentId: matching[0] });
       assertCommitIntentTrailer({ repositoryRoot, commitSha, intentId: intent.intentId, runGitCommand: run });
-      finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha: parentShas[0], parentShas, treeSha: tree.stdout.trim(), files: actualFiles, intentId: intent.intentId, evidence: intent.evidence, patchSha256: candidates.length ? candidates.find((candidate) => candidate.intentId === intent.intentId)?.patchSha256 : undefined });
+      finalizeCommitAttributionInternal({ repositoryRoot, commitSha, parentSha: parentShas[0], parentShas, treeSha: tree.stdout.trim(), files: actualFiles, intentId: intent.intentId, evidence: intent.evidence, trustedPatchSha256: candidates.length ? candidates.find((candidate) => candidate.intentId === intent.intentId)?.patchSha256 : undefined });
     }
   }
   // Without one unique matching pre-commit intent, recovery records no attribution.

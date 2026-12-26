@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import { openRegularFileNoFollowSync } from "./safe-paths.mjs";
-import { finalizeCommitAttribution, prepareCommitAttributionIntent, readCommitAttributionIntent, verifyCommitAttributionIntent } from "./publish-commit-attribution.mjs";
+import { finalizeCommitAttribution, prepareCommitAttributionIntent, readCommitAttributionIntent } from "./publish-commit-attribution.mjs";
 
 const gitBin = gitExecutable();
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
@@ -133,7 +133,6 @@ function originalIntent(root, sha, suppliedId, originalParent, originalTree) {
         replayPatchSha256 = sha256(replayPatch);
       }
       if (intent.patchSha256 !== replayPatchSha256) continue;
-      verifyCommitAttributionIntent({ repositoryRoot: root, intentId: id, parentSha: originalParent, treeSha: originalTree, files: intent.files, patchSha256: replayPatchSha256 });
       matches.push({ intent, mode: "EXACT_PARENT_TREE", replayPatch });
     } else if (ids.includes(intent.intentId)) {
       const intentPatch = gitBytes(root, ["diff", "--binary", "--full-index", intent.parentSha, intent.treeSha, "--"]);
