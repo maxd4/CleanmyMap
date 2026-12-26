@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type SetStateAction } from "react";
 import type { GeoAddressSuggestion } from "@/lib/geo/address-suggestions";
 import {
   buildCompactSelectionFromSuggestion,
@@ -25,6 +25,91 @@ import { useTerritorySuggestions } from "./use-greater-paris-suggestions";
 
 export type { TerritoryLocationSelection };
 
+type TerritorySelectionState = {
+  compact: boolean;
+  selectedLevel: TerritoryLocationLevel;
+  selectedCountry: CountryCode;
+  setSelectedLevel: (value: TerritoryLocationLevel) => void;
+  setSelectedCountry: (value: CountryCode) => void;
+  setCountryDraft: (value: string) => void;
+  setSearchQuery: (value: string) => void;
+  setArrondissementValue: (value: string) => void;
+  setIsSearchOpen: (value: boolean) => void;
+  setArrondissementCity: (value: SetStateAction<ArrondissementCity>) => void;
+  onChange: (value: TerritoryLocationSelection | null) => void;
+  commitSelection: (value: TerritoryLocationSelection | null) => void;
+};
+
+function resolveTerritoryInitialValues(value: TerritoryLocationSelection | null, compact: boolean) {
+  return {
+    selectedLevel: compact ? "commune" as const : value?.level ?? "commune" as const,
+    selectedCountry: parseCountryCode(value?.country) ?? DEFAULT_COUNTRY_CODE,
+    searchQuery: value?.label ?? "",
+    arrondissementCity: parseSelectedArrondissementCity(value?.arrondissementCity) ?? inferArrondissementCityFromLabel(value?.label ?? "") ?? "Paris" as const,
+    arrondissementValue: value?.arrondissement ? String(value.arrondissement) : "",
+  };
+}
+
+function commitTerritorySelection(nextSelection: TerritoryLocationSelection | null, { compact, onChange, setSelectedLevel, setSearchQuery, setArrondissementCity, setArrondissementValue }: Pick<TerritorySelectionState, "compact" | "onChange" | "setSelectedLevel" | "setSearchQuery" | "setArrondissementCity" | "setArrondissementValue">) {
+  onChange(nextSelection);
+  if (nextSelection) {
+    setSelectedLevel(compact ? "commune" : nextSelection.level);
+    setSearchQuery(nextSelection.label);
+    setArrondissementCity(parseSelectedArrondissementCity(nextSelection.arrondissementCity) ?? inferArrondissementCityFromLabel(nextSelection.label) ?? "Paris");
+    setArrondissementValue(nextSelection.arrondissement ? String(nextSelection.arrondissement) : "");
+  }
+}
+
+function changeTerritoryLevel(state: TerritorySelectionState, nextLevel: TerritoryLocationLevel) {
+  state.setSelectedLevel(nextLevel);
+  state.setSearchQuery("");
+  state.setArrondissementValue("");
+  state.setIsSearchOpen(false);
+  if (nextLevel === "country") {
+    state.commitSelection(buildCountrySelection(state.selectedCountry));
+    return;
+  }
+  if (nextLevel === "arrondissement") state.setArrondissementCity((current) => current ?? "Paris");
+  state.onChange(null);
+}
+
+function changeTerritoryCountry(state: TerritorySelectionState, draft: string) {
+  state.setCountryDraft(draft);
+  const parsedCountry = parseCountryCode(draft);
+  if (!parsedCountry) return;
+  state.setSelectedCountry(parsedCountry);
+  state.setSearchQuery("");
+  state.setIsSearchOpen(false);
+  if (state.selectedLevel === "country") state.commitSelection(buildCountrySelection(parsedCountry));
+  else state.onChange(null);
+}
+
+function selectTerritorySuggestion(state: TerritorySelectionState, suggestion: GeoAddressSuggestion, arrondissementValue: string, arrondissementCity: ArrondissementCity) {
+  const nextSelection = state.compact
+    ? buildCompactSelectionFromSuggestion(suggestion, state.selectedCountry)
+    : buildSelectionFromSuggestion(state.selectedLevel, suggestion, arrondissementValue, arrondissementCity, state.selectedCountry);
+  state.commitSelection(nextSelection);
+  state.setIsSearchOpen(false);
+}
+
+function useSynchronizeTerritorySelection({ value, compact, setSelectedLevel, setSelectedCountry, setCountryDraft, setSearchQuery, setArrondissementCity, setArrondissementValue }: Pick<TerritorySelectionState, "compact" | "setSelectedLevel" | "setSelectedCountry" | "setCountryDraft" | "setSearchQuery" | "setArrondissementCity" | "setArrondissementValue"> & { value: TerritoryLocationSelection | null }) {
+  useEffect(() => {
+    if (!value) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setSelectedLevel(compact ? "commune" : value.level);
+      const nextCountry = parseCountryCode(value.country) ?? DEFAULT_COUNTRY_CODE;
+      setSelectedCountry(nextCountry);
+      setCountryDraft(nextCountry);
+      setSearchQuery(value.label);
+      setArrondissementCity(parseSelectedArrondissementCity(value.arrondissementCity) ?? inferArrondissementCityFromLabel(value.label) ?? "Paris");
+      setArrondissementValue(value.arrondissement ? String(value.arrondissement) : "");
+    });
+    return () => { cancelled = true; };
+  }, [compact, value, setSelectedLevel, setSelectedCountry, setCountryDraft, setSearchQuery, setArrondissementCity, setArrondissementValue]);
+}
+
 function TerritoryLocationSelector({
   value,
   onChange,
@@ -38,24 +123,13 @@ function TerritoryLocationSelector({
   appearance?: "dark" | "light";
   compact?: boolean;
 }) {
-  const [selectedLevel, setSelectedLevel] = useState<TerritoryLocationLevel>(
-    compact ? "commune" : value?.level ?? "commune",
-  );
-  const [selectedCountry, setSelectedCountry] = useState<CountryCode>(
-    parseCountryCode(value?.country) ?? DEFAULT_COUNTRY_CODE,
-  );
-  const [countryDraft, setCountryDraft] = useState(
-    parseCountryCode(value?.country) ?? DEFAULT_COUNTRY_CODE,
-  );
-  const [searchQuery, setSearchQuery] = useState(value?.label ?? "");
-  const [arrondissementCity, setArrondissementCity] = useState<ArrondissementCity>(
-    parseSelectedArrondissementCity(value?.arrondissementCity) ??
-      inferArrondissementCityFromLabel(value?.label ?? "") ??
-      "Paris",
-  );
-  const [arrondissementValue, setArrondissementValue] = useState(
-    value?.arrondissement ? String(value.arrondissement) : "",
-  );
+  const initialValues = resolveTerritoryInitialValues(value, compact);
+  const [selectedLevel, setSelectedLevel] = useState<TerritoryLocationLevel>(initialValues.selectedLevel);
+  const [selectedCountry, setSelectedCountry] = useState<CountryCode>(initialValues.selectedCountry);
+  const [countryDraft, setCountryDraft] = useState(initialValues.selectedCountry);
+  const [searchQuery, setSearchQuery] = useState(initialValues.searchQuery);
+  const [arrondissementCity, setArrondissementCity] = useState<ArrondissementCity>(initialValues.arrondissementCity);
+  const [arrondissementValue, setArrondissementValue] = useState(initialValues.arrondissementValue);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const currentConfig = useMemo(() => getTerritoryLevelConfig(selectedLevel), [selectedLevel]);
@@ -65,97 +139,27 @@ function TerritoryLocationSelector({
     selectedCountry,
   );
 
-  useEffect(() => {
-    if (!value) {
-      return;
-    }
+  useSynchronizeTerritorySelection({ value, compact, setSelectedLevel, setSelectedCountry, setCountryDraft, setSearchQuery, setArrondissementCity, setArrondissementValue });
 
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) {
-        return;
-      }
-      setSelectedLevel(compact ? "commune" : value.level);
-      const nextCountry = parseCountryCode(value.country) ?? DEFAULT_COUNTRY_CODE;
-      setSelectedCountry(nextCountry);
-      setCountryDraft(nextCountry);
-      setSearchQuery(value.label);
-      setArrondissementCity(
-        parseSelectedArrondissementCity(value.arrondissementCity) ??
-          inferArrondissementCityFromLabel(value.label) ??
-          "Paris",
-      );
-      setArrondissementValue(value.arrondissement ? String(value.arrondissement) : "");
-    });
+  const commitSelection = (nextSelection: TerritoryLocationSelection | null) => commitTerritorySelection(nextSelection, { compact, onChange, setSelectedLevel, setSearchQuery, setArrondissementCity, setArrondissementValue });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [compact, value]);
-
-  const commitSelection = (nextSelection: TerritoryLocationSelection | null) => {
-    onChange(nextSelection);
-    if (nextSelection) {
-      setSelectedLevel(compact ? "commune" : nextSelection.level);
-      setSearchQuery(nextSelection.label);
-      setArrondissementCity(
-        parseSelectedArrondissementCity(nextSelection.arrondissementCity) ??
-          inferArrondissementCityFromLabel(nextSelection.label) ??
-          "Paris",
-      );
-      setArrondissementValue(
-        nextSelection.arrondissement ? String(nextSelection.arrondissement) : "",
-      );
-    }
+  const selectionState: TerritorySelectionState = {
+    compact,
+    selectedLevel,
+    selectedCountry,
+    setSelectedLevel,
+    setSelectedCountry,
+    setCountryDraft,
+    setSearchQuery,
+    setArrondissementValue,
+    setIsSearchOpen,
+    setArrondissementCity,
+    onChange,
+    commitSelection,
   };
-
-  const handleLevelChange = (nextLevel: TerritoryLocationLevel) => {
-    setSelectedLevel(nextLevel);
-    setSearchQuery("");
-    setArrondissementValue("");
-    setIsSearchOpen(false);
-
-    if (nextLevel === "country") {
-      commitSelection(buildCountrySelection(selectedCountry));
-      return;
-    }
-
-    if (nextLevel === "arrondissement") {
-      setArrondissementCity((current) => current ?? "Paris");
-    }
-
-    onChange(null);
-  };
-
-  const handleCountryChange = (draft: string) => {
-    setCountryDraft(draft);
-    const parsedCountry = parseCountryCode(draft);
-    if (!parsedCountry) {
-      return;
-    }
-    setSelectedCountry(parsedCountry);
-    setSearchQuery("");
-    setIsSearchOpen(false);
-    if (selectedLevel === "country") {
-      commitSelection(buildCountrySelection(parsedCountry));
-    } else {
-      onChange(null);
-    }
-  };
-
-  const handlePickSuggestion = (suggestion: GeoAddressSuggestion) => {
-    const nextSelection = compact
-      ? buildCompactSelectionFromSuggestion(suggestion, selectedCountry)
-      : buildSelectionFromSuggestion(
-          selectedLevel,
-          suggestion,
-          arrondissementValue,
-          arrondissementCity,
-          selectedCountry,
-        );
-    commitSelection(nextSelection);
-    setIsSearchOpen(false);
-  };
+  const handleLevelChange = (nextLevel: TerritoryLocationLevel) => changeTerritoryLevel(selectionState, nextLevel);
+  const handleCountryChange = (draft: string) => changeTerritoryCountry(selectionState, draft);
+  const handlePickSuggestion = (suggestion: GeoAddressSuggestion) => selectTerritorySuggestion(selectionState, suggestion, arrondissementValue, arrondissementCity);
 
   const isLight = appearance === "light";
   const controlClassName = isLight

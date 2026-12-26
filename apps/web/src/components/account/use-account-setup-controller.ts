@@ -45,6 +45,28 @@ function resolveAccountSetupControllerValidation(args: Parameters<typeof resolve
   return resolveAccountSetupValidation(args);
 }
 
+function resolveSelectedAccountSetupProfile(candidate: AppProfile, options: AppProfile[]) {
+  return options.includes(candidate)
+    ? candidate
+    : resolveAccountSetupProfileSelection(candidate, options);
+}
+
+function buildAccountSetupPublicName({ firstName, lastName, handle, userId, mode }: {
+  firstName: string;
+  lastName: string;
+  handle: string | undefined;
+  userId: string | undefined;
+  mode: DisplayNameMode;
+}) {
+  return resolveAccountDisplayName({
+    firstName,
+    lastName,
+    username: handle,
+    userId: userId ?? "compte",
+    mode,
+  });
+}
+
 type AccountSetupSubmissionProps = {
   user: ReturnType<typeof useUser>["user"];
   saveInFlight: MutableRefObject<boolean>;
@@ -327,15 +349,13 @@ export function useAccountSetupController({
   const lastName = resolveAccountSetupNameField(lastNameOverride, providerIdentityNames.lastName);
   const trimmedFirstName = firstName.trim();
   const trimmedLastName = lastName.trim();
-  const selectedProfile = profileOptions.includes(selectedProfileCandidate)
-    ? selectedProfileCandidate
-    : resolveAccountSetupProfileSelection(selectedProfileCandidate, profileOptions);
+  const selectedProfile = resolveSelectedAccountSetupProfile(selectedProfileCandidate, profileOptions);
   const selectedDisplayMode = resolveAccountSetupDisplayMode(displayMode, manualDisplayMode);
-  const publicDisplayName = resolveAccountDisplayName({
+  const publicDisplayName = buildAccountSetupPublicName({
     firstName: trimmedFirstName,
     lastName: trimmedLastName,
-    username: initialHandle,
-    userId: user?.id ?? "compte",
+    handle: initialHandle,
+    userId: user?.id,
     mode: displayNameMode,
   });
 

@@ -68,6 +68,77 @@ function StatusIcon({ status }: { status: AccountEvolutionRequest["status"] }) {
   return <XCircle className="h-5 w-5" aria-hidden="true" />;
 }
 
+
+type PromotionRequestStatusProps = { isRefreshing: boolean; statusAvailable: boolean; statusCopy: typeof STATUS_COPY[keyof typeof STATUS_COPY] | null; latestRequest: AccountEvolutionRequest | null; isAcceptedAwaitingSynchronization: boolean; showForm: boolean; currentRole: AppProfile; refreshStatus: () => Promise<void>; canRequest: boolean };
+function AccountRoleSummary({currentRole,activeRole}: {currentRole: AppProfile; activeRole: AppProfile}) { return (
+      <div className="grid gap-6 md:grid-cols-2">
+        <CmmCard className="space-y-3">
+          <div className="flex items-center gap-3">
+            <ShieldCheck className="h-6 w-6 text-amber-400" aria-hidden="true" />
+            <div>
+              <p className="cmm-text-small font-bold uppercase tracking-[0.14em] cmm-text-secondary">Niveau obtenu</p>
+              <p className="mt-1 text-2xl font-black cmm-text-primary">{getProfileLabel(currentRole, "fr")}</p>
+            </div>
+          </div>
+          <p className="mt-4 text-sm leading-relaxed cmm-text-primary">
+            Le niveau accordé détermine vos autorisations.
+          </p>
+        </CmmCard>
+
+        <CmmCard className="space-y-3">
+          <div className="flex items-center gap-3">
+            <FileClock className="h-6 w-6 text-orange-300" aria-hidden="true" />
+            <div>
+              <p className="cmm-text-small font-bold uppercase tracking-[0.14em] cmm-text-secondary">Identité active</p>
+              <p className="mt-1 text-2xl font-black cmm-text-primary">{getProfileLabel(activeRole, "fr")}</p>
+            </div>
+          </div>
+          <p className="mt-4 text-sm leading-relaxed cmm-text-primary">
+            Le rôle actif change la navigation, jamais vos droits.
+          </p>
+        </CmmCard>
+      </div>
+  ); }
+function PromotionRequestStatus({isRefreshing,statusAvailable,statusCopy,latestRequest,isAcceptedAwaitingSynchronization,showForm,currentRole,refreshStatus,canRequest}: PromotionRequestStatusProps) { return (<>
+        {isRefreshing ? (
+          <p className="mt-6 rounded-2xl border border-current/10 p-5 text-sm cmm-text-secondary" role="status">
+            Vérification de votre demande…
+          </p>
+        ) : !statusAvailable ? (
+          <div className="mt-6 rounded-2xl border border-rose-300/25 bg-rose-300/10 p-5 text-sm cmm-text-danger">
+            <p>Le statut de votre demande est indisponible. Le formulaire reste fermé par sécurité.</p>
+            <CmmButton type="button" tone="secondary" variant="pill" className="mt-4" onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ refreshStatus(); }}>
+              Réessayer
+            </CmmButton>
+          </div>
+        ) : latestRequest?.status === "pending_owner_review" ? (
+          <div className={`mt-6 flex items-start gap-3 rounded-2xl border p-5 ${statusCopy?.className ?? ""}`}>
+            <StatusIcon status="pending_owner_review" />
+            <div>
+              <p className="font-bold">{statusCopy?.label}</p>
+              <p className="mt-1 text-sm text-current/90">{statusCopy?.description}</p>
+            </div>
+          </div>
+        ) : isAcceptedAwaitingSynchronization ? (
+          <div className="mt-6 rounded-2xl border border-amber-300/25 bg-amber-300/10 p-5 text-sm cmm-text-warning">
+            Demande acceptée. La synchronisation de votre niveau est encore en cours ; le formulaire reste fermé.
+          </div>
+        ) : showForm ? (
+          <div className="mt-6">
+            <PromotionRequestForm currentRole={currentRole} onSubmitted={refreshStatus} />
+          </div>
+        ) : latestRequest?.status === "accepted" ? (
+          <div className="mt-6 rounded-2xl border border-emerald-300/25 bg-emerald-300/10 p-5 text-sm cmm-text-success">
+            Le niveau affiché ci-dessus est la source d’autorité du compte après synchronisation.
+          </div>
+        ) : (
+          <div className="mt-6 rounded-2xl border border-current/10 p-5 text-sm cmm-text-secondary">
+            {canRequest
+              ? "Le formulaire est momentanément indisponible."
+              : "Votre niveau ne nécessite pas de demande de promotion supplémentaire."}
+          </div>
+        )}
+  </>); }
 export function AccountEvolutionPanel({
   userId,
   currentRole,
@@ -146,33 +217,7 @@ export function AccountEvolutionPanel({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 md:grid-cols-2">
-        <CmmCard className="space-y-3">
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="h-6 w-6 text-amber-400" aria-hidden="true" />
-            <div>
-              <p className="cmm-text-small font-bold uppercase tracking-[0.14em] cmm-text-secondary">Niveau obtenu</p>
-              <p className="mt-1 text-2xl font-black cmm-text-primary">{getProfileLabel(currentRole, "fr")}</p>
-            </div>
-          </div>
-          <p className="mt-4 text-sm leading-relaxed cmm-text-primary">
-            Le niveau accordé détermine vos autorisations.
-          </p>
-        </CmmCard>
-
-        <CmmCard className="space-y-3">
-          <div className="flex items-center gap-3">
-            <FileClock className="h-6 w-6 text-orange-300" aria-hidden="true" />
-            <div>
-              <p className="cmm-text-small font-bold uppercase tracking-[0.14em] cmm-text-secondary">Identité active</p>
-              <p className="mt-1 text-2xl font-black cmm-text-primary">{getProfileLabel(activeRole, "fr")}</p>
-            </div>
-          </div>
-          <p className="mt-4 text-sm leading-relaxed cmm-text-primary">
-            Le rôle actif change la navigation, jamais vos droits.
-          </p>
-        </CmmCard>
-      </div>
+      <AccountRoleSummary currentRole={currentRole} activeRole={activeRole} />
 
       <CmmCard className="space-y-3">
         <h2 className="text-xl font-bold cmm-text-primary">Demande de niveau</h2>
@@ -200,44 +245,7 @@ export function AccountEvolutionPanel({
             );
           })}
         </div>}
-        {isRefreshing ? (
-          <p className="mt-6 rounded-2xl border border-current/10 p-5 text-sm cmm-text-secondary" role="status">
-            Vérification de votre demande…
-          </p>
-        ) : !statusAvailable ? (
-          <div className="mt-6 rounded-2xl border border-rose-300/25 bg-rose-300/10 p-5 text-sm cmm-text-danger">
-            <p>Le statut de votre demande est indisponible. Le formulaire reste fermé par sécurité.</p>
-            <CmmButton type="button" tone="secondary" variant="pill" className="mt-4" onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ refreshStatus(); }}>
-              Réessayer
-            </CmmButton>
-          </div>
-        ) : latestRequest?.status === "pending_owner_review" ? (
-          <div className={`mt-6 flex items-start gap-3 rounded-2xl border p-5 ${statusCopy?.className ?? ""}`}>
-            <StatusIcon status="pending_owner_review" />
-            <div>
-              <p className="font-bold">{statusCopy?.label}</p>
-              <p className="mt-1 text-sm text-current/90">{statusCopy?.description}</p>
-            </div>
-          </div>
-        ) : isAcceptedAwaitingSynchronization ? (
-          <div className="mt-6 rounded-2xl border border-amber-300/25 bg-amber-300/10 p-5 text-sm cmm-text-warning">
-            Demande acceptée. La synchronisation de votre niveau est encore en cours ; le formulaire reste fermé.
-          </div>
-        ) : showForm ? (
-          <div className="mt-6">
-            <PromotionRequestForm currentRole={currentRole} onSubmitted={refreshStatus} />
-          </div>
-        ) : latestRequest?.status === "accepted" ? (
-          <div className="mt-6 rounded-2xl border border-emerald-300/25 bg-emerald-300/10 p-5 text-sm cmm-text-success">
-            Le niveau affiché ci-dessus est la source d’autorité du compte après synchronisation.
-          </div>
-        ) : (
-          <div className="mt-6 rounded-2xl border border-current/10 p-5 text-sm cmm-text-secondary">
-            {canRequest
-              ? "Le formulaire est momentanément indisponible."
-              : "Votre niveau ne nécessite pas de demande de promotion supplémentaire."}
-          </div>
-        )}
+      <PromotionRequestStatus isRefreshing={isRefreshing} statusAvailable={statusAvailable} statusCopy={statusCopy} latestRequest={latestRequest} isAcceptedAwaitingSynchronization={isAcceptedAwaitingSynchronization} showForm={showForm} currentRole={currentRole} refreshStatus={refreshStatus} canRequest={canRequest} />
       </CmmCard>
 
       <CmmCard className="space-y-3"><h2 className="font-bold cmm-text-primary">Changer de rôle actif</h2><p className="text-sm cmm-text-secondary">Le changement de rôle ne modifie pas le niveau obtenu.</p><div className="flex flex-wrap gap-2"><CmmButton href={`${buildProfileRoute(activeRole)}?tab=account`} tone="primary">Rôles disponibles</CmmButton><CmmButton href="/dashboard" tone="secondary">Mon espace</CmmButton></div></CmmCard>
