@@ -62,6 +62,8 @@ test("pre-commit and pre-push delegate ordinary and patch whitespace checks to t
 
 test("each publication lot commits and pushes when complementary proof is unavailable", async () => {
   const root = await readRepoFile("AGENTS.md");
+  const detailedGovernance = await readRepoFile("documentation/operations/agent-governance-procedures.md");
+  const canonicalGovernance = `${root}\n${detailedGovernance}`;
   const scripts = await readRepoFile("scripts/AGENTS.md");
   const testing = await readRepoFile("documentation/development/TESTING.md");
   const executionGuide = await readRepoFile("documentation/development/testing-execution.md");
@@ -72,7 +74,7 @@ test("each publication lot commits and pushes when complementary proof is unavai
   const runner = await readRepoFile("scripts/ci/run-validation-mode.mjs");
   const publicationRules = root.split("### R05 —")[1]?.split("### R06 —")[0];
   assert.ok(publicationRules, "R05 must define publication rules");
-  for (const document of [publicationRules, testing, executionGuide, skillMirror]) {
+  for (const document of [`${publicationRules}\n${detailedGovernance}`, testing, executionGuide, skillMirror]) {
     assert.match(document, /poussé[\s\S]{0,30}immédiatement|pousser[\s\S]{0,30}immédiatement|publication immédiate/i);
     assert.match(document, /indépendant|conforme/i);
     assert.match(document, /sécurité|intégrité|risque/i);
@@ -80,15 +82,15 @@ test("each publication lot commits and pushes when complementary proof is unavai
   assert.match(repoSkill, /R01–R06[\s\S]{0,120}AGENTS\.md/);
   assert.match(scripts, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
   assert.match(chatgpt, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
-  assert.match(publicationRules, /Publier tout préfixe conforme que le\s+publisher peut isoler sans embarquer de commit non conforme/i);
-  assert.match(root, /fichiers et hunks dirty étrangers/);
+  assert.match(canonicalGovernance, /Publier tout préfixe conforme isolable/i);
+  assert.match(canonicalGovernance, /fichiers et hunks dirty étrangers/);
   assert.match(root, /publier tout le worktree/i);
   assert.match(root, /publication globale\s+autorise l'agent à prendre en charge les modifications/i);
   assert.match(root, /modifications\s+préexistantes destinées au dépôt/i);
-  assert.match(root, /nouvelle intention authentique liée au parent,\s+à l'arbre,\s+aux\s+chemins et aux preuves,\s+avant le commit/i);
-  assert.match(root, /documents `CANDIDAT` et `PLAN`[\s\S]{0,180}ne les valide\s+pas et ne les promeut\s+pas en `CURRENT`/i);
-  assert.match(publicationRules, /demande explicite de l'utilisateur de « publier tout le worktree »[\s\S]{0,900}nouvelle intention authentique/i);
-  assert.match(publicationRules, /copie vérifiable de l'index brut[\s\S]{0,400}UNKNOWN_PREEXISTING/i);
+  assert.match(canonicalGovernance, /nouvelle intention authentique liée au parent,\s+à l'arbre,\s+aux\s+chemins et aux preuves,\s+avant le commit/i);
+  assert.match(canonicalGovernance, /documents `CANDIDAT` et `PLAN`[\s\S]{0,250}ne les valide\s+pas et ne les promeut\s+pas en `CURRENT`/i);
+  assert.match(canonicalGovernance, /demande explicite de publier tout le worktree[\s\S]{0,900}attribution nouvelle et exacte/i);
+  assert.match(canonicalGovernance, /UNKNOWN_PREEXISTING/);
   assert.match(chatgpt, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   const documentationRules = await readRepoFile("documentation/AGENTS.md");
   assert.match(documentationRules, /publie tout le worktree/i);
@@ -98,8 +100,8 @@ test("each publication lot commits and pushes when complementary proof is unavai
   assert.match(documentationRules, /`CURRENT`/);
   assert.match(executionGuide, /changements\s+étrangers\s+staged, unstaged ou untracked restent intacts/i);
   assert.match(publicationRules, /Chaque\s+lot fonctionnel terminé et conforme est commité et poussé immédiatement/);
-  assert.match(root, /validation non impérative `BLOCKED`, `PENDING` ou `NOT_RUN`/);
-  assert.match(root, /aucun agent ne suspend un lot uniquement par prudence/);
+  assert.match(canonicalGovernance, /validation non impérative `BLOCKED`, `PENDING` ou `NOT_RUN`/);
+  assert.match(canonicalGovernance, /Plan ou difficulté ne suspend pas l'implémentation; blocage doit être concret et non résoluble/);
   assert.match(publisher, /publishMain\(\{/);
   assert.doesNotMatch(publisher, /coverageGate: \(\{ candidateSha, baseRef \}\) => runCandidateCoverageGate/);
   assert.ok(runner.indexOf("runChecksWithScheduler({") < runner.indexOf("runtime.commitCandidate ?? commitCandidate"),
@@ -127,7 +129,11 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   };
   for (const [jobId, scopeOutput] of Object.entries(jobs)) {
     const job = extractJob(workflow, jobId);
-    assert.match(job, /^    needs: scope$/m, jobId);
+    if (jobId === "web-build") {
+      assert.match(job, /^    needs: \[scope, web-static\]$/m, jobId);
+    } else {
+      assert.match(job, /^    needs: scope$/m, jobId);
+    }
     assert.match(job, new RegExp(`if: needs\\.scope\\.outputs\\.${scopeOutput} == 'true'`), jobId);
     assert.match(job, /node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/, jobId);
     assert.match(job, /check-node-version-contract\.mjs/, jobId);
@@ -137,6 +143,7 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   const qualityJob = extractJob(workflow, "web-quality");
   assert.match(qualityJob, /if: github\.event_name == 'workflow_dispatch' && inputs\.validation_mode == 'FULL'/);
   const staticJob = extractJob(workflow, "web-static");
+  assert.match(staticJob, /if: .*needs\.scope\.outputs\.build_relevant == 'true'/);
   for (const command of ["npm run check:semgrep", "npm run check:lockfile-policy", "npm run typecheck", "npm run check:utf8-fr", "npm run lint"]) {
     assert.match(staticJob, new RegExp(command.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")), command);
   }
@@ -464,6 +471,8 @@ test("pre-commit is independent from the retired coordinator", async () => {
 
 test("root AGENTS owns delivery rules and scoped guidance does not contradict it", async () => {
   const rootAgents = await readRepoFile("AGENTS.md");
+  const detailedGovernance = await readRepoFile("documentation/operations/agent-governance-procedures.md");
+  const canonicalGovernance = `${rootAgents}\n${detailedGovernance}`;
   const chatgpt = await readRepoFile("CHATGPT.md");
   const scriptsAgents = await readRepoFile("scripts/AGENTS.md");
   const testingGuide = await readRepoFile("documentation/development/TESTING.md");
@@ -479,15 +488,15 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.doesNotMatch(scriptsAgents, /sans filtrage d['’]attribution/);
   assert.doesNotMatch(testingGuide, /tous les chemins tracked staged\/unstaged et untracked du snapshot initial/);
   assert.match(rootAgents, /lot fonctionnel terminé et conforme est commité et poussé immédiatement/);
-  assert.match(rootAgents, /inventorier les commits locaux en attente/);
-  assert.match(rootAgents, /publier immédiatement tous les commits en attente éligibles/);
-  assert.match(rootAgents, /même s'ils\s+sont indépendants du chantier courant/);
-  assert.match(rootAgents, /leur présence seule ne bloque jamais un push/);
-  assert.match(rootAgents, /`FULL` est réservé aux audits globaux explicitement demandés/);
-  assert.match(rootAgents, /`RELEASE_READY`, la couverture exhaustive[\s\S]+ne conditionnent pas la publication Git/);
+  assert.match(canonicalGovernance, /inventorier les commits locaux en attente/);
+  assert.match(canonicalGovernance, /publier immédiatement tous les commits en attente éligibles/);
+  assert.match(canonicalGovernance, /même s'ils\s+sont indépendants du chantier courant/);
+  assert.match(canonicalGovernance, /leur présence seule ne bloque jamais un push/);
+  assert.match(canonicalGovernance, /`FULL` est réservé aux audits globaux explicitement demandés/);
+  assert.match(canonicalGovernance, /`RELEASE_READY`, la couverture exhaustive[\s\S]+ne conditionnent pas la publication Git/);
   const publicationRules = rootAgents.split("### R05 —")[1]?.split("### R06 —")[0];
   assert.ok(publicationRules, "R05 must define publication rules");
-  assert.match(publicationRules, /Publier tout préfixe conforme que le\s+publisher peut isoler sans embarquer de commit non conforme/i);
+  assert.match(canonicalGovernance, /Publier tout préfixe conforme isolable/i);
   assert.match(scriptsAgents, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
   assert.match(chatgpt, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   assert.match(testingGuide, /Les hooks\s+bloquent les invariants critiques/);

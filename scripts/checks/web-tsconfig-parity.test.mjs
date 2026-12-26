@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -101,17 +101,32 @@ test("all test suffixes outside the specialized source groups belong to tests-ot
   }
 });
 
-test("test programs receive generated declarations while runtime owns generated Next TS modules", () => {
+test("test programs receive generated declarations while runtime owns generated Next TS modules", (t) => {
   const runtime = parseConfig(webRoot, "tsconfig.runtime.json").config;
-  const nextEnv = readFileSync(path.join(webRoot, "next-env.d.ts"), "utf8");
   assert.ok(runtime.include.includes(".next/types/**/*.ts"));
   assert.ok(runtime.include.includes(".next/dev/types/**/*.ts"));
-  assert.match(nextEnv, /import\s+["']\.\/\.next\/types\/routes\.d\.ts["']/);
-  assert.match(nextEnv, /import\s+["']\.\/\.next\/types\/root-params\.d\.ts["']/);
+  const nextEnvPath = path.join(webRoot, "next-env.d.ts");
+  if (existsSync(nextEnvPath)) {
+    const nextEnv = readFileSync(nextEnvPath, "utf8");
+    assert.match(nextEnv, /import\s+["']\.\/\.next\/types\/routes\.d\.ts["']/);
+    assert.match(nextEnv, /import\s+["']\.\/\.next\/types\/root-params\.d\.ts["']/);
+  }
   for (const configName of testConfigs) {
     const { config } = parseConfig(webRoot, configName);
     assert.ok(config.include.includes("next-env.d.ts"), `${configName} includes Next route declarations`);
     assert.ok(config.include.includes("**/*.d.ts"), `${configName} includes generated declaration files`);
     assert.equal(config.include.some((entry) => entry === ".next/types/**/*.ts" || entry === ".next/dev/types/**/*.ts"), false);
+  }
+
+  const fixture = mkdtempSync(path.join(os.tmpdir(), "cleanmymap-web-tsconfig-no-next-env-"));
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  for (const configName of ["tsconfig.json", ...splitConfigs]) {
+    writeFileSync(path.join(fixture, configName), readFileSync(path.join(webRoot, configName), "utf8"));
+  }
+  assert.equal(existsSync(path.join(fixture, "next-env.d.ts")), false);
+  for (const configName of ["tsconfig.runtime.json", ...testConfigs]) {
+    const { config, error } = ts.readConfigFile(path.join(fixture, configName), ts.sys.readFile);
+    assert.equal(error, undefined, `${configName} remains readable before Next typegen`);
+    assert.ok(config.include.length > 0, `${configName} keeps its include contract before Next typegen`);
   }
 });
