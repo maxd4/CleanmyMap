@@ -6,7 +6,7 @@
 
 - **Route** : `/sections/recycling`
 - **Famille documentaire** : `05-apprendre`
-- **Famille visuelle** : secours ; rattachement documentaire pédagogique, aucun arbitrage visuel
+- **Famille visuelle** : `apprendre` (arbitrage produit publié)
 - **Accès runtime** : `public-visible` ; détail privé authentifié
 - **Source principale** : `apps/web/src/app/(app)/sections/[sectionId]/page.tsx`
 - **Preuve** : lecture statique du runtime publié au SHA `d205aff9f34c99a10969ee64fff5e7fcff47e098`, 29 novembre 2026 ; rendu navigateur non exécuté.
@@ -30,7 +30,7 @@ Les actions approuvées et la carte sont lues via les clients existants (limites
 
 ## PLAN
 
-Évaluer la complémentarité avec les [Bonnes pratiques](../learn-bonnes-pratiques/learn-bonnes-pratiques-README.md) avant tout regroupement. Aucun changement de famille visuelle ni redirection décidé.
+Évaluer la complémentarité avec les [Bonnes pratiques](../learn-bonnes-pratiques/learn-bonnes-pratiques-README.md) avant tout regroupement. La famille visuelle `apprendre` est décidée ; aucune redirection n'est décidée.
 
 ## Maturité et captures
 

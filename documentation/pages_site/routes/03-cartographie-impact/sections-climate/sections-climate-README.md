@@ -6,7 +6,7 @@
 
 - **Route** : `/sections/climate`
 - **Famille documentaire** : `03-cartographie-impact`
-- **Famille visuelle** : secours ; rattachement documentaire analytique, aucun arbitrage visuel
+- **Famille visuelle** : `cartographie-impact` (arbitrage produit publié)
 - **Accès runtime** : `public-visible`
 - **Source principale** : `apps/web/src/app/(app)/sections/[sectionId]/page.tsx`
 - **Preuve** : lecture statique du runtime publié au SHA `d205aff9f34c99a10969ee64fff5e7fcff47e098`, 29 novembre 2026 ; rendu navigateur non exécuté.

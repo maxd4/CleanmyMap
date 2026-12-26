@@ -105,17 +105,15 @@ dashboard/pilotage, rapports, apprentissage et partenaires.
 Le détail exhaustif du comportement appartient à
 `resolve-page-family.ts` et à ses tests, pas à une liste documentaire dupliquée.
 
-## Sections volontairement non classées
-
-Tant qu'aucune décision produit de famille visuelle n'est publiée :
+## Sections classées par décision produit
 
 ```txt
-/sections/recycling
-/sections/compost
-/sections/climate
+/sections/recycling → apprendre (05-apprendre)
+/sections/compost   → apprendre (05-apprendre)
+/sections/climate   → cartographie-impact (03-cartographie-impact)
 ```
 
-restent en fallback runtime `secours`. Leurs dossiers documentaires sont désormais rattachés selon leur utilité (tri et compostage dans `05-apprendre`, climat dans `03-cartographie-impact`), comme indiqué dans INDEX.md. Ce rattachement ne change ni le resolver ni la navigation. La décision de famille visuelle reste ouverte.
+Le resolver applique ces familles runtime. Le rattachement de la route climat à Cartographie & Impact conserve le classement documentaire existant ; tri et compostage rejoignent Apprendre, conformément à leurs parcours d'entrée runtime.
 
 ## Exceptions actuelles
 

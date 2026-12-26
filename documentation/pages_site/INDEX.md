@@ -437,15 +437,15 @@ figurent pas et le pattern ne possède donc pas de fiche de page propre.
 | `/prints/report` | [Rapport imprimable](./routes/10-print-export/prints-report/prints-report-README.md) | `protected` | `apps/web/src/app/(app)/prints/report/page.tsx` |
 | `/prints/brigade-verte` | [Relevé imprimable Brigade Verte](./routes/10-print-export/prints-brigade-verte/prints-brigade-verte-README.md) | `protected` ; deux preuves vérifiées requises | `apps/web/src/app/(app)/prints/brigade-verte/page.tsx` |
 
-## Sections réelles à famille visuelle non arbitrée
+## Sections réelles classées par famille visuelle
 
-Ces trois surfaces disposent d'une fiche canonique. Le rattachement documentaire par utilité ne change ni leur navigation ni leur famille runtime `secours` ; l'arbitrage visuel reste ouvert.
+Ces trois surfaces disposent d'une fiche canonique. Le classement visuel suit les arbitrages produit publiés et reste distinct de la navigation.
 
 | Route | Fiche | Accès | Famille | Source |
 |---|---|---|---|---|
-| `/sections/recycling` | [Guide du tri](./routes/05-apprendre/sections-recycling/sections-recycling-README.md) | `public-visible` ; détail privé authentifié | `secours` (visuel), 05-apprendre (documentation) | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
-| `/sections/compost` | [Compostage](./routes/05-apprendre/sections-compost/sections-compost-README.md) | `public-visible` | `secours` (visuel), 05-apprendre (documentation) | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
-| `/sections/climate` | [Impact climat et biodiversité](./routes/03-cartographie-impact/sections-climate/sections-climate-README.md) | `public-visible` | `secours` (visuel), 03-cartographie-impact (documentation) | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
+| `/sections/recycling` | [Guide du tri](./routes/05-apprendre/sections-recycling/sections-recycling-README.md) | `public-visible` ; détail privé authentifié | `apprendre` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
+| `/sections/compost` | [Compostage](./routes/05-apprendre/sections-compost/sections-compost-README.md) | `public-visible` | `apprendre` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
+| `/sections/climate` | [Impact climat et biodiversité](./routes/03-cartographie-impact/sections-climate/sections-climate-README.md) | `public-visible` | `cartographie-impact` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 
 ## Sources techniques de référence
 

@@ -84,10 +84,18 @@ describe("page-families resolver", () => {
     expect(resolveBasePageFamilyId("/sections/trash-spotter")).toBe("agir");
   });
 
-  it("keeps unresolved runtime sections explicit until product classification", () => {
-    expect(resolveBasePageFamilyId("/sections/recycling")).toBe("secours");
-    expect(resolveBasePageFamilyId("/sections/compost")).toBe("secours");
-    expect(resolveBasePageFamilyId("/sections/climate")).toBe("secours");
+  it("maps recycling and compost sections to the documented learning family", () => {
+    for (const route of ["/sections/recycling", "/sections/compost"]) {
+      expect(resolveBasePageFamilyId(route)).toBe("apprendre");
+      expect(resolvePageFamily(route)).toMatchObject({ id: "apprendre" });
+      expect(resolvePageFamily(route).exceptionId).toBeUndefined();
+    }
+  });
+
+  it("maps the climate section to the documented impact family", () => {
+    expect(resolveBasePageFamilyId("/sections/climate")).toBe("cartographie-impact");
+    expect(resolvePageFamily("/sections/climate")).toMatchObject({ id: "cartographie-impact" });
+    expect(resolvePageFamily("/sections/climate").exceptionId).toBeUndefined();
   });
 
   it("falls back to the secours family for unknown routes", () => {

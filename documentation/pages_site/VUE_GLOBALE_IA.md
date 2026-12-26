@@ -55,13 +55,13 @@ Les cinq blocs visibles dépendent des profils et modes. Les IDs historiques imp
 | Agir | Rejoindre, créer une action, signalement (les trois entrées primaires) | Historique, invitation et mission = workflows ; SPOGOMI = famille d'événements avec découverte, fiche publiée, catalogue personnel, création et espaces autorisés. |
 | Cartographie & Impact | Carte, méthodologie, rapports, progression | Classement public distinct ; impact personnel et dossier d'engagement relèvent de la sémantique impact mais restent documentés dans Accueil & Pilotage. Export imprimable séparé. |
 | Réseau & Discussions | Messagerie, annuaire, open data, soutien (quatre entrées primaires) | Feedback via menu utilitaire, Réseau engagé, monitoring Trash Spotter, parcours partenaire. Ne pas recréer Communauté comme rubrique primaire. |
-| Apprendre | Ordres de grandeur, quiz, bonnes pratiques | Mode École via sélecteurs quiz ; empreinte IA via lien contextuel ; tri et compostage documentés sous Apprendre ; famille visuelle encore non arbitrée. |
+| Apprendre | Ordres de grandeur, quiz, bonnes pratiques, tri et compostage | Mode École via sélecteurs quiz ; empreinte IA via lien contextuel ; `/sections/recycling` et `/sections/compost` utilisent la famille visuelle Apprendre. |
 | Auth & Onboarding | Connexion, inscription, onboarding | Retour de connexion sûr, préférences et complétion ; aucun droit métier accordé par un simple parcours. |
 | Institutionnel & Légal | CGU, confidentialité, cookies, mentions, contact, notification illicite | Footer et liens inter-pages ; conserver l'accès public des contrats légaux. |
 | Système & Utilitaires | Réglages, erreur 429, preview QA | Réglages personnels ; erreur déclenchée par état ; QA hors navigation publique. |
 | Admin & Super-admin | Cockpit admin, formulaires, services, banque quiz, audit XP, godmode, mandats, relations institutionnelles et qualification Brigade Verte | Capabilities effectives, séparation admin/max, pas de liens publics vers ces outils. |
 | Print & Export | Rapport imprimable et relevé Brigade Verte | Surface de restitution, pas une rubrique primaire ni une page de saisie. |
-| Sections à famille visuelle non arbitrée | Tri, compostage et climat | Fiches canoniques présentes ; fallback runtime `secours`. Aucun regroupement ou changement de famille visuelle décidé, voir PAGE_FAMILIES. |
+| Sections classées selon leur famille visuelle | Tri et compostage → Apprendre ; climat → Cartographie & Impact | Fiches canoniques présentes ; le resolver runtime et PAGE_FAMILIES portent les mêmes familles. |
 
 ### 3.1 Parcours d'entrée et dépendances
 
@@ -137,7 +137,7 @@ Ces constats ne sont pas un backlog autorisé d'implémentation ; ils orientent 
 | A05 | GAP inventaire | /admin -> /admin/quiz-bank, /admin/services, ADMIN_GODMODE_ROUTE dans admin-page-content ; inventaire les classe encore sans point relevé. | Documenter liens conditionnels et droits ; ne pas exposer au public. |
 | A06 | GAP inventaire | /sections/annuaire -> /partners/onboarding via Référencer ma structure ; /mentions-legales -> /signaler-contenu-illicite. | Compléter les relations, ne pas créer de CTA supplémentaire déjà existant. |
 | A07 | GAP sous-vues | Annuaire : 3 onglets exacts et état initial documentables ; SPOGOMI événement : 5 tabs définis dans navigation-intent ; absents/détaillés insuffisamment dans le tableur. | Ajouter les sous-vues ; vérifier URL/états, pas d'invention de paramètre. |
-| A08 | OVERLAP | /sections/recycling et /sections/compost sont déjà accessibles depuis les thèmes Bien trier/Composter de Bonnes pratiques ; /sections/climate recoupe par intention Ordres de grandeur. | Comparer contenu, SEO et usage avant regroupement ; les trois familles non arbitrées restent explicites. |
+| A08 | OVERLAP | /sections/recycling et /sections/compost sont déjà accessibles depuis les thèmes Bien trier/Composter de Bonnes pratiques ; /sections/climate recoupe par intention Ordres de grandeur. | Comparer contenu, SEO et usage avant regroupement ; les arbitrages visuels publiés ne fusionnent ni les contenus ni les routes. |
 | A09 | OVERLAP | Réseau engagé et Annuaire : activités dérivées des actions vs annuaire structuré et carte réseau. Recouvrement de sujet, duplication de données non prouvée. | Examiner une intégration en sous-vue uniquement si connaissance distinctive préservée ; maintenir droits. |
 | A10 | GAP d'exposition | Trash Spotter : PUBLICATION_RIGHTS_DECISION_REQUIRED dans INDEX ; monitoring secondaire, signalement unique pour création. | Décision de publication préalable à toute ouverture SEO ou nouveau lien exposant des données. |
 | A11 | GAP de couverture | /docs/* est mentionné dans le contrat SEO ; routes concrètes non inventoriées ici. Audit des routes et backlinks non exhaustif, aucun URL_ONLY prouvé. | Inspecter l'arbre et l'owner docs, exécuter audit généré ; ne pas inventer de page ou supprimer un lien. |

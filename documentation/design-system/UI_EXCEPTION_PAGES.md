@@ -135,7 +135,7 @@ Ces familles ne sont pas des exceptions de bloc. Elles suivent un système visue
 | `/messagerie` | Alias vers `/sections/messagerie` | Réseau & Discussions | n/a | Redirection sans UI propre |
 | `/sections/messagerie` | Canonique (section) | Réseau & Discussions | non | Famille discussion, palette rose |
 | `/sections/dm` | Canonique (section) | Réseau & Discussions | non | Messages privés, même famille réseau rose |
-| `/sections/actors` | Canonique (section) | Réseau & Discussions | non | Réseau engagé, palette rose |
+| `/sections/actors` | Alias vers `/sections/annuaire?tab=map` | n/a | n/a | Redirection sans UI propre |
 | `/sections/annuaire` | Canonique (section) | Réseau & Discussions | non | Annuaire partenaire, palette rose |
 | `/sections/funding` | Canonique (section) | Réseau & Discussions | non | Soutien / parrainage, palette rose |
 | `/partners/network` | Alias vers `/sections/annuaire` | Réseau & Discussions | n/a | Redirection sans UI propre |
@@ -159,9 +159,9 @@ Ces familles ne sont pas des exceptions de bloc. Elles suivent un système visue
 | Route | Canonique / alias | Bloc / famille | Exception UI ? | Note |
 |---|---|---|---:|---|
 | `/sections/[sectionId]` | Dynamique | Section dynamique | non | La famille réelle dépend de `sectionId` |
-| `/sections/climate` | Canonique (section) | Analyse & contexte | non | Analyse & contexte |
-| `/sections/recycling` | Canonique (section) | Terrain | non | Guide du tri |
-| `/sections/compost` | Canonique (section) | Terrain | non | Compostage |
+| `/sections/climate` | Canonique (section) | Cartographie & Impact | non | Famille décidée : `cartographie-impact` |
+| `/sections/recycling` | Canonique (section) | Apprendre | non | Famille décidée : `apprendre` |
+| `/sections/compost` | Canonique (section) | Apprendre | non | Famille décidée : `apprendre` |
 | `/sections/weather` | Compatibilité vers `/actions/new?panel=meteo` | Agir | non | Redirection vers le panneau météo terrain |
 | `/sections/guide` | Compatibilité vers `/actions/new?panel=meteo` | Agir | non | Redirection vers le panneau météo terrain |
 | `/sections/trash-spotter` | Canonique (section) | Terrain | non | Signalement de déchets |

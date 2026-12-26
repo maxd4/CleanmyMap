@@ -36,6 +36,12 @@ const AGIR_SECTION_ROUTES = [
 const CARTOGRAPHIE_IMPACT_SECTION_ROUTES = [
   "/sections/gamification",
   "/sections/leaderboard",
+  "/sections/climate",
+] as const;
+
+const APPRENDRE_SECTION_ROUTES = [
+  "/sections/recycling",
+  "/sections/compost",
 ] as const;
 
 const RESEAU_DISCUSSIONS_SECTION_ROUTES = [
@@ -53,8 +59,8 @@ const RESEAU_DISCUSSIONS_SECTION_ROUTES = [
  * Les exceptions visuelles nommées restent appliquées ensuite par
  * PAGE_FAMILY_ROUTE_EXCEPTIONS et applyImplicitRouteOverrides.
  *
- * Les sections recycling, compost et climate ne sont volontairement pas
- * classées ici tant que leur famille produit canonique n'est pas arbitrée.
+ * Les sections de contenu suivent l'arbitrage produit publié : tri et
+ * compostage dans Apprendre, climat dans Cartographie & Impact.
  */
 export function resolveBasePageFamilyId(pathname: string): PageFamilyId {
   if (!pathname || pathname === "/") return "homepage";
@@ -78,6 +84,7 @@ function resolveBaseSectionFamily(pathname: string, base: string): PageFamilyId 
   if (isAnyRoute(pathname, ACCUEIL_PILOTAGE_SECTION_ROUTES)) return "accueil-pilotage";
   if (isAnyRoute(pathname, AGIR_SECTION_ROUTES)) return "agir";
   if (isAnyRoute(pathname, CARTOGRAPHIE_IMPACT_SECTION_ROUTES)) return "cartographie-impact";
+  if (isAnyRoute(pathname, APPRENDRE_SECTION_ROUTES)) return "apprendre";
   if (isAnyRoute(pathname, RESEAU_DISCUSSIONS_SECTION_ROUTES)) return "reseau-discussions";
   if (["community", "messagerie", "open-data"].includes(base)) return "reseau-discussions";
   if (base === "gamification" || isRoute(pathname, "/actions/map")) return "cartographie-impact";
