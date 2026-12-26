@@ -21,6 +21,28 @@ demande. Les explications méthodologiques relèvent de la documentation ou de
 `/methodologie`. La concision ne doit toutefois pas effacer une incertitude
 matérielle, inventer une valeur, ni présenter une estimation comme une mesure.
 
+## Copy bénévole et sobriété
+
+CleanMyMap est un outil gratuit pensé pour des bénévoles. Dans l'interface
+courante, ne pas afficher le jargon interne ou scientifique : `snapshot`,
+`provenance`, `proxy`, `projection`, `contrat`, `non qualifié`, `clean_place`,
+`version de modèle`, `ne constitue pas`, `ne mesure pas`, `hypothèse` et
+`audit`. Les noms de données et termes métier nécessaires pour agir ou
+comprendre une donnée réelle restent permis.
+
+Déplacer les explications, hypothèses et limites vers `/methodologie` ou
+`/open-data`. Un détail secondaire utile peut rester dans un
+`<CmmDisclosure>` fermé par défaut et ouvert à la demande. Pour une valeur
+estimée, écrire simplement `Environ` ou `Estimation`; conserver la nuance
+nécessaire à l'exactitude sans répéter des réserves scientifiques génériques.
+
+Dans le code, ne pas ajouter de jargon officiel ou scientifique, ni
+d'abstractions de qualification, tant qu'un besoin bénévole concret ne les
+exige pas. Le contrôle `npm run check:ui-copy-jargon` signale de façon bornée
+les termes repérés dans le texte JSX visible; il est non bloquant sur la dette
+historique et fournit `--json` pour un résultat complet exploitable.
+Le corps d'un `CmmDisclosure` n'est pas analysé; son résumé reste contrôlé.
+
 ## Présentation progressive par mode
 
 Dans tous les modes, retirer les formulations répétées et garder près de

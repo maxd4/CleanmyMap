@@ -59,6 +59,7 @@
     "check:doc-visuals": "node scripts/checks/check-doc-visuals.mjs",
     "check:doc-governance": "node scripts/checks/check-documentation-governance.mjs && node scripts/checks/check-agent-governance.mjs && npm run check:agent-skills",
     "check:utf8-fr": "node scripts/checks/check-utf8-fr-files.mjs",
+    "check:ui-copy-jargon": "node scripts/checks/check-ui-copy-jargon.mjs",
     "check:lockfile-policy": "node scripts/checks/check-lockfile-policy.mjs",
     "check:stack-doc-drift": "node scripts/checks/check-stack-doc-drift.mjs",
     "check:agent-skills": "node scripts/checks/check-agent-skills.mjs",
