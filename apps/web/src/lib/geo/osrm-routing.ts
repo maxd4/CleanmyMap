@@ -294,15 +294,48 @@ function parseNetworkRoute(
   profile: Exclude<RouteGeometryProfile, null>,
   topology?: RouteTopology,
 ): RouteGeometry | null {
-  if (payload.code !== "Ok" || !Array.isArray(payload.routes)) {
-    return null;
-  }
+  const parsed = parseValidatedNetworkRoute(
+    payload,
+    requestedCoordinates,
+    expectedStopCount,
+    topology,
+  );
+  if (!parsed) return null;
+
+  return {
+    isLoop: parsed.isLoop,
+    origin: parsed.coordinates[0] ?? null,
+    returnLeg: parsed.isLoop ? parsedReturnLeg(parsed.legs) : null,
+    coordinates: parsed.coordinates,
+    distanceKm: Number((parsed.distance / 1000).toFixed(2)),
+    durationMinutes: Math.max(0, Math.round(parsed.duration / 60)),
+    legs: parsed.legs,
+    provider,
+    profile,
+    mode: "network",
+    estimated: false,
+  };
+}
+
+type ValidatedNetworkRoute = {
+  coordinates: [number, number][];
+  distance: number;
+  duration: number;
+  isLoop: boolean;
+  legs: RouteGeometry["legs"];
+};
+
+function parseValidatedNetworkRoute(
+  payload: OsrmResponse,
+  requestedCoordinates: [number, number][],
+  expectedStopCount: number,
+  topology?: RouteTopology,
+): ValidatedNetworkRoute | null {
+  if (payload.code !== "Ok" || !Array.isArray(payload.routes)) return null;
 
   const routes = isOsrmRouteArray(payload.routes) ? payload.routes : [];
   const route = routes[0];
-  if (!route) {
-    return null;
-  }
+  if (!route) return null;
 
   const parsedRoute = parseOsrmRouteCoordinates(route);
   if (!parsedRoute) return null;
@@ -312,32 +345,22 @@ function parseNetworkRoute(
     : topology === "open"
       ? false
       : isClosedCoordinates(requestedCoordinates);
-  // A closed route must expose every leg so the return cost remains explicit.
-  // An incomplete provider payload is therefore degraded to the deterministic
-  // closed fallback instead of being presented as a measured loop.
+  // Keep loop return cost explicit; incomplete legs use deterministic fallback.
   if (!hasRequiredOsrmLegs(route, expectedStopCount, isLoop)) return null;
-
-  const coordinates = reconcileOsrmRouteCoordinates(
-    parsedRoute.coordinates,
-    requestedCoordinates,
-    isLoop,
-  );
 
   const legs = parseOsrmLegs(route, expectedStopCount, isLoop);
   if (legs === null) return null;
 
   return {
+    coordinates: reconcileOsrmRouteCoordinates(
+      parsedRoute.coordinates,
+      requestedCoordinates,
+      isLoop,
+    ),
+    distance: parsedRoute.distance,
+    duration: parsedRoute.duration,
     isLoop,
-    origin: coordinates[0] ?? null,
-    returnLeg: isLoop ? parsedReturnLeg(legs) : null,
-    coordinates,
-    distanceKm: Number((parsedRoute.distance / 1000).toFixed(2)),
-    durationMinutes: Math.max(0, Math.round(parsedRoute.duration / 60)),
     legs,
-    provider,
-    profile,
-    mode: "network",
-    estimated: false,
   };
 }
 

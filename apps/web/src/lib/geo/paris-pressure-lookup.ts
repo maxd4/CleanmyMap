@@ -36,67 +36,86 @@ export function findNearestParisPressureZone(
     snapshot.zones.length === 0
   ) return null;
 
-  let usableGeometry: (zone: ParisPressureZone) => boolean = () => false;
-  let geometryComplete = snapshot.coverage.geometryComplete === true;
-  if (!geometryComplete) {
-    usableGeometry = (zone: ParisPressureZone) =>
-      isValidParisPressureGeometry(zone.geometry) &&
-      parisPressureGeometryAreaKm2(zone.geometry) !== null;
-    const usableGeometryCount = snapshot.zones.filter(usableGeometry).length;
-    geometryComplete = snapshot.coverage.geometryComplete === undefined &&
-      snapshot.coverage.complete &&
-      snapshot.coverage.zoneCount === snapshot.zones.length &&
-      usableGeometryCount === snapshot.zones.length;
-  }
-
-  const containing = snapshot.zones
-    .filter((zone) => pointInParisPressureGeometry(point, zone.geometry))
-    .sort((left, right) => left.id.localeCompare(right.id));
-  const containingZone = containing[0];
+  const usableGeometry = isUsablePressureGeometry;
+  const geometryComplete = hasCompletePressureGeometry(snapshot, usableGeometry);
+  const containingZone = findContainingPressureZone(point, snapshot.zones);
   if (containingZone) {
     const distanceToCentroidKm = parisPressureDistanceKm(point, containingZone.centroid);
-    return {
-      zoneId: containingZone.id,
-      zoneLabel: containingZone.label,
-      geographicLevel: containingZone.geographicLevel,
-      matchMethod: "point-in-polygon",
-      distanceToCentroidKm,
-      approximationWarning: null,
-      distanceToZoneKm: distanceToCentroidKm,
-      humanPressure: containingZone.humanPressure,
-      cleanlinessPrior: containingZone.signals.cleanlinessPrior,
-      signals: containingZone.signals,
-    };
+    return mapPressureZone(containingZone, "point-in-polygon", distanceToCentroidKm, null);
   }
 
   if (geometryComplete) return null;
 
+  const nearest = findNearestFallbackZone(point, snapshot.zones, usableGeometry);
+  if (!nearest || nearest.distanceKm > PARIS_PRESSURE_LOOKUP_RADIUS_KM) return null;
+
+  return mapPressureZone(
+    nearest.zone,
+    "nearest-centroid-fallback",
+    nearest.distanceKm,
+    "Approximation : aucune géométrie IRIS exploitable ne contient ce point ; rattachement au centroïde dans le rayon borné.",
+  );
+}
+
+function isUsablePressureGeometry(zone: ParisPressureZone): boolean {
+  return isValidParisPressureGeometry(zone.geometry) &&
+    parisPressureGeometryAreaKm2(zone.geometry) !== null;
+}
+
+function hasCompletePressureGeometry(
+  snapshot: ParisPressureSnapshot,
+  usableGeometry: (zone: ParisPressureZone) => boolean,
+): boolean {
+  if (snapshot.coverage.geometryComplete === true) return true;
+  if (snapshot.coverage.geometryComplete !== undefined) return false;
+
+  return snapshot.coverage.complete &&
+    snapshot.coverage.zoneCount === snapshot.zones.length &&
+    snapshot.zones.filter(usableGeometry).length === snapshot.zones.length;
+}
+
+function findContainingPressureZone(
+  point: ParisPressurePoint,
+  zones: ParisPressureZone[],
+): ParisPressureZone | undefined {
+  return zones
+    .filter((zone) => pointInParisPressureGeometry(point, zone.geometry))
+    .sort((left, right) => left.id.localeCompare(right.id))[0];
+}
+
+function findNearestFallbackZone(
+  point: ParisPressurePoint,
+  zones: ParisPressureZone[],
+  usableGeometry: (zone: ParisPressureZone) => boolean,
+): { zone: ParisPressureZone; distanceKm: number } | null {
   let nearest: { zone: ParisPressureZone; distanceKm: number } | null = null;
-  for (const zone of snapshot.zones.filter((candidate) => !usableGeometry(candidate))) {
+  for (const zone of zones.filter((candidate) => !usableGeometry(candidate))) {
     const distanceKm = parisPressureDistanceKm(point, zone.centroid);
     if (
       nearest === null ||
       distanceKm < nearest.distanceKm ||
       (distanceKm === nearest.distanceKm && zone.id < nearest.zone.id)
-    ) {
-      nearest = { zone, distanceKm };
-    }
+    ) nearest = { zone, distanceKm };
   }
-  if (nearest === null || nearest.distanceKm > PARIS_PRESSURE_LOOKUP_RADIUS_KM) {
-    return null;
-  }
+  return nearest;
+}
 
+function mapPressureZone(
+  zone: ParisPressureZone,
+  matchMethod: ParisPressureAtPoint["matchMethod"],
+  distanceToCentroidKm: number,
+  approximationWarning: string | null,
+): ParisPressureAtPoint {
   return {
-    zoneId: nearest.zone.id,
-    zoneLabel: nearest.zone.label,
-    geographicLevel: nearest.zone.geographicLevel,
-    matchMethod: "nearest-centroid-fallback",
-    distanceToCentroidKm: nearest.distanceKm,
-    approximationWarning:
-      "Approximation : aucune géométrie IRIS exploitable ne contient ce point ; rattachement au centroïde dans le rayon borné.",
-    distanceToZoneKm: nearest.distanceKm,
-    humanPressure: nearest.zone.humanPressure,
-    cleanlinessPrior: nearest.zone.signals.cleanlinessPrior,
-    signals: nearest.zone.signals,
+    zoneId: zone.id,
+    zoneLabel: zone.label,
+    geographicLevel: zone.geographicLevel,
+    matchMethod,
+    distanceToCentroidKm,
+    approximationWarning,
+    distanceToZoneKm: distanceToCentroidKm,
+    humanPressure: zone.humanPressure,
+    cleanlinessPrior: zone.signals.cleanlinessPrior,
+    signals: zone.signals,
   };
 }
