@@ -1,24 +1,13 @@
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
 import { Share2 } from "lucide-react";
-import { matchesNetworkOnlyFilters } from "./annuaire-network-only-filters";
-import { PublicEntityDetails } from "./public-entity-details";
-import { getNetworkNeighbourhood } from "./annuaire-graph-interactions";
-import { projectPublicEntity } from "@/lib/partners/public-entity-projection";
-import { ACTOR_CARDS_PAGE_SIZE } from "./annuaire-filters";
 import { AnnuaireFiltersCard } from "./annuaire-filters-card";
 import { AnnuaireCompactResults } from "./annuaire-compact-results";
-import {
-  AnnuaireIncidentRelationsPanel,
-  AnnuaireOutsideAndUnknownPanels,
-} from "./annuaire-geo-network-panels";
-import {
-  buildGeoNetworkEntities,
-  getIncidentGeoRelations,
-  getAllGeoRelations,
-  type MapScope,
-} from "./annuaire-geo-network.model";
 import type { AnnuaireLogic } from "./use-annuaire-logic";
+import { AnnuaireSelectionDetails } from "./annuaire-selection-details";
+import {
+  useAnnuaireExplorationModel,
+  type AnnuaireExplorationModel,
+} from "./use-annuaire-exploration-model";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmField } from "@/components/ui/cmm-field";
@@ -58,158 +47,11 @@ type AnnuaireExplorationViewProps = {
   onOpenInstitution?: (id: string) => void;
 };
 
-function useAnnuaireExplorationModel(
-  logic: AnnuaireLogic,
-  selectedActorId: string | null,
-  onSelectedActorIdChange: (id: string | null) => void,
-) {
-  const [showRelationsLayer, setShowRelationsLayer] = useState(true);
-  const [relationMode, setRelationMode] = useState<"all" | "selection">("all");
-  const [neighbourDepth, setNeighbourDepth] = useState<0 | 1 | 2>(0);
-  const [selectedRelationId, setSelectedRelationId] = useState<string | null>(
-    null,
-  );
-  const [mapMode, setMapMode] = useState<"3d" | "2d">("3d");
-  const [webglUnavailable, setWebglUnavailable] = useState(false);
-  const [mapScope, setMapScope] = useState<MapScope>(() => {
-    if (!selectedActorId) return "paris";
-    const entries = logic.enrichedEntries ?? logic.sortedAndFilteredEntries;
-    const selected = buildGeoNetworkEntities(entries, entries).find(
-      (entity) =>
-        entity.id === selectedActorId ||
-        entity.networkActorId === selectedActorId,
-    );
-    return selected?.coords && selected.locationGroup === "outside_paris"
-      ? "national"
-      : "paris";
-  });
-
-  const allEntries = logic.enrichedEntries ?? logic.sortedAndFilteredEntries;
-  const allGeoEntities = useMemo(
-    () => buildGeoNetworkEntities(allEntries, allEntries, true),
-    [allEntries],
-  );
-  const geoEntities = useMemo(() => {
-    const visible = new Set(
-      logic.sortedAndFilteredEntries.map((entry) => entry.id),
-    );
-    return allGeoEntities.filter((entity) =>
-      entity.entry
-        ? visible.has(entity.id)
-        : matchesNetworkOnlyFilters(entity, {
-            searchTerm: logic.searchTerm,
-            filterKind: logic.filterKind,
-            filterContribution: logic.filterContribution,
-            engagementDomain: logic.engagementDomain,
-            zoneFilter: logic.zoneFilter,
-            targetArrondissement: logic.targetArrondissement,
-          }),
-    );
-  }, [allGeoEntities, logic]);
-  const mapTotalPages = Math.ceil(geoEntities.length / ACTOR_CARDS_PAGE_SIZE);
-  const mapPage = Math.min(logic.actorCardsPage, Math.max(1, mapTotalPages));
-  const mapPageEntities = geoEntities.slice(
-    (mapPage - 1) * ACTOR_CARDS_PAGE_SIZE,
-    mapPage * ACTOR_CARDS_PAGE_SIZE,
-  );
-  const incidentRelations = useMemo(
-    () => getIncidentGeoRelations(selectedActorId, allGeoEntities),
-    [selectedActorId, allGeoEntities],
-  );
-  const displayedRelations = useMemo(() => {
-    if (!showRelationsLayer) return [];
-    return relationMode === "all"
-      ? getAllGeoRelations(geoEntities)
-      : incidentRelations;
-  }, [showRelationsLayer, relationMode, geoEntities, incidentRelations]);
-  const selectedEntity = useMemo(
-    () =>
-      allGeoEntities.find(
-        (entity) =>
-          entity.id === selectedActorId ||
-          entity.networkActorId === selectedActorId,
-      ) ?? null,
-    [allGeoEntities, selectedActorId],
-  );
-  const canonicalDetails = selectedEntity
-    ? projectPublicEntity(
-        {
-          networkActorId: selectedEntity.networkActorId ?? undefined,
-          annuaireEntryId: selectedEntity.annuaireEntryId ?? undefined,
-        },
-        selectedEntity.entry?.provenance === "published_partner"
-          ? selectedEntity.entry
-          : undefined,
-      )
-    : null;
-  const institutionalId = canonicalDetails?.identity.institutionId;
-  const neighbourIds =
-    selectedEntity && neighbourDepth
-      ? getNetworkNeighbourhood(
-          selectedEntity.id,
-          getAllGeoRelations(allGeoEntities),
-          neighbourDepth,
-        )
-      : null;
-  const mappedEntities = neighbourIds
-    ? allGeoEntities.filter((entity) => neighbourIds.has(entity.id))
-    : geoEntities;
-  const mappedRelations =
-    neighbourIds && showRelationsLayer
-      ? getAllGeoRelations(mappedEntities).filter(
-          (edge) =>
-            relationMode === "all" ||
-            edge.fromEntity.id === selectedEntity?.id ||
-            edge.toEntity.id === selectedEntity?.id,
-        )
-      : displayedRelations;
-
-  const selectRelation = (id: string) => {
-    const edge = getAllGeoRelations(allGeoEntities).find(
-      (item) => item.relation.id === id,
-    );
-    if (!edge) return;
-    onSelectedActorIdChange(edge.fromEntity.id);
-    setSelectedRelationId(id);
-  };
-
-  return {
-    showRelationsLayer,
-    setShowRelationsLayer,
-    relationMode,
-    setRelationMode,
-    neighbourDepth,
-    setNeighbourDepth,
-    selectedRelationId,
-    setSelectedRelationId,
-    mapMode,
-    setMapMode,
-    webglUnavailable,
-    setWebglUnavailable,
-    mapScope,
-    setMapScope,
-    allGeoEntities,
-    geoEntities,
-    mapTotalPages,
-    mapPage,
-    mapPageEntities,
-    incidentRelations,
-    selectedEntity,
-    canonicalDetails,
-    institutionalId,
-    mappedEntities,
-    mappedRelations,
-    selectRelation,
-  };
-}
-
-type ExplorationModel = ReturnType<typeof useAnnuaireExplorationModel>;
-
 function AnnuaireMapScopeControl({
   model,
   fr,
 }: {
-  model: ExplorationModel;
+  model: AnnuaireExplorationModel;
   fr: boolean;
 }) {
   return (
@@ -246,7 +88,7 @@ function AnnuaireMapPerspectiveControl({
   model,
   fr,
 }: {
-  model: ExplorationModel;
+  model: AnnuaireExplorationModel;
   fr: boolean;
 }) {
   const { mapMode, setMapMode, webglUnavailable, setWebglUnavailable } = model;
@@ -285,7 +127,7 @@ function AnnuaireMapRelationControls({
   model,
   fr,
 }: {
-  model: ExplorationModel;
+  model: AnnuaireExplorationModel;
   fr: boolean;
 }) {
   const {
@@ -345,7 +187,7 @@ function AnnuaireMapControls({
   model,
   fr,
 }: {
-  model: ExplorationModel;
+  model: AnnuaireExplorationModel;
   fr: boolean;
 }) {
   return (
@@ -371,7 +213,7 @@ function AnnuaireMapResults({
   onSelectedActorIdChange,
   fr,
 }: {
-  model: ExplorationModel;
+  model: AnnuaireExplorationModel;
   logic: AnnuaireLogic;
   selectedActorId: string | null;
   onSelectedActorIdChange: (id: string | null) => void;
@@ -422,116 +264,6 @@ function AnnuaireMapResults({
         onSelect={onSelectedActorIdChange}
       />
     </div>
-  );
-}
-
-function AnnuaireSelectionDetails({
-  model,
-  fr,
-  selectedActorId,
-  onSelectedActorIdChange,
-  locate,
-  onOpenInstitution,
-}: {
-  model: ExplorationModel;
-  fr: boolean;
-  selectedActorId: string | null;
-  onSelectedActorIdChange: (id: string | null) => void;
-  locate: (id: string) => void;
-  onOpenInstitution?: (id: string) => void;
-}) {
-  const {
-    selectedEntity,
-    canonicalDetails,
-    institutionalId,
-    incidentRelations,
-    geoEntities,
-    selectedRelationId,
-    setSelectedRelationId,
-    setNeighbourDepth,
-    mapScope,
-    setMapScope,
-  } = model;
-
-  return (
-    <>
-      {selectedEntity ? (
-        <div className="flex flex-wrap gap-2">
-          {institutionalId && onOpenInstitution ? (
-            <CmmButton
-              type="button"
-              tone="secondary"
-              onClick={() => onOpenInstitution(institutionalId)}
-            >
-              {fr
-                ? "Voir dans les services publics"
-                : "View in public services"}
-            </CmmButton>
-          ) : null}
-          {selectedEntity.coords &&
-          selectedEntity.locationGroup === "outside_paris" &&
-          mapScope === "paris" ? (
-            <CmmButton
-              type="button"
-              tone="secondary"
-              onClick={() => setMapScope("national")}
-            >
-              {fr
-                ? "Localiser sur la carte nationale"
-                : "Locate on national map"}
-            </CmmButton>
-          ) : null}
-        </div>
-      ) : null}
-      {canonicalDetails ? (
-        <aside
-          aria-label={
-            fr ? "Fiche détaillée de la structure" : "Detailed entity profile"
-          }
-          className="space-y-3 rounded-2xl border border-[var(--cmm-surface-border)] p-4"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-lg font-bold cmm-text-primary">
-              {canonicalDetails.identity.name}
-            </h3>
-            <button
-              type="button"
-              className="underline cmm-text-info"
-              onClick={() => {
-                onSelectedActorIdChange(null);
-                setSelectedRelationId(null);
-                setNeighbourDepth(0);
-              }}
-            >
-              {fr ? "Fermer" : "Close"}
-            </button>
-          </div>
-          <PublicEntityDetails
-            projection={canonicalDetails}
-            fr={fr}
-            selectedRelationId={selectedRelationId}
-            onOpen={(ref) => {
-              if (ref.institutionId) onOpenInstitution?.(ref.institutionId);
-              else if (ref.networkActorId) locate(ref.networkActorId);
-              else if (ref.annuaireEntryId) locate(ref.annuaireEntryId);
-            }}
-          />
-        </aside>
-      ) : (
-        <AnnuaireIncidentRelationsPanel
-          fr={fr}
-          selectedEntity={selectedEntity}
-          incidentRelations={incidentRelations}
-          onSelectEntity={locate}
-        />
-      )}
-      <AnnuaireOutsideAndUnknownPanels
-        fr={fr}
-        entities={geoEntities}
-        selectedId={selectedEntity?.id ?? selectedActorId}
-        onSelectEntity={onSelectedActorIdChange}
-      />
-    </>
   );
 }
 
