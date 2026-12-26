@@ -15,6 +15,7 @@
 
 # Fichiers binaires
 *.db binary
+*.pdf binary
 *.png binary
 *.jpg binary
 *.jpeg binary
