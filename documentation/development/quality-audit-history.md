@@ -1,5 +1,7 @@
 # Réceptions historiques des audits qualité
 
+Statut : `HISTORY`
+
 Ce document conserve les repères et preuves datés. Ils ne décrivent pas l’état courant du dépôt.
 
 ## Réception QUALITY-03 du 20 décembre 2026

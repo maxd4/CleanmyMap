@@ -1,5 +1,7 @@
 # Raccordements détaillés des contrôles qualité
 
+Statut : `CURRENT`
+
 Le contrat courant de couverture des contrôles est maintenu dans [quality-check-coverage-matrix.md](quality-check-coverage-matrix.md). Les détails d’exécution, exclusions et preuves ci-dessous complètent cette matrice.
 
 ## Matrice des raccordements qualité

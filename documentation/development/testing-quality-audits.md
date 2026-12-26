@@ -1161,6 +1161,11 @@ l'évidence et du résumé ne neutralise jamais leur code de sortie bloquant.
 
 ## Protocole des campagnes de correction d'audits
 
+Les détails des raccordements, modèles formels, évaluations et dispositions
+sont dans l'[inventaire des contrôles qualité](quality-audit-control-inventory.md).
+Les réceptions et repères datés sont conservés dans l'[historique des audits
+qualité](quality-audit-history.md).
+
 - Avant le lot, vérifier SHA, provenance et findings actifs, résolus, justifiés, informatifs, périmés ou non
   mesurés. Regrouper les causes communes, owners, dépendances et tests.
 - Pendant le lot, corriger par responsabilité cohérente, valider progressivement selon

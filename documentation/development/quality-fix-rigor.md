@@ -1,5 +1,7 @@
 # Rigueur des corrections qualité
 
+Statut : `CURRENT`
+
 Toute correction d’audit traite la cause racine et conserve le diagnostic réel. Elle ne maquille pas un compteur, un finding ou un verdict.
 
 ## Marge et structure
@@ -18,4 +20,4 @@ Ne jamais affaiblir assertions, protections, seuils, exclusions ou tests pour ob
 
 ## Vérification
 
-Après extraction ou déplacement, vérifier les fichiers modifiés, extraits et voisins : aucune dette ni nouvelle violation ne doit avoir été déplacée ou introduite. Vérifier les findings résolus et les contrôles concernés sur le candidat final.
+Après extraction ou déplacement, vérifier les fichiers modifiés, extraits et voisins : aucune dette ni nouvelle violation ne doit avoir été déplacée ou introduite dans un autre fichier ou une autre catégorie d’audit. Vérifier les findings résolus et les contrôles concernés sur le candidat final.
