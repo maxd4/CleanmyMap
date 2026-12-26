@@ -353,7 +353,26 @@ describe("buildReportAiPackage", () => {
     expect(csv).toContain("'  \rcmd");
     expect(csv).toContain(",0,kg,DERIVED");
     expect(csv).toContain(",-1,kg,DERIVED");
-    expect(csv).toContain("waste.categories.coverage,Waste category coverage,,percent,DERIVED");
+    expect(csv).toContain("waste.categories.coverage,Waste category coverage,,percent,UNKNOWN");
+  });
+
+  it.each([
+    [null, "", "UNKNOWN"],
+    [0, "0", "DERIVED"],
+  ] as const)("keeps coverage status distinct for value %s", async (coveragePercent, csvValue, status) => {
+    const report = input();
+    report.payload.data.chapters = [{ id: "resultats-terrain", title: "ignored", lines: [], rows: [], stats: [] }];
+    report.aiProjection = {
+      ...aiProjection,
+      wasteCategories: { ...aiProjection.wasteCategories, coveragePercent },
+    };
+
+    const result = await buildReportAiPackage(report);
+    expect(result.kind).toBe("zip");
+    if (result.kind !== "zip") return;
+    const files = unzipSync(result.bytes);
+    const csv = new TextDecoder().decode(files["pieces/donnees-agregees.csv"]);
+    expect(csv).toContain(`waste.categories.coverage,Waste category coverage,${csvValue},percent,${status}`);
   });
 
   it.each([

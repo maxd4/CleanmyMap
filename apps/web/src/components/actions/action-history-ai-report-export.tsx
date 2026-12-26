@@ -15,12 +15,11 @@ export function buildActionHistoryAiExportRequest(actionId: string): ReportGener
 }
 
 export function ActionHistoryAiReportExport({ actionId }: { actionId: string }) {
-  const filename = `cleanmymap-action-${actionId}-rapport-ia.md`;
   return (
     <AiMarkdownExportConfirmation
       request={buildActionHistoryAiExportRequest(actionId)}
       triggerLabel="Exporter les données"
-      fallbackFilename={filename}
+      fallbackFilename="cleanmymap-rapport-ia-action.md"
       tone="primary"
       className="min-h-11 w-full sm:w-auto"
     />

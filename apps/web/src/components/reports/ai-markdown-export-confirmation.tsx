@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmPopover } from "@/components/ui/cmm-popover";
 import { useOptionalSiteLocale } from "@/components/ui/site-preferences-provider";
-import { prepareReportWindow } from "@/lib/pdf-export/browser-report";
 import {
   REPORT_API_RATE_LIMIT,
   REPORT_EXPORT_TIME_ZONE,
@@ -153,8 +152,6 @@ export function AiMarkdownExportConfirmation({
     setState("pending");
     setError(null);
     setDeliveryNotice(null);
-    const mobileDownload = window.matchMedia("(max-width: 767px)").matches;
-    const reportWindow = mobileDownload ? null : prepareReportWindow();
     try {
       const result = await requestMarkdown(request, fallbackFilename, isFrench);
       const quotaRemaining = result.quotaRemaining;
@@ -169,29 +166,18 @@ export function AiMarkdownExportConfirmation({
       const isZip = result.blob.type.split(";")[0]?.trim().toLowerCase() === "application/zip"
         || result.filename.toLowerCase().endsWith(".zip");
       if (isZip) {
-        reportWindow?.close();
         triggerDownload(url, result.filename);
         setDeliveryNotice(isFrench
           ? "Le téléchargement du ZIP a été lancé. Le bouton de téléchargement reste disponible ci-dessous."
           : "The ZIP download was started. The download button remains available below.");
-      } else if (mobileDownload) {
+      } else {
         triggerDownload(url, result.filename);
         setDeliveryNotice(isFrench
           ? "Le téléchargement a été lancé. Le bouton de téléchargement reste disponible ci-dessous."
           : "The download was started. The download button remains available below.");
-      } else if (reportWindow) {
-        reportWindow.location.replace(url);
-        setDeliveryNotice(isFrench
-          ? "Le document est ouvert dans un nouvel onglet. Vous pouvez aussi le télécharger ci-dessous."
-          : "The document is open in a new tab. You can also download it below.");
-      } else {
-        setDeliveryNotice(isFrench
-          ? "Le navigateur a bloqué le nouvel onglet. Utilisez le bouton de téléchargement ci-dessous."
-          : "The browser blocked the new tab. Use the download button below.");
       }
       setState("success");
     } catch (caught) {
-      reportWindow?.close();
       setError(caught instanceof TypeError
         ? isFrench
           ? "Erreur réseau : l’export n’a pas pu être téléchargé. Vérifiez votre connexion puis réessayez."

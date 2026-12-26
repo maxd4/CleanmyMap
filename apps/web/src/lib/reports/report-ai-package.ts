@@ -137,7 +137,8 @@ function buildCsvRows(input: ReportGenerationHistoryInput): CsvRow[] {
     }
     rows.push({
       role: "metric", id: "waste.categories.coverage", label: "Waste category coverage",
-      value: projection.wasteCategories.coveragePercent, unit: "percent", status: "DERIVED",
+      value: projection.wasteCategories.coveragePercent, unit: "percent",
+      status: projection.wasteCategories.coveragePercent === null ? "UNKNOWN" : "DERIVED",
       coverageKnown: null, coverageTotal: null, provenance: ["public.actions.waste_breakdown"],
     });
   }

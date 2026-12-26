@@ -174,15 +174,13 @@ describe("AiMarkdownExportConfirmation", () => {
     expect(document.querySelector('[role="status"]')?.textContent).toBe("Fichier prêt.");
   });
 
-  it("downloads a desktop ZIP directly and closes the prepared report window", async () => {
+  it("downloads a desktop ZIP directly without opening a report window", async () => {
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("PK", {
       headers: { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="cleanmymap-rapport-ia.zip"' },
     })));
     vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn().mockReturnValue("blob:report"), revokeObjectURL: vi.fn() });
-    const replace = vi.fn();
-    const close = vi.fn();
-    vi.spyOn(window, "open").mockReturnValue({ location: { replace }, close, opener: null } as unknown as Window);
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
     const clicked: HTMLAnchorElement[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this); });
     const { trigger } = mount();
@@ -190,26 +188,31 @@ describe("AiMarkdownExportConfirmation", () => {
     const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer le fichier de synthèse");
     await act(async () => { confirm?.click(); await Promise.resolve(); });
 
-    expect(close).toHaveBeenCalledOnce();
-    expect(replace).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
     expect(clicked).toHaveLength(1);
     expect(clicked[0]?.download).toBe("cleanmymap-rapport-ia.zip");
+    expect(document.querySelector<HTMLAnchorElement>('a[download="cleanmymap-rapport-ia.zip"]')).not.toBeNull();
     expect([...document.querySelectorAll('[role="status"]')].map((status) => status.textContent).join(" ")).toContain("téléchargement du ZIP");
   });
 
-  it("keeps a desktop download link when the browser blocks opening a tab", async () => {
+  it("downloads a desktop Markdown file directly without opening a report window", async () => {
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("# Brief", {
       headers: { "Content-Disposition": 'attachment; filename="cleanmymap-report.md"' },
     })));
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:report");
-    vi.spyOn(window, "open").mockReturnValue(null);
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const clicked: HTMLAnchorElement[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this); });
     const { trigger } = mount();
     act(() => trigger.click());
     const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer le fichier de synthèse");
     await act(async () => { confirm?.click(); await Promise.resolve(); });
+    expect(open).not.toHaveBeenCalled();
+    expect(clicked).toHaveLength(1);
+    expect(clicked[0]?.download).toBe("cleanmymap-report.md");
     expect(document.querySelector<HTMLAnchorElement>('a[download="cleanmymap-report.md"]')).not.toBeNull();
-    expect([...document.querySelectorAll('[role="status"]')].some((status) => status.textContent?.includes("bloqué le nouvel onglet"))).toBe(true);
+    expect([...document.querySelectorAll('[role="status"]')].some((status) => status.textContent?.includes("Le téléchargement a été lancé"))).toBe(true);
   });
 
   it("shows an independent pending state while the Markdown response is being prepared", async () => {
