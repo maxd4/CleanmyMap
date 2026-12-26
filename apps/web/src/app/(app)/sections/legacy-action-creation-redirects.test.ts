@@ -19,8 +19,10 @@ describe("legacy action creation surfaces", () => {
   });
 
   it("redirects weather and guide aliases to the weather panel", () => {
+    expect(dynamicPage).toContain("async function redirectLegacySection");
+    expect(dynamicPage).toContain("await redirectLegacySection(normalizedSectionId, searchParams)");
     expect(dynamicPage).toContain(
-      'normalizedSectionId === "guide" || normalizedSectionId === "weather"',
+      'sectionId === "guide" || sectionId === "weather"',
     );
     expect(dynamicPage).toContain("buildSeoRedirectTarget");
     expect(dynamicPage).toContain('"/sections/guide"');
