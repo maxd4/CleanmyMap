@@ -92,8 +92,8 @@ Les lecteurs exigent `manifestVersion: 1` pour un ZIP et `briefSchemaVersion`
 reconnu pour `brief.md`; ils refusent les versions majeures inconnues et ne
 devinent jamais les champs absents. Les ajouts compatibles restent optionnels
 dans une même version majeure. Le Markdown autonome CURRENT continue d'être
-lisible sans manifeste. Aucun gabarit HTML/PDF futur n'est déclaré disponible;
-le renderer PDF actuel demeure distinct.
+lisible sans manifeste. Aucun gabarit HTML/PDF de référence n'est encore intégré
+au paquet IA v1; le renderer PDF actuel demeure distinct.
 
 ## Production actuellement disponible — `CURRENT`
 

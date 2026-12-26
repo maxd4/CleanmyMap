@@ -14,7 +14,6 @@ const pdfDirectory = resolve(templateDirectory, "pdf");
 const fixture = JSON.parse(await readFile(resolve(sourceDirectory, "fictional-fixture.json"), "utf8"));
 const structures = ["single-action", "multi-action", "one-page-summary"];
 const styles = ["monochrome", "colorful"];
-const locales = ["fr", "en"];
 const expectedPages = { "single-action": 2, "multi-action": 2, "one-page-summary": 1 };
 
 function escapeHtml(value) {
@@ -44,7 +43,6 @@ async function buildHtml(structure, style, locale) {
   const labels = content.labels;
   const isSingle = structure === "single-action";
   const isMulti = structure === "multi-action";
-  const isOnePage = structure === "one-page-summary";
   const source = await readFile(resolve(sourceDirectory, `${structure}.html`), "utf8");
   const commonCss = await readFile(resolve(sourceDirectory, "common.css"), "utf8");
   const styleCss = await readFile(resolve(sourceDirectory, `style-${style}.css`), "utf8");
