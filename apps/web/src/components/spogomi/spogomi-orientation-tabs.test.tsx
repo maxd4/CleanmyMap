@@ -114,7 +114,7 @@ describe("SpogomiOrientationTabs", () => {
       requiresAuthentication: false,
     })).toMatchObject({
       where: expect.stringContaining("ancre d’inscription"),
-      limitation: expect.stringContaining("Quiz applicable"),
+      limitation: expect.stringContaining("L’inscription vérifie le quiz"),
     });
     expect(links(renderer).some((link) => link.props.href === "/sign-in?redirect_url=%2Fspogomi%2Fmes-evenements%3Fparcours%3Dvolunteers")).toBe(true);
     expect(buildSpogomiActionInfo({
@@ -159,7 +159,7 @@ describe("SpogomiOrientationTabs", () => {
     expect(statusText).toContain("Validée");
     expect(statusText).toContain("Paris");
     expect(statusText).toContain("Lille");
-    expect(statusText).toContain("Non démontrée par une preuve serveur.");
+    expect(statusText).toContain("Aucune preuve de validation n’est enregistrée.");
     expect(JSON.stringify(renderer.toJSON())).not.toContain("event-1:event-2");
   });
 
@@ -264,7 +264,7 @@ describe("SpogomiOrientationTabs", () => {
     vi.unstubAllGlobals();
   });
 
-  it("gives unrecognized destinations the neutral server-checked explanation", () => {
+  it("gives unrecognized destinations a clear access explanation", () => {
     expect(buildSpogomiActionInfo({
       label: "Ouvrir le parcours",
       description: "Consulter le parcours associé.",
@@ -272,8 +272,8 @@ describe("SpogomiOrientationTabs", () => {
       href: "/spogomi/parcours-inconnu",
       requiresAuthentication: false,
     })).toMatchObject({
-      where: "Le parcours SPOGOMI correspondant, après les contrôles serveur.",
-      limitation: "Cette action n’accorde aucun droit supplémentaire et reste soumise aux contrôles du parcours concerné.",
+      where: "Le parcours SPOGOMI correspondant, avec les accès prévus.",
+      limitation: "Cette action reste soumise aux autorisations prévues pour le parcours.",
     });
   });
 });

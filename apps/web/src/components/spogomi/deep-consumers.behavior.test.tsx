@@ -236,7 +236,7 @@ describe("SPOGOMI deep consumer states", () => {
     resolvePost(response({}));
     await settle();
     expect(renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === "collection")?.disabled).toBe(false);
-    expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "status" })).children).toBe("Décision enregistrée avec sa provenance.");
+    expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "status" })).children).toBe("Décision enregistrée.");
     renderer.unmount();
   });
 
@@ -284,7 +284,7 @@ describe("SPOGOMI deep consumer states", () => {
     const mutationCall = fetchCalls().find((call) => call[1]?.method === "POST");
     expect(jsonBody(mutationCall)).toEqual(expect.objectContaining({ participantId: "participant-1", status, expectedUpdatedAt: "revision-1", divisionId: "division-1" }));
     expect(fetchCalls().filter((call) => call[1]?.method !== "POST")).toHaveLength(2);
-    expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "status" })).children).toBe("Présence enregistrée avec sa provenance.");
+    expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "status" })).children).toBe("Présence enregistrée.");
     expect(renderer.root.findAllByProps({ role: "alert" })).toHaveLength(0);
     expect(renderer.root.findAllByType("span").map((node) => propsOf<StatusProps>(node).children)).toContain(status);
     expect(renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === label)?.disabled).toBe(false);
@@ -333,7 +333,7 @@ describe("SPOGOMI deep consumer states", () => {
     const statusButton = renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === "Présent");
     await act(async () => { statusButton?.onClick(); await Promise.resolve(); });
     await settle();
-    expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "status" })).children).toBe("Présence enregistrée avec sa provenance.");
+    expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "status" })).children).toBe("Présence enregistrée.");
     expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "alert" })).children).toBe("Présence enregistrée, mais l’affichage n’a pas pu être actualisé.");
     expect(renderer.root.findAllByProps({ role: "alert" }).map((node) => propsOf<StatusProps>(node).children)).not.toContain("Roster indisponible");
     expect(statusButton?.disabled).toBe(false);

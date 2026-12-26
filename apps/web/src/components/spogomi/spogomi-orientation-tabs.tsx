@@ -78,11 +78,11 @@ function actionDestination(href: string): string {
   if (href.startsWith("/sections/messagerie")) return "Les discussions autorisées de l’événement après connexion.";
   if (href === "/spogomi/nouveau") return "Le formulaire de création d’une édition SPOGOMI.";
   if (href.startsWith("/spogomi/mes-evenements")) return "Le catalogue privé SPOGOMI, puis la section autorisée de l’édition.";
-  return "Le parcours SPOGOMI correspondant, après les contrôles serveur.";
+  return "Le parcours SPOGOMI correspondant, avec les accès prévus.";
 }
 
 function actionLimitation(action: Pick<OrientationAction, "label" | "requiresAuthentication">): string {
-  if (action.label === "S’inscrire") return "Quiz applicable, capacité, consentements et contrôles serveur restent obligatoires ; ce lien ne soumet aucune demande.";
+  if (action.label === "S’inscrire") return "L’inscription vérifie le quiz, les places disponibles et les consentements. Ce lien n’envoie pas la demande.";
   if (action.label === "Rejoindre une équipe") return "La demande ne crée ni équipe ni participant et ne révèle pas le roster.";
   if (action.label === "Rattacher mon compte par code") return "Le code doit être remis par l’organisation ; aucune recherche nominative ne le remplace.";
   if (action.label === "Demander de l’assistance") return "Aucune demande n’est envoyée sans invitation ou lien privé contextualisé.";
@@ -93,8 +93,8 @@ function actionLimitation(action: Pick<OrientationAction, "label" | "requiresAut
   if (action.label === "Publier les résultats") return "Cette action ne certifie pas les résultats ; elle intervient après les contrôles requis.";
   if (action.label === "Consolider le bilan") return "La consolidation ne modifie pas les classements sportifs ni les mesures sources.";
   if (action.label === "Exporter les résultats") return "L’export reste privé et ne rend pas les données du roster publiques.";
-  if (action.requiresAuthentication) return "Le lien ne préaccorde aucune habilitation ; le serveur filtre les éditions et capacités réellement autorisées.";
-  return "Cette action n’accorde aucun droit supplémentaire et reste soumise aux contrôles du parcours concerné.";
+  if (action.requiresAuthentication) return "L’accès dépend de votre connexion et des autorisations pour l’édition.";
+  return "Cette action reste soumise aux autorisations prévues pour le parcours.";
 }
 
 export function buildSpogomiActionInfo(action: Pick<OrientationAction, "description" | "href" | "accessCondition" | "label" | "requiresAuthentication">) {
@@ -147,7 +147,7 @@ function ActionValidation({ action, isAuthenticated, progress }: { action: Orien
   if (!isAuthenticated || !action.progressKey) return null;
   const proofs = progress.filter((proof) => proof.key === action.progressKey);
   if (!proofs.length) {
-    return <p role="status" className="text-xs font-bold text-slate-600">Non démontrée par une preuve serveur.</p>;
+    return <p role="status" className="text-xs font-bold text-slate-600">Aucune preuve de validation n’est enregistrée.</p>;
   }
   return (
     <div role="status" className="space-y-1 text-xs font-bold text-emerald-800">
@@ -218,7 +218,7 @@ function buildOrientations(canCreate: boolean): Orientation[] {
           actions: [
             publicAction("S’inscrire", "Depuis la fiche d’une édition publiée, vérifier le règlement et le quiz applicables avant d’envoyer une demande.", "Compétition publiée et inscriptions autorisées ; connexion requise pour envoyer la demande.", ClipboardCheck, "/spogomi#spogomi-registration"),
             publicAction("Rejoindre une équipe", "Depuis la fiche publique, demandez à rejoindre une équipe ou utilisez l’invitation remise par l’organisation. Cette demande ne crée ni équipe ni participant et ne révèle pas le roster.", "Compétition publiée et inscription autorisée ; code individuel ou invitation selon le parcours.", Users, "/spogomi#spogomi-team"),
-            publicAction("Rattacher mon compte par code", "Le code individuel est remis directement par l’organisation et se saisit sur la fiche de l’édition. Il ne doit pas être deviné, partagé ou remplacé par une recherche nominative.", "Code individuel nécessaire ; l’identité est vérifiée par le serveur.", KeyRound, "/spogomi#spogomi-identity"),
+            publicAction("Rattacher mon compte par code", "Le code individuel est remis directement par l’organisation et se saisit sur la fiche de l’édition. Il ne doit pas être deviné, partagé ou remplacé par une recherche nominative.", "Code individuel remis par l’organisation pour retrouver la bonne fiche.", KeyRound, "/spogomi#spogomi-identity"),
             publicAction("Demander de l’assistance", "Si le code est perdu, demandez à l’organisation un lien privé contextualisé contenant l’événement et l’invitation. Cette page générale n’envoie aucune demande sans ce contexte.", "Invitation ou lien privé nécessaire ; aucune relation n’est accordée par cette page.", HandHelping, "/spogomi#spogomi-assistance"),
             publicAction("Discuter", "Ouvrir le salon communautaire SPOGOMI ; la connexion est nécessaire pour y participer.", "Lecture publique possible ; connexion requise pour participer au salon.", Send, PUBLIC_DISCUSSIONS_HREF),
           ],
@@ -245,7 +245,7 @@ function buildOrientations(canCreate: boolean): Orientation[] {
       id: "referees",
       label: "Arbitres & modération",
       summary: "Choisissez une édition où l’organisation vous a habilité ; chaque capacité reste bornée à cet événement.",
-      primaryAction: privateAction("Mes événements habilités", "Choisir une édition où une relation active vous a été attribuée.", "Connexion requise ; habilitation événementielle vérifiée par le serveur.", ShieldCheck, buildSpogomiCatalogHref("referees")),
+      primaryAction: privateAction("Mes événements habilités", "Choisir une édition où une relation active vous a été attribuée.", "Connexion requise; accès limité aux événements qui vous sont attribués.", ShieldCheck, buildSpogomiCatalogHref("referees")),
       phases: [
         {
           title: "Avant l’épreuve",
@@ -266,7 +266,7 @@ function buildOrientations(canCreate: boolean): Orientation[] {
         },
         {
           title: "Après l’épreuve",
-          description: "Finaliser les mesures et certifications lorsque la mission serveur le permet.",
+          description: "Finaliser les mesures et certifications selon la mission attribuée.",
           actions: [
             privateAction("Certifier les mesures de terrain", "Certifier les mesures opérationnelles de terrain autorisées ; cette action ne certifie pas les résultats sportifs.", "Connexion requise ; habilitation certification vérifiée et mesures de terrain prêtes à certifier.", BadgeCheck, buildSpogomiCatalogHref("referees", "operations"), "Certifier les mesures de terrain", "referee.certification"),
           ],
@@ -305,7 +305,7 @@ function buildOrientations(canCreate: boolean): Orientation[] {
           actions: [
             privateAction("Publier les résultats", "Rendre les classements visibles depuis le cockpit après les certifications requises.", "Connexion requise ; relation organisateur vérifiée, résultats certifiés et publication autorisée.", Trophy, buildSpogomiCatalogHref("organizers", "results"), "Publier les résultats", "organizer.results_publication"),
             privateAction("Consolider le bilan", "Préparer le bilan environnemental vers l’action CleanMyMap associée.", "Connexion requise ; relation organisateur vérifiée et sources certifiées prêtes pour la consolidation.", Recycle, buildSpogomiCatalogHref("organizers", "bilan")),
-            privateAction("Exporter les résultats", "Télécharger le classeur traçable depuis l’espace autorisé.", "Connexion requise ; relation organisateur vérifiée et export autorisé par le serveur.", Download, buildSpogomiCatalogHref("organizers", "results")),
+            privateAction("Exporter les résultats", "Télécharger le classeur depuis l’espace autorisé.", "Connexion requise; export réservé aux organisateurs autorisés.", Download, buildSpogomiCatalogHref("organizers", "results")),
           ],
         },
       ],
