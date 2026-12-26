@@ -222,12 +222,13 @@ export const QUIZ_UI_COPY: Record<QuizUiCopyKey, QuizLocalizedText> = {
   },
   "session.school.promptCollective": {
     fr: "Laissez d’abord la classe réfléchir, puis affichez les réponses avant de révéler la bonne.",
+    en: "Let the class think first, then show the options before revealing the correct answer.",
   },
   "session.school.promptIndividual": {
     fr: "Répondez puis révélez la correction immédiatement.",
   },
   "session.school.revealChoices": { fr: "Afficher les réponses" },
-  "session.school.revealAnswer": { fr: "Révéler la bonne réponse" },
+  "session.school.revealAnswer": { fr: "Révéler la bonne réponse", en: "Reveal the correct answer" },
   "session.school.previousQuestion": { fr: "Question précédente" },
   "session.school.nextQuestion": { fr: "Question suivante" },
   "session.school.finishWorkshop": { fr: "Terminer l’atelier" },

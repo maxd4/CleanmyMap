@@ -421,7 +421,7 @@ function assembleReportModel(input: ReportAssemblyInput): ReportModel {
   const report = buildReportSections(input);
   return {
     ...report,
-    executive: buildExecutiveNarrative(report as Parameters<typeof buildExecutiveNarrative>[0]),
+    executive: buildExecutiveNarrative(report),
   };
 }
 
