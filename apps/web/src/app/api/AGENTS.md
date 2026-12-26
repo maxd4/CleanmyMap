@@ -213,3 +213,7 @@ accepter une abstraction moins auditable.
 - préserver les contrats Chat de pagination, recherche, sondages, pièces
   jointes, notifications, curseurs, déduplication, filtres et ciblage, en
   réutilisant les propriétaires canoniques de `apps/web/src/lib/chat`.
+
+## Skills applicables
+
+Charger selon le domaine sous `.agents/skills/` : `zod-validation` (schémas stricts Zod v4 aux frontières HTTP), `cleanmymap-authz-roles`, `cleanmymap-security`, `cleanmymap-forms-validation`, et `cleanmymap-reports` / `pdf` pour `/api/reports/*`.

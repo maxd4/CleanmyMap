@@ -241,3 +241,7 @@ npm run quality:mobile-coverage
 
 La complexité/longueur et les fichiers top-heavy réutilisent les moteurs
 communs du dépôt ; ils ne doivent pas être clonés dans `apps/mobile`.
+
+## Skills applicables
+
+Charger `.agents/skills/cleanmymap-mobile/SKILL.md`, et selon le besoin `cleanmymap-authz-roles`, `cleanmymap-supabase`, `cleanmymap-maps-geo` ou `zod-validation`.

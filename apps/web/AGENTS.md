@@ -350,3 +350,7 @@ gardent les contrôles de sécurité, secrets et intégrité applicables.
 Une validation complémentaire `BLOCKED`, `PENDING` ou `NOT_RUN` n'arrête pas la
 publication; rapporter uniquement sa cause, les vérifications faites et la
 preuve restante à obtenir. Corriger les défauts Web démontrés avant publication.
+
+## Skills applicables
+
+Charger selon la surface touchée sous `.agents/skills/` : `vercel-composition-patterns` (composants React 19), `web-design-guidelines` (revue UX/a11y/formulaires/copy), `maplibre-gl` (MapLibre v6, Leaflet, GeoJSON), `zod-validation` (schémas Zod v4), `cleanmymap-reports` / `pdf` / `promptfoo-evals` (rapports PDF, brief Markdown IA, ZIP et evals), et `cleanmymap-ui-testing`.

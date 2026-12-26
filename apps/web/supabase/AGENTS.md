@@ -454,3 +454,7 @@ justifie pas à lui seul un `repair`, un reset ou un push.
   distante reste explicite et séparée.
 - `apps/web/supabase/config.toml` et l'arbre des migrations restent canoniques.
   Leur conservation ne constitue pas un support du runtime Supabase local.
+
+## Skills applicables
+
+Charger `.agents/skills/cleanmymap-supabase/SKILL.md` (inspection préalable, pgTAP et invariants RLS/migrations) et `.agents/skills/cleanmymap-security/SKILL.md` pour toute évolution sensible.

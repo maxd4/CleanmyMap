@@ -336,3 +336,7 @@ Après une réorganisation significative :
 
 Ne pas poursuivre une restructuration uniquement pour atteindre une
 arborescence idéale.
+
+## Skills applicables
+
+Charger `.agents/skills/cleanmymap-documentation/SKILL.md` ; pour les fiches rapports/PDF/evals, compléter avec `cleanmymap-reports`, `pdf` et `promptfoo-evals` ; pour les audits qualité, `cleanmymap-quality-audits`.
