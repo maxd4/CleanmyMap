@@ -16,21 +16,21 @@ describe("MapLegend", () => {
     const expectedGradient = `linear-gradient(90deg, ${ACTION_POLLUTION_COLOR_STOPS.map((stop) => resolveDynamicColor(stop.threshold)).join(", ")})`;
 
     expect(markup).toContain("Bleu → noir");
-    expect(markup).toContain("Pollution projetée");
+    expect(markup).toContain("Estimation de la pollution");
     expect(markup).toContain("Lieu propre");
-    expect(markup).toContain("Trash Spotter");
+    expect(markup).toContain("Signalement");
     expect(markup).toContain("Infrastructure");
     expect(markup).toContain(
-      "Pointillé : parcours prévu, reconstruit ou hypothétique",
+      "Pointillé : parcours prévu ou estimé",
     );
-    expect(markup).toContain("clean_place");
+    expect(markup).not.toContain("clean_place");
     expect(markup).toContain(`background-image:${expectedGradient}`);
   });
 
   it("renders every canonical pollution threshold as a compact comparable row", () => {
     const markup = renderToStaticMarkup(React.createElement(MapLegend));
 
-    expect(markup).toContain("Pollution projetée");
+    expect(markup).toContain("Estimation de la pollution");
     expect(markup).toContain(`&lt; ${ACTION_POLLUTION_COLOR_STOPS[1].threshold}`);
     expect(markup).toContain(`${ACTION_POLLUTION_COLOR_STOPS[1].threshold}–${ACTION_POLLUTION_COLOR_STOPS[2].threshold - 1}`);
     expect(markup).toContain(`${ACTION_POLLUTION_COLOR_STOPS[2].threshold}–${ACTION_POLLUTION_COLOR_STOPS[3].threshold - 1}`);
@@ -75,7 +75,7 @@ describe("MapLegend", () => {
     expect(markup).toContain("Bac");
     expect(markup).toContain("Cendrier");
     expect(markup).toContain("Combiné");
-    expect(markup).toContain("Signalement neutre, non quantifié");
+    expect(markup).toContain("Signalement");
     expect(markup).not.toContain("shadow-[0_10px_24px_-20px");
     expect(markup).not.toContain("rounded-2xl border border-sky-100");
   });
@@ -85,16 +85,16 @@ describe("MapLegend", () => {
       React.createElement(MapLegend, { scoreScope: "department" }),
     );
 
-    expect(markup).toContain("Score relatif départemental");
+    expect(markup).toContain("Comparaison départementale");
     expect(markup).toContain(
-      "Les cinq seuils sont normalisés par bénévole à partir de la référence du département.",
+      "Les couleurs comparent le score d’une action à la référence de son département.",
     );
     expect(markup).toContain(
-      "Comparez directement seulement les actions d&#x27;un même département.",
+      "Les seuils sont propres à chaque département. Comparez les actions d’un même département.",
     );
     expect(markup).toContain("Détails de la légende");
     expect(markup).toContain("Lieu propre");
-    expect(markup).toContain("Trash Spotter");
+    expect(markup).toContain("Signalement");
 
     for (const stop of ACTION_POLLUTION_COLOR_STOPS) {
       expect(markup).toContain(`background-color:${resolveDynamicColor(stop.threshold)}`);
