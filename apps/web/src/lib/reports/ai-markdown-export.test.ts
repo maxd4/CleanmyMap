@@ -95,6 +95,7 @@ describe("buildAiMarkdownExport", () => {
     expect(markdown).toContain('"status": "UNAVAILABLE"');
     expect(markdown).toContain("Empreinte environnementale de la production du rapport");
     expect(markdown).toContain("Ne jamais qualifier d’observation ou de mesure un chiffre estimé par une IA.");
+    expect(markdown).toContain("- Distinguer OBSERVED, DERIVED, DECLARED, PROXY et UNKNOWN ; une valeur null n’est pas un zéro explicite.");
     expect(markdown).toContain('"status": "INSUFFICIENT_DATA"');
     expect(markdown).toContain("Ne jamais compter un poste deux fois");
     expect(markdown).toContain('"id": "waste.mass"');
