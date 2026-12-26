@@ -101,6 +101,8 @@ défaut établi.
 
 <a id="renforcement-tests-post-revue"></a>
 
+Pour un lot qualite, executer `npm run quality:gaming -- --base-ref=<sha-base>` avant revue et qualifier les signaux dans le diff. Le mode par defaut est consultatif; `--strict` est explicite et aucun hook ne force cet outil.
+
 ## Renforcement substantiel des tests (référence 15.3)
 
 Après décision justifiée d'un correctif runtime issu de revue, établir une

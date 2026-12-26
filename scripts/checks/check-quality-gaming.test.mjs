@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { analyzeQualityGaming } from "./check-quality-gaming.mjs";
+
+function record(file, addedLines, { beforeText = "", afterText = addedLines.join("\n"), deletedLines = [], addedBlocks = [addedLines] } = {}) {
+  return { path: file, beforeText, afterText, addedLines, deletedLines, addedBlocks };
+}
+
+function has(report, family, code) {
+  return report.findings.some((finding) => finding.family === family && finding.code === code);
+}
+
+test("detects a trivial operator wrapper while retaining a real multi-branch transformation", () => {
+  const wrapper = record("apps/web/src/lib/value.ts", ["export const nullableAmount = (v: number | null | undefined) => v ?? null;"]);
+  const report = analyzeQualityGaming([wrapper]);
+  assert.equal(has(report, "complexity/functionLength", "trivial-operator-wrapper"), true);
+
+  const business = record("apps/web/src/lib/value.ts", [
+    "export function normalizeMission(value) {",
+    "  if (value === null) return { status: 'missing' };",
+    "  if (value < 0) return { status: 'invalid' };",
+    "  const rounded = Math.round(value * 100) / 100;",
+    "  return { status: 'ready', amount: Math.max(0, rounded) };",
+    "}",
+  ]);
+  assert.equal(has(analyzeQualityGaming([business]), "complexity/functionLength", "trivial-operator-wrapper"), false);
+});
+
+test("signals a modified function at the maintained complexity ceiling and ignores a small function", () => {
+  const branches = Array.from({ length: 19 }, (_, index) => `  if (value === ${index}) result += ${index};`);
+  const near = record("apps/web/src/services/mission-status.ts", ["function normalizeStatus(value) {", "  let result = 0;", ...branches, "  return result;", "}"]);
+  assert.equal(has(analyzeQualityGaming([near]), "complexity/functionLength", "near-complexity-threshold"), true);
+
+  const small = record("apps/web/src/services/mission-status.ts", ["function normalizeStatus(value) {", "  if (!value) return null;", "  return value.trim();", "}"]);
+  assert.equal(has(analyzeQualityGaming([small]), "complexity/functionLength", "near-complexity-threshold"), false);
+});
+
+test("signals compressed additions without flagging readable multi-line control flow", () => {
+  const compressed = record("apps/web/src/components/value.tsx", ["const node = <div><span>A</span><span>B</span><span>C</span></div>; const value = 2; const next = value + 1;"]);
+  assert.equal(has(analyzeQualityGaming([compressed]), "complexity/functionLength", "compressed-source-line"), true);
+
+  const readable = record("apps/web/src/components/value.tsx", ["const value = 2;", "const next = value + 1;", "return <div>{next}</div>;"]);
+  assert.equal(has(analyzeQualityGaming([readable]), "complexity/functionLength", "compressed-source-line"), false);
+
+  const props = record("apps/web/src/components/value.tsx", [`const control = <Button aria-label="${"readable attribute ".repeat(12)}" onClick={handleClick} />;`]);
+  assert.equal(has(analyzeQualityGaming([props]), "complexity/functionLength", "compressed-source-line"), false);
+});
+
+test("detects net top-heavy displacement into a neighbor approaching REVIEW", () => {
+  const sourceBefore = Array.from({ length: 120 }, (_, index) => `const sourceLine${index} = ${index};`).join("\n");
+  const sourceAfter = Array.from({ length: 90 }, (_, index) => `const sourceLine${index} = ${index};`).join("\n");
+  const helperBefore = Array.from({ length: 470 }, (_, index) => `const helperLine${index} = ${index};`).join("\n");
+  const helperAfter = `${helperBefore}\n${Array.from({ length: 25 }, (_, index) => `const movedLine${index} = ${index};`).join("\n")}`;
+  const report = analyzeQualityGaming([
+    record("apps/web/src/reports/source.ts", [], { beforeText: sourceBefore, afterText: sourceAfter, deletedLines: Array(30).fill("removed") }),
+    record("apps/web/src/reports/source-helper.ts", Array(25).fill("added"), { beforeText: helperBefore, afterText: helperAfter }),
+  ]);
+  assert.equal(has(report, "top-heavy", "neighbor-helper-displacement"), true);
+
+  const farHelper = record("apps/web/src/reports/source-helper.ts", Array(25).fill("added"), { beforeText: "small", afterText: Array(100).fill("small").join("\n") });
+  assert.equal(has(analyzeQualityGaming([
+    record("apps/web/src/reports/source.ts", [], { beforeText: sourceBefore, afterText: sourceAfter, deletedLines: Array(30).fill("removed") }), farHelper,
+  ]), "top-heavy", "neighbor-helper-displacement"), false);
+});
+
+test("detects identifier-normalized clones but not different behavior", () => {
+  const cloneA = [
+    "export function calculateAlpha(input) {",
+    "  if (input.active) {",
+    "    input.record('alpha');",
+    "    return input.amount + 1;",
+    "  }",
+    "  return 0;",
+  ];
+  const cloneB = cloneA.map((line) => line.replaceAll("Alpha", "Beta").replaceAll("alpha", "beta"));
+  assert.equal(has(analyzeQualityGaming([
+    record("apps/web/src/lib/alpha.ts", cloneA),
+    record("apps/web/src/lib/beta.ts", cloneB),
+  ]), "duplication", "normalized-added-clone"), true);
+
+  const distinct = cloneA.map((line) => line.replace("return input.amount + 1", "return Math.max(0, input.amount - 5)"));
+  assert.equal(has(analyzeQualityGaming([
+    record("apps/web/src/lib/alpha.ts", cloneA),
+    record("apps/web/src/lib/beta.ts", distinct),
+  ]), "duplication", "normalized-added-clone"), false);
+});
+
+test("detects artificial dead-code consumers and defined-only tests", () => {
+  const fake = record("apps/web/src/lib/value.test.ts", ["void unusedExport;", "expect(unusedExport).toBeDefined();"]);
+  const report = analyzeQualityGaming([fake]);
+  assert.equal(has(report, "dead-code", "artificial-void-consumer"), true);
+  assert.equal(has(report, "dead-code", "defined-only-test"), true);
+
+  const behavioral = record("apps/web/src/lib/value.test.ts", ["expect(normalize(-1)).toEqual({ status: 'invalid' });"]);
+  assert.equal(analyzeQualityGaming([behavioral]).findings.some((finding) => finding.family === "dead-code"), false);
+
+  const reexport = record("apps/web/src/lib/index.ts", ["export { helper } from './helper';"]);
+  const fakeImport = record("apps/web/src/lib/index.test.ts", ["import { helper } from './index';", "void helper;"]);
+  assert.equal(has(analyzeQualityGaming([reexport, fakeImport]), "dead-code", "re-export-with-fake-consumer"), true);
+});
+
+test("detects type suppressions and swallowed catches, but accepts logged rethrows and justified exceptions", () => {
+  const unsafe = record("apps/web/src/lib/value.ts", [
+    "const forced = payload as unknown as Value;",
+    "const present = payload!.value;",
+    "const result = request().catch(() => null);",
+    "try { await run(); } catch {}",
+  ]);
+  const unsafeReport = analyzeQualityGaming([unsafe]);
+  assert.equal(has(unsafeReport, "type-safety/ASYNC_SAFETY", "type-suppression"), true);
+  assert.equal(has(unsafeReport, "type-safety/ASYNC_SAFETY", "non-null-assertion"), true);
+  assert.equal(has(unsafeReport, "type-safety/ASYNC_SAFETY", "swallowed-catch"), true);
+  assert.equal(has(unsafeReport, "type-safety/ASYNC_SAFETY", "empty-catch"), true);
+
+  const safe = record("apps/web/src/lib/value.ts", [
+    "try { await run(); } catch (err) {",
+    "  logger.error(err);",
+    "  throw err;",
+    "}",
+    "// compatibility reason: historical payload shape is documented",
+    "const documented = payload as any;",
+  ]);
+  assert.equal(analyzeQualityGaming([safe]).findings.some((finding) => finding.family === "type-safety/ASYNC_SAFETY"), false);
+});
+
+test("detects a dynamic import replacing the removed static import in the diff", () => {
+  const swap = record("apps/web/src/lib/loader.ts", ["const domain = await import('@/lib/domain');"], {
+    deletedLines: ["import { readDomain } from '@/lib/domain';"],
+  });
+  assert.equal(has(analyzeQualityGaming([swap]), "cycles/architecture-boundary", "dynamic-static-import-swap"), true);
+
+  const independent = record("apps/web/src/lib/loader.ts", ["const optional = await import('@/lib/optional');"]);
+  assert.equal(has(analyzeQualityGaming([independent]), "cycles/architecture-boundary", "dynamic-static-import-swap"), false);
+});
+
+test("detects active documentation exclusions and large section loss without relocation", () => {
+  const deleted = ["## Active section", ...Array.from({ length: 25 }, (_, index) => `Historical detail ${index}.`)];
+  const exclusion = record("documentation/development/quality-fix-rigor.md", ["Exclude documentation/development/quality-fix-rigor.md from the active docs list."]);
+  const lostSection = record("documentation/development/testing-quality-audits.md", [], { deletedLines: deleted });
+  const report = analyzeQualityGaming([exclusion, lostSection]);
+  assert.equal(has(report, "documentation-maintainability", "active-doc-exclusion"), true);
+  assert.equal(has(report, "documentation-maintainability", "large-section-without-visible-move"), true);
+
+  const satellite = record("documentation/development/testing-quality-audits-history.md", ["## Active section", "Historical detail moved."]);
+  assert.equal(has(analyzeQualityGaming([lostSection, satellite]), "documentation-maintainability", "large-section-without-visible-move"), false);
+
+  const archived = record("documentation/index.md", ["Archive documentation/history/2023.md."]);
+  assert.equal(has(analyzeQualityGaming([archived]), "documentation-maintainability", "active-doc-exclusion"), false);
+});
+
+test("signals edits to gate baselines and policies, without flagging an application value", () => {
+  const baseline = record("scripts/checks/complexity-baseline.json", ["  \"ceiling\": 21,"]);
+  assert.equal(has(analyzeQualityGaming([baseline]), "integrity-of-quality-gates", "gate-owner-modified"), true);
+  const suppression = record("apps/web/src/lib/value.ts", ["// eslint-disable-next-line complexity -- convenient"]);
+  assert.equal(has(analyzeQualityGaming([suppression]), "integrity-of-quality-gates", "gate-owner-modified"), true);
+
+  const application = record("apps/web/src/lib/quality.ts", ["const retryLimit = 21;"]);
+  assert.equal(analyzeQualityGaming([application]).findings.some((finding) => finding.family === "integrity-of-quality-gates"), false);
+});

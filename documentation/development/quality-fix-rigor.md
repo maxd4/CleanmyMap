@@ -21,3 +21,7 @@ Ne jamais affaiblir assertions, protections, seuils, exclusions ou tests pour ob
 ## Vérification
 
 Après extraction ou déplacement, vérifier les fichiers modifiés, extraits et voisins : aucune dette ni nouvelle violation ne doit avoir été déplacée ou introduite dans un autre fichier ou une autre catégorie d’audit. Vérifier les findings résolus et les contrôles concernés sur le candidat final.
+
+## Signal outillé de revue
+
+Avant la revue manuelle d’un lot qualité, exécuter `npm run quality:gaming -- --base-ref=<sha-base>` pour signaler les maquillages probables du diff. Sur un candidat historique précis, ajouter `--candidate-ref=<sha-candidat>` ; sur le worktree ciblé, utiliser `--files=<chemins-séparés-par-virgules>`. `--json` fournit le rapport structuré et son résumé lisible. `--strict` retourne un code d’échec lorsqu’un signal existe, mais l’outil reste consultatif et n’est branché à aucun hook. Qualifier chaque signal contre le code et les audits propriétaires; l’absence de signal ne constitue pas une preuve d’absence de dette.
