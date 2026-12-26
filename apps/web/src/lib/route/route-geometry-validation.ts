@@ -30,26 +30,34 @@ function hasValidRouteGeometryMetadata(geometry: Partial<RouteGeometry>): boolea
 export function isRouteGeometry(value: unknown): value is RouteGeometry {
   if (!value || typeof value !== "object") return false;
   const geometry = value as Partial<RouteGeometry>;
-  if (typeof geometry.isLoop !== "boolean" || !hasValidRouteGeometryCollections(geometry) ||
-    !hasValidRouteGeometryMeasures(geometry) || !hasValidRouteGeometryMetadata(geometry)) return false;
-  if (geometry.coordinates!.length === 0) {
+  if (!hasValidRouteGeometryShape(geometry)) return false;
+  if (geometry.coordinates.length === 0) {
     return isEmptyRouteGeometryPlaceholder(geometry);
   }
 
-  return geometry.isLoop
-    ? isClosedRouteGeometry(geometry)
-    : isOpenRouteGeometry(geometry);
+  if (geometry.isLoop) return isClosedRouteGeometry(geometry);
+  return isOpenRouteGeometry(geometry);
 }
 
-function isEmptyRouteGeometryPlaceholder(
+function hasValidRouteGeometryShape(
   geometry: Partial<RouteGeometry>,
-): boolean {
+): geometry is ValidRouteGeometryShape {
+  return typeof geometry.isLoop === "boolean" &&
+    hasValidRouteGeometryCollections(geometry) &&
+    hasValidRouteGeometryMeasures(geometry) &&
+    hasValidRouteGeometryMetadata(geometry);
+}
+
+type ValidRouteGeometryShape = Partial<RouteGeometry> &
+  Pick<RouteGeometry, "isLoop" | "coordinates" | "legs">;
+
+function isEmptyRouteGeometryPlaceholder(geometry: ValidRouteGeometryShape): boolean {
   return (
     geometry.origin === null &&
     geometry.returnLeg === null &&
     geometry.distanceKm === 0 &&
     geometry.durationMinutes === 0 &&
-    geometry.legs!.length === 0 &&
+    geometry.legs?.length === 0 &&
     geometry.provider === "none" &&
     geometry.profile === null &&
     geometry.mode === "fallback" &&
@@ -57,10 +65,10 @@ function isEmptyRouteGeometryPlaceholder(
   );
 }
 
-function isClosedRouteGeometry(geometry: Partial<RouteGeometry>): boolean {
-  const coordinates = geometry.coordinates!;
+function isClosedRouteGeometry(geometry: ValidRouteGeometryShape): boolean {
+  const coordinates = geometry.coordinates;
   const returnLeg = geometry.returnLeg;
-  const legs = geometry.legs!;
+  const legs = geometry.legs;
   const lastLeg = legs.at(-1);
 
   return (
@@ -79,9 +87,9 @@ function isClosedRouteGeometry(geometry: Partial<RouteGeometry>): boolean {
   );
 }
 
-function isOpenRouteGeometry(geometry: Partial<RouteGeometry>): boolean {
-  const coordinates = geometry.coordinates!;
-  const legs = geometry.legs!;
+function isOpenRouteGeometry(geometry: ValidRouteGeometryShape): boolean {
+  const coordinates = geometry.coordinates;
+  const legs = geometry.legs;
   return (
     coordinates.length >= 2 &&
     isCoordinate(geometry.origin) &&

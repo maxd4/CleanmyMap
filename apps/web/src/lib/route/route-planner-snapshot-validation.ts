@@ -119,24 +119,31 @@ function isSnapshotModels(
 function isSnapshotParameters(
   parameters: RoutePlannerSnapshot["parameters"] | undefined,
 ): boolean {
-  return (
-    Boolean(parameters) &&
-    (parameters?.routeTopology === undefined || parameters.routeTopology === "loop" || parameters.routeTopology === "open") &&
+  return Boolean(parameters) &&
+    hasValidSnapshotPlanningPreferences(parameters) &&
+    hasValidSnapshotPlanningLimits(parameters);
+}
+
+function hasValidSnapshotPlanningPreferences(
+  parameters: RoutePlannerSnapshot["parameters"] | undefined,
+): boolean {
+  return (parameters?.routeTopology === undefined ||
+      parameters.routeTopology === "loop" || parameters.routeTopology === "open") &&
     isRoutePlannerOrigin(parameters?.origin) &&
     isRoutePlanningMode(parameters?.planningMode) &&
-    finiteNonNegative(parameters?.travelBudgetMinutes) &&
+    ["balanced", "waste", "cigarette_butts"].includes(parameters?.pickupPreference ?? "") &&
+    ["all", "waste", "cigaretteButts"].includes(parameters?.effectiveRiskFocus ?? "") &&
+    (parameters?.startLocation === undefined || isRouteStartSelection(parameters.startLocation));
+}
+
+function hasValidSnapshotPlanningLimits(
+  parameters: RoutePlannerSnapshot["parameters"] | undefined,
+): boolean {
+  return finiteNonNegative(parameters?.travelBudgetMinutes) &&
     finiteIntegerBetween(parameters?.maxStops, 1, 200) &&
     finiteNumberBetween(parameters?.priorityVsTravel, 0, 100) &&
-    ["balanced", "waste", "cigarette_butts"].includes(
-      parameters?.pickupPreference ?? "",
-    ) &&
-    ["all", "waste", "cigaretteButts"].includes(
-      parameters?.effectiveRiskFocus ?? "",
-    ) &&
     finiteIntegerBetween(parameters?.volunteers, 0, 500) &&
-    finiteIntegerBetween(parameters?.groupCount, 1, 12)
-    && (parameters?.startLocation === undefined || isRouteStartSelection(parameters.startLocation))
-  );
+    finiteIntegerBetween(parameters?.groupCount, 1, 12);
 }
 
 function isSnapshotSelections(snapshot: Partial<RoutePlannerSnapshot>): boolean {
