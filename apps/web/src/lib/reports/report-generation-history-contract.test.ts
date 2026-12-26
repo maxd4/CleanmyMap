@@ -19,11 +19,24 @@ describe("report generation history contract", () => {
     ).toMatchObject({
       id: "generation-1",
       report: "Rapport d'impact - Paris - Par défaut",
-      period: "Du 1er janvier au 30 juin",
+      period: "Six mois",
       perimeter: "Paris",
       detail: "Par défaut",
       generatedAt: expect.any(String),
     });
+  });
+
+  it("keeps the versioned civil first-half label distinct from the legacy rolling period", () => {
+    expect(
+      toReportGenerationHistoryRow({
+        id: "generation-first-half",
+        title: "Rapport d'impact - Paris - Par défaut",
+        periodId: "first_half_year_v2",
+        scopeLabel: "Paris",
+        detailLevel: "default",
+        generatedAt: "2026-08-27T10:30:00.000Z",
+      }),
+    ).toMatchObject({ period: "Du 1er janvier au 30 juin" });
   });
 
   it("rejects invalid dates and malformed API rows", () => {

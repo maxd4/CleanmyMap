@@ -40,7 +40,7 @@ describe("report publication projection", () => {
       publicAuthorLabel: null,
     });
 
-    expect(row).toMatchObject({ title: generation.snapshot.title, period: "Du 1er janvier au 30 juin", theme: "scientific" });
+    expect(row).toMatchObject({ title: generation.snapshot.title, period: "Six mois", theme: "scientific" });
     expect(JSON.stringify(row)).not.toContain(generation.id);
     expect(JSON.stringify(row)).not.toContain("owner-private");
     expect(JSON.stringify(row)).not.toContain("33333333");

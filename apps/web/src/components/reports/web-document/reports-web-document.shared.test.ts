@@ -559,7 +559,8 @@ describe("reports web document shared helpers", () => {
     expect(DEFAULT_REPORT_DETAIL_LEVEL).toBe("default");
     expect(periodLabel("thirty_days")).toBe("30 jours");
     expect(periodLabel("three_months")).toBe("3 mois");
-    expect(periodLabel("six_months")).toBe("Du 1er janvier au 30 juin");
+    expect(periodLabel("six_months")).toBe("Six mois");
+    expect(periodLabel("first_half_year_v2")).toBe("Du 1er janvier au 30 juin");
     expect(periodLabel("calendar_week_v2")).toBe("Semaine civile courante");
     expect(periodLabel("calendar_month_v2")).toBe("Mois civil courant");
     expect(periodLabel("calendar_year_v2")).toBe("Année civile courante");

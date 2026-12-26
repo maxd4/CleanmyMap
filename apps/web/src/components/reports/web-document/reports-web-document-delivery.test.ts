@@ -1,7 +1,11 @@
+// @vitest-environment jsdom
 import * as React from "react";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ReportsWebDocumentDelivery,
   ReportsWebDocumentDeliveryHistory,
@@ -19,6 +23,7 @@ const aiExportProps = {
   },
   aiExportFallbackFilename: "cleanmymap-multi-action-rapport-ia.md",
   isAiExportDisabled: false,
+  dailyExportAvailability: "available" as const,
 };
 
 const historyRows: ReportsWebDocumentHistoryRow[] = [
@@ -33,9 +38,11 @@ const historyRows: ReportsWebDocumentHistoryRow[] = [
 ];
 
 describe("ReportsWebDocumentDelivery", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("keeps internal history controls private while preserving the delivery surface", () => {
-    const controlsSource = readFileSync(new URL("./reports-history-action-controls.tsx", import.meta.url), "utf8");
-    const deliverySource = readFileSync(new URL("./reports-web-document-delivery.tsx", import.meta.url), "utf8");
+    const controlsSource = readFileSync(resolve(process.cwd(), "src/components/reports/web-document/reports-history-action-controls.tsx"), "utf8");
+    const deliverySource = readFileSync(resolve(process.cwd(), "src/components/reports/web-document/reports-web-document-delivery.tsx"), "utf8");
 
     expect(controlsSource).toContain("export function HistoryActionButtons");
     expect(controlsSource).toContain("export function HistoryActionFeedback");
@@ -57,6 +64,70 @@ describe("ReportsWebDocumentDelivery", () => {
     expect(markup).toContain("Générer les consignes IA");
     expect(markup).not.toContain("Générer le PDF");
   });
+
+  it.each(["idle", "pending", "success", "error"] as const)(
+    "keeps the PDF locked and Markdown available in the %s state",
+    async (state) => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          canGeneratePdf: false,
+          pdf: { limit: 1, used: 1, remaining: 0, quotaDay: "2026-08-31" },
+          markdown: null,
+        }),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      const onGenerate = vi.fn(async () => undefined);
+      const container = document.createElement("div");
+      document.body.append(container);
+      let root: Root | undefined;
+
+      try {
+        await act(async () => {
+          root = createRoot(container);
+          root.render(React.createElement(ReportsWebDocumentDelivery, {
+            ...aiExportProps,
+            state,
+            message: state === "error" ? "Erreur de génération." : null,
+            historyWarning: null,
+            onGenerate,
+          }));
+        });
+
+        const pdfTrigger = Array.from(container.querySelectorAll("button")).find((button) =>
+          button.getAttribute("aria-label")?.startsWith("Générer le rapport PDF"),
+        );
+        const markdownTrigger = Array.from(container.querySelectorAll("button")).find((button) =>
+          button.textContent === "Générer les consignes IA",
+        );
+        expect(pdfTrigger).toBeDefined();
+        expect(markdownTrigger).toBeDefined();
+        expect(markdownTrigger?.disabled).toBe(false);
+
+        await act(async () => {
+          pdfTrigger?.click();
+          await Promise.resolve();
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+
+        expect(fetchMock).toHaveBeenCalledWith("/api/reports/export-quota", { cache: "no-store" });
+        const generatePdfButton = Array.from(document.body.querySelectorAll("button")).find((button) =>
+          button.getAttribute("aria-label") === "Générer le PDF",
+        );
+        expect(generatePdfButton?.disabled).toBe(true);
+        expect(onGenerate).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain("0 sur 1 exports PDF restants");
+
+        if (state === "error") {
+          expect(document.body.querySelector('[role="alert"]')?.textContent).toBe("Erreur de génération.");
+        }
+      } finally {
+        if (root) act(() => root?.unmount());
+        container.remove();
+      }
+    },
+  );
 
   it("renders persisted history fields with explicit replay actions", () => {
     const markup = renderToStaticMarkup(

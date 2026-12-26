@@ -171,13 +171,8 @@ export function getReportGenerationPeriodBounds(
       return { lowerBound: subtractUtcCalendarDays(now, 30).getTime(), upperBound };
     case "three_months":
       return { lowerBound: subtractUtcCalendarMonths(now, 3).getTime(), upperBound };
-    case "six_months": {
-      const year = now.getUTCFullYear();
-      return {
-        lowerBound: Date.UTC(year, 0, 1),
-        upperBound: Date.UTC(year, 5, 30, 23, 59, 59, 999),
-      };
-    }
+    case "six_months":
+      return { lowerBound: subtractUtcCalendarMonths(now, 6).getTime(), upperBound };
     case "twelve_months":
       return { lowerBound: subtractUtcCalendarMonths(now, 12).getTime(), upperBound };
     case "current_year":
@@ -207,14 +202,6 @@ export function getReportGenerationPeriodDateBounds(
     return { from: selection.from, to: selection.to };
   }
 
-  if (isVersionedCivilPeriod(selection.id)) {
-    const bounds = getReportGenerationPeriodBounds(selection.id, now);
-    return {
-      from: bounds.lowerBound === null ? null : formatUtcCivilDate(new Date(bounds.lowerBound)),
-      to: formatUtcCivilDate(new Date(bounds.upperBound)),
-    };
-  }
-
   const bounds = getReportGenerationPeriodBounds(selection.id, now);
   return {
     from: bounds.lowerBound === null ? null : formatUtcCivilDate(new Date(bounds.lowerBound)),
@@ -239,24 +226,11 @@ export function isReportGenerationDateInPeriod(
     const bounds = getReportGenerationPeriodDateBounds(selection, now);
     return (bounds.from === null || observedDate >= bounds.from) && observedDate <= bounds.to;
   }
-  if (selection.id !== "custom_range") {
-    const observedMs = new Date(value).getTime();
-    if (!Number.isFinite(observedMs)) {
-      return false;
-    }
-    const bounds = getReportGenerationPeriodBounds(selection.id, now);
-    return observedMs <= bounds.upperBound &&
-      (bounds.lowerBound === null || observedMs >= bounds.lowerBound);
-  }
-  const observedDate = getObservedCivilDate(value);
-  if (!observedDate) {
-    return false;
-  }
-  const bounds = getReportGenerationPeriodDateBounds(selection, now);
-  return (
-    (bounds.from === null || observedDate >= bounds.from) &&
-    observedDate <= bounds.to
-  );
+  const observedMs = new Date(value).getTime();
+  if (!Number.isFinite(observedMs)) return false;
+  const bounds = getReportGenerationPeriodBounds(selection.id, now);
+  return observedMs <= bounds.upperBound &&
+    (bounds.lowerBound === null || observedMs >= bounds.lowerBound);
 }
 
 export function filterReportGenerationContracts(

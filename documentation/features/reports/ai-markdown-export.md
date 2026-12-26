@@ -25,9 +25,10 @@ accepte `single_action` et `multi_action` :
   `arrondissement` ;
 - périodes multi-actions : `thirty_days`, `three_months`, `six_months`,
   `twelve_months`, `current_year`, `full_history`, `custom_range` (dates
-  civiles inclusives `from` et `to`). `six_months` désigne toujours le 1er
-  janvier au 30 juin de l’année en cours, même si le rapport est généré avant
-  ou après cette période ;
+  civiles inclusives `from` et `to`). L'identifiant historique `six_months`
+  conserve sa fenêtre glissante de six mois calendaires en UTC.
+  `first_half_year_v2` désigne le 1er janvier au 30 juin de l'année civile
+  courante, avec les dates métier interprétées en `Europe/Paris` ;
 - niveaux `concis`, `default`, `exhaustif` ;
 - modules `dataAndCartography`, `transparencyAndMethods`, `rawData`,
   `detailedFiles` ;

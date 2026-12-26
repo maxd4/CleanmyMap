@@ -158,7 +158,7 @@ export function periodLabel(period: PeriodId): string {
     case "three_months":
       return "3 mois";
     case "six_months":
-      return "Du 1er janvier au 30 juin";
+      return "Six mois";
     case "twelve_months":
       return "12 mois";
     case "current_year":

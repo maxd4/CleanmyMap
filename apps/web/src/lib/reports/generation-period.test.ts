@@ -20,29 +20,30 @@ function contractAt(
 describe("report generation period", () => {
   const now = new Date("2026-08-31T12:00:00.000Z");
 
-  it("uses the fixed inclusive January-to-June period and excludes rows outside it", () => {
+  it("uses six rolling UTC calendar months through now and excludes rows outside it", () => {
     const contracts = [
-      contractAt("2025-12-31T23:59:59.999Z", "before-period"),
-      contractAt("2026-01-01T00:00:00.000Z", "at-floor"),
-      contractAt("2026-06-30T23:59:59.999Z", "at-ceiling"),
-      contractAt("2026-07-01T00:00:00.000Z", "after-period"),
+      contractAt("2026-02-27T23:59:59.999Z", "before-period"),
+      contractAt("2026-02-28T00:00:00.000Z", "at-floor"),
+      contractAt("2026-06-30T23:59:59.999Z", "inside-period"),
+      contractAt("2026-08-31T12:00:00.000Z", "at-ceiling"),
+      contractAt("2026-08-31T12:00:00.001Z", "after-period"),
       contractAt("not-a-date", "invalid"),
       contractAt("2026-06-01T00:00:00.000Z", "pending", "pending"),
     ];
 
     expect(
       filterReportGenerationContracts(contracts, "six_months", now).map((contract) => contract.id),
-    ).toEqual(["at-floor", "at-ceiling"]);
+    ).toEqual(["at-floor", "inside-period", "at-ceiling"]);
   });
 
-  it("keeps the fixed six-month period even when generation runs before or after it", () => {
+  it("resolves legacy six-month bounds as rolling UTC dates with end-of-month clamping", () => {
     expect(getReportGenerationPeriodDateBounds({ id: "six_months" }, new Date("2026-03-01T12:00:00.000Z"))).toEqual({
-      from: "2026-01-01",
-      to: "2026-06-30",
+      from: "2025-09-01",
+      to: "2026-03-01",
     });
     expect(getReportGenerationPeriodDateBounds({ id: "six_months" }, new Date("2026-12-31T12:00:00.000Z"))).toEqual({
-      from: "2026-01-01",
-      to: "2026-06-30",
+      from: "2026-06-30",
+      to: "2026-12-31",
     });
   });
 
@@ -71,10 +72,10 @@ describe("report generation period", () => {
     ).toEqual(["old", "today"]);
   });
 
-  it("exposes the fixed six-month bounds without lexical date comparisons", () => {
+  it("exposes rolling six-month bounds without lexical date comparisons", () => {
     expect(getReportGenerationPeriodBounds("six_months", now)).toEqual({
-      lowerBound: Date.parse("2026-01-01T00:00:00.000Z"),
-      upperBound: Date.parse("2026-06-30T23:59:59.999Z"),
+      lowerBound: Date.parse("2026-02-28T00:00:00.000Z"),
+      upperBound: now.getTime(),
     });
     expect(getReportGenerationPeriodBounds("current_year", now).lowerBound).toBe(
       Date.parse("2026-01-01T00:00:00.000Z"),
@@ -117,23 +118,39 @@ describe("report generation period", () => {
     )).toThrow(RangeError);
   });
 
-  it("keeps the same fixed January-to-June period in leap years", () => {
+  it("clamps rolling month subtraction to the last valid UTC day across a leap year", () => {
     const leapYearNow = new Date("2024-08-31T12:00:00.000Z");
+    expect(getReportGenerationPeriodBounds("six_months", leapYearNow)).toEqual({
+      lowerBound: Date.parse("2024-02-29T00:00:00.000Z"),
+      upperBound: leapYearNow.getTime(),
+    });
+  });
+
+  it("keeps first_half_year_v2 civil and inclusive in Europe/Paris before, during, and after the period", () => {
     const contracts = [
-      contractAt("2023-12-31T23:59:59.999Z", "before-period"),
-      contractAt("2024-01-01T00:00:00.000Z", "period-floor"),
-      contractAt("2024-06-30T23:59:59.999Z", "period-ceiling"),
-      contractAt("2024-07-01T00:00:00.000Z", "after-period"),
+      contractAt("2025-12-31T22:59:59.999Z", "before-local-year"),
+      contractAt("2025-12-31T23:00:00.000Z", "local-january-first"),
+      contractAt("2026-06-30T21:59:59.999Z", "local-june-thirtieth"),
+      contractAt("2026-06-30T22:00:00.000Z", "after-local-period"),
     ];
 
-    expect(getReportGenerationPeriodBounds("six_months", leapYearNow)).toEqual({
-      lowerBound: Date.parse("2024-01-01T00:00:00.000Z"),
-      upperBound: Date.parse("2024-06-30T23:59:59.999Z"),
-    });
-    expect(filterReportGenerationContracts(contracts, "six_months", leapYearNow).map((contract) => contract.id)).toEqual([
-      "period-floor",
-      "period-ceiling",
-    ]);
+    expect(getReportGenerationPeriodDateBounds(
+      { id: "first_half_year_v2" },
+      new Date("2026-08-31T12:00:00.000Z"),
+    )).toEqual({ from: "2026-01-01", to: "2026-06-30" });
+    expect(filterReportGenerationContracts(
+      contracts,
+      "first_half_year_v2",
+      new Date("2026-08-31T12:00:00.000Z"),
+    ).map((contract) => contract.id)).toEqual(["local-january-first", "local-june-thirtieth"]);
+    expect(getReportGenerationPeriodDateBounds(
+      { id: "first_half_year_v2" },
+      new Date("2026-03-01T00:30:00.000Z"),
+    )).toEqual({ from: "2026-01-01", to: "2026-06-30" });
+    expect(getReportGenerationPeriodDateBounds(
+      { id: "first_half_year_v2" },
+      new Date("2026-12-31T23:30:00.000Z"),
+    )).toEqual({ from: "2027-01-01", to: "2027-06-30" });
   });
 
   it("validates civil dates instead of accepting normalized calendar overflows", () => {
