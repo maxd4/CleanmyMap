@@ -1,6 +1,44 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gitExecutable } from "../ci/git-executable.mjs";
 import { collectGitResumeContext, main, summarizeWorktreeStatus } from "./session-bootstrap.mjs";
+
+test("bootstrap reads a real first unstaged porcelain record without trimming its status or path", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "cleanmymap-session-bootstrap-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const runGit = (args) => execFileSync(gitExecutable(), args, {
+    cwd: root,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  runGit(["init", "--initial-branch=main"]);
+  runGit(["config", "user.name", "Session Bootstrap Test"]);
+  runGit(["config", "user.email", "session-bootstrap-test@example.test"]);
+  const file = "apps/web/example file [draft].txt";
+  mkdirSync(join(root, "apps", "web"), { recursive: true });
+  writeFileSync(join(root, file), "before\n");
+  runGit(["add", "--", file]);
+  runGit(["commit", "-m", "fixture"]);
+  runGit(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+  writeFileSync(join(root, file), "after\n");
+
+  const context = collectGitResumeContext(root);
+  assert.equal(context.worktree.staged, 0);
+  assert.equal(context.worktree.unstaged, 1);
+  assert.deepEqual(context.worktree.entries, [{ code: " M", file }]);
+  assert.match(context.status, /WORKTREE_FILES total=1 tracked=1 staged=0 unstaged=1 untracked=0/);
+  assert.ok(context.status.includes(` M ${JSON.stringify(file)}`));
+
+  runGit(["add", "--", file]);
+  const stagedContext = collectGitResumeContext(root);
+  assert.equal(stagedContext.worktree.staged, 1);
+  assert.equal(stagedContext.worktree.unstaged, 0);
+  assert.deepEqual(stagedContext.worktree.entries, [{ code: "M ", file }]);
+});
 
 test("bootstrap resume context comes from branch, refs, concise log and bounded porcelain status", () => {
   const calls = [];
@@ -60,6 +98,22 @@ test("worktree status preserves exact counts and reports omitted display entries
   assert.match(summary.text, /total=5 tracked=3 staged=2 unstaged=2 untracked=2/);
   assert.match(summary.text, /showing=2\/5 omitted=3/);
   assert.doesNotMatch(summary.text, /both\.ts/);
+});
+
+test("worktree status retains both paths for renamed and copied records", () => {
+  const summary = summarizeWorktreeStatus(
+    "R  renamed file.txt\0original file.txt\0C  copied file.txt\0source file.txt\0",
+  );
+
+  assert.equal(summary.tracked, 2);
+  assert.equal(summary.staged, 2);
+  assert.equal(summary.unstaged, 0);
+  assert.equal(summary.untracked, 0);
+  assert.equal(summary.omitted, 0);
+  assert.deepEqual(summary.entries, [
+    { code: "R ", file: "renamed file.txt", source: "original file.txt" },
+    { code: "C ", file: "copied file.txt", source: "source file.txt" },
+  ]);
 });
 
 test("bootstrap --with-budget runs and reports the budget in one output", () => {

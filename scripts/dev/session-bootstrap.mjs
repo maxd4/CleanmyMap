@@ -19,8 +19,12 @@ function mustExist(relativePath, root = ROOT) {
   }
 }
 
+function gitRaw(args, root = ROOT) {
+  return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+}
+
 function git(args, root = ROOT) {
-  return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }).trim();
+  return gitRaw(args, root).trim();
 }
 
 export function summarizeWorktreeStatus(porcelain, maxEntries = 12) {
@@ -54,7 +58,8 @@ export function collectGitResumeContext(root = ROOT, runGit = git, { maxStatusEn
   if (branch !== "main") {
     throw new Error(`MAIN_ONLY_MULTI_WRITER requires branch main; found ${branch || "detached HEAD"}.`);
   }
-  const worktree = summarizeWorktreeStatus(runGit(["status", "--porcelain=v1", "-z", "--untracked-files=all"], root), maxStatusEntries);
+  const runGitRaw = runGit === git ? gitRaw : runGit;
+  const worktree = summarizeWorktreeStatus(runGitRaw(["status", "--porcelain=v1", "-z", "--untracked-files=all"], root), maxStatusEntries);
   return {
     head: runGit(["rev-parse", "HEAD"], root),
     originMain: runGit(["rev-parse", "origin/main"], root),
