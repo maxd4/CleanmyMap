@@ -481,6 +481,8 @@ describe("AGENTS hierarchy governance", () => {
 
       const agentsPath = path.join(fixture, "AGENTS.md");
       const realAgents = fs.readFileSync(path.resolve(process.cwd(), "AGENTS.md"), "utf8");
+      const detailedProcedures = fs.readFileSync(path.resolve(process.cwd(), "documentation/operations/agent-governance-procedures.md"), "utf8");
+      const realPolicy = `${realAgents}\n${detailedProcedures}`;
       const mutations = [
         ["beforeOid", "oid", "GraphQL updateRefs conditional transport"],
         ["updateRefs", "applyRefs", "GraphQL updateRefs conditional transport"],
@@ -492,8 +494,8 @@ describe("AGENTS hierarchy governance", () => {
         ["Ne jamais réessayer avec une autre valeur attendue", "Réessayer directement", "reject unconditional writes and stale base retries"],
       ];
       for (const [needle, replacement, expectedFinding] of mutations) {
-        const mutated = realAgents.replaceAll(needle, replacement);
-        assert.notEqual(mutated, realAgents, `mutation must match ${needle}`);
+        const mutated = realPolicy.replaceAll(needle, replacement);
+        assert.notEqual(mutated, realPolicy, `mutation must match ${needle}`);
         fs.writeFileSync(agentsPath, mutated);
         const findings = validateAgentGovernance(fixture);
         assert.ok(

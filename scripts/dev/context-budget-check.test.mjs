@@ -36,12 +36,22 @@ test("both limits include the exact text-volume boundary and handle CRLF", () =>
   });
 
   assert.deepEqual(result, {
+    bytes: Buffer.byteLength("alpha\r\nbeta\r\n", "utf8"),
     lines: 2,
     nonWhitespaceChars: 9,
+    bytesOk: true,
     linesOk: true,
     textOk: true,
     ok: true,
   });
+});
+
+test("UTF-8 byte budget reports the measured size and exact limit", () => {
+  const content = "é".repeat(7);
+  const result = evaluateContentBudget(content, { maxBytes: 13 });
+  assert.equal(result.bytes, 14);
+  assert.equal(result.bytesOk, false);
+  assert.equal(result.ok, false);
 });
 
 test("the three durable context files still fail their own size limits", () => {
@@ -69,6 +79,41 @@ test("the three durable context files still fail their own size limits", () => {
         assert.equal(result[violation === "text" ? "textOk" : "linesOk"], false);
       }
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("individual skill overages identify the path, byte size, and limit", () => {
+  const root = mkdtempSync(join(tmpdir(), "context-budget-skill-"));
+  const skillPath = join(root, ".agents", "skills", "oversized", "SKILL.md");
+  try {
+    mkdirSync(join(skillPath, ".."), { recursive: true });
+    writeFileSync(skillPath, "x".repeat(12_001));
+    const result = checkContentBudgets(root).find(({ path }) => path === ".agents/skills/oversized/SKILL.md");
+    assert.equal(result.ok, false);
+    assert.equal(result.bytes, 12_001);
+    assert.equal(result.maxBytes, 12_000);
+    assert.match(result.message, /12001\/12000 bytes/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("aggregate skill budget catches total growth while individual skills fit", () => {
+  const root = mkdtempSync(join(tmpdir(), "context-budget-skills-total-"));
+  try {
+    for (let index = 0; index < 10; index += 1) {
+      const skillPath = join(root, ".agents", "skills", `skill-${index}`, "SKILL.md");
+      mkdirSync(join(skillPath, ".."), { recursive: true });
+      writeFileSync(skillPath, "x".repeat(11_000));
+    }
+    const results = checkContentBudgets(root);
+    assert.ok(results.filter(({ path }) => /^\.agents\/skills\/skill-\d+\/SKILL\.md$/.test(path)).every(({ ok }) => ok));
+    const aggregate = results.find(({ path }) => path === ".agents/skills/*/SKILL.md (total)");
+    assert.equal(aggregate.ok, false);
+    assert.equal(aggregate.bytes, 110_000);
+    assert.equal(aggregate.maxBytes, 100_000);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

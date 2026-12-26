@@ -129,7 +129,8 @@ function validateCurrentWorkflowDoctrine(view, findings) {
   const root = rootAgents ?? "";
   const scopedFiles = ["scripts/AGENTS.md", "CHATGPT.md", ".agents/skills/cleanmymap-repo/SKILL.md", ".agents/skills/cleanmymap-release-ci/SKILL.md"];
   const universalRuleHeadings = root.split(/\r?\n/).filter((line) => /^### R\d{2} —/.test(line));
-  const rootPolicyText = root.replace(/\s+/g, " ");
+  const detailedProcedures = readIfPresent(view, "documentation/operations/agent-governance-procedures.md") ?? "";
+  const rootPolicyText = `${root} ${detailedProcedures}`.replace(/\s+/g, " ");
   const expectedRuleHeadings = Array.from({ length: 6 }, (_, index) => `### R${String(index + 1).padStart(2, "0")} —`);
   for (const marker of expectedRuleHeadings) {
     const count = universalRuleHeadings.filter((line) => line.startsWith(marker)).length;
@@ -360,7 +361,10 @@ function validateMarkers(view, findings) {
       continue;
     }
 
-    const normalizedContent = content.replace(/\s+/g, " ").toLocaleLowerCase("fr-FR");
+    const supportingDetail = relativePath === "AGENTS.md"
+      ? readIfPresent(view, "documentation/operations/agent-governance-procedures.md") ?? ""
+      : "";
+    const normalizedContent = `${content} ${supportingDetail}`.replace(/\s+/g, " ").toLocaleLowerCase("fr-FR");
     for (const marker of markers) {
       if (!normalizedContent.includes(marker.toLocaleLowerCase("fr-FR"))) {
         findings.push(

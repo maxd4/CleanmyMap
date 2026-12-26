@@ -70,40 +70,14 @@ pour rédiger les demandes d’exécution. La revue indépendante suit
 La récupération progressive du contexte suit
 [agent-memory-governance.md](documentation/operations/agent-memory-governance.md).
 
-## Objectif
+## Produit, sécurité et validation
 
-ChatGPT prépare les lots et leurs preuves selon
-[PROMPT_AUTHORING_PROTOCOL.md](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md) . La revue indépendante
-suit [COMMIT_REVIEW_PROTOCOL.md](documentation/operations/COMMIT_REVIEW_PROTOCOL.md) . Les règles universelles
-restent dans [AGENTS.md](AGENTS.md) , notamment R01–R06.
-
-## Contribution et coordination
-
-Appliquer [AGENTS.md](AGENTS.md) R05 pour la session, les hunks étrangers, les intentions, les circuits de
-publication et la réconciliation. Conserver le suivi Git demandé par R05 en
-interne; les prompts et comptes rendus ChatGPT suivent la règle ci-dessus.
-
-Pour les validations et la réception runtime, suivre
-[testing-quality-coverage.md](documentation/development/testing-quality-coverage.md) et
-[TESTING.md](documentation/development/TESTING.md) .
-Pour les bilans, appliquer la règle de
-[restitution des mesures de couverture](documentation/development/testing-quality-coverage.md#restitution-des-mesures-de-couverture).
-
-## Produit, sécurité et documentation
-
-La contribution directe au chemin définitif est le mode normal d’implémentation, avec ses consommateurs et preuves.
-[AGENTS.md](AGENTS.md) R02 et R05 régissent sécurité, intégrité, attribution et publication. Une question ou
-revue en lecture seule n’autorise pas une modification.
-
-### Contribution directe et complément Codex
-
-Identifier contrats, dépendances et tests avant modification. Préserver AuthN/AuthZ, RLS, confidentialité,
-transactions et données. Les migrations suivent le runbook Supabase sous [AGENTS.md](AGENTS.md) . Une preuve
-statique ou mockée ne démontre pas une intégration réelle.
-
-Réutiliser les preuves compatibles et distinguer PASS, FAIL, BLOCKED et NOT_RUN selon R03. Le complément Codex
-indique les fichiers, contrats et validations restantes. Codex réconcilie les contributions
-distantes selon R05 et complète uniquement les raccordements et preuves manquants.
+Les règles universelles et la contribution directe au chemin définitif suivent
+[AGENTS.md](AGENTS.md) R01–R06. Une question ou revue en lecture seule n'autorise
+pas une modification. Pour les lots runtime, consulter
+[couverture/réception](documentation/development/testing-quality-coverage.md)
+et [TESTING.md](documentation/development/TESTING.md); pour les migrations,
+suivre le runbook Supabase lié par AGENTS.md.
 
 Le protocole hybride reste une méthode de coordination, pas une obligation de livraison indirecte. Il réserve patchs et candidats sous documentation/specs/<chantier>/ aux cas où l’intégration
 directe sûre est empêchée. Préserver les candidats actifs jusqu’à consommation vérifiée. Le prompt exécutable

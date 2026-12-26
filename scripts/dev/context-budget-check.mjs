@@ -1,20 +1,40 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { sessionMemoryStatus } from "./update-session-memory.mjs";
 
 const ROOT = process.cwd();
 
-// Text volume counts Unicode code points other than whitespace, so line wrapping
-// cannot change it. AGENTS.md historically used 600 readable lines; its 640-line
-// allowance leaves room for formatting while the 35,000-character cap stays
-// just above the 34,517-character measured content that prompted this change.
+// Governance files use UTF-8 byte caps so the automatic AGENTS.md injection
+// remains below 20 KB. Line and non-whitespace character limits remain useful
+// for session context, where rewrapping must not hide growth.
 export const RULES = [
-  { path: "AGENTS.md", maxLines: 640, maxNonWhitespaceChars: 35_000, required: true },
-  { path: "documentation/sessions/project_context.md", maxLines: 180, maxNonWhitespaceChars: 4_000, required: true },
-  { path: "documentation/sessions/history/latest-session.md", maxLines: 140, maxNonWhitespaceChars: 1_600, required: true },
-  { path: "documentation/sessions/context/economie_token_prompt_template.md", maxLines: 80, maxNonWhitespaceChars: 1_000, required: true },
+  { path: "AGENTS.md", maxBytes: 20_000, maxLines: 260, maxNonWhitespaceChars: 15_000, required: true },
+  { path: "GEMINI.md", maxBytes: 3_000, maxLines: 100, required: true },
+  { path: "CHATGPT.md", maxBytes: 16_000, maxLines: 220, required: true },
+  { path: "documentation/development/GEMINI.md", maxBytes: 9_000, maxLines: 100, required: true },
+  { path: "documentation/operations/agent-governance-procedures.md", maxBytes: 45_000, maxLines: 550, required: true },
+  { path: "documentation/operations/COMMIT_REVIEW_PROTOCOL.md", maxBytes: 36_500, warningOnly: true, required: true },
+  { path: "documentation/sessions/project_context.md", maxBytes: 5_000, maxLines: 180, maxNonWhitespaceChars: 4_000, required: true },
+  { path: "documentation/sessions/history/latest-session.md", maxBytes: 2_000, maxLines: 140, maxNonWhitespaceChars: 1_600, required: true },
+  { path: "documentation/sessions/context/economie_token_prompt_template.md", maxBytes: 1_500, maxLines: 80, maxNonWhitespaceChars: 1_000, required: true },
+  { path: ".agents/rules/cleanmymap-governance.md", maxBytes: 2_000, maxLines: 40, required: true },
+  { path: ".agents/rules/gemini-execution-rigor.md", maxBytes: 7_000, maxLines: 80, required: true },
+  { path: ".github/AGENTS.md", maxBytes: 8_500, required: true },
+  { path: "apps/mobile/AGENTS.md", maxBytes: 17_000, required: true },
+  { path: "apps/web/AGENTS.md", maxBytes: 24_000, required: true },
+  { path: "apps/web/scripts/AGENTS.md", maxBytes: 3_500, required: true },
+  { path: "apps/web/src/app/api/AGENTS.md", maxBytes: 13_000, required: true },
+  { path: "apps/web/supabase/AGENTS.md", maxBytes: 28_000, required: true },
+  { path: "documentation/AGENTS.md", maxBytes: 20_000, required: true },
+  { path: "documentation/specs/mobile-strava-like/candidates/apps/mobile/AGENTS.md", maxBytes: 15_000, required: true },
+  { path: "e2e/AGENTS.md", maxBytes: 11_000, required: true },
+  { path: "maintenance/python/AGENTS.md", maxBytes: 2_000, required: true },
+  { path: "scripts/AGENTS.md", maxBytes: 33_000, required: true },
 ];
+
+const MAX_SKILL_BYTES = 12_000;
+const MAX_TOTAL_SKILL_BYTES = 100_000;
 
 function lineCount(content) {
   const normalized = content.trimEnd();
@@ -29,15 +49,16 @@ export function measureContent(content) {
   for (const character of content) {
     if (!/\s/u.test(character)) nonWhitespaceChars += 1;
   }
-  return { lines: lineCount(content), nonWhitespaceChars };
+  return { bytes: Buffer.byteLength(content, "utf8"), lines: lineCount(content), nonWhitespaceChars };
 }
 
 export function evaluateContentBudget(content, rule) {
   const measured = measureContent(content);
-  const linesOk = measured.lines <= rule.maxLines;
+  const bytesOk = rule.maxBytes === undefined || measured.bytes <= rule.maxBytes;
+  const linesOk = rule.maxLines === undefined || measured.lines <= rule.maxLines;
   const textOk = rule.maxNonWhitespaceChars === undefined
     || measured.nonWhitespaceChars <= rule.maxNonWhitespaceChars;
-  return { ...measured, linesOk, textOk, ok: linesOk && textOk };
+  return { ...measured, bytesOk, linesOk, textOk, ok: bytesOk && linesOk && textOk };
 }
 
 function checkRule(rule, root = ROOT) {
@@ -52,19 +73,56 @@ function checkRule(rule, root = ROOT) {
 
   const content = readFileSync(absolutePath, "utf8");
   const measured = evaluateContentBudget(content, rule);
-  const limits = `${measured.lines}/${rule.maxLines} lines, ${measured.nonWhitespaceChars}/${rule.maxNonWhitespaceChars} non-whitespace characters`;
+  const limits = [
+    rule.maxBytes === undefined ? null : `${measured.bytes}/${rule.maxBytes} bytes`,
+    rule.maxLines === undefined ? null : `${measured.lines}/${rule.maxLines} lines`,
+    rule.maxNonWhitespaceChars === undefined ? null : `${measured.nonWhitespaceChars}/${rule.maxNonWhitespaceChars} non-whitespace characters`,
+  ].filter(Boolean).join(", ");
   return {
     path: rule.path,
-    ok: measured.ok,
+    ok: measured.ok || rule.warningOnly === true,
+    warning: rule.warningOnly === true && !measured.ok,
     ...measured,
+    maxBytes: rule.maxBytes,
     maxLines: rule.maxLines,
     maxNonWhitespaceChars: rule.maxNonWhitespaceChars,
-    message: measured.ok ? `ok (${limits})` : `over budget (${limits})`,
+    message: measured.ok ? `ok (${limits})` : `${rule.warningOnly ? "warning" : "over budget"} (${limits})`,
   };
 }
 
 export function checkContentBudgets(root = ROOT) {
-  return RULES.map((rule) => checkRule(rule, root));
+  const results = RULES.map((rule) => checkRule(rule, root));
+  const skillRoot = join(root, ".agents", "skills");
+  let totalSkillBytes = 0;
+  if (existsSync(skillRoot)) {
+    for (const entry of readdirSync(skillRoot, { withFileTypes: true }).filter((item) => item.isDirectory())) {
+      const relativePath = `.agents/skills/${entry.name}/SKILL.md`;
+      const absolutePath = join(root, relativePath);
+      if (!existsSync(absolutePath)) continue;
+      const metadata = lstatSync(absolutePath);
+      if (!metadata.isFile() || metadata.isSymbolicLink()) {
+        results.push({ path: relativePath, bytes: metadata.size, maxBytes: MAX_SKILL_BYTES, ok: false, message: `not a regular skill file (${metadata.size}/${MAX_SKILL_BYTES} bytes)` });
+        continue;
+      }
+      const measured = measureContent(readFileSync(absolutePath, "utf8"));
+      totalSkillBytes += measured.bytes;
+      results.push({
+        path: relativePath,
+        ...measured,
+        maxBytes: MAX_SKILL_BYTES,
+        ok: measured.bytes <= MAX_SKILL_BYTES,
+        message: measured.bytes <= MAX_SKILL_BYTES ? `ok (${measured.bytes}/${MAX_SKILL_BYTES} bytes)` : `over budget (${measured.bytes}/${MAX_SKILL_BYTES} bytes)`,
+      });
+    }
+  }
+  results.push({
+    path: ".agents/skills/*/SKILL.md (total)",
+    bytes: totalSkillBytes,
+    maxBytes: MAX_TOTAL_SKILL_BYTES,
+    ok: totalSkillBytes <= MAX_TOTAL_SKILL_BYTES,
+    message: totalSkillBytes <= MAX_TOTAL_SKILL_BYTES ? `ok (${totalSkillBytes}/${MAX_TOTAL_SKILL_BYTES} bytes)` : `over budget (${totalSkillBytes}/${MAX_TOTAL_SKILL_BYTES} bytes)`,
+  });
+  return results;
 }
 
 function checkBootstrapScope() {
@@ -111,9 +169,9 @@ function main() {
 
   console.log("Context budget check:");
   for (const result of results) {
-    const prefix = result.ok ? "OK" : "FAIL";
+    const prefix = result.warning ? "WARN" : result.ok ? "OK" : "FAIL";
     console.log(`- [${prefix}] ${result.path}: ${result.message}`);
-    if (!result.ok) {
+    if (!result.ok && !result.warning) {
       failed = true;
     }
   }
