@@ -5,7 +5,11 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import yaml from "js-yaml";
 
-import { nextBuildEnvironment } from "../../apps/web/scripts/build-with-runtime-tsconfig.mjs";
+import {
+  nextBuildEnvironment,
+  nextBuildTypeScriptOptions,
+  runNextBuild,
+} from "../../apps/web/scripts/build-with-runtime-tsconfig.mjs";
 import { auditWorkflowContent } from "./check-github-actions-security.mjs";
 
 test("Dependabot covers the workspace lockfile and Python requirement files without security ignores", () => {
@@ -186,6 +190,24 @@ const mobilePackage = JSON.parse(readFileSync(path.join(repositoryRoot, "apps/mo
 assert.equal(webPackage.scripts.build, "node scripts/build-with-runtime-tsconfig.mjs && node scripts/ensure-deterministic-routes-manifest.mjs --finalize && node scripts/upload-sentry-sourcemaps.mjs");
 assert.equal(nextBuildEnvironment({}).NEXT_TSCONFIG_PATH, "tsconfig.runtime.json");
 assert.equal(nextBuildEnvironment({ NEXT_TSCONFIG_PATH: "custom-tsconfig.json" }).NEXT_TSCONFIG_PATH, "custom-tsconfig.json");
+assert.deepEqual(nextBuildTypeScriptOptions({}), { ignoreBuildErrors: false });
+assert.deepEqual(nextBuildTypeScriptOptions({ CMM_WEB_TYPECHECK_PREVERIFIED: "1" }), { ignoreBuildErrors: false });
+assert.deepEqual(nextBuildTypeScriptOptions({ GITHUB_ACTIONS: "true", CMM_WEB_TYPECHECK_PREVERIFIED: "1" }), { ignoreBuildErrors: true });
+const nextConfig = readFileSync(path.join(repositoryRoot, "apps/web/next.config.ts"), "utf8");
+assert.match(nextConfig, /\.\.\.nextBuildTypeScriptOptions\(env\)/);
+const originalWebTsconfig = readFileSync(path.join(repositoryRoot, "apps/web/tsconfig.json"));
+let interruptedBuildCall;
+assert.equal(runNextBuild({
+  environment: { NEXT_TSCONFIG_PATH: "caller-config.json" },
+  arguments: ["--help"],
+  spawn: (executable, args, options) => {
+    interruptedBuildCall = { executable, args, options };
+    return { status: null, signal: "SIGTERM" };
+  },
+}), 1);
+assert.ok(interruptedBuildCall);
+assert.equal(interruptedBuildCall.options.env.NEXT_TSCONFIG_PATH, "caller-config.json");
+assert.equal(readFileSync(path.join(repositoryRoot, "apps/web/tsconfig.json")).equals(originalWebTsconfig), true);
 const shadowTypecheck = ciJobs["typescript-shadow"].steps.find((step) => step.name === "Compare TypeScript native shadow")?.run ?? "";
 for (const config of ["tsconfig.runtime.json", "tsconfig.tests-app.json", "tsconfig.tests-components.json", "tsconfig.tests-lib.json", "tsconfig.tests-other.json"]) {
   assert.ok(shadowTypecheck.includes(config), `typescript-shadow must compare ${config}`);
@@ -365,10 +387,10 @@ for (const job of [
   "web-static",
   "web-quality",
   "web-tests",
-  "web-build",
 ]) {
   assert.match(ciWorkflow, new RegExp(`${job}:\\n    needs: scope`));
 }
+assert.match(ciWorkflow, /web-build:\n    needs: \[scope, web-static\]/);
 assert.match(ciWorkflow, /web-coverage:\n    needs: \[scope, web-tests\]/);
 assert.doesNotMatch(ciWorkflow, /web-validation:/);
 assert.match(ciWorkflow, /Install Node dependencies/);
@@ -381,6 +403,14 @@ assert.match(ciWorkflow, /mobile-validation:\n    needs: scope/);
 const mobileValidationJob = ciWorkflow.match(/  mobile-validation:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "";
 assert.match(mobileValidationJob, /if: needs\.scope\.outputs\.mobile_code_relevant == 'true'/);
 const webStaticJob = ciWorkflow.match(/  web-static:[\s\S]*?\n\n  web-quality:/)?.[0] ?? "";
+const webBuildJob = ciWorkflow.match(/  web-build:[\s\S]*?(?=\n  [a-z][a-z-]*:|$)/)?.[0] ?? "";
+assert.deepEqual(ciJobs["web-build"].needs, ["scope", "web-static"]);
+assert.match(webStaticJob, /needs\.scope\.outputs\.build_relevant == 'true'/);
+assert.equal(
+  ciJobs["web-build"].steps.find((step) => step.name === "Web production build")?.env?.CMM_WEB_TYPECHECK_PREVERIFIED,
+  "1",
+);
+assert.match(webBuildJob, /needs:\s*\[scope, web-static\]/);
 assert.match(
   webStaticJob,
   /- name: Security tooling contract tests\n\s+if: needs\.scope\.outputs\.security_tooling_relevant == 'true'\n\s+run: node --test scripts\/security\/workflow-security-contract\.test\.mjs scripts\/security\/zap-baseline-contract\.test\.mjs/,

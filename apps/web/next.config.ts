@@ -8,6 +8,7 @@ import {
 import { resolvePublicAppUrl } from "./src/lib/app-url.mjs";
 import { PUBLIC_DOCUMENTATION_TRACE_FILES } from "./src/lib/documentation/public-documentation-registry";
 import { buildContentSecurityPolicyReportOnly } from "./src/lib/security/csp";
+import { nextBuildTypeScriptOptions } from "./scripts/build-with-runtime-tsconfig.mjs";
 
 const repoRoot = path.resolve(__dirname, "../..");
 const env = process.env;
@@ -46,6 +47,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   distDir: env["NEXT_DIST_DIR"] ?? ".next",
   typescript: {
+    ...nextBuildTypeScriptOptions(env),
     tsconfigPath: env["NEXT_TSCONFIG_PATH"] ?? "tsconfig.json",
   },
   allowedDevOrigins: ["127.0.0.1", "localhost"],

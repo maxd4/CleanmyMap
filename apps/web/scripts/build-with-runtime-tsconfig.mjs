@@ -13,9 +13,20 @@ export function nextBuildEnvironment(environment) {
   };
 }
 
-export function runNextBuild({ environment = process.env, arguments: nextArguments = process.argv.slice(2) } = {}) {
+export function nextBuildTypeScriptOptions(environment) {
+  return {
+    ignoreBuildErrors: environment.GITHUB_ACTIONS === "true"
+      && environment.CMM_WEB_TYPECHECK_PREVERIFIED === "1",
+  };
+}
+
+export function runNextBuild({
+  environment = process.env,
+  arguments: nextArguments = process.argv.slice(2),
+  spawn = spawnSync,
+} = {}) {
   const nextCli = require.resolve("next/dist/bin/next");
-  const result = spawnSync(process.execPath, [nextCli, "build", ...nextArguments], {
+  const result = spawn(process.execPath, [nextCli, "build", ...nextArguments], {
     cwd: webRoot,
     env: nextBuildEnvironment(environment),
     stdio: "inherit",

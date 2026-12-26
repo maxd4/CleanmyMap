@@ -308,7 +308,7 @@ jobs:
 
   web-static:
     needs: scope
-    if: needs.scope.outputs.web_code_relevant == 'true' || needs.scope.outputs.security_tooling_relevant == 'true'
+    if: needs.scope.outputs.web_code_relevant == 'true' || needs.scope.outputs.security_tooling_relevant == 'true' || needs.scope.outputs.build_relevant == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -851,7 +851,7 @@ jobs:
           retention-days: 3
 
   web-build:
-    needs: scope
+    needs: [scope, web-static]
     if: needs.scope.outputs.build_relevant == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -884,6 +884,7 @@ jobs:
 
       - name: Web production build
         env:
+          CMM_WEB_TYPECHECK_PREVERIFIED: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
