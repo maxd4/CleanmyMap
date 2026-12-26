@@ -20,6 +20,7 @@ Ce tableau oriente vers les documents conservés pour leurs contrats, sources, h
 | Micro-lieux | [Micro-lieux et risque de pollution](./enrichissement-micro-lieux-risque-pollution.md) | `PLAN / PARTIAL PILOT` — catalogue P0/P1/P2, taxonomie et contrat spatial |
 | Annotations | [Annotations et corrections de pollution](./heatmap-annotations-communautaires.md) | `PLAN` — pas de 20 points, 5 niveaux, 4 commandes et gate §1.2 |
 | Socio-démographie | [Pondération socio-démographique](./ponderation-socio-demographique-heatmap.md) | `PLAN / DEFERRED / HYPOTHESIS` — matrice d'hypothèses et biais |
+| Calcul R&D / IA | [Google Colab MCP et GPU L4 / G4](./google-colab-mcp-gpu.md) | `PLAN / R&D` — usage hors P0, choix L4/G4, budget CCU et garde-fous sécurité |
 
 ## Autres documents du dossier
 
