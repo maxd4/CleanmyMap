@@ -32,11 +32,11 @@ test("pre-commit attribution fails closed for invalid identities and unavailable
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, parentShas: [treeSha] }), /invalid parent list/);
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: () => ({ status: 1 }) }), /cannot establish/);
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: args => args[0] === "rev-list"
-    ? { status: 0, stdout: `${existing} ${parentSha}\n` } : { status: 1 } }), /cannot inspect existing commit/);
+    ? { status: 0, stdout: `commit ${existing}\n${existing}\0${treeSha}\0${parentSha}\n` } : { status: 1 } }), /INTENT_LATE/);
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: args => args[0] === "rev-list"
     ? { status: 0, stdout: "" } : { status: 1 } }), /cannot fingerprint/);
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: args => args[0] === "rev-list"
-    ? { status: 0, stdout: `${existing} ${parentSha}\n` } : { status: 0, stdout: treeSha } }), /INTENT_LATE/);
+    ? { status: 0, stdout: `commit ${existing}\n${existing}\0${treeSha}\0${parentSha}\n` } : { status: 0, stdout: treeSha } }), /INTENT_LATE/);
 });
 
 test("post-commit recovery never attributes a commit when Git evidence is incomplete", () => {
@@ -131,11 +131,51 @@ test("pre-commit intent fingerprints large binary patches without truncation", (
   const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha, treeSha, files: ["large.bin"], scope: "large binary patch" });
   git(root, ["commit", "--quiet", "-m", `large binary patch\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`]);
   const candidateSha = git(root, ["rev-parse", "HEAD"]);
+  assert.equal(recoverPostCommitAttribution({ repositoryRoot: root }), candidateSha);
+  assert.equal(verifyPublishedCommitAttributions({ repositoryRoot: root, remoteSha: parentSha, candidateSha })[0].attested, true);
   finalizeCommitAttribution({ repositoryRoot: root, commitSha: candidateSha, parentSha, treeSha, files: ["large.bin"], intentId: intent.intentId, evidence: intent.evidence });
 
   assert.equal(intent.patchSha256.length, 64);
   assert.equal(intent.treeSha, treeSha);
   assert.equal(verifyPublishedCommitAttributions({ repositoryRoot: root, remoteSha: parentSha, candidateSha })[0].attested, true);
+});
+
+test("post-commit recovery filters many intents before one patch diff and propagates Git failures", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-recover-filtered-intents-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  git(root, ["init", "--quiet"]);
+  git(root, ["config", "user.name", "Attribution Test"]);
+  git(root, ["config", "user.email", "attribution@example.invalid"]);
+  fs.writeFileSync(path.join(root, "base.md"), "base\n"); git(root, ["add", "base.md"]); git(root, ["commit", "--quiet", "-m", "base"]);
+  const parentSha = git(root, ["rev-parse", "HEAD"]);
+  fs.writeFileSync(path.join(root, "owned.md"), "owned\n"); git(root, ["add", "owned.md"]);
+  const treeSha = git(root, ["write-tree"]);
+  const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha, treeSha, files: ["owned.md"], scope: "recovery" });
+  git(root, ["commit", "--quiet", "-m", `recovery\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`]);
+  const candidateSha = git(root, ["rev-parse", "HEAD"]);
+  const commonDir = git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  const intentsDir = path.join(commonDir, "cleanmymap-commit-attribution", "intents");
+  for (let index = 0; index < 60; index += 1) {
+    const id = `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+    fs.writeFileSync(path.join(intentsDir, `${id}.json`), JSON.stringify({ ...intent, intentId: id, treeSha: String(index).padStart(40, "0"), files: [`irrelevant-${index}.md`] }));
+  }
+  let binaryDiffs = 0;
+  const runGitCommand = (args) => {
+    if (args[0] === "diff" && args.includes("--binary")) binaryDiffs += 1;
+    try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }), stderr: "" }; }
+    catch (error) { return { status: error.status ?? 1, stdout: error.stdout?.toString() ?? "", stderr: error.stderr?.toString() ?? "" }; }
+  };
+  assert.equal(recoverPostCommitAttribution({ repositoryRoot: root, runGitCommand }), candidateSha);
+  assert.equal(binaryDiffs, 1);
+  binaryDiffs = 0;
+  assert.equal(verifyPublishedCommitAttributions({ repositoryRoot: root, remoteSha: parentSha, candidateSha, runGitCommand })[0].attested, true);
+  assert.equal(binaryDiffs, 1);
+
+  const failingRunner = (args) => args[0] === "diff" && args.includes("--binary")
+    ? { status: 1, stdout: "", stderr: "simulated Git failure" }
+    : runGitCommand(args);
+  fs.rmSync(path.join(commonDir, "cleanmymap-commit-attribution", "attestations", `${candidateSha}.json`));
+  assert.throws(() => recoverPostCommitAttribution({ repositoryRoot: root, runGitCommand: failingRunner }), /cannot fingerprint/);
 });
 
 test("publisher rejects a commit whose pre-commit intent is absent", (t) => {

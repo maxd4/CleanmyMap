@@ -118,10 +118,23 @@ function originalIntent(root, sha, suppliedId, originalParent, originalTree) {
   const registry = path.join(commonDir(root), "cleanmymap-commit-attribution", "intents");
   const candidates = ids.length ? ids : fs.readdirSync(registry).filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5));
   const matches = [];
+  let replayPatch;
+  let replayPatchSha256;
   for (const id of candidates) {
     const intent = readCommitAttributionIntent({ repositoryRoot: root, intentId: id }); if (!intent) continue;
+    const metadataValid = intent.schemaVersion === 1 && intent.kind === "commit-attribution-intent" && intent.intentId === id && Boolean(intent.scope)
+      && /^[0-9a-f]{64}$/i.test(intent.patchSha256 ?? "") && Array.isArray(intent.files);
+    if (!metadataValid) continue;
     if (intent.parentSha === originalParent && intent.treeSha === originalTree) {
-      try { verifyCommitAttributionIntent({ repositoryRoot: root, intentId: id, parentSha: originalParent, treeSha: originalTree, files: intent.files }); matches.push({ intent, mode: "EXACT_PARENT_TREE", replayPatch: gitBytes(root, ["diff", "--binary", "--full-index", originalParent, originalTree, "--"]) }); } catch { /* a mismatched intent is not provenance */ }
+      const actualFiles = git(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", originalParent, originalTree]).split(/\r?\n/).filter(Boolean).sort();
+      if (JSON.stringify(actualFiles) !== JSON.stringify([...intent.files].sort())) continue;
+      if (!replayPatch) {
+        replayPatch = gitBytes(root, ["diff", "--binary", "--full-index", originalParent, originalTree, "--"]);
+        replayPatchSha256 = sha256(replayPatch);
+      }
+      if (intent.patchSha256 !== replayPatchSha256) continue;
+      verifyCommitAttributionIntent({ repositoryRoot: root, intentId: id, parentSha: originalParent, treeSha: originalTree, files: intent.files, patchSha256: replayPatchSha256 });
+      matches.push({ intent, mode: "EXACT_PARENT_TREE", replayPatch });
     } else if (ids.includes(intent.intentId)) {
       const intentPatch = gitBytes(root, ["diff", "--binary", "--full-index", intent.parentSha, intent.treeSha, "--"]);
       const actualFiles = git(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", originalParent, originalTree]).split(/\r?\n/).filter(Boolean).sort();

@@ -38,11 +38,13 @@ function sortedUnique(files = []) {
 }
 
 function runGitAt(repositoryRoot, args, { env = process.env, allowFailure = false, input } = {}) {
+  const binaryDiff = args.includes("--binary") && args[0] === "diff";
   const result = spawnSync(gitExecutable(), args, {
     cwd: repositoryRoot,
     env: { ...env, GIT_OPTIONAL_LOCKS: "0" },
     encoding: "utf8",
     input,
+    maxBuffer: binaryDiff ? 256 * 1024 * 1024 : 16 * 1024 * 1024,
   });
   const normalized = {
     status: result.status ?? 1,
