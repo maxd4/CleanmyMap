@@ -47,26 +47,9 @@ function ExternalSourceLink({
   );
 }
 
-export function LearnNumeriqueThemePanel({
-  locale,
-  tabId,
-  panelId,
-}: {
-  locale: LearnLocale;
-  tabId: string;
-  panelId: string;
-}) {
-  const futureSpam = NUMERIQUE_ORDER_OF_MAGNITUDE.futureSpam;
-  const cloudStorage = NUMERIQUE_ORDER_OF_MAGNITUDE.cloudStorage;
 
+function TutorialCard({ locale }: { locale: LearnLocale }) {
   return (
-    <section
-      role="tabpanel"
-      id={panelId}
-      aria-labelledby={tabId}
-      className="space-y-4"
-      tabIndex={0}
-    >
       <CmmCard tone="slate" variant="outlined" className="space-y-4 p-5 md:p-6">
         <div className="flex items-start gap-3">
           <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 cmm-text-secondary">
@@ -118,7 +101,13 @@ export function LearnNumeriqueThemePanel({
           <ExternalSourceLink locale={locale} sourceId="gmail-cleanup" />
         </div>
       </CmmCard>
+  );
+}
 
+function FactsAndEstimates({ locale }: { locale: LearnLocale }) {
+  const futureSpam = NUMERIQUE_ORDER_OF_MAGNITUDE.futureSpam;
+  const cloudStorage = NUMERIQUE_ORDER_OF_MAGNITUDE.cloudStorage;
+  return (
       <CmmCard tone="family" className="space-y-5 p-5 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-3xl space-y-2">
@@ -226,7 +215,11 @@ export function LearnNumeriqueThemePanel({
           </p>
         </section>
       </CmmCard>
+  );
+}
 
+function SourcesAndMethod({ locale }: { locale: LearnLocale }) {
+  return (
       <details className="group rounded-[1.35rem] border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] px-4 py-3 shadow-sm">
         <summary className="flex cursor-pointer list-none items-start justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
           <div className="space-y-1 pr-4">
@@ -265,6 +258,31 @@ export function LearnNumeriqueThemePanel({
           </p>
         </div>
       </details>
+  );
+}
+
+export function LearnNumeriqueThemePanel({
+  locale,
+  tabId,
+  panelId,
+}: {
+  locale: LearnLocale;
+  tabId: string;
+  panelId: string;
+}) {
+  return (
+    <section
+      role="tabpanel"
+      id={panelId}
+      aria-labelledby={tabId}
+      className="space-y-4"
+      tabIndex={0}
+    >
+      <TutorialCard locale={locale} />
+
+      <FactsAndEstimates locale={locale} />
+
+      <SourcesAndMethod locale={locale} />
 
     </section>
   );
