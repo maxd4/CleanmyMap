@@ -79,6 +79,50 @@ function LearnVisualPanel({ isFrench, isLightOrange, locale, subtitle, descripti
   );
 }
 
+function LearnRubricHeader({ family, locale, title, subtitle, backLabel, backHref, cta }: {
+  family: ReturnType<typeof usePageFamily>;
+  locale: "fr" | "en";
+  title: LearnRubricShellProps["title"];
+  subtitle: LearnRubricShellProps["subtitle"];
+  backLabel: LearnRubricShellProps["backLabel"];
+  backHref: string;
+  cta?: LearnRubricShellProps["cta"];
+}) {
+  return (
+    <PageHeader
+      family={family}
+      title={title[locale]}
+      subtitle={subtitle[locale]}
+      action={
+        <CmmButtonGroup>
+          <CmmButton
+            href={backHref}
+            tone="secondary"
+            size="sm"
+            variant="pill"
+            className="shrink-0"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            {backLabel[locale]}
+          </CmmButton>
+          {cta ? (
+            <CmmButton
+              href={cta.href}
+              tone={cta.tone ?? "critical"}
+              size="sm"
+              variant="pill"
+              className="shrink-0"
+            >
+              {cta.label[locale]}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </CmmButton>
+          ) : null}
+        </CmmButtonGroup>
+      }
+    />
+  );
+}
+
 export function LearnRubricShell({
   title,
   subtitle,
@@ -106,37 +150,7 @@ export function LearnRubricShell({
         }
       >
         <div className="space-y-6">
-          <PageHeader
-            family={pageFamily}
-            title={title[locale]}
-            subtitle={subtitle[locale]}
-            action={
-              <CmmButtonGroup>
-                <CmmButton
-                  href={backHref}
-                  tone="secondary"
-                  size="sm"
-                  variant="pill"
-                  className="shrink-0"
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  {backLabel[locale]}
-                </CmmButton>
-                {cta ? (
-                  <CmmButton
-                    href={cta.href}
-                    tone={cta.tone ?? "critical"}
-                    size="sm"
-                    variant="pill"
-                    className="shrink-0"
-                  >
-                    {cta.label[locale]}
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </CmmButton>
-                ) : null}
-              </CmmButtonGroup>
-            }
-          />
+          <LearnRubricHeader family={pageFamily} locale={locale} title={title} subtitle={subtitle} backLabel={backLabel} backHref={backHref} cta={cta} />
 
           <p
             className={
