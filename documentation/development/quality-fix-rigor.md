@@ -1,0 +1,21 @@
+# Rigueur des corrections qualité
+
+Toute correction d’audit traite la cause racine et conserve le diagnostic réel. Elle ne maquille pas un compteur, un finding ou un verdict.
+
+## Marge et structure
+
+Pour les seuils généraux, viser si le code s’y prête une marge durable d’environ 20–30 %, plutôt que le ras-le-seuil (`20/20`, `119/120`, `15/15`). Un plafond historique bas déjà sain (`6/7`, `53/75`) ne justifie pas de sur-découpage.
+
+Extraire uniquement une responsabilité métier cohérente qui réduit la charge cognitive. Un micro-helper de deux lignes créé seulement pour gagner un point ou deux lignes est artificiel.
+
+## Portée de la règle
+
+Cette règle s’applique à `complexity`, `functionLength`, `maintainability`, `top-heavy`, `duplication`, `dead-code`, `type-safety` / `ASYNC_SAFETY`, `cycles`, `structure` et `architecture-boundary`.
+
+Corriger à la source : ne pas dupliquer de constantes, formules, versions ou contrats; ne pas créer de consommateurs ou tests artificiels; ne pas renommer, découper ou envelopper artificiellement pour contourner un contrôle. Pour le code mort, vérifier les consommateurs avant suppression et utiliser la justification canonique si nécessaire. Pour le typage et l’asynchrone, ne pas introduire de casts injustifiés, d’assertions non-null indues ou de `catch` silencieux. Pour les graphes, corriger la dépendance ou établir un contrat partagé plutôt que contourner l’analyse.
+
+Ne jamais affaiblir assertions, protections, seuils, exclusions ou tests pour obtenir un résultat favorable. Un faux positif démontré se traite à la source du détecteur ou par le mécanisme canonique de justification.
+
+## Vérification
+
+Après extraction ou déplacement, vérifier les fichiers modifiés, extraits et voisins : aucune dette ni nouvelle violation ne doit avoir été déplacée ou introduite. Vérifier les findings résolus et les contrôles concernés sur le candidat final.

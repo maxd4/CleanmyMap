@@ -86,14 +86,8 @@ références documentaires et contrats publics. L'absence d'import statique ne
 suffit jamais à prouver un code mort; toute suppression inclut la mise à jour
 des références devenues obsolètes.
 
-Une correction d'audit résout la cause réelle du finding sans jamais maquiller
-son diagnostic. Sont notamment interdits : la duplication de constantes,
-formules, identifiants de version ou contrats pour satisfaire un analyseur;
-l'ajout de consommateurs ou de tests artificiels pour rendre un export utilisé;
-le déplacement de dette vers un autre fichier ou une autre catégorie d'audit; et
-l'affaiblissement d'assertions, protections, seuils ou exclusions pour obtenir un
-`PASS`. Un faux positif démontré se traite par réglage ciblé du détecteur ou par
-le mécanisme canonique de justification.
+Appliquer à toute correction qualité la [règle de cause racine, marge durable et
+non-déplacement de dette](documentation/development/quality-fix-rigor.md).
 
 Une correction structurelle ou d'audit préserve, sauf demande explicite, le comportement existant (résultats métier, distinctions `null`/`undefined`/zéro/absent/erreur, ordre des effets et écritures, transactions, idempotence, concurrence, retries, AuthN/AuthZ/RLS/validations serveur, contrats API, formats persistés, états asynchrones et annulations) et reste distincte d'une modification fonctionnelle : toute anomalie métier découverte est identifiée et traitée explicitement. Sont interdits : conversions de types non démontrées, assertions non-null injustifiées, `catch` silencieux et parallélisation d'opérations dépendantes. Avant un refactoring à risque insuffisamment couvert, poser des tests de caractérisation proportionnés sans imposer de validation exhaustive systématique.
 

@@ -53,7 +53,13 @@ function canonicalInputs(name, args) {
   if (name === "audit:gitnexus" || name === "audit:gitnexus:cycles") files.push("documentation/architecture/system-overview.md");
   if (name === "audit:quality") {
     appendQualityBaselineInputs(files, args);
-    files.push("documentation/development/testing-quality-audits.md", "documentation/development/testing-quality-coverage.md");
+    files.push(
+      "documentation/development/testing-quality-audits.md",
+      "documentation/development/testing-quality-coverage.md",
+      "documentation/development/quality-fix-rigor.md",
+      "documentation/development/quality-audit-control-inventory.md",
+      "documentation/development/quality-audit-history.md",
+    );
   }
   return files;
 }

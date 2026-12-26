@@ -18,7 +18,7 @@ test("every catalog entry resolves to an existing native owner and every check h
   for (const [id, route] of Object.entries(QUALITY_CONTROL_ROUTES)) {
     assert.ok(fs.existsSync(path.join(root, route.owner)), `${id}: ${route.owner}`);
     assert.equal(QUALITY_CATALOG[id].nativeControl, route);
-    assert.ok(read("documentation/development/testing-quality-audits.md").includes(`| \`${id}\` | \`${route.owner}\` |`), id);
+    assert.ok(read("documentation/development/quality-audit-control-inventory.md").includes(`| \`${id}\` | \`${route.owner}\` |`), id);
   }
   assert.deepEqual(Object.keys(QUALITY_REPOSITORY_AUDIT_OPERATIONS).sort(), Object.keys(AUDIT_FAMILIES.repository).sort());
   for (const operation of Object.values(QUALITY_REPOSITORY_AUDIT_OPERATIONS)) {
