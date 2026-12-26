@@ -59,6 +59,62 @@ function RibbonDesktopSpaceNavigation({ spaces, activeSpaceId, locale, onTrackNa
   </nav></div>;
 }
 
+
+function RibbonPrimaryAndUtilityNavigation({locale,effectiveProfile,activeSpaceId,pathname,ribbonChrome,spaces,onTrackNavigation,openUtilityMenuId,handleUtilityMenuChange}:{locale:Parameters<typeof AppNavigationBlockDropdown>[0]["locale"];effectiveProfile:AppNavigationRibbonProps["currentProfile"];activeSpaceId:NavigationSpace["id"]|null;pathname:string;ribbonChrome:Parameters<typeof RibbonFeedbackMenu>[0]["ribbonChrome"];spaces:NavigationSpace[];onTrackNavigation:Parameters<typeof AppNavigationBlockDropdown>[0]["onTrackNavigation"];openUtilityMenuId:RibbonUtilityMenuId|null;handleUtilityMenuChange:(menuId:RibbonUtilityMenuId,open:boolean)=>void}) {
+  return (
+          <div className="contents xl:col-start-1 xl:flex xl:min-w-0 xl:items-center xl:justify-start xl:gap-2">
+            <div data-navigation-group="primary" data-navigation-tutorial-target="primary" role="group" aria-label={locale === "fr" ? "Navigation principale" : "Primary navigation"} className="cmm-navigation-group cmm-navigation-group--primary flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
+              <Link
+                href="/"
+                prefetch={false}
+                onClick={() => onTrackNavigation("/", "Accueil", null)}
+                data-navigation-tutorial-target="home"
+                className="group inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border border-sky-100/20 bg-gradient-to-br from-sky-500 via-blue-500 to-cyan-500 px-0 text-white shadow-[0_14px_28px_-18px_rgba(37,99,235,0.85)] transition-[border-color,box-shadow,background-color] hover:border-sky-50/32 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/40 xl:h-10 xl:min-h-0 xl:w-auto xl:min-w-0 xl:rounded-[1.15rem] xl:px-3.5 xl:pr-4"
+                aria-label="Accueil"
+              >
+                <BrandLogo
+                  alt=""
+                  className="h-7 w-7 shrink-0 object-contain xl:h-9 xl:w-9"
+                  priority
+                  sizes="2.25rem"
+                />
+                <span className="cmm-ribbon-text hidden xl:inline font-black uppercase tracking-[0.18em]">
+                  Accueil
+                </span>
+              </Link>
+
+              <div className="hidden min-w-0 items-center xl:flex xl:w-[9rem] 2xl:w-[10rem]">
+                <div className="w-full shrink-0">
+                  <GlobalSearch currentProfile={effectiveProfile} />
+                </div>
+              </div>
+            </div>
+
+            <div data-navigation-group="product" data-navigation-group-visibility="responsive" data-navigation-tutorial-target="product" role="group" aria-label={locale === "fr" ? "Navigation produit" : "Product navigation"} className="shrink-0 cmm-navigation-group cmm-navigation-group--product xl:hidden">
+              <AppNavigationTreeMenu
+                key={`mobile-tree-${pathname}`}
+                activeSpaceId={activeSpaceId}
+                idBase="mobile-navigation-tree"
+                locale={locale}
+                onTrackNavigation={onTrackNavigation}
+                pathname={pathname}
+                ribbonChrome={ribbonChrome}
+                spaces={spaces}
+              />
+            </div>
+
+            <div className="ml-auto shrink-0 xl:ml-0">
+              <RibbonPreferencesMenu
+                locale={locale}
+                ribbonChrome={ribbonChrome}
+                onTrackNavigation={onTrackNavigation}
+                open={openUtilityMenuId === "preferences"}
+                onOpenChange={(open) => handleUtilityMenuChange("preferences", open)}
+              />
+            </div>
+          </div>
+  );
+}
 function AppNavigationRibbonFrame({
   currentProfile,
   profileLabel,
@@ -160,57 +216,7 @@ function AppNavigationRibbonFrame({
             {locale === "fr" ? "Profil actif" : "Active profile"}: {effectiveProfileLabel}
           </p>
 
-          <div className="contents xl:col-start-1 xl:flex xl:min-w-0 xl:items-center xl:justify-start xl:gap-2">
-            <div data-navigation-group="primary" data-navigation-tutorial-target="primary" role="group" aria-label={locale === "fr" ? "Navigation principale" : "Primary navigation"} className="cmm-navigation-group cmm-navigation-group--primary flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
-              <Link
-                href="/"
-                prefetch={false}
-                onClick={() => onTrackNavigation("/", "Accueil", null)}
-                data-navigation-tutorial-target="home"
-                className="group inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border border-sky-100/20 bg-gradient-to-br from-sky-500 via-blue-500 to-cyan-500 px-0 text-white shadow-[0_14px_28px_-18px_rgba(37,99,235,0.85)] transition-[border-color,box-shadow,background-color] hover:border-sky-50/32 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/40 xl:h-10 xl:min-h-0 xl:w-auto xl:min-w-0 xl:rounded-[1.15rem] xl:px-3.5 xl:pr-4"
-                aria-label="Accueil"
-              >
-                <BrandLogo
-                  alt=""
-                  className="h-7 w-7 shrink-0 object-contain xl:h-9 xl:w-9"
-                  priority
-                  sizes="2.25rem"
-                />
-                <span className="cmm-ribbon-text hidden xl:inline font-black uppercase tracking-[0.18em]">
-                  Accueil
-                </span>
-              </Link>
-
-              <div className="hidden min-w-0 items-center xl:flex xl:w-[9rem] 2xl:w-[10rem]">
-                <div className="w-full shrink-0">
-                  <GlobalSearch currentProfile={effectiveProfile} />
-                </div>
-              </div>
-            </div>
-
-            <div data-navigation-group="product" data-navigation-group-visibility="responsive" data-navigation-tutorial-target="product" role="group" aria-label={locale === "fr" ? "Navigation produit" : "Product navigation"} className="shrink-0 cmm-navigation-group cmm-navigation-group--product xl:hidden">
-              <AppNavigationTreeMenu
-                key={`mobile-tree-${pathname}`}
-                activeSpaceId={activeSpaceId}
-                idBase="mobile-navigation-tree"
-                locale={locale}
-                onTrackNavigation={onTrackNavigation}
-                pathname={pathname}
-                ribbonChrome={ribbonChrome}
-                spaces={spaces}
-              />
-            </div>
-
-            <div className="ml-auto shrink-0 xl:ml-0">
-              <RibbonPreferencesMenu
-                locale={locale}
-                ribbonChrome={ribbonChrome}
-                onTrackNavigation={onTrackNavigation}
-                open={openUtilityMenuId === "preferences"}
-                onOpenChange={(open) => handleUtilityMenuChange("preferences", open)}
-              />
-            </div>
-          </div>
+          <RibbonPrimaryAndUtilityNavigation locale={locale} effectiveProfile={effectiveProfile} activeSpaceId={activeSpaceId} pathname={pathname} ribbonChrome={ribbonChrome} spaces={spaces} onTrackNavigation={onTrackNavigation} openUtilityMenuId={openUtilityMenuId} handleUtilityMenuChange={handleUtilityMenuChange} />
 
           <RibbonDesktopSpaceNavigation spaces={spaces} activeSpaceId={activeSpaceId} locale={locale} onTrackNavigation={onTrackNavigation} pathname={pathname} openSpaceId={openSpaceId} onOpenChange={(spaceId, open) => setOpenSpaceId((currentSpaceId) => resolveOpenNavigationSpaceId(currentSpaceId, spaceId, open))} />
 

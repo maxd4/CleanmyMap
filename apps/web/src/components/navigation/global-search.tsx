@@ -31,6 +31,12 @@ function GlobalSearchFooter({ locale }: { locale: Locale }) {
   return <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-800 bg-slate-950/40 px-4 py-3 sm:px-6"><div className="cmm-text-caption flex items-center gap-1.5 font-medium text-slate-400"><span className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5">↑↓</span>{locale === "fr" ? "Parcourir" : "Browse"}</div><div className="cmm-text-caption flex items-center gap-1.5 font-medium text-slate-400"><span className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5">{copy.enterKey}</span>{locale === "fr" ? "Ouvrir" : "Open"}</div><div className="cmm-text-caption flex items-center gap-1.5 font-medium text-slate-400"><span className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5">{copy.escapeKey}</span>{locale === "fr" ? "Fermer" : "Close"}</div></div>;
 }
 
+function useFocusGlobalSearchWhenOpened(isOpen: boolean, searchInputRef: import("react").RefObject<HTMLInputElement | null>) {
+  useEffect(() => {
+    if (isOpen) searchInputRef.current?.focus();
+  }, [isOpen, searchInputRef]);
+}
+
 function GlobalSearchTrigger({ locale, triggerProps }: { locale: Locale; triggerProps: ComponentProps<"button"> }) {
   return <button {...triggerProps} data-navigation-tutorial-target="search" aria-keyshortcuts="Control+K Meta+K" className="group inline-flex h-10 min-h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full border border-cyan-100/30 bg-slate-950/70 px-0 text-white shadow-[0_18px_38px_-30px_rgba(2,6,23,0.95)] backdrop-blur-xl transition-colors hover:border-cyan-100/50 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 xl:w-full xl:justify-between xl:px-2.5" aria-label={locale === "fr" ? "Rechercher" : "Search"}><span className="flex min-w-0 items-center gap-2"><Search className="h-4.5 w-4.5 shrink-0 text-cyan-100" aria-hidden="true" /><span className="cmm-ribbon-text hidden whitespace-nowrap font-normal uppercase tracking-[0.12em] xl:inline">{locale === "fr" ? "Rechercher" : "Search"}</span></span></button>;
 }
@@ -233,11 +239,7 @@ export function GlobalSearch({ currentProfile }: GlobalSearchProps) {
 
   const suggestedItems = useMemo(() => allItems.slice(0, 5), [allItems]);
 
-  useEffect(() => {
-    if (isOpen) {
-      searchInputRef.current?.focus();
-    }
-  }, [isOpen]);
+  useFocusGlobalSearchWhenOpened(isOpen, searchInputRef);
 
   useGlobalSearchKeyboardNavigation({ isOpen, filteredItems, selectedIndex, setIsOpen, setSelectedIndex, router });
 
