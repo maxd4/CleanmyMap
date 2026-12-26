@@ -446,6 +446,19 @@ describe('mobile native shell runtime', () => {
     expect(appState.startHostedAuth).not.toHaveBeenCalled()
   })
 
+  it('renders an interrupted GPS mission and retries the current mission', async () => {
+    const handleRetryMission = vi.fn()
+    appState.controller = controller({ phase: 'error', errorMsg: 'Le suivi GPS a été interrompu.', handleRetryMission })
+    const renderer = await renderApp('pk_test_mobile')
+
+    expect(textContent(renderer.root)).toContain('SUIVI GPS INTERROMPU')
+    expect(textContent(renderer.root)).toContain('Le suivi GPS a été interrompu.')
+    const retry = renderer.root.findByProps({ accessibilityLabel: 'Reprendre le suivi GPS' })
+    await act(async () => { await callTestHandler(retry, 'onPress') })
+    expect(handleRetryMission).toHaveBeenCalledOnce()
+    act(() => renderer.unmount())
+  })
+
   it('passes only the verified current owner to a valid tracking mission', async () => {
     const current = mission()
     appState.controller = controller({ phase: 'tracking', mission: current, userId: 'user-current' })
