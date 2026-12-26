@@ -60,7 +60,7 @@ async function requestMarkdown(request: ReportGenerationRequest, fallbackFilenam
       ? isFrench ? "Le fichier dépasse la taille maximale et n’a pas été tronqué." : "The file exceeds the maximum size and was not truncated."
       : response.status === 429
         ? isFrench ? "Trop de demandes. Réessayez dans un instant." : "Too many requests. Try again shortly."
-        : isFrench ? "L’export Markdown n’a pas pu être généré. Vérifiez les données et réessayez." : "The Markdown export could not be generated. Check the data and try again.");
+      : isFrench ? "Le fichier de synthèse n’a pas pu être généré. Vérifiez les données et réessayez." : "The report brief could not be generated. Check the data and try again.");
   }
   return {
     blob: await response.blob(),
@@ -218,11 +218,11 @@ export function AiMarkdownExportConfirmation({
       )}
     >
       <section className="space-y-3">
-        <h3 id={`${popoverId}-title`} className="text-base font-semibold">{isFrench ? "Confirmer l’export Markdown" : "Confirm Markdown export"}</h3>
+        <h3 id={`${popoverId}-title`} className="text-base font-semibold">{isFrench ? "Confirmer le fichier de synthèse" : "Confirm report file"}</h3>
         <p className="cmm-text-body cmm-text-primary">
           {isFrench
-          ? "Cette action télécharge uniquement un fichier Markdown. CleanMyMap n’appelle aucun modèle d’IA."
-            : "This action downloads a Markdown file only. CleanMyMap does not call an AI model."}
+          ? "Cette action télécharge un Markdown, ou un ZIP si une pièce autorisée est produite. CleanMyMap n’appelle aucun modèle d’IA."
+            : "This action downloads Markdown, or a ZIP when an authorized attachment is produced. CleanMyMap does not call an AI model."}
         </p>
         {effectiveConfiguration ? <section aria-labelledby={`${popoverId}-configuration-title`} className="space-y-2 rounded-xl border border-slate-200 p-3 text-sm">
           <h4 id={`${popoverId}-configuration-title`} className="font-semibold">{isFrench ? "Configuration effective" : "Effective configuration"}</h4>
@@ -310,7 +310,7 @@ export function AiMarkdownExportConfirmation({
         {error ? <p className="text-sm text-red-800" role="alert">{error}</p> : null}
         {download ? (
           <CmmButton asChild tone="secondary" variant="pill" className="min-h-11 w-full">
-            <a href={download.url} download={download.filename}>{isFrench ? "Télécharger le fichier Markdown" : "Download the Markdown file"}</a>
+            <a href={download.url} download={download.filename}>{isFrench ? "Télécharger le fichier généré" : "Download the generated file"}</a>
           </CmmButton>
         ) : null}
         <div className="grid grid-cols-2 gap-2 pt-1">
@@ -318,7 +318,7 @@ export function AiMarkdownExportConfirmation({
             {isFrench ? "Retour" : "Back"}
           </CmmButton>
           <CmmButton onClick={() => void confirmDownload()} disabled={state === "pending" || state === "success" || quotaLookupPending || (effectiveQuotaRequired && (!effectiveDailyQuota || effectiveDailyQuota.remaining <= 0 || effectiveQuotaUnavailable))} loading={state === "pending"} tone="primary" variant="pill" className="min-h-11">
-            {isFrench ? "Générer le fichier Markdown" : "Generate the Markdown file"}
+            {isFrench ? "Générer le fichier de synthèse" : "Generate the report file"}
           </CmmButton>
         </div>
         <p className="text-xs leading-5 text-slate-600">

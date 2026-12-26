@@ -11,8 +11,9 @@ const mocks = vi.hoisted(() => ({
   role: vi.fn(),
   persistence: vi.fn(),
   audit: vi.fn(),
-  markdown: vi.fn(),
+  package: vi.fn(),
   ownerContext: vi.fn(),
+  limitError: class ReportAiPackageLimitError extends Error {},
 }));
 
 vi.mock("server-only", () => ({}));
@@ -30,9 +31,9 @@ vi.mock("@/lib/reports/report-export-quota", () => ({
   releaseReportExportSlot: mocks.release,
   resolveReportExportRole: mocks.role,
 }));
-vi.mock("@/lib/reports/ai-markdown-export", () => ({
-  buildAiMarkdownExport: mocks.markdown,
-  MAX_AI_MARKDOWN_EXPORT_BYTES: 1024 * 1024,
+vi.mock("@/lib/reports/report-ai-package", () => ({
+  buildReportAiPackage: mocks.package,
+  ReportAiPackageLimitError: mocks.limitError,
 }));
 vi.mock("@/lib/reports/report-ai-owner-context", () => ({
   loadReportAiOwnerContext: mocks.ownerContext,
@@ -81,10 +82,17 @@ function request(body: unknown): Request {
 describe("POST /api/reports/ai-export", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.markdown.mockReturnValue("# Brief contrôlé");
+    mocks.package.mockImplementation((resolved: ReportGenerationHistoryInput) => ({
+      kind: "markdown",
+      filename: resolved.scopeKind === "single_action" ? "cleanmymap-rapport-ia-action.md" : "cleanmymap-multi-action-rapport-ia.md",
+      mediaType: "text/markdown; charset=utf-8",
+      bytes: new TextEncoder().encode("# Brief contrôlé"),
+    }));
     mocks.auth.mockResolvedValue({ ok: true, userId: "reader" });
     mocks.rateLimit.mockResolvedValue({ allowed: true, retryAfter: 0 });
-    mocks.resolve.mockImplementation(async () => ({ input: resolvedInput() }));
+    mocks.resolve.mockImplementation(async (requestInput: { kind?: string }) => ({
+      input: { ...resolvedInput(), scopeKind: requestInput.kind === "single_action" ? "single_action" : "global" },
+    }));
     mocks.role.mockResolvedValue("benevole");
     mocks.ownerContext.mockResolvedValue({
       publicName: { value: null, status: "UNAVAILABLE", provenance: null },
@@ -106,17 +114,28 @@ describe("POST /api/reports/ai-export", () => {
     expect(body).toBe("# Brief contrôlé");
     expect(body).not.toContain("PII_EMAIL_SENTINEL");
     expect(mocks.ownerContext).toHaveBeenCalledWith("reader", "2026-01-01T00:00:00.000Z");
-    expect(mocks.markdown).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }), undefined, expect.any(Object));
+    expect(mocks.package).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }), undefined, expect.any(Object));
     expect(mocks.resolve).toHaveBeenCalledWith(expect.objectContaining({ kind: "single_action" }), expect.any(String), "reader", expect.any(String), { auditFailures: false });
     expect(mocks.quota).not.toHaveBeenCalled();
     expect(mocks.persistence).not.toHaveBeenCalled();
+  });
+
+  it("returns a private ZIP only when the package builder has produced a piece", async () => {
+    mocks.package.mockReturnValueOnce({ kind: "zip", filename: "cleanmymap-rapport-ia.zip", mediaType: "application/zip", bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04]) });
+    const response = await POST(request(validBody));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/zip");
+    expect(response.headers.get("content-disposition")).toBe('attachment; filename="cleanmymap-rapport-ia.zip"');
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
   });
 
   it("forwards the ephemeral Markdown presentation without adding it to the resolved snapshot", async () => {
     const presentation = { mode: "one_page", style: "monochrome", locale: "en" } as const;
     await POST(request({ ...validBody, aiPresentation: presentation }));
 
-    expect(mocks.markdown).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }), presentation, expect.any(Object));
+    expect(mocks.package).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }), presentation, expect.any(Object));
     expect(mocks.resolve).toHaveBeenCalledWith(expect.objectContaining({
       kind: "single_action",
       request: expect.objectContaining({ aiPresentation: presentation }),
@@ -124,8 +143,8 @@ describe("POST /api/reports/ai-export", () => {
   });
 
   it("refuses an oversized Markdown document with 413 and no truncation", async () => {
-    const oversized = "x".repeat(1024 * 1024 + 1);
-    mocks.markdown.mockReturnValueOnce(oversized);
+    const oversizedError = new mocks.limitError("package too large");
+    mocks.package.mockImplementationOnce(() => { throw oversizedError; });
 
     const response = await POST(request(validBody));
     const body = await response.text();
@@ -133,16 +152,16 @@ describe("POST /api/reports/ai-export", () => {
     expect(response.status).toBe(413);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("content-disposition")).toBeNull();
-    expect(body).not.toContain(oversized);
+    expect(body).toContain("package too large");
     expect(mocks.quota).not.toHaveBeenCalled();
     expect(mocks.persistence).not.toHaveBeenCalled();
   });
 
-  it("measures the export limit in UTF-8 bytes rather than character count", async () => {
-    mocks.markdown.mockReturnValueOnce("é".repeat(524_289));
+  it("returns the exact bytes produced by the bounded package builder", async () => {
+    mocks.package.mockReturnValueOnce({ kind: "markdown", filename: "brief.md", mediaType: "text/markdown; charset=utf-8", bytes: new TextEncoder().encode("é".repeat(524_289)) });
     const response = await POST(request(validBody));
-    expect(response.status).toBe(413);
-    expect(response.headers.get("content-disposition")).toBeNull();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toContain("brief.md");
   });
 
   it("rejects forged or malformed scopes with the canonical strict parser", async () => {
@@ -168,7 +187,7 @@ describe("POST /api/reports/ai-export", () => {
     }));
     expect(response.status).toBe(400);
     expect(mocks.ownerContext).not.toHaveBeenCalled();
-    expect(mocks.markdown).not.toHaveBeenCalled();
+    expect(mocks.package).not.toHaveBeenCalled();
   });
 
   it.each(["global", "account", "association", "arrondissement"] as const)(
@@ -246,7 +265,7 @@ describe("POST /api/reports/ai-export", () => {
     };
     mocks.role.mockResolvedValueOnce("admin");
     mocks.quota.mockResolvedValueOnce(reservation);
-    mocks.markdown.mockImplementationOnce(() => { throw new Error("builder failed"); });
+    mocks.package.mockImplementationOnce(() => { throw new Error("builder failed"); });
 
     const response = await POST(request(validBody));
     expect(response.status).toBe(500);

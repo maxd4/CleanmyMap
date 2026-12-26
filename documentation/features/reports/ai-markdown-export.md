@@ -1,8 +1,9 @@
 # Export Markdown pour une IA — contrat CURRENT
 
-> **Statut : `CURRENT`** pour le Markdown téléchargé par l'utilisateur. Aucun
-> modèle n'est appelé. Le paquet ZIP et un éventuel pipeline de rédaction sont
-> décrits séparément sous `PLAN` dans
+> **Statut : `CURRENT`** pour le brief remis à l'utilisateur. Aucun modèle
+> n'est appelé. Le contrat du paquet v1 est décrit dans
+> [`ai-report-package-plan.md`](./ai-report-package-plan.md); les gabarits et
+> un éventuel pipeline de rédaction restent `PLAN` dans
 > [`ai-report-package-plan.md`](./ai-report-package-plan.md).
 
 ## Frontière produit
@@ -80,11 +81,15 @@ Le document contient, dans l'ordre :
 3. La liste des parties sélectionnées réellement présentes en mode `default`;
    elle est vide en mode `one_page` ;
 4. `## Données autorisées`, avec le JSON
-   `cleanmymap.ai-report-input`, `schemaVersion: 4`.
+   `cleanmymap.ai-report-input`, `schemaVersion: 5`.
 
 Le JSON contient `configuration`, `composition`, `ownerContext`, `sources`,
 `context`, `execution`, `wasteCategories`, `participation`, `measurements`,
-`analyses`, `methodology`, `chapters`, `limitations` et `productionFootprint`.
+`analyses`, `methodology`, `chapters`, `limitations`, `productionFootprint` et
+`package`. Ce dernier décrit le conteneur effectivement choisi, les pièces
+présentes et les omissions bornées. Quand aucun CSV utile et autorisé n'est
+produit, le téléchargement reste le Markdown seul; sinon la route livre un ZIP
+avec `brief.md`, `manifest.json` et les pièces présentes.
 `configuration` décrit le type, le scope sans sa valeur privée, le niveau de
 détail, le thème, la période résolue, les filtres et les préférences de
 présentation. `composition` indique les modules sélectionnés, les parties
@@ -277,7 +282,7 @@ Créer un PDF français autonome à partir de la configuration et des données J
 ```json
 {
   "schema": "cleanmymap.ai-report-input",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "configuration": {
     "type": "single_action",
     "scopeKind": "single_action",

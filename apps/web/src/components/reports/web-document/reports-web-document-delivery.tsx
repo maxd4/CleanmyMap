@@ -194,7 +194,6 @@ export function ReportsWebDocumentDelivery({
             tone="secondary"
             className="min-h-11 w-full px-2"
             locale={locale}
-            estimatedPageCount={estimatedPageCount}
             dailyQuota={markdownQuota}
             dailyQuotaRequired={isPrivileged}
             quotaUnavailable={quotaUnavailable}

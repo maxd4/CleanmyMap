@@ -67,7 +67,7 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
     <section data-testid="reports-generation" className="space-y-5">
       <header className="space-y-1">
         <h2 className="cmm-text-primary text-xl font-bold tracking-tight">Générer un rapport d&apos;impact</h2>
-        <p className="cmm-text-body cmm-text-primary">Choisissez les actions, vérifiez les données retenues, puis générez le document ou son brief Markdown.</p>
+        <p className="cmm-text-body cmm-text-primary">Choisissez les actions, vérifiez les données retenues, puis générez le document ou son brief avec ses pièces autorisées.</p>
       </header>
 
       {dataAvailabilityNotices.length > 0 ? (

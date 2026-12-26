@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ReportGenerationHistoryInput } from "./report-generation-history-contract";
 import { buildAiMarkdownExport } from "./ai-markdown-export";
+import { buildReportAiPackage, isSafeReportPackagePath, ReportAiPackageLimitError } from "./report-ai-package";
+import { unzipSync } from "fflate";
 import type { AiReportProjection } from "./report-ai-projection";
 import { REPORT_ADVANCED_FILTER_DEFAULTS } from "./report-advanced-filters";
 
@@ -90,7 +92,7 @@ describe("buildAiMarkdownExport", () => {
   it("projects canonical KPI values while excluding arbitrary text and identifying fields", () => {
     const markdown = buildAiMarkdownExport(input());
 
-    expect(markdown).toContain('"schemaVersion": 4');
+    expect(markdown).toContain('"schemaVersion": 5');
     expect(markdown).toContain('"availableSelectedParts"');
     expect(markdown).toContain('"selectedModules"');
     expect(markdown).toContain('"detailLevel": "default"');
@@ -243,5 +245,114 @@ describe("buildAiMarkdownExport", () => {
     expect(report.configuration.presentationMode).toBe(expectedMode);
     expect(report.configuration.legacyValues.detailLevel).toBe(legacyDetailLevel);
     expect(legacy.detailLevel).toBe(legacyDetailLevel);
+  });
+});
+
+describe("buildReportAiPackage", () => {
+  it("creates a lossless ZIP with selected aggregate CSV, manifest, and the same Markdown brief", () => {
+    const report = input();
+    report.payload.data.chapters = [
+      { id: "resultats-terrain", title: "ignored", lines: [], rows: [], stats: [] },
+      { id: "cartographie-impact", title: "ignored", lines: [], rows: [], stats: [] },
+    ];
+    report.payload.snapshotMetadata!.filters = { ...REPORT_ADVANCED_FILTER_DEFAULTS, photographicEvidence: "with" };
+    report.aiProjection = {
+      ...aiProjection,
+      measurements: [...aiProjection.measurements, {
+        id: "private-action-id", value: 17, unit: "secret", status: "OBSERVED", provenance: ["email@example.test"],
+      }],
+    };
+    const result = buildReportAiPackage(report);
+
+    expect(result.kind).toBe("zip");
+    if (result.kind !== "zip") return;
+    const files = unzipSync(result.bytes);
+    expect(Object.keys(files).sort()).toEqual(["brief.md", "manifest.json", "pieces/donnees-agregees.csv"]);
+    const brief = new TextDecoder().decode(files["brief.md"]);
+    const csv = new TextDecoder().decode(files["pieces/donnees-agregees.csv"]);
+    const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"])) as {
+      packageStatus: string;
+      files: Array<{ path: string; sizeBytes: number; status: string }>;
+      omissions: Array<{ role: string; reason: string }>;
+    };
+    expect(brief).toContain('"container": "zip"');
+    expect(brief).toContain('"path": "pieces/donnees-agregees.csv"');
+    expect(csv).toContain("waste.mass,waste.mass,0,kg,OBSERVED,1,1");
+    expect(csv).toContain("cigarette_butts.count,cigarette_butts.count,,mégot,UNKNOWN,0,1");
+    expect(csv).toContain("Plastique,2,kg,DERIVED,1,1");
+    expect(csv).not.toContain("private-action-id");
+    expect(csv).not.toContain("email@example.test");
+    expect(csv).not.toContain("private-account-id");
+    expect(csv).not.toContain("impact.co2_avoided");
+    for (const forbidden of ["private-action-id", "private-account-id", "email@example.test", "PRIVATE_ORGANIZATION_SENTINEL", "private-location"]) {
+      expect(`${brief}\n${csv}\n${JSON.stringify(manifest)}`).not.toContain(forbidden);
+    }
+    expect(manifest.packageStatus).toBe("PARTIAL");
+    expect(manifest.files.every((file) => file.sizeBytes > 0 && file.status === "AVAILABLE")).toBe(true);
+    expect(manifest.files.find((file) => file.path === "manifest.json")?.sizeBytes).toBe(files["manifest.json"]?.byteLength);
+    expect(manifest.omissions).toContainEqual({ role: "map", status: "OMITTED", reason: "geometry-or-basemap-rights-unverified" });
+    expect(manifest.omissions).toContainEqual({ role: "photos", status: "OMITTED", reason: "reuse-rights-and-source-provenance-unverified" });
+  });
+
+  it("keeps Markdown alone when no allowed data module can produce a useful attachment", () => {
+    const result = buildReportAiPackage(input({ modules: { dataAndCartography: false, transparencyAndMethods: false, rawData: false, detailedFiles: false } }));
+    expect(result.kind).toBe("markdown");
+    if (result.kind === "markdown") {
+      const markdown = new TextDecoder().decode(result.bytes);
+      expect(markdown).toContain('"container": "markdown"');
+      expect(markdown).toContain('"attachments": []');
+      expect(markdown).not.toContain("manifest.json");
+    }
+  });
+
+  it("does not export metrics from a module or part that was not selected", () => {
+    const report = input({ modules: { dataAndCartography: false, transparencyAndMethods: true, rawData: false, detailedFiles: true } });
+    report.payload.data.chapters = [
+      { id: "resultats-terrain", title: "ignored", lines: [], rows: [], stats: [] },
+    ];
+    const result = buildReportAiPackage(report);
+    expect(result.kind).toBe("markdown");
+    if (result.kind === "markdown") {
+      const markdown = new TextDecoder().decode(result.bytes);
+      expect(markdown).toContain('"reason": "authorized-chart-data-unavailable"');
+      expect(markdown).not.toContain('"path": "pieces/donnees-agregees.csv"');
+    }
+  });
+
+  it("omits CSV and detail-only media omissions in one-page mode", () => {
+    const report = input();
+    report.payload.snapshotMetadata!.filters = { ...REPORT_ADVANCED_FILTER_DEFAULTS, photographicEvidence: "with" };
+    report.payload.data.chapters = [
+      { id: "cartographie-impact", title: "ignored", lines: [], rows: [], stats: [] },
+    ];
+    const result = buildReportAiPackage(report, { mode: "one_page" });
+    expect(result.kind).toBe("markdown");
+    if (result.kind !== "markdown") return;
+    const markdown = new TextDecoder().decode(result.bytes);
+    expect(markdown).toContain('"reason": "one-page-summary-only"');
+    expect(markdown).not.toContain('"role": "map"');
+    expect(markdown).not.toContain('"role": "photos"');
+  });
+
+  it("rejects unsafe ZIP paths and row-limit overflow explicitly", () => {
+    for (const path of ["../escape", "/absolute", "C:/drive", "pieces\\escape", "pieces/%2e%2e/escape", "pieces//empty", "pieces/CON.txt"]) {
+      expect(isSafeReportPackagePath(path)).toBe(false);
+    }
+    expect(isSafeReportPackagePath("pieces/donnees-agregees.csv")).toBe(true);
+    const report = input();
+    report.payload.data.chapters = [
+      { id: "indicateurs-environnementaux", title: "ignored", lines: [], rows: [], stats: [] },
+    ];
+    report.aiProjection = { ...aiProjection, analyses: Array.from({ length: 101 }, () => aiProjection.analyses[0]!) };
+    expect(() => buildReportAiPackage(report)).toThrow(ReportAiPackageLimitError);
+  });
+
+  it("rejects UTF-8 size overflow without truncating Markdown or CSV data", () => {
+    const report = input();
+    report.aiProjection = {
+      ...aiProjection,
+      wasteCategories: { categories: [{ key: "plastiqueKg", label: "donnée".repeat(200_000), kg: 1, actions: 1 }], coveragePercent: 100 },
+    };
+    expect(() => buildReportAiPackage(report)).toThrow(ReportAiPackageLimitError);
   });
 });

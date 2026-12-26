@@ -1,16 +1,17 @@
-# Paquet de pièces du rapport IA — `PLAN`
+# Paquet de pièces du rapport IA — `CURRENT` / pipeline `PLAN`
 
-> **Statut : `PLAN`.** Le contrat ci-dessous fixe une cible versionnée; aucun
-> ZIP, manifeste de paquet, gabarit de pièce ni producteur de pièces n'est
-> actuellement opérationnel. L'export `CURRENT` reste un fichier Markdown
-> autonome décrit dans [`ai-markdown-export.md`](./ai-markdown-export.md).
+> **Statut : `CURRENT` pour le paquet v1 produit par l'export IA; `PLAN` pour
+> les gabarits et tout pipeline de rédaction externe.** Le serveur produit un
+> Markdown autonome quand aucun CSV utile et autorisé n'est disponible, sinon
+> un ZIP contenant le brief, le CSV agrégé et `manifest.json`. Aucun modèle
+> n'est appelé et aucun gabarit HTML/PDF n'est inclus.
 
 ## Sélection du conteneur
 
 - Si aucune pièce additionnelle utile et autorisée n'a été effectivement
   produite, livrer le Markdown autonome seul. Ne pas créer un ZIP vide.
 - Si au moins une pièce additionnelle utile et autorisée a été effectivement
-  produite, le futur export peut livrer un ZIP contenant `manifest.json`,
+  produite, l'export livre un ZIP contenant `manifest.json`,
   `brief.md` et uniquement les pièces présentes. Une pièce absente ou refusée
   est omise et son motif non sensible est inscrit dans `omissions`.
 - La sélection du conteneur ne donne aucune autorisation de produire une carte,
@@ -30,7 +31,7 @@ autorisée.
   "manifestVersion": 1,
   "packageStatus": "READY",
   "generatedAt": "date ISO fournie par le serveur",
-  "briefSchemaVersion": 4,
+  "briefSchemaVersion": 5,
   "selection": {
     "scopeKind": "scope autorisé sans sa valeur privée",
     "modules": {},
@@ -39,6 +40,8 @@ autorisée.
   "files": [
     {
       "path": "brief.md",
+      "role": "ai-writing-brief",
+      "version": 5,
       "mediaType": "text/markdown; charset=utf-8",
       "sizeBytes": 1234,
       "status": "AVAILABLE",
@@ -59,7 +62,8 @@ est décrit dans `omissions` avec un motif borné tel que `not-produced`,
 `not-authorized`, `source-unavailable` ou `size-limit`. Les chiffres inconnus
 restent explicitement inconnus; zéro reste une valeur mesurée ou déclarée
 selon sa provenance. La version du brief reste indépendante de la version du
-manifeste.
+manifeste. Le manifeste v1 liste aussi sa propre taille UTF-8 finale; le
+producteur calcule un point fixe de sérialisation avant d'assembler le ZIP.
 
 ## Chemins, droits et compatibilité
 
@@ -75,13 +79,13 @@ d'une source autorisée à cette sélection; les droits d'une pièce ne se
 déduisent ni de son existence ni de son nom. L'IA externe n'est jamais invitée
 à compléter une pièce ou à remplacer un refus par une fabrication.
 
-La limite proposée est de 1 Mio (1 048 576 octets) pour le paquet complet,
-manifest inclus, et 16 fichiers au maximum. Elle reprend la limite actuelle du
-Markdown et borne aussi les métadonnées et le coût d'extraction. Le calcul
+La limite est de 1 Mio (1 048 576 octets) pour le paquet complet, manifest
+inclus, 16 fichiers au maximum et 100 lignes CSV. Le calcul
 contrôle à la fois les octets compressés et la taille totale décompressée pour
 éviter les archives expansives. Tout dépassement produit une erreur explicite;
 aucun fichier, champ ou octet n'est supprimé pour tenir dans la limite. Ces
-limites sont un contrat PLAN et devront être testées par le futur producteur.
+limites sont appliquées par le producteur courant; un dépassement renvoie HTTP
+413 sans troncature.
 
 Les lecteurs exigent `manifestVersion: 1` pour un ZIP et `briefSchemaVersion`
 reconnu pour `brief.md`; ils refusent les versions majeures inconnues et ne
@@ -89,6 +93,31 @@ devinent jamais les champs absents. Les ajouts compatibles restent optionnels
 dans une même version majeure. Le Markdown autonome CURRENT continue d'être
 lisible sans manifeste. Aucun gabarit HTML/PDF futur n'est déclaré disponible;
 le renderer PDF actuel demeure distinct.
+
+## Production actuellement disponible — `CURRENT`
+
+La route authentifie et autorise la demande, résout une seule fois les
+sélections serveur, charge les éléments de contexte de session/profil puis
+fige cette résolution en mémoire. Le brief et le CSV sont dérivés de cet objet
+immuable. Le producteur ne crée aucun historique supplémentaire.
+
+Le CSV n'est disponible qu'avec `detailedFiles`, hors mode `one_page`, et
+uniquement pour les tableaux/indicateurs des parties effectivement sélectionnées
+et des modules activés. Il contient des agrégats, leur statut, provenance et
+couverture; `null` devient une cellule vide et le zéro reste `0`. Les lignes
+d'action, profils, emails, identifiants privés et coordonnées ne sont pas
+exportés. La résolution actuelle ne prouve ni géométrie exploitable avec
+sélection exacte et droits/attribution du fond, ni droit photo de réutilisation.
+Les cartes et photos sont donc omises avec un motif explicite dans le brief et
+le manifeste lorsqu'elles sont demandées. Sans pièce produite, le serveur
+retourne le `.md` autonome et ne crée pas de ZIP vide.
+
+Le ZIP utilise DEFLATE sans perte. Les chemins générés sont relatifs, validés,
+normalisés et contrôlés pour les collisions; le consommateur doit extraire
+uniquement dans un dossier privé neuf. Le paquet compressé et son contenu
+décompressé sont bornés à 1 Mio, le nombre de fichiers à 16 et les lignes CSV à
+100. Un dépassement renvoie une erreur explicite; rien n'est tronqué. Cette
+version v1 ne déclare ni gabarit futur ni PDF intégré opérationnel.
 
 ## Pipeline rédactionnel éventuel — `PLAN`
 

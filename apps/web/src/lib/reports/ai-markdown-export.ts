@@ -11,6 +11,13 @@ import {
 
 export const MAX_AI_MARKDOWN_EXPORT_BYTES = 1024 * 1024;
 
+export type ReportAiPackageSummary = {
+  container: "markdown" | "zip";
+  manifestVersion: 1 | null;
+  attachments: Array<{ path: string; role: string; version: number; status: "AVAILABLE" }>;
+  omissions: Array<{ role: string; status: "OMITTED"; reason: string }>;
+};
+
 const FILTER_KEYS = [
   "dataQuality",
   "qualityGradeAtLeast",
@@ -201,6 +208,7 @@ export function buildAiMarkdownExport(
   input: ReportGenerationHistoryInput,
   requestedPresentation?: Partial<ReportAiPresentation>,
   ownerContext?: ReportAiOwnerContext,
+  packageSummary?: ReportAiPackageSummary,
 ): string {
   const presentation = resolveReportAiPresentation({
     requested: requestedPresentation,
@@ -215,7 +223,7 @@ export function buildAiMarkdownExport(
   const selectedChapters = projectChapters(input, projected.metricIds, presentation.locale);
   const report = {
     schema: "cleanmymap.ai-report-input",
-    schemaVersion: 4,
+    schemaVersion: 5,
     configuration: {
       type: input.scopeKind === "single_action" ? "single_action" : "multi_action",
       scopeKind: input.scopeKind,
@@ -228,7 +236,6 @@ export function buildAiMarkdownExport(
       legacyValues: { detailLevel: input.detailLevel, theme: input.theme ?? "not_recorded" },
       period: projectPeriod(input),
       timeZone: snapshotMetadata?.period.timeZone ?? "UTC",
-      scopeKind: input.scopeKind,
       filters: projectFilters(snapshotMetadata?.filters),
     },
     composition: {
@@ -236,6 +243,12 @@ export function buildAiMarkdownExport(
       availableSelectedParts: selectedChapters.map(({ id, title, section }) => ({ id, title, section })),
       selectedActionCount: actionCount,
       summaryOnly: presentation.mode === "one_page",
+    },
+    package: packageSummary ?? {
+      container: "markdown",
+      manifestVersion: null,
+      attachments: [],
+      omissions: [],
     },
     sources: {
       count: actionCount,

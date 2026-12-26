@@ -41,10 +41,15 @@ au runtime et à ses tests, pas à une copie documentaire.
   montrent la page type synthétique partagée et l'estimation indicative; le
   Markdown estime le PDF associé.
 - [`ai-markdown-export.md`](./ai-markdown-export.md) documente le contrat
-  `CURRENT` du Markdown autonome : configuration et composition effectives,
+  `CURRENT` du brief Markdown : configuration et composition effectives,
   données allowlistées, couverture, provenance et limites. Les valeurs
   inconnues restent `null`/`UNKNOWN`, distinctes de zéro. Le serveur ne divulgue
   pas d'identifiants privés et l'IA externe peut échouer à créer un PDF.
+- [`ai-report-package-plan.md`](./ai-report-package-plan.md) documente le
+  contrat `CURRENT` du paquet v1 : Markdown seul sans pièce utile autorisée,
+  sinon ZIP avec manifeste et CSV agrégé issu des parties et modules retenus.
+  Carte et photos restent omises tant que géométrie, droits et provenance ne
+  sont pas vérifiables; gabarits et pipeline externe restent `PLAN`.
 - Le rapport mono-action réutilise le renderer PDF et l’historique existants.
   Le navigateur envoie seulement le type de périmètre, l’identifiant de
   l’action, le niveau de détail et les modules ; le payload final est celui
