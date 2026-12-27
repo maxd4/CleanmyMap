@@ -1,5 +1,5 @@
 import * as support from "./publish-main.test-support.mjs";
-const { assert, execFileSync, spawn, fs, path, test, captureWorktreeCandidate, preserveCallerIndexBeforeRecovery, verifyCallerIndexRecoverySnapshot, removePathWithRetry, readCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution, commitCandidate, fixtureRepository, exactCandidatePatch, captureCandidate, fakeGit, publishMain, pushCalls } = support;
+const { assert, execFileSync, spawn, fs, path, test, preserveCallerIndexBeforeRecovery, verifyCallerIndexRecoverySnapshot, removePathWithRetry, readCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution, commitCandidate, fixtureRepository, exactCandidatePatch, captureCandidate, fakeGit, publishMain, pushCalls } = support;
 
 test("captures staged, unstaged, and untracked attributed files in one exact tree", () => {
   const root = fixtureRepository();

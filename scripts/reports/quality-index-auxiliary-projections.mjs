@@ -1,5 +1,5 @@
-import { QUALITY_ARCHITECTURE_DOMAIN_PREFIX, QUALITY_INDEX_AUDITS, compareLexical, normalizePath, stableId, state } from "./quality-index-primitives.mjs";
-import { addDomain, addFinding, ensureFile, normalizeOccurrence, summarizeEvaluation } from "./quality-index-projection-shared.mjs";
+import { QUALITY_ARCHITECTURE_DOMAIN_PREFIX, compareLexical, normalizePath, stableId } from "./quality-index-primitives.mjs";
+import { addDomain, addFinding, ensureFile, normalizeOccurrence } from "./quality-index-projection-shared.mjs";
 
 export function deadCodeKey(finding) {
   return JSON.stringify({

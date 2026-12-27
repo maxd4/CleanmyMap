@@ -1,5 +1,5 @@
 import { COVERAGE_ENFORCEMENT_POLICY, COVERAGE_METRICS, COVERAGE_RISK_FAMILIES, coverageMetricRatio, thresholdReached } from "./coverage-policy-config.mjs";
-import { COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT, COVERAGE_RISK_POLICY_FINGERPRINT, COVERAGE_UNCLASSIFIED_RISK_DOMAIN } from "./coverage-policy-rules.mjs";
+import { COVERAGE_RISK_POLICY_FINGERPRINT, COVERAGE_UNCLASSIFIED_RISK_DOMAIN } from "./coverage-policy-rules.mjs";
 import { getEnforcementScope, validateCoverageEnforcementPolicy } from "./coverage-policy-classification.mjs";
 
 export function evaluateCoveragePolicy(current, { scope = "web", policy = COVERAGE_ENFORCEMENT_POLICY } = {}) {

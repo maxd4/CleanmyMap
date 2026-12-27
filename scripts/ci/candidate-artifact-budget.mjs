@@ -1,27 +1,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import * as safePathTools from "./safe-paths.mjs";
-import * as gitTools from "./git-executable.mjs";
 import {
   ARTIFACT_FAMILY_POLICIES,
   ARTIFACT_STORAGE_LIMITS,
   CANDIDATE_FAMILIES,
   CANDIDATE_MARKER,
 } from "./artifact-storage-policy.mjs";
-import { resolveReferencedArtifacts } from "./artifact-references.mjs";
 import { withArtifactLifecycleLock } from "./candidate-artifact-lock.mjs";
 import { isWithin, samePath } from "./candidate-artifact-path-utils.mjs";
 
 const assertSafeDirectoryRoot = safePathTools.assertSafeDirectoryRoot ?? safePathTools.default?.assertSafeDirectoryRoot;
 const readFileNoFollowSync = safePathTools.readFileNoFollowSync ?? safePathTools.default?.readFileNoFollowSync;
-const removeDirectoryIfUnchangedSync = safePathTools.removeDirectoryIfUnchangedSync ?? safePathTools.default?.removeDirectoryIfUnchangedSync;
-const resolveLexicalPathWithinRoot = safePathTools.resolveLexicalPathWithinRoot ?? safePathTools.default?.resolveLexicalPathWithinRoot;
 const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot ?? safePathTools.default?.resolvePathWithinRoot;
-const unlinkIfUnchangedSync = safePathTools.unlinkIfUnchangedSync ?? safePathTools.default?.unlinkIfUnchangedSync;
-const gitExecutable = gitTools.gitExecutable ?? gitTools.default?.gitExecutable;
 
 export {
   ARTIFACT_FAMILY_POLICIES,
@@ -30,10 +24,6 @@ export {
   CANDIDATE_MARKER,
 };
 const ARTIFACT_RESERVATION_DIRECTORY = ".artifact-reservations";
-const ARTIFACT_LIFECYCLE_LOCK_WAIT_TIMEOUT_MS = 120_000;
-const ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_MS = 50;
-const VALIDATION_ROOT = ["artifacts", "validation"];
-const heldLifecycleLocks = new Set();
 
 export function getArtifactFreeBytes(root) {
   try {

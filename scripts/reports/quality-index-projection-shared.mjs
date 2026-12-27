@@ -1,4 +1,4 @@
-import { normalizePath, stableId, state } from "./quality-index-primitives.mjs";
+import { normalizePath, stableId } from "./quality-index-primitives.mjs";
 
 export const QUALITY_MANIFEST_PROJECTION_FIELDS = Object.freeze([
   "schemaVersion",

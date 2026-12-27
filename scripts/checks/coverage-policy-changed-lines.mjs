@@ -4,7 +4,7 @@ import path from "node:path";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { normalizeCoverageSourcePath } from "./coverage-source-paths.mjs";
 import { COVERAGE_CHANGED_LINE_POLICY, thresholdReached } from "./coverage-policy-config.mjs";
-import { COVERAGE_DOMAINS, COVERAGE_UNCLASSIFIED_RISK_DOMAIN } from "./coverage-policy-rules.mjs";
+import { COVERAGE_UNCLASSIFIED_RISK_DOMAIN } from "./coverage-policy-rules.mjs";
 import { classifyCoverageFile, getCoverageScope, isInstrumentableCoveragePath, normalizeCoveragePath } from "./coverage-policy-classification.mjs";
 
 export function stripGitDiffPrefix(value) {

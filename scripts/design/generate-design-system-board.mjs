@@ -4,7 +4,6 @@ import fs from "node:fs/promises";
 import { watch } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 import { buildArchitectureImportGraph } from "../reports/generate-architecture-import-graph.mjs";
 import { SOURCE_FILES, readText, writeText, parseLiteral, parseNavigationProfileSpaceMap, parseExportedStringConstants, extractCssVars, hexToRgb, mixHex, gradientBetween, listComponentFiles, renderScript, buildComponentHighlights, formatItemMeta, buildSourceSummary, resolveCssBundle, collectUiAndHooksMetadata } from "./design-system-board-source.mjs";
 export { parseLiteral, parseNavigationProfileSpaceMap, collectUiAndHooksMetadata } from "./design-system-board-source.mjs";

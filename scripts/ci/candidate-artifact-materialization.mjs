@@ -9,7 +9,7 @@ import { CANDIDATE_FAMILIES, CANDIDATE_MARKER } from "./artifact-storage-policy.
 import { resolveReferencedArtifacts } from "./artifact-references.mjs";
 import { assertCandidateKey, getCandidateFamilyRoot, withArtifactLifecycleLock } from "./candidate-artifact-lock.mjs";
 import { ARTIFACT_STORAGE_LIMITS, assertMinimumArtifactFreeBytes, getProcessCreationTime } from "./candidate-artifact-budget.mjs";
-import { isWithin, samePath } from "./candidate-artifact-path-utils.mjs";
+import { isWithin } from "./candidate-artifact-path-utils.mjs";
 
 const assertSafeDirectoryRoot = safePathTools.assertSafeDirectoryRoot ?? safePathTools.default?.assertSafeDirectoryRoot;
 const readFileNoFollowSync = safePathTools.readFileNoFollowSync ?? safePathTools.default?.readFileNoFollowSync;

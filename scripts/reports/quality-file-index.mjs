@@ -14,8 +14,6 @@
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
-import { evaluatePolicy } from "../checks/check-top-heavy-files.mjs";
-import { FILE_KIND_POLICY, isAboveHard, isAboveReview } from "../checks/top-heavy-policy.mjs";
 import { createCorrelationSignalsFromAuditResults } from "./generate-modularity-radar.mjs";
 import { buildArchitectureCouplingProjection, buildArchitectureCouplingFromRepository } from "./quality-index-architecture.mjs";
 import { buildQualityFileIndexTriage } from "./quality-index-triage.mjs";
@@ -33,9 +31,7 @@ export {
 import {
   QUALITY_INDEX_SCHEMA_VERSION,
   QUALITY_INDEX_AUDITS,
-  QUALITY_ARCHITECTURE_DOMAIN_PREFIX,
   REPOSITORY_ROOT,
-  compareLexical,
   normalizePath,
   stableId,
   state,

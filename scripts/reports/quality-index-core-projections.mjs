@@ -1,7 +1,7 @@
 import { evaluatePolicy } from "../checks/check-top-heavy-files.mjs";
 import { FILE_KIND_POLICY, isAboveHard, isAboveReview } from "../checks/top-heavy-policy.mjs";
-import { normalizePath, stableId, state } from "./quality-index-primitives.mjs";
-import { addDomain, addFinding, ensureFile, normalizeOccurrence, summarizeEvaluation } from "./quality-index-projection-shared.mjs";
+import { normalizePath, stableId } from "./quality-index-primitives.mjs";
+import { addDomain, addFinding, ensureFile, summarizeEvaluation } from "./quality-index-projection-shared.mjs";
 
 export function deriveTopHeavyEvaluation(report) {
   if (!Array.isArray(report?.rows) || !report.baseline?.allowed || !report.baseline?.review) {
