@@ -9,7 +9,7 @@ type ExternalActionSourceReader = (
   now: Date,
 ) => Promise<ExternalActionConnectorResult>;
 
-export type ExternalActionSyncDeps = {
+type ExternalActionSyncDeps = {
   store: ExternalActionSyncStore;
   readers?: Partial<Record<ExternalActionSourceId, ExternalActionSourceReader>>;
 };

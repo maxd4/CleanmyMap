@@ -227,9 +227,9 @@ export function buildCardboardConditionClarificationAnswer(locale: Locale): Answ
 }
 
 export type AmbiguousCardboardMode = "material" | "contamination" | "hazardous";
-export type AmbiguousCardboardCopy = Pick<Answer, "kind" | "tone" | "badge" | "title" | "summary" | "bullets" | "nextStep">;
+type AmbiguousCardboardCopy = Pick<Answer, "kind" | "tone" | "badge" | "title" | "summary" | "bullets" | "nextStep">;
 
-export const AMBIGUOUS_CARDBOARD_COPY: Record<AmbiguousCardboardMode, Record<Locale, AmbiguousCardboardCopy>> = {
+const AMBIGUOUS_CARDBOARD_COPY: Record<AmbiguousCardboardMode, Record<Locale, AmbiguousCardboardCopy>> = {
   material: {
     fr: {
       kind: "unknown",

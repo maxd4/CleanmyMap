@@ -7,8 +7,8 @@ import type {
 import {
   routeMapBoundsFromCoordinates,
   selectVisibleHeatmapSegments,
-} from "./route-map";
-import type { RouteMapViewportBounds } from "./route-map";
+  type RouteMapViewportBounds,
+} from "./route-map-canvas-model";
 
 function heatmapRiskValue(
   segment: RouteRiskHeatmap["segments"][number],

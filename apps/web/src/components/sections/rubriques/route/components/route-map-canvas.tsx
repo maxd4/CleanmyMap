@@ -7,7 +7,6 @@ import { CARTO_BASEMAPS } from "@/components/maps/basemaps";
 import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 import { RouteRiskHeatmapControls } from "./route-map-risk-layer";
 import { RouteMapProviderNotice } from "./route-map-provider-notice";
-export { buildRouteMapCoordinates, resolveRouteMapCanvasProps, uniqueRouteMapCoordinates } from "./route-map-canvas-model";
 export type { RouteMapProps, RouteMapRenderProps, RouteMapViewportBounds } from "./route-map-canvas-model";
 import type { RouteMapRenderProps } from "./route-map-canvas-model";
 import { RouteMapLayers } from "./route-map-canvas-layers";

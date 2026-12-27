@@ -1,13 +1,13 @@
-export const DOCUMENTATION_SIZE_BASELINE_PATH = "scripts/audits/documentation-maintainability-baseline.json";
+const DOCUMENTATION_SIZE_BASELINE_PATH = "scripts/audits/documentation-maintainability-baseline.json";
 
-export function documentationSizeLevel(lines, thresholds) {
+function documentationSizeLevel(lines, thresholds) {
   if (lines >= thresholds.architectureReview) return "ARCHITECTURE_REVIEW";
   if (lines >= thresholds.reviewRequired) return "REVIEW_REQUIRED";
   if (lines >= thresholds.surveillance) return "SURVEILLANCE";
   return "NONE";
 }
 
-export function loadDocumentationSizeRatchet(view, documents, thresholds) {
+function loadDocumentationSizeRatchet(view, documents, thresholds) {
   const baseline = JSON.parse(view.readBinary(DOCUMENTATION_SIZE_BASELINE_PATH).toString("utf8"));
   if (baseline.version !== 2 || !Array.isArray(baseline.currentGrowth) || !Array.isArray(baseline.existingOversized)) throw new Error("Baseline de taille documentaire invalide.");
   return evaluateDocumentationSizeRatchet(documents, baseline, thresholds);

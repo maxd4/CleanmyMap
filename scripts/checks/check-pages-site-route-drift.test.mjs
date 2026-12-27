@@ -76,6 +76,21 @@ test("INDEX conserve les doublons de route pour que le strict puisse les refuser
   assert.equal(entries.filter((item) => item.route === "/same").length, 2);
 });
 
+test("INDEX ignore les références historiques retirées sans ignorer les routes actives", () => {
+  const entries = extractIndexEntries(`
+| Route | Fiche | Accès | Famille | Source |
+|---|---|---|---|---|
+| \`/actions/new\` | [Déclaration](./routes/02-agir/actions/new-README.md) | public-visible | agir | runtime |
+
+| Référence historique | Statut courant | Surface de remplacement |
+| --- | --- | --- |
+| \`/declaration-simple\` | Route retirée | \`/actions/new\` |
+| \`/form-comparison\` | Outil interne retiré | Aucune surface publique |
+`);
+
+  assert.deepEqual(entries.map((item) => item.route), ["/actions/new"]);
+});
+
 test("le contrôle cible uniquement le placeholder Scope exact des fiches CURRENT", () => {
   assert.equal(
     hasExactCurrentScopePlaceholder("- **Scope** : à corriger"),

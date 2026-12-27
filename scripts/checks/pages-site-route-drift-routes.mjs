@@ -99,9 +99,11 @@ export function extractDocumentedAccessModes(value) {
 
 export function extractIndexEntries(content) {
   const entries = [];
+  let readingHistoricalReferences = false;
 
   for (const [lineIndex, line] of content.split(/\r?\n/).entries()) {
     if (!line.trim().startsWith("|")) {
+      readingHistoricalReferences = false;
       continue;
     }
 
@@ -109,6 +111,13 @@ export function extractIndexEntries(content) {
     if (columns.length < 3) {
       continue;
     }
+
+    const header = columns.map((column) => column.toLowerCase());
+    if (header[0] === "référence historique" && header[1] === "statut courant") {
+      readingHistoricalReferences = true;
+      continue;
+    }
+    if (readingHistoricalReferences) continue;
 
     const routeMatch = columns[0].match(/`([^`]+)`/);
     if (!routeMatch) {

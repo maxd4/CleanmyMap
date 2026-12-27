@@ -23,6 +23,27 @@ export function buildRouteMapCoordinates(
 
 export type RouteMapViewportBounds = { south: number; west: number; north: number; east: number };
 
+export function routeMapBoundsFromCoordinates(coordinates: [number, number][]): RouteMapViewportBounds | null {
+  const firstCoordinate = coordinates[0];
+  if (!firstCoordinate) return null;
+  return coordinates.reduce<RouteMapViewportBounds>((bounds, [latitude, longitude]) => ({
+    south: Math.min(bounds.south, latitude),
+    west: Math.min(bounds.west, longitude),
+    north: Math.max(bounds.north, latitude),
+    east: Math.max(bounds.east, longitude),
+  }), { south: firstCoordinate[0], west: firstCoordinate[1], north: firstCoordinate[0], east: firstCoordinate[1] });
+}
+
+export function selectVisibleHeatmapSegments(
+  segments: RouteRiskHeatmap["segments"],
+  bounds: RouteMapViewportBounds | null,
+): RouteRiskHeatmap["segments"] {
+  if (!bounds) return [];
+  return segments.filter((segment) => segment.coordinates.some(([latitude, longitude]) =>
+    latitude >= bounds.south && latitude <= bounds.north && longitude >= bounds.west && longitude <= bounds.east,
+  ));
+}
+
 export function uniqueRouteMapCoordinates(coordinates: [number, number][]): [number, number][] {
   const seen = new Set<string>();
   return coordinates.filter((coordinate) => {
