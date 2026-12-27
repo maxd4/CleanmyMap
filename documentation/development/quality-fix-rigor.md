@@ -4,6 +4,12 @@ Statut : `CURRENT`
 
 Toute correction d’audit traite la cause racine et conserve le diagnostic réel. Elle ne maquille pas un compteur, un finding ou un verdict.
 
+## Conception avant implémentation
+
+Dès la première écriture, concevoir des fonctions cohésives, strictement typées et sous les cibles applicables de [`complexity-policy.mjs`](../../scripts/checks/complexity-policy.mjs), avec une marge durable plutôt qu’au ras du seuil. Préférer les gardes précoces, tables déclaratives et fonctions pures aux chaînes de `if/else` et composants ou handlers monolithiques; ne pas créer de micro-wrapper trivial. Les helpers extraits gardent des paramètres strictement typés sans élargir un type discriminé; ne pas ajouter d’assertion non-null ni de `catch` silencieux.
+
+Avant `npm run publish:main`, lancer `npm run check:lot-quality -- --base-ref=<base> --files=<chemins-exacts>` sur les seuls fichiers du lot et corriger toute nouvelle violation de complexité/longueur, top-heavy ou tout signal gaming, ou démontrer et justifier le faux positif selon le mécanisme canonique. Le gate compare le lot aux politiques existantes; il ne remplace pas leur définition ni les audits plus larges décrits dans [les audits qualité](testing-quality-audits.md).
+
 ## Marge et structure
 
 Pour les seuils généraux, viser si le code s’y prête une marge durable d’environ 20–30 %, plutôt que le ras-le-seuil (`20/20`, `119/120`, `15/15`). Un plafond historique bas déjà sain (`6/7`, `53/75`) ne justifie pas de sur-découpage.

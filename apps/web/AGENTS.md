@@ -49,6 +49,8 @@ partagés restent transversaux. Une modification limitée au Web doit privilégi
 les validations Web, sans omettre un contrat ou une dépendance partagée
 identifiée.
 
+Concevoir dès l’écriture des fonctions courtes, cohésives et strictement typées, avec marge sous les cibles de la [règle qualité canonique](../../documentation/development/quality-fix-rigor.md).
+
 ## Identité et domaine web
 
 - Clerk reste le fournisseur d'identité principal du web ;

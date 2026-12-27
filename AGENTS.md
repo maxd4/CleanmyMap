@@ -18,7 +18,7 @@ Le mode normal est DEVELOPMENT. Avant modification, fixer owner, comportement at
 
 Préserver permissions, formats, états, erreurs, ordre des effets, transactions, idempotence, concurrence et compatibilité. Une correction d'audit traite la cause réelle; pas de duplication artificielle, déplacement de dette ou affaiblissement de seuil, assertion ou protection. Vérifier les consommateurs et références dynamiques avant suppression, déplacement ou renommage. Découper les changements transversaux et ne pas traiter une dette voisine sans lien.
 
-Appliquer la [règle de cause racine, marge durable et non-déplacement de dette](documentation/development/quality-fix-rigor.md). Détails : [procédure R01](documentation/operations/agent-governance-procedures.md#r01--détails-de-développement).
+Appliquer la [règle de rigueur qualité et de conception simple](documentation/development/quality-fix-rigor.md). Détails : [procédure R01](documentation/operations/agent-governance-procedures.md#r01--détails-de-développement).
 
 ### R02 — Sécurité et intégrité
 

@@ -20,6 +20,8 @@ Pour les appels en aval, appliquer le [contrat de défaillance bornée](../../..
 Le contrat API détaillé est documenté dans
 `documentation/development/api-standard.md`. Toute évolution doit vérifier
 les consommateurs, les tests et les intégrations de la route concernée.
+Concevoir les handlers sous les cibles de complexité et de longueur, avec
+marge durable, selon la [règle qualité canonique](../../../../../documentation/development/quality-fix-rigor.md).
 
 ### Accès Supabase privilégié
 
