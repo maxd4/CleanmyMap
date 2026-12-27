@@ -62,6 +62,17 @@ function sameCoordinate(left: GpxCoordinate, right: GpxCoordinate): boolean {
   return left[0] === right[0] && left[1] === right[1];
 }
 
+function finalTrackCoordinates(
+  coordinates: readonly GpxCoordinate[],
+  isLoop: boolean,
+): [number, number][] {
+  const result = coordinates.map(([latitude, longitude]) => [latitude, longitude] as [number, number]);
+  if (isLoop && result.length > 0 && !sameCoordinate(result[0]!, result.at(-1)!)) {
+    result.push([...result[0]!] as [number, number]);
+  }
+  return result;
+}
+
 function isPlannedNonOperationalGeometry(
   finalGeometry: FinalActionGeometry,
   gpxImport: ActionGpxImportMetadata | null | undefined,
@@ -133,6 +144,7 @@ function trackFromOperationalRoute(
 ): GpxTrackInput | null {
   const coordinates = route.geometry.coordinates;
   if (!hasUsableTrack(coordinates)) return null;
+  const trackCoordinates = finalTrackCoordinates(coordinates, route.geometry.isLoop);
 
   const origin = isCoordinate(route.geometry.origin)
     ? route.geometry.origin
@@ -148,7 +160,7 @@ function trackFromOperationalRoute(
     : null;
 
   return {
-    geometry: { coordinates },
+    geometry: { coordinates: trackCoordinates },
     geometrySource:
       route.geometry.mode === "fallback" || route.geometry.estimated
         ? "estimated_route"
@@ -156,7 +168,7 @@ function trackFromOperationalRoute(
     routeTopology: route.geometry.isLoop ? "loop" : "point_to_point",
     name: multipleRoutes ? `Itinéraire groupe ${route.groupIndex}` : "Itinéraire CleanMyMap",
     waypoints: routeWaypoints({
-      coordinates,
+      coordinates: trackCoordinates,
       origin,
       stops: route.plannerTechnicalStops,
       meetingPoint,
@@ -233,17 +245,19 @@ function buildDrawingRouteGpx(
   const coordinates = finalGeometry.drawing.coordinates;
   if (!hasUsableTrack(coordinates)) return null;
   const origin = coordinates[0] ?? null;
-  const meetingPoint = resolveDrawingMeetingPoint(finalGeometry, params, coordinates);
   const provenance = resolveDrawingProvenance(finalGeometry, params);
+  const routeTopology = params.routeTopology ?? params.gpxImport?.inferredTopology;
+  const trackCoordinates = finalTrackCoordinates(coordinates, routeTopology === "loop");
+  const meetingPoint = resolveDrawingMeetingPoint(finalGeometry, params, trackCoordinates);
   return {
     name: "Itinéraire CleanMyMap",
     description: "Export de la géométrie finale actuellement retenue.",
     provenance,
     tracks: [{
-      geometry: { coordinates: coordinates.map(([latitude, longitude]) => [latitude, longitude]) },
+      geometry: { coordinates: trackCoordinates },
       geometrySource: finalGeometry.source,
-      routeTopology: params.routeTopology ?? params.gpxImport?.inferredTopology,
-      waypoints: routeWaypoints({ coordinates, origin, stops: [], meetingPoint, departureLabel: params.departureLabel, arrivalLabel: params.arrivalLabel }),
+      routeTopology,
+      waypoints: routeWaypoints({ coordinates: trackCoordinates, origin, stops: [], meetingPoint, departureLabel: params.departureLabel, arrivalLabel: params.arrivalLabel }),
     }],
   };
 }

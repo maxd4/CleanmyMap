@@ -255,6 +255,47 @@ describe("action-route-gpx export adapter", () => {
     expect(xml).not.toContain('lat="48.85" lon="2.35"\n        <trkpt lat="48.85"');
   });
 
+  it("closes a final operational loop in GPX without reordering latitude/longitude points", () => {
+    const loopWithoutClosingPoint: OperationalRoute = {
+      ...operationalRoute,
+      routes: [
+        {
+          ...operationalRoute.routes[0]!,
+          geometry: {
+            ...operationalRoute.routes[0]!.geometry,
+            coordinates: [finalCoordinates[0]!, [48.86, 2.36], [48.87, 2.37]],
+          },
+        },
+      ],
+    };
+    const xml = buildActionRouteGpxDocument({ operationalRoute: loopWithoutClosingPoint });
+
+    expect(parseGpxText(xml!).drawing.coordinates).toEqual([
+      finalCoordinates[0],
+      [48.86, 2.36],
+      [48.87, 2.37],
+      finalCoordinates[0],
+    ]);
+    expect(xml).toContain('lat="48.85" lon="2.35"');
+  });
+
+  it("closes an explicitly looped drawing and keeps an open drawing unchanged", () => {
+    const coordinates: [number, number][] = [[48.85, 2.35], [48.86, 2.36], [48.87, 2.37]];
+    const loopXml = buildActionRouteGpxDocument({
+      drawing: { coordinates },
+      drawingSource: "estimated_route",
+      routeTopology: "loop",
+    });
+    const openXml = buildActionRouteGpxDocument({
+      drawing: { coordinates },
+      drawingSource: "estimated_route",
+      routeTopology: "point_to_point",
+    });
+
+    expect(parseGpxText(loopXml!).drawing.coordinates).toEqual([...coordinates, coordinates[0]!]);
+    expect(parseGpxText(openXml!).drawing.coordinates).toEqual(coordinates);
+  });
+
   it("is deterministic and does not call the network", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const input = { operationalRoute };

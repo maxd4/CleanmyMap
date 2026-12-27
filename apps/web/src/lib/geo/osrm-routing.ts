@@ -182,7 +182,7 @@ function parseOsrmStep(step: OsrmStep) {
   return {
     name: typeof step.name === "string" && step.name.length > 0 ? step.name : null,
     distanceKm: Number((step.distance / 1000).toFixed(2)),
-    durationMinutes: Math.max(0, Math.round(step.duration / 60)),
+    durationMinutes: Math.max(0, Math.ceil(step.duration / 60)),
     maneuver: maneuverType && maneuverModifier
       ? `${maneuverType} ${maneuverModifier}`
       : maneuverType ?? maneuverModifier,
@@ -200,7 +200,7 @@ function parseOsrmLeg(rawLeg: OsrmLeg, index: number): RouteGeometryLeg | null {
     fromStopIndex: index,
     toStopIndex: index + 1,
     distanceKm: Number((rawLeg.distance / 1000).toFixed(2)),
-    estimatedMinutes: Math.max(0, Math.round(rawLeg.duration / 60)),
+    estimatedMinutes: Math.max(0, Math.ceil(rawLeg.duration / 60)),
     ...(steps ? { steps } : {}),
   };
 }
@@ -263,8 +263,11 @@ export function createFallbackRouteGeometry(
       estimatedMinutes: Math.max(0, Math.round((distance / PLANNER_WALKING_SPEED_KM_PER_HOUR) * 60)),
     }];
   });
+  const exactDurationMinutes = normalizedCoordinates.slice(1).reduce((total, point, index) => {
+    const distance = distanceKm(normalizedCoordinates[index]!, point);
+    return total + (distance / PLANNER_WALKING_SPEED_KM_PER_HOUR) * 60;
+  }, 0);
   const distance = legs.reduce((total, leg) => total + leg.distanceKm, 0);
-  const duration = legs.reduce((total, leg) => total + leg.estimatedMinutes, 0);
   const isLoop = options.topology === "loop"
     ? true
     : options.topology === "open"
@@ -277,7 +280,7 @@ export function createFallbackRouteGeometry(
     returnLeg: isLoop ? legs.at(-1) ?? null : null,
     coordinates: normalizedCoordinates,
     distanceKm: Number(distance.toFixed(2)),
-    durationMinutes: Math.max(0, Math.round(duration)),
+    durationMinutes: Math.ceil(exactDurationMinutes),
     legs,
     provider: "none",
     profile: null,
@@ -308,7 +311,7 @@ function parseNetworkRoute(
     returnLeg: parsed.isLoop ? parsedReturnLeg(parsed.legs) : null,
     coordinates: parsed.coordinates,
     distanceKm: Number((parsed.distance / 1000).toFixed(2)),
-    durationMinutes: Math.max(0, Math.round(parsed.duration / 60)),
+    durationMinutes: Math.max(0, Math.ceil(parsed.duration / 60)),
     legs: parsed.legs,
     provider,
     profile,

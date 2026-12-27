@@ -1,3 +1,4 @@
+import { createFallbackRouteGeometry } from "@/lib/geo/osrm-routing";
 import { routePolylineThroughFossgisFoot } from "./fossgis-foot-routing";
 import { routeThroughPedestrianNetwork, type PedestrianNetworkGraph } from "./pedestrian-network";
 import {
@@ -75,34 +76,9 @@ function routeCoordinates(
 }
 
 function fallbackGeometry(origin: RoutePlannerOrigin, points: readonly RoutePoint[], topology: RouteTopology, arrival?: RoutePlannerOrigin): RouteGeometry {
-  const coordinates = routeCoordinates(origin, points, topology, arrival);
+  const coordinates = routeCoordinates(origin, points, topology, arrival) as Coordinate[];
   if (coordinates.length < 2) coordinates.push([origin.latitude, origin.longitude]);
-  const legs = coordinates.slice(1).map((point, index) => {
-    const from = coordinates[index]!;
-    const distanceKm = routeDistanceKm(
-      { latitude: from[0], longitude: from[1] },
-      { latitude: point[0], longitude: point[1] },
-    );
-    return {
-      fromStopIndex: index,
-      toStopIndex: index + 1,
-      distanceKm: round(distanceKm, 2),
-      estimatedMinutes: Math.max(0, Math.round(travelMinutesForDistance(distanceKm))),
-    };
-  });
-  return {
-    isLoop: topology === "loop",
-    origin: coordinates[0] ?? null,
-    returnLeg: topology === "loop" ? legs.at(-1) ?? null : null,
-    coordinates,
-    distanceKm: round(legs.reduce((total, leg) => total + leg.distanceKm, 0), 2),
-    durationMinutes: legs.reduce((total, leg) => total + leg.estimatedMinutes, 0),
-    legs,
-    provider: "none",
-    profile: null,
-    mode: "fallback",
-    estimated: true,
-  };
+  return createFallbackRouteGeometry(coordinates, { topology });
 }
 
 function geometryMatchesGuidedPlan(

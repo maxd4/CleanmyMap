@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   buildOsrmRouteUrl,
+  createFallbackRouteGeometry,
   routePolylineThroughStreetNetwork,
 } from "./osrm-routing";
+import { routeDistanceKm } from "@/lib/route/route-planner";
+import { PLANNER_WALKING_SPEED_KM_PER_HOUR } from "@/lib/actions/route-target-distance";
 
 const stops: [number, number][] = [
   [48.8566, 2.3522],
@@ -320,6 +323,36 @@ describe("OSRM routing capability", () => {
     expect(result.isLoop).toBe(true);
     expect(result.coordinates[0]).toEqual(result.coordinates.at(-1));
     expect(result.returnLeg).not.toBeNull();
+  });
+
+  it("rounds one total fallback duration upward by less than one minute", () => {
+    const coordinates: [number, number][] = [stops[0]!, stops[1]!];
+    const exactMinutes = routeDistanceKm(
+      { latitude: stops[0]![0], longitude: stops[0]![1] },
+      { latitude: stops[1]![0], longitude: stops[1]![1] },
+    ) / PLANNER_WALKING_SPEED_KM_PER_HOUR * 60;
+    const result = createFallbackRouteGeometry(coordinates, { topology: "open" });
+
+    expect(result.durationMinutes).toBe(Math.ceil(exactMinutes));
+    expect(result.durationMinutes - exactMinutes).toBeLessThan(1);
+  });
+
+  it("rounds a provider duration upward so sub-minute budget overruns are rejected", async () => {
+    const result = await routePolylineThroughStreetNetwork(stops.slice(0, 2), {
+      topology: "open",
+      transport: vi.fn(async () => new Response(JSON.stringify({
+        code: "Ok",
+        routes: [{
+          distance: 1000,
+          duration: 3601,
+          geometry: { coordinates: stops.slice(0, 2).map(([latitude, longitude]) => [longitude, latitude]) },
+          legs: [{ distance: 1000, duration: 3601 }],
+        }],
+      }), { status: 200 })),
+    });
+
+    expect(result.durationMinutes).toBe(61);
+    expect(result.legs[0]?.estimatedMinutes).toBe(61);
   });
 
 });

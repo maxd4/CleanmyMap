@@ -12,6 +12,8 @@ import {
 } from "@/lib/route/pedestrian-network";
 import type { RouteRoutingOperationBudget } from "@/lib/route/route-routing-operation-budget";
 
+const MAX_NETWORK_RECONCILIATION_ATTEMPTS = 3;
+
 export function fallbackGeometryForPrefix(
   origin: RoutePlannerOrigin,
   stops: Array<{ latitude: number; longitude: number }>,
@@ -129,11 +131,13 @@ async function reconcileNetworkRoute(
   let finalRoutingDegraded = false;
   let reconciled = false;
   let retainedStops = [...initialStops];
+  let attempts = 0;
 
-  while (retainedStops.length > 0) {
+  while (retainedStops.length > 0 && attempts < MAX_NETWORK_RECONCILIATION_ATTEMPTS) {
     retainedStops = retainedStops.slice(0, -1);
     if (retainedStops.length === 0) break;
     if (routingBudget && !routingBudget.tryConsume()) break;
+    attempts += 1;
     providerCalls += 1;
     const attempt = await tryReconcileRetainedStops(
       origin,
@@ -204,6 +208,64 @@ function applyFallbackRoutePrefix(
   };
 }
 
+async function applyBudgetBoundedRouteGeometry(params: {
+  origin: RoutePlannerOrigin;
+  travelBudgetMinutes: number;
+  routeGeometry: RouteGeometry;
+  plannedStops: RoutePlannerResult["stops"];
+  topology: RouteTopology;
+  arrival?: RoutePlannerOrigin;
+  pedestrianNetwork?: PedestrianNetworkGraph | null;
+  signal?: AbortSignal;
+  routingBudget?: RouteRoutingOperationBudget;
+}): Promise<{
+  plannedStops: RoutePlannerResult["stops"];
+  routeGeometry: RouteGeometry;
+  providerCalls: number;
+  finalRoutingWarning: string;
+}> {
+  const network = params.routeGeometry.mode === "network"
+    ? await reconcileNetworkRoute(
+        params.origin,
+        params.travelBudgetMinutes,
+        params.routeGeometry,
+        params.plannedStops,
+        params.topology,
+        params.arrival,
+        params.pedestrianNetwork,
+        params.signal,
+        params.routingBudget,
+      )
+    : null;
+  if (network?.reconciled) {
+    return {
+      plannedStops: network.plannedStops,
+      routeGeometry: network.routeGeometry,
+      providerCalls: network.providerCalls,
+      finalRoutingWarning: network.finalRoutingWarning ?? "",
+    };
+  }
+  const fallback = applyFallbackRoutePrefix(
+    params.origin,
+    params.travelBudgetMinutes,
+    network?.fallbackStops ?? params.plannedStops,
+    params.topology,
+    params.arrival,
+  );
+  return {
+    plannedStops: fallback.plannedStops,
+    routeGeometry: fallback.routeGeometry,
+    providerCalls: network?.providerCalls ?? 0,
+    finalRoutingWarning: network?.finalRoutingWarning ?? (
+      network && network.providerCalls > 0 && params.topology === "loop"
+        ? "La mesure réseau de la boucle réduite a échoué ; un fallback local fermé est utilisé."
+        : params.topology === "loop"
+          ? "La géométrie réseau de la boucle dépasse le budget ; un fallback local fermé est utilisé."
+          : "La géométrie réseau du trajet ouvert dépasse le budget ; un fallback local estimé est utilisé."
+    ),
+  };
+}
+
 export async function reconcileSingleRouteGeometry(
   origin: RoutePlannerOrigin,
   travelBudgetMinutes: number,
@@ -240,46 +302,35 @@ export async function reconcileSingleRouteGeometry(
       finalRoutingDegraded = true;
       finalRoutingWarning = "Le quota de routage nearest_relevant est épuisé ; une géométrie locale dégradée est utilisée.";
     } else {
-      routeGeometry = await routeWithAvailableNetwork(routeCoordinates, topology, pedestrianNetwork, signal);
-      providerCalls += 1; firstProviderMode = routeGeometry.mode;
+      providerCalls += 1;
+      try {
+        routeGeometry = await routeWithAvailableNetwork(routeCoordinates, topology, pedestrianNetwork, signal);
+      } catch {
+        routeGeometry = fallbackGeometryForPrefix(origin, plannedStops.map(({ candidate }) => candidate), topology, arrival);
+        finalRoutingDegraded = true;
+        finalRoutingWarning = "Le routage piéton réseau a échoué ; un trajet local estimé est utilisé.";
+      }
+      firstProviderMode = routeGeometry.mode;
     }
 
     if (routeGeometry.durationMinutes > travelBudgetMinutes) {
       budgetPrefixApplied = true;
-      const network = routeGeometry.mode === "network"
-        ? await reconcileNetworkRoute(origin, travelBudgetMinutes, routeGeometry, plannedStops, topology, arrival, pedestrianNetwork, signal, routingBudget)
-        : null;
-      if (network) {
-        plannedStops = network.plannedStops;
-        routeGeometry = network.routeGeometry;
-        providerCalls += network.providerCalls;
-        finalRoutingWarning = network.finalRoutingWarning ?? (
-          network.routeGeometry.mode === "fallback" && topology === "loop"
-            ? "La mesure réseau de la boucle réduite a échoué ; un fallback local fermé est utilisé."
-            : null
-        );
-        finalRoutingDegraded = network.finalRoutingDegraded;
-      }
-      if (!network?.reconciled) {
-        finalRoutingDegraded = true;
-        if (!finalRoutingWarning) {
-          finalRoutingWarning = network && network.providerCalls > 0 && topology === "loop"
-            ? "La mesure réseau de la boucle réduite a échoué ; un fallback local fermé est utilisé."
-            : topology === "loop"
-              ? "La géométrie réseau de la boucle dépasse le budget ; un fallback local fermé est utilisé."
-              : "La géométrie réseau du trajet ouvert dépasse le budget ; un fallback local estimé est utilisé.";
-        }
-        const fallbackStops = network?.fallbackStops ?? plannedStops;
-        const fallback = applyFallbackRoutePrefix(
-          origin,
-          travelBudgetMinutes,
-          fallbackStops,
-          topology,
-          arrival,
-        );
-        plannedStops = fallback.plannedStops;
-        routeGeometry = fallback.routeGeometry;
-      }
+      const resolution = await applyBudgetBoundedRouteGeometry({
+        origin,
+        travelBudgetMinutes,
+        routeGeometry,
+        plannedStops,
+        topology,
+        arrival,
+        pedestrianNetwork,
+        signal,
+        routingBudget,
+      });
+      plannedStops = resolution.plannedStops;
+      routeGeometry = resolution.routeGeometry;
+      providerCalls += resolution.providerCalls;
+      finalRoutingWarning = resolution.finalRoutingWarning || finalRoutingWarning;
+      finalRoutingDegraded ||= routeGeometry.mode === "fallback";
     }
   }
 
