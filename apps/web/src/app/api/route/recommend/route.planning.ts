@@ -90,7 +90,7 @@ export type RoutePlanningResult = {
   streetCleaningCorridors?: StreetCleaningCorridorHandoff;
   segmentSelection?: SegmentRouteSelectionMetrics;
   observedEnrichment?: RouteObservedEnrichmentMetrics;
-  recentCleaningCooldown: RouteRecentCleaningCooldownAudit;
+  recentCleaningCooldown?: RouteRecentCleaningCooldownAudit;
 };
 
 function planRecommendationCandidates(

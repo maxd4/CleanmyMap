@@ -6,7 +6,7 @@ export const ROUTE_RECENT_CLEANING_PRIORITY_MULTIPLIER = 0.25;
 
 export type RouteRecentCleaningRoute = {
   actionDate: string;
-  segments: readonly (readonly [number, number][])[];
+  segments: readonly (readonly (readonly [number, number])[])[];
 };
 
 export type RouteRecentCleaningCooldownSourceStatus =
