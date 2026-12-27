@@ -25,6 +25,35 @@ function failure(error: unknown) {
 type TeamChallengePhoto = { bytes: Buffer; width: number; height: number };
 type TeamChallengeForm = { divisionId: string };
 type TeamChallengeDetails = { comment: string; challengeVersion: string; photo: File };
+type TeamChallengeDecisionRequest = {
+  divisionId: string;
+  submissionId: string;
+  decision: "approved" | "rejected";
+  reason: string;
+  expectedDecisionRevision: number;
+};
+
+function parseTeamChallengeDecisionRequest(value: unknown): TeamChallengeDecisionRequest | Response {
+  if (!value || typeof value !== "object") {
+    return validationErrorResponse({ body: ["Décision du défi invalide."] });
+  }
+  const body = value as Record<string, unknown>;
+  const { divisionId, submissionId, decision, reason, expectedDecisionRevision } = body;
+  if (typeof divisionId !== "string" || !/^[0-9a-f-]{36}$/i.test(divisionId)
+    || typeof submissionId !== "string" || !/^[0-9a-f-]{36}$/i.test(submissionId)
+    || (decision !== "approved" && decision !== "rejected")
+    || typeof reason !== "string" || reason.trim().length === 0 || reason.length > 1000
+    || !Number.isInteger(expectedDecisionRevision) || Number(expectedDecisionRevision) < 0) {
+    return validationErrorResponse({ body: ["Décision du défi invalide."] });
+  }
+  return {
+    divisionId,
+    submissionId,
+    decision,
+    reason,
+    expectedDecisionRevision: Number(expectedDecisionRevision),
+  };
+}
 
 function parseTeamChallengeForm(eventId: string, teamId: string, form: FormData): TeamChallengeForm | Response {
   const divisionId = String(form.get("divisionId") ?? "");
@@ -142,13 +171,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ event
   const limited = await enforceServerRateLimitForAuthenticatedUser(request, access.userId, { limit: 20, window: 60 });
   if (limited) return limited;
   // Invalid JSON is an expected client input failure and maps to the existing validation response.
-  const body = await request.json().catch(() => null) as { divisionId?: unknown; submissionId?: unknown; decision?: unknown; reason?: unknown; expectedDecisionRevision?: unknown } | null;
-  if (!body || typeof body.divisionId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.divisionId) || typeof body.submissionId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.submissionId) || typeof body.reason !== "string" || !Number.isInteger(body.expectedDecisionRevision) || Number(body.expectedDecisionRevision) < 0 || body.reason.trim().length < 1 || body.reason.length > 1000 || (body.decision !== "approved" && body.decision !== "rejected")) return validationErrorResponse({ body: ["Décision du défi invalide."] });
+  const parsedBody = parseTeamChallengeDecisionRequest(await request.json().catch(() => null));
+  if (parsedBody instanceof Response) return parsedBody;
   try {
     const { eventId, teamId } = await context.params;
     const { supabase, authorized } = await loadAuthorizedSpogomiEvent(eventId, access.userId);
     if ("response" in authorized) return authorized.response;
-    const decision = await decideSpogomiTeamChallenge({ supabase, eventId, divisionId: body.divisionId, teamId, submissionId: body.submissionId, actorClerkId: access.userId, decision: body.decision, reason: body.reason, expectedDecisionRevision: Number(body.expectedDecisionRevision) });
+    const decision = await decideSpogomiTeamChallenge({ supabase, eventId, divisionId: parsedBody.divisionId, teamId, submissionId: parsedBody.submissionId, actorClerkId: access.userId, decision: parsedBody.decision, reason: parsedBody.reason, expectedDecisionRevision: parsedBody.expectedDecisionRevision });
     return NextResponse.json({ decision });
   } catch (error) { return failure(error); }
 }

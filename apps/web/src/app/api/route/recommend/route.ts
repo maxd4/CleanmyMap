@@ -95,10 +95,6 @@ async function loadRoutingNetworkContext(
   return { pedestrianNetwork, pedestrianRiskProjection, weatherContext };
 }
 
-function resolveStartZone(options: RouteRecommendationOptions): RouteRecommendationContext["startZone"] {
-  return options.startLocation?.mode === "zone" ? options.startLocation.zone : null;
-}
-
 function resolveInitialRouteOrigin(
   options: RouteRecommendationOptions,
   locationPreference: RouteRecommendationContext["locationPreference"],
@@ -155,7 +151,7 @@ async function loadRouteRecommendationContext(
     getCurrentUserLocationPreference(),
     eventPressurePromise,
   ]);
-  const startZone = resolveStartZone(options);
+  const startZone = options.startLocation?.mode === "zone" ? options.startLocation.zone : null;
   const initialOrigin = resolveInitialRouteOrigin(options, locationPreference, startZone);
   if ("response" in initialOrigin) return { response: initialOrigin.response };
 
