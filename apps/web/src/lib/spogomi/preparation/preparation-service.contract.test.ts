@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const service = readFileSync(new URL("./preparation-service.ts", import.meta.url), "utf8");
+const service = readFileSync(new URL("./preparation-service.ts", import.meta.url), "utf8") + readFileSync(new URL("./team-composition-workflow-service.ts", import.meta.url), "utf8");
 const creationService = readFileSync(new URL("./preparation-creation-service.ts", import.meta.url), "utf8");
 const importCompleteness = readFileSync(new URL("./import-completeness.ts", import.meta.url), "utf8");
 const compositionMutationService = readFileSync(new URL("./composition-mutation-service.ts", import.meta.url), "utf8");
