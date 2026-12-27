@@ -9,10 +9,17 @@ import {
   polylineDistanceKm,
   type GeodesicCoordinate,
 } from "@/lib/geo/geodesic-distance";
+import {
+  MAX_GPX_POINTS,
+  simplifyGpxSegment,
+  type GpxSimplificationPoint,
+} from "./gpx-simplification";
+
+export { MAX_GPX_POINTS } from "./gpx-simplification";
 
 const ACTION_GPX_SOURCE = "gpx_import" as const;
 export const MAX_GPX_FILE_BYTES = 5_000_000;
-export const MAX_GPX_POINTS = 400;
+export const MAX_GPX_RAW_POINTS = 50_000;
 const GPX_LOOP_CLOSURE_THRESHOLD_METERS = 50;
 let gpxFileIdentityCounter = 0;
 
@@ -153,26 +160,52 @@ function assertXmlSafe(xml: string): void {
   }
 }
 
+function assertRawGpxTextSize(xml: string): void {
+  let byteCount = 0;
+  for (let index = 0; index < xml.length; index += 1) {
+    const code = xml.charCodeAt(index);
+    if (code <= 0x7f) byteCount += 1;
+    else if (code <= 0x7ff) byteCount += 2;
+    else if (code >= 0xd800 && code <= 0xdbff && xml.charCodeAt(index + 1) >= 0xdc00 && xml.charCodeAt(index + 1) <= 0xdfff) {
+      byteCount += 4;
+      index += 1;
+    } else byteCount += 3;
+    if (byteCount > MAX_GPX_FILE_BYTES) {
+      throw new GpxImportError("Le texte GPX dépasse la taille maximale autorisée de 5 Mo.");
+    }
+  }
+}
+
 type GpxParserState = {
   stack: string[];
-  segments: GeodesicCoordinate[][];
-  tracks: GeodesicCoordinate[][][];
-  activeTrackSegments: GeodesicCoordinate[][] | null;
-  activeSegment: GeodesicCoordinate[] | null;
+  tracks: GpxSimplificationPoint[][][];
+  activeTrackSegments: GpxSimplificationPoint[][] | null;
+  activeSegment: GpxSimplificationPoint[] | null;
+  activePoint: GpxSimplificationPoint | null;
+  activeTimeText: string | null;
+  rawPointCount: number;
   rootSeen: boolean;
   rootClosed: boolean;
 };
 
 function consumeClosingTag(tag: XmlTag, state: GpxParserState): void {
+  if (tag.name === "time" && state.activeTimeText !== null && state.activePoint) {
+    const time = state.activeTimeText.trim();
+    const timestampMs = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(time)
+      ? Date.parse(time)
+      : Number.NaN;
+    if (Number.isFinite(timestampMs)) state.activePoint.timestampMs = timestampMs;
+    state.activeTimeText = null;
+  }
   const expected = state.stack.pop();
   if (!expected || expected !== tag.name) throw new GpxImportError("Le fichier GPX n'est pas un XML bien formé.");
   if (tag.name === "trkseg") {
-    if (state.activeSegment && state.activeSegment.length > 0) state.segments.push(state.activeSegment);
     if (state.activeSegment && state.activeTrackSegments) {
       state.activeTrackSegments.push(state.activeSegment);
     }
     state.activeSegment = null;
   }
+  if (tag.name === "trkpt") state.activePoint = null;
   if (tag.name === "trk" && state.activeTrackSegments) {
     if (state.activeTrackSegments.length > 0) state.tracks.push(state.activeTrackSegments);
     state.activeTrackSegments = null;
@@ -182,17 +215,22 @@ function consumeClosingTag(tag: XmlTag, state: GpxParserState): void {
 
 function appendTrackPoint(tag: XmlTag, state: GpxParserState): void {
   if (!state.activeSegment) throw new GpxImportError("Les points GPX doivent appartenir à un segment de trace.");
+  if (state.rawPointCount >= MAX_GPX_RAW_POINTS) {
+    throw new GpxImportError(`Le GPX dépasse la limite brute de ${MAX_GPX_RAW_POINTS} points.`);
+  }
   const latitude = Number(tag.attributes.lat);
   const longitude = Number(tag.attributes.lon);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     throw new GpxImportError("Le GPX contient une latitude ou une longitude invalide.");
   }
   const coordinate: GeodesicCoordinate = [Number(latitude.toFixed(6)), Number(longitude.toFixed(6))];
-  const previous = state.activeSegment.at(-1);
+  const previous = state.activeSegment.at(-1)?.coordinate;
   if (previous && previous[0] === coordinate[0] && previous[1] === coordinate[1]) {
     throw new GpxImportError("Le GPX contient deux points consécutifs identiques.");
   }
-  state.activeSegment.push(coordinate);
+  state.activePoint = { coordinate };
+  state.activeSegment.push(state.activePoint);
+  state.rawPointCount += 1;
 }
 
 function consumeOpeningTag(tag: XmlTag, state: GpxParserState): void {
@@ -206,11 +244,15 @@ function consumeOpeningTag(tag: XmlTag, state: GpxParserState): void {
     if (!state.activeTrackSegments) throw new GpxImportError("Un segment GPX doit appartenir à une trace.");
     state.activeSegment = [];
   }
+  if (tag.name === "time" && state.activePoint && !tag.selfClosing && state.activeTimeText === null) {
+    state.activeTimeText = "";
+  }
   if (tag.name === "trk") {
     if (state.activeTrackSegments) throw new GpxImportError("Le fichier GPX contient des traces imbriquées.");
     state.activeTrackSegments = [];
   }
   if (tag.name === "trkpt") appendTrackPoint(tag, state);
+  if (tag.name === "trkpt" && tag.selfClosing) state.activePoint = null;
   if (!tag.selfClosing) state.stack.push(tag.name);
 }
 
@@ -219,6 +261,9 @@ function consumeXmlTags(xml: string, state: GpxParserState): void {
   while (cursor < xml.length) {
     const tagStart = xml.indexOf("<", cursor);
     if (tagStart < 0) break;
+    if (state.activeTimeText !== null) {
+      state.activeTimeText = `${state.activeTimeText}${xml.slice(cursor, tagStart)}`.slice(0, 64);
+    }
     const tagEnd = xml.indexOf(">", tagStart + 1);
     if (tagEnd < 0) throw new GpxImportError("Le fichier GPX n'est pas un XML bien formé.");
     const tag = parseTag(xml.slice(tagStart, tagEnd + 1));
@@ -233,25 +278,31 @@ function assertCompletedGpxState(state: GpxParserState): void {
   if (state.stack.length > 0 || !state.rootSeen || !state.rootClosed) {
     throw new GpxImportError("Le fichier GPX n'est pas un XML bien formé.");
   }
-  if (state.segments.length === 0) {
+  if (state.tracks.every((track) => track.length === 0)) {
     throw new GpxImportError("Le GPX ne contient aucun segment de trace exploitable.");
   }
 }
 
-function parseTrackSegments(xml: string): { segments: GeodesicCoordinate[][]; tracks: GeodesicCoordinate[][][] } {
-  assertXmlSafe(xml);
-  const state: GpxParserState = {
+function createGpxParserState(): GpxParserState {
+  return {
     stack: [],
-    segments: [],
     tracks: [],
     activeTrackSegments: null,
     activeSegment: null,
+    activePoint: null,
+    activeTimeText: null,
+    rawPointCount: 0,
     rootSeen: false,
     rootClosed: false,
   };
+}
+
+function parseTrackSegments(xml: string): GpxSimplificationPoint[][][] {
+  assertXmlSafe(xml);
+  const state = createGpxParserState();
   consumeXmlTags(xml, state);
   assertCompletedGpxState(state);
-  return { segments: state.segments, tracks: state.tracks };
+  return state.tracks;
 }
 
 function detectGpxProvenance(xml: string): GpxImportProvenance {
@@ -286,6 +337,7 @@ function assertParsedGpxSegments(segments: GeodesicCoordinate[][]): number {
 
 function buildGpxImportFiles(
   tracks: GeodesicCoordinate[][][],
+  sourceTracks: GeodesicCoordinate[][][],
   fileName: string | undefined,
   provenance: GpxImportProvenance,
   options: { fileId?: string; preserveSourceFingerprint?: boolean },
@@ -308,7 +360,7 @@ function buildGpxImportFiles(
         fileName,
         traceIndex,
         segmentIndex,
-        segment,
+        sourceTracks[traceIndex]?.[segmentIndex] ?? segment,
         options.preserveSourceFingerprint ? undefined : options.fileId,
       ),
     }))),
@@ -350,25 +402,40 @@ export function parseGpxText(
   xml: string,
   options: { fileName?: string; fileId?: string; preserveSourceFingerprint?: boolean } = {},
 ): ParsedGpxTrack {
-  if (typeof xml !== "string" || xml.trim().length === 0) {
+  if (typeof xml !== "string") {
     throw new GpxImportError("Le fichier GPX est vide.");
   }
+  assertRawGpxTextSize(xml);
+  if (xml.trim().length === 0) throw new GpxImportError("Le fichier GPX est vide.");
 
-  const parsedSegments = parseTrackSegments(xml);
-  const segments = parsedSegments.segments;
+  const sourceTracks = parseTrackSegments(xml);
+  const sourceCoordinates = sourceTracks.map((track) => track.map((segment) =>
+    segment.map(({ coordinate }) => coordinate),
+  ));
+  if (sourceCoordinates.some((track) => track.some((segment) => segment.length < 2))) {
+    throw new GpxImportError("Chaque segment GPX doit contenir au moins 2 points.");
+  }
+  const tracks = sourceTracks.map((track) => track.map((segment) => {
+    try {
+      return simplifyGpxSegment(segment).coordinates;
+    } catch (error) {
+      throw new GpxImportError(error instanceof Error ? error.message : "Le GPX ne peut pas être simplifié sans perte excessive.");
+    }
+  }));
+  const segments = tracks.flat();
   const pointCount = assertParsedGpxSegments(segments);
   const coordinates = segments[0] ?? [];
   const segmentDistancesKm = segments.map((segment) => Number(polylineDistanceKm(segment).toFixed(3)));
   const provenance = detectGpxProvenance(xml);
   const sanitizedFileName = sanitizeFileName(options.fileName);
-  const files = buildGpxImportFiles(parsedSegments.tracks, sanitizedFileName, provenance, options);
+  const files = buildGpxImportFiles(tracks, sourceCoordinates, sanitizedFileName, provenance, options);
 
   return {
     drawing: { kind: "polyline", coordinates },
     segments,
-    tracks: parsedSegments.tracks,
+    tracks,
     provenance,
-    metadata: buildGpxMetadata(segments, parsedSegments.tracks, pointCount, segmentDistancesKm, provenance, sanitizedFileName, files),
+    metadata: buildGpxMetadata(segments, tracks, pointCount, segmentDistancesKm, provenance, sanitizedFileName, files),
   };
 }
 

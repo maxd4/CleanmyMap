@@ -11,6 +11,14 @@ contrats distincts.
 
 - **Terrain** regroupe le type de zone, la difficulté et les déchets attendus.
   Les conseils de collecte restent calculés depuis les catégories sélectionnées.
+  Les GPX importés sont lus localement avec une limite de 5 Mo et 50 000
+  points bruts. Chaque segment reste indépendant; une simplification bornée
+  conserve les extrémités, les jalons temporels valides ou de distance et les
+  détours qui dépassent 1 m d’écart, avec au plus 2 % de perte de longueur.
+  Les fichiers qui ne peuvent pas respecter ces bornes sous 400 points sont
+  refusés. Les timestamps invalides ou incomplets n’influencent pas la
+  géométrie; la provenance planned/unknown reste attachée au fichier et aux
+  fingerprints de reprise.
 - **Sécurité** conserve le guide complet et les consignes particulières de
   l’organisateur. Les recommandations liées aux déchets sont déterminées par
   `ActionSafetyGuide` et le référentiel existant.
