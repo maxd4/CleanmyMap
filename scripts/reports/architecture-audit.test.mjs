@@ -343,7 +343,7 @@ test("architecture inventory includes first-party MJS and JS, classifies tests, 
     "scripts/assets/large-icon.mjs": "export const asset = true;\n" + "x\n".repeat(700),
     "scripts/migrations/20261103000000-large.mjs": "export const migration = true;\n" + "x\n".repeat(700),
     "scripts/generated/large.mjs": "// @generated\nexport const generated = true;\n" + "x\n".repeat(700),
-    "scripts/radar.ts": "export const radar = true;\n" + "x\n".repeat(500),
+    "scripts/radar.ts": "export const radar = true;\n" + "x\n".repeat(601),
   };
   const view = {
     listFiles: () => Object.keys(files),
@@ -399,7 +399,7 @@ test("folder inventory reports direct and recursive composition without inventin
   const rows = [
     { file: "apps/web/src/domain/root.ts", kind: "runtime", lines: 10, bytes: 10, generated: false },
     { file: "apps/web/src/domain/config.ts", kind: "data/config", lines: 10, bytes: 10, generated: false },
-    { file: "apps/web/src/domain/nested/large.ts", kind: "runtime", lines: 501, bytes: 10, generated: false },
+    { file: "apps/web/src/domain/nested/large.ts", kind: "runtime", lines: 601, bytes: 10, generated: false },
     { file: "apps/web/src/domain/nested/large.test.ts", kind: "test", lines: 20, bytes: 10, generated: false },
   ];
 

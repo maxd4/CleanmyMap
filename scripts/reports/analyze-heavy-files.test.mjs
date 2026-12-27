@@ -15,8 +15,8 @@ test('le rapport informatif reprend exactement les roots top-heavy', () => {
 
 test('generated reste exclusivement dans sa section, quel que soit le seuil ou la preuve de régénérabilité', () => {
   const rows = [
-    { file: 'apps/mobile/features/actions/large.tsx', kind: 'runtime', lines: 501, bytes: 1_000, generated: false },
-    { file: 'apps/mobile/tests/large.test.ts', kind: 'test', lines: 1_001, bytes: 1_000, generated: false },
+    { file: 'apps/mobile/features/actions/large.tsx', kind: 'runtime', lines: 601, bytes: 1_000, generated: false },
+    { file: 'apps/mobile/tests/large.test.ts', kind: 'test', lines: 1_201, bytes: 1_000, generated: false },
     { file: 'apps/mobile/data/catalog.ts', kind: 'data/config', lines: 801, bytes: 1_000, generated: false },
     { file: 'apps/mobile/generated/manual-small.ts', kind: 'generated', lines: 400, bytes: 1_000, generated: false },
     { file: 'apps/mobile/generated/manual-large.ts', kind: 'generated', lines: 1_200, bytes: 1_000, generated: false },
@@ -67,7 +67,7 @@ try {
 
   fs.writeFileSync(
     largeFile,
-    `import React from 'react';\n${'export const A = 1;\n'.repeat(510)}`,
+    `import React from 'react';\n${'export const A = 1;\n'.repeat(610)}`,
     'utf8',
   );
   fs.writeFileSync(
@@ -81,7 +81,7 @@ try {
   assert.equal(results.length, 1);
   assert.equal(results[0].path, largeFile);
   assert.equal(results[0].size > 0, true);
-  assert.equal(results[0].lines > 500, true);
+  assert.equal(results[0].lines > 600, true);
 } finally {
   fs.rmSync(tempDir, { recursive: true, force: true });
 }

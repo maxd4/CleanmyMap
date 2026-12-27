@@ -135,8 +135,8 @@ function reports() {
   return {
     "top-heavy": {
       status: "PASS",
-      rows: [{ file: fileA, kind: "runtime", lines: 510, bytes: 41_000, generated: false }],
-      baseline: { allowed: [], review: [{ path: fileA, maxLines: 500, maxBytes: 40_000, status: "IMPROVED" }] },
+      rows: [{ file: fileA, kind: "runtime", lines: 610, bytes: 46_000, generated: false }],
+      baseline: { allowed: [], review: [{ path: fileA, maxLines: 600, maxBytes: 45 * 1024, status: "IMPROVED" }] },
       evaluation: { blockingFindings: [], reviewRatchetViolations: [] },
     },
     complexity: {
@@ -322,7 +322,7 @@ test("construit un index exhaustif sans confondre complexity et functionLength",
   const topHeavyFindings = indexedA.findings.topHeavy.items;
   assert.equal(topHeavyFindings.filter((finding) => finding.provenance === "INITIAL").length, 0);
   assert.equal(topHeavyFindings.filter((finding) => finding.provenance === "DERIVED" && finding.type === "reviewRatchetViolations").length, 1);
-  assert.equal(topHeavyFindings.find((finding) => finding.provenance === "DERIVED").limits.ratified.maxLines, 500);
+  assert.equal(topHeavyFindings.find((finding) => finding.provenance === "DERIVED").limits.ratified.maxLines, 600);
   assert.deepEqual(index.audits.topHeavy.findingViews, { initial: { count: 0 }, derived: { count: 2 } });
   assert.equal(index.audits.duplication.fingerprints.length, 1);
   assert.deepEqual(index.audits.duplication.fingerprints[0].occurrences[0], {
@@ -423,8 +423,8 @@ function decisionTriageFixtureRun() {
   const uiFile = "apps/web/src/components/triage-card.tsx";
   const authzFile = "apps/web/src/lib/authz/triage-guard.ts";
   run.reports["top-heavy"].readProvenance = "COMMITTED_SNAPSHOT";
-  run.reports["top-heavy"].rows.push({ file: uiFile, kind: "runtime", lines: 510, bytes: 41_000, generated: false });
-  run.reports["top-heavy"].baseline.review.push({ path: uiFile, maxLines: 500, maxBytes: 40_000, status: "IMPROVED" });
+  run.reports["top-heavy"].rows.push({ file: uiFile, kind: "runtime", lines: 610, bytes: 46_000, generated: false });
+  run.reports["top-heavy"].baseline.review.push({ path: uiFile, maxLines: 600, maxBytes: 45 * 1024, status: "IMPROVED" });
   run.reports.hotspots = {
     status: "PASS",
     kind: "quality-hotspots",
@@ -1276,7 +1276,7 @@ test("rattache les findings des fichiers aux domaines fonctionnels sans confondr
   const testFinding = { file: testFile.path, type: "export", name: "testUnused" };
   deadCode.currentFindings.push(uiFinding, testFinding);
   deadCode.comparison.newFindings.push(uiFinding, testFinding);
-  run.reports["top-heavy"].evaluation.reviewWarnings = [{ file: fileA, kind: "runtime", lines: 510, bytes: 41_000 }];
+  run.reports["top-heavy"].evaluation.reviewWarnings = [{ file: fileA, kind: "runtime", lines: 610, bytes: 46_000 }];
 
   const index = buildQualityFileIndex({ run, architecture, mode: "ALL" });
   const components = index.functionalDomains.items.find((domain) => domain.id === "architecture:components");

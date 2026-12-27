@@ -345,8 +345,8 @@ test("rendering reuses the policy by KIND and keeps correlation textual", () => 
     top: 1,
   });
 
-  assert.match(markdown, /runtime \| >500 lignes ou >40 KiB/);
-  assert.match(markdown, /test \| >1000 lignes ou >50 KiB/);
+  assert.match(markdown, /runtime \| >600 lignes ou >45 KiB/);
+  assert.match(markdown, /test \| >1200 lignes ou >65 KiB/);
   assert.match(markdown, /COHESIVE_SINGLE_FILE/);
   assert.match(markdown, /complexity: 1 finding/);
   assert.doesNotMatch(markdown, /score global|score numérique/);
@@ -381,7 +381,7 @@ test("la zone préventive expose la distance REVIEW sans créer une décision de
     top: 1,
   });
   assert.match(markdown, /Surveillance préventive informative \(runtime\/tests\) \| 1/);
-  assert.match(markdown, /preventive\.ts.*runtime.*350.*9\.8 KiB.*150 lignes \/ 30\.2 KiB/);
+  assert.match(markdown, /preventive\.ts.*runtime.*350.*9\.8 KiB.*250 lignes \/ 35\.2 KiB/);
   assert.match(markdown, /NONE_RECORDED/);
   assert.match(markdown, /PROACTIVE_SPLIT établi \| 0/);
 });

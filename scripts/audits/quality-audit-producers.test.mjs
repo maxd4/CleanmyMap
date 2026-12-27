@@ -482,8 +482,8 @@ test("top-heavy measures live selected files and never evaluates unrelated basel
   const { root, write } = fixture(t);
   const selected = "apps/web/src/selected.ts";
   const other = "apps/mobile/other.ts";
-  write(selected, "export function calculate(value: number) { return value; }\n" + "// line\n".repeat(510));
-  write(other, "export function calculate(value: number) { return value; }\n" + "// line\n".repeat(510));
+  write(selected, "export function calculate(value: number) { return value; }\n" + "// line\n".repeat(610));
+  write(other, "export function calculate(value: number) { return value; }\n" + "// line\n".repeat(610));
   write("scripts/checks/heavy-files-baseline.json", JSON.stringify({ version: 3, allowed: [], review: [] }));
   const report = runTopHeavyPolicy({ root, args: ["--enforce"], selectedFiles: [selected] });
   assert.equal(report.ref, "WORKTREE");
@@ -500,7 +500,7 @@ test("the profile reports selected live measurements and excludes other runtimes
   const { root, git, write } = fixture(t);
   const selected = "apps/web/src/selected.ts";
   const other = "apps/mobile/other.ts";
-  const large = "export function calculate(n: number) { return n; }\n" + "// line\n".repeat(510);
+  const large = "export function calculate(n: number) { return n; }\n" + "// line\n".repeat(610);
   write(selected, large);
   write(other, large);
   write("scripts/checks/heavy-files-baseline.json", JSON.stringify({ version: 3, allowed: [], review: [] }));
