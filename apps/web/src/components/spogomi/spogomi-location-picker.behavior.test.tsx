@@ -1,16 +1,21 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionLocationCoordinates } from "@/lib/actions/types";
 
 const mapCallbacks = vi.hoisted(() => ({
   onSelect: null as ((coordinates: ActionLocationCoordinates) => void) | null,
+  loader: null as (() => Promise<unknown>) | null,
+  loading: null as (() => ReactNode) | null,
 }));
 
 vi.mock("next/dynamic", () => ({
-  default: () => function DynamicLocationMap({
+  default: (loader: () => Promise<unknown>, options: { loading?: () => ReactNode }) => {
+    mapCallbacks.loader = loader;
+    mapCallbacks.loading = options.loading ?? null;
+    return function DynamicLocationMap({
     onSelect,
   }: {
     onSelect: (coordinates: ActionLocationCoordinates) => void;
@@ -34,6 +39,7 @@ vi.mock("next/dynamic", () => ({
         </button>
       </div>
     );
+    };
   },
 }));
 
@@ -146,6 +152,21 @@ describe("SpogomiLocationPicker", () => {
     );
     const googleMapsLink = container!.querySelector<HTMLAnchorElement>('a[href*="google.com/maps"]');
     expect(googleMapsLink?.href).toContain("48.85,2.35");
+  });
+
+  it("exposes location validation messages and the dynamic map loading state", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(<SpogomiLocationPicker value="" coordinates={null} onChange={vi.fn()} error={["Adresse requise", "Coordonnées absentes"]} />);
+    });
+    expect(container!.querySelector("fieldset")?.getAttribute("aria-describedby")).toBe("spogomi-create-locationLabel-error");
+    expect(container!.querySelector<HTMLInputElement>("#spogomi-create-locationLabel")?.getAttribute("aria-invalid")).toBe("true");
+    expect(container!.textContent).toContain("Adresse requise");
+    expect(container!.textContent).toContain("Coordonnées absentes");
+    expect(mapCallbacks.loading?.()).toBeTruthy();
+    await expect(mapCallbacks.loader?.()).resolves.toBeTruthy();
   });
 
   it("replaces an autocomplete address label on map click/drag, restores real label on new suggestion, and clears coordinates on invalid text or parses Google Maps links", async () => {

@@ -265,4 +265,30 @@ describe("SpogomiOrganizerDashboard creation flow", () => {
     expect(markup).not.toContain("name=\"mode\"");
     expect(markup).not.toContain("Créer une compétition");
   });
+
+  it("renders authorized event cards with public state and date fallbacks", () => {
+    const event = (overrides: Record<string, unknown>) => ({
+      id: "event-1", action_id: "action-1", event_slug: "edition-one", public_visibility: "published", public_results_visibility: "hidden", name: "World Cup", location_label: "Paris", mode: "world_cup", state: "draft", starts_at: "2027-05-01T10:00:00.000Z", official_timezone: "Europe/Paris", ends_at: null,
+      ...overrides,
+    });
+    let renderer!: ReturnType<typeof create>;
+    act(() => {
+      renderer = create(<SpogomiOrganizerDashboard initialEvents={[
+        event({}),
+        event({ id: "event-2", event_slug: null, name: "À dater", public_visibility: "private", starts_at: null, mode: "casual" }),
+        event({ id: "event-3", event_slug: "bad-zone", name: "Fuseau invalide", starts_at: "2027-05-01T10:00:00.000Z", official_timezone: "Zone/Absente", mode: "mixed" }),
+      ] as never} />);
+    });
+    const markup = textContent(renderer.root);
+    expect(markup).toContain("Publié · draft");
+    expect(markup).toContain("Privé · draft");
+    expect(markup).toContain("Date à préciser");
+    expect(markup).toContain("Date indisponible");
+    expect(markup).toContain("World Cup");
+    expect(markup).toContain("Casual & World Cup");
+    expect(renderer.root.findAllByType("button").some((button) => button.props.href === "/spogomi/edition-one/espace")).toBe(true);
+    expect(renderer.root.findAllByType("button").some((button) => button.props.href === "/spogomi/edition-one")).toBe(true);
+    expect(renderer.root.findAllByType("button").some((button) => button.props.href === "/spogomi/bad-zone/espace")).toBe(true);
+    renderer.unmount();
+  });
 });
