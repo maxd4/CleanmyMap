@@ -715,3 +715,98 @@ describe("route planner closed-loop fallback helper", () => {
     ]);
   });
 });
+
+describe("route planner budget refill after 2-opt", () => {
+  function corridorInput(overrides: Partial<RoutePlannerInput> = {}): RoutePlannerInput {
+    const pantheon = origin(48.8462, 2.3464);
+    const jardinDesPlantes = origin(48.8437, 2.3565);
+    const spots = [
+      ["spot-a", 0.8, 100],
+      ["spot-b", 0.2, 90],
+      ["spot-c", 0.6, 80],
+      ["spot-d", 0.4, 70],
+      ["spot-e", 0.9, 60],
+      ["spot-f", 0.1, 50],
+    ] as const;
+    const candidates = spots.map(([id, fraction, score]) =>
+      candidate(
+        id,
+        pantheon.latitude + (jardinDesPlantes.latitude - pantheon.latitude) * fraction,
+        pantheon.longitude + (jardinDesPlantes.longitude - pantheon.longitude) * fraction,
+        score,
+      ),
+    );
+    return plannerInput({
+      origin: pantheon,
+      arrival: jardinDesPlantes,
+      routeTopology: "open",
+      candidates,
+      travelBudgetMinutes: 44,
+      maxStops: 6,
+      priorityVsTravel: 100,
+      ...overrides,
+    });
+  }
+
+  it("refills 2-opt savings deterministically for an open Panthéon–Jardin des Plantes route", () => {
+    const input = corridorInput();
+    const normal = planRoute(input);
+    const reversed = planRoute({ ...input, candidates: [...input.candidates].reverse() });
+    const expectedOrder = ["spot-f", "spot-b", "spot-d", "spot-c", "spot-a", "spot-e"];
+
+    expect(normal.stops.map(({ candidate: stop }) => stop.id)).toEqual(expectedOrder);
+    expect(reversed.stops.map(({ candidate: stop }) => stop.id)).toEqual(expectedOrder);
+    expect(normal.stops).toHaveLength(6);
+    expect(normal.stops.at(-1)?.loopTravelMinutes).toBeLessThanOrEqual(input.travelBudgetMinutes);
+    expect(normal.diagnostics.excludedByTravelBudget).toBe(
+      input.candidates.length - normal.stops.length,
+    );
+    expect(normal.audit.selections.map(({ candidateId }) => candidateId)).toEqual(expectedOrder);
+    expect(normal.stops.at(-1)?.cumulativeTravelMinutes).toBeCloseTo(
+      normal.stops.at(-1)!.incrementalTravelMinutes +
+        normal.stops.slice(0, -1).at(-1)!.cumulativeTravelMinutes,
+      10,
+    );
+  });
+
+  it("does not reinsert a dangerous candidate located on the optimized corridor", () => {
+    const input = corridorInput();
+    const dangerous = candidate("sharps-on-corridor", 48.84495, 2.35145, 110, ["sharps"]);
+    const result = planRoute({ ...input, candidates: [...input.candidates, dangerous] });
+
+    expect(result.stops.map(({ candidate: stop }) => stop.id)).not.toContain(dangerous.id);
+    expect(result.stops).toHaveLength(6);
+    expect(result.diagnostics.excludedUnsafe).toBe(1);
+  });
+
+  it("rejects insertions that exceed the calibrated operational budget", () => {
+    const input = corridorInput({
+      travelBudgetMinutes: 60,
+      operationalBudget: {
+        generatedAt: "2026-09-12T00:00:00.000Z",
+        estimateDuration: ({ context }) => ({
+          contractVersion: "route-cleanup-duration-v1",
+          minutes: context.candidates.length >= 5 ? 46 : 20,
+          uncertaintyMinutes: 0,
+          modelVersion: "fixture-calibrated-v1",
+          calibrationStatus: "calibrated",
+          reason: "fixture",
+          provenance: {
+            source: "route-calibration",
+            contextVersion: context.version,
+            artifactVersion: "fixture-artifact-v1",
+          },
+        }),
+      },
+    });
+    const withFourStops = planRoute({ ...input, maxStops: 4 });
+    const refillAttempt = planRoute(input);
+
+    expect(refillAttempt.stops.map(({ candidate: stop }) => stop.id)).toEqual(
+      withFourStops.stops.map(({ candidate: stop }) => stop.id),
+    );
+    expect(refillAttempt.stops).toHaveLength(4);
+    expect(refillAttempt.diagnostics.excludedByTravelBudget).toBe(2);
+    expect(refillAttempt.stops.at(-1)?.operationalBudget?.withinBudget).toBe(true);
+  });
+});
