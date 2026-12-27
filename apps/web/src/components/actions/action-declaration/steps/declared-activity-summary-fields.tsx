@@ -19,7 +19,7 @@ export function DeclaredActivitySummaryFields({
     <fieldset className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
       <legend className="px-1 text-sm font-semibold text-slate-900">Résumé de séance déclaré</legend>
       <p className="mb-3 text-xs leading-5 text-slate-600">
-        Ces valeurs sont déclarées et ne modifient pas la distance calculée depuis une trace GPX ou GPS.
+        Données déclarées, distinctes de la distance calculée par trace GPX ou GPS.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label htmlFor="declared-total-distance-meters" className="space-y-1">

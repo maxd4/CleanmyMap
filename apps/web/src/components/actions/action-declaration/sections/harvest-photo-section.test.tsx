@@ -42,7 +42,7 @@ describe("HarvestPhotoSection", () => {
     );
 
     expect(markup).toContain('data-testid="vision-estimation-disabled"');
-    expect(markup).toContain("Estimation photo désactivée");
+    expect(markup).toContain("Estimation désactivée · photos conservées comme pièces documentaires.");
   });
 
   it("keeps photos visible while the immature photo estimation stays disabled", () => {
@@ -66,8 +66,7 @@ describe("HarvestPhotoSection", () => {
     expect(markup).toContain("Supprimer");
     expect(markup).toContain('class="sr-only"');
     expect(markup).toContain('data-testid="vision-estimation-disabled"');
-    expect(markup).toContain("Estimation photo désactivée");
-    expect(markup).toContain("Photos documentaires uniquement.");
+    expect(markup).toContain("Estimation désactivée · photos conservées comme pièces documentaires.");
     expect(markup).not.toContain("Proxy expérimental non validé");
     expect(markup).not.toContain("Poids proposé");
     expect(markup).not.toContain("Intervalle heuristique");

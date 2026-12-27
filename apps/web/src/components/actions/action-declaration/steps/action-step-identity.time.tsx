@@ -15,6 +15,27 @@ type UpdateField = <K extends keyof FormState>(
   value: FormState[K],
 ) => void;
 
+function ReadOnlyTimezone({ value, compact = false }: { value: string; compact?: boolean }) {
+  return (
+    <fieldset className="min-w-0 space-y-1">
+      <legend className="text-xs font-semibold text-emerald-950">Options avancées</legend>
+      <label htmlFor="action-timezone" className="block space-y-1">
+        <span className="block text-xs font-semibold text-emerald-950">Fuseau horaire (IANA)</span>
+        <input
+          id="action-timezone"
+          type="text"
+          autoComplete="off"
+          aria-label="Fuseau horaire de l’action"
+          value={value}
+          readOnly
+          placeholder="Europe/Paris"
+          className={compact ? compactInputCls : inputCls}
+        />
+      </label>
+    </fieldset>
+  );
+}
+
 export function ActionTimeSection({
   form,
   updateField,
@@ -68,18 +89,7 @@ export function ActionTimeSection({
             />
           </label>
         </div>
-        <label htmlFor="action-timezone" className="block space-y-1">
-          <span className="block text-xs font-semibold text-emerald-950">Fuseau horaire (IANA)</span>
-          <input
-            id="action-timezone"
-            type="text"
-            autoComplete="off"
-            className={compactInputCls}
-            value={form.actionTimezone}
-            onChange={(event) => updateField("actionTimezone", event.target.value)}
-            placeholder="Europe/Paris"
-          />
-        </label>
+        <ReadOnlyTimezone value={form.actionTimezone} compact />
         <TimeStatus event={event} organization={organization} compact />
       </div>
     );
@@ -111,19 +121,9 @@ export function ActionTimeSection({
           />
         </Field>
       </div>
-      <label htmlFor="action-timezone" className="mt-3 block max-w-xl space-y-1">
-        <span className="block text-xs font-semibold text-emerald-950">Fuseau horaire (IANA)</span>
-        <input
-          id="action-timezone"
-          type="text"
-          autoComplete="off"
-          aria-label="Fuseau horaire de l’action"
-          value={form.actionTimezone}
-          onChange={(event) => updateField("actionTimezone", event.target.value)}
-          placeholder="Europe/Paris"
-          className={inputCls}
-        />
-      </label>
+      <div className="mt-3 max-w-xl">
+        <ReadOnlyTimezone value={form.actionTimezone} />
+      </div>
       <TimeStatus event={event} organization={organization} />
     </div>
   );

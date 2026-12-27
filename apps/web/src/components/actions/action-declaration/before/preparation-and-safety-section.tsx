@@ -72,7 +72,7 @@ export function PreparationPracticalInformationFields({ form, updateField }: Bas
   return (
     <section aria-labelledby="before-practical-information" className="space-y-3" data-testid="preparation-practical-information">
       <h4 id="before-practical-information" className="text-base font-black text-emerald-950">Informations pratiques</h4>
-      <div className="grid items-start gap-3 md:grid-cols-2">
+      <div className="grid min-w-0 items-start gap-3">
         <PreparationParticipantMessageField form={form} updateField={updateField} />
         <PreparationLogisticsNotesFields form={form} updateField={updateField} />
       </div>

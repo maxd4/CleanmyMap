@@ -211,6 +211,23 @@ describe("action duration declaration behavior", () => {
     expect(explicitZeroMarkup).toContain("Organisation : 60 min");
   });
 
+  it("keeps the existing timezone value visible as a read-only advanced option", () => {
+    const form = createInitialFormState("Test", "action");
+    form.actionTimezone = "Europe/Paris";
+    for (const variant of ["time", "full"] as const) {
+      let renderer!: ReactTestRenderer;
+      act(() => {
+        renderer = create(<ActionTimeSection form={form} updateField={() => undefined} variant={variant} />);
+      });
+      const timezone = findControl(renderer, "action-timezone");
+      expect(timezone.props.value).toBe("Europe/Paris");
+      expect(timezone.props.readOnly).toBe(true);
+      expect(timezone.props.onChange).toBeUndefined();
+      expect(renderToStaticMarkup(<ActionTimeSection form={form} updateField={() => undefined} variant={variant} />)).toContain("Options avancées");
+      act(() => renderer.unmount());
+    }
+  });
+
   it("edits declared distance, steps and source in fields distinct from the route trace", () => {
     let renderer!: ReactTestRenderer;
     act(() => {

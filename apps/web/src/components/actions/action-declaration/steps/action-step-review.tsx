@@ -2,7 +2,6 @@
 
 import {
   AlertTriangle,
-  ShieldCheck,
   ClipboardCheck,
   Loader2,
   Trash2,
@@ -75,7 +74,7 @@ function fmtMeters(value: number | null | undefined, maximumFractionDigits: numb
 
 function SectionTitle({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-2 mb-4">
+    <div className="mb-2 flex items-center gap-2">
       <span className={cn("h-1 w-5 rounded-full", color)} />
       <h4 className="text-xs font-bold text-slate-500 uppercase tracking-[0.18em]">{children}</h4>
     </div>
@@ -95,13 +94,13 @@ function DataRow({
 }) {
   const isEmpty = value === "Non renseigné" || value === "Non renseignée";
   return (
-    <div className="flex items-center justify-between gap-3 py-2.5 border-b border-slate-100 last:border-0">
-      <div className="flex items-center gap-2 text-slate-500 shrink-0">
-        <Icon size={13} />
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-start gap-3 border-b border-slate-100 py-2 last:border-0">
+      <div className="flex min-w-0 items-start gap-2 text-slate-500">
+        <Icon size={13} className="mt-0.5 shrink-0" />
         <span className="text-xs font-medium">{label}</span>
       </div>
       <span className={cn(
-        "text-sm font-semibold text-right truncate max-w-[55%]",
+        "min-w-0 text-right text-sm font-semibold [overflow-wrap:anywhere]",
         isEmpty ? "text-slate-600 italic" : (valueClass ?? "text-slate-900")
       )}>
         {value}
@@ -124,9 +123,8 @@ function ReviewWarnings({ warnings }: { warnings: string[] }) {
 function ReviewSubmit({ showSubmitButton, isSubmitting, onSubmit }: Pick<ActionStepReviewProps, "showSubmitButton" | "isSubmitting" | "onSubmit">) {
   if (!showSubmitButton) return null;
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-      <div className="flex items-start gap-3"><div className="h-8 w-8 shrink-0 rounded-xl bg-emerald-100 flex items-center justify-center"><ShieldCheck size={15} className="text-emerald-600" /></div><div><p className="text-sm font-semibold text-slate-900">Dernière vérification</p><p className="text-xs text-slate-600 mt-0.5">Confirmation avant envoi.</p></div></div>
-      <CmmButton tone="primary" variant="default" size="md" className="w-full h-11 rounded-xl font-semibold text-sm flex items-center justify-center gap-2" onClick={onSubmit} disabled={isSubmitting}>{isSubmitting ? <><Loader2 size={16} className="animate-spin" />Envoi en cours…</> : <><ClipboardCheck size={16} />Vérifier avant envoi</>}</CmmButton>
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <CmmButton tone="primary" variant="default" size="md" className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold" onClick={onSubmit} disabled={isSubmitting}>{isSubmitting ? <><Loader2 size={16} className="animate-spin" />Envoi en cours…</> : <><ClipboardCheck size={16} />Vérifier avant envoi</>}</CmmButton>
     </section>
   );
 }
@@ -140,7 +138,7 @@ function getReviewReadyMessage(isCleanPlaceMode: boolean, hasWarnings: boolean) 
 
 function ReviewHarvestSummary({ payload, isCleanPlaceMode }: Pick<ActionStepReviewProps, "payload"> & { isCleanPlaceMode: boolean }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <SectionTitle color="bg-emerald-500">La récolte</SectionTitle>
       {isCleanPlaceMode ? <>
         <DataRow icon={MapPin} label="Type" value="Lieu propre" />
@@ -159,7 +157,7 @@ function ReviewHarvestSummary({ payload, isCleanPlaceMode }: Pick<ActionStepRevi
 
 function ReviewLocationSummary({ payload, drawingSummary }: Pick<ActionStepReviewProps, "payload"> & { drawingSummary: ReturnType<typeof summarizeActionDrawingValidation> }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <SectionTitle color="bg-sky-500">La localisation</SectionTitle>
       {payload.manualDrawing ? <>
         <DataRow icon={Route} label="Type" value={payload.manualDrawing.kind === "polygon" ? "Zone libre" : "Repère ajusté"} />
@@ -189,7 +187,7 @@ function ReviewActivitySummary({ payload }: Pick<ActionStepReviewProps, "payload
   if (!hasDeclaredSummary && !hasObservedDistance) return null;
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <SectionTitle color="bg-teal-500">Résumé de séance et trace</SectionTitle>
       {preparation?.durationMinutesDeclared === true ? (
         <DataRow icon={Info} label="Durée totale de collecte déclarée" value={formatBusinessDurationMinutes(payload.durationMinutes)} />
@@ -241,7 +239,7 @@ export function ActionStepReview({ payload, dataQuality, isSubmitting, onSubmit,
         <SectionTitle color="bg-emerald-500">Aide à la relecture</SectionTitle>
         <p className="mt-4 text-sm font-medium leading-snug text-slate-700">{readyMessage}</p>
       </section>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
         <ReviewHarvestSummary payload={payload} isCleanPlaceMode={isCleanPlaceMode} />
         <ReviewActivitySummary payload={payload} />
         <ReviewLocationSummary payload={payload} drawingSummary={drawingSummary} />

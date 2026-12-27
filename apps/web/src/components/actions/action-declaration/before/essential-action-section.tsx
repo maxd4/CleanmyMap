@@ -63,7 +63,7 @@ export function EssentialActionSection({
           />
 
           <section className="space-y-3">
-            <div className="grid gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(18rem,1fr)]">
+            <div className="grid min-w-0 gap-3">
             <CmmField
               className="w-full"
               id="before-action-title"

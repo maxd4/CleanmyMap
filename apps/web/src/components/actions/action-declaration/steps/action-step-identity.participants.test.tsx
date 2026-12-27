@@ -158,10 +158,10 @@ describe("final participant composition fields", () => {
     expect(markup).toContain('id="action-volunteers-count"');
     expect(markup).not.toContain('id="action-adult-count"');
     expect(markup).toContain('id="action-retired-count"');
-    expect(markup).toContain('placeholder="Retraités"');
+    expect(markup).toContain(">Retraités</span>");
     expect(markup).toContain('id="action-children-count"');
-    expect(markup).toContain('placeholder="Enfants"');
-    expect(markup).toContain("Les catégories sont facultatives");
+    expect(markup).toContain(">Enfants</span>");
+    expect(markup).toContain("Répartition facultative si inconnue.");
   });
 
   it("keeps preparation composition behavior unchanged", () => {

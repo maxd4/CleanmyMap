@@ -445,7 +445,7 @@ describe("ActionBeforeDeclarationForm", () => {
     );
 
     expect(html).not.toContain("Matériel avancé");
-    expect(html.indexOf("Sécurité et accessibilité")).toBeLessThan(html.indexOf("Logistique et checklist"));
+    expect(html.indexOf("Sécurité et accessibilité")).toBeLessThan(html.indexOf("Checklist"));
     expect(html).not.toContain("Partenaires et comptes associés");
     expect(html).not.toContain("Inscriptions des bénévoles");
     expect(html).not.toContain("Coordination et partenaires");

@@ -158,28 +158,27 @@ function FinalParticipantCountInputs({
   return (
     <fieldset className="min-w-0 space-y-3">
       <legend className="sr-only">Participants présents</legend>
-      <label htmlFor="action-volunteers-count" className="block space-y-1.5">
-        <span className="block text-sm font-semibold text-emerald-950">Nombre total de participants présents</span>
-        <input
-          id="action-volunteers-count"
-          type="number"
-          min="1"
-          max="500"
-          step="1"
-          inputMode="numeric"
-          placeholder="Ex. 8"
-          aria-invalid={Boolean(compositionMessage)}
-          aria-describedby={compositionMessage ? "action-volunteer-composition-error" : "action-volunteers-count-help"}
-          className={compactInputCls}
-          value={form.volunteersCount}
-          onChange={(event) => {
-            setInteractionState({ formIdentityKey, hasInteracted: true });
-            updateFinalParticipantTotal(form, event.target.value, updateField);
-          }}
-        />
-        <span id="action-volunteers-count-help" className="block text-xs text-emerald-950">Les catégories sont facultatives si vous ne connaissez pas la répartition.</span>
-      </label>
-      <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-2">
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <label htmlFor="action-volunteers-count" className="block min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-1">
+          <span className="block text-sm font-semibold text-emerald-950">Nombre total de participants présents</span>
+          <input
+            id="action-volunteers-count"
+            type="number"
+            min="1"
+            max="500"
+            step="1"
+            inputMode="numeric"
+            placeholder="Ex. 8"
+            aria-invalid={Boolean(compositionMessage)}
+            aria-describedby={compositionMessage ? "action-volunteer-composition-error" : "action-volunteers-count-help"}
+            className={`${compactInputCls} min-w-0`}
+            value={form.volunteersCount}
+            onChange={(event) => {
+              setInteractionState({ formIdentityKey, hasInteracted: true });
+              updateFinalParticipantTotal(form, event.target.value, updateField);
+            }}
+          />
+        </label>
         <FinalParticipantCategoryFields
           form={form}
           updateField={updateField}
@@ -192,8 +191,11 @@ function FinalParticipantCountInputs({
           {compositionMessage}
         </p>
       ) : null}
-      <p className="text-xs text-emerald-950">
-        Adultes : {adultCount === null ? "non calculés (renseignez enfants et retraités)" : adultCount}
+      <p id="action-volunteers-count-help" className="text-xs text-emerald-950">
+        Répartition facultative si inconnue.
+      </p>
+      <p className="text-xs text-emerald-950" role="status">
+        Adultes : {adultCount === null ? "non calculés" : adultCount}
       </p>
       <FinalCollectorCountField
         form={form}
@@ -256,8 +258,8 @@ function FinalParticipantCategoryFields({
   ] as const;
   return fields.map(([id, label, key]) => (
     <div key={id} className="contents">
-      <label htmlFor={id} className="min-w-0">
-        <span className="sr-only">{label}</span>
+      <label htmlFor={id} className="block min-w-0 space-y-1.5">
+        <span className="block text-xs font-semibold text-emerald-950">{label}</span>
         <input
           id={id}
           type="number"
@@ -265,7 +267,6 @@ function FinalParticipantCategoryFields({
           max="500"
           step="1"
           inputMode="numeric"
-          placeholder={label}
           aria-invalid={Boolean(errorMessage)}
           aria-describedby={errorMessage ? "action-volunteer-composition-error" : undefined}
           className={`${compactInputCls} min-w-0 bg-[#EAF7F0] placeholder:text-emerald-950`}

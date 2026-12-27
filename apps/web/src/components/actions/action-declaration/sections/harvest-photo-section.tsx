@@ -33,15 +33,14 @@ export function HarvestPhotoSection({
   return (
     <div className="space-y-4">
       {/* ── Photo upload ─────────────────────────────────────────────────── */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+      <section className="min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-xl bg-violet-100 flex items-center justify-center">
               <Camera size={15} className="text-violet-600" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-slate-900">Photos de bilan</p>
-              <p className="text-xs text-slate-600">Optionnelles — documentent la collecte</p>
+              <p className="text-sm font-semibold text-slate-900">Photos de bilan · facultatives</p>
             </div>
           </div>
           {hasPhotos && (
@@ -57,7 +56,7 @@ export function HarvestPhotoSection({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
             {/* Upload fichier */}
             <label className={cn(
               "flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-5 cursor-pointer transition-all hover:border-violet-300 hover:bg-violet-50/40 focus-within:outline-none focus-within:ring-2 focus-within:ring-violet-500 focus-within:ring-offset-2"
@@ -85,7 +84,6 @@ export function HarvestPhotoSection({
                 <Camera size={18} />
               </div>
               <p className="text-xs font-semibold text-slate-700 text-center">Prendre une photo</p>
-              <p className="text-xs text-slate-600 text-center">Caméra en direct</p>
               <input
                 id="harvest-photo-camera"
                 type="file"
@@ -144,16 +142,13 @@ export function HarvestPhotoSection({
 
         {photoError ? <p role="alert" className="text-xs font-semibold leading-5 text-rose-700">{photoError}</p> : null}
 
-        <div
-          className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"
+        <p
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
           data-testid="vision-estimation-disabled"
           role="status"
         >
-          <p className="text-xs font-semibold text-slate-700">Estimation photo désactivée</p>
-          <p className="mt-1 text-xs leading-5 text-slate-500">
-            Photos documentaires uniquement.
-          </p>
-        </div>
+          Estimation désactivée · photos conservées comme pièces documentaires.
+        </p>
 
         {visionStatus === "error" && !photoError && (
           <p className="text-xs text-rose-500">Préparation des photos impossible. Vérifiez le fichier sélectionné.</p>

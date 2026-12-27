@@ -103,7 +103,7 @@ describe("TeamLogisticsSection", () => {
     ]);
     expect(mainDisclosures.map((item) => item.querySelector("summary")?.textContent?.trim())).toEqual([
       expect.stringContaining("Sécurité et accessibilité"),
-      "Logistique et checklist",
+      "Checklist",
     ]);
     expect(mainDisclosures.every((item) => !item.open)).toBe(true);
     expect(host.textContent).toContain("Ne ramasser que les déchets clairement identifiés");

@@ -54,7 +54,7 @@ function HarvestEssentials({
     <div className="grid gap-3 sm:grid-cols-2">
       <WasteMeasurementMethod value={form.wasteMeasurementMethod} onChange={(value) => updateField("wasteMeasurementMethod", value)} />
       <MegotsConditionSelector value={form.wasteMegotsCondition} onChange={syncMegotsCondition} error={conditionError} />
-      <p className="text-sm text-slate-600">Les mesures et les lots sont renseignés dans la section collecte.</p>
+      <p className="text-sm text-slate-600">Mesures et lots : section collecte.</p>
     </div>
   );
 }

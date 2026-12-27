@@ -139,7 +139,7 @@ function CompactOrganizerSection({
   organizerDescription,
 }: OrganizerRenderProps) {
   return (
-    <div className="grid gap-3 md:grid-cols-3">
+    <div className="grid min-w-0 gap-3 md:grid-cols-2 lg:grid-cols-3">
       <div className="space-y-1.5">
         <label
           htmlFor="action-action-date"
@@ -216,8 +216,8 @@ function FullOrganizerSection({
   return (
     <div>
       <SectionTitle color="bg-violet-500">Cadre &amp; calendrier</SectionTitle>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <div className="space-y-1 md:col-span-3">
+      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div className="min-w-0 space-y-1 md:col-span-2 lg:col-span-3">
           <ActionOrganizerTypeChoices value={form.organizerType} required={isActionMode} invalid={Boolean(missingOrganizerType)} describedBy={missingOrganizerType ? organizerTypeErrorId : undefined} onChange={onOrganizerTypeChange} />
           {missingOrganizerType ? (
             <p

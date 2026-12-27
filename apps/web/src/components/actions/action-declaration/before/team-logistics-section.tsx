@@ -129,13 +129,13 @@ export function TeamLogisticsSection({
         id="team-logistics-flow"
         open={openDisclosures.logistics}
         onToggle={(open) => toggleDisclosure("logistics", open)}
-        summary="Logistique et checklist"
+        summary="Checklist"
         tone="emerald"
         size="md"
       >
         <div className="space-y-5">
-          <section aria-labelledby="before-logistics-group" className="space-y-3 border-t border-emerald-100 pt-4">
-            <h3 id="before-logistics-group" className="text-base font-black text-emerald-950">Checklist opérationnelle</h3>
+          <section aria-labelledby="before-logistics-group" className="min-w-0">
+            <h3 id="before-logistics-group" className="sr-only">Checklist opérationnelle</h3>
             <PreparationChecklistFields form={form} updateField={updateField} />
           </section>
         </div>

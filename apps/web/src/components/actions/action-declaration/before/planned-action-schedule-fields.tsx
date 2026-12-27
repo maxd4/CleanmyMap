@@ -37,7 +37,7 @@ export function ScheduleFields({
   return (
     <fieldset className="min-w-0 space-y-3 border-0 p-0">
       <legend className="text-base font-black text-emerald-950">Date et horaires</legend>
-      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr_1.2fr]">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
         <CmmField
           id="before-action-date"
           label="Date prévue"

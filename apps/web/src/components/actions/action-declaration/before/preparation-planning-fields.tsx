@@ -18,7 +18,7 @@ export function PreparationPlanningFields(
   const content = (
     <div className="space-y-3" data-testid="preparation-terrain-fields">
         <SectionLabel icon={ClipboardList} title="Terrain" />
-        <div className="grid items-start gap-3 md:grid-cols-3">
+        <div className="grid min-w-0 items-start gap-3 md:grid-cols-2 lg:grid-cols-3">
           <SelectField
             label="Type de zone"
             value={form.placeType}

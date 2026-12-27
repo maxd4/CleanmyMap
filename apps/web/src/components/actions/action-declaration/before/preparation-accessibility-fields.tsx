@@ -82,7 +82,7 @@ export function PreparationAccessibilityFields({
             <CmmField
               id="before-accessibility-details"
               label="Précisions d'accessibilité"
-              hint={`Indiquez les accès, obstacles, source et date de vérification si connus. Ne saisissez aucune donnée personnelle ou médicale. ${characterLimitHint(form.accessibility, PREPARATION_FIELD_LIMITS.accessibility)}`}
+              hint={`Accès et obstacles connus. Aucune donnée personnelle ou médicale. ${characterLimitHint(form.accessibility, PREPARATION_FIELD_LIMITS.accessibility)}`}
               error={accessibilityError}
             >
               <CmmTextarea
@@ -119,28 +119,30 @@ export function PreparationAccessibilityFields({
               </CmmSelect>
             </CmmField>
           ) : null}
-          <CmmField
-            id="before-accessibility-condition-source"
-            label="Source de vérification"
-            hint="Nom d'un service, gestionnaire ou source consultée ; aucune donnée personnelle ou médicale."
-          >
-            <input
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <CmmField
               id="before-accessibility-condition-source"
-              value={form.accessibilityConditionsSource}
-              maxLength={160}
-              onChange={(event) => updateField("accessibilityConditionsSource", event.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            />
-          </CmmField>
-          <CmmField id="before-accessibility-condition-date" label="Date de vérification des conditions">
-            <input
-              id="before-accessibility-condition-date"
-              type="date"
-              value={form.accessibilityConditionsVerifiedAt}
-              onChange={(event) => updateField("accessibilityConditionsVerifiedAt", event.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            />
-          </CmmField>
+              label="Source de vérification"
+              hint="Service, gestionnaire ou source consultée."
+            >
+              <input
+                id="before-accessibility-condition-source"
+                value={form.accessibilityConditionsSource}
+                maxLength={160}
+                onChange={(event) => updateField("accessibilityConditionsSource", event.target.value)}
+                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              />
+            </CmmField>
+            <CmmField id="before-accessibility-condition-date" label="Date de vérification des conditions">
+              <input
+                id="before-accessibility-condition-date"
+                type="date"
+                value={form.accessibilityConditionsVerifiedAt}
+                onChange={(event) => updateField("accessibilityConditionsVerifiedAt", event.target.value)}
+                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              />
+            </CmmField>
+          </div>
           <p className="text-xs leading-5 text-amber-900">
             Une vérification ancienne ou un changement du tracé rend ces conditions incertaines. Renseignez « À confirmer » jusqu&apos;à une nouvelle vérification ; aucune accessibilité actuelle n&apos;est garantie.
           </p>
