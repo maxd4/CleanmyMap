@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { InstitutionalContactsListResult } from "@/lib/partners/institutional-relations/relationship-store";
-import { projectPublicEntity } from "@/lib/partners/public-entity-projection";
-import { PublicEntityDetails } from "@/components/sections/rubriques/annuaire/public-entity-details";
+import { InstitutionalRelationsContactRow } from "./institutional-relations-contact-row";
 
 const API_URL = "/api/admin/partners/institutional-relations";
 
@@ -108,105 +107,14 @@ export function InstitutionalRelationsAdminClient() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {contacts.map((contact) => {
-              const publicProjection = contact.institutionalNodeId
-                ? projectPublicEntity({ institutionId: contact.institutionalNodeId })
-                : null;
-              return (
-                <tr key={contact.id} className="align-top">
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900">{contact.displayName}</div>
-                    {contact.roleLabel && (
-                      <div className="text-xs text-slate-500">{contact.roleLabel}</div>
-                    )}
-                    <div className="mt-1 text-xs text-slate-500">
-                      Statut : {contact.revalidationStatus}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-700">
-                    {publicProjection ? (
-                      <div>
-                        <div className="font-medium">{publicProjection.identity.name}</div>
-                        <details className="mt-2"><summary className="cursor-pointer">Consulter la fiche publique complète</summary><PublicEntityDetails projection={publicProjection} fr/></details>
-                      </div>
-                    ) : (
-                      <span className="text-slate-400">Prospect privé uniquement</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-xs">
-                    <ul className="space-y-1">
-                      <li>
-                        Contact direct :{" "}
-                        {contact.distinctions.directContact
-                          ? "Établi"
-                          : contact.distinctionsIncomplete
-                            ? "Indéterminé : données incomplètes"
-                            : "Non établi"}
-                      </li>
-                      <li>
-                        Soutien explicite :{" "}
-                        {contact.distinctions.explicitSupport
-                          ? "Établi"
-                          : contact.distinctionsIncomplete
-                            ? "Indéterminé : données incomplètes"
-                            : "Non établi"}
-                      </li>
-                      <li>
-                        Contribution effective :{" "}
-                        {contact.distinctions.effectiveContribution
-                          ? "Établi"
-                          : contact.distinctionsIncomplete
-                            ? "Indéterminé : données incomplètes"
-                            : "Non établi"}
-                      </li>
-                    </ul>
-                    {contact.distinctionsIncomplete && (
-                      <span className="mt-1 inline-block text-xs text-amber-700">
-                        Lecture incomplète
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-xs">
-                    <ul className="space-y-2">
-                      {contact.facts.map((fact) => (
-                        <li key={fact.id} className="rounded border border-slate-200 p-2">
-                          <div className="font-medium">{fact.summary}</div>
-                          <div className="text-slate-500">
-                            {fact.kind} · {fact.origin} · {fact.reviewStatus}
-                          </div>
-                          <div className="text-slate-500">
-                            Preuve : {fact.evidenceRef}
-                            {fact.occurredAt ? ` (${fact.occurredAt})` : ""}
-                          </div>
-                          {(fact.reviewStatus === "pending" || fact.reviewStatus === "verified") && (
-                            <div className="mt-1 flex gap-2">
-                              {fact.reviewStatus === "pending" && (
-                                <button
-                                  type="button"
-                                  disabled={busyId === fact.id}
-                                  onClick={() => void handleReviewFact(fact.id, "verified")}
-                                  className="rounded bg-emerald-600 px-2 py-0.5 text-white hover:bg-emerald-700 disabled:opacity-50"
-                                >
-                                  Vérifier
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                disabled={busyId === fact.id}
-                                onClick={() => void handleReviewFact(fact.id, "withdrawn")}
-                                className="rounded bg-rose-600 px-2 py-0.5 text-white hover:bg-rose-700 disabled:opacity-50"
-                              >
-                                Retirer
-                              </button>
-                            </div>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                </tr>
-              );
-            })}
+            {contacts.map((contact) => (
+              <InstitutionalRelationsContactRow
+                key={contact.id}
+                contact={contact}
+                busyId={busyId}
+                onReviewFact={(factId, reviewStatus) => void handleReviewFact(factId, reviewStatus)}
+              />
+            ))}
             {contacts.length === 0 && (
               <tr>
                 <td colSpan={4} className="px-4 py-6 text-center text-sm text-slate-500">

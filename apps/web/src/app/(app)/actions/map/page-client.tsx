@@ -80,12 +80,7 @@ function useActionsMapPageModel() {
   const router = useRouter();
   const requestedActionId = searchParams.get("actionId")?.trim() || null;
   const filterControls = useActionsMapFilters(getActionsMapCurrentYearDays());
-  const {
-    filters,
-  } = filterControls;
-  const { zoneQuery } = filters;
-
-  const selectedActionId = requestedActionId;
+  const { filters } = filterControls;
   const [scoreScope, setScoreScope] = useState<PollutionScoreScope>("global");
   const [displayMode, setDisplayMode] = useState<CurrentPlaceStateMode>("projected_today");
   const {

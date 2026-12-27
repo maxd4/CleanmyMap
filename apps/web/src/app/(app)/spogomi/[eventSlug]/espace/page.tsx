@@ -11,6 +11,42 @@ import { loadSpogomiEventQuizInspection } from "@/lib/spogomi/quiz-inspection-se
 
 type Props = { params: Promise<{ eventSlug: string }> };
 
+async function loadFieldOperationsAccess(eventSlug: string, userId: string) {
+  const supabase = getSupabaseServerClient(true);
+  const eventResult = await supabase.from("spogomi_events").select("id").eq("event_slug", eventSlug).maybeSingle();
+  if (eventResult.error || !eventResult.data) return null;
+  return loadSpogomiFieldOperationsAccess({
+    supabase,
+    eventId: String(eventResult.data.id),
+    userId,
+  });
+}
+
+async function resolveFieldOperationsAccess(
+  eventAccess: Awaited<ReturnType<typeof resolveSpogomiEventAccessBySlug>>,
+  eventSlug: string,
+  userId: string,
+) {
+  if (eventAccess?.event) {
+    return loadSpogomiFieldOperationsAccess({
+      supabase: getSupabaseServerClient(true),
+      eventId: String(eventAccess.event.id),
+      userId,
+    });
+  }
+  return loadFieldOperationsAccess(eventSlug, userId);
+}
+
+function canOpenEventSpace(
+  eventAccess: Awaited<ReturnType<typeof resolveSpogomiEventAccessBySlug>>,
+  hasFieldOperationsAccess: boolean,
+) {
+  const canObserve = eventAccess && hasSpogomiCapability(eventAccess, "observe");
+  const canManage = eventAccess && hasSpogomiCapability(eventAccess, "manage");
+  const canCheckIn = eventAccess && hasSpogomiCapability(eventAccess, "checkin");
+  return Boolean(canObserve || canManage || canCheckIn || hasFieldOperationsAccess);
+}
+
 export const metadata: Metadata = {
   title: "Espace événementiel SPOGOMI",
   robots: { index: false, follow: false, noarchive: true },
@@ -25,14 +61,8 @@ export default async function SpogomiEventSpacePage({ params }: Props) {
     eventSlug,
     userId: access.userId,
   });
-  const fieldOperationsAccess = eventAccess?.event
-    ? await loadSpogomiFieldOperationsAccess({ supabase: getSupabaseServerClient(true), eventId: String(eventAccess.event.id), userId: access.userId })
-    : await (async () => {
-      const eventResult = await getSupabaseServerClient(true).from("spogomi_events").select("id").eq("event_slug", eventSlug).maybeSingle();
-      if (eventResult.error || !eventResult.data) return null;
-      return loadSpogomiFieldOperationsAccess({ supabase: getSupabaseServerClient(true), eventId: String(eventResult.data.id), userId: access.userId });
-    })();
-  if ((!eventAccess || (!hasSpogomiCapability(eventAccess, "observe") && !hasSpogomiCapability(eventAccess, "manage") && !hasSpogomiCapability(eventAccess, "checkin"))) && !fieldOperationsAccess) notFound();
+  const fieldOperationsAccess = await resolveFieldOperationsAccess(eventAccess, eventSlug, access.userId);
+  if (!canOpenEventSpace(eventAccess, Boolean(fieldOperationsAccess))) notFound();
   const effectiveEvent = eventAccess?.event ?? fieldOperationsAccess?.event;
   if (!effectiveEvent) notFound();
   const activeRole = await getCurrentUserActiveRole();

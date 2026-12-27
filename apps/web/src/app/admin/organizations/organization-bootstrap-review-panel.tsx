@@ -59,6 +59,58 @@ function DirectoryClaimReview({ locale }: { locale: "fr" | "en" }) {
   </section>;
 }
 
+type ApplicationReviewFormProps = {
+  copy: Record<string, string>;
+  applications: Application[];
+  selected: Application | null;
+  selectedId: string;
+  organizerRef: string;
+  mandateVerified: boolean;
+  founderVerified: boolean;
+  busy: boolean;
+  isEn: boolean;
+  onSelect: (entryId: string) => void;
+  onOrganizerRefChange: (value: string) => void;
+  onMandateVerifiedChange: (value: boolean) => void;
+  onFounderVerifiedChange: (value: boolean) => void;
+  onActivate: (event: React.FormEvent<HTMLFormElement>) => void;
+};
+
+function ApplicationReviewForm(props: ApplicationReviewFormProps) {
+  const { copy, applications, selected, selectedId, organizerRef, mandateVerified, founderVerified, busy, isEn } = props;
+  return (
+    <>
+      {applications.length ? <label className="block space-y-1">
+        <span>{copy.title}</span>
+        <select className="w-full" value={selectedId} disabled={busy} onChange={(event) => props.onSelect(event.target.value)}>
+          <option value="">{copy.choose}</option>
+          {applications.map((application) => <option key={application.entryId} value={application.entryId}>{application.organizationName} · {application.organizationType}</option>)}
+        </select>
+      </label> : null}
+      {selected ? <form className="space-y-3" onSubmit={props.onActivate}>
+        <dl className="grid gap-2 sm:grid-cols-2">
+          <div><dt className="font-semibold">{copy.identity}</dt><dd>{selected.legalIdentity || copy.none}</dd></div>
+          <div><dt className="font-semibold">{copy.applicant}</dt><dd>{selected.applicantEmail ?? (selected.applicantAccountAvailable ? copy.none : copy.missing)}</dd></div>
+          <div><dt className="font-semibold">{copy.type}</dt><dd>{selected.organizationType}</dd></div>
+        </dl>
+        <label className="block space-y-1">
+          <span>{copy.organizer}</span>
+          <input className="w-full" value={organizerRef} maxLength={255} required disabled={busy || !selected.applicantAccountAvailable} onChange={(event) => props.onOrganizerRefChange(event.target.value)} />
+        </label>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" checked={mandateVerified} disabled={busy || !selected.applicantAccountAvailable} onChange={(event) => props.onMandateVerifiedChange(event.target.checked)} />
+          <span>{copy.verify}</span>
+        </label>
+        {selected.organizationName.trim().toLowerCase() === "cleanmymap" ? <label className="flex items-start gap-2">
+          <input type="checkbox" checked={founderVerified} disabled={busy || !selected.applicantAccountAvailable} onChange={(event) => props.onFounderVerifiedChange(event.target.checked)} />
+          <span>{isEn ? "I verified that the applicant is the CleanMyMap founder and authorize publication of the 2027 scenario." : "J’ai vérifié que le déposant est le fondateur de CleanMyMap et j’autorise la publication du scénario 2027."}</span>
+        </label> : null}
+        <CmmButton type="submit" disabled={busy || !selected.applicantAccountAvailable || !mandateVerified || !organizerRef.trim()}>{busy ? copy.loading : copy.activate}</CmmButton>
+      </form> : null}
+    </>
+  );
+}
+
 export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "fr" | "en" }) {
   const isEn = locale === "en";
   const [applications, setApplications] = useState<Application[]>([]);
@@ -169,45 +221,28 @@ export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "
     <h2 className="text-lg font-bold">{copy.heading}</h2>
     {loading ? <p role="status">{copy.loading}</p> : null}
     {!loading && !applications.length && !error ? <p>{copy.empty}</p> : null}
-    {applications.length ? <label className="block space-y-1">
-      <span>{copy.title}</span>
-      <select className="w-full" value={selectedId} disabled={busy} onChange={(event) => {
-        const nextId = event.target.value;
+    <ApplicationReviewForm
+      copy={copy}
+      applications={applications}
+      selected={selected}
+      selectedId={selectedId}
+      organizerRef={organizerRef}
+      mandateVerified={mandateVerified}
+      founderVerified={founderVerified}
+      busy={busy}
+      isEn={isEn}
+      onSelect={(nextId) => {
         setSelectedId(nextId);
         setOrganizerRef(applications.find((application) => application.entryId === nextId)?.legalIdentity ?? "");
         setMandateVerified(false);
         setFounderVerified(false);
         setError("");
-      }}>
-        <option value="">{copy.choose}</option>
-        {applications.map((application) => <option key={application.entryId} value={application.entryId}>
-          {application.organizationName} · {application.organizationType}
-        </option>)}
-      </select>
-    </label> : null}
-    {selected ? <form className="space-y-3" onSubmit={(event) => void activate(event)}>
-      <dl className="grid gap-2 sm:grid-cols-2">
-        <div><dt className="font-semibold">{copy.identity}</dt><dd>{selected.legalIdentity || copy.none}</dd></div>
-        <div><dt className="font-semibold">{copy.applicant}</dt><dd>{selected.applicantEmail ?? (selected.applicantAccountAvailable ? copy.none : copy.missing)}</dd></div>
-        <div><dt className="font-semibold">{copy.type}</dt><dd>{selected.organizationType}</dd></div>
-      </dl>
-      <label className="block space-y-1">
-        <span>{copy.organizer}</span>
-        <input className="w-full" value={organizerRef} maxLength={255} required disabled={busy || !selected.applicantAccountAvailable} onChange={(event) => setOrganizerRef(event.target.value)} />
-      </label>
-      <label className="flex items-start gap-2">
-        <input type="checkbox" checked={mandateVerified} disabled={busy || !selected.applicantAccountAvailable} onChange={(event) => setMandateVerified(event.target.checked)} />
-        <span>{copy.verify}</span>
-      </label>
-      {selected.organizationName.trim().toLowerCase() === "cleanmymap" && <label className="flex items-start gap-2">
-        <input type="checkbox" checked={founderVerified} disabled={busy || !selected.applicantAccountAvailable}
-          onChange={event => setFounderVerified(event.target.checked)} />
-        <span>{isEn ? "I verified that the applicant is the CleanMyMap founder and authorize publication of the 2027 scenario." : "J’ai vérifié que le déposant est le fondateur de CleanMyMap et j’autorise la publication du scénario 2027."}</span>
-      </label>}
-      <CmmButton type="submit" disabled={busy || !selected.applicantAccountAvailable || !mandateVerified || !organizerRef.trim()}>
-        {busy ? copy.loading : copy.activate}
-      </CmmButton>
-    </form> : null}
+      }}
+      onOrganizerRefChange={setOrganizerRef}
+      onMandateVerifiedChange={setMandateVerified}
+      onFounderVerifiedChange={setFounderVerified}
+      onActivate={(event) => void activate(event)}
+    />
     {error ? <p role="alert">{error}</p> : null}
     {message ? <p role="status">{message}</p> : null}
   </CmmCard>;
