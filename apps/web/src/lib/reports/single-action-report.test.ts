@@ -123,8 +123,8 @@ describe("single-action report server boundary", () => {
       resolvedAt: "2026-08-27T12:30:00.000Z",
     });
     expect(input.payload.data.generatedAt).toBe("2026-08-27T12:30:00.000Z");
-    expect(input.payload.data.rows).toHaveLength(1);
-    expect(input.payload.data.rows?.[0]?.Lieu).toBe("Parc canonique");
+    expect(input.payload.data.rows).toEqual([]);
+    expect(input.payload.data.columns).toEqual([]);
     expect(JSON.stringify(input.payload)).not.toContain("another-action");
     expect(JSON.stringify(input.payload)).not.toContain("Valeur injectée");
     expect(input.aiProjection).toMatchObject({
@@ -166,10 +166,13 @@ describe("single-action report server boundary", () => {
     });
 
     const json = JSON.stringify(input.payload);
-    expect(json).toContain('"Masse_Kg_Impact":null');
-    expect(json).toContain('"Megots":null');
-    expect(json).toContain('"Bénévoles":null');
     expect(json).toContain("n/a");
+    expect(input.payload.data.stats).toEqual(expect.arrayContaining([
+      { label: "Masse impact (calculée)", value: "n/a" },
+      { label: "Mégots", value: "n/a" },
+      { label: "Bénévoles", value: "n/a" },
+    ]));
+    expect(input.payload.data.rows).toEqual([]);
   });
 
   it("uses the canonical waste profile aggregation for the single-action PDF model", () => {

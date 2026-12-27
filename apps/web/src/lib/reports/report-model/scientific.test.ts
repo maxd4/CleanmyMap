@@ -538,12 +538,12 @@ describe("Reports scientific model", () => {
     const chapter = buildExhaustiveSupplementalChapters({
       report,
       modules: {
-        dataAndCartography: false,
+        dataAndCartography: true,
         transparencyAndMethods: false,
-        rawData: true,
+        rawData: false,
         detailedFiles: false,
       },
-    })[0];
+    }).find((candidate) => candidate.id === "tendance-mensuelle-detaillee");
 
     expect(chapter?.rows).toEqual([
       expect.objectContaining({ Mois: "2026-03", Actions: 1 }),
