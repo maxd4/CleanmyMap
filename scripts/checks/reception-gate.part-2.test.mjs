@@ -1,5 +1,5 @@
 import * as support from "./reception-gate.test-support.mjs";
-const { assert, path, test, DUPLICATION_IMPROVEMENT_TARGETS, detectIdenticalNewTests, evaluateReception, SHA_A, SHA_B, fullMetrics, PASS_SCENARIO, evaluateTrustedReception } = support;
+const { assert, test, DUPLICATION_IMPROVEMENT_TARGETS, detectIdenticalNewTests, evaluateReception, SHA_A, SHA_B, fullMetrics, PASS_SCENARIO, evaluateTrustedReception } = support;
 
 test("reception refuses new clones, identical new tests, and unjustified modified-file duplication", () => {
   const baseInput = {

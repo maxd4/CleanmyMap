@@ -1,5 +1,5 @@
 import * as support from "./reception-gate.test-support.mjs";
-const { assert, createHash, execFileSync, fs, os, path, test, runWithExecutionEvidence, runReceptionCheck, repositoryRoot, SHA_A, initializeReceptionRepository, installReceptionCliFixture, metric, fullMetrics } = support;
+const { assert, createHash, execFileSync, fs, os, path, test, runWithExecutionEvidence, runReceptionCheck, SHA_A, initializeReceptionRepository, installReceptionCliFixture, metric, fullMetrics } = support;
 
 test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/unattested reports, and accepts authentic complete reports", () => {
   const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-check-reception-cli-"));

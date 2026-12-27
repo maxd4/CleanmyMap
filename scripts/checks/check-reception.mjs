@@ -2,11 +2,11 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { collectReceptionCoverage, getCoverageSummaryStatus, getDuplicationSummaryStatus, resolveReceptionProfile, validateReceptionCoverage } from "./reception-profile.mjs";
+import { collectReceptionCoverage, resolveReceptionProfile, validateReceptionCoverage } from "./reception-profile.mjs";
 import { resolvePythonExecutable, selectTargetedTests } from "../ci/targeted-runtime-coverage.mjs";
 import { verifyBehavioralValidationProof } from "../ci/behavioral-validation-proof.mjs";
 import { verifyPublishedCommitAttributions } from "../ci/publish-commit-attribution.mjs";
@@ -659,7 +659,7 @@ export function runReceptionCheck({
     .filter(([file]) => expectedFiles.includes(file))
     .map(([file, proof]) => ({ file, verifiedCandidateSha: expectedCandidateSha, ...proof.provenance }));
 
-  return { result, jsonOutput };
+  return { profile, result, jsonOutput };
 }
 
 function main() {

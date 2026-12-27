@@ -1,5 +1,5 @@
 import * as support from "./reception-gate.test-support.mjs";
-const { assert, fs, os, path, test, detectIdenticalNewTests, evaluateReception, extractNormalizedTestBodies, runReceptionCheck, repositoryRoot, SHA_A, initializeReceptionRepository, fullMetrics } = support;
+const { assert, fs, os, path, test, detectIdenticalNewTests, evaluateReception, extractNormalizedTestBodies, runReceptionCheck, SHA_A, initializeReceptionRepository, fullMetrics } = support;
 
 test("AST test-body detection preserves string literals, execution context, historical duplicates, and Git candidate isolation", () => {
   const pythonBodies = extractNormalizedTestBodies(
