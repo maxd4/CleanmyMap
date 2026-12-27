@@ -82,6 +82,36 @@ test("new top-heavy threshold crossing returns a non-zero lot verdict", async (t
   assert.match(report.violations[0].threshold, /600 lines/);
 });
 
+test("refactoring a runtime file already above REVIEW requires the 80 percent margin", () => {
+  const beforeRows = [{ file: assignedFile, kind: "runtime", lines: 720, bytes: 1000 }];
+  const near = identifyNewTopHeavyViolations({ beforeRows,
+    afterRows: [{ file: assignedFile, kind: "runtime", lines: 599, bytes: 900 }] });
+  assert.equal(near.length, 1);
+  assert.equal(near[0].metric, "top-heavy REVIEW refactor margin");
+  assert.equal(near[0].threshold.lines, 480);
+
+  const withMargin = identifyNewTopHeavyViolations({ beforeRows,
+    afterRows: [{ file: assignedFile, kind: "runtime", lines: 480, bytes: 900 }] });
+  assert.deepEqual(withMargin, []);
+
+  const testMargin = identifyNewTopHeavyViolations({
+    beforeRows: [{ file: assignedFile, kind: "test", lines: 1400, bytes: 1000 }],
+    afterRows: [{ file: assignedFile, kind: "test", lines: 960, bytes: 900 }],
+  });
+  assert.deepEqual(testMargin, []);
+  const minorAddition = identifyNewTopHeavyViolations({ beforeRows,
+    afterRows: [{ file: assignedFile, kind: "runtime", lines: 721, bytes: 1000 }] });
+  assert.deepEqual(minorAddition, []);
+});
+
+test("refactor margin ignores files not previously above REVIEW and explicit lot exemptions", () => {
+  const row = { file: assignedFile, kind: "runtime", lines: 599, bytes: 1000 };
+  assert.deepEqual(identifyNewTopHeavyViolations({ beforeRows: [{ ...row, lines: 599 }],
+    afterRows: [{ ...row, lines: 500 }] }), []);
+  assert.deepEqual(identifyNewTopHeavyViolations({ beforeRows: [{ ...row, lines: 720 }],
+    afterRows: [row], qualityDeltaExemptionReason: "documented compatibility boundary" }), []);
+});
+
 test("new top-heavy HARD crossing is reported even when the file was already in REVIEW", () => {
   const beforeRows = [{ file: assignedFile, kind: "runtime", lines: 700, bytes: 1000 }];
   const afterRows = [{ file: assignedFile, kind: "runtime", lines: 1001, bytes: 1000 }];
@@ -98,4 +128,20 @@ test("new quality-gaming signal blocks the lot", async (t) => {
   });
   assert.equal(report.status, "FAIL");
   assert.match(report.violations[0].reason, /near blocking threshold/);
+});
+
+test("the lot gate rejects a compressed line in the current worktree against its base", async (t) => {
+  const root = createRepository(t);
+  execFileSync("git", ["add", "--", assignedFile], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "tracked file"], { cwd: root });
+  const baseRef = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const line = `export const node = <Panel ${Array.from({ length: 16 }, (_, index) => `data-property-${index}="x"`).join(" ")} />;`;
+  fs.writeFileSync(path.join(root, assignedFile), `${line}\n`);
+
+  const report = await runLotQualityDelta({ root, baseRef, files: [assignedFile],
+    complexityRunner: async ({ files }) => ({ files, metrics: [], result: { failures: [], stale: [] } }),
+    topHeavyRunner: async ({ files }) => ({ files, rows: [], beforeRows: [], baseline: {}, evaluation: {} }),
+  });
+  assert.equal(report.status, "FAIL");
+  assert.equal(report.violations[0].family, "quality-gaming/compressed-source-line");
 });

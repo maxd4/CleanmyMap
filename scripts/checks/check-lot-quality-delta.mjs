@@ -24,32 +24,51 @@ function beyondRatifiedMaximum(row, entry) {
   return row.lines > entry.maxLines || row.bytes > entry.maxBytes;
 }
 
-export function identifyNewTopHeavyViolations({ beforeRows = [], afterRows = [], baseline = {}, evaluation = {} }) {
+function identifyThresholdCrossing(row, previous, policy) {
+  const hardCrossed = isAbove(row, policy.hard) && !isAbove(previous ?? { lines: 0, bytes: 0 }, policy.hard);
+  if (hardCrossed) {
+    return [{ file: row.file, kind: row.kind, metric: "top-heavy HARD", value: row, threshold: policy.hard }];
+  }
+  if (isAbove(row, policy.review) && !isAbove(previous ?? { lines: 0, bytes: 0 }, policy.review)) {
+    return [{ file: row.file, kind: row.kind, metric: "top-heavy REVIEW", value: row, threshold: policy.review }];
+  }
+  return [];
+}
+
+function identifyRefactorMarginViolation(row, previous, policy, qualityDeltaExemptionReason) {
+  if (!previous || !policy.review || !isAbove(previous, policy.review)) return [];
+  if (row.lines >= previous.lines && row.bytes >= previous.bytes) return [];
+  const margin = { lines: Math.floor(policy.review.lines * 0.8), bytes: Math.floor(policy.review.bytes * 0.8) };
+  if (!isAbove(row, margin) || String(qualityDeltaExemptionReason).trim()) return [];
+  return [{ file: row.file, kind: row.kind, metric: "top-heavy REVIEW refactor margin", value: row, threshold: margin }];
+}
+
+function identifyRatchetViolations(row, previous, allowed, review) {
+  const violations = [];
+  for (const [label, entry] of [["top-heavy HARD ratchet", allowed.get(row.file)], ["top-heavy REVIEW ratchet", review.get(row.file)]]) {
+    if (!entry || !beyondRatifiedMaximum(row, entry)) continue;
+    if (previous && beyondRatifiedMaximum(previous, entry)) continue;
+    violations.push({ file: row.file, kind: row.kind, metric: label, value: row,
+      threshold: { lines: entry.maxLines, bytes: entry.maxBytes } });
+  }
+  return violations;
+}
+
+function identifyTopHeavyRowViolations({ row, previous, allowed, review, qualityDeltaExemptionReason = "" }) {
+  const policy = FILE_KIND_POLICY[row.kind] ?? FILE_KIND_POLICY.runtime;
+  const crossings = identifyThresholdCrossing(row, previous, policy);
+  if (crossings.some((finding) => finding.metric === "top-heavy HARD")) return crossings;
+  return [...crossings, ...identifyRefactorMarginViolation(row, previous, policy, qualityDeltaExemptionReason),
+    ...identifyRatchetViolations(row, previous, allowed, review)];
+}
+
+export function identifyNewTopHeavyViolations({ beforeRows = [], afterRows = [], baseline = {}, evaluation = {}, qualityDeltaExemptionReason = "" }) {
   const before = new Map(beforeRows.map((row) => [row.file, row]));
   const allowed = new Map((baseline.allowed ?? []).map((entry) => [entry.path, entry]));
   const review = new Map((baseline.review ?? []).map((entry) => [entry.path, entry]));
-  const violations = [];
-
-  for (const row of afterRows) {
-    const previous = before.get(row.file);
-    const policy = FILE_KIND_POLICY[row.kind] ?? FILE_KIND_POLICY.runtime;
-    const hardCrossed = isAbove(row, policy.hard) && !isAbove(previous ?? { lines: 0, bytes: 0 }, policy.hard);
-    const reviewCrossed = isAbove(row, policy.review) && !isAbove(previous ?? { lines: 0, bytes: 0 }, policy.review);
-    if (hardCrossed) {
-      violations.push({ file: row.file, kind: row.kind, metric: "top-heavy HARD", value: row, threshold: policy.hard });
-      continue;
-    }
-    if (reviewCrossed) {
-      violations.push({ file: row.file, kind: row.kind, metric: "top-heavy REVIEW", value: row, threshold: policy.review });
-    }
-
-    for (const [label, entry] of [["top-heavy HARD ratchet", allowed.get(row.file)], ["top-heavy REVIEW ratchet", review.get(row.file)]]) {
-      if (!entry || !beyondRatifiedMaximum(row, entry)) continue;
-      if (previous && beyondRatifiedMaximum(previous, entry)) continue;
-      violations.push({ file: row.file, kind: row.kind, metric: label, value: row,
-        threshold: { lines: entry.maxLines, bytes: entry.maxBytes } });
-    }
-  }
+  const violations = afterRows.flatMap((row) => identifyTopHeavyRowViolations({
+    row, previous: before.get(row.file), allowed, review, qualityDeltaExemptionReason,
+  }));
 
   const evaluatedPaths = new Set([
     ...(evaluation.ratchetViolations ?? []).map((row) => row.file),
@@ -120,7 +139,9 @@ export async function runLotQualityDelta({
     violations.push({ family: "top-heavy", file: finding.file, line: null, metric: finding.metric,
       value: `${finding.value.lines} lines / ${finding.value.bytes} bytes`,
       threshold: `<= ${finding.threshold.lines} lines / ${finding.threshold.bytes} bytes`,
-      reason: "new threshold crossing or ratified ceiling growth" });
+      reason: finding.metric === "top-heavy REVIEW refactor margin"
+        ? `réduction depuis un dépassement REVIEW sans marge de 20 %; justifier l’exception via qualityDeltaExemptionReason dans commitCandidate pour la conserver dans la preuve d’attribution`
+        : "new threshold crossing or ratified ceiling growth" });
   }
   for (const finding of gaming.findings ?? []) {
     violations.push({ family: `quality-gaming/${finding.code}`, file: finding.path, line: finding.line ?? null,

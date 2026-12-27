@@ -14,7 +14,13 @@ Avant `npm run publish:main`, lancer `npm run check:lot-quality -- --base-ref=<b
 
 Pour les seuils généraux, viser si le code s’y prête une marge durable d’environ 20–30 %, plutôt que le ras-le-seuil (`20/20`, `119/120`, `15/15`). Un plafond historique bas déjà sain (`6/7`, `53/75`) ne justifie pas de sur-découpage.
 
+Quand un fichier était déjà au-dessus de son seuil `top-heavy REVIEW` avant le lot et que le lot en réduit la taille mesurée, le gate exige après changement au plus 80 % des plafonds REVIEW en lignes et en octets (par exemple 480/600 lignes runtime ou 960/1 200 lignes de test). Une réduction qui reste au-dessus de cette marge échoue le gate. Une exception doit porter une raison explicite via `qualityDeltaExemptionReason` au publisher; cette raison est conservée dans la preuve d’attribution du lot.
+
+Les nouvelles lignes de code de plus de 220 caractères sont bloquées par le signal anti-compression du gate. Le calcul ignore les commentaires et le contenu des chaînes littérales, notamment les URL, textes UI et données; le code compact restant, dont les JSX multi-attributs, doit être déplié.
+
 Extraire uniquement une responsabilité métier cohérente qui réduit la charge cognitive. Un micro-helper de deux lignes créé seulement pour gagner un point ou deux lignes est artificiel.
+
+Après deux tentatives échouées de découpage local sur un même fichier, arrêter les ajustements marginaux. Choisir soit un découpage complet par sous-domaine cohérent, soit une décision canonique `KEEP_JUSTIFIED` documentée avec les contraintes observées et la raison de conserver le fichier.
 
 ## Portée de la règle
 
