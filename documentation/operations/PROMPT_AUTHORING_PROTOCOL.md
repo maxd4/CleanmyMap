@@ -61,10 +61,16 @@ Dans la section 6, inclure systématiquement les clauses suivantes.
   via `npm run publish:main`; vérifier en interne leur présence sur
   `origin/main` et consulter le run CI associé, conformément à
   [AGENTS.md](../../AGENTS.md). Ne pas inclure de numéro de SHA ni de statut de
-  vérification Git dans le prompt.
+  vérification Git dans le prompt. Tout sous-lot conforme, validé et isolable
+  doit être publié immédiatement via `npm run publish:main`, même si d'autres
+  fichiers ou objectifs du même lot restent `PARTIEL` ou bloqués ; laisser de
+  côté uniquement les éléments non conformes.
 - `E2E HORS PÉRIMÈTRE` interdit de demander de créer, modifier, maintenir,
   réparer, exécuter ou relancer des tests E2E, dont Playwright et les
-  campagnes navigateur locales ou CI.
+  campagnes navigateur locales ou CI. Le déclenchement automatique d'un
+  workflow GitHub Actions après un push sur `origin/main` ne constitue pas une
+  exécution E2E demandée par l'agent et ne doit jamais bloquer la publication ;
+  ne pas inspecter, réparer ni relancer ce workflow sauf demande explicite.
 
 Exiger la passation finale selon le
 [gabarit de CHATGPT.md](../../CHATGPT.md#validation-et-compte-rendu), avec
