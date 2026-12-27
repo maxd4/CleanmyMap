@@ -73,7 +73,6 @@ export function ActionOrganizationalRelationsSection({ form, updateField, direct
   const renderedPartnerKeys = currentPartners.map((_, index) => partnerKeys[index] ?? `${partnerKeyPrefix}-external-${index}`);
   const copy = getRelationCopy(form.organizerType);
   const update = (next: ActionOrganizationalRelations) => updateField("organizationalRelations", next);
-  const initiator = relations.initiator;
   const collectionOptions = collectionStructureOptions(form.organizerName, form.organizerType === "spontaneous", relations, { primaryOrganizerId: form.organizerId, resolvedDirectoryEntryIdsByOrganizerId: collectionDirectory?.identities });
   const selectedKeys = pendingKeys ?? relations.collectionContributorKeys ?? [];
   const directoryReady = collectionDirectory?.ready ?? !form.organizerId;
@@ -124,103 +123,9 @@ export function ActionOrganizationalRelationsSection({ form, updateField, direct
         <p className="text-xs text-emerald-950">Un partenaire peut référencer une structure déjà déclarée. Ce rôle ne crée ni organisateur ni droit d’accès.</p>
       </div>
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-emerald-950">{copy.initiatorLabel}</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm">
-            <input type="radio" name="organizational-initiator-kind" checked={initiator?.kind === "organizer"} onChange={() => update({ ...relations, initiator: { kind: "organizer" } })} className="accent-emerald-700" />
-            {copy.organizerInitiative}
-          </label>
-          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm">
-            <input type="radio" name="organizational-initiator-kind" checked={initiator?.kind === "external_structure"} onChange={() => update({ ...relations, initiator: { kind: "external_structure", organizerType: defaultExternalType(form.organizerType), name: "" } })} className="accent-emerald-700" />
-            {form.organizerType === "association" || form.organizerType === "student_association" ? "Initiative d’une autre structure" : "Initiative d’une structure externe"}
-          </label>
-          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm sm:col-span-2">
-            <input type="radio" name="organizational-initiator-kind" checked={!initiator} onChange={() => update({ ...relations, initiator: undefined })} className="accent-emerald-700" />
-            Non renseignée
-          </label>
-        </div>
-      </fieldset>
+      <OrganizationalInitiatorEditor form={form} relations={relations} copy={copy} declaredStructures={declaredStructures} update={update} />
 
-      {initiator?.kind === "external_structure" ? (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="text-sm font-medium text-emerald-950">Structure à l’initiative
-            <select className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" value={initiator.structureKey ?? "external"} onChange={(event) => {
-              const selected = declaredStructures.find(({ structureKey }) => structureKey === event.target.value);
-              update({ ...relations, initiator: selected
-                ? { kind: "external_structure", structureKey: selected.structureKey, organizerType: selected.organizerType, name: selected.name }
-                : { kind: "external_structure", organizerType: initiator.organizerType, name: initiator.structureKey ? "" : initiator.name } });
-            }}>
-              <option value="external">Nouvelle structure extérieure</option>
-              {declaredStructures.map((structure) => <option key={structure.structureKey} value={structure.structureKey}>{structure.name}</option>)}
-            </select>
-          </label>
-          {initiator.structureKey ? <p className="flex min-h-11 items-center rounded-lg border border-emerald-100 bg-emerald-50 px-3 text-sm text-emerald-950">{declaredStructures.find(({ structureKey }) => structureKey === initiator.structureKey)?.name ?? initiator.name}</p> : <>
-            <label className="text-sm font-medium text-emerald-950">Type de structure
-              <select className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" value={initiator.organizerType} onChange={(event) => update({ ...relations, initiator: { ...initiator, organizerType: event.target.value as typeof initiator.organizerType } })}>
-                {organizationTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-              </select>
-            </label>
-            <label className="text-sm font-medium text-emerald-950">Nom déclaré
-              <input className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" maxLength={120} value={initiator.name} onChange={(event) => update({ ...relations, initiator: { ...initiator, name: event.target.value } })} />
-            </label>
-          </>}
-        </div>
-      ) : null}
-
-      <div className="space-y-2">
-        <h4 className="text-sm font-medium text-emerald-950">{copy.partnersLabel}</h4>
-        {currentPartners.map((partner, index) => (
-          <div className="grid gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_auto]" key={renderedPartnerKeys[index]}>
-            <label className="text-xs font-medium text-emerald-950">Structure partenaire
-              <select className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" disabled={Boolean(partner.directoryEntryId)} value={partner.directoryEntryId ? "directory" : partner.structureKey ?? "external"} onChange={(event) => {
-                const selected = declaredStructures.find(({ structureKey }) => structureKey === event.target.value);
-                update({ ...relations, partners: replacePartner(relations.partners ?? [], index, selected
-                  ? { ...partner, structureKey: selected.structureKey, organizerType: selected.organizerType, name: selected.name }
-                  : { ...partner, structureKey: undefined, name: "" }) });
-              }}>
-                <option value="external">Nouvelle structure partenaire</option>
-                {partner.directoryEntryId ? <option value="directory">Fiche de l’annuaire</option> : null}
-                {declaredStructures.map((structure) => <option key={structure.structureKey} value={structure.structureKey}>{structure.name}</option>)}
-              </select>
-            </label>
-            {partner.structureKey ? <p className="flex min-h-11 items-center rounded-lg border border-emerald-100 bg-emerald-50 px-3 text-sm text-emerald-950">{declaredStructures.find(({ structureKey }) => structureKey === partner.structureKey)?.name ?? partner.name}</p> : <label className="text-xs font-medium text-emerald-950">Nom du partenaire
-              <input id={`org-partner-name-${index}`} className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" maxLength={120} placeholder="Nom de la structure" value={partner.name} onChange={(event) => update({ ...relations, partners: replacePartner(relations.partners ?? [], index, { ...partner, name: event.target.value }) })} />
-            </label>}
-            <label className="text-xs font-medium text-emerald-950">Type de structure
-            <select className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" value={partner.organizerType} disabled={Boolean(partner.structureKey)} onChange={(event) => update({ ...relations, partners: replacePartner(relations.partners ?? [], index, { ...partner, organizerType: event.target.value as ActionOrganizationalPartner["organizerType"] }) })}>
-              {organizationTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-            </select>
-            </label>
-            <label className="text-xs font-medium text-emerald-950">Contribution
-            <select aria-label={`Contribution du partenaire ${index + 1}`} className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" value={partner.role} onChange={(event) => update({ ...relations, partners: replacePartner(relations.partners ?? [], index, { ...partner, role: event.target.value as ActionOrganizationalPartner["role"] }) })}>
-              {partnerRoles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
-            </select>
-            </label>
-            <button type="button" className="min-h-11 rounded-lg border border-emerald-300 bg-white px-3 text-sm font-medium" onClick={() => { setPartnerKeys(renderedPartnerKeys.filter((_, partnerIndex) => partnerIndex !== index)); update({ ...relations, partners: currentPartners.filter((_, partnerIndex) => partnerIndex !== index) }); }}>Retirer</button>
-          </div>
-        ))}
-        {(relations.partners?.length ?? 0) < 10 ? (
-          <button type="button" className="min-h-11 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-semibold text-emerald-900" onClick={() => { setPartnerKeys([...renderedPartnerKeys, `${partnerKeyPrefix}-partner-${nextPartnerKey}`]); setNextPartnerKey(nextPartnerKey + 1); update({ ...relations, partners: [...currentPartners, { organizerType: defaultPartnerType(form.organizerType), name: "", role: "other" }] }); }}>Ajouter un partenaire</button>
-        ) : null}
-        {(relations.partners?.length ?? 0) < 10 ? <div className="space-y-2">
-          <button type="button" className="min-h-11 rounded-lg border px-3 text-sm" onClick={() => { void loadDirectory(); }}>Choisir un partenaire dans l’annuaire</button>
-          {directoryError ? <p role="alert">{directoryError}</p> : null}
-          {directory.length ? <label className="block text-sm">Structure référencée
-            <select className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3" value="" onChange={(event) => {
-              const entry = directory.find(({ id }) => id === event.target.value);
-              if (!entry || currentPartners.some((partner) => partner.directoryEntryId === entry.id)) return;
-              const organizerType = entry.kind === "association" ? "association" : entry.kind === "entreprise" || entry.kind === "commerce" ? "company" : entry.kind === "etablissement_enseignement" ? "school" : "collective";
-              setPartnerKeys([...renderedPartnerKeys, `${partnerKeyPrefix}-partner-${nextPartnerKey}`]);
-              setNextPartnerKey(nextPartnerKey + 1);
-              update({ ...relations, partners: [...currentPartners, { structureKey: crypto.randomUUID(), directoryEntryId: entry.id, organizerType, name: entry.name, role: "other" }] });
-            }}>
-              <option value="">Sélectionner une fiche publique</option>
-              {directory.filter((entry) => entry.kind !== "evenement" && !currentPartners.some((partner) => partner.directoryEntryId === entry.id)).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-            </select>
-          </label> : null}
-        </div> : null}
-      </div>
+      <OrganizationalPartnersEditor form={form} relations={relations} currentPartners={currentPartners} renderedPartnerKeys={renderedPartnerKeys} partnerKeyPrefix={partnerKeyPrefix} nextPartnerKey={nextPartnerKey} setNextPartnerKey={setNextPartnerKey} setPartnerKeys={setPartnerKeys} directory={directory} directoryError={directoryError} loadDirectory={loadDirectory} declaredStructures={declaredStructures} update={update} label={copy.partnersLabel} />
 
       <fieldset className="space-y-2 rounded-lg border border-emerald-200 bg-white p-3">
         <legend className="font-semibold">Répartition de la collecte</legend>
@@ -246,6 +151,136 @@ export function ActionOrganizationalRelationsSection({ form, updateField, direct
     </div>
   );
   return embedded ? content : <section aria-labelledby="organizational-relations-title">{content}</section>;
+}
+
+function OrganizationalInitiatorEditor({ form, relations, copy, declaredStructures, update }: {
+  form: FormState;
+  relations: ActionOrganizationalRelations;
+  copy: ReturnType<typeof getRelationCopy>;
+  declaredStructures: Array<{ structureKey: string; name: string; organizerType: Exclude<OrganizerType, "spontaneous"> }>;
+  update: (next: ActionOrganizationalRelations) => void;
+}) {
+  const initiator = relations.initiator;
+  return <>
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium text-emerald-950">{copy.initiatorLabel}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm">
+          <input type="radio" name="organizational-initiator-kind" checked={initiator?.kind === "organizer"} onChange={() => update({ ...relations, initiator: { kind: "organizer" } })} className="accent-emerald-700" />
+          {copy.organizerInitiative}
+        </label>
+        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm">
+          <input type="radio" name="organizational-initiator-kind" checked={initiator?.kind === "external_structure"} onChange={() => update({ ...relations, initiator: { kind: "external_structure", organizerType: defaultExternalType(form.organizerType), name: "" } })} className="accent-emerald-700" />
+          {form.organizerType === "association" || form.organizerType === "student_association" ? "Initiative d’une autre structure" : "Initiative d’une structure externe"}
+        </label>
+        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm sm:col-span-2">
+          <input type="radio" name="organizational-initiator-kind" checked={!initiator} onChange={() => update({ ...relations, initiator: undefined })} className="accent-emerald-700" />
+          Non renseignée
+        </label>
+      </div>
+    </fieldset>
+    {initiator?.kind === "external_structure" ? <div className="grid gap-2 sm:grid-cols-2">
+      <label className="text-sm font-medium text-emerald-950">Structure à l’initiative
+        <select className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" value={initiator.structureKey ?? "external"} onChange={(event) => {
+          const selected = declaredStructures.find(({ structureKey }) => structureKey === event.target.value);
+          update({ ...relations, initiator: selected ? { kind: "external_structure", structureKey: selected.structureKey, organizerType: selected.organizerType, name: selected.name } : { kind: "external_structure", organizerType: initiator.organizerType, name: initiator.structureKey ? "" : initiator.name } });
+        }}>
+          <option value="external">Nouvelle structure extérieure</option>
+          {declaredStructures.map((structure) => <option key={structure.structureKey} value={structure.structureKey}>{structure.name}</option>)}
+        </select>
+      </label>
+      {initiator.structureKey ? <p className="flex min-h-11 items-center rounded-lg border border-emerald-100 bg-emerald-50 px-3 text-sm text-emerald-950">{declaredStructures.find(({ structureKey }) => structureKey === initiator.structureKey)?.name ?? initiator.name}</p> : <>
+        <label className="text-sm font-medium text-emerald-950">Type de structure
+          <select className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" value={initiator.organizerType} onChange={(event) => update({ ...relations, initiator: { ...initiator, organizerType: event.target.value as typeof initiator.organizerType } })}>
+            {organizationTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-emerald-950">Nom déclaré
+          <input className="mt-1 block min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3" maxLength={120} value={initiator.name} onChange={(event) => update({ ...relations, initiator: { ...initiator, name: event.target.value } })} />
+        </label>
+      </>}
+    </div> : null}
+  </>;
+}
+
+function OrganizationalPartnersEditor({ form, relations, currentPartners, renderedPartnerKeys, partnerKeyPrefix, nextPartnerKey, setNextPartnerKey, setPartnerKeys, directory, directoryError, loadDirectory, declaredStructures, update, label }: {
+  form: FormState;
+  relations: ActionOrganizationalRelations;
+  currentPartners: ActionOrganizationalPartner[];
+  renderedPartnerKeys: string[];
+  partnerKeyPrefix: string;
+  nextPartnerKey: number;
+  setNextPartnerKey: (value: number) => void;
+  setPartnerKeys: (value: string[]) => void;
+  directory: Array<{ id: string; name: string; kind: string }>;
+  directoryError: string | null;
+  loadDirectory: () => Promise<void>;
+  declaredStructures: Array<{ structureKey: string; name: string; organizerType: Exclude<OrganizerType, "spontaneous"> }>;
+  update: (next: ActionOrganizationalRelations) => void;
+  label: string;
+}) {
+  const appendKey = () => {
+    setPartnerKeys([...renderedPartnerKeys, `${partnerKeyPrefix}-partner-${nextPartnerKey}`]);
+    setNextPartnerKey(nextPartnerKey + 1);
+  };
+  const addPartner = (partner: ActionOrganizationalPartner) => update({ ...relations, partners: [...currentPartners, partner] });
+  const atCapacity = currentPartners.length >= 10;
+  return <div className="space-y-2">
+    <h4 className="text-sm font-medium text-emerald-950">{label}</h4>
+    {currentPartners.map((partner, index) => <div className="grid gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_auto]" key={renderedPartnerKeys[index]}>
+      <label className="text-xs font-medium text-emerald-950">Structure partenaire
+        <select className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" disabled={Boolean(partner.directoryEntryId)} value={partner.directoryEntryId ? "directory" : partner.structureKey ?? "external"} onChange={(event) => {
+          const selected = declaredStructures.find(({ structureKey }) => structureKey === event.target.value);
+          update({ ...relations, partners: replacePartner(currentPartners, index, selected ? { ...partner, structureKey: selected.structureKey, organizerType: selected.organizerType, name: selected.name } : { ...partner, structureKey: undefined, name: "" }) });
+        }}>
+          <option value="external">Nouvelle structure partenaire</option>
+          {partner.directoryEntryId ? <option value="directory">Fiche de l’annuaire</option> : null}
+          {declaredStructures.map((structure) => <option key={structure.structureKey} value={structure.structureKey}>{structure.name}</option>)}
+        </select>
+      </label>
+      {partner.structureKey ? <p className="flex min-h-11 items-center rounded-lg border border-emerald-100 bg-emerald-50 px-3 text-sm text-emerald-950">{declaredStructures.find(({ structureKey }) => structureKey === partner.structureKey)?.name ?? partner.name}</p> : <label className="text-xs font-medium text-emerald-950">Nom du partenaire
+        <input id={`org-partner-name-${index}`} className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" maxLength={120} placeholder="Nom de la structure" value={partner.name} onChange={(event) => update({ ...relations, partners: replacePartner(currentPartners, index, { ...partner, name: event.target.value }) })} />
+      </label>}
+      <label className="text-xs font-medium text-emerald-950">Type de structure
+        <select className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" value={partner.organizerType} disabled={Boolean(partner.structureKey)} onChange={(event) => update({ ...relations, partners: replacePartner(currentPartners, index, { ...partner, organizerType: event.target.value as ActionOrganizationalPartner["organizerType"] }) })}>
+          {organizationTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+        </select>
+      </label>
+      <label className="text-xs font-medium text-emerald-950">Contribution
+        <select aria-label={`Contribution du partenaire ${index + 1}`} className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" value={partner.role} onChange={(event) => update({ ...relations, partners: replacePartner(currentPartners, index, { ...partner, role: event.target.value as ActionOrganizationalPartner["role"] }) })}>
+          {partnerRoles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+        </select>
+      </label>
+      <button type="button" className="min-h-11 rounded-lg border border-emerald-300 bg-white px-3 text-sm font-medium" onClick={() => { setPartnerKeys(renderedPartnerKeys.filter((_, partnerIndex) => partnerIndex !== index)); update({ ...relations, partners: currentPartners.filter((_, partnerIndex) => partnerIndex !== index) }); }}>Retirer</button>
+    </div>)}
+    {!atCapacity ? <button type="button" className="min-h-11 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-semibold text-emerald-900" onClick={() => { appendKey(); addPartner({ organizerType: defaultPartnerType(form.organizerType), name: "", role: "other" }); }}>Ajouter un partenaire</button> : null}
+    {!atCapacity ? <div className="space-y-2">
+      <button type="button" className="min-h-11 rounded-lg border px-3 text-sm" onClick={() => { void loadDirectory(); }}>Choisir un partenaire dans l’annuaire</button>
+      {directoryError ? <p role="alert">{directoryError}</p> : null}
+      <DirectoryPartnerSelect directory={directory} currentPartners={currentPartners} appendKey={appendKey} addPartner={addPartner} />
+    </div> : null}
+  </div>;
+}
+
+function DirectoryPartnerSelect({ directory, currentPartners, appendKey, addPartner }: {
+  directory: Array<{ id: string; name: string; kind: string }>;
+  currentPartners: ActionOrganizationalPartner[];
+  appendKey: () => void;
+  addPartner: (partner: ActionOrganizationalPartner) => void;
+}) {
+  if (!directory.length) return null;
+  return <label className="block text-sm">Structure référencée
+    <select className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3" value="" onChange={(event) => {
+      const entry = directory.find(({ id }) => id === event.target.value);
+      if (!entry || currentPartners.some((partner) => partner.directoryEntryId === entry.id)) return;
+      const organizerType = entry.kind === "association" ? "association" : entry.kind === "entreprise" || entry.kind === "commerce" ? "company" : entry.kind === "etablissement_enseignement" ? "school" : "collective";
+      appendKey();
+      addPartner({ structureKey: crypto.randomUUID(), directoryEntryId: entry.id, organizerType, name: entry.name, role: "other" });
+    }}>
+      <option value="">Sélectionner une fiche publique</option>
+      {directory.filter((entry) => entry.kind !== "evenement" && !currentPartners.some((partner) => partner.directoryEntryId === entry.id)).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+    </select>
+  </label>;
 }
 
 export function shouldShowActionOrganizationalRelations(form: FormState): boolean {
