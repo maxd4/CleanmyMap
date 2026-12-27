@@ -13,6 +13,8 @@ import { DASHBOARD_ROUTE } from "@/lib/accueil-pilotage-routes";
 import { canRequestGeolocation } from "@/lib/browser/geolocation";
 import { logFailure } from "@/lib/logging/failure-log";
 import { createAction } from "@/lib/actions/http";
+import { findMatchingGeometry } from "@/lib/geo/geometry-reference";
+import type { ActionDrawing } from "@/lib/actions/types";
 import type { WasteCategorySlug } from "@/lib/waste";
 import { WasteCategorySelector, WasteFieldSummary } from "@/components/waste/waste-category-selector";
 import {
@@ -26,6 +28,17 @@ import {
 import { CleanPlaceObservationFields, type CleanPlaceGeometryMode } from "./clean-place-observation-fields";
 
 const PENDING_DRAFT_STORAGE_KEY = "cmm:signalement:pending-draft:v1";
+
+function hasCleanPlaceGeometry(
+  geometryMode: CleanPlaceGeometryMode,
+  label: string,
+  drawing: ActionDrawing | null,
+  location: { lat: number; lng: number } | null,
+): boolean {
+  if (geometryMode === "point") return Boolean(location);
+  if (geometryMode === "declared_area") return drawing?.kind === "polygon";
+  return findMatchingGeometry(label)?.kind === "polygon";
+}
 
 export type TrashSpotterObservationFormProps = {
   initialLocation?: { lat: number; lng: number } | null;
@@ -216,8 +229,8 @@ function isQuickSignalementValid(params: QuickSignalementSubmissionParams): bool
   const needsPoint = !params.isCleanPlace || params.geometryMode === "point";
   return (params.isCleanPlace || params.selectedCategories.length > 0)
     && (!needsPoint || Boolean(params.location))
-    && (!params.isCleanPlace || Boolean(params.cleanPlaceLabel.trim()))
-    && (params.geometryMode !== "declared_area" || params.drawing?.kind === "polygon");
+    && (!params.isCleanPlace || params.cleanPlaceLabel.trim().length >= 2)
+    && (!params.isCleanPlace || hasCleanPlaceGeometry(params.geometryMode, params.cleanPlaceLabel, params.drawing, params.location));
 }
 
 function savePendingQuickSignalementDraft(params: QuickSignalementSubmissionParams): void {
@@ -482,8 +495,9 @@ type QuickSignalementFormFieldsProps = {
 };
 
 function QuickSignalementFormFields(props: QuickSignalementFormFieldsProps) {
+  const cleanPlaceGeometryValid = hasCleanPlaceGeometry(props.geometryMode, props.cleanPlaceLabel, props.drawing, props.location);
   const canSubmit = props.isCleanPlace
-    ? props.cleanPlaceLabel.trim().length >= 2 && (props.geometryMode !== "declared_area" || props.drawing?.kind === "polygon") && (props.geometryMode !== "point" || Boolean(props.location))
+    ? props.cleanPlaceLabel.trim().length >= 2 && cleanPlaceGeometryValid
     : Boolean(props.location) && props.selectedCategories.length > 0;
   return <div className="space-y-12">
     <QuickSignalementLocationAndCategories isCleanPlace={props.isCleanPlace} locStatus={props.locStatus} setRecordType={props.setRecordType} setError={props.setError} selectedCategories={props.selectedCategories} setSelectedCategories={props.setSelectedCategories} />

@@ -63,7 +63,7 @@ export function CleanPlaceObservationFields({
     {geometryMode === "point" ? <p className="text-sm text-emerald-50/80">Cliquez sur la carte pour choisir le point observé. La position GPS reste disponible.</p> : null}
     {geometryMode === "declared_area" ? <p className="text-sm text-emerald-50/80">Dessinez le contour constaté. Il décrit la zone déclarée, sans affirmer que toute sa surface a été vérifiée.</p> : null}
     {geometryMode === "reference_area" ? <p className="text-sm text-emerald-50/80">Ce contour approximatif vient du libellé et reste une emprise de référence ; il ne prouve pas une observation exhaustive.</p> : null}
-    {geometryMode !== "point" && !referencePolygon && geometryMode === "reference_area" ? <p className="text-sm text-amber-200">Aucun contour de référence ne correspond à ce libellé.</p> : null}
+    {geometryMode === "reference_area" && !referencePolygon ? <p className="text-sm text-amber-200">Aucun contour de référence ne correspond à ce libellé.</p> : null}
     <ActionDrawingMap
       locationCoordinates={geometryMode === "point" ? pointCoordinates : null}
       pointSelectionEnabled={geometryMode === "point"}

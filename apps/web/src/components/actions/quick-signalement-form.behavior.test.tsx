@@ -55,6 +55,35 @@ function createdResponse() {
 }
 
 describe("TrashSpotterObservationForm behavior", () => {
+  it("requires a two-character clean-place label before enabling submission", () => {
+    mount();
+    act(() => findButton("Lieu constaté propre").click());
+
+    setCleanPlaceLabel("J");
+    expect(findButton("Signaler le lieu propre").disabled).toBe(true);
+
+    setCleanPlaceLabel("AB");
+    expect(findButton("Signaler le lieu propre").disabled).toBe(false);
+  });
+
+  it("blocks reference-area submission if the label no longer resolves to a polygon", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    act(() => findButton("Lieu constaté propre").click());
+
+    setCleanPlaceLabel("Bois de Vincennes");
+    const referenceArea = findButton("Emprise de référence");
+    expect(referenceArea.disabled).toBe(false);
+    act(() => referenceArea.click());
+    expect(findButton("Signaler le lieu propre").disabled).toBe(false);
+
+    setCleanPlaceLabel("Rue du quartier");
+    expect(referenceArea.disabled).toBe(true);
+    expect(findButton("Signaler le lieu propre").disabled).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("prevents a repeated submission while the first signalement is unresolved", async () => {
     const created = deferred<Response>();
     const fetchMock = vi.fn(() => created.promise);
