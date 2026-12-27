@@ -1,6 +1,14 @@
 import { normalizeActionInterventionMode } from "./intervention-mode";
-import { isOrganizerType } from "./organizer-type";
 import type { OrganizerType } from "./organizer-type";
+import {
+  normalizeActionOrganizationalRelations,
+  type ActionOrganizationalRelations,
+} from "./preparation-contract-organizational-relations";
+export {
+  normalizeActionOrganizationalRelations,
+  type ActionOrganizationalPartner,
+  type ActionOrganizationalRelations,
+} from "./preparation-contract-organizational-relations";
 
 export const ACTION_ACCESSIBILITY_STATUSES = [
   "not_evaluated",
@@ -59,28 +67,51 @@ export type ActionEquipmentNeed = {
   quantity: number;
 };
 
+type ParsedEquipmentNeed = {
+  need: ActionEquipmentNeed;
+  catalogKey: ActionEquipmentNeedCatalogKey | null;
+  customLabelKey: string | null;
+};
+
+function parseEquipmentNeed(raw: unknown): ParsedEquipmentNeed | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const item = raw as Record<string, unknown>;
+  const id = typeof item.id === "string" ? item.id.trim() : "";
+  const catalog = ACTION_EQUIPMENT_NEED_CATALOG.find((option) => option.key === item.catalogKey);
+  const label = catalog?.label ?? (typeof item.label === "string" ? item.label.trim() : "");
+  const quantity = item.quantity;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+    || !label || label.length > 120 || typeof quantity !== "number"
+    || !Number.isInteger(quantity) || quantity < 1 || quantity > 10_000) return null;
+  return {
+    need: { id, catalogKey: catalog?.key ?? null, label, quantity },
+    catalogKey: catalog?.key ?? null,
+    customLabelKey: catalog ? null : label.toLocaleLowerCase("fr-FR"),
+  };
+}
+
+function isDuplicateEquipmentNeed(candidate: ParsedEquipmentNeed, seenIds: Set<string>, seenCatalog: Set<string>, seenCustomLabels: Set<string>): boolean {
+  return seenIds.has(candidate.need.id)
+    || (candidate.catalogKey !== null && seenCatalog.has(candidate.catalogKey))
+    || (candidate.customLabelKey !== null && seenCustomLabels.has(candidate.customLabelKey));
+}
+
+function rememberEquipmentNeed(candidate: ParsedEquipmentNeed, seenIds: Set<string>, seenCatalog: Set<string>, seenCustomLabels: Set<string>): void {
+  seenIds.add(candidate.need.id);
+  if (candidate.catalogKey) seenCatalog.add(candidate.catalogKey);
+  if (candidate.customLabelKey) seenCustomLabels.add(candidate.customLabelKey);
+}
+
 export function normalizeActionEquipmentNeeds(value: unknown): ActionEquipmentNeed[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const seenIds = new Set<string>();
   const seenCatalog = new Set<string>();
   const seenCustomLabels = new Set<string>();
   const items = value.flatMap((raw): ActionEquipmentNeed[] => {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
-    const item = raw as Record<string, unknown>;
-    const id = typeof item.id === "string" ? item.id.trim() : "";
-    const catalog = ACTION_EQUIPMENT_NEED_CATALOG.find((option) => option.key === item.catalogKey);
-    const label = catalog?.label ?? (typeof item.label === "string" ? item.label.trim() : "");
-    const quantity = item.quantity;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
-      || seenIds.has(id) || !label || label.length > 120 || typeof quantity !== "number"
-      || !Number.isInteger(quantity) || quantity < 1 || quantity > 10_000) return [];
-    if (catalog && seenCatalog.has(catalog.key)) return [];
-    const customLabelKey = catalog ? null : label.toLocaleLowerCase("fr-FR");
-    if (customLabelKey && seenCustomLabels.has(customLabelKey)) return [];
-    seenIds.add(id);
-    if (catalog) seenCatalog.add(catalog.key);
-    if (customLabelKey) seenCustomLabels.add(customLabelKey);
-    return [{ id, catalogKey: catalog?.key ?? null, label, quantity }];
+    const candidate = parseEquipmentNeed(raw);
+    if (!candidate || isDuplicateEquipmentNeed(candidate, seenIds, seenCatalog, seenCustomLabels)) return [];
+    rememberEquipmentNeed(candidate, seenIds, seenCatalog, seenCustomLabels);
+    return [candidate.need];
   }).slice(0, 30);
   return items;
 }
@@ -222,8 +253,7 @@ export function normalizePreparationChecklist(
   return normalized;
 }
 
-export function normalizeActionPreparationContract<T extends object>(data: T): T {
-  const next = { ...data } as Record<string, unknown>;
+function normalizeOrganizerReferenceAndRelations(next: Record<string, unknown>): void {
   if ("organizerReferenceStatus" in next && next.organizerReferenceStatus !== "referenced" && next.organizerReferenceStatus !== "declared_unreferenced") {
     delete next.organizerReferenceStatus;
   }
@@ -232,6 +262,9 @@ export function normalizeActionPreparationContract<T extends object>(data: T): T
     if (relations) next.organizationalRelations = relations;
     else delete next.organizationalRelations;
   }
+}
+
+function normalizeAccessibilityDescriptions(next: Record<string, unknown>): void {
   for (const field of ["accessibilityPausePlan", "accessibilityEarlyDeparturePlan"] as const) {
     const value = next[field];
     if (typeof value === "string" && value.trim().length > 0 && value.trim().length <= 500) next[field] = value.trim();
@@ -255,6 +288,9 @@ export function normalizeActionPreparationContract<T extends object>(data: T): T
     if (typeof date === "string" && isValidCalendarDate(date)) next["accessibilityConditionsVerifiedAt"] = date;
     else delete next["accessibilityConditionsVerifiedAt"];
   }
+}
+
+function normalizeAccessibilityStatuses(next: Record<string, unknown>): void {
   if ("accessibilityObservedMeasures" in next) {
     const observedMeasures = normalizeAccessibilityObservedMeasures(next["accessibilityObservedMeasures"]);
     if (observedMeasures) next["accessibilityObservedMeasures"] = observedMeasures;
@@ -270,6 +306,9 @@ export function normalizeActionPreparationContract<T extends object>(data: T): T
     if (accessibilityStatus) next["accessibilityStatus"] = accessibilityStatus;
     else delete next["accessibilityStatus"];
   }
+}
+
+function normalizeAccessibilityRouteVersion(next: Record<string, unknown>): void {
   if ("accessibilityAlternativeRouteVersionId" in next) {
     const selectedVersionId = next["accessibilityAlternativeRouteVersionId"];
     const versioning = next["routeVersioning"];
@@ -289,6 +328,9 @@ export function normalizeActionPreparationContract<T extends object>(data: T): T
       delete next["accessibilityAlternativeRouteVersionId"];
     }
   }
+}
+
+function normalizePreparationSupplies(next: Record<string, unknown>): void {
   if ("suggestedMaterials" in next) {
     const suggestedMaterials = normalizeSuggestedMaterials(next["suggestedMaterials"]);
     if (suggestedMaterials && suggestedMaterials.length > 0) next["suggestedMaterials"] = suggestedMaterials;
@@ -309,128 +351,17 @@ export function normalizeActionPreparationContract<T extends object>(data: T): T
     if (preparationChecklist && preparationChecklist.length > 0) next["preparationChecklist"] = preparationChecklist;
     else delete next["preparationChecklist"];
   }
+}
+
+export function normalizeActionPreparationContract<T extends object>(data: T): T {
+  const next = { ...data } as Record<string, unknown>;
+  normalizeOrganizerReferenceAndRelations(next);
+  normalizeAccessibilityDescriptions(next);
+  normalizeAccessibilityStatuses(next);
+  normalizeAccessibilityRouteVersion(next);
+  normalizePreparationSupplies(next);
   return next as T;
 }
-type ActionOrganizationalInitiator =
-  | { kind: "organizer" }
-  | { kind: "external_structure"; organizerType: Exclude<OrganizerType, "spontaneous">; name: string; structureKey?: string };
-export type ActionOrganizationalPartner = {
-  organizerType: Exclude<OrganizerType, "spontaneous">;
-  name: string;
-  role: "material" | "logistics" | "funding" | "participants" | "other";
-  structureKey?: string;
-  directoryEntryId?: string;
-};
-type ActionCoorganizingStructure = {
-  structureKey: string;
-  organizerType: Exclude<OrganizerType, "spontaneous">;
-  organizerId: string | null;
-  name: string;
-  expectedParticipants: number;
-};
-type ActionParticipantOrigin = { category: string };
-export type ActionOrganizationalRelations = {
-  initiator?: ActionOrganizationalInitiator;
-  partners?: ActionOrganizationalPartner[];
-  participantOrigins?: ActionParticipantOrigin[];
-  coorganizers?: ActionCoorganizingStructure[];
-  primaryExpectedParticipants?: number;
-  independentExpectedParticipants?: number;
-  expectedTeamCount?: number;
-  /** Explicit collection contributors. Absence preserves the historical undeclared state. */
-  collectionContributorKeys?: string[];
-};
-
-const PARTNER_ROLES = new Set(["material", "logistics", "funding", "participants", "other"]);
-
-export function normalizeActionOrganizationalRelations(
-  value: unknown,
-  options: { preserveDraftValues?: boolean } = {},
-): ActionOrganizationalRelations | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const source = value as Record<string, unknown>;
-  const result: ActionOrganizationalRelations = {};
-  const initiator = source.initiator;
-  if (initiator && typeof initiator === "object" && !Array.isArray(initiator)) {
-    const candidate = initiator as Record<string, unknown>;
-    if (candidate.kind === "organizer") result.initiator = { kind: "organizer" };
-    else if (candidate.kind === "external_structure" && isNonSpontaneousOrganizerType(candidate.organizerType) && typeof candidate.name === "string") {
-      const name = candidate.name.trim();
-      const structureKey = typeof candidate.structureKey === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.structureKey) ? candidate.structureKey : undefined;
-      if ((structureKey || name.length > 0) && name.length <= 120) result.initiator = { kind: "external_structure", organizerType: candidate.organizerType, name, ...(structureKey ? { structureKey } : {}) };
-    }
-  }
-  if (Array.isArray(source.partners)) {
-    const partners = source.partners.flatMap((item) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
-      const candidate = item as Record<string, unknown>;
-      if (!isNonSpontaneousOrganizerType(candidate.organizerType) || typeof candidate.name !== "string" || typeof candidate.role !== "string" || !PARTNER_ROLES.has(candidate.role)) return [];
-      const name = candidate.name.trim();
-      const structureKey = typeof candidate.structureKey === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.structureKey) ? candidate.structureKey : undefined;
-      const directoryEntryId = typeof candidate.directoryEntryId === "string" && candidate.directoryEntryId.trim().length <= 200 ? candidate.directoryEntryId.trim() : "";
-      return name.length > 0 && name.length <= 120 ? [{ organizerType: candidate.organizerType, name, role: candidate.role as ActionOrganizationalPartner["role"], ...(structureKey ? { structureKey } : {}), ...(directoryEntryId ? { directoryEntryId } : {}) }] : [];
-    }).slice(0, 10);
-    if (partners.length) result.partners = partners;
-  }
-  if (Array.isArray(source.collectionContributorKeys)) {
-    result.collectionContributorKeys = [...new Set(source.collectionContributorKeys.filter((key): key is string =>
-      typeof key === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)
-    ))].slice(0, 20);
-  }
-  if (Array.isArray(source.participantOrigins)) {
-    const seenOrigins = new Set<string>();
-    const participantOrigins = source.participantOrigins.flatMap((item) => {
-      const category = item && typeof item === "object" && !Array.isArray(item) ? (item as Record<string, unknown>).category : null;
-      if (typeof category !== "string") return [];
-      const normalized = category.trim();
-      if (normalized.length === 0 || normalized.length > 80 || seenOrigins.has(normalized.toLocaleLowerCase())) return [];
-      seenOrigins.add(normalized.toLocaleLowerCase());
-      return [{ category: normalized }];
-    }).slice(0, 12);
-    if (participantOrigins.length) result.participantOrigins = participantOrigins;
-  }
-  for (const field of ["primaryExpectedParticipants", "independentExpectedParticipants"] as const) {
-    const count = source[field];
-    if (typeof count === "number" && (options.preserveDraftValues || (Number.isInteger(count) && count >= 0 && count <= 10000))) result[field] = count;
-  }
-  let legacyTeamTotal = 0;
-  let hasLegacyTeamCount = false;
-  for (const field of ["primaryExpectedTeams", "independentExpectedTeams"] as const) {
-    const count = source[field];
-    if (typeof count === "number" && (options.preserveDraftValues || (Number.isInteger(count) && count >= 0 && count <= 10000))) {
-      legacyTeamTotal += count;
-      hasLegacyTeamCount = true;
-    }
-  }
-  const expectedTeamCount = source.expectedTeamCount;
-  if (typeof expectedTeamCount === "number" && (options.preserveDraftValues || (Number.isInteger(expectedTeamCount) && expectedTeamCount >= 0 && expectedTeamCount <= 10000))) result.expectedTeamCount = expectedTeamCount;
-  if (Array.isArray(source.coorganizers)) {
-    const seenKeys = new Set<string>();
-    const coorganizers = source.coorganizers.flatMap((item) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
-      const candidate = item as Record<string, unknown>;
-      const structureKey = typeof candidate.structureKey === "string" ? candidate.structureKey.trim() : "";
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(structureKey) || seenKeys.has(structureKey)) return [];
-      if (!isNonSpontaneousOrganizerType(candidate.organizerType) || typeof candidate.name !== "string") return [];
-      const name = candidate.name.trim().slice(0, 120);
-      const expectedParticipants = candidate.expectedParticipants;
-      const expectedTeams = candidate.expectedTeams;
-      if ((!name && !options.preserveDraftValues)
-        || typeof expectedParticipants !== "number"
-        || (!options.preserveDraftValues && (!Number.isInteger(expectedParticipants) || expectedParticipants < 0 || expectedParticipants > 10000))) return [];
-      seenKeys.add(structureKey);
-      if (typeof expectedTeams === "number" && (options.preserveDraftValues || (Number.isInteger(expectedTeams) && expectedTeams >= 0 && expectedTeams <= 10000))) {
-        legacyTeamTotal += expectedTeams;
-        hasLegacyTeamCount = true;
-      }
-      return [{ structureKey, organizerType: candidate.organizerType, organizerId: typeof candidate.organizerId === "string" && candidate.organizerId.trim() ? candidate.organizerId.trim() : null, name, expectedParticipants }];
-    }).slice(0, 9);
-    if (coorganizers.length) result.coorganizers = coorganizers;
-  }
-  if (result.expectedTeamCount === undefined && hasLegacyTeamCount) result.expectedTeamCount = legacyTeamTotal;
-  return Object.keys(result).length ? result : undefined;
-}
-
 /** Treats spontaneity as the action's global frame, never as a participant origin or a structure. */
 export function normalizeActionOrganizationalRelationsForFrame(
   organizerType: OrganizerType | null | undefined,
@@ -485,8 +416,4 @@ export function resolveActionExpectedParticipants({
       ? primary + (relations?.independentExpectedParticipants ?? 0) + coorganizerTotal
       : validLegacyTotal ?? (relations?.independentExpectedParticipants ?? 0) + coorganizerTotal,
   };
-}
-
-function isNonSpontaneousOrganizerType(value: unknown): value is Exclude<OrganizerType, "spontaneous"> {
-  return isOrganizerType(value) && value !== "spontaneous";
 }

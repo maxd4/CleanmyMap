@@ -14,8 +14,6 @@ import {
 import {
   availableField,
   buildCommunicableReference,
-  buildFieldRoleAttestedMission,
-  buildSpogomiAttestedMission,
   errorField,
   isCommunicableFinalizedAction,
   resolveActionContextValue,
@@ -31,6 +29,7 @@ import {
   type RawSpogomiEventRow,
   type RawSpogomiParticipantRow,
 } from "./engagement-proof-projection.helpers";
+import { collectMissionsByActionId } from "./engagement-proof-projection-missions";
 import type {
   EngagementProofAttestedMission,
   EngagementProofDistinctSections,
@@ -116,76 +115,6 @@ function deduplicateConfirmedParticipantsByActionId(
     byActionId.set(actionId, current ? chooseCanonicalParticipantRow(current, row) : row);
   }
   return byActionId;
-}
-
-function collectMissionsByActionId(
-  sources: LoadedEngagementProofSources,
-  eligibleActionsById: Map<string, RawActionRow>,
-  userId: string,
-): Map<string, EngagementProofAttestedMission[]> {
-  const missionsByActionId = new Map<string, EngagementProofAttestedMission[]>();
-  const seenMissionKeys = new Set<string>();
-
-  for (const row of sources.roleAttestations) {
-    const action = eligibleActionsById.get(row.action_id);
-    if (!action) continue;
-    const mission = buildFieldRoleAttestedMission(row, action, userId);
-    if (!mission) continue;
-    const dedupeKey = `${mission.actionId}:${mission.source}:${mission.roleCode}`;
-    if (seenMissionKeys.has(dedupeKey)) continue;
-    seenMissionKeys.add(dedupeKey);
-    missionsByActionId.set(action.id, [...(missionsByActionId.get(action.id) ?? []), mission]);
-  }
-
-  const spogomiParticipantsByEventId = new Map<string, RawSpogomiParticipantRow>();
-  for (const participant of sources.spogomiParticipants) {
-    if (
-      participant.clerk_id === userId &&
-      participant.account_link_status === "verified" &&
-      participant.attendance_status === "present" &&
-      participant.registration_status !== "withdrawn"
-    ) {
-      spogomiParticipantsByEventId.set(participant.event_id, participant);
-    }
-  }
-
-  const spogomiEventsById = new Map<string, RawSpogomiEventRow>(
-    sources.spogomiEvents.map((event) => [event.id, event]),
-  );
-
-  for (const attestation of sources.spogomiAttestations) {
-    const event = spogomiEventsById.get(attestation.event_id);
-    const participant = spogomiParticipantsByEventId.get(attestation.event_id);
-    if (!event || !participant || participant.id !== attestation.participant_id) continue;
-    const actionId = typeof event.action_id === "string" ? event.action_id : "";
-    const action = eligibleActionsById.get(actionId);
-    if (!action) continue;
-    const mission = buildSpogomiAttestedMission({
-      attestation,
-      participant,
-      event,
-      action,
-      userId,
-    });
-    if (!mission) continue;
-    const dedupeKey = `${mission.actionId}:${mission.source}:${mission.roleCode}:${mission.missionId}`;
-    if (seenMissionKeys.has(dedupeKey)) continue;
-    seenMissionKeys.add(dedupeKey);
-    missionsByActionId.set(action.id, [...(missionsByActionId.get(action.id) ?? []), mission]);
-  }
-
-  for (const [actionId, missions] of missionsByActionId.entries()) {
-    missionsByActionId.set(
-      actionId,
-      [...missions].sort((left, right) =>
-        `${left.actionDate}:${left.roleCode}:${left.missionId}`.localeCompare(
-          `${right.actionDate}:${right.roleCode}:${right.missionId}`,
-        ),
-      ),
-    );
-  }
-
-  return missionsByActionId;
 }
 
 function buildPeriodSummaries(
@@ -384,7 +313,14 @@ export function buildPersonalEngagementProofProjectionFromSources(params: {
     eligibleActionsById.set(action.id, action);
   }
 
-  const missionsByActionId = collectMissionsByActionId(sources, eligibleActionsById, userId);
+  const missionsByActionId = collectMissionsByActionId({
+    roleAttestations: sources.roleAttestations,
+    spogomiParticipants: sources.spogomiParticipants,
+    spogomiEvents: sources.spogomiEvents,
+    spogomiAttestations: sources.spogomiAttestations,
+    eligibleActionsById,
+    userId,
+  });
 
   const participations: EngagementProofParticipationItem[] = [...eligibleActionsById.values()]
     .sort((left, right) =>
