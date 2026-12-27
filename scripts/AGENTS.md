@@ -375,9 +375,12 @@ dépendances exclusives ; une preuve sur worktree mouvant ne vaut pas preuve du 
 
 ## Récupération exceptionnelle d'une chaîne locale non publiable
 
-Comme unique développeur, l'agent est autorisé par défaut et sans confirmation à
-reconstruire toute chaîne locale non publiée `origin/main..HEAD`, même sans intent
-source ou avec des commits empilés. Suivre
+Toute demande d'implémentation ou de publication porte l'autorisation permanente
+du propriétaire pour reconstruire une chaîne locale non publiée avec un rejeu
+exact; aucune confirmation supplémentaire n'est requise si manifeste stable et
+`--dry-run` prouvent l'équivalence. Comme unique développeur, l'agent est autorisé
+par défaut à reconstruire toute chaîne locale non publiée `origin/main..HEAD`,
+même sans intent source ou avec des commits empilés. Suivre
 [`UNPUBLISHED_CHAIN_RECOVERY.md`](ci/UNPUBLISHED_CHAIN_RECOVERY.md) pour le backup
 et les preuves. Les quatre étapes sont :
 
