@@ -359,6 +359,27 @@ planifiée : elles ne sont ni des `stops`, ni des observations, ni des
 prédictions et ne reçoivent aucun score, priorité scientifique ou provenance
 de pollution.
 
+#### Cool-down des parcours récents
+
+Le planner applique `recent-cleaning-cooldown-v1` aux cibles situées à moins de
+20 m d’une ligne GPS ou GPX exploitable d’une action publique approuvée,
+terminée et datée. Une action dans les 30 jours opérationnels précédant le
+calcul multiplie par 0,25 la contribution de priorité de la cible avant la
+limitation du pool et la sélection. Cette fenêtre est une règle de priorisation
+du planner ; elle ne prouve pas qu’une rue est durablement propre et ne modifie
+ni `observed`, ni un snapshot ou une action historique. Les lignes
+`operationalRoute` planifiées, les géométries absentes ou invalides et les
+actions non validées ne créent aucune couverture.
+
+Une observation `observed` plus récente que le parcours correspondant annule
+le malus pour cette cible. La trace conserve, pour chaque cible évaluée, la
+version de règle, la date d’action retenue, la distance de correspondance et
+la décision `recently_cleaned_within_cooldown` ou son motif de non-application.
+Une source plafonnée ou contenant des lignes inexploitables est signalée
+partielle ; une source indisponible ne produit aucun cool-down. Les snapshots
+déjà générés restent immuables : cette règle ne s’applique qu’aux nouvelles
+recommandations.
+
 Le rendu public de la carte dessine les lignes des boucles avec leurs couleurs,
 les secteurs et les passages planifiés explicitement marqués ; les arrêts
 techniques du planner ne sont pas affichés comme étapes publiques. Une

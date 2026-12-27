@@ -2,6 +2,7 @@ export { buildInitialActionRegistrationRows } from "./persistence/participants";
 
 export {
   fetchActions,
+  fetchPublicCompletedActionRouteGeometries,
   fetchRecentActionsByUser,
   loadActionById,
   loadActionResumeRowById,

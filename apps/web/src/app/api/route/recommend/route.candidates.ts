@@ -15,6 +15,7 @@ import { resolveRouteDataStatus } from "@/lib/route/route-data-status";
 import { loadRouteRecommendationSource } from "@/lib/route/route-recommendation-loader";
 import { buildTrashSpotterRouteCandidates } from "@/lib/route/trash-spotter-recommendation";
 import { loadCachedRouteEventSignalContext } from "@/lib/route/route-event-pressure-loader";
+import { loadRouteRecentCleaningCooldownHistory } from "@/lib/route/route-recent-cleaning-cooldown-loader";
 import type { RouteEventSignalContext } from "@/lib/route/route-event-pressure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -75,12 +76,18 @@ export async function loadRouteCandidateData(
   municipalCleaningSnapshot?: ReturnType<typeof loadMunicipalCleaningServiceabilitySnapshot>;
   dataStatus: ReturnType<typeof resolveRouteDataStatus>;
   routeEventSignalContext: RouteEventSignalContext;
+  recentCleaningCooldownHistory: Awaited<ReturnType<typeof loadRouteRecentCleaningCooldownHistory>>;
+  recentCleaningAsOf: string;
 }> {
-  const { items: contracts, isTruncated, sourceHealth } =
-    await loadRouteRecommendationSource(supabase, {
+  const recentCleaningAsOf = new Date().toISOString();
+  const [routeSource, recentCleaningCooldownHistory] = await Promise.all([
+    loadRouteRecommendationSource(supabase, {
       limit: 600,
       floorDate: defaultRouteRecommendationFloorDate(),
-    });
+    }),
+    loadRouteRecentCleaningCooldownHistory(supabase, recentCleaningAsOf),
+  ]);
+  const { items: contracts, isTruncated, sourceHealth } = routeSource;
 
   const actionableCandidates = buildTrashSpotterActionableCandidates(contracts);
   const routeEventSignalContext = await loadCachedRouteEventSignalContext(
@@ -139,5 +146,7 @@ export async function loadRouteCandidateData(
     municipalCleaningSnapshot,
     dataStatus,
     routeEventSignalContext,
+    recentCleaningCooldownHistory,
+    recentCleaningAsOf,
   };
 }

@@ -479,6 +479,7 @@ function buildRouteProofTrace(
     multiRoute: context.multiRouteTrace,
     operationalBudget: context.operationalBudget,
     weatherContext: input.weatherContext,
+    recentCleaningCooldown: planning.recentCleaningCooldown,
   });
 }
 

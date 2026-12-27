@@ -1,4 +1,4 @@
-import type { ActionMapViewportQuery, ActionStatus } from "@/lib/actions/types";
+import type { ActionGeometrySource, ActionMapViewportQuery, ActionStatus } from "@/lib/actions/types";
 import type { ActionRow } from "@/types/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionQuery } from "@/lib/actions/query";
@@ -58,6 +58,7 @@ type ActionListParams = {
   includePrivateActions?: boolean;
   locationLabelPattern?: string;
   departmentCode?: string;
+  geometrySources?: readonly ActionGeometrySource[];
 };
 
 const PUBLIC_ACTION_PAGE_SIZE = 1000;
@@ -115,6 +116,9 @@ function buildActionListQuery(
   }
   if (params.departmentCode) {
     nextQuery = nextQuery.eq("department_code", params.departmentCode);
+  }
+  if (params.geometrySources) {
+    nextQuery = nextQuery.in("geometry_source", [...params.geometrySources]);
   }
 
   if (policyFields.includes("moderation_visibility")) {
@@ -314,6 +318,48 @@ export async function fetchActions(
   params: ActionListParams,
 ): Promise<ActionRow[]> {
   return fetchActionRows(supabase, params);
+}
+
+export type PublicCompletedActionRouteGeometryRow = Pick<
+  ActionRow,
+  "id" | "action_date" | "derived_geometry_kind" | "derived_geometry_geojson" | "geometry_source"
+>;
+
+/**
+ * Loads only route geometry for public, approved, completed actions.
+ * Eligibility predicates reuse the canonical action-list query, while the
+ * selected projection excludes organizer notes and preparation data.
+ */
+export async function fetchPublicCompletedActionRouteGeometries(
+  supabase: SupabaseClient,
+  params: { floorDate: string; ceilingDate: string; limit: number },
+): Promise<{ rows: PublicCompletedActionRouteGeometryRow[]; isTruncated: boolean }> {
+  const limit = Math.max(0, Math.min(1_000, Math.trunc(params.limit)));
+  if (limit === 0) return { rows: [], isTruncated: false };
+
+  const fields = "id, action_date, derived_geometry_kind, derived_geometry_geojson, geometry_source";
+  const rows = await runActionQuery<PublicCompletedActionRouteGeometryRow>(supabase, (query) =>
+    buildActionListQuery(
+      query,
+      {
+        limit: limit + 1,
+        status: "approved",
+        floorDate: params.floorDate,
+        ceilingDate: params.ceilingDate,
+        requireCoordinates: false,
+        requirePublicCompletedActions: true,
+        geometrySources: ["gpx_import", "gps_tracking"],
+      },
+      fields,
+      undefined,
+      ACTION_SELECT_FIELDS_WITH_PHASE,
+    ),
+  );
+
+  return {
+    rows: rows.slice(0, limit),
+    isTruncated: rows.length > limit,
+  };
 }
 
 export async function fetchRecentActionsByUser(

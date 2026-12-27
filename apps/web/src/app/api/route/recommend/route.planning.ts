@@ -63,6 +63,12 @@ import {
   type StreetCleaningCorridorHandoff,
 } from "@/lib/route/street-cleaning-corridor";
 import { finalizePredictedSegmentRouteRecommendation } from "./route.planning.predicted";
+import {
+  applyRouteRecentCleaningCooldown,
+  type RouteRecentCleaningCooldownAudit,
+  type RouteRecentCleaningCooldownSourceStatus,
+  type RouteRecentCleaningRoute,
+} from "@/lib/route/route-recent-cleaning-cooldown";
 
 export type RoutePlanningResult = {
   plannerResult: RoutePlannerResult;
@@ -84,6 +90,7 @@ export type RoutePlanningResult = {
   streetCleaningCorridors?: StreetCleaningCorridorHandoff;
   segmentSelection?: SegmentRouteSelectionMetrics;
   observedEnrichment?: RouteObservedEnrichmentMetrics;
+  recentCleaningCooldown: RouteRecentCleaningCooldownAudit;
 };
 
 function planRecommendationCandidates(
@@ -141,6 +148,9 @@ export type RouteRecommendationInput = {
   pedestrianNetwork?: PedestrianNetworkGraph | null;
   signal?: AbortSignal;
   routingBudget?: RouteRoutingOperationBudget;
+  recentCleaningRoutes?: readonly RouteRecentCleaningRoute[];
+  recentCleaningSourceStatus?: RouteRecentCleaningCooldownSourceStatus;
+  recentCleaningAsOf?: string;
 };
 
 export function getRoutePlannerCandidatePoolLimit(input: Pick<
@@ -164,6 +174,7 @@ function finalizeRouteRecommendationPreparation(
   predictionBuild: ReturnType<typeof buildPredictedRouteCandidates>,
   eventCenteredBuild: ReturnType<typeof buildEventCenteredCandidates> | null,
   candidatePool: ReturnType<typeof buildRoutePlannerCandidatePool>,
+  recentCleaningCooldown: RouteRecentCleaningCooldownAudit,
 ) {
   const plannerResult = planRecommendationCandidates(
     input,
@@ -214,6 +225,7 @@ function finalizeRouteRecommendationPreparation(
     partitionInput,
     groupPartition,
     predictionSummary,
+    recentCleaningCooldown,
   };
 }
 
@@ -267,12 +279,18 @@ function prepareRouteRecommendation(input: RouteRecommendationInput) {
     ...input.spatialCandidates,
     ...predictionBuild.candidates,
   ] as RoutePlannerCandidate[];
+  const cooldown = applyRouteRecentCleaningCooldown({
+    candidates: comparableCandidates,
+    routes: input.recentCleaningRoutes ?? [],
+    asOf: input.recentCleaningAsOf ?? new Date().toISOString(),
+    sourceStatus: input.recentCleaningSourceStatus ?? "unavailable",
+  });
   const eventCenteredBuild = input.eventCenteredAnchor
-    ? buildEventCenteredCandidates(comparableCandidates, input.eventCenteredAnchor)
+    ? buildEventCenteredCandidates(cooldown.candidates, input.eventCenteredAnchor)
     : null;
   const candidatesForPool = input.planningMode.type === "territorial-guided"
     ? []
-    : eventCenteredBuild?.candidates ?? comparableCandidates;
+    : eventCenteredBuild?.candidates ?? cooldown.candidates;
   const candidatePool = buildRoutePlannerCandidatePool({
     observedCandidates: candidatesForPool.filter(
       (candidate) => candidate.family !== "predicted",
@@ -295,6 +313,7 @@ function prepareRouteRecommendation(input: RouteRecommendationInput) {
     predictionBuild,
     eventCenteredBuild,
     candidatePool,
+    cooldown.audit,
   );
 }
 
@@ -486,6 +505,7 @@ function finalizeStandardRouteRecommendation(
     groupPartition,
     groupRoutes,
     multiRouteMetrics,
+    recentCleaningCooldown: preparation.recentCleaningCooldown,
     operationalBudget: input.operationalBudget,
     weatherContext: input.weatherContext,
     streetCleaningCorridors: buildUnknownStreetCleaningCorridorHandoff(

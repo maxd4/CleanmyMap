@@ -59,6 +59,7 @@ export function finalizePredictedSegmentRouteRecommendation(
     groupPartition,
     groupRoutes,
     multiRouteMetrics,
+    recentCleaningCooldown: preparation.recentCleaningCooldown,
     operationalBudget: input.operationalBudget,
     weatherContext: input.weatherContext,
     segmentSelection: segmentRoutePlan.metrics,

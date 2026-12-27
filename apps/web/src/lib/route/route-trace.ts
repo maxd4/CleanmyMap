@@ -47,6 +47,7 @@ import type {
   RouteObservedEnrichmentMetrics,
 } from "./route-observed-enrichment";
 import type { RoutePartitionAssignmentAudit } from "./route-group-partition";
+import type { RouteRecentCleaningCooldownAudit } from "./route-recent-cleaning-cooldown";
 import { buildSegments } from "./route-trace-segments";
 import {
   EMPTY_EVENT_SIGNAL_CONTEXT,
@@ -268,6 +269,7 @@ export type RouteRecommendationTrace = {
   finalRoutingReconciliation: RouteFinalRoutingReconciliation;
   multiRoute: RouteMultiRouteTrace | null;
   weatherContext?: PlannerWeatherContext;
+  recentCleaningCooldown?: RouteRecentCleaningCooldownAudit;
 };
 
 export type BuildRouteRecommendationTraceInput = {
@@ -301,7 +303,16 @@ export type BuildRouteRecommendationTraceInput = {
   multiRoute?: RouteMultiRouteTrace | null;
   operationalBudget?: RouteOperationalBudget;
   weatherContext?: PlannerWeatherContext;
+  recentCleaningCooldown?: RouteRecentCleaningCooldownAudit;
 };
+
+function recentCleaningCooldownTrace(
+  input: BuildRouteRecommendationTraceInput,
+): Pick<RouteRecommendationTrace, "recentCleaningCooldown"> {
+  return input.recentCleaningCooldown
+    ? { recentCleaningCooldown: structuredClone(input.recentCleaningCooldown) }
+    : {};
+}
 
 function round(value: number): number {
   return Number(value.toFixed(2));
@@ -550,6 +561,7 @@ export function buildRouteRecommendationTrace(
     prediction: input.predictionSummary ?? null,
     finalRoutingReconciliation,
     multiRoute: input.multiRoute ?? null,
+    ...recentCleaningCooldownTrace(input),
     ...(input.weatherContext
       ? { weatherContext: structuredClone(input.weatherContext) }
       : {}),

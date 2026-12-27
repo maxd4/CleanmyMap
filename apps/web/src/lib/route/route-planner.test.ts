@@ -17,6 +17,7 @@ import {
   type RoutePlannerOrigin,
 } from "./route-planner";
 import { finalPlannerContribution } from "./route-additionality";
+import { applyRouteRecentCleaningCooldown } from "./route-recent-cleaning-cooldown";
 
 function origin(latitude = 0, longitude = 0): RoutePlannerOrigin {
   return { latitude, longitude, source: "browser" };
@@ -120,6 +121,31 @@ function fallbackGeometry(
 }
 
 describe("route planner V1", () => {
+  it("selects a comparable target outside the recent route cooldown first", () => {
+    const recent = candidate("recent", 48.8566, 2.3572, 90);
+    const clear = candidate("clear", 48.8566, 2.4, 50);
+    const adjusted = applyRouteRecentCleaningCooldown({
+      candidates: [recent, clear],
+      routes: [{
+        actionDate: "2026-12-17",
+        segments: [[[48.8566, 2.3522], [48.8566, 2.3622]]],
+      }],
+      asOf: "2026-12-27T12:00:00.000Z",
+      sourceStatus: "available",
+    }).candidates;
+
+    const result = planRoute(plannerInput({
+      origin: origin(48.8566, 2.3522),
+      candidates: adjusted,
+      maxStops: 1,
+      priorityVsTravel: 100,
+      travelBudgetMinutes: 180,
+    }));
+
+    expect(result.stops[0]?.candidate.id).toBe("clear");
+    expect(adjusted[0]?.recentCleaningCooldown.outcome).toBe("recently_cleaned_within_cooldown");
+  });
+
   it("keeps the main travel-only selection when calibration is data-insufficient", () => {
     const candidates = [candidate("first", 0.001, 0, 80), candidate("second", 0.002, 0, 70)];
     const withoutDependency = planRoute(plannerInput({ candidates, maxStops: 1 }));
