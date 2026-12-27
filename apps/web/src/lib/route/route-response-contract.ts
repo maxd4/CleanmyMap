@@ -7,6 +7,7 @@ import type {
 import type { RoutePredictionSummary } from "./route-predicted-targets";
 import type { RouteGeometry, RouteStop, RouteTopology } from "./route-contract";
 import type { RouteRecommendationTrace } from "./route-trace";
+import type { RouteDistanceAllocation } from "./route-distance-allocation";
 import type {
   RouteGuidedBudget,
   RoutePlanningMode,
@@ -295,6 +296,8 @@ export type RouteMultiRouteMetrics = {
   volunteers: number;
   totalDistanceKm: number;
   totalDurationMinutes: number;
+  /** Final-geometry split between collection and origin/arrival links. */
+  distanceAllocation?: RouteDistanceAllocation;
   coverageGain: number;
   sharedTargetRatio: number;
   sharedDistanceKm: number | null;

@@ -404,7 +404,7 @@ describe("predicted route targets", () => {
     );
   });
 
-  it("met en concurrence vingt observés et une prédiction forte avant le planner", () => {
+  it("fait passer toutes les observations admissibles avant une prédiction plus forte", () => {
     const observed = Array.from({ length: 20 }, (_, index) => ({
       id: `observed:${index}`,
       score: 40,
@@ -416,9 +416,9 @@ describe("predicted route targets", () => {
       predictedCandidates: [predicted],
       maxCandidates: 8,
     });
-    expect(pool.candidates[0]?.id).toBe("predicted:strong");
-    expect(pool.audit.passedToPlannerCandidateIds).toContain("predicted:strong");
-    expect(pool.audit.excludedByPreselectionCandidateIds).toHaveLength(13);
+    expect(pool.candidates).toHaveLength(8);
+    expect(pool.candidates.every(({ family }) => family === "observed")).toBe(true);
+    expect(pool.audit.excludedByPreselectionCandidateIds).toContain("predicted:strong");
   });
 
   it("départage un score égal en faveur de l'observé et reste déterministe", () => {

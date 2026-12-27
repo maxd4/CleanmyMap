@@ -2,6 +2,7 @@ import {
   resolveRouteDataLayers,
 } from "@/lib/route/route-data-status";
 import type { RouteStop, RouteTopology } from "@/lib/route/route-contract";
+import { allocateRouteDistances } from "@/lib/route/route-distance-allocation";
 import { ROUTE_PLANNER_ENGINE_VERSION } from "@/lib/route/route-planner";
 import type { RoutePlannerOrigin } from "@/lib/route/route-planner";
 import type { RouteGroupRoute, RouteMultiRouteMetrics, RoutePickupPreference } from "@/lib/route/route-response-contract";
@@ -234,6 +235,7 @@ function buildMultiRouteTrace(
       balanceTargetCount: metrics.balanceTargetCount,
       balanceVolunteerCount: metrics.balanceVolunteerCount,
       networkDistanceMeasured: metrics.networkDistanceMeasured,
+      distanceAllocation: metrics.distanceAllocation,
     },
     constraints: [
       routeTopology === "loop"
@@ -352,8 +354,15 @@ function buildMultiRouteMetrics(
   const balanceOperationalDuration = operationalGroupsAvailable
     ? Math.max(...actionMinutes) - Math.min(...actionMinutes)
     : null;
+  const routeTopology = input.routeTopology ?? (planning.routeGeometry.isLoop ? "loop" : "open");
+  const distanceAllocation = allocateRouteDistances(
+    groupRoutes.length > 0 ? groupRoutes.map(({ routeGeometry }) => routeGeometry) : [planning.routeGeometry],
+    routeTopology,
+    input.arrival !== undefined,
+  );
   return {
     ...baseMultiRoute,
+    distanceAllocation,
     networkOverlap:
       operationalNetworkOverlap !== undefined
         ? operationalNetworkOverlap
@@ -454,6 +463,7 @@ function buildRouteProofTrace(
     plannerResult: planning.plannerResult,
     selectedStops: input.groupCount === 1 ? planning.plannedStops : [],
     routeGeometry: planning.routeGeometry,
+    distanceAllocation: context.multiRoute.distanceAllocation,
     consumedTravelMinutes: Math.max(context.multiRoute.totalDurationMinutes, 0),
     budgetPrefixApplied: planning.budgetPrefixApplied,
     sourceHealth: candidateData.sourceHealth,

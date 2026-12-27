@@ -18,11 +18,13 @@ import {
   predictiveZoneId,
   round,
   uniqueOrderedCandidates,
+  compareRouteCandidateFamily,
 } from "./route-group-partition-helpers";
 import type { RouteRiskFocus } from "./route-predicted-targets";
 import { buildRouteCalibrationContext } from "./route-calibration";
 import {
   buildRouteOperationalBudget,
+  type RouteOperationalBudget,
   type RouteOperationalBudgetDependency,
 } from "./route-operational-budget";
 import { buildCleanupWorkload } from "./route-cleanup-workload";
@@ -406,6 +408,33 @@ function overlapEvaluation(
   };
 }
 
+function operationalBudgetForAssignment(
+  candidate: RoutePlannerCandidate,
+  group: InternalGroup,
+  loopTravelMinutes: number,
+  input: RouteGroupPartitionInput,
+): RouteOperationalBudget | null {
+  if (!input.operationalBudget && !input.weatherContext) return null;
+  const candidates = [...group.stops.map(({ candidate: assigned }) => assigned), candidate];
+  return buildRouteOperationalBudget({
+    travelMinutes: loopTravelMinutes,
+    budgetMinutes: input.travelBudgetMinutes,
+    calibrationContext: buildRouteCalibrationContext({
+      generatedAt: input.operationalBudget?.generatedAt ?? new Date().toISOString(),
+      routeEngineVersion: "route-planner-v2",
+      volunteersExpected: group.volunteerCount,
+      groupCount: input.groupCount,
+      candidates: candidates.map((item) => ({
+        candidateId: item.id,
+        family: item.family,
+        cleanupWorkload: buildCleanupWorkload(item),
+      })),
+    }),
+    durationDependency: input.operationalBudget,
+    weatherContext: input.weatherContext,
+  });
+}
+
 function evaluateCandidateForGroup(
   candidate: RoutePlannerCandidate,
   group: InternalGroup,
@@ -424,28 +453,12 @@ function evaluateCandidateForGroup(
   const cumulativeTravelMinutes = groupDuration(group) - (group.stops.at(-1)?.returnTravelMinutes ?? 0);
   const loopDistanceKm = cumulativeDistanceKm + incrementalDistanceKm + returnDistanceKm;
   const loopTravelMinutes = cumulativeTravelMinutes + incrementalTravelMinutes + returnTravelMinutes;
-  const operationalBudget = input.operationalBudget || input.weatherContext
-    ? buildRouteOperationalBudget({
-        travelMinutes: loopTravelMinutes,
-        budgetMinutes: input.travelBudgetMinutes,
-        calibrationContext: buildRouteCalibrationContext({
-          generatedAt: input.operationalBudget?.generatedAt ?? new Date().toISOString(),
-          routeEngineVersion: "route-planner-v2",
-          volunteersExpected: group.volunteerCount,
-          groupCount: input.groupCount,
-          candidates: [
-            ...group.stops.map(({ candidate: assigned }) => assigned),
-            candidate,
-          ].map((item) => ({
-            candidateId: item.id,
-            family: item.family,
-            cleanupWorkload: buildCleanupWorkload(item),
-          })),
-        }),
-        durationDependency: input.operationalBudget,
-        weatherContext: input.weatherContext,
-      })
-    : null;
+  const operationalBudget = operationalBudgetForAssignment(
+    candidate,
+    group,
+    loopTravelMinutes,
+    input,
+  );
   const budgetCost = operationalBudget?.totalMinutes ?? loopTravelMinutes;
   if (
     operationalBudget?.totalMinutes !== null &&
@@ -523,127 +536,20 @@ function deactivateUnavailableRoundGroups(
   for (const groupIndex of roundGroups) activeGroups.delete(groupIndex);
 }
 
-export function partitionRouteCandidates(
+function buildCoordinatedPartitionResult(
   input: RouteGroupPartitionInput,
+  groups: InternalGroup[],
+  orderedCandidates: RoutePlannerCandidate[],
+  preselectionExcluded: RoutePlannerCandidate[],
+  remaining: RoutePlannerCandidate[],
+  assignments: RoutePartitionAssignmentAudit[],
 ): RouteGroupPartitionResult {
-  validateRouteGroupInput(input.volunteers, input.groupCount);
-  if (!Number.isInteger(input.maxStops) || input.maxStops < 1) {
-    throw new RangeError("maxStops must be a positive integer");
-  }
-
-  if (input.planningMode?.type === "territorial-guided") {
-    return buildTerritorialGuidedResult(input, input.planningMode);
-  }
-
-  if (input.groupCount === 1) {
-    const compatiblePlannerResult = input.plannerResult ?? planRoute({
-      origin: input.origin,
-      arrival: input.arrival,
-      routeTopology: input.routeTopology,
-      candidates: [...input.candidates],
-      travelBudgetMinutes: input.travelBudgetMinutes,
-      maxStops: input.maxStops,
-      priorityVsTravel: input.priorityVsTravel,
-      effectiveRiskFocus: input.effectiveRiskFocus,
-      operationalBudget: input.operationalBudget,
-      volunteersExpected: input.volunteers,
-      groupCount: input.groupCount,
-    });
-    return buildSingleGroupResult(input, compatiblePlannerResult);
-  }
-
-  const orderedCandidates = uniqueOrderedCandidates(input.candidates);
-  const eligibleCandidates = orderedCandidates.filter((candidate) =>
-    isRoutePlannerCandidateEligible(candidate, {
-      allowUnknownPredictedSafety: input.allowUnknownPredictedSafety,
-    }),
-  );
-  const preselectedCandidates = eligibleCandidates.slice(0, MAX_ROUTE_PARTITION_CANDIDATES);
-  const preselectionExcluded = eligibleCandidates.slice(MAX_ROUTE_PARTITION_CANDIDATES);
-  const volunteerCounts = balancedVolunteerCounts(input.volunteers, input.groupCount);
-  const groups: InternalGroup[] = volunteerCounts.map((volunteerCount, index) => ({
-    groupIndex: index + 1,
-    volunteerCount,
-    stops: [],
-  }));
-  const remaining = [...preselectedCandidates];
-  const assignmentAudits: RoutePartitionAssignmentAudit[] = [];
-  const activeGroups = new Set(groups.map(({ groupIndex }) => groupIndex));
-
-  while (activeGroups.size > 0 && remaining.length > 0) {
-    const minimumTargetCount = Math.min(
-      ...groups
-        .filter(({ groupIndex }) => activeGroups.has(groupIndex))
-        .map(({ stops }) => stops.length),
-    );
-    const roundGroups = new Set(
-      groups
-        .filter(({ groupIndex, stops }) =>
-          activeGroups.has(groupIndex) && stops.length === minimumTargetCount,
-        )
-        .map(({ groupIndex }) => groupIndex),
-    );
-    if (roundGroups.size === 0) break;
-    let assignedInRound = false;
-
-    while (roundGroups.size > 0 && remaining.length > 0) {
-      const options = groups.flatMap((group) => {
-        if (!roundGroups.has(group.groupIndex)) return [];
-        return remaining.flatMap((candidate) => {
-          const evaluation = evaluateCandidateForGroup(candidate, group, groups, input);
-          return evaluation ? [{ group, evaluation }] : [];
-        });
-      });
-      if (options.length === 0) {
-        deactivateUnavailableRoundGroups(activeGroups, roundGroups);
-        break;
-      }
-      options.sort((left, right) =>
-        right.evaluation.pairScore - left.evaluation.pairScore ||
-        right.evaluation.plannerValue - left.evaluation.plannerValue ||
-        left.evaluation.candidate.id.localeCompare(right.evaluation.candidate.id) ||
-        left.group.groupIndex - right.group.groupIndex,
-      );
-      const chosen = options[0];
-      if (!chosen) break;
-      assignCandidate(chosen.evaluation, chosen.group);
-      assignmentAudits.push({
-        candidateId: chosen.evaluation.candidate.id,
-        groupIndex: chosen.group.groupIndex,
-        plannerValue: round(chosen.evaluation.plannerValue),
-        estimatedLoopDistanceKm: round(chosen.evaluation.loopDistanceKm),
-        estimatedLoopDurationMinutes: round(chosen.evaluation.loopTravelMinutes),
-        estimatedOperationalDurationMinutes: chosen.evaluation.loopOperationalMinutes,
-        overlapCost: round(chosen.evaluation.overlapCost),
-        sameTargetCost: round(chosen.evaluation.sameTargetCost),
-        samePredictiveZoneCost: round(chosen.evaluation.samePredictiveZoneCost),
-        nearbyCorridorCost: round(chosen.evaluation.nearbyCorridorCost),
-        balancePenalty: round(chosen.evaluation.balancePenalty),
-      });
-      const candidateIndex = remaining.findIndex(
-        ({ id }) => id === chosen.evaluation.candidate.id,
-      );
-      if (candidateIndex >= 0) remaining.splice(candidateIndex, 1);
-      roundGroups.delete(chosen.group.groupIndex);
-      assignedInRound = true;
-    }
-
-    if (!assignedInRound) break;
-  }
-
   const selectedIds = new Set(groups.flatMap(({ stops }) => stops.map(({ candidate }) => candidate.id)));
-  const samePredictiveZone = assignmentAudits.reduce(
-    (total, assignment) => total + assignment.samePredictiveZoneCost,
-    0,
-  );
-  const sameTarget = assignmentAudits.reduce(
-    (total, assignment) => total + assignment.sameTargetCost,
-    0,
-  );
-  const nearbyCorridor = assignmentAudits.reduce(
-    (total, assignment) => total + assignment.nearbyCorridorCost,
-    0,
-  );
+  const overlapCosts = {
+    samePredictiveZone: assignments.reduce((total, item) => total + item.samePredictiveZoneCost, 0),
+    sameTarget: assignments.reduce((total, item) => total + item.sameTargetCost, 0),
+    nearbyCorridor: assignments.reduce((total, item) => total + item.nearbyCorridorCost, 0),
+  };
   const selectedValue = groups.reduce(
     (total, group) => total + group.stops.reduce(
       (groupTotal, stop) => groupTotal + plannerValue(stop.candidate) / 100,
@@ -683,14 +589,128 @@ export function partitionRouteCandidates(
         ...preselectionExcluded.map(({ id }) => id),
         ...remaining.filter(({ id }) => !selectedIds.has(id)).map(({ id }) => id),
       ],
-      assignments: assignmentAudits,
+      assignments,
       overlapCosts: {
-        sameTarget: round(sameTarget),
-        samePredictiveZone: round(samePredictiveZone),
-        nearbyCorridor: round(nearbyCorridor),
+        sameTarget: round(overlapCosts.sameTarget),
+        samePredictiveZone: round(overlapCosts.samePredictiveZone),
+        nearbyCorridor: round(overlapCosts.nearbyCorridor),
         networkSharedDistanceKm: null,
         networkDistanceMeasured: false,
       },
     },
   };
+}
+
+function assignCandidatesToGroups(
+  input: RouteGroupPartitionInput,
+  preselectedCandidates: RoutePlannerCandidate[],
+): { groups: InternalGroup[]; remaining: RoutePlannerCandidate[]; assignments: RoutePartitionAssignmentAudit[] } {
+  const groups: InternalGroup[] = balancedVolunteerCounts(input.volunteers, input.groupCount).map((volunteerCount, index) => ({
+    groupIndex: index + 1,
+    volunteerCount,
+    stops: [],
+  }));
+  const remaining = [...preselectedCandidates];
+  const assignments: RoutePartitionAssignmentAudit[] = [];
+  const activeGroups = new Set(groups.map(({ groupIndex }) => groupIndex));
+  while (activeGroups.size > 0 && remaining.length > 0) {
+    const minimumTargetCount = Math.min(...groups
+      .filter(({ groupIndex }) => activeGroups.has(groupIndex))
+      .map(({ stops }) => stops.length));
+    const roundGroups = new Set(groups
+      .filter(({ groupIndex, stops }) => activeGroups.has(groupIndex) && stops.length === minimumTargetCount)
+      .map(({ groupIndex }) => groupIndex));
+    if (roundGroups.size === 0) break;
+    let assignedInRound = false;
+    while (roundGroups.size > 0 && remaining.length > 0) {
+      const options = groups.flatMap((group) => roundGroups.has(group.groupIndex)
+        ? remaining.flatMap((candidate) => {
+            const evaluation = evaluateCandidateForGroup(candidate, group, groups, input);
+            return evaluation ? [{ group, evaluation }] : [];
+          })
+        : []);
+      if (options.length === 0) {
+        deactivateUnavailableRoundGroups(activeGroups, roundGroups);
+        break;
+      }
+      options.sort((left, right) =>
+        compareRouteCandidateFamily(left.evaluation.candidate, right.evaluation.candidate) ||
+        right.evaluation.pairScore - left.evaluation.pairScore ||
+        right.evaluation.plannerValue - left.evaluation.plannerValue ||
+        left.evaluation.candidate.id.localeCompare(right.evaluation.candidate.id) ||
+        left.group.groupIndex - right.group.groupIndex,
+      );
+      const chosen = options[0];
+      if (!chosen) break;
+      assignCandidate(chosen.evaluation, chosen.group);
+      assignments.push({
+        candidateId: chosen.evaluation.candidate.id,
+        groupIndex: chosen.group.groupIndex,
+        plannerValue: round(chosen.evaluation.plannerValue),
+        estimatedLoopDistanceKm: round(chosen.evaluation.loopDistanceKm),
+        estimatedLoopDurationMinutes: round(chosen.evaluation.loopTravelMinutes),
+        estimatedOperationalDurationMinutes: chosen.evaluation.loopOperationalMinutes,
+        overlapCost: round(chosen.evaluation.overlapCost),
+        sameTargetCost: round(chosen.evaluation.sameTargetCost),
+        samePredictiveZoneCost: round(chosen.evaluation.samePredictiveZoneCost),
+        nearbyCorridorCost: round(chosen.evaluation.nearbyCorridorCost),
+        balancePenalty: round(chosen.evaluation.balancePenalty),
+      });
+      const candidateIndex = remaining.findIndex(({ id }) => id === chosen.evaluation.candidate.id);
+      if (candidateIndex >= 0) remaining.splice(candidateIndex, 1);
+      roundGroups.delete(chosen.group.groupIndex);
+      assignedInRound = true;
+    }
+    if (!assignedInRound) break;
+  }
+  return { groups, remaining, assignments };
+}
+
+export function partitionRouteCandidates(
+  input: RouteGroupPartitionInput,
+): RouteGroupPartitionResult {
+  validateRouteGroupInput(input.volunteers, input.groupCount);
+  if (!Number.isInteger(input.maxStops) || input.maxStops < 1) {
+    throw new RangeError("maxStops must be a positive integer");
+  }
+
+  if (input.planningMode?.type === "territorial-guided") {
+    return buildTerritorialGuidedResult(input, input.planningMode);
+  }
+
+  if (input.groupCount === 1) {
+    const compatiblePlannerResult = input.plannerResult ?? planRoute({
+      origin: input.origin,
+      arrival: input.arrival,
+      routeTopology: input.routeTopology,
+      candidates: [...input.candidates],
+      travelBudgetMinutes: input.travelBudgetMinutes,
+      maxStops: input.maxStops,
+      priorityVsTravel: input.priorityVsTravel,
+      effectiveRiskFocus: input.effectiveRiskFocus,
+      operationalBudget: input.operationalBudget,
+      volunteersExpected: input.volunteers,
+      groupCount: input.groupCount,
+    });
+    return buildSingleGroupResult(input, compatiblePlannerResult);
+  }
+
+  const orderedCandidates = uniqueOrderedCandidates(input.candidates);
+  const eligibleCandidates = orderedCandidates.filter((candidate) =>
+    isRoutePlannerCandidateEligible(candidate, {
+      allowUnknownPredictedSafety: input.allowUnknownPredictedSafety,
+    }),
+  );
+  const preselectedCandidates = eligibleCandidates.slice(0, MAX_ROUTE_PARTITION_CANDIDATES);
+  const preselectionExcluded = eligibleCandidates.slice(MAX_ROUTE_PARTITION_CANDIDATES);
+  const { groups, remaining, assignments } = assignCandidatesToGroups(input, preselectedCandidates);
+
+  return buildCoordinatedPartitionResult(
+    input,
+    groups,
+    orderedCandidates,
+    preselectionExcluded,
+    remaining,
+    assignments,
+  );
 }

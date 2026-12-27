@@ -77,6 +77,11 @@ function dataFor(mode: "network" | "fallback"): RouteExplanationData {
       },
       budget: { requestedMinutes: 60, consumedMinutes: 32, remainingMinutes: 28 },
       distance: { totalKm: 2.4, segmentsTotalKm: 2.4 },
+      distanceAllocation: {
+        collectionDistanceKm: 0,
+        originLinkDistanceKm: 2.4,
+        collectionToOriginLinkRatio: 0,
+      },
       duration: { networkMinutes: mode === "network" ? 32 : null, estimatedMinutes: mode === "fallback" ? 32 : null, serviceMinutes: null, uncertaintyReserveMinutes: null, totalMinutes: null },
       routing: {
         provider: mode === "network" ? "fossgis-osrm" : "none",
@@ -223,6 +228,27 @@ function multiGroupData(
 }
 
 describe("RouteExplanation", () => {
+  it("affiche la ventilation collecte/liaison et ne fabrique pas un ratio nul", () => {
+    const markup = renderToStaticMarkup(<RouteExplanation data={dataFor("network")} fr />);
+    expect(markup).toContain("Collecte / liaison · ratio");
+    expect(markup).toContain("0 km / 2,4 km · 0:1");
+
+    const zeroLiaison = dataFor("fallback");
+    (zeroLiaison.trace as unknown as { distanceAllocation: { collectionDistanceKm: number; originLinkDistanceKm: number; collectionToOriginLinkRatio: number | null } }).distanceAllocation = {
+      collectionDistanceKm: 1,
+      originLinkDistanceKm: 0,
+      collectionToOriginLinkRatio: null,
+    };
+    const safeMarkup = renderToStaticMarkup(<RouteExplanation data={zeroLiaison} fr />);
+    expect(safeMarkup).toContain("1 km / 0 km · ratio indisponible");
+    expect(safeMarkup).not.toContain("NaN");
+
+    const eventCentered = dataFor("network");
+    eventCentered.planningMode = { type: "event-centered", eventId: "event-1" };
+    (eventCentered.trace as unknown as { planningMode: { type: string; eventId: string } }).planningMode = eventCentered.planningMode;
+    expect(renderToStaticMarkup(<RouteExplanation data={eventCentered} fr />)).toContain("0 km / 2,4 km · 0:1");
+  });
+
   it("renders final stops and provenance from each multi-route group", () => {
     const markup = renderToStaticMarkup(<RouteExplanation data={multiGroupData()} fr />);
 

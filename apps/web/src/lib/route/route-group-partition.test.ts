@@ -108,6 +108,16 @@ function input(
 }
 
 describe("route group partition contract", () => {
+  it("attribue une cible observée avant une prédiction mieux notée", () => {
+    const result = partitionRouteCandidates(input([
+      predictedCandidate("predicted:high", 48.8568, 2.3522, 99, "zone-high"),
+      observedCandidate("observed:low", 48.8569, 2.3522, 10),
+    ], { groupCount: 2, maxStops: 1 }));
+
+    expect(result.audit.assignments[0]?.candidateId).toBe("observed:low");
+    expect(result.audit.assignments[0]?.groupIndex).toBe(1);
+  });
+
   it("tracks calibrated total duration for balancing without changing the travel budget contract", () => {
     const result = partitionRouteCandidates(input([
       observedCandidate("left", 48.857, 2.3522, 90),

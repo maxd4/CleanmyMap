@@ -83,8 +83,10 @@ zones proches. Les identifiants de zones dédupliquées et les avertissements
 associés restent auditables.
 
 Les candidats observés et prédits ne sont pas fusionnés en un seul type de
-preuve. Le pool peut les comparer pour planifier, mais conserve leur famille
-jusqu’à l’interface et à l’explication finales.
+preuve. À admissibilité et faisabilité égales, les observations passent avant
+les prédictions, même si le score prédit est supérieur ; priorité, déplacement
+et départages déterministes ordonnent ensuite les candidats d’une même famille.
+La famille reste conservée jusqu’à l’interface et à l’explication finales.
 
 ## 4. Priorisation
 
@@ -221,6 +223,22 @@ fabriquer un overlap nul ou positif. Le nom de voie reste un label et ne
 constitue pas une identité spatiale. `cleaningCoverageOverlap` décrit
 uniquement le nettoyage répété du même corridor opérationnel. Les changements
 nécessitant une traversée non prouvée ou dangereuse sont bloqués.
+
+En pratique terrain, un axe majeur peut être couvert par deux passages
+opérationnels A et B affectés aux côtés opposés ; une rue ordinaire à double
+sens peut être partagée entre groupes pour couvrir les deux sens. Ce sont des
+consignes de répartition, pas une déduction de côté : `geographicSide` reste
+`"unknown"` tant qu’aucune preuve latérale n’existe. Le planner n’applique
+aucune pénalité de voirie selon le profil d’un groupe. Les distances finales
+des jambes routées exposent séparément la collecte entre cibles et les
+liaisons d’origine/arrivée ; le ratio collecte/liaison est absent lorsque la
+liaison vaut zéro. Une géométrie sans jambes ne justifie pas une ventilation
+inventée.
+
+Le traitement multi-groupe conserve des coûts simples et déterministes pour
+éviter la même cible, les mêmes zones prédites ou des corridors proches. Ces
+coûts ne constituent pas une mesure de chevauchement du réseau : celle-ci reste
+inconnue sans preuve géométrique ou référence de segment exploitable.
 
 La séparation s’applique aussi aux distances utilisées pour admettre une zone
 prédite : distance au corridor, détour estimé et résultat réseau sont des

@@ -1,5 +1,6 @@
 import type { RoutePredictedCandidate, RouteRiskFocus } from "./route-target-contract";
 import type { RoutePlannerCandidate } from "./route-planner";
+import { compareRouteCandidateFamily } from "./route-group-partition-helpers";
 import type {
   RoutePredictionPoolAudit,
   RoutePredictionSummary,
@@ -29,14 +30,13 @@ export function buildRoutePlannerCandidatePool(input: {
       ),
   );
   const ordered = [...all].sort((left, right) => {
+    const familyOrder = compareRouteCandidateFamily(left, right);
+    if (familyOrder !== 0) return familyOrder;
     const leftScore = clamp(left.score, 0, 100);
     const rightScore = clamp(right.score, 0, 100);
     if (Math.abs(leftScore - rightScore) > Number.EPSILON) {
       return rightScore - leftScore;
     }
-    const leftObserved = left.family !== "predicted";
-    const rightObserved = right.family !== "predicted";
-    if (leftObserved !== rightObserved) return leftObserved ? -1 : 1;
     return left.id.localeCompare(right.id);
   });
   const maxCandidates = Math.max(0, Math.floor(input.maxCandidates));

@@ -5,6 +5,7 @@ import type {
   RouteGeometryStep,
   RouteTopology,
 } from "./route-contract";
+import { allocateRouteDistances, type RouteDistanceAllocation } from "./route-distance-allocation";
 import { PLANNER_WALKING_SPEED_KM_PER_HOUR } from "@/lib/actions/route-target-distance";
 import {
   routeDistanceKm,
@@ -161,6 +162,7 @@ export type RouteMultiRouteTrace = {
     balanceTargetCount: number;
     balanceVolunteerCount: number;
     networkDistanceMeasured: boolean;
+    distanceAllocation?: RouteDistanceAllocation;
   };
   constraints: string[];
 };
@@ -208,6 +210,7 @@ export type RouteRecommendationTrace = {
     totalKm: number;
     segmentsTotalKm: number | null;
   };
+  distanceAllocation: RouteDistanceAllocation;
   duration: {
     networkMinutes: number | null;
     estimatedMinutes: number | null;
@@ -273,6 +276,7 @@ export type BuildRouteRecommendationTraceInput = {
   plannerResult: RoutePlannerResult;
   selectedStops: PlannedRouteStop[];
   routeGeometry: RouteGeometry;
+  distanceAllocation?: RouteDistanceAllocation;
   consumedTravelMinutes: number;
   budgetPrefixApplied: boolean;
   sourceHealth: UnifiedSourceHealth;
@@ -311,117 +315,88 @@ function routeLegForIndex(
   return leg?.toStopIndex === index + 1 ? leg : undefined;
 }
 
-function buildSegments(
+function buildOutboundSegment(
+  origin: RoutePlannerOrigin,
+  selectedStops: PlannedRouteStop[],
+  index: number,
+  geometry: RouteGeometry,
+): RouteTraceSegment {
+  const stop = selectedStops[index]!;
+  const from = index === 0 ? "origin" : selectedStops[index - 1]!.candidate.id;
+  const leg = routeLegForIndex(geometry.legs, index);
+  if (leg) return segmentFromLeg(from, stop.candidate.id, leg, geometry.mode === "network");
+  if (geometry.mode === "network") {
+    return { from, to: stop.candidate.id, distanceKm: null, durationMinutes: null, measured: false, streetSteps: [] };
+  }
+  const start = index === 0 ? origin : selectedStops[index - 1]!.candidate;
+  const distanceKm = routeDistanceKm(start, stop.candidate);
+  return {
+    from,
+    to: stop.candidate.id,
+    distanceKm: round(distanceKm),
+    durationMinutes: round(travelMinutesForDistance(distanceKm)),
+    measured: false,
+    streetSteps: [],
+  };
+}
+
+function segmentFromLeg(
+  from: string,
+  to: string,
+  leg: RouteGeometryLeg,
+  measured: boolean,
+): RouteTraceSegment {
+  return {
+    from,
+    to,
+    distanceKm: leg.distanceKm,
+    durationMinutes: leg.estimatedMinutes,
+    measured,
+    streetSteps: measured ? leg.steps ?? [] : [],
+  };
+}
+
+function terminalSegment(
   origin: RoutePlannerOrigin,
   selectedStops: PlannedRouteStop[],
   geometry: RouteGeometry,
-): RouteTraceSegment[] {
-  const outboundSegments = selectedStops.map((stop, index) => {
-    const leg = routeLegForIndex(geometry.legs, index);
-    if (leg) {
-      return {
-        from: index === 0 ? "origin" : selectedStops[index - 1]!.candidate.id,
-        to: stop.candidate.id,
-        distanceKm: leg.distanceKm,
-        durationMinutes: leg.estimatedMinutes,
-        measured: geometry.mode === "network",
-        streetSteps: geometry.mode === "network" ? leg.steps ?? [] : [],
-      };
-    }
-
-    if (geometry.mode === "network") {
-      return {
-        from: index === 0 ? "origin" : selectedStops[index - 1]!.candidate.id,
-        to: stop.candidate.id,
-        distanceKm: null,
-        durationMinutes: null,
-        measured: false,
-        streetSteps: [],
-      };
-    }
-
-    const from =
-      index === 0 ? origin : selectedStops[index - 1]!.candidate;
-    const distanceKm = routeDistanceKm(from, stop.candidate);
-    return {
-      from: index === 0 ? "origin" : selectedStops[index - 1]!.candidate.id,
-      to: stop.candidate.id,
-      distanceKm: round(distanceKm),
-      durationMinutes: round(travelMinutesForDistance(distanceKm)),
-      measured: false,
-      streetSteps: [],
-    };
-  });
-
+): RouteTraceSegment | null {
   if (selectedStops.length === 0) {
-    if (!geometry.isLoop && geometry.legs[0]) {
-      const terminalLeg = geometry.legs[0];
-      outboundSegments.push({
-        from: "origin",
-        to: "arrival",
-        distanceKm: terminalLeg.distanceKm,
-        durationMinutes: terminalLeg.estimatedMinutes,
-        measured: geometry.mode === "network",
-        streetSteps: geometry.mode === "network" ? terminalLeg.steps ?? [] : [],
-      });
-    }
-    return outboundSegments;
+    const leg = !geometry.isLoop ? geometry.legs[0] : undefined;
+    return leg ? segmentFromLeg("origin", "arrival", leg, geometry.mode === "network") : null;
   }
-
-  if (!geometry.isLoop) {
-    const terminalLeg = routeLegForIndex(geometry.legs, selectedStops.length);
-    if (terminalLeg) {
-      outboundSegments.push({
-        from: selectedStops.at(-1)!.candidate.id,
-        to: "arrival",
-        distanceKm: terminalLeg.distanceKm,
-        durationMinutes: terminalLeg.estimatedMinutes,
-        measured: geometry.mode === "network",
-        streetSteps: geometry.mode === "network" ? terminalLeg.steps ?? [] : [],
-      });
-    }
-    return outboundSegments;
-  }
-
   const lastStop = selectedStops.at(-1)!.candidate;
-  const returnLeg =
-    routeLegForIndex(geometry.legs, selectedStops.length) ??
-    geometry.returnLeg ??
-    undefined;
-  if (returnLeg) {
-    outboundSegments.push({
-      from: lastStop.id,
-      to: "origin",
-      distanceKm: returnLeg.distanceKm,
-      durationMinutes: returnLeg.estimatedMinutes,
-      measured: geometry.mode === "network",
-      streetSteps: geometry.mode === "network" ? returnLeg.steps ?? [] : [],
-    });
-    return outboundSegments;
+  if (!geometry.isLoop) {
+    const leg = routeLegForIndex(geometry.legs, selectedStops.length);
+    return leg ? segmentFromLeg(lastStop.id, "arrival", leg, geometry.mode === "network") : null;
   }
-
+  const returnLeg = routeLegForIndex(geometry.legs, selectedStops.length) ?? geometry.returnLeg;
+  if (returnLeg) return segmentFromLeg(lastStop.id, "origin", returnLeg, geometry.mode === "network");
   if (geometry.mode === "network") {
-    outboundSegments.push({
-      from: lastStop.id,
-      to: "origin",
-      distanceKm: null,
-      durationMinutes: null,
-      measured: false,
-      streetSteps: [],
-    });
-    return outboundSegments;
+    return { from: lastStop.id, to: "origin", distanceKm: null, durationMinutes: null, measured: false, streetSteps: [] };
   }
-
   const returnDistanceKm = routeDistanceKm(lastStop, origin);
-  outboundSegments.push({
+  return {
     from: lastStop.id,
     to: "origin",
     distanceKm: round(returnDistanceKm),
     durationMinutes: round(travelMinutesForDistance(returnDistanceKm)),
     measured: false,
     streetSteps: [],
-  });
-  return outboundSegments;
+  };
+}
+
+function buildSegments(
+  origin: RoutePlannerOrigin,
+  selectedStops: PlannedRouteStop[],
+  geometry: RouteGeometry,
+): RouteTraceSegment[] {
+  const segments = selectedStops.map((_, index) =>
+    buildOutboundSegment(origin, selectedStops, index, geometry),
+  );
+  const terminal = terminalSegment(origin, selectedStops, geometry);
+  if (terminal) segments.push(terminal);
+  return segments;
 }
 
 type RoutePlannerSelectionEvidence = NonNullable<NonNullable<RoutePlannerResult["audit"]>["selections"]>[number];
@@ -462,6 +437,21 @@ function buildSelectionDetails(
   };
 }
 
+function buildEventCandidateDetails(
+  stop: PlannedRouteStop,
+  eventSignalContext: RouteEventSignalContext,
+): Pick<RouteTraceSelectedStop, "eventContributions" | "eventScoreContribution"> {
+  const pressure = eventSignalContext.candidatePressureById.get(stop.candidate.id);
+  const eventScoreContribution = (stop.candidate as { eventScoreContribution?: unknown })
+    .eventScoreContribution;
+  return {
+    eventContributions: pressure?.contributions ?? [],
+    eventScoreContribution: typeof eventScoreContribution === "number"
+      ? eventScoreContribution
+      : pressure?.scoreBoost ?? 0,
+  };
+}
+
 function selectionForStop(
   stop: PlannedRouteStop,
   step: number,
@@ -495,16 +485,7 @@ function selectionForStop(
     volunteerAdditionalityConfidence: stop.candidate.volunteerAdditionalityConfidence ?? null,
     additionalityWeight: stop.candidate.additionalityWeight ?? 0,
     additionality: stop.candidate.additionality,
-    eventContributions:
-      eventSignalContext.candidatePressureById.get(stop.candidate.id)
-        ?.contributions ?? [],
-    eventScoreContribution:
-      typeof (stop.candidate as { eventScoreContribution?: unknown })
-        .eventScoreContribution === "number"
-        ? (stop.candidate as unknown as { eventScoreContribution: number })
-            .eventScoreContribution
-        : eventSignalContext.candidatePressureById.get(stop.candidate.id)
-              ?.scoreBoost ?? 0,
+    ...buildEventCandidateDetails(stop, eventSignalContext),
     parisPressure:
       ((stop.candidate as { parisPressure?: ParisPressureAtPoint | null })
         .parisPressure ?? null),
@@ -535,6 +516,100 @@ export function buildRouteTraceSelectedStops(input: {
   );
 }
 
+function buildTraceNotes(
+  input: BuildRouteRecommendationTraceInput,
+  eventSignalContext: RouteEventSignalContext,
+  finalRoutingReconciliation: RouteFinalRoutingReconciliation,
+): { fallbacks: string[]; approximations: string[]; warnings: string[] } {
+  const fallbacks: string[] = [];
+  const approximations: string[] = [];
+  const warnings = [...input.sourceHealth.warnings, ...eventSignalContext.warnings];
+  if (input.origin.source === "approximate_saved_area") {
+    approximations.push("origine = centre approximatif de la zone enregistrée");
+  }
+  if (input.routeGeometry.mode === "fallback") {
+    fallbacks.push("fallback_route_geometry");
+    approximations.push("distance et durée de déplacement estimées à 3 km/h");
+  }
+  if (input.budgetPrefixApplied) {
+    fallbacks.push("budget_compatible_prefix");
+    warnings.push("La route initiale a été réduite au préfixe compatible avec le budget.");
+  }
+  if (finalRoutingReconciliation.degraded) {
+    fallbacks.push("final_routing_reconciliation_degraded");
+    if (finalRoutingReconciliation.warning) warnings.push(finalRoutingReconciliation.warning);
+  }
+  if (input.routeGeometry.mode === "network") {
+    warnings.push("Le choix précis du tracé routier et les mesures de ses segments sont fournis par le fournisseur externe.");
+  }
+  if (eventSignalContext.eventsWithoutCoordinates > 0) {
+    warnings.push(`${eventSignalContext.eventsWithoutCoordinates} événement(s) terminé(s) sans coordonnées n’ont pas influencé la proximité.`);
+  }
+  if (!eventSignalContext.sourceAvailable) fallbacks.push("event_signal_unavailable");
+  return { fallbacks, approximations, warnings };
+}
+
+function buildTraceMovementDetails(
+  input: BuildRouteRecommendationTraceInput,
+  routeTopology: RouteTopology,
+  segments: RouteTraceSegment[],
+  segmentsTotalKm: number | null,
+  consumedMinutes: number,
+  fallbacks: string[],
+): Pick<RouteRecommendationTrace, "loop" | "distance" | "distanceAllocation" | "duration" | "routing" | "segments"> {
+  const { routeGeometry } = input;
+  return {
+    loop: {
+      isLoop: routeTopology === "loop",
+      origin: { ...input.origin },
+      returnDistanceKm: routeGeometry.returnLeg?.distanceKm ?? 0,
+      returnMinutes: routeGeometry.returnLeg?.estimatedMinutes ?? 0,
+      budgetRemainingMinutes: Math.max(0, input.travelBudgetMinutes - consumedMinutes),
+    },
+    distance: { totalKm: routeGeometry.distanceKm, segmentsTotalKm },
+    distanceAllocation: input.distanceAllocation ?? allocateRouteDistances(
+      [routeGeometry], routeTopology, input.arrival !== undefined,
+    ),
+    duration: {
+      networkMinutes: routeGeometry.mode === "network" ? routeGeometry.durationMinutes : null,
+      estimatedMinutes: routeGeometry.mode === "fallback" ? routeGeometry.durationMinutes : null,
+      serviceMinutes: input.operationalBudget?.serviceMinutes ?? null,
+      uncertaintyReserveMinutes: input.operationalBudget?.uncertaintyReserveMinutes ?? null,
+      totalMinutes: input.operationalBudget?.totalMinutes ?? null,
+    },
+    routing: {
+      provider: routeGeometry.provider,
+      profile: routeGeometry.profile,
+      mode: routeGeometry.mode,
+      estimated: routeGeometry.estimated,
+      parameters: {
+        walkingSpeedKmPerHour: PLANNER_WALKING_SPEED_KM_PER_HOUR,
+        coordinateCount: routeGeometry.coordinates.length,
+        budgetPrefixApplied: input.budgetPrefixApplied,
+      },
+      opaqueProviderDecisions: routeGeometry.mode === "network"
+        ? ["choix du tracé routier et mesures réseau déterminés par le fournisseur externe"]
+        : [],
+      degradations: [...fallbacks],
+    },
+    segments,
+  };
+}
+
+function buildTraceParameters(
+  input: BuildRouteRecommendationTraceInput,
+): RouteRecommendationTrace["parameters"] {
+  return {
+    travelBudgetMinutes: input.travelBudgetMinutes,
+    maxStops: input.maxStops,
+    priorityVsTravel: input.priorityVsTravel,
+    pickupPreference: input.pickupPreference ?? "balanced",
+    effectiveRiskFocus: input.effectiveRiskFocus ?? input.predictionSummary?.riskFocus ?? "all",
+    ...(input.volunteers !== undefined ? { volunteers: input.volunteers } : {}),
+    ...(input.groupCount !== undefined ? { groupCount: input.groupCount } : {}),
+  };
+}
+
 export function buildRouteRecommendationTrace(
   input: BuildRouteRecommendationTraceInput,
 ): RouteRecommendationTrace {
@@ -554,13 +629,6 @@ export function buildRouteRecommendationTrace(
     routeTopology,
     observedEnrichment: input.observedEnrichment,
   });
-  const fallbacks: string[] = [];
-  const approximations: string[] = [];
-  const warnings = [
-    ...input.sourceHealth.warnings,
-    ...eventSignalContext.warnings,
-  ];
-  const eventSignalUnavailable = !eventSignalContext.sourceAvailable;
   const finalRoutingReconciliation =
     input.finalRoutingReconciliation ?? {
       stopsBefore: input.selectedStops.length,
@@ -573,33 +641,11 @@ export function buildRouteRecommendationTrace(
       warning: null,
     };
 
-  if (input.origin.source === "approximate_saved_area") {
-    approximations.push("origine = centre approximatif de la zone enregistrée");
-  }
-  if (input.routeGeometry.mode === "fallback") {
-    fallbacks.push("fallback_route_geometry");
-    approximations.push("distance et durée de déplacement estimées à 3 km/h");
-  }
-  if (input.budgetPrefixApplied) {
-    fallbacks.push("budget_compatible_prefix");
-    warnings.push("La route initiale a été réduite au préfixe compatible avec le budget.");
-  }
-  if (finalRoutingReconciliation.degraded) {
-    fallbacks.push("final_routing_reconciliation_degraded");
-    if (finalRoutingReconciliation.warning) {
-      warnings.push(finalRoutingReconciliation.warning);
-    }
-  }
-  if (input.routeGeometry.mode === "network") {
-    warnings.push(
-      "Le choix précis du tracé routier et les mesures de ses segments sont fournis par le fournisseur externe.",
-    );
-  }
-  if (eventSignalContext.eventsWithoutCoordinates > 0) {
-    warnings.push(
-      `${eventSignalContext.eventsWithoutCoordinates} événement(s) terminé(s) sans coordonnées n’ont pas influencé la proximité.`,
-    );
-  }
+  const { fallbacks, approximations, warnings } = buildTraceNotes(
+    input,
+    eventSignalContext,
+    finalRoutingReconciliation,
+  );
 
   const segments = buildSegments(
     input.origin,
@@ -614,25 +660,12 @@ export function buildRouteRecommendationTrace(
     ? round(knownSegmentDistances.reduce((total, distanceKm) => total + distanceKm, 0))
     : null;
 
-  if (eventSignalUnavailable) {
-    fallbacks.push("event_signal_unavailable");
-  }
-
   return {
     engineVersion: input.engineVersion,
     isLoop: routeTopology === "loop",
     routeTopology,
     planningMode: input.planningMode ?? { type: "free" },
-    parameters: {
-      travelBudgetMinutes: input.travelBudgetMinutes,
-      maxStops: input.maxStops,
-      priorityVsTravel: input.priorityVsTravel,
-      pickupPreference: input.pickupPreference ?? "balanced",
-      effectiveRiskFocus:
-        input.effectiveRiskFocus ?? input.predictionSummary?.riskFocus ?? "all",
-      ...(input.volunteers !== undefined ? { volunteers: input.volunteers } : {}),
-      ...(input.groupCount !== undefined ? { groupCount: input.groupCount } : {}),
-    },
+    parameters: buildTraceParameters(input),
     origin: { ...input.origin },
     ...(input.startLocation ? { startLocation: structuredClone(input.startLocation) } : {}),
     candidates: input.candidateSummary,
@@ -646,54 +679,8 @@ export function buildRouteRecommendationTrace(
       consumedMinutes,
       remainingMinutes: Math.max(0, input.travelBudgetMinutes - consumedMinutes),
     },
-    loop: {
-      isLoop: routeTopology === "loop",
-      origin: { ...input.origin },
-      returnDistanceKm: input.routeGeometry.returnLeg?.distanceKm ?? 0,
-      returnMinutes: input.routeGeometry.returnLeg?.estimatedMinutes ?? 0,
-      budgetRemainingMinutes: Math.max(
-        0,
-        input.travelBudgetMinutes - consumedMinutes,
-      ),
-    },
-    distance: {
-      totalKm: input.routeGeometry.distanceKm,
-      segmentsTotalKm,
-    },
-    duration: {
-      networkMinutes:
-        input.routeGeometry.mode === "network"
-          ? input.routeGeometry.durationMinutes
-          : null,
-      estimatedMinutes:
-        input.routeGeometry.mode === "fallback"
-          ? input.routeGeometry.durationMinutes
-          : null,
-      serviceMinutes: input.operationalBudget?.serviceMinutes ?? null,
-      uncertaintyReserveMinutes:
-        input.operationalBudget?.uncertaintyReserveMinutes ?? null,
-      totalMinutes: input.operationalBudget?.totalMinutes ?? null,
-    },
     operationalBudget: input.operationalBudget,
-    routing: {
-      provider: input.routeGeometry.provider,
-      profile: input.routeGeometry.profile,
-      mode: input.routeGeometry.mode,
-      estimated: input.routeGeometry.estimated,
-      parameters: {
-        walkingSpeedKmPerHour: PLANNER_WALKING_SPEED_KM_PER_HOUR,
-        coordinateCount: input.routeGeometry.coordinates.length,
-        budgetPrefixApplied: input.budgetPrefixApplied,
-      },
-      opaqueProviderDecisions:
-        input.routeGeometry.mode === "network"
-          ? [
-              "choix du tracé routier et mesures réseau déterminés par le fournisseur externe",
-            ]
-          : [],
-      degradations: [...fallbacks],
-    },
-    segments,
+    ...buildTraceMovementDetails(input, routeTopology, segments, segmentsTotalKm, consumedMinutes, fallbacks),
     warnings: [...new Set(warnings)],
     approximations,
     fallbacks,

@@ -61,6 +61,14 @@ function RouteSummarySection(displayProps: RouteExplanationDisplayProps) {
               </dd>
             </div>
             <div>
+              <dt className="text-slate-500">Collecte / liaison · ratio</dt>
+              <dd className="font-semibold text-white">
+                {formatDistance(trace.distanceAllocation.collectionDistanceKm)} / {formatDistance(trace.distanceAllocation.originLinkDistanceKm)} · {trace.distanceAllocation.collectionToOriginLinkRatio === null
+                  ? "ratio indisponible"
+                  : `${formatNumber(trace.distanceAllocation.collectionToOriginLinkRatio, 3)}:1`}
+              </dd>
+            </div>
+            <div>
               <dt className="text-slate-500">Durée de déplacement</dt>
               <dd className="font-semibold text-white">
                 <MetricValue value={data.travelMinutes} kind="duration" measured={metricIsNetworkMeasured} measurementLabel={metricMeasurementLabel} />

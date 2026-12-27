@@ -327,7 +327,7 @@ describe("route planner V1", () => {
     expect(result.diagnostics.excludedUnsafe).toBe(1);
   });
 
-  it("accepte les prédictions sans les convertir en observations et départage l'observé à égalité", () => {
+  it("accepte les prédictions seules et donne priorité à l'observé sur une prédiction plus forte", () => {
     const predicted = {
       family: "predicted" as const,
       id: "predicted:station",
@@ -340,11 +340,14 @@ describe("route planner V1", () => {
     } satisfies RoutePlannerCandidate;
     const observed = candidate("observed:equivalent", 0.001, 0, 78);
     const result = planRoute(plannerInput({ candidates: [predicted], maxStops: 1 }));
-    const tie = planRoute(plannerInput({ candidates: [predicted, observed], maxStops: 1 }));
+    const strongerPrediction = { ...predicted, score: 99, finalPlannerContribution: 99 };
+    const observedPriority = { ...observed, score: 12, finalPlannerContribution: 12 };
+    const priority = planRoute(plannerInput({ candidates: [strongerPrediction, observedPriority], maxStops: 1 }));
 
     expect(result.stops[0]?.candidate.family).toBe("predicted");
-    expect(tie.stops[0]?.candidate.family).toBe("observed");
-    expect(tie.audit.evaluations.map(({ candidateId }) => candidateId)).toEqual([
+    expect(priority.stops[0]?.candidate.family).toBe("observed");
+    expect(priority.stops[0]?.candidate.id).toBe("observed:equivalent");
+    expect(priority.audit.evaluations.map(({ candidateId }) => candidateId)).toEqual([
       "predicted:station",
       "observed:equivalent",
     ]);

@@ -13,13 +13,19 @@ export function plannerValue(candidate: RoutePlannerCandidate): number {
   return clamp(candidate.finalPlannerContribution ?? candidate.score, 0, 100);
 }
 
+export function compareRouteCandidateFamily(
+  left: RoutePlannerCandidate,
+  right: RoutePlannerCandidate,
+): number {
+  return Number(right.family !== "predicted") - Number(left.family !== "predicted");
+}
+
 function candidateSort(left: RoutePlannerCandidate, right: RoutePlannerCandidate): number {
+  const familyOrder = compareRouteCandidateFamily(left, right);
+  if (familyOrder !== 0) return familyOrder;
   const leftValue = plannerValue(left);
   const rightValue = plannerValue(right);
   if (Math.abs(leftValue - rightValue) > Number.EPSILON) return rightValue - leftValue;
-  const leftObserved = left.family !== "predicted";
-  const rightObserved = right.family !== "predicted";
-  if (leftObserved !== rightObserved) return leftObserved ? -1 : 1;
   if (Math.abs(left.score - right.score) > Number.EPSILON) return right.score - left.score;
   return left.id.localeCompare(right.id);
 }
