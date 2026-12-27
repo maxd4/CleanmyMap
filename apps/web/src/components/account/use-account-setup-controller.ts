@@ -54,7 +54,7 @@ function resolveSelectedAccountSetupProfile(candidate: AppProfile, options: AppP
 function buildAccountSetupPublicName({ firstName, lastName, handle, userId, mode }: {
   firstName: string;
   lastName: string;
-  handle: string | undefined;
+  handle: string | null | undefined;
   userId: string | undefined;
   mode: DisplayNameMode;
 }) {
@@ -65,6 +65,44 @@ function buildAccountSetupPublicName({ firstName, lastName, handle, userId, mode
     userId: userId ?? "compte",
     mode,
   });
+}
+
+function resolveAccountSetupIdentityFields({
+  user,
+  firstNameOverride,
+  lastNameOverride,
+  handle,
+  displayNameMode,
+}: {
+  user: ReturnType<typeof useUser>["user"];
+  firstNameOverride: string | null;
+  lastNameOverride: string | null;
+  handle: string | null | undefined;
+  displayNameMode: DisplayNameMode;
+}) {
+  const providerNames = resolveAccountSetupIdentityNames({
+    firstName: user?.firstName,
+    lastName: user?.lastName,
+    externalAccounts: user?.externalAccounts,
+  });
+  const firstName = resolveAccountSetupNameField(firstNameOverride, providerNames.firstName);
+  const lastName = resolveAccountSetupNameField(lastNameOverride, providerNames.lastName);
+  const trimmedFirstName = firstName.trim();
+  const trimmedLastName = lastName.trim();
+  return {
+    firstName,
+    lastName,
+    trimmedFirstName,
+    trimmedLastName,
+    publicDisplayName: buildAccountSetupPublicName({
+      firstName: trimmedFirstName,
+      lastName: trimmedLastName,
+      handle: handle ?? undefined,
+      userId: user?.id,
+      mode: displayNameMode,
+    }),
+    publicHandle: handle?.trim() || null,
+  };
 }
 
 type AccountSetupSubmissionProps = {
@@ -340,24 +378,15 @@ export function useAccountSetupController({
 
   const { markFormDirty, touchField, shouldShowFieldError, handleProfileChange, handleFirstNameChange, handleLastNameChange, handleDisplayModeChange, handleDisplayNameModeChange, updateResidence, updateWork, updateResidenceEnabled, updateWorkEnabled, updateNoneSelected } = useAccountSetupFieldHandlers({ completedPersistenceSteps, setIsDirty, setTouchedFields, submitAttempted, touchedFields, setSelectedProfileCandidate, setFirstNameOverride, setLastNameOverride, setManualDisplayMode, setDisplayNameMode, setResidence, setWork, setResidenceEnabled, setWorkEnabled, setNoneSelected });
 
-  const providerIdentityNames = resolveAccountSetupIdentityNames({
-    firstName: user?.firstName,
-    lastName: user?.lastName,
-    externalAccounts: user?.externalAccounts,
+  const { firstName, lastName, trimmedFirstName, trimmedLastName, publicDisplayName, publicHandle } = resolveAccountSetupIdentityFields({
+    user,
+    firstNameOverride,
+    lastNameOverride,
+    handle: initialHandle,
+    displayNameMode,
   });
-  const firstName = resolveAccountSetupNameField(firstNameOverride, providerIdentityNames.firstName);
-  const lastName = resolveAccountSetupNameField(lastNameOverride, providerIdentityNames.lastName);
-  const trimmedFirstName = firstName.trim();
-  const trimmedLastName = lastName.trim();
   const selectedProfile = resolveSelectedAccountSetupProfile(selectedProfileCandidate, profileOptions);
   const selectedDisplayMode = resolveAccountSetupDisplayMode(displayMode, manualDisplayMode);
-  const publicDisplayName = buildAccountSetupPublicName({
-    firstName: trimmedFirstName,
-    lastName: trimmedLastName,
-    handle: initialHandle ?? undefined,
-    userId: user?.id,
-    mode: displayNameMode,
-  });
 
   const { firstNameError, lastNameError, profileError, activeResidence, activeWork, locationError, formIsValid } = resolveAccountSetupControllerValidation({ firstName, lastName, selectedProfile, profileOptions, noneSelected, residence, work, residenceEnabled, workEnabled });
 
@@ -384,6 +413,6 @@ export function useAccountSetupController({
   // The controller exposes event handlers that close over persistence refs.
   // Keep this construction explicit so the React refs lint rule does not
   // interpret the generic result helper as a render-time ref read.
-  const controllerResult = { user, isLoaded, clerkReachable, locale, profileOptions, selectedProfile, ageBand, currentStep, displayNameMode, publicDisplayName, publicHandle: initialHandle?.trim() || null, firstName, lastName, selectedDisplayMode, residence, work, residenceEnabled, workEnabled, noneSelected, isSaving, isDirty, error, firstNameError, lastNameError, profileError, locationError, shouldShowFieldError, markFormDirty, touchField, handleFirstNameChange, handleLastNameChange, handleProfileChange, handleDisplayModeChange, handleDisplayNameModeChange, handleAgeBandChange, updateResidence, updateWork, updateResidenceEnabled, updateWorkEnabled, updateNoneSelected, handleDefer, handleSubmit, handleNext, handlePrevious };
+  const controllerResult = { user, isLoaded, clerkReachable, locale, profileOptions, selectedProfile, ageBand, currentStep, displayNameMode, publicDisplayName, publicHandle, firstName, lastName, selectedDisplayMode, residence, work, residenceEnabled, workEnabled, noneSelected, isSaving, isDirty, error, firstNameError, lastNameError, profileError, locationError, shouldShowFieldError, markFormDirty, touchField, handleFirstNameChange, handleLastNameChange, handleProfileChange, handleDisplayModeChange, handleDisplayNameModeChange, handleAgeBandChange, updateResidence, updateWork, updateResidenceEnabled, updateWorkEnabled, updateNoneSelected, handleDefer, handleSubmit, handleNext, handlePrevious };
   return { ...controllerResult, getDeferralLabel };
 }
