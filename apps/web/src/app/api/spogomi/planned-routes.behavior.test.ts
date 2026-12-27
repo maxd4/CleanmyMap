@@ -91,6 +91,28 @@ describe("SPOGOMI planned route API", () => {
     expect(mocks.upsertPlannedRoute).not.toHaveBeenCalled();
   });
 
+  it("rejects malformed route bodies, stale media revisions, missing routes and non-ready media", async () => {
+    mocks.loadAuthorizedSpogomiEvent.mockResolvedValue({ supabase: {}, authorized: { event } });
+    const malformedManual = await postManualRoute(new Request("http://localhost", { method: "POST", body: "{" }), context);
+    expect(malformedManual.status).toBe(422);
+    const malformedMedia = await postReferenceMedia(new Request("http://localhost", { method: "POST", body: "{" }), context);
+    expect(malformedMedia.status).toBe(422);
+    const staleMedia = await postReferenceMedia(new Request("http://localhost", { method: "POST", body: JSON.stringify({ divisionId: null, expectedRevision: 3, mediaId: "11111111-1111-4111-8111-111111111111" }) }), context);
+    expect(staleMedia.status).toBe(409);
+
+    mocks.loadSpogomiRouteByDivision.mockResolvedValueOnce(null);
+    const noRoute = await postReferenceMedia(new Request("http://localhost", { method: "POST", body: JSON.stringify({ divisionId: null, expectedRevision: 4, mediaId: "11111111-1111-4111-8111-111111111111" }) }), context);
+    expect(noRoute.status).toBe(422);
+
+    const maybeSingle = vi.fn().mockResolvedValue({ data: { id: "11111111-1111-4111-8111-111111111111", upload_state: "processing" }, error: null });
+    const builder = { select: () => builder, eq: () => builder, maybeSingle };
+    mocks.loadAuthorizedSpogomiEvent.mockResolvedValue({ supabase: { from: () => builder }, authorized: { event } });
+    mocks.loadSpogomiRouteByDivision.mockResolvedValue({ id: "route-1", division_id: null, source: "manual_reference", file_name: "Parcours", geometry_geojson: { type: "LineString", coordinates: [[2, 48], [2.1, 48.1]] }, reference_distance_km: 1, inferred_topology: "point_to_point" });
+    const notReady = await postReferenceMedia(new Request("http://localhost", { method: "POST", body: JSON.stringify({ divisionId: null, expectedRevision: 4, mediaId: "11111111-1111-4111-8111-111111111111" }) }), context);
+    expect(notReady.status).toBe(422);
+    expect(mocks.upsertPlannedRoute).not.toHaveBeenCalled();
+  });
+
   it("requires expectedRevision on GPX upload and rejects stale revisions with 409 before mutation", async () => {
     mocks.loadAuthorizedSpogomiEvent.mockResolvedValue({ supabase: {}, authorized: { event } });
     const gpxFile = new File(["<gpx />"], "route.gpx", { type: "application/gpx+xml" });

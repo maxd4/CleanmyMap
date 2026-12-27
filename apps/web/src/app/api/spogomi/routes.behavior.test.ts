@@ -232,6 +232,7 @@ vi.mock("@/lib/spogomi/team-access", () => ({
   revokeSpogomiTeamAccessGrant: mocks.revokeSpogomiTeamAccessGrant,
   SPOGOMI_TEAM_SESSION_COOKIE: "cmm_spogomi_team_session",
 }));
+vi.mock("@/lib/spogomi/team-name-service", () => ({ renameSpogomiTeam: mocks.renameSpogomiTeam }));
 vi.mock("@/lib/spogomi/consolidation-service", () => ({
   buildSpogomiConsolidationPreview: mocks.buildSpogomiConsolidationPreview,
   publishSpogomiConsolidation: mocks.publishSpogomiConsolidation,
@@ -407,6 +408,19 @@ describe("SPOGOMI persistence routes", () => {
     const auto = await import("./events/[eventId]/teams/auto/route");
     expect((await auto.POST(jsonRequest("http://localhost", {}), eventContext)).status).toBe(200);
     expect((await auto.POST(jsonRequest("http://localhost", { confirm: true, proposalFingerprint: "proposal", expectedRevision: 1 }), eventContext)).status).toBe(200);
+    expect((await auto.POST(new Request("http://localhost", { method: "POST", body: "{" }), eventContext)).status).toBe(200);
+    expect((await auto.POST(jsonRequest("http://localhost", { confirm: true }), eventContext)).status).toBe(400);
+    expect((await auto.POST(jsonRequest("http://localhost", { confirm: true, proposalFingerprint: "proposal", expectedRevision: 1, formation: { teams: "invalid" } }), eventContext)).status).toBe(400);
+    mocks.event.mode = "mixed";
+    expect((await auto.POST(jsonRequest("http://localhost", {}), eventContext)).status).toBe(400);
+    expect((await auto.POST(jsonRequest("http://localhost", { divisionId: "bad" }), eventContext)).status).toBe(400);
+    mocks.query.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    expect((await auto.POST(jsonRequest("http://localhost", { divisionId: "11111111-1111-4111-8111-111111111111" }), eventContext)).status).toBe(404);
+    mocks.query.maybeSingle.mockResolvedValueOnce({ data: null, error: new Error("private division query detail") });
+    const divisionQueryFailure = await auto.POST(jsonRequest("http://localhost", { divisionId: "11111111-1111-4111-8111-111111111111" }), eventContext);
+    expect(divisionQueryFailure.status).toBe(500);
+    expect(await divisionQueryFailure.text()).not.toContain("private division query detail");
+    mocks.event.mode = "casual";
 
     const lock = await import("./events/[eventId]/teams/lock/route");
     expect((await lock.POST(new Request("http://localhost", { method: "POST", headers: { "content-type": "application/json" }, body: "{" }), eventContext)).status).toBe(200);
@@ -428,6 +442,16 @@ describe("SPOGOMI persistence routes", () => {
 
     const rename = await import("./events/[eventId]/teams/[teamId]/route");
     expect((await rename.PATCH(jsonRequest("http://localhost", { expectedPublicName: "Old", publicName: "Alpha" }, "PATCH"), teamContext)).status).toBe(200);
+    mocks.requireAuthenticatedAccess.mockResolvedValueOnce({ ok: false });
+    expect((await rename.PATCH(jsonRequest("http://localhost", { expectedPublicName: "Alpha", publicName: "Beta" }, "PATCH"), teamContext)).status).toBe(401);
+    mocks.loadAuthorizedSpogomiEvent.mockResolvedValueOnce({ supabase: mocks.supabase, authorized: { response: new Response("Forbidden", { status: 403 }) } });
+    expect((await rename.PATCH(jsonRequest("http://localhost", { expectedPublicName: "Alpha", publicName: "Beta" }, "PATCH"), teamContext)).status).toBe(403);
+    mocks.parseJsonBodyWithValidation.mockResolvedValueOnce({ ok: false, response: new Response(JSON.stringify({ error: "Invalid" }), { status: 422 }) });
+    expect((await rename.PATCH(jsonRequest("http://localhost", { expectedPublicName: "Alpha", publicName: "Beta" }, "PATCH"), teamContext)).status).toBe(422);
+    mocks.renameSpogomiTeam.mockRejectedValueOnce(new Error("private rename detail"));
+    const renameFailure = await rename.PATCH(jsonRequest("http://localhost", { expectedPublicName: "Alpha", publicName: "Beta" }, "PATCH"), teamContext);
+    expect(renameFailure.status).toBe(500);
+    expect(await renameFailure.text()).not.toContain("private rename detail");
 
     const teamAccess = await import("./events/[eventId]/teams/[teamId]/access/route");
     expect((await teamAccess.POST(new Request("http://localhost"), teamContext)).status).toBe(201);
@@ -440,9 +464,25 @@ describe("SPOGOMI persistence routes", () => {
     const file = new File(["name\nAlex"], "roster.csv", { type: "text/csv" });
     const preview = await import("./events/[eventId]/imports/preview/route");
     expect((await preview.POST(formRequest("http://localhost", { file }), eventContext)).status).toBe(200);
+    expect((await preview.POST(formRequest("http://localhost", {}), eventContext)).status).toBe(422);
+    mocks.parseSpogomiImportMapping.mockReturnValueOnce({ ok: false });
+    expect((await preview.POST(formRequest("http://localhost", { file }), eventContext)).status).toBe(422);
+    mocks.previewRosterFile.mockRejectedValueOnce(new Error("private roster parse detail"));
+    const previewFailure = await preview.POST(formRequest("http://localhost", { file, sheetName: "Participants", headerRow: "1", allowIncompatibleMapping: "true" }), eventContext);
+    expect(previewFailure.status).toBe(500);
+    expect(await previewFailure.text()).not.toContain("private roster parse detail");
 
     const confirm = await import("./events/[eventId]/imports/confirm/route");
     expect((await confirm.POST(formRequest("http://localhost", { file, acceptedRowNumbers: "[2]" }), eventContext)).status).toBe(201);
+    expect((await confirm.POST(formRequest("http://localhost", {}), eventContext)).status).toBe(422);
+    expect((await confirm.POST(formRequest("http://localhost", { file, acceptedRowNumbers: "not-json" }), eventContext)).status).toBe(422);
+    expect((await confirm.POST(formRequest("http://localhost", { file, acceptedRowNumbers: "[1]" }), eventContext)).status).toBe(422);
+    mocks.confirmRosterImport.mockResolvedValueOnce({ alreadyImported: true, status: "confirmed" });
+    expect((await confirm.POST(formRequest("http://localhost", { file }), eventContext)).status).toBe(200);
+    mocks.confirmRosterImport.mockRejectedValueOnce(new Error("private import persistence detail"));
+    const confirmFailure = await confirm.POST(formRequest("http://localhost", { file }), eventContext);
+    expect(confirmFailure.status).toBe(500);
+    expect(await confirmFailure.text()).not.toContain("private import persistence detail");
 
     const gpx = await import("./events/[eventId]/route-gpx/route");
     const gpxResponse = await gpx.POST(formRequest("http://localhost", { file: new File(["<gpx />"], "route.gpx", { type: "application/gpx+xml" }), expectedRevision: "0" }), eventContext);
@@ -470,6 +510,18 @@ describe("SPOGOMI persistence routes", () => {
     expect((await consolidation.GET(new Request("http://localhost"), eventContext)).status).toBe(200);
     expect((await consolidation.POST(jsonRequest("http://localhost", { action: "preview" }), eventContext)).status).toBe(200);
     expect((await consolidation.POST(jsonRequest("http://localhost", { action: "publish", sourceHash: "a".repeat(64) }), eventContext)).status).toBe(200);
+    mocks.enforceServerRateLimitForAuthenticatedUser.mockResolvedValueOnce(new Response("rate limited", { status: 429 }));
+    expect((await consolidation.GET(new Request("http://localhost"), eventContext)).status).toBe(429);
+    expect((await consolidation.POST(new Request("http://localhost", { method: "POST", body: "{" }), eventContext)).status).toBe(422);
+    expect((await consolidation.POST(jsonRequest("http://localhost", { action: "publish" }), eventContext)).status).toBe(422);
+    mocks.buildSpogomiConsolidationPreview.mockRejectedValueOnce(new Error("private preview detail"));
+    const previewFailure = await consolidation.GET(new Request("http://localhost"), eventContext);
+    expect(previewFailure.status).toBe(500);
+    expect(await previewFailure.text()).not.toContain("private preview detail");
+    mocks.publishSpogomiConsolidation.mockRejectedValueOnce(new Error("private publication detail"));
+    const publicationFailure = await consolidation.POST(jsonRequest("http://localhost", { action: "publish", sourceHash: "a".repeat(64) }), eventContext);
+    expect(publicationFailure.status).toBe(500);
+    expect(await publicationFailure.text()).not.toContain("private publication detail");
 
     const reviewers = await import("./events/[eventId]/reviewers/route");
     expect((await reviewers.POST(jsonRequest("http://localhost", { clerkId: "referee-1" }), eventContext)).status).toBe(201);
@@ -482,12 +534,34 @@ describe("SPOGOMI persistence routes", () => {
     expect((await reviewers.DELETE(jsonRequest("http://localhost", { clerkId: "checkin-1", role: "checkin" }), eventContext)).status).toBe(200);
     expect(mocks.assignSpogomiCheckin).toHaveBeenCalledWith(expect.objectContaining({ eventId: "event-1", clerkId: "checkin-1" }));
     expect(mocks.revokeSpogomiCheckin).toHaveBeenCalledWith(expect.objectContaining({ eventId: "event-1", clerkId: "checkin-1" }));
+    expect((await reviewers.POST(new Request("http://localhost", { method: "POST", body: "{" }), eventContext)).status).toBe(422);
+    mocks.enforceServerRateLimitForAuthenticatedUser.mockResolvedValueOnce(new Response("rate limited", { status: 429 }));
+    expect((await reviewers.POST(jsonRequest("http://localhost", { clerkId: "referee-2" }), eventContext)).status).toBe(429);
+    mocks.revokeSpogomiReferee.mockRejectedValueOnce(new Error("forbidden"));
+    expect((await reviewers.DELETE(jsonRequest("http://localhost", { clerkId: "referee-3" }), eventContext)).status).toBe(403);
+    mocks.revokeSpogomiReferee.mockRejectedValueOnce(new Error("private provider detail"));
+    const reviewerFailure = await reviewers.DELETE(jsonRequest("http://localhost", { clerkId: "referee-4" }), eventContext);
+    expect(reviewerFailure.status).toBe(500);
+    expect(await reviewerFailure.text()).not.toContain("private provider detail");
 
     const results = await import("./events/[eventId]/results/route");
     expect((await results.GET(new Request("http://localhost"), eventContext)).status).toBe(200);
     expect((await results.POST(jsonRequest("http://localhost", { teamId: "11111111-1111-4111-8111-111111111111", submissionId: "22222222-2222-4222-8222-222222222222", decision: "certified", reason: null }), eventContext)).status).toBe(200);
     mocks.resolveSpogomiReviewerRole.mockResolvedValueOnce(false);
     expect((await results.POST(jsonRequest("http://localhost", { teamId: "11111111-1111-4111-8111-111111111111", submissionId: "22222222-2222-4222-8222-222222222222", decision: "certified", reason: null }), eventContext)).status).toBe(403);
+    mocks.loadSpogomiEventResultReviews.mockResolvedValueOnce(false);
+    expect((await results.GET(new Request("http://localhost"), eventContext)).status).toBe(403);
+    mocks.loadSpogomiEventResultReviews.mockResolvedValueOnce(null);
+    expect((await results.GET(new Request("http://localhost"), eventContext)).status).toBe(404);
+    mocks.loadSpogomiEventResultReviews.mockRejectedValueOnce(new Error("private result provider detail"));
+    const resultsReadFailure = await results.GET(new Request("http://localhost"), eventContext);
+    expect(resultsReadFailure.status).toBe(500);
+    expect(await resultsReadFailure.text()).not.toContain("private result provider detail");
+    expect((await results.POST(new Request("http://localhost", { method: "POST", body: "{" }), eventContext)).status).toBe(422);
+    mocks.resolveSpogomiReviewerRole.mockRejectedValueOnce(new Error("private authorization lookup detail"));
+    const roleLookupFailure = await results.POST(jsonRequest("http://localhost", { teamId: "11111111-1111-4111-8111-111111111111", submissionId: "22222222-2222-4222-8222-222222222222", decision: "certified", reason: null }), eventContext);
+    expect(roleLookupFailure.status).toBe(500);
+    expect(await roleLookupFailure.text()).not.toContain("private authorization lookup detail");
 
     mocks.event.state = "certified";
     mocks.loadSpogomiResultsProjection.mockResolvedValue({
@@ -658,6 +732,15 @@ describe("SPOGOMI persistence routes", () => {
     const teamForm = await import("./team-form/route");
     expect((await teamForm.GET(new Request("http://localhost"))).status).toBe(200);
     expect((await teamForm.POST(jsonRequest("http://localhost", { submissionId: null, idempotencyKey: "submission-idempotency", status: "draft", correctionReason: null, items: [] }))).status).toBe(200);
+    expect((await teamForm.POST(new Request("http://localhost", { method: "POST", body: "{" }))).status).toBe(422);
+    mocks.loadSpogomiTeamResultForm.mockRejectedValueOnce(new Error("private team-form detail"));
+    const teamFormReadFailure = await teamForm.GET(new Request("http://localhost"));
+    expect(teamFormReadFailure.status).toBe(500);
+    expect(await teamFormReadFailure.text()).not.toContain("private team-form detail");
+    mocks.saveSpogomiTeamSubmission.mockRejectedValueOnce(new Error("private team-form write detail"));
+    const teamFormSaveFailure = await teamForm.POST(jsonRequest("http://localhost", { submissionId: null, idempotencyKey: "submission-idempotency-2", status: "draft", correctionReason: null, items: [] }));
+    expect(teamFormSaveFailure.status).toBe(500);
+    expect(await teamFormSaveFailure.text()).not.toContain("private team-form write detail");
 
     const teamAccess = await import("./team-access/route");
     expect((await teamAccess.GET(new Request("http://localhost/api/spogomi/team-access"))).status).toBe(404);
@@ -705,6 +788,13 @@ describe("SPOGOMI persistence routes", () => {
 
     const publicByAction = await import("./public/by-action/[actionId]/route");
     expect((await publicByAction.GET(new Request("http://localhost"), { params: Promise.resolve({ actionId: "action-1" }) })).status).toBe(200);
+    const callsBeforeEmptyAction = mocks.loadPublishedSpogomiEventForAction.mock.calls.length;
+    expect((await publicByAction.GET(new Request("http://localhost"), { params: Promise.resolve({ actionId: "   " }) })).status).toBe(200);
+    expect(mocks.loadPublishedSpogomiEventForAction).toHaveBeenCalledTimes(callsBeforeEmptyAction);
+    mocks.loadPublishedSpogomiEventForAction.mockRejectedValueOnce(new Error("private provider detail"));
+    const publicFailure = await publicByAction.GET(new Request("http://localhost"), { params: Promise.resolve({ actionId: "action-2" }) });
+    expect(publicFailure.status).toBe(500);
+    expect(await publicFailure.text()).not.toContain("private provider detail");
 
     const recognition = await import("./events/[eventId]/recognition/reconcile/route");
     expect((await recognition.POST(new Request("http://localhost"), eventContext)).status).toBe(200);

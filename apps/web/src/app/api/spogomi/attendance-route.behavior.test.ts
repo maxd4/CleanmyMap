@@ -92,4 +92,20 @@ describe("SPOGOMI attendance route", () => {
     expect(stale.status).toBe(500);
     expect(mocks.setStatus).toHaveBeenCalledWith(expect.objectContaining({ expectedUpdatedAt: "2026-10-20T09:00:00.000Z" }));
   });
+
+  it("rejects malformed queries and bodies, and hides read-provider failures", async () => {
+    mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: true, userId: "checkin-1" });
+    mocks.getSupabase.mockReturnValue({});
+    const route = await import("./events/[eventId]/attendance/route");
+    expect((await route.GET(new Request("http://localhost/attendance?page=-1"), context)).status).toBe(422);
+    expect((await route.POST(new Request("http://localhost", { method: "POST", body: "{" }), context)).status).toBe(422);
+    mocks.loadProjection.mockRejectedValueOnce(new Error("private roster provider detail"));
+    const readFailure = await route.GET(new Request("http://localhost/attendance"), context);
+    expect(readFailure.status).toBe(500);
+    expect(await readFailure.text()).not.toContain("private roster provider detail");
+    mocks.resolveAccess.mockResolvedValueOnce(null);
+    const noAccess = await route.POST(new Request("http://localhost", { method: "POST", body: JSON.stringify({ divisionId: "11111111-1111-4111-8111-111111111111", participantId: "22222222-2222-4222-8222-222222222222", status: "present", reason: "Accueil", provenance: "onsite_identity_check" }) }), context);
+    expect(noAccess.status).toBe(403);
+    expect(mocks.setStatus).not.toHaveBeenCalled();
+  });
 });

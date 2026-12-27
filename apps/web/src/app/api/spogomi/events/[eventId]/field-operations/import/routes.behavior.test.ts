@@ -89,6 +89,18 @@ describe("SPOGOMI measurement import API boundaries", () => {
     expect(confirmMock).toHaveBeenCalledWith({ supabase: {}, eventId, divisionId, importId, selectedRowNumbers: [2, 3], actorClerkId: "operator-1" });
   });
 
+  it("rejects malformed or unauthorized confirmations and hides persistence errors", async () => {
+    const { POST } = await import("./confirm/route");
+    const malformed = new Request("http://localhost", { method: "POST", body: "{" });
+    expect((await POST(malformed, context())).status).toBe(422);
+    loadAccessMock.mockResolvedValueOnce({ isOrganizer: false, capabilities: new Set(["checkin"]) });
+    expect((await POST(jsonRequest({ divisionId, importId }), context())).status).toBe(403);
+    confirmMock.mockRejectedValueOnce(new Error("private persistence detail"));
+    const failure = await POST(jsonRequest({ divisionId, importId }), context());
+    expect(failure.status).toBe(500);
+    expect(await failure.text()).not.toContain("private persistence detail");
+  });
+
   it("normalizes importer failures without leaking provider details", async () => {
     previewMock.mockRejectedValue(new Error("private parser detail"));
     const { POST } = await import("./preview/route");

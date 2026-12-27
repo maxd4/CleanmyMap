@@ -75,4 +75,23 @@ describe("GET /api/spogomi/events/[eventId]/export.xlsx", () => {
     expect(workbook).not.toContain("clerk_id");
     expect(workbook).not.toContain("email");
   });
+
+  it("fails closed before building a workbook when authorization or projection is unavailable", async () => {
+    vi.clearAllMocks();
+    mocks.requireAuthenticatedAccess.mockResolvedValueOnce({ ok: false });
+    expect((await GET(new Request("http://localhost"), context)).status).toBe(401);
+    expect(mocks.loadAuthorized).not.toHaveBeenCalled();
+
+    const supabase = {};
+    mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: true, userId: "organizer-1" });
+    mocks.loadAuthorized.mockResolvedValueOnce({ supabase, authorized: { response: new Response("Forbidden", { status: 403 }) } });
+    expect((await GET(new Request("http://localhost"), context)).status).toBe(403);
+    mocks.loadAuthorized.mockResolvedValue({ supabase, authorized: { event: { id: "event-1" } } });
+    mocks.loadProjection.mockResolvedValueOnce(null);
+    expect((await GET(new Request("http://localhost"), context)).status).toBe(404);
+    mocks.loadProjection.mockRejectedValueOnce(new Error("private projection detail"));
+    const failure = await GET(new Request("http://localhost"), context);
+    expect(failure.status).toBe(500);
+    expect(await failure.text()).not.toContain("private projection detail");
+  });
 });

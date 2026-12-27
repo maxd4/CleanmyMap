@@ -72,6 +72,15 @@ describe("SPOGOMI closure route", () => {
     expect(mocks.loadSpogomiClosureSummary).not.toHaveBeenCalled();
   });
 
+  it("returns 404 when no private diagnostic exists and rejects malformed JSON", async () => {
+    const missing = await route.GET(new Request("http://localhost/api/spogomi/events/event-a/closure?format=json"), context);
+    expect(missing.status).toBe(404);
+    expect((await missing.json()).error).toContain("pas encore disponible");
+    const malformed = new Request("http://localhost/api/spogomi/events/event-a/closure", { method: "POST", headers: { "content-type": "application/json" }, body: "{" });
+    expect((await route.POST(malformed, context)).status).toBe(400);
+    expect(mocks.setSpogomiTeamClosureDecision).not.toHaveBeenCalled();
+  });
+
   it("rejects anonymous access and malformed decisions before any mutation", async () => {
     mocks.requireAuthenticatedAccess.mockResolvedValueOnce({ ok: false, status: 401, error: "Unauthorized" });
     expect((await route.POST(jsonRequest({}), context)).status).toBe(401);

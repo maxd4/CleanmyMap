@@ -21,7 +21,7 @@ vi.mock("@/lib/http/api-errors", () => ({
       return { ok: false, response: new Response(JSON.stringify({ error: "invalid" }), { status: 422 }) };
     }
   },
-  handleApiError: (error: unknown) => new Response(JSON.stringify({ error: String(error) }), { status: 500 }),
+  handleApiError: () => new Response(JSON.stringify({ error: "Internal error" }), { status: 500 }),
 }));
 vi.mock("@/lib/spogomi/preparation-service", () => ({
   createSpogomiTeam: mocks.createSpogomiTeam,
@@ -121,5 +121,48 @@ describe("SPOGOMI manual composition routes", () => {
     mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: false, status: 401 });
     expect((await route.POST(request({ divisionId, expectedRevision: 4, teams: [], participants: [] }), eventContext)).status).toBe(401);
     expect(mocks.saveSpogomiCompositionDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails closed when the draft requests a team leader but the leader column is unavailable", async () => {
+    const route = await import("./events/[eventId]/teams/draft/route");
+    const limit = vi.fn().mockResolvedValue({ error: { code: "42703" } });
+    const from = vi.fn(() => ({ select: vi.fn(() => ({ eq: vi.fn(() => ({ limit })) })) }));
+    mocks.loadAuthorizedSpogomiEvent.mockResolvedValueOnce({
+      supabase: { from },
+      authorized: { event: { id: "event-1", composition_revision: 4 } },
+    });
+    const response = await route.POST(request({
+      divisionId,
+      expectedRevision: 4,
+      teams: [{ id: null, clientKey: "local-team-1", publicName: "Équipe locale", expectedPublicName: null, leaderParticipantId: "local-place-1" }],
+      participants: [{ id: null, clientKey: "local-place-1", privateLabel: "Place locale", teamKey: "local-team-1" }],
+    }), eventContext);
+    expect(response.status).toBe(503);
+    expect(from).toHaveBeenCalledWith("spogomi_teams");
+    expect(mocks.saveSpogomiCompositionDraft).not.toHaveBeenCalled();
+  });
+
+  it("maps place creation and label persistence failures without returning provider details", async () => {
+    const createRoute = await import("./events/[eventId]/participants/manual/route");
+    const updateRoute = await import("./events/[eventId]/participants/[participantId]/route");
+    mocks.createSpogomiManualPlace.mockRejectedValueOnce(new Error("private place insert detail"));
+    const createFailure = await createRoute.POST(request({ divisionId, expectedRevision: 4, privateLabel: "Place" }), eventContext);
+    expect(createFailure.status).toBe(500);
+    expect(await createFailure.text()).not.toContain("private place insert detail");
+    mocks.updateSpogomiParticipantPrivateLabel.mockRejectedValueOnce(new Error("private label update detail"));
+    const updateFailure = await updateRoute.PATCH(request({ divisionId, expectedRevision: 4, expectedPrivateLabel: null, privateLabel: "Place corrigée" }, "PATCH"), participantContext);
+    expect(updateFailure.status).toBe(500);
+    expect(await updateFailure.text()).not.toContain("private label update detail");
+  });
+
+  it("returns the event authorization response before either private roster mutation", async () => {
+    const createRoute = await import("./events/[eventId]/participants/manual/route");
+    const updateRoute = await import("./events/[eventId]/participants/[participantId]/route");
+    mocks.loadAuthorizedSpogomiEvent.mockResolvedValueOnce({ supabase: {}, authorized: { response: new Response("Forbidden", { status: 403 }) } });
+    expect((await createRoute.POST(request({ divisionId, expectedRevision: 4, privateLabel: "Place" }), eventContext)).status).toBe(403);
+    mocks.loadAuthorizedSpogomiEvent.mockResolvedValueOnce({ supabase: {}, authorized: { response: new Response("Forbidden", { status: 403 }) } });
+    expect((await updateRoute.PATCH(request({ divisionId, expectedRevision: 4, expectedPrivateLabel: null, privateLabel: "Place corrigée" }, "PATCH"), participantContext)).status).toBe(403);
+    expect(mocks.createSpogomiManualPlace).not.toHaveBeenCalled();
+    expect(mocks.updateSpogomiParticipantPrivateLabel).not.toHaveBeenCalled();
   });
 });

@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/authz", () => ({ requireAdminAccess: mocks.requireAdminAccess }));
-vi.mock("@/lib/spogomi/preparation-service", () => ({ createSpogomiEvent: mocks.createSpogomiEvent }));
+vi.mock("@/lib/spogomi/preparation-service", () => ({ createSpogomiEvent: mocks.createSpogomiEvent, SpogomiCreationValidationError: class SpogomiCreationValidationError extends Error {} }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: mocks.getSupabaseServerClient }));
 
 import { POST } from "./route";
@@ -73,6 +73,21 @@ describe("POST /api/spogomi/events authorization and validation boundary", () =>
     const endDate = await POST(request({ ...validBody, endsAt: "2099-01-01T12:00:00.000Z" }));
     expect(endDate.status).toBe(422);
     expect(mocks.createSpogomiEvent).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed JSON before service access", async () => {
+    mocks.requireAdminAccess.mockResolvedValue({ ok: true, userId: "admin-1" });
+    const response = await POST(new Request("http://localhost/api/spogomi/events", { method: "POST", headers: { "content-type": "application/json" }, body: "{" }));
+    expect(response.status).toBe(422);
+    expect(mocks.createSpogomiEvent).not.toHaveBeenCalled();
+  });
+
+  it("returns a bounded server error when event creation fails unexpectedly", async () => {
+    mocks.requireAdminAccess.mockResolvedValue({ ok: true, userId: "admin-1" });
+    mocks.createSpogomiEvent.mockRejectedValue(new Error("internal storage detail"));
+    const response = await POST(request(validBody));
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain("internal storage detail");
   });
 
   it.each(["admin", "max"])("passes an authorized %s request to the service", async (activeRole) => {

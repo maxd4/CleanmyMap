@@ -123,4 +123,44 @@ describe("SPOGOMI volunteer help proposal requester route", () => {
     expect(requireResponse(await POST(request("POST", {}), spogomiEventParams(eventId))).status).toBe(429);
     expect(createRequesterMock).not.toHaveBeenCalled();
   });
+
+  it("covers malformed input, optional contact defaults and remaining persistence outcomes", async () => {
+    const invalidContext = { params: Promise.resolve({ eventId: "not-a-uuid" }) };
+    const { GET, POST, DELETE } = await import("./route");
+    expect(requireResponse(await GET(request(), invalidContext)).status).toBe(422);
+    expect(requireResponse(await POST(request("POST", {}), invalidContext)).status).toBe(422);
+    expect(requireResponse(await POST(new Request("http://localhost", { method: "POST", body: "{" }), spogomiEventParams(eventId))).status).toBe(422);
+    const noContact = requireResponse(await POST(request("POST", {
+      idempotencyKey: "proposal-key-123456",
+      contactFirstName: "Ada",
+      contactLastName: "Lovelace",
+      contactEmail: "",
+      contactPhone: "",
+      helpType: "Accueil",
+      motivation: "Motivation suffisamment longue.",
+      usefulSkills: "Organisation.",
+    }), spogomiEventParams(eventId)));
+    expect(noContact.status).toBe(422);
+    createRequesterMock.mockResolvedValueOnce({ id: "proposal-2", eventId, status: "accepted", createdAt: "2026-11-09T10:00:00.000Z" });
+    const acceptedReplay = requireResponse(await POST(request("POST", {
+      idempotencyKey: "proposal-key-123456",
+      contactFirstName: "Ada",
+      contactLastName: "Lovelace",
+      contactEmail: testEmail,
+      helpType: "Accueil",
+      motivation: "Motivation suffisamment longue.",
+      usefulSkills: "Organisation.",
+    }), spogomiEventParams(eventId)));
+    expect(acceptedReplay.status).toBe(200);
+    expect(createRequesterMock).toHaveBeenLastCalledWith(expect.objectContaining({ contactPhone: null, cleanwalkExperience: "" }));
+    createRequesterMock.mockRejectedValueOnce(new ProposalErrorMock("proposal unavailable", "unavailable"));
+    expect(requireResponse(await POST(request("POST", { idempotencyKey: "proposal-key-123456", contactFirstName: "Ada", contactLastName: "Lovelace", contactEmail: testEmail, helpType: "Accueil", motivation: "Motivation suffisamment longue.", usefulSkills: "Organisation." }), spogomiEventParams(eventId))).status).toBe(404);
+    createRequesterMock.mockRejectedValueOnce(new Error("private proposal provider detail"));
+    const providerFailure = requireResponse(await POST(request("POST", { idempotencyKey: "proposal-key-123456", contactFirstName: "Ada", contactLastName: "Lovelace", contactEmail: testEmail, helpType: "Accueil", motivation: "Motivation suffisamment longue.", usefulSkills: "Organisation." }), spogomiEventParams(eventId)));
+    expect(providerFailure.status).toBe(500);
+    expect(await providerFailure.text()).not.toContain("private proposal provider detail");
+    expect(requireResponse(await DELETE(new Request("http://localhost", { method: "DELETE", body: "{" }), spogomiEventParams(eventId))).status).toBe(422);
+    transitionRequesterMock.mockRejectedValueOnce(new ProposalErrorMock("withdrawal conflict", "conflict"));
+    expect(requireResponse(await DELETE(request("DELETE", { proposalId: "22222222-2222-4222-8222-222222222222" }), spogomiEventParams(eventId))).status).toBe(409);
+  });
 });
