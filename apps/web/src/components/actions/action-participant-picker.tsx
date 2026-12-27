@@ -1,47 +1,72 @@
 "use client";
 
 import { useRef } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { getAccountPickerKeyAction, type ActionAccountOption, type ParticipantPickerProps } from "./action-participant-picker-model";
 import { useParticipantPickerModel } from "./use-action-participant-picker-model";
 import { InvitationStatusList, ParticipantResultsMenu, PickerHeader, PickerSearch, RegistrationStatusList, SelectedParticipants, SingleAccountResults } from "./action-participant-picker-views";
 
-export function ActionParticipantPicker({
-  currentUserId,
-  value,
-  onChange,
-  endpoint = "/api/chat/users",
-  includeCurrentUser = false,
-  title = "Membres de l'action",
-  description = "Ajoutez des comptes CleanMyMap déjà existants avant l'envoi.",
-  className,
-  compact = false,
-  readOnly = false,
+type ParticipantPickerModel = ReturnType<typeof useParticipantPickerModel>;
+
+function ParticipantPickerSearchControls({ model, readOnly }: { model: ParticipantPickerModel; readOnly: boolean }) {
+  return <>
+    {!readOnly ? <PickerSearch id={model.searchInputId} query={model.query} onChange={model.setQuery} onFocus={model.openMenu} onSearch={model.submitSearch} onClose={() => model.setMenuOpen(false)} /> : null}
+    {!readOnly && model.menuOpen ? <ParticipantResultsMenu model={model} /> : null}
+  </>;
+}
+
+function ParticipantPickerSelectionDetails({
+  model,
+  readOnly,
   emptyMessage,
   invitationStatuses,
   registrationStatuses,
-  maxSelected = 20,
   roleOptions,
   roleSelections,
   onRoleSelectionsChange,
-}: ParticipantPickerProps) {
-  const pickerRef = useRef<HTMLElement>(null);
-  const effectiveIncludeCurrentUser = readOnly || includeCurrentUser;
-  const model = useParticipantPickerModel({ currentUserId, value, onChange, endpoint, includeCurrentUser: effectiveIncludeCurrentUser, maxSelected, pickerRef });
+}: Pick<ParticipantPickerProps, "readOnly" | "emptyMessage" | "invitationStatuses" | "registrationStatuses" | "roleOptions" | "roleSelections" | "onRoleSelectionsChange"> & {
+  model: ParticipantPickerModel;
+}) {
+  return <>
+    <SelectedParticipants users={model.selectedUsers} onRemove={model.removeUser} readOnly={readOnly ?? false} emptyMessage={emptyMessage} invitationStatuses={invitationStatuses} registrationStatuses={registrationStatuses} roleOptions={roleOptions} roleSelections={roleSelections} onRoleSelectionsChange={onRoleSelectionsChange} />
+    {registrationStatuses?.length ? <RegistrationStatusList statuses={registrationStatuses} selectedIds={model.selectedIds} /> : null}
+    {model.message ? <p role="status" className="text-xs font-medium text-amber-700" aria-live="polite">{model.message}</p> : null}
+    {invitationStatuses?.length ? <InvitationStatusList statuses={invitationStatuses} selectedIds={model.selectedIds} /> : null}
+  </>;
+}
+
+function ParticipantPickerPanel({ model, pickerRef, props }: {
+  model: ParticipantPickerModel;
+  pickerRef: RefObject<HTMLElement | null>;
+  props: ParticipantPickerProps;
+}) {
+  const compact = Boolean(props.compact);
+  const readOnly = Boolean(props.readOnly);
   return (
-    <section ref={pickerRef} className={cn(compact ? "rounded-lg border border-emerald-100/70 bg-transparent px-0 py-0 shadow-none" : "rounded-[1.4rem] border border-emerald-200/70 bg-[#ECF8EF] px-4 py-4 shadow-sm", className)}>
-      <PickerHeader title={title} description={description} count={model.selectedIds.length} maxSelected={maxSelected} showHelp={model.showHelp} onToggleHelp={() => model.setShowHelp((current) => !current)} />
+    <section ref={pickerRef} className={cn(compact ? "rounded-lg border border-emerald-100/70 bg-transparent px-0 py-0 shadow-none" : "rounded-[1.4rem] border border-emerald-200/70 bg-[#ECF8EF] px-4 py-4 shadow-sm", props.className)}>
+      <PickerHeader title={props.title ?? "Membres de l'action"} description={props.description ?? "Ajoutez des comptes CleanMyMap déjà existants avant l'envoi."} count={model.selectedIds.length} maxSelected={props.maxSelected ?? 20} showHelp={model.showHelp} onToggleHelp={() => model.setShowHelp((current) => !current)} />
       <div className={cn(compact ? "mt-3 space-y-3" : "mt-4 space-y-3")}>
-        {!readOnly ? <PickerSearch id={model.searchInputId} query={model.query} onChange={model.setQuery} onFocus={model.openMenu} onSearch={model.submitSearch} onClose={() => model.setMenuOpen(false)} /> : null}
-        {!readOnly && model.menuOpen ? <ParticipantResultsMenu model={model} /> : null}
-      <SelectedParticipants users={model.selectedUsers} onRemove={model.removeUser} readOnly={readOnly} emptyMessage={emptyMessage} invitationStatuses={invitationStatuses} registrationStatuses={registrationStatuses} roleOptions={roleOptions} roleSelections={roleSelections} onRoleSelectionsChange={onRoleSelectionsChange} />
-      {registrationStatuses?.length ? <RegistrationStatusList statuses={registrationStatuses} selectedIds={model.selectedIds} /> : null}
-      {model.message ? <p role="status" className="text-xs font-medium text-amber-700" aria-live="polite">{model.message}</p> : null}
-      {invitationStatuses?.length ? <InvitationStatusList statuses={invitationStatuses} selectedIds={model.selectedIds} /> : null}
+        <ParticipantPickerSearchControls model={model} readOnly={readOnly} />
+        <ParticipantPickerSelectionDetails model={model} readOnly={readOnly} emptyMessage={props.emptyMessage} invitationStatuses={props.invitationStatuses} registrationStatuses={props.registrationStatuses} roleOptions={props.roleOptions} roleSelections={props.roleSelections} onRoleSelectionsChange={props.onRoleSelectionsChange} />
       </div>
     </section>
   );
+}
+
+export function ActionParticipantPicker(props: ParticipantPickerProps) {
+  const pickerRef = useRef<HTMLElement>(null);
+  const effectiveIncludeCurrentUser = Boolean(props.readOnly || props.includeCurrentUser);
+  const model = useParticipantPickerModel({
+    currentUserId: props.currentUserId,
+    value: props.value,
+    onChange: props.onChange,
+    endpoint: props.endpoint ?? "/api/chat/users",
+    includeCurrentUser: effectiveIncludeCurrentUser,
+    maxSelected: props.maxSelected ?? 20,
+    pickerRef,
+  });
+  return <ParticipantPickerPanel model={model} pickerRef={pickerRef} props={props} />;
 }
 
 export type ActionAccountSelectorProps = {
