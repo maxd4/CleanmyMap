@@ -71,6 +71,8 @@ export function auditExportEnabled(env, args) {
 
 export async function runAuditCommand({ repositoryRoot = root, name, engine = AUDIT_COMMANDS[name], args = [], env = process.env }) {
   if (!engine) throw new Error("Commande d’audit inconnue.");
+  const fullRaw = name === "audit:quality" && args.includes("--full-raw");
+  const engineArgs = fullRaw ? args.filter((arg) => arg !== "--full-raw") : args;
   const enabled = auditExportEnabled(env, args);
   const startedAt = new Date().toISOString();
   const started = performance.now();
@@ -83,7 +85,7 @@ export async function runAuditCommand({ repositoryRoot = root, name, engine = AU
   const childEnv = { ...env, CMM_AUDIT_EXPORT_CHILD: "1", ...(index ? { CMM_AUDIT_EXPORT_INDEX: index } : {}) };
   try {
     const exitCode = await new Promise((resolve) => {
-      const child = spawn(process.execPath, [...engine, ...args], { cwd: repositoryRoot, env: childEnv,
+      const child = spawn(process.execPath, [...engine, ...engineArgs], { cwd: repositoryRoot, env: childEnv,
         stdio: enabled ? ["inherit", "pipe", "pipe"] : "inherit", windowsHide: true });
       const interrupt = () => child.kill("SIGINT");
       const terminate = () => child.kill("SIGTERM");
@@ -116,12 +118,12 @@ export async function runAuditCommand({ repositoryRoot = root, name, engine = AU
       }
     } catch { /* Native text output has no verified structured contract. */ }
     const result = exportAuditArchive({ root: repositoryRoot, outputRoot: env.CMM_CANONICAL_REPO_ROOT ?? repositoryRoot,
-      identity: auditExportIdentity(name, args),
+      identity: auditExportIdentity(name, engineArgs),
       command: `npm run ${name} --`, args, candidate, startedAt, durationMs: Math.round(performance.now() - started), exitCode,
-      files: [...canonicalInputs(name, args), ...records.flatMap((record) => record.files ?? [])],
+      files: [...canonicalInputs(name, engineArgs), ...records.flatMap((record) => record.files ?? [])],
       qualityReport: records.at(-1)?.qualityReport ?? null,
       stdout, stderr: Buffer.concat(output.stderr).toString("utf8"),
-      metadata: contract ?? records.at(-1)?.metadata ?? null, limits: [...truncated].map((stream) => `${stream}_TRUNCATED`),
+      metadata: contract ?? records.at(-1)?.metadata ?? null, limits: [...truncated].map((stream) => `${stream}_TRUNCATED`), fullRaw,
     });
     return { exitCode: result.manifest.exitCode, archive: result };
   } finally { if (temporary) fs.rmSync(temporary, { recursive: true, force: true }); }

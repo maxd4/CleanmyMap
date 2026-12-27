@@ -207,19 +207,56 @@ test("quality exports project producer metadata without duplicating producer det
   assert.equal(summary.counts.domain["apps/web/src"], undefined);
 });
 
+test("producer diagnostics are compact by default with exact omission counts and a full-raw opt-in", (t) => {
+  const directory = fixture(t);
+  const diagnostics = Array.from({ length: 5 }, (_, index) => ({ index, message: "diagnostic ".repeat(18_000) }));
+  const report = write(directory, "artifacts/quality/profile-code--diagnostics--report.json", JSON.stringify({
+    findings: [], producers: [{ id: "coverage", measurementStatus: "NOT_MEASURED", diagnostics }],
+    executionStatus: "PASS", policyStatus: "NOT_MEASURED", completeness: "PARTIAL",
+  }));
+  const compact = publish(directory, { files: [report], exitCode: 0 });
+  const compactEntries = readQualityIndexZipEntries(fs.readFileSync(compact.path));
+  const compactProducer = JSON.parse(compactEntries.get("audit-export/producers.json"))[0];
+  const sourceBytes = Buffer.from(JSON.stringify(diagnostics));
+  assert.equal(verifyAuditArchive(fs.readFileSync(compact.path)).exportMode, "COMPACT");
+  assert.ok(Buffer.byteLength(JSON.stringify(compactProducer.diagnostics)) <= 256 * 1024);
+  assert.equal(compactProducer.diagnosticsExport.originalCount, diagnostics.length);
+  assert.equal(compactProducer.diagnosticsExport.includedCount + compactProducer.diagnosticsExport.omittedCount, diagnostics.length);
+  assert.equal(compactProducer.diagnosticsExport.omittedCount, diagnostics.length - compactProducer.diagnostics.length);
+  assert.equal(compactProducer.diagnosticsExport.originalBytes, sourceBytes.length);
+  assert.equal(compactProducer.diagnosticsExport.sha256, hash(sourceBytes));
+
+  const full = publish(directory, { files: [report], fullRaw: true, exitCode: 0 });
+  const fullEntries = readQualityIndexZipEntries(fs.readFileSync(full.path));
+  assert.equal(verifyAuditArchive(fs.readFileSync(full.path)).exportMode, "FULL_RAW");
+  assert.deepEqual(JSON.parse(fullEntries.get("audit-export/producers.json"))[0].diagnostics, diagnostics);
+});
+
 test("archive pruning evicts the largest raw artifact before the selected quality report", (t) => {
   const directory = fixture(t);
   const largeRaw = write(directory, "artifacts/reports/z-large-raw.log", "r".repeat(32 * 1024 * 1024));
   const smallRaw = write(directory, "artifacts/reports/a-small-raw.log", "s".repeat(3 * 1024 * 1024));
+  const criticalSummary = write(directory, "artifacts/reports/profile-code--fixture--summary.md", "summary must remain");
+  const criticalManifest = write(directory, "artifacts/reports/profile-code--fixture--manifest.json", '{"manifest":true}');
   const report = write(directory, "artifacts/quality/profile-code--fixture--report.json", JSON.stringify({
     findings: [], producers: [{ id: "complexity", measurementStatus: "MEASURED", detail: "p".repeat(31 * 1024 * 1024) }],
     executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE",
   }));
-  const archive = publish(directory, { identity: "quality-code", files: [largeRaw, smallRaw, report], exitCode: 0 });
+  const archive = publish(directory, { identity: "quality-code", files: [largeRaw, smallRaw, criticalSummary, criticalManifest, report],
+    stdout: "stdout evidence", stderr: "stderr evidence", exitCode: 0 });
   const manifest = verifyAuditArchive(fs.readFileSync(archive.path));
   const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
 
-  assert.ok(manifest.omissions.some(({ path: omitted }) => omitted === "artifacts/reports/z-large-raw.log"));
+  const rawOmission = manifest.omissions.find(({ path: omitted }) => omitted === "artifacts/reports/z-large-raw.log");
+  assert.equal(rawOmission.reason, "TOTAL_LIMIT");
+  assert.equal(rawOmission.bytes, fs.statSync(largeRaw).size);
+  assert.equal(rawOmission.sha256, hash(fs.readFileSync(largeRaw)));
+  assert.ok(!manifest.omissions.some(({ path: omitted }) => ["artifacts/reports/profile-code--fixture--summary.md",
+    "artifacts/reports/profile-code--fixture--manifest.json"].includes(omitted)));
+  assert.equal(entries.get("artifacts/reports/profile-code--fixture--summary.md").toString(), "summary must remain");
+  assert.equal(entries.get("artifacts/reports/profile-code--fixture--manifest.json").toString(), '{"manifest":true}');
+  assert.equal(entries.get("audit-export/stdout.log").toString(), "stdout evidence");
+  assert.equal(entries.get("audit-export/stderr.log").toString(), "stderr evidence");
   assert.ok(!manifest.omissions.some(({ path: omitted }) => omitted === "artifacts/quality/profile-code--fixture--report.json"));
   assert.ok(entries.has("artifacts/quality/profile-code--fixture--report.json"));
   assert.ok(entries.has("audit-export/producers.json"));
@@ -471,7 +508,10 @@ test("profile, empty, absent and oversized quality reports retain honest export 
   assert.equal(partial.completeness, "PARTIAL");
   assert.equal(partial.projection.findingsAvailable, false);
   assert.ok(partial.limits.includes("QUALITY_REPORT_SIZE_LIMIT"));
-  assert.ok(partial.omissions.some((o) => o.reason === "SIZE_LIMIT"));
+  const omitted = partial.omissions.find((o) => o.path === "artifacts/quality/profile-code--run--report.json");
+  assert.equal(omitted.reason, "SIZE_LIMIT");
+  assert.equal(omitted.bytes, fs.statSync(profile).size);
+  assert.equal(omitted.sha256, hash(fs.readFileSync(profile)));
 });
 
 test("ui-density native quality findings remain available in the canonical export", (t) => {
@@ -557,6 +597,7 @@ test("the command runner preserves the registered final report through a real ch
   const engine = write(directory, "engine.mjs", `
 import fs from "node:fs";
 import path from "node:path";
+if (process.argv.includes("--full-raw")) process.exit(9);
 import { registerQualityAuditExport } from ${JSON.stringify(inputsModule)};
 const root = path.join(process.cwd(), "artifacts", "quality");
 fs.mkdirSync(root, { recursive: true });
@@ -573,10 +614,11 @@ registerQualityAuditExport({ allPaths: { report: all }, results: [{ paths: { rep
   orchestration: { contract: { executionStatus: "PASS", policyStatus: "FAIL", completeness: "COMPLETE" } } });
 `);
   const result = await runAuditCommand({ repositoryRoot: directory, name: "audit:quality",
-    engine: [engine], args: ["all"], env: { ...process.env, CMM_AUDIT_EXPORT: "1", CMM_CANONICAL_REPO_ROOT: canonicalRoot } });
+    engine: [engine], args: ["all", "--full-raw"], env: { ...process.env, CMM_AUDIT_EXPORT: "1", CMM_CANONICAL_REPO_ROOT: canonicalRoot } });
   assert.equal(result.exitCode, 1);
   assert.equal(result.archive.path, path.join(canonicalRoot, "artifacts/audit-exports/latest/quality-all.zip"));
   const entries = readQualityIndexZipEntries(fs.readFileSync(result.archive.path));
   assert.deepEqual(JSON.parse(entries.get("audit-export/findings.json")).map((finding) => finding.id), ["final"]);
   assert.equal(verifyAuditArchive(fs.readFileSync(result.archive.path)).policyStatus, "FAIL");
+  assert.equal(verifyAuditArchive(fs.readFileSync(result.archive.path)).exportMode, "FULL_RAW");
 });

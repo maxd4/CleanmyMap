@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
-import { assertSafeDirectoryRoot, readFileNoFollowSync, resolvePathWithinRoot, unlinkIfUnchangedSync } from "../ci/safe-paths.mjs";
+import { assertSafeDirectoryRoot, openRegularFileNoFollowSync, readFileNoFollowSync, resolvePathWithinRoot, unlinkIfUnchangedSync } from "../ci/safe-paths.mjs";
 import { createQualityIndexZip, readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
 import { qualityExportProjection, QUALITY_FINDING_CSV_COLUMNS, QUALITY_FINDING_CSV_COLUMNS_V2, qualityCsvValue } from "./quality-export-projection.mjs";
 import { qualityExportSelection, qualitySelectionDigest } from "./audit-command-registry.mjs";
@@ -10,6 +10,7 @@ import { summarizeQualityFindings } from "./quality-finding-qualification.mjs";
 
 const MAX_FILE = 32 * 1024 * 1024;
 const MAX_TOTAL = 96 * 1024 * 1024;
+const MAX_PRODUCER_DIAGNOSTIC_BYTES = 256 * 1024;
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const normalized = (value) => value.replaceAll("\\", "/");
 const sensitivePath = /(?:^|\/)(?:\.env[^/]*|\.git|node_modules|\.cache|cache|caches|private|secrets?|credentials?|\.venv|\.next)(?:\/|$)|(?:\.pem|\.key|\.p12|\.zip)$/i;
@@ -83,7 +84,27 @@ function safeEntry(root, file) {
   const absolute = resolvePathWithinRoot(root, relative, { label: "audit export input" });
   const stat = fs.lstatSync(absolute);
   if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("UNSAFE_FILE");
-  if (stat.size > MAX_FILE) throw Object.assign(new Error("INPUT_SIZE_LIMIT"), { code: "SIZE_LIMIT" });
+  if (stat.size > MAX_FILE) {
+    let descriptor;
+    try {
+      const opened = openRegularFileNoFollowSync(absolute, { label: "oversized audit export input" });
+      descriptor = opened.descriptor;
+      if (opened.stat.dev !== stat.dev || opened.stat.ino !== stat.ino || opened.stat.size !== stat.size) throw new Error("INPUT_CHANGED");
+      const hash = createHash("sha256");
+      const chunk = Buffer.allocUnsafe(64 * 1024);
+      let bytes = 0;
+      for (;;) {
+        const count = fs.readSync(descriptor, chunk, 0, chunk.length, null);
+        if (!count) break;
+        hash.update(chunk.subarray(0, count));
+        bytes += count;
+      }
+      const after = fs.fstatSync(descriptor);
+      if (after.dev !== opened.stat.dev || after.ino !== opened.stat.ino || after.size !== opened.stat.size
+        || after.mtimeMs !== opened.stat.mtimeMs || bytes !== opened.stat.size) throw new Error("INPUT_CHANGED");
+      throw Object.assign(new Error("INPUT_SIZE_LIMIT"), { code: "SIZE_LIMIT", inputMetadata: { bytes, sha256: hash.digest("hex") } });
+    } finally { if (descriptor !== undefined) fs.closeSync(descriptor); }
+  }
   const { bytes } = readFileNoFollowSync(absolute, { maxBytes: MAX_FILE, label: "audit export input" });
   if (bytes.includes(0)) throw new Error("BINARY_EXCLUDED");
   return { relative, bytes };
@@ -93,6 +114,7 @@ export function verifyAuditArchive(bytes) {
   const entries = readQualityIndexZipEntries(bytes, { maxBytes: MAX_TOTAL + 1024 * 1024 });
   const manifest = JSON.parse(entries.get("manifest.json")?.toString("utf8") ?? "null");
   if (manifest?.schemaVersion !== 1 || !Array.isArray(manifest.files) || entries.size !== manifest.files.length + 1) throw new Error("AUDIT_EXPORT_MANIFEST_INVALID");
+  if (manifest.exportMode && !["COMPACT", "FULL_RAW"].includes(manifest.exportMode)) throw new Error("AUDIT_EXPORT_MODE_INVALID");
   for (const file of manifest.files) {
     const data = entries.get(file.path);
     if (!data || file.path === "manifest.json" || data.length !== file.bytes || digest(data) !== file.sha256
@@ -112,6 +134,24 @@ export function verifyAuditArchive(bytes) {
     const findings = JSON.parse(entries.get("audit-export/findings.json").toString("utf8"));
     const actionableFindings = JSON.parse(entries.get("audit-export/actionable-findings.json").toString("utf8"));
     const producers = JSON.parse(entries.get("audit-export/producers.json").toString("utf8"));
+    if (manifest.exportMode === "COMPACT") {
+      let diagnosticsBytes = 0;
+      for (const producer of producers) {
+        const exported = producer.diagnosticsExport;
+        if (!exported) continue;
+        if (exported.mode !== "COMPACT" || !Number.isSafeInteger(exported.originalCount) || exported.originalCount < 0
+          || !Number.isSafeInteger(exported.includedCount) || exported.includedCount < 0
+          || !Number.isSafeInteger(exported.omittedCount) || exported.omittedCount < 0
+          || exported.originalCount !== exported.includedCount + exported.omittedCount
+          || !Number.isSafeInteger(exported.originalBytes) || exported.originalBytes < 0
+          || !/^[a-f0-9]{64}$/.test(exported.sha256)
+          || !Array.isArray(producer.diagnostics) || producer.diagnostics.length !== exported.includedCount) {
+          throw new Error("AUDIT_EXPORT_DIAGNOSTICS_INVALID");
+        }
+        diagnosticsBytes += Buffer.byteLength(JSON.stringify(producer.diagnostics));
+      }
+      if (diagnosticsBytes > MAX_PRODUCER_DIAGNOSTIC_BYTES) throw new Error("AUDIT_EXPORT_DIAGNOSTICS_SIZE_LIMIT");
+    }
     const specializedControls = summary.specializedControls ?? [];
     if (summary.schemaVersion >= 4 && JSON.stringify(JSON.parse(entries.get("audit-export/specialized-controls.json").toString("utf8"))) !== JSON.stringify(specializedControls)) {
       throw new Error("AUDIT_EXPORT_CONTROL_REFERENCE_MISMATCH");
@@ -175,10 +215,33 @@ function parseFindingCsv(text) {
   return rows;
 }
 
-function qualityProjectionEntries(qualityReport, metadata) {
+function compactProducerDetails(producers, fullRaw) {
+  if (fullRaw) return producers;
+  let remaining = MAX_PRODUCER_DIAGNOSTIC_BYTES;
+  return producers.map((producer) => {
+    if (!Array.isArray(producer?.diagnostics)) return producer;
+    const source = producer.diagnostics;
+    const sourceBytes = Buffer.from(JSON.stringify(source));
+    const kept = [];
+    let omittedCount = 0;
+    remaining = Math.max(0, remaining - 2);
+    for (const diagnostic of source) {
+      const currentBytes = Buffer.byteLength(JSON.stringify(kept));
+      const next = [...kept, diagnostic];
+      const delta = Buffer.byteLength(JSON.stringify(next)) - currentBytes;
+      if (delta <= remaining) { kept.push(diagnostic); remaining -= delta; }
+      else omittedCount += 1;
+    }
+    return { ...producer, diagnostics: kept,
+      diagnosticsExport: { mode: "COMPACT", originalCount: source.length, includedCount: kept.length, omittedCount,
+        originalBytes: sourceBytes.length, sha256: digest(sourceBytes) } };
+  });
+}
+
+function qualityProjectionEntries(qualityReport, metadata, fullRaw) {
   const projection = qualityExportProjection(sanitizeValue(qualityReport), sanitizeValue(metadata));
   const projectionSummary = { findingCount: projection.summary.findingCount, findingsAvailable: projection.summary.findingsAvailable };
-  const producerDetails = Array.isArray(qualityReport?.producers) ? qualityReport.producers : [];
+  const producerDetails = compactProducerDetails(Array.isArray(qualityReport?.producers) ? qualityReport.producers : [], fullRaw);
   const files = [
     ["audit-export/summary.md", projection.markdown],
     ["audit-export/summary.json", JSON.stringify(projection.summary, null, 2)],
@@ -256,34 +319,43 @@ function appendAuditInputs({ root, files, add, omissions }) {
     }
     catch (error) {
       const relative = normalized(path.relative(root, path.resolve(root, file)));
-      omissions.push({ path: relative.startsWith("../") || path.isAbsolute(relative) || sensitivePath.test(relative) ? "[EXCLUDED_PATH]" : sanitizeAuditText(relative), reason: error.code === "ENOENT" ? "MISSING" : error.code === "SIZE_LIMIT" ? "SIZE_LIMIT" : "UNSAFE_OR_UNAVAILABLE" });
+      omissions.push({ path: relative.startsWith("../") || path.isAbsolute(relative) || sensitivePath.test(relative) ? "[EXCLUDED_PATH]" : sanitizeAuditText(relative),
+        reason: error.code === "ENOENT" ? "MISSING" : error.code === "SIZE_LIMIT" ? "SIZE_LIMIT" : "UNSAFE_OR_UNAVAILABLE",
+        ...(error.inputMetadata ? error.inputMetadata : {}) });
     }
   }
 }
 
+function protectedExportEntry(name) {
+  return name.startsWith("audit-export/") || /(?:^|\/)[^/]*--(?:summary\.md|manifest\.json)$/i.test(name)
+    || /(?:^|\/)profile-[^/]*--report\.json$/i.test(name)
+    || /(?:^|\/)(?:stdout|stderr)\.log$/i.test(name);
+}
+
 function pruneExportEntries(entries, total, projectedBytes, omissions) {
-  const removable = [...entries.keys()].filter((name) => !name.startsWith("audit-export/"))
+  const removable = [...entries.keys()].filter((name) => !protectedExportEntry(name))
     .sort((left, right) => entries.get(right).data.length - entries.get(left).data.length || left.localeCompare(right));
   let removed = false;
   for (const name of removable) {
     if (total + projectedBytes <= MAX_TOTAL) break;
-    total -= entries.get(name).data.length;
+    const data = entries.get(name).data;
+    total -= data.length;
     entries.delete(name);
-    omissions.push({ path: name, reason: "TOTAL_LIMIT" });
+    omissions.push({ path: name, reason: "TOTAL_LIMIT", bytes: data.length, sha256: digest(data) });
     removed = true;
   }
   return { total, removed };
 }
 
 function boundedQualityProjection({ qualityReport, resolved, source, sourceCompleteness, executionStatus, policyStatus,
-  exportLimits, omissions, entries, total }) {
+  exportLimits, omissions, entries, total, fullRaw }) {
   let report = qualityReport;
   for (;;) {
     if (omissions.length && !exportLimits.includes("EXPORT_INPUTS_OMITTED")) exportLimits.push("EXPORT_INPUTS_OMITTED");
     const completeness = resolved?.reason || omissions.length || !report ? "PARTIAL" : sourceCompleteness;
     const contract = sanitizeValue({ executionStatus, policyStatus, completeness,
       durationMs: source.durationMs ?? null, exclusions: source.exclusions ?? [], limits: exportLimits });
-    const projected = qualityProjectionEntries(report ? { ...report, executionStatus, policyStatus, completeness, contract } : null, contract);
+    const projected = qualityProjectionEntries(report ? { ...report, executionStatus, policyStatus, completeness, contract } : null, contract, fullRaw);
     if (total + projected.bytes <= MAX_TOTAL) return { projected, total, completeness };
     const pruned = pruneExportEntries(entries, total, projected.bytes, omissions);
     total = pruned.total;
@@ -327,7 +399,7 @@ function retireEquivalentAuditExports(latest, identity, selectionDigest, replace
 }
 
 export function exportAuditArchive({ root, outputRoot = root, identity, command, args, candidate, startedAt, durationMs, exitCode,
-  files = [], qualityReport: selectedQualityReport = null, stdout = "", stderr = "", metadata = null, limits = [] }) {
+  files = [], qualityReport: selectedQualityReport = null, stdout = "", stderr = "", metadata = null, limits = [], fullRaw = false }) {
   root = path.resolve(root);
   outputRoot = path.resolve(outputRoot);
   if (!/^[a-z0-9][a-z0-9-]{0,120}$/.test(identity)) throw new Error("AUDIT_EXPORT_IDENTITY_INVALID");
@@ -349,7 +421,7 @@ export function exportAuditArchive({ root, outputRoot = root, identity, command,
       } catch { /* Preserve non-JSON diagnostics as sanitized text. */ }
     }
     const data = Buffer.from(sanitized);
-    if (total + data.length > MAX_TOTAL) { omissions.push({ path: name, reason: "TOTAL_LIMIT" }); return; }
+    if (total + data.length > MAX_TOTAL) { omissions.push({ path: name, reason: "TOTAL_LIMIT", bytes: data.length, sha256: digest(data) }); return; }
     total += data.length;
     entries.set(name, { data, redacted: sanitized !== original });
   }
@@ -374,7 +446,7 @@ export function exportAuditArchive({ root, outputRoot = root, identity, command,
   let completeness = sourceCompleteness;
   if (isQuality) {
     const bounded = boundedQualityProjection({ qualityReport, resolved, source, sourceCompleteness, executionStatus, policyStatus,
-      exportLimits, omissions, entries, total });
+      exportLimits, omissions, entries, total, fullRaw });
     total = bounded.total;
     completeness = bounded.completeness;
     for (const [name, data] of bounded.projected.files) add(name, data, true);
@@ -396,6 +468,7 @@ export function exportAuditArchive({ root, outputRoot = root, identity, command,
     policyStatus: isQuality ? policyStatus : safeMetadata?.policyStatus ?? "NOT_MEASURED", exitCode,
     metadata: isQuality ? { ...safeMetadata, executionStatus, policyStatus, completeness } : safeMetadata,
     ...(selectionDigest ? { qualitySelectionSha256: selectionDigest } : {}),
+    ...(isQuality ? { exportMode: fullRaw ? "FULL_RAW" : "COMPACT" } : {}),
     ...(isQuality ? { exportStatus: omissions.length || !projectionSummary?.findingsAvailable ? "PARTIAL" : "COMPLETE",
       sourceCompleteness } : {}),
     ...(projectionSummary ? { projection: projectionSummary } : {}),

@@ -74,6 +74,16 @@ natives disponibles à leurs chemins relatifs. Sous `audit-export/`,
 des producteurs. Le manifeste indique le nombre de findings et leur
 disponibilité. Les empreintes et les compteurs sont vérifiés à l’ouverture.
 
+L’export qualité est en mode `COMPACT` par défaut. Les tableaux de diagnostics
+des producteurs sont plafonnés à 256 Kio au total ; chaque producteur concerné
+indique les nombres d’éléments d’origine, inclus et omis, la taille et le SHA-256
+des diagnostics avant compactage. `--full-raw` demande les diagnostics complets ;
+le plafond global d’archive reste appliqué. Les résumés, manifestes, rapports
+`profile-*--report.json` et journaux d’export sont protégés de l’éviction totale.
+Une entrée trop volumineuse pour être incluse est omise avec sa taille et son
+SHA-256 dans le manifeste. La vérification contrôle les compteurs d’omission et
+la borne compacte.
+
 Une archive partielle conserve les erreurs et les preuves disponibles.
 Lorsque `findingsAvailable` vaut `false`, le compteur vaut `null`.
 Les catégories inconnues restent `UNKNOWN`. Les fichiers
