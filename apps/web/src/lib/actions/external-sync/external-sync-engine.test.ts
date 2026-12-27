@@ -25,6 +25,10 @@ describe("external-sync Lot A engine & SSRF guard", () => {
     expect(() => assertSafeExternalSyncUrl("https://127.0.0.1/admin")).toThrow();
     expect(() => assertSafeExternalSyncUrl("https://169.254.169.254/latest")).toThrow();
     expect(() => assertSafeExternalSyncUrl("https://10.0.0.5/feed")).toThrow();
+    expect(() => assertSafeExternalSyncUrl("https://192.0.2.10/feed")).toThrow();
+    expect(() => assertSafeExternalSyncUrl("https://[fe90::1]/feed")).toThrow();
+    expect(() => assertSafeExternalSyncUrl("https://[::ffff:7f00:1]/feed")).toThrow();
+    expect(() => assertSafeExternalSyncUrl("https://example.test:8443/feed")).toThrow();
     expect(() => assertSafeExternalSyncUrl("https://localhost/feed")).toThrow();
     expect(() => assertSafeExternalSyncUrl("https://user:pass@example.test/")).toThrow();
   });

@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
+import { requestAllowedServerResource } from "@/lib/security/server-outbound-request";
 
 export type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 
@@ -28,6 +29,18 @@ export type GitHubRepositoryStatsOptions = {
 };
 
 const GITHUB_DEFAULT_REVALIDATE_SECONDS = 3600;
+const GITHUB_RESPONSE_MAX_BYTES = 2 * 1024 * 1024;
+const GITHUB_REQUEST_TIMEOUT_MS = 5_000;
+
+function requestGitHub(url: string, token: string | null): Promise<Response> {
+  return requestAllowedServerResource(url, {
+    allowedHosts: ["api.github.com"],
+    headers: buildHeaders(token),
+    maxBytes: GITHUB_RESPONSE_MAX_BYTES,
+    timeoutMs: GITHUB_REQUEST_TIMEOUT_MS,
+    maxRedirects: 0,
+  });
+}
 
 function buildHeaders(token: string | null): HeadersInit {
   return {
@@ -68,10 +81,8 @@ async function fetchJson<T>(
 ): Promise<T | null> {
   const response = await fetch(`https://api.github.com${path}`, {
     headers: buildHeaders(token),
-    next: {
-      revalidate:
-        options.revalidateSeconds ?? GITHUB_DEFAULT_REVALIDATE_SECONDS,
-    },
+    redirect: "error",
+    next: { revalidate: options.revalidateSeconds ?? GITHUB_DEFAULT_REVALIDATE_SECONDS },
   });
 
   if (!response.ok) {
@@ -108,13 +119,20 @@ async function fetchPaginatedArray<T>(
   let guard = 0;
 
   while (nextUrl && guard < 10) {
-    const response: Response = await fetch(nextUrl, {
-      headers: buildHeaders(token),
-      next: {
-        revalidate:
-          options.revalidateSeconds ?? GITHUB_DEFAULT_REVALIDATE_SECONDS,
-      },
-    });
+    let response: Response;
+    if (guard === 0) {
+      response = await fetch(nextUrl, {
+        headers: buildHeaders(token),
+        redirect: "error",
+        next: { revalidate: options.revalidateSeconds ?? GITHUB_DEFAULT_REVALIDATE_SECONDS },
+      });
+    } else {
+      try {
+        response = await requestGitHub(nextUrl, token);
+      } catch {
+        return null;
+      }
+    }
 
     if (!response.ok) {
       return null;

@@ -217,6 +217,34 @@ signed webhook
 Une catégorie d'accès doit être reliée à une capacité et à son scope minimal,
 pas uniquement à une comparaison de rôle.
 
+## Requêtes sortantes serveur
+
+Tout code qui accepte une URL ou un hôte variable depuis une entrée, une
+configuration ou une réponse distante contrôle la destination avant chaque
+connexion. Ces requêtes exigent une allowlist d'hôtes exacts, HTTPS et le port
+443 sans identifiants dans l'URL. La résolution DNS doit rejeter la requête si une
+réponse contient une adresse non publique ; le transport épingle ensuite la
+connexion à une adresse publique vérifiée tout en gardant la validation TLS du
+nom d'hôte. Une validation DNS séparée d'un `fetch` libre ne protège pas du
+rebinding.
+
+Les redirections des appels vers des fournisseurs à hôte fixe sont désactivées
+explicitement. Pour une destination variable, elles sont désactivées par
+défaut. Un consommateur qui en autorise un nombre borné valide à nouveau le
+protocole, le port, l'hôte et le DNS de chaque cible. Les en-têtes
+`Authorization`, `Cookie` et `Proxy-Authorization` sont supprimés quand
+l'origine change. Chaque requête utilisant cet owner fixe un délai total et
+une taille maximale de corps ; le `Content-Length` n'est qu'une vérification
+anticipée, la limite de flux reste obligatoire.
+
+L'owner partagé est
+[`server-outbound-request.ts`](../../apps/web/src/lib/security/server-outbound-request.ts).
+Il est utilisé pour les ressources serveur dont la destination doit être
+explicitement autorisée, notamment les avatars Clerk et la pagination de
+l'API GitHub. Les connecteurs de synchronisation d'actions restent désactivés ;
+`url-guard.ts` valide les liens importés, mais ne constitue pas un transport
+réseau et ne doit pas servir à lancer un fetch.
+
 ## Gouvernance des coordonnees professionnelles publiques et RGPD
 
 - **Publication autorisee** : adresses generiques officielles (administrations, services publics, associations, entreprises), coordonnees fonctionnelles publiques necessaires aux fonctionnalites (Annuaire, organigramme institutionnel, contacts DPE, REQ, partenaires) et liens vers les sources institutionnelles officielles.

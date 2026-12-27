@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { prepareProfileAvatarUrl } from "./profile-avatar-storage";
 
+vi.mock("@/lib/security/server-outbound-request", () => ({
+  requestAllowedServerResource: (url: string, options: { headers?: HeadersInit }) => fetch(url, {
+    headers: options.headers,
+    redirect: "error",
+  }),
+}));
+
 function createSupabaseMock() {
   const upload = vi.fn().mockResolvedValue({ error: null });
   const getPublicUrl = vi.fn().mockReturnValue({
@@ -61,7 +68,7 @@ describe("profile avatar remote fetch boundary", () => {
     expect(result).toBe("https://supabase.test/avatar");
     expect(fetchMock).toHaveBeenCalledWith(
       "https://img.clerk.com/avatar.png",
-      expect.objectContaining({ redirect: "error", signal: expect.any(AbortSignal) }),
+      expect.objectContaining({ redirect: "error" }),
     );
     expect(supabase.upload).toHaveBeenCalledTimes(1);
   });

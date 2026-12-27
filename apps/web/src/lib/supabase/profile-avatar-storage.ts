@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildStorageBusinessMetadata } from "@/lib/supabase/storage-business-classification";
+import { requestAllowedServerResource } from "@/lib/security/server-outbound-request";
 
 const PROFILE_AVATAR_BUCKET = "avatars";
 const CLERK_AVATAR_HOSTS = new Set(["img.clerk.com", "images.clerk.dev"]);
@@ -128,13 +129,11 @@ async function loadTrustedClerkAvatar(sourceUrl: string): Promise<{
   contentType: string;
   blob: Blob;
 } | null> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PROFILE_AVATAR_TIMEOUT_MS);
-
   try {
-    const response = await fetch(sourceUrl, {
-      redirect: "error",
-      signal: controller.signal,
+    const response = await requestAllowedServerResource(sourceUrl, {
+      allowedHosts: [...CLERK_AVATAR_HOSTS],
+      maxBytes: PROFILE_AVATAR_MAX_BYTES,
+      timeoutMs: PROFILE_AVATAR_TIMEOUT_MS,
     });
     if (!response.ok) return null;
 
@@ -151,8 +150,6 @@ async function loadTrustedClerkAvatar(sourceUrl: string): Promise<{
     return blob ? { contentType, blob } : null;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timeout);
   }
 }
 

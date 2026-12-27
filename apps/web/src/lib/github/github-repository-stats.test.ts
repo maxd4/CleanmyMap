@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGitHubRepositoryStats } from "./github-repository-stats";
 
+vi.mock("@/lib/security/server-outbound-request", () => ({
+  requestAllowedServerResource: (url: string, options: { allowedHosts: readonly string[]; headers?: HeadersInit }) => {
+    const destination = new URL(url);
+    if (destination.protocol !== "https:" || destination.port || !options.allowedHosts.includes(destination.hostname)) {
+      throw new Error("Unapproved test destination");
+    }
+    return fetch(url, { headers: options.headers, redirect: "error" });
+  },
+}));
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -101,5 +111,25 @@ describe("GitHub repository pagination", () => {
       actionsQuotaLabel: "2000 min/mois sur GitHub Free",
       source: "api",
     });
+  });
+
+  it("does not send credentials to an unapproved pagination destination", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "test-token");
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.endsWith("/repos/example/safe")) {
+        return { ok: true, headers: new Headers(), json: async () => ({ full_name: "example/safe", html_url: "https://github.com/example/safe", private: false, default_branch: "main" }) };
+      }
+      if (input.includes("actions/runs")) return { ok: true, headers: new Headers(), json: async () => ({ total_count: 0 }) };
+      if (input.includes("dependabot/alerts")) {
+        return { ok: true, headers: new Headers({ link: '<https://attacker.test/collect>; rel="next"' }), json: async () => [{ number: 1 }] };
+      }
+      return { ok: false, headers: new Headers(), json: async () => [] };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await loadGitHubRepositoryStats("example/safe");
+
+    expect(result.dependabotOpenAlertsCount).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => input.includes("attacker.test"))).toBe(false);
   });
 });
