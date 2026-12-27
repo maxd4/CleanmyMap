@@ -1,6 +1,133 @@
 {
   "version": 3,
-  "allowed": [],
+  "allowed": [
+    {
+      "path": "scripts/audits/run-quality-audit.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1558,
+      "maxBytes": 80175,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/audits/run-quality-audit.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1784,
+      "maxBytes": 92678,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/checks/coverage-policy.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1623,
+      "maxBytes": 65205,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/checks/reception-gate.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1824,
+      "maxBytes": 92477,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/ci/candidate-lifecycle.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1027,
+      "maxBytes": 50844,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/ci/coverage-publication.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1016,
+      "maxBytes": 49829,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/ci/diagnose-supabase-start.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1004,
+      "maxBytes": 58421,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/ci/publish-main.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1403,
+      "maxBytes": 82459,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/ci/publish-main.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 2199,
+      "maxBytes": 121784,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/ci/run-supabase-sql-proof.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1324,
+      "maxBytes": 70416,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/ci/run-validation-mode.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1052,
+      "maxBytes": 43315,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/design/generate-design-system-board.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1097,
+      "maxBytes": 38599,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/reports/quality-file-index.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1262,
+      "maxBytes": 65485,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    },
+    {
+      "path": "scripts/reports/quality-file-index.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1718,
+      "maxBytes": 91894,
+      "decision": "DEFERRED_SPLIT",
+      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
+    }
+  ],
   "review": [
     {
       "path": "apps/mobile/mobile-app.tsx",
@@ -593,6 +720,582 @@
       "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
       "maxLines": 400,
       "maxBytes": 17191
+    },
+    {
+      "path": "apps/web/src/app/api/route/recommend/route.response.test.ts",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1328,
+      "maxBytes": 47595,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/app/learn/ressources/learn-ressources-client.data.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 677,
+      "maxBytes": 27107,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/components/account/account-identity-chip.tsx",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 619,
+      "maxBytes": 20968,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/components/actions/action-declaration/hooks/use-harvest-logic.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 672,
+      "maxBytes": 28509,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/components/reports/personal-ai-declaration-client.test.tsx",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 918,
+      "maxBytes": 69684,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/components/sections/rubriques/route/components/route-map.tsx",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 772,
+      "maxBytes": 34979,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/actions/engagement-proof-projection.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 734,
+      "maxBytes": 27233,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/actions/external-sync/store.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 674,
+      "maxBytes": 27157,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/actions/formalities/qualification.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 620,
+      "maxBytes": 23277,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/actions/participation/individual-impact.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 615,
+      "maxBytes": 25294,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/actions/types.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 676,
+      "maxBytes": 26388,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/environmental-impact-estimator/ecologits-adapter.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 686,
+      "maxBytes": 33875,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/environmental-impact-estimator/personal-ai-estimator.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 747,
+      "maxBytes": 39458,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/environmental-impact-estimator/personal-ai-scenario-estimator.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 677,
+      "maxBytes": 39189,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/impact/public-impact-snapshot.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 799,
+      "maxBytes": 24856,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/partners/paris-cleanwalk-network.data.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 751,
+      "maxBytes": 31747,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/reports/report-pdf-data.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 615,
+      "maxBytes": 24172,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/route/pedestrian-network.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 726,
+      "maxBytes": 27270,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/route/pedestrian-segment-route-planner.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 783,
+      "maxBytes": 32773,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/route/route-nearest-relevant.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 625,
+      "maxBytes": 24901,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/route/route-pollution-potential.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 617,
+      "maxBytes": 30592,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/spogomi/public-service.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 630,
+      "maxBytes": 28249,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/web/src/lib/waste/cigarette-butts.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 797,
+      "maxBytes": 33030,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/mobile/features/actions/use-action-create-controller.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 704,
+      "maxBytes": 32189,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/mobile/features/tracking/tracking-service.ts",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 856,
+      "maxBytes": 30762,
+      "status": "REVIEW"
+    },
+    {
+      "path": "apps/mobile/tests/action-create-runtime.test.tsx",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1458,
+      "maxBytes": 77189,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/audits/audit-clerk-supabase.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 798,
+      "maxBytes": 25580,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/audits/audit-repository-tree.helpers.ps1",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 686,
+      "maxBytes": 30519,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/audits/coverage-duplication-diagnostic.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 928,
+      "maxBytes": 36901,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/audits/documentation-contract-review.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 844,
+      "maxBytes": 39241,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/audits/documentation-maintainability.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 771,
+      "maxBytes": 38352,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/audits/quality-audit-producers.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 750,
+      "maxBytes": 52960,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/audits/scope-integrity-diagnostic.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 866,
+      "maxBytes": 36270,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/checks/check-reception.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 756,
+      "maxBytes": 36070,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/checks/check-type-safety.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 644,
+      "maxBytes": 30682,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/checks/duplication-policy.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 940,
+      "maxBytes": 39522,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/checks/duplication-policy.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1426,
+      "maxBytes": 70796,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/checks/prepare-sonarqube-coverage.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 737,
+      "maxBytes": 33040,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/checks/reception-gate.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 873,
+      "maxBytes": 40630,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/checks/secret-audit.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 802,
+      "maxBytes": 26202,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/coverage-publication.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1275,
+      "maxBytes": 60267,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/deploy-validation.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 811,
+      "maxBytes": 34307,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/deploy-validation.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1230,
+      "maxBytes": 50066,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/diagnose-supabase-start.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1219,
+      "maxBytes": 61719,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/isolate-supabase-migration-failure.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 683,
+      "maxBytes": 31563,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/playwright-compact-diagnostics.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 928,
+      "maxBytes": 52933,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/pre_push_guard.ps1",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 905,
+      "maxBytes": 39153,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/run-dynamic-candidate-check.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 630,
+      "maxBytes": 27599,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/run-supabase-sql-proof.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1202,
+      "maxBytes": 64045,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/run-targeted-web-coverage.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 815,
+      "maxBytes": 45251,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/run-validation-mode.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1459,
+      "maxBytes": 54827,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/select-e2e-sql-plan.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 738,
+      "maxBytes": 30452,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/select-e2e-sql-plan.test.mjs",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1442,
+      "maxBytes": 66499,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/supabase-migration-preflight.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 726,
+      "maxBytes": 38187,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/validation-evidence.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 816,
+      "maxBytes": 29297,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/ci/validation-modes.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 956,
+      "maxBytes": 35748,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/data/attribute-codex-usage.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 627,
+      "maxBytes": 29649,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/dev/artifact-retention.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 663,
+      "maxBytes": 37370,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/dev/artifacts-lifecycle.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 863,
+      "maxBytes": 57074,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/reports/architecture-audit.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 801,
+      "maxBytes": 37280,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/reports/cicd-metrics-report.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 974,
+      "maxBytes": 32532,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/reports/generate-architecture-import-graph.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 603,
+      "maxBytes": 26094,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/reports/generate-coverage-reference.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 722,
+      "maxBytes": 40583,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/reports/generate-modularity-radar.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 877,
+      "maxBytes": 39467,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/reports/generate-module-test-metrics.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 606,
+      "maxBytes": 29166,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/reports/quality-index-query.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 768,
+      "maxBytes": 35805,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/reports/repository-growth.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 659,
+      "maxBytes": 28953,
+      "status": "REVIEW"
+    },
+    {
+      "path": "scripts/security/audit-dependencies.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 628,
+      "maxBytes": 22859,
+      "status": "REVIEW"
+    },
+    {
+      "path": "e2e/external-action-sync-concurrency.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 713,
+      "maxBytes": 34999,
+      "status": "REVIEW"
+    },
+    {
+      "path": "e2e/spogomi-cachan-integration.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 614,
+      "maxBytes": 42501,
+      "status": "REVIEW"
+    },
+    {
+      "path": "e2e/spogomi-concurrency.mjs",
+      "kind": "runtime",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 962,
+      "maxBytes": 47069,
+      "status": "REVIEW"
+    },
+    {
+      "path": "e2e/visual-regression-primitives.spec.ts",
+      "kind": "test",
+      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
+      "maxLines": 1138,
+      "maxBytes": 66893,
+      "status": "REVIEW"
     }
   ]
 }

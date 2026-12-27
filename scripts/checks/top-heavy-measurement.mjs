@@ -1,12 +1,14 @@
 import path from "node:path";
 import { classifyRepositoryFile } from "./quality-scope.mjs";
 
-export const HEAVY_FILE_EXTENSIONS = new Set([".ts", ".tsx"]);
-export const TOP_HEAVY_SCAN_ROOTS = Object.freeze(["apps/web/src", "apps/mobile"]);
+export const HEAVY_FILE_EXTENSIONS = new Set([".ts", ".tsx", ".mjs", ".js", ".ps1"]);
+export const TOP_HEAVY_SCAN_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts", "e2e"]);
 const ARCHITECTURE_SOURCE_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"]);
 
 function isIgnoredPath(file) {
-  return /(?:^|\/)(?:\.git|node_modules|\.next|dist|build|coverage|maintenance)(?:\/|$)/.test(file);
+  return /(?:^|\/)(?:\.git|node_modules|\.next|artifacts|\.cache|dist|build|coverage)(?:\/|$)/.test(file)
+    || /^apps\/mobile\/vendor\//i.test(file)
+    || /(?:^|\/)(?:third[-_]?party)(?:\/|$)/i.test(file);
 }
 
 function isMeasuredFile(file) {

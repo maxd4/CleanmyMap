@@ -138,6 +138,41 @@ test("un nouveau fichier qui franchit REVIEW échoue", () => {
   });
 });
 
+test("les nouveaux fichiers scripts et e2e sont scannés, et un gros fichier inédit est bloqué", () => {
+  withFixture({
+    source: makeContent(1),
+    extraFiles: {
+      "scripts/new-tool.mjs": makeContent(601),
+      "e2e/new-flow.ts": makeContent(1),
+      "apps/mobile/features/measured.ts": makeContent(1),
+      "apps/mobile/vendor/package/index.ts": makeContent(1201),
+      "documentation/guide.md": makeContent(1501),
+    },
+  }, (root) => {
+    const report = runTopHeavyPolicy({ root, args: ["--enforce"] });
+    assert.equal(report.rows.some(({ file }) => file === "scripts/new-tool.mjs"), true);
+    assert.equal(report.rows.some(({ file }) => file === "e2e/new-flow.ts"), true);
+    assert.equal(report.rows.some(({ file }) => file === "apps/mobile/features/measured.ts"), true);
+    assert.equal(report.rows.some(({ file }) => file.includes("apps/mobile/vendor/")), false);
+    assert.equal(report.rows.some(({ file }) => file.startsWith("documentation/")), false);
+    assert.equal(report.status, "FAIL");
+    assert.ok(report.evaluation.newReviewOffenders.some(({ file }) => file === "scripts/new-tool.mjs"));
+  });
+});
+
+test("la croissance d'un fichier scripts ratifié dépasse le ratchet", () => {
+  const baselineSource = makeContent(601);
+  withFixture({
+    source: makeContent(1),
+    baseline: { version: 3, allowed: [], review: [reviewEntry(baselineSource, { path: "scripts/tool.mjs" })] },
+    extraFiles: { "scripts/tool.mjs": makeContent(602) },
+  }, (root) => {
+    const report = runTopHeavyPolicy({ root, args: ["--enforce"] });
+    assert.equal(report.status, "FAIL");
+    assert.ok(report.evaluation.reviewRatchetViolations.some(({ file }) => file === "scripts/tool.mjs"));
+  });
+});
+
 test("une amélioration REVIEW acquise est reconnue", () => {
   const source = makeContent(400);
   const historicalSource = makeContent(601);

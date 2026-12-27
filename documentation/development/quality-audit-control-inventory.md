@@ -123,7 +123,7 @@ route, AuthN/AuthZ et RLS gardent leur rôle de preuve jusqu’à cette converge
 | `testability` | `scripts/reports/quality-audit-signals.mjs` | Catalogue ou projection | testing, debt |
 | `coverage-duplication` | `scripts/audits/coverage-duplication-diagnostic.mjs` | Catalogue ou projection | testing |
 | `ui-density` | `scripts/audits/ui-density.mjs` | Catalogue ou projection | ui |
-| `documentation-maintainability` | `scripts/audits/documentation-maintainability.mjs` | Catalogue ou projection | documentation, debt |
+| `documentation-maintainability` | `scripts/audits/documentation-maintainability.mjs`, `scripts/audits/documentation-size-ratchet.mjs` | Catalogue ou projection; baseline Markdown et résumé exhaustif des deux niveaux hauts | documentation, debt |
 | `documentation-governance` | `scripts/checks/check-documentation-governance.mjs` | `check:doc-governance` | documentation, integrity |
 | `reference-drift` | `scripts/audits/documentation-maintainability.mjs` | Catalogue ou projection | documentation, integrity |
 | `route-drift` | `scripts/checks/check-pages-site-route-drift.mjs` | `check:pages-site-drift` | documentation, integrity |

@@ -465,8 +465,7 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     if (id === "documentation-maintainability") {
       const runner = documentationRunner ?? (await import("./documentation-maintainability.mjs")).buildDocumentationMaintainabilityReport;
       const result = await runner({ root, auditedSha, runId, repositoryViewFactory: getView });
-      return { ...result, measurementStatus: result?.status === "PASS" && Array.isArray(result.documents) && Array.isArray(result.ranking)
-        ? "MEASURED" : "NOT_MEASURED" };
+      return { ...result, measurementStatus: result?.status === "NOT_MEASURED" ? "NOT_MEASURED" : "MEASURED" };
     }
     return legacy(id, { results, options, selection: getSelection, graph: () => dependency("import-graph")?.graph });
   };

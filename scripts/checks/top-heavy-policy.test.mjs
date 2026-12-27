@@ -9,7 +9,7 @@ import {
   isAboveReview,
   isExcludedGeneratedRow,
 } from "./top-heavy-policy.mjs";
-import { classifyFileKind, isRegenerableGeneratedFile } from "./top-heavy-measurement.mjs";
+import { classifyFileKind, collectMeasuredRows, HEAVY_FILE_EXTENSIONS, isRegenerableGeneratedFile, TOP_HEAVY_SCAN_ROOTS } from "./top-heavy-measurement.mjs";
 
 function row(kind, lines, bytes, generated = false) {
   return { file: `fixture-${kind}`, kind, lines, bytes, generated };
@@ -22,6 +22,19 @@ test("la politique expose les seuils REVIEW/HARD propres à chaque KIND", () => 
   assert.deepEqual(FILE_KIND_POLICY.test.hard, { lines: 1500, bytes: 80 * 1024 });
   assert.deepEqual(FILE_KIND_POLICY["data/config"].review, { lines: 800, bytes: 50 * 1024 });
   assert.deepEqual(FILE_KIND_POLICY["data/config"].hard, { lines: 1500, bytes: 80 * 1024 });
+});
+
+test("top-heavy couvre scripts/e2e, conserve mobile/features et exclut vendor, docs, artefacts et caches", () => {
+  assert.deepEqual(TOP_HEAVY_SCAN_ROOTS, ["apps/web/src", "apps/mobile", "scripts", "e2e"]);
+  for (const extension of [".mjs", ".js", ".ps1", ".ts", ".tsx"]) assert.ok(HEAVY_FILE_EXTENSIONS.has(extension));
+  const files = [
+    "scripts/tool.mjs", "scripts/tool.js", "scripts/tool.ps1", "e2e/example.spec.ts",
+    "apps/mobile/features/example.ts", "apps/mobile/vendor/package/index.ts", "documentation/guide.md",
+    "scripts/artifacts/output.ts", "scripts/.cache/output.ts", "scripts/node_modules/pkg/index.ts", "scripts/.next/out.ts",
+  ];
+  const view = { listFiles: (root) => files.filter((file) => file.startsWith(`${root}/`)), readBinary: () => Buffer.from("x\n") };
+  const measured = collectMeasuredRows(view, TOP_HEAVY_SCAN_ROOTS).map(({ file }) => file);
+  assert.deepEqual(measured.sort(), ["apps/mobile/features/example.ts", "e2e/example.spec.ts", "scripts/tool.js", "scripts/tool.mjs", "scripts/tool.ps1"].sort());
 });
 
 test("la classification couvre Web et mobile sans déduire un monolithe de la taille", () => {

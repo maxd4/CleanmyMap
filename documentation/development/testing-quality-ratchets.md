@@ -52,13 +52,15 @@ contenu ne change donc pas son identité ni son plafond.
 
 `checks:development` reste ciblé pour les changements Web et mobile sans déclencher
 automatiquement les ratchets structurels. `checks:full` et la CI FULL exécutent
-la mesure exhaustive des deux roots. `quality:top-heavy` réutilise lui aussi les roots
-`apps/web/src` et `apps/mobile` avec la même politique KIND ; il reste la
-source canonique du ratchet de taille des fichiers et de ses seuils
-`REVIEW_REQUIRED`/`HARD`.
+la mesure exhaustive des périmètres applicatifs. `quality:top-heavy` mesure
+`apps/web/src`, `apps/mobile` (hors `vendor/`), `scripts/` (`.mjs`, `.js`,
+`.ps1`) et `e2e/` (`.ts`) avec la même politique KIND. Sa baseline bloque les
+nouveaux dépassements et toute croissance au-delà des plafonds ratifiés. Les
+artefacts, caches, dépendances tierces vendored et `documentation/` n’entrent
+pas dans ce contrôle.
 
 Le radar `audit:repository -- modularity` et le rapport informatif `audit:repository -- heavy-files`
-réutilisent exactement ces roots, la classification KIND et les seuils de
+réutilisent exactement ce périmètre, la classification KIND et les seuils de
 `quality:top-heavy`. Ils séparent leurs vues runtime/data-config, tests et
 generated ; une taille élevée reste un signal de revue et ne produit jamais
 automatiquement une décision de monolithe ou de split.

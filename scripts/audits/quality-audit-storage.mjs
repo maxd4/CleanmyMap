@@ -4,6 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 import { QUALITY_GATE_INDEX_AUDITS } from "../reports/quality-index-primitives.mjs";
+import { formatDocumentationAuditSummary } from "./documentation-maintainability.mjs";
 
 const QUALITY_AUDIT_ROOT = "artifacts/quality-audits";
 const QUALITY_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles", "maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "coverage-duplication", "scope-integrity", "all"]);
@@ -127,7 +128,9 @@ export function writeAuditArtifactFiles({ paths, report, writeReport = null, man
   if (typeof writeReport === "function") writeNewFileWithWriter(paths.report, writeReport, fsApi);
   else writeNewFile(paths.report, `${JSON.stringify(report, null, 2)}\n`, fsApi);
   try {
-    writeNewFile(paths.summary, summary, fsApi);
+    const resolvedSummary = report?.kind === "documentation-maintainability"
+      ? `# Quality audit — documentation-maintainability\n\n${formatDocumentationAuditSummary(report)}` : summary;
+    writeNewFile(paths.summary, resolvedSummary, fsApi);
     writeNewFile(paths.manifest, `${JSON.stringify(manifest, null, 2)}\n`, fsApi);
   } catch (error) {
     // Generated files are deliberately retained for diagnosis; no partial

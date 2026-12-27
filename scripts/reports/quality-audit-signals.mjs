@@ -5,7 +5,6 @@ import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { getComplexityTarget } from "../checks/complexity-policy.mjs";
 import { SOURCE_ROOTS as TYPE_SAFETY_SOURCE_ROOTS } from "../checks/check-type-safety.mjs";
-import { HEAVY_FILE_EXTENSIONS } from "../checks/top-heavy-measurement.mjs";
 import { normalizeQualityScope, pathInQualityScope, scopeMetadata } from "../checks/quality-scope.mjs";
 
 export const HOTSPOT_HISTORY_WINDOW_DAYS = 180;
@@ -29,7 +28,7 @@ const DEFAULT_STRUCTURAL_SCOPE_ROOTS = Object.freeze({
   cycles: SOURCE_ROOTS,
 });
 
-const TYPED_SOURCE_EXTENSIONS = new Set(HEAVY_FILE_EXTENSIONS);
+const TYPED_SOURCE_EXTENSIONS = new Set([".ts", ".tsx"]);
 const TYPE_SAFETY_SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts"]);
 const CODE_SOURCE_EXTENSIONS = new Set([".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"]);
 const DUPLICATION_SOURCE_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx"]);

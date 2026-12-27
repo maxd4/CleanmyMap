@@ -12,20 +12,28 @@ import {
   DOCUMENTATION_THRESHOLDS,
   formatDocumentationAuditSummary,
 } from "./documentation-maintainability.mjs";
+import { evaluateDocumentationSizeRatchet } from "./documentation-size-ratchet.mjs";
 
-function viewFrom(entries) {
-  const contents = new Map(Object.entries(entries).map(([file, content]) => [file, Buffer.from(content)]));
+function viewFrom(entries, baselineEntries = Object.entries(entries).flatMap(([file, content]) => {
+  if (!/\.mdx?$/i.test(file)) return [];
+  const lines = String(content).replaceAll("\r\n", "\n").split("\n").length;
+  return lines >= DOCUMENTATION_THRESHOLDS.reviewRequired ? [{ path: file, maxLines: lines }] : [];
+})) {
+  const withBaseline = { ...entries,
+    "scripts/audits/documentation-maintainability-baseline.json": JSON.stringify({ version: 1, entries: baselineEntries }),
+  };
+  const contents = new Map(Object.entries(withBaseline).map(([file, content]) => [file, Buffer.from(content)]));
   return {
     listFiles: () => [...contents.keys()],
     readBinary: (file) => contents.get(file),
   };
 }
 
-function run(entries) {
+function run(entries, baselineEntries = undefined) {
   return buildDocumentationMaintainabilityReport({
     auditedSha: "a".repeat(40),
     runId: "documentation-test",
-    repositoryViewFactory: () => viewFrom(entries),
+    repositoryViewFactory: () => viewFrom(entries, baselineEntries),
   });
 }
 
@@ -46,6 +54,34 @@ test("mesure un document court, ignore les blocs de code et valide les liens rel
   assert.equal(document.internalLinks.invalid[0].reason, "TARGET_NOT_FOUND");
   assert.equal(document.level, "NONE");
   assert.deepEqual(before["README.md"], "# Intro\n\n[Guide](./guide.md#target)\n[Absent](./missing.md)\n\n## Exemple\n\n```md\n# faux titre\n[ignoré](./missing-in-code.md)\n```\n");
+});
+
+test("le ratchet documentaire bloque les nouveaux gros CURRENT et la croissance des documents historiques", () => {
+  const current = `Statut : CURRENT\n# Contrat\n${Array.from({ length: DOCUMENTATION_THRESHOLDS.reviewRequired }, () => "contenu").join("\n")}`;
+  const report = run({ "documentation/current.md": current,
+    "documentation/archive.md": "Statut : HISTORY\n# Archive\ncontenu\n" }, []);
+  assert.equal(report.status, "FAIL");
+  assert.deepEqual(report.sizeRatchet.violations.map(({ code, path }) => [code, path]), [
+    ["NEW_OVERSIZED_DOCUMENT", "documentation/current.md"],
+  ]);
+  assert.ok(report.documents.find(({ path }) => path.endsWith("current.md")).lines >= DOCUMENTATION_THRESHOLDS.reviewRequired);
+  assert.ok(report.documents.find(({ path }) => path.endsWith("archive.md")).lines < DOCUMENTATION_THRESHOLDS.reviewRequired);
+
+  const growth = evaluateDocumentationSizeRatchet([{ path: "documentation/archive.md", lines: 1502 }], {
+    version: 1, entries: [{ path: "documentation/archive.md", maxLines: 1501 }],
+  }, DOCUMENTATION_THRESHOLDS);
+  assert.equal(growth.status, "FAIL");
+  assert.equal(growth.violations[0].code, "DOCUMENT_SIZE_RATCHET_GROWTH");
+});
+
+test("le résumé énumère sans troncature chaque document reviewRequired et architectureReview avec ses lignes", () => {
+  const report = run({
+    "documentation/current.md": `Statut : CURRENT\n${Array.from({ length: 1_001 }, () => "texte").join("\n")}`,
+    "documentation/architecture.md": `Statut : CURRENT\n${Array.from({ length: 1_501 }, () => "texte").join("\n")}`,
+  });
+  const summary = formatDocumentationAuditSummary(report, { maxDetails: 1 });
+  assert.match(summary, /Documents reviewRequired \(1\):[\s\S]*documentation\/current\.md: 1002 lignes/);
+  assert.match(summary, /Documents architectureReview \(1\):[\s\S]*documentation\/architecture\.md: 1502 lignes/);
 });
 
 test("résume contrats, documents longs, provenance des liens et références non vérifiables", () => {
@@ -216,9 +252,11 @@ test("le dry-run CLI documentaire ne crée ni ne modifie de fichier", () => {
   const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "documentation-maintainability.mjs");
   try {
     fs.mkdirSync(path.join(root, "documentation"), { recursive: true });
+    fs.mkdirSync(path.join(root, "scripts", "audits"), { recursive: true });
     fs.writeFileSync(path.join(root, "documentation", "README.md"), "# Documentation fixture\n", "utf8");
+    fs.writeFileSync(path.join(root, "scripts", "audits", "documentation-maintainability-baseline.json"), '{"version":1,"entries":[]}\n', "utf8");
     childProcess.execFileSync("git", ["init", "-q"], { cwd: root });
-    childProcess.execFileSync("git", ["add", "--", "documentation/README.md"], { cwd: root });
+    childProcess.execFileSync("git", ["add", "--", "documentation/README.md", "scripts/audits/documentation-maintainability-baseline.json"], { cwd: root });
     childProcess.execFileSync("git", ["-c", "user.name=Codex test", "-c", "user.email=codex-test", "commit", "-qm", "fixture"], { cwd: root });
     const before = childProcess.execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
     const output = childProcess.execFileSync(process.execPath, [script, "--root", root, "--dry-run"], { cwd: root, encoding: "utf8" });

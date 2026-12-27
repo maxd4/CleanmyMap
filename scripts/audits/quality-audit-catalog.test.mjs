@@ -428,9 +428,11 @@ test("target classification distinguishes code, tests, UI, documentation and con
   for (const [file, target] of [
     ["scripts/example.mjs", "code"], ["apps/web/src/a.test.ts", "test"],
     ["apps/web/src/a.tsx", "ui"], ["apps/mobile/a.ts", "typescript"],
+    ["scripts/audit.mjs", "any"], ["scripts/audit.ps1", "any"], ["e2e/flow.spec.ts", "any"],
     ["documentation/a.md", "documentation"], ["package.json", "configuration"],
     [".gitignore", "any"],
   ]) assert.equal(matchesQualityTargets(file, [target]), true, target);
+  assert.equal(QUALITY_CATALOG["top-heavy"].policy, "existing-policy");
   assert.equal(matchesQualityTargets("scripts/a.mjs", ["ui", "test", "unknown"]), false);
   assert.throws(() => parseQualitySelectors(["--base-ref="], "changed"), /Empty base/);
   assert.equal(parseQualitySelectors(["--base-ref=HEAD"], "code").changed, true);
