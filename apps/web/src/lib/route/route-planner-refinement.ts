@@ -37,7 +37,7 @@ function totalPathDistanceKm(
   end: RoutePlannerOrigin | null,
 ): number {
   let distance = 0;
-  let previous: RoutePlannerOrigin = origin;
+  let previous: { latitude: number; longitude: number } = origin;
   for (const stop of stops) {
     distance += routeDistanceKm(previous, stop.candidate);
     previous = stop.candidate;

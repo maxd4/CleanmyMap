@@ -191,6 +191,11 @@ export type EvaluatedRouteOrder = {
   stops: PlannedRouteStop[];
 };
 
+type RoutePlannerPrefixCost = Omit<
+  EvaluatedRoutePlannerCandidate,
+  "normalizedPriority" | "normalizedTravel" | "combinedScore"
+>;
+
 function evaluateRoutePrefixCost(input: {
   candidate: RoutePlannerCandidate;
   current: { latitude: number; longitude: number };
@@ -205,7 +210,7 @@ function evaluateRoutePrefixCost(input: {
     candidates: readonly RoutePlannerCandidate[],
     travelMinutes: number,
   ) => RouteOperationalBudget | null;
-}): EvaluatedRoutePlannerCandidate {
+}): RoutePlannerPrefixCost {
   const { candidate } = input;
   const incrementalDistanceKm = routeDistanceKm(input.current, candidate);
   const incrementalTravelMinutes = travelMinutesForDistance(incrementalDistanceKm);
