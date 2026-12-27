@@ -1,3 +1,25 @@
+import {
+  AVAILABILITY_COLUMNS,
+  PROPOSAL_COLUMNS,
+  REQUEST_COLUMNS,
+  ActionBuddyConflictError,
+  ActionBuddyForbiddenError,
+  ActionBuddyNotFoundError,
+  loadAvailability,
+  loadLatestRequest,
+  loadMatchedPartner,
+  loadMatchedRequestForMentor,
+  loadMentorProposals,
+  loadOpenRequests,
+  loadProposal,
+  loadRequestById,
+  loadRequestProposals,
+  projectProposal,
+} from "./action-buddy-read-model";
+import type { ActionBuddyState } from "./action-buddy-read-model";
+export { ActionBuddyConflictError, ActionBuddyForbiddenError, ActionBuddyNotFoundError } from "./action-buddy-read-model";
+export type { ActionBuddyProposalView, ActionBuddyState } from "./action-buddy-read-model";
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchActionRowById } from "./persistence/queries";
 import { isActionStartInFuture, isPublishedFuturePreAction } from "./temporal";
@@ -9,55 +31,12 @@ import type {
   ActionRow,
 } from "@/types/database";
 
-const AVAILABILITY_COLUMNS = "action_id, mentor_user_id, created_at, updated_at";
-const REQUEST_COLUMNS = "id, action_id, requester_user_id, status, matched_mentor_user_id, created_at, updated_at, matched_at";
-const PROPOSAL_COLUMNS = "id, request_id, mentor_user_id, status, created_at, resolved_at";
-
-export class ActionBuddyNotFoundError extends Error {
-  constructor(message = "Action buddy resource not found.") {
-    super(message);
-    this.name = "ActionBuddyNotFoundError";
-  }
-}
-
-export class ActionBuddyForbiddenError extends Error {
-  constructor(message = "Action buddy access forbidden.") {
-    super(message);
-    this.name = "ActionBuddyForbiddenError";
-  }
-}
-
-export class ActionBuddyConflictError extends Error {
-  constructor(message = "Action buddy conflict.") {
-    super(message);
-    this.name = "ActionBuddyConflictError";
-  }
-}
-
-export type ActionBuddyProposalView = Pick<ActionBuddyProposalRow, "id" | "status">;
-
 type ActionBuddyAcceptanceResult = {
   status?: "matched" | "already_matched";
   request_id?: string;
   proposal_id?: string;
   mentor_user_id?: string;
   matched_at?: string | null;
-};
-
-export type ActionBuddyState = {
-  actionId: string;
-  availability: ActionBuddyAvailabilityRow | null;
-  request: ActionBuddyRequestRow | null;
-  proposals: ActionBuddyProposalView[];
-  sentProposals: ActionBuddyProposalView[];
-  receivedProposals: ActionBuddyProposalView[];
-  openRequests: Array<Pick<ActionBuddyRequestRow, "id" | "created_at">>;
-  matchedRequest: ActionBuddyRequestRow | null;
-  matchedPartner: {
-    userId: string;
-    displayName: string;
-    handle: string | null;
-  } | null;
 };
 
 function isUniqueViolation(error: unknown): boolean {
@@ -77,9 +56,7 @@ function throwDatabaseError(error: { message?: string } | null): never {
   throw new Error(error?.message || "Action buddy database operation failed.");
 }
 
-function projectProposal(proposal: ActionBuddyProposalRow): ActionBuddyProposalView {
-  return { id: proposal.id, status: proposal.status };
-}
+
 
 async function loadAction(supabase: SupabaseClient, actionId: string): Promise<ActionRow> {
   const action = await fetchActionRowById(supabase, actionId);
@@ -111,166 +88,6 @@ async function assertConfirmedRegistration(
   if (registration?.registration_status !== "confirmed") {
     throw new ActionBuddyConflictError("Action buddy conflict: confirmed registration required.");
   }
-}
-
-async function loadLatestRequest(
-  supabase: SupabaseClient,
-  actionId: string,
-  requesterUserId: string,
-): Promise<ActionBuddyRequestRow | null> {
-  const result = await supabase
-    .from("action_buddy_requests")
-    .select(REQUEST_COLUMNS)
-    .eq("action_id", actionId)
-    .eq("requester_user_id", requesterUserId)
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (result.error) throwDatabaseError(result.error);
-  return result.data as ActionBuddyRequestRow | null;
-}
-
-async function loadRequestById(
-  supabase: SupabaseClient,
-  actionId: string,
-  requestId: string,
-): Promise<ActionBuddyRequestRow> {
-  const result = await supabase
-    .from("action_buddy_requests")
-    .select(REQUEST_COLUMNS)
-    .eq("id", requestId)
-    .eq("action_id", actionId)
-    .maybeSingle();
-  if (result.error) throwDatabaseError(result.error);
-  if (!result.data) throw new ActionBuddyNotFoundError("Action buddy request not found.");
-  return result.data as ActionBuddyRequestRow;
-}
-
-async function loadProposal(
-  supabase: SupabaseClient,
-  proposalId: string,
-): Promise<ActionBuddyProposalRow> {
-  const result = await supabase
-    .from("action_buddy_proposals")
-    .select(PROPOSAL_COLUMNS)
-    .eq("id", proposalId)
-    .maybeSingle();
-  if (result.error) throwDatabaseError(result.error);
-  if (!result.data) throw new ActionBuddyNotFoundError("Action buddy proposal not found.");
-  return result.data as ActionBuddyProposalRow;
-}
-
-async function loadAvailability(
-  supabase: SupabaseClient,
-  actionId: string,
-  mentorUserId: string,
-): Promise<ActionBuddyAvailabilityRow | null> {
-  const result = await supabase
-    .from("action_buddy_availability")
-    .select(AVAILABILITY_COLUMNS)
-    .eq("action_id", actionId)
-    .eq("mentor_user_id", mentorUserId)
-    .maybeSingle();
-  if (result.error) throwDatabaseError(result.error);
-  return result.data as ActionBuddyAvailabilityRow | null;
-}
-
-async function loadRequestProposals(
-  supabase: SupabaseClient,
-  requestId: string,
-): Promise<ActionBuddyProposalRow[]> {
-  const result = await supabase
-    .from("action_buddy_proposals")
-    .select(PROPOSAL_COLUMNS)
-    .eq("request_id", requestId)
-    .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
-  if (result.error) throwDatabaseError(result.error);
-  return (result.data ?? []) as ActionBuddyProposalRow[];
-}
-
-async function loadMentorProposals(
-  supabase: SupabaseClient,
-  actionId: string,
-  mentorUserId: string,
-): Promise<ActionBuddyProposalRow[]> {
-  const result = await supabase
-    .from("action_buddy_proposals")
-    .select(`${PROPOSAL_COLUMNS}, request:action_buddy_requests!inner(action_id)`)
-    .eq("mentor_user_id", mentorUserId)
-    .eq("request.action_id", actionId)
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false });
-  if (result.error) throwDatabaseError(result.error);
-  return (result.data ?? []).map((row) => {
-    const proposal = { ...row } as ActionBuddyProposalRow & { request?: unknown };
-    delete proposal.request;
-    return proposal;
-  });
-}
-
-async function loadOpenRequests(
-  supabase: SupabaseClient,
-  actionId: string,
-  excludedRequesterUserId: string,
-): Promise<Array<Pick<ActionBuddyRequestRow, "id" | "created_at">>> {
-  const result = await supabase
-    .from("action_buddy_requests")
-    .select("id, created_at")
-    .eq("action_id", actionId)
-    .eq("status", "open")
-    .neq("requester_user_id", excludedRequesterUserId)
-    .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
-  if (result.error) throwDatabaseError(result.error);
-  return (result.data ?? []) as Array<Pick<ActionBuddyRequestRow, "id" | "created_at">>;
-}
-
-async function loadMatchedRequestForMentor(
-  supabase: SupabaseClient,
-  actionId: string,
-  mentorUserId: string,
-): Promise<ActionBuddyRequestRow | null> {
-  const result = await supabase
-    .from("action_buddy_requests")
-    .select(REQUEST_COLUMNS)
-    .eq("action_id", actionId)
-    .eq("status", "matched")
-    .eq("matched_mentor_user_id", mentorUserId)
-    .order("matched_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (result.error) throwDatabaseError(result.error);
-  return result.data as ActionBuddyRequestRow | null;
-}
-
-async function loadMatchedPartner(
-  supabase: SupabaseClient,
-  currentUserId: string,
-  request: ActionBuddyRequestRow | null,
-): Promise<ActionBuddyState["matchedPartner"]> {
-  if (!request || request.status !== "matched" || !request.matched_mentor_user_id) return null;
-  const partnerUserId = request.requester_user_id === currentUserId
-    ? request.matched_mentor_user_id
-    : request.requester_user_id;
-  const result = await supabase
-    .from("profiles")
-    .select("id, display_name, handle")
-    .eq("id", partnerUserId)
-    .maybeSingle();
-  if (result.error) throwDatabaseError(result.error);
-  if (!result.data) return { userId: partnerUserId, displayName: "Membre", handle: null };
-  return {
-    userId: partnerUserId,
-    displayName: typeof result.data.display_name === "string" && result.data.display_name.trim()
-      ? result.data.display_name.trim()
-      : "Membre",
-    handle: typeof result.data.handle === "string" && result.data.handle.trim()
-      ? result.data.handle.trim()
-      : null,
-  };
 }
 
 export async function loadActionBuddyState(
