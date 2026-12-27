@@ -28,6 +28,14 @@ Traiter `complexity`/`functionLength` et `top-heavy` ensemble, fichier par fichi
 
 Mesurer le périmètre commun avec `npm run quality:scope -- complexity-top-heavy --dir=<dossier>` (ou `--files`, `--scope`, `--base-ref` et `--changed`) afin que les deux moteurs observent la même sélection.
 
+Pour une clôture d’audit, ajouter explicitement `--strict` afin que toute
+complétude `PARTIAL` ou mesure `NOT_MEASURED` sorte en code non nul. Un
+`policy=PASS` d’un producteur `informational` ne prouve pas l’absence de dette
+active ; consulter ses findings, dont la politique est `NOT_APPLICABLE`.
+Vérifier et clôturer top-heavy uniquement avec `npm run quality:top-heavy` ou
+`node scripts/checks/check-top-heavy-files.mjs --enforce` ; sans
+`--enforce`, la commande n’émet qu’un diagnostic informatif.
+
 Ne jamais affaiblir assertions, protections, seuils, exclusions ou tests pour obtenir un résultat favorable. Un faux positif démontré se traite à la source du détecteur ou par le mécanisme canonique de justification.
 
 ## Vérification

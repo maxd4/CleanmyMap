@@ -65,11 +65,22 @@ test("un rapport natif incomplet ne prouve pas une mesure et une projection abse
 test("les politiques informatives et les dettes historiques restent visibles sans échec artificiel", async () => {
   const results = await executeQualityPlan({ ordered: [
     { id: "informative", applicable: true, dependencies: [], policy: "informational" },
-  ] }, async () => ({ measurementStatus: "MEASURED_NOT_RATCHETED", findings: [{ file: "a" }] }));
+  ] }, async () => ({ status: "PASS", measurementStatus: "MEASURED_NOT_RATCHETED", findings: [{ file: "a" }] }));
   const report = consolidateQualityResults(results, ["informative"]);
   assert.equal(report.policyStatus, "NOT_APPLICABLE");
   assert.equal(report.completeness, "COMPLETE");
   assert.equal(report.findings.length, 1);
   const grace = qualityVerdict({ status: "PASS_WITH_GRACE" }, { measurementStatus: "MEASURED", complete: true });
   assert.equal(grace.policyStatus, "PASS_WITH_GRACE");
+});
+
+test("--strict échoue pour toute complétude PARTIAL ou mesure NOT_MEASURED", () => {
+  for (const completeness of ["PARTIAL", "COMPLETE"]) {
+    const report = { executionStatus: "PASS", policyStatus: "NOT_MEASURED", completeness };
+    assert.equal(qualityAuditExitCode({ orchestration: report }), 0);
+    assert.equal(qualityAuditExitCode({ orchestration: report }, { strict: true }), 1);
+  }
+  const partial = { executionStatus: "PASS", policyStatus: "PASS", completeness: "PARTIAL" };
+  assert.equal(qualityAuditExitCode({ orchestration: partial }), 0);
+  assert.equal(qualityAuditExitCode({ orchestration: partial }, { strict: true }), 1);
 });

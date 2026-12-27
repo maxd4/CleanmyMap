@@ -82,6 +82,16 @@ test("un fichier REVIEW historique inchangé passe", () => {
   });
 });
 
+test("sans --enforce, le résultat reste informatif même avec des findings REVIEW", () => {
+  withFixture({ source: makeContent(601) }, (root) => {
+    const result = runChecker(root);
+    assert.equal(result.status, 0, result.output);
+    assert.match(result.output, /REVIEW_REQUIRED: 1 fichier/);
+    assert.match(result.output, /PASS informatif \(sans --enforce\)/);
+    assert.match(result.output, /aucun verdict de ratchet/);
+  });
+});
+
 test("la proximité ne contient que les fichiers encore sous REVIEW", () => {
   withFixture({
     source: makeContent(450),

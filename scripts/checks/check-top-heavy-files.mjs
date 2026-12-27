@@ -200,7 +200,9 @@ function printReport(report) {
     console.error(`FAIL --enforce: ${evaluation.blockingFindings.join(", ")}.`);
     return;
   }
-  console.log(`PASS: ${evaluation.hardOffenders.length} fichier(s) HARD, ${evaluation.reviewWarnings.length} fichier(s) REVIEW_REQUIRED; ratchets KIND HARD/REVIEW respectés.`);
+  const verdict = report.enforce ? "PASS" : "PASS informatif (sans --enforce)";
+  const detail = report.enforce ? "ratchets KIND HARD/REVIEW respectés" : "diagnostic seul; aucun verdict de ratchet";
+  console.log(`${verdict}: ${evaluation.hardOffenders.length} fichier(s) HARD, ${evaluation.reviewWarnings.length} fichier(s) REVIEW_REQUIRED; ${detail}.`);
 }
 
 function main(args = process.argv.slice(2)) {

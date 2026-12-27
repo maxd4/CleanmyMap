@@ -951,6 +951,16 @@ un code enfant nul incompatible avec ces verdicts et signalent cette
 incohérence dans leurs limites. Une exécution informative partielle conserve
 son statut explicite.
 
+Pour tout audit utilisé comme clôture finale, passer explicitement
+`--strict` : un `PARTIAL` ou `NOT_MEASURED` doit produire un code de sortie non
+nul. Un `policy=PASS` provenant d’un producteur `informational` ne signifie
+pas qu’il n’existe aucune dette active ; lire ses findings et leur
+classification, car sa politique est `NOT_APPLICABLE`. Pour vérifier ou
+clôturer le contrôle top-heavy, utiliser `npm run quality:top-heavy` ou
+`node scripts/checks/check-top-heavy-files.mjs --enforce`. L’appel sans
+`--enforce` est un diagnostic informatif et son code zéro ne valide pas les
+ratchets.
+
 La synthèse CI vérifie le SHA candidat, l’identité du contrôle et de son
 périmètre, les mesures requises et l’ascendance de la baseline. Les preuves
 absentes ou invalides apparaissent `NOT_RUN` dans la synthèse et font échouer

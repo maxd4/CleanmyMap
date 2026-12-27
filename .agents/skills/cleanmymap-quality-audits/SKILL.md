@@ -24,6 +24,8 @@ Profils : `all`, `architecture`, `code`, `testing`, `debt`, `integrity`, `docume
 
 ## Protocole par lot
 
+- **Clôture** : toujours ajouter explicitement `--strict` à l’audit de clôture ; un résultat `PARTIAL` ou `NOT_MEASURED` doit sortir avec un code non nul. Ne pas lire `policy=PASS` d’un producteur `informational` comme une absence de dette active : consulter ses findings, sa politique est `NOT_APPLICABLE`. Pour vérifier ou clôturer top-heavy, utiliser `npm run quality:top-heavy` ou `node scripts/checks/check-top-heavy-files.mjs --enforce` ; ne jamais omettre `--enforce`.
+
 - **Avant** : identifier SHA, provenance, persistance des findings (actifs, résolus, justifiés, informatifs, périmés, non mesurés), cause racine commune, invariants, owners et tests.
 - **Pendant** : corriger par responsabilité cohérente (pas de remplacement massif aveugle), valider et publier progressivement en `MAIN-ONLY / MULTI-WRITER COORDONNÉ`.
 - **Après** : comparer avant/après (numérateurs/dénominateurs par fichier) sur périmètres compatibles, vérifier régressions et audits connexes, contrôler `npm run check:reception` et `npm run audit:quality -- coverage-duplication`. Après publication, consulter la CI du SHA publié et attribuer causalement tout échec.

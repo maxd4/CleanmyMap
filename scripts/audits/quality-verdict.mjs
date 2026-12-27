@@ -21,9 +21,10 @@ export function qualityVerdict(result, { measurementStatus, complete, informatio
   if (explicitFailure || (!failed && native === "FAIL")) policyStatus = "FAIL";
   else if (failed || !complete) policyStatus = "NOT_MEASURED";
   else if (["EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(measurementStatus)) policyStatus = "NOT_APPLICABLE";
+  else if (informational) policyStatus = "NOT_APPLICABLE";
   else if (["PASS_WITH_GRACE", "PASS_WITH_TOLERANCE", "WARN"].includes(native)) policyStatus = "PASS_WITH_GRACE";
   else if (native === "PASS") policyStatus = "PASS";
-  else if (native === "NOT_APPLICABLE" || informational) policyStatus = "NOT_APPLICABLE";
+  else if (native === "NOT_APPLICABLE") policyStatus = "NOT_APPLICABLE";
   else policyStatus = "NOT_MEASURED";
   return { executionStatus: failed ? "FAIL" : "PASS", policyStatus,
     ...(invalid ? { verdictDiagnostic: "INVALID_PRODUCER_VERDICT" } : {}) };
