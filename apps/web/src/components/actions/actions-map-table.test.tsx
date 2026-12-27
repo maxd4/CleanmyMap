@@ -20,6 +20,36 @@ const item = {
 } as ActionMapItem;
 
 describe("ActionsMapTable public semantics", () => {
+  it("orders observed dates descending and puts invalid or unknown dates last deterministically", () => {
+    const observedItem = (id: string, observationDate: string | null) => ({
+      ...item,
+      id,
+      location_label: id,
+      record_type: "clean_place",
+      contract: {
+        type: "clean_place",
+        location: { label: id, latitude: 48.85, longitude: 2.35 },
+        dates: { observationDate },
+        geometry: { kind: "point" },
+        metadata: {},
+      },
+    }) as unknown as ActionMapItem;
+    const rows = [
+      observedItem("unknown", null),
+      observedItem("older", "2026-09-10"),
+      observedItem("invalid", "not-a-date"),
+      observedItem("newer", "2026-09-11"),
+      observedItem("same-b", "2026-09-11"),
+      observedItem("same-a", "2026-09-11"),
+    ];
+    const markup = renderToStaticMarkup(
+      <ActionsMapTable items={rows} selectedActionId="unknown" />,
+    );
+    const positions = ["newer", "same-a", "same-b", "older", "invalid", "unknown"].map((id) => markup.indexOf(id));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((left, right) => left - right));
+  });
+
   it("keeps missing assessments explicit and uses a real action cell", () => {
     const markup = renderToStaticMarkup(
       <ActionsMapTable

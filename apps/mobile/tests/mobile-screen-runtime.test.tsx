@@ -84,6 +84,7 @@ vi.mock('expo-location', () => ({
   requestForegroundPermissionsAsync: vi.fn(async () => ({ status: 'granted' })),
   getCurrentPositionAsync: vi.fn(async () => ({ coords: { latitude: 48.8566, longitude: 2.3522 } })),
 }))
+vi.mock('../shared/ui/geometry-preview-map', () => ({ GeometryPreviewMap: nativeComponent('GeometryPreviewMap') }))
 
 const account = mobileAccount
 

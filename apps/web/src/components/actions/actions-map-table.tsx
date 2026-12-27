@@ -44,6 +44,23 @@ type ActionsMapTableProps = {
 
 const ACTIONS_BATCH_SIZE = 4;
 
+function observedAtTimestamp(value: string | null): number | null {
+  if (!value) return null;
+  const timestamp = new Date(value).getTime();
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+function compareObservedAt(left: ActionMapItem, right: ActionMapItem): number {
+  const leftTimestamp = observedAtTimestamp(mapItemObservedAt(left));
+  const rightTimestamp = observedAtTimestamp(mapItemObservedAt(right));
+  if (leftTimestamp === null && rightTimestamp !== null) return 1;
+  if (leftTimestamp !== null && rightTimestamp === null) return -1;
+  if (leftTimestamp !== null && rightTimestamp !== null && leftTimestamp !== rightTimestamp) {
+    return rightTimestamp - leftTimestamp;
+  }
+  return left.id.localeCompare(right.id);
+}
+
 const POLLUTION_CATEGORY_LABELS = {
   blue: "Premier seuil",
   orange: "Moyen",
@@ -228,11 +245,7 @@ export function ActionsMapTable({
   const { references } = useActionPollutionScoreReferences();
 
  const orderedItems = useMemo(
- () =>
- [...items].sort((left, right) =>
- new Date(mapItemObservedAt(right) ?? "").getTime() -
- new Date(mapItemObservedAt(left) ?? "").getTime(),
- ),
+    () => [...items].sort(compareObservedAt),
  [items],
  );
 
