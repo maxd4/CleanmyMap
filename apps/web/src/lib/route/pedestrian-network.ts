@@ -1,5 +1,7 @@
 import type { RouteGeometry, RouteGeometryLeg, RouteTopology } from "./route-contract";
 import { PLANNER_WALKING_SPEED_KM_PER_HOUR } from "../actions/route-target-distance.ts";
+import { settleMultiSourcePedestrianDistances } from "./pedestrian-network-access-settlement";
+import { indexPedestrianGraph, resolvePedestrianSourceGroups } from "./pedestrian-network-access-resolution";
 
 export const PEDESTRIAN_NETWORK_IMPORTER_VERSION = "pedestrian-network-v3" as const;
 export const PEDESTRIAN_NETWORK_KEY = "paris-pantheon-jardin-des-plantes" as const;
@@ -567,80 +569,43 @@ export function shortestPedestrianAccessFromSources(
     return { distancesM, resolvedTargetNodeIds, finalizedTargetNodeIds, inaccessibleTargetNodeIds, aborted: options.signal?.aborted === true, timedOut: Date.now() >= deadlineMs };
   }
 
-  const nodes = new Map<string, Coordinate>();
-  const adjacency = new Map<string, PedestrianNetworkEdge[]>();
-  for (const [index, edge] of graph.edges.entries()) {
-    if (index % 128 === 0 && interrupted()) {
-      return { distancesM, resolvedTargetNodeIds, finalizedTargetNodeIds, inaccessibleTargetNodeIds, aborted: options.signal?.aborted === true, timedOut: Date.now() >= deadlineMs };
-    }
-    const first = edge.coordinates[0];
-    const last = edge.coordinates.at(-1);
-    if (!first || !last) continue;
-    nodes.set(edge.fromNodeId, first);
-    nodes.set(edge.toNodeId, last);
-    const outgoing = adjacency.get(edge.fromNodeId) ?? [];
-    outgoing.push(edge);
-    adjacency.set(edge.fromNodeId, outgoing);
+  const graphIndex = indexPedestrianGraph(graph, interrupted);
+  if (!graphIndex) {
+    return { distancesM, resolvedTargetNodeIds, finalizedTargetNodeIds, inaccessibleTargetNodeIds, aborted: options.signal?.aborted === true, timedOut: Date.now() >= deadlineMs };
   }
+  const { nodes, adjacency } = graphIndex;
 
   const maxSnapDistanceM = options.maxSnapDistanceM ?? MAX_PEDESTRIAN_NETWORK_SNAP_DISTANCE_M;
-  const sourceGroups = options.sourceNodeIds
-    ? options.sourceNodeIds.map((nodeId) => nodes.has(nodeId)
-      ? [{ nodeId, coordinate: nodes.get(nodeId)!, distanceM: 0, resolution: "exact_node" as const }]
-      : [])
-    : sourceCoordinates.map((point) => {
-      const exactNode = resolvePedestrianNetworkPoint(point, nodes, maxSnapDistanceM);
-      if (exactNode) return [{ ...exactNode, distanceM: 0 }];
-      if (maxSnapDistanceM === 0) {
-        return resolveExactDirectedEdgePoints(point, graph.edges).map((exactEdge) => ({
-          nodeId: exactEdge.nodeId,
-          coordinate: point,
-          distanceM: exactEdge.distanceM,
-          resolution: "exact_edge" as const,
-        }));
-      }
-      return [];
-    });
-  const sources = sourceGroups.flat();
-  const targets = targetCoordinates.map((point) => resolvePedestrianNetworkPoint(point, nodes, maxSnapDistanceM));
-  targets.forEach((target) => {
-    if (target) resolvedTargetNodeIds.add(target.nodeId);
+  const sourceGroups = resolvePedestrianSourceGroups({
+    nodes,
+    sourceCoordinates,
+    sourceNodeIds: options.sourceNodeIds,
+    edges: graph.edges,
+    maxSnapDistanceM,
+    resolvePoint: resolvePedestrianNetworkPoint,
+    resolveExactEdgePoints: resolveExactDirectedEdgePoints,
   });
+  const sources = sourceGroups.flat();
+  const targets = resolvePedestrianTargets(targetCoordinates, nodes, maxSnapDistanceM, resolvedTargetNodeIds);
   if (sourceGroups.some((sourceGroup) => sourceGroup.length === 0) || interrupted()) {
     return { distancesM, resolvedTargetNodeIds, finalizedTargetNodeIds, inaccessibleTargetNodeIds, aborted: options.signal?.aborted === true, timedOut: Date.now() >= deadlineMs };
   }
 
-  const pending = new Set<string>();
-  for (const source of sources) {
-    if (!source) continue;
-    if (source.distanceM < (distancesM.get(source.nodeId) ?? Number.POSITIVE_INFINITY)) {
-      distancesM.set(source.nodeId, source.distanceM);
-      pending.add(source.nodeId);
-    }
-  }
-  let settledNodes = 0;
-  let interruptedByBudget = false;
-  while (pending.size > 0 && settledNodes < maxSettledNodes) {
-    if (interrupted()) { interruptedByBudget = true; break; }
-    const current = [...pending].sort((left, right) =>
-      (distancesM.get(left) ?? Number.POSITIVE_INFINITY) - (distancesM.get(right) ?? Number.POSITIVE_INFINITY) || left.localeCompare(right),
-    )[0]!;
-    pending.delete(current);
-    settledNodes += 1;
-    if (resolvedTargetNodeIds.has(current)) finalizedTargetNodeIds.add(current);
-    for (const edge of adjacency.get(current) ?? []) {
-      const candidateDistance = (distancesM.get(current) ?? Number.POSITIVE_INFINITY) + edge.lengthM;
-      if (candidateDistance < (distancesM.get(edge.toNodeId) ?? Number.POSITIVE_INFINITY)) {
-        distancesM.set(edge.toNodeId, candidateDistance);
-        pending.add(edge.toNodeId);
-      }
-    }
-  }
+  const pending = seedSourceDistances(sources, distancesM);
+  const settled = settleMultiSourcePedestrianDistances({
+    distancesM,
+    pending,
+    adjacency,
+    resolvedTargetNodeIds,
+    finalizedTargetNodeIds,
+    maxSettledNodes,
+    interrupted,
+  });
   for (const target of targets) {
     if (target && !finalizedTargetNodeIds.has(target.nodeId)) inaccessibleTargetNodeIds.add(target.nodeId);
   }
-  const timedOut = interruptedByBudget || Date.now() >= deadlineMs ||
-    (maxSettledNodes !== Number.POSITIVE_INFINITY && settledNodes >= maxSettledNodes);
+  const timedOut = settled.interruptedByBudget || Date.now() >= deadlineMs ||
+    (maxSettledNodes !== Number.POSITIVE_INFINITY && settled.settledNodes >= maxSettledNodes);
   return {
     distancesM,
     resolvedTargetNodeIds,
@@ -649,6 +614,32 @@ export function shortestPedestrianAccessFromSources(
     aborted: options.signal?.aborted === true,
     timedOut,
   };
+}
+
+function resolvePedestrianTargets(
+  coordinates: readonly Coordinate[],
+  nodes: Map<string, Coordinate>,
+  maxSnapDistanceM: number,
+  resolvedTargetNodeIds: Set<string>,
+): Array<PedestrianNetworkPointResolution | null> {
+  const targets = coordinates.map((point) => resolvePedestrianNetworkPoint(point, nodes, maxSnapDistanceM));
+  for (const target of targets) {
+    if (target) resolvedTargetNodeIds.add(target.nodeId);
+  }
+  return targets;
+}
+
+function seedSourceDistances(
+  sources: PedestrianNetworkPointResolution[],
+  distancesM: Map<string, number>,
+): Set<string> {
+  const pending = new Set<string>();
+  for (const source of sources) {
+    if (source.distanceM >= (distancesM.get(source.nodeId) ?? Number.POSITIVE_INFINITY)) continue;
+    distancesM.set(source.nodeId, source.distanceM);
+    pending.add(source.nodeId);
+  }
+  return pending;
 }
 
 export function routeThroughPedestrianNetwork(
