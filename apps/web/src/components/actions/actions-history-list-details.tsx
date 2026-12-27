@@ -153,6 +153,45 @@ export function ActionsHistoryListDetails({
 }: ActionsHistoryListDetailsProps) {
   if (!selectedItem || !selectedQuality) return null;
 
+  return <ActionHistorySections props={{
+    selectedItem,
+    selectedQuality,
+    selectedOperational,
+    selectedLostPoints,
+    correctiveAction,
+    selectedCanCorrectAction,
+    selectedCanModerateGroupJoin,
+    selectedCanViewActionAudit,
+    pendingGroupJoinRequests,
+    pendingGroupJoinLoading,
+    pendingGroupJoinError,
+    reviewingParticipantId,
+    actionAudit,
+    fr,
+    onRefreshPending,
+    onReviewGroupJoin,
+  }} />;
+}
+
+function ActionHistorySections({ props }: { props: ActionsHistoryListDetailsProps & { selectedItem: NonNullable<ActionsHistoryListDetailsProps["selectedItem"]>; selectedQuality: ActionQualityResult } }) {
+  const {
+    selectedItem,
+    selectedQuality,
+    selectedOperational,
+    selectedLostPoints,
+    correctiveAction,
+    selectedCanCorrectAction,
+    selectedCanModerateGroupJoin,
+    selectedCanViewActionAudit,
+    pendingGroupJoinRequests,
+    pendingGroupJoinLoading,
+    pendingGroupJoinError,
+    reviewingParticipantId,
+    actionAudit,
+    fr,
+    onRefreshPending,
+    onReviewGroupJoin,
+  } = props;
   return (
     <div className="space-y-4">
       <ActionHistoryPrimarySections
