@@ -128,8 +128,15 @@ function workbookSheet(sheet: XLSX.WorkSheet): { rows: string[][]; formulaRows: 
   return { rows, formulaRows };
 }
 
+function looksLikeZipArchive(bytes: Uint8Array): boolean {
+  if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) return false;
+  return (bytes[2] === 0x03 && bytes[3] === 0x04)
+    || (bytes[2] === 0x05 && bytes[3] === 0x06)
+    || (bytes[2] === 0x07 && bytes[3] === 0x08);
+}
+
 export function workbookRows(bytes: Uint8Array, format: SpogomiImportFormat): { sheets: Array<{ name: string; rows: string[][]; formulaRows: number[] }>; encoding: "binary" } {
-  if (format !== "xls") assertArchiveSafe(bytes);
+  if (format === "xlsx" || format === "ods" || looksLikeZipArchive(bytes)) assertArchiveSafe(bytes);
   assertBinaryWorkbookSafe(bytes);
   const workbook = XLSX.read(bytes, { type: "array", dense: false, cellText: true, cellNF: true, cellDates: false, bookVBA: false, sheetRows: MAX_ROWS + MAX_HEADER_SCAN_ROWS + 2, WTF: true });
   const sheets = workbook.SheetNames.map((name) => ({ ...workbookSheet(workbook.Sheets[name]), name }));

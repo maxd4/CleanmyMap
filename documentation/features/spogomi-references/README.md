@@ -11,7 +11,7 @@ par la présence de ce kit.
 
 ## Contenu intégré
 
-Le dossier contient 18 fichiers versionnés : ce README et 17 artefacts de
+Le dossier contient 19 fichiers versionnés : ce README et 18 artefacts de
 référence issus du kit conservé localement.
 
 - `CONTRATS_ET_MAPPING.md` — correspondance historique et décisions de
@@ -20,7 +20,9 @@ référence issus du kit conservé localement.
   incluant la mention explicite que la billetterie réelle n’est pas distribuée.
 - `config/` — catégories et coefficients observés, non certifiés comme
   règlement universel.
-- `fixtures/` — cinq jeux de données synthétiques et anonymes.
+- `fixtures/` — jeux de données synthétiques et anonymes, dont
+  `world_cup_mesures_SYNTHETIQUES.csv`, dérivé des mesures World Cup des deux
+  manifestes du scénario.
 - `fixtures/scenario_cachan_cleanmymap_mixed.json` — manifeste déterministe
   d'une démonstration mixed à une action parent et deux divisions, qui référence
   les 37 places existantes sans les recopier.
@@ -102,6 +104,74 @@ extension avec le manifeste historique, réutilise le moteur de scoring et
 calcule les classements sportifs, les ratios de mégots/participant et les
 agrégats environnementaux sans double comptage. Les scores sont présentés
 comme `synthetic_final` et ne constituent jamais une certification réelle.
+
+## Templates CSV — défauts provisoires
+
+Aucun schéma Excel officiel français n’a été transmis ou confirmé. Les cinq
+templates ci-dessous constituent le format de référence `PROVISOIRE` et
+modifiable par édition ; ils n’établissent ni une règle officielle 2027, ni un
+barème, ni un format fournisseur. Les identifiants `PLACE-*` et `TEAM-*` des
+exemples sont synthétiques. Le défaut 2027 retient cinq catégories de base —
+brûlable, non brûlable, verre/canettes, bouteilles PET et mégots — avec saisie
+des masses en grammes ; `category_code` suit le règlement de chaque édition et
+aucun coefficient n’est inscrit dans ces templates. Voir la grille
+[`spogomi-reglement-plan.md`, section 18](../spogomi-reglement-plan.md#18-grille-décisionnelle-à-confirmer-auprès-de-spogomi-france).
+
+| Template | Contrat provisoire |
+| --- | --- |
+| `templates/tickets_places.csv` | Une ligne par place, avec `place_id` stable. `person_display_name` est facultatif et reste vide dans la fixture ; ne pas recopier le nom d’un acheteur comme identité des participants. Aucun contact n’est requis. |
+| `templates/composition_equipes.csv` | Une affectation par couple `team_id` / `place_id`. Le template ne certifie pas une composition et ne fige pas la taille d’équipe. |
+| `templates/mesures_pesees.csv` | `mass_grams` et `direct_object_count` sont deux mesures distinctes ; le comptage des mégots ne se déduit jamais de leur masse. Pour une catégorie de masse, `status=no_initial_measurement` avec cellule vide signifie absence de mesure ; `status=measured` et `mass_grams=0` signifie zéro mesuré. Les masses sont exprimées en grammes. |
+| `templates/penalites.csv` | `penalty_code` identifie le type de décision ; `decision_reason` porte son motif, `proof_reference` sa référence de preuve, et `decision_status` son état. Ces colonnes ne fixent aucun barème. |
+| `templates/classement_export_lignes.csv` | Projection de résultat équipe/catégorie pour export. Ce n’est pas un import de pesées, de pénalités ou une source de classement faisant autorité. |
+
+Ces en-têtes ne contiennent pas de colonnes de courriel, téléphone, code-barres,
+pièce d’identité, nationalité, âge ou localisation. Les références d’acteurs et
+de preuve doivent rester des références maîtrisées ; les valeurs d’exemple ne
+doivent pas contenir d’identité réelle. Le schéma d’inscription garde le champ
+facultatif `person_display_name`, mais les données synthétiques le laissent
+vide.
+
+Le CSV standalone
+`fixtures/cachan_2026_composition_world_cup_SYNTHETIQUE.csv` décrit les 37
+places de cette fixture : 12 trios `TEAM-*` (36 places) et `PLACE-029` non
+affectée. Le scénario mixed canonique réutilise les mêmes places avec 18 places
+dans six trios World Cup `WC-*` et 19 places réparties dans cinq équipes Casual.
+Ces deux compositions de démonstration sont distinctes et ne doivent pas être
+fusionnées.
+
+## Séquence d’aperçu d’import World Cup
+
+Le conducteur imprimable de la réunion, avec son déroulé minuté et les décisions
+à recueillir, est dans [spogomi-exploitation.md](../spogomi-exploitation.md).
+
+Pour une démonstration isolée sur un événement de test déjà préparé avec les
+catégories du scénario et six équipes World Cup numérotées de 1 à 6 :
+
+1. Sélectionner `fixtures/cachan_2026_places_SYNTHETIQUES.csv` dans l’aperçu
+   des inscriptions (`/imports/preview`). Le service reconnaît ses références
+   de place et statuts ; garder les 37 lignes, puis former/valider la proposition
+   de composition dans l’écran de préparation.
+2. `fixtures/cachan_2026_composition_world_cup_SYNTHETIQUE.csv` sert à contrôler
+   la proposition : ses 12 trios `TEAM-*` couvrent 36 places et laissent
+   `PLACE-029` en attente. Ce CSV n’est pas un fichier d’entrée de
+   `/imports/preview` : la composition est validée par le service de préparation
+   à partir des places sélectionnées.
+3. Après avoir configuré les équipes et les catégories correspondantes,
+   sélectionner `fixtures/world_cup_mesures_SYNTHETIQUES.csv` dans l’aperçu des
+   opérations terrain (`/field-operations/import/preview`). Les numéros 1–6
+   correspondent respectivement à `WC-01`–`WC-06` et les cinq codes de catégorie
+   sont ceux du règlement fictif du scénario. L’aperçu réserve une importation
+   et enregistre ses lignes d’aperçu ; ne pas confirmer cet import sur un
+   événement de production.
+
+Le CSV de mesures est strictement synthétique et dérivé des deux manifestes
+`scenario_cachan_cleanmymap_mixed*.json`. Il ne contient que des masses ; le
+champ générique `direct_object_count` n’est pas consommé par l’aperçu terrain
+actuel. Le modèle `templates/penalites.csv` n’a pas de parseur d’aperçu CSV
+dédié : ne pas le sélectionner comme import de pénalités. Les validations de
+chaque ligne restent celles du runtime et requièrent un événement, une division,
+des équipes et des catégories compatibles.
 
 ## Limites d’usage
 
