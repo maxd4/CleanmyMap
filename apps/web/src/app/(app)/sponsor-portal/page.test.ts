@@ -192,6 +192,23 @@ describe("/sponsor-portal access boundary", () => {
     expect(events).toEqual(["auth", "overview"]);
   });
 
+  it("keeps the portal available when account completion state fails", async () => {
+    const error = new Error("profile provider details must not be logged");
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.loadAccountCompletionGateState.mockRejectedValueOnce(error);
+
+    const markup = renderToStaticMarkup(await SponsorPortalPage());
+
+    expect(markup).toContain("123,1 à 180 €");
+    expect(mocks.loadPilotageOverview).toHaveBeenCalledOnce();
+    expect(consoleError).toHaveBeenCalledWith(
+      "Sponsor portal account completion state is unavailable",
+      { errorName: "Error" },
+    );
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(error.message);
+    consoleError.mockRestore();
+  });
+
   it("loads the sponsor overview only after authentication and profile validation", async () => {
     const markup = renderToStaticMarkup(await SponsorPortalPage());
 

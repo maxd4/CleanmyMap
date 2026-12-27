@@ -4,19 +4,15 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { canAccessOrganizationAction } from "@/lib/organizations/service";
 import { handleApiError, validationErrorResponse } from "@/lib/http/api-errors";
 import {
-  hasPersistedAdministrativeParticipantRejection,
   normalizeModerationReason,
 } from "@/lib/actions/moderation-audit";
 import {
-  addActionParticipationByAdmin,
   ActionParticipationOperationError,
-  reviewActionParticipation,
 } from "@/lib/actions/participation/group-participation";
 import { POST_ACTION_CLAIM_PARTICIPATION_SOURCE } from "@/lib/actions/participation/group-participation.helpers";
 import { refreshProgressionProfile } from "@/lib/gamification/reconciliation/progression-tracking";
 import { rebuildUserGamificationBadges } from "@/lib/gamification/badges/rebuild";
 import {
-  captureActionParticipantImpactSnapshot,
   emitActionParticipantImpactNotifications,
 } from "@/lib/actions/action-participant-impact-notifications";
 import {
@@ -33,6 +29,7 @@ import {
   resolveGroupJoinRequestContext,
   reviewOrAddParticipantSchema,
 } from "./route.shared";
+import { prepareReviewMutationState, type ReviewMutationResult } from "./route.review-mutation";
 
 type ReviewInput = z.infer<typeof reviewOrAddParticipantSchema>;
 type ReviewAuditContext = {
@@ -184,10 +181,6 @@ function getReviewSuccessOperation(
   }
   return `admin_review_${data.decision}`;
 }
-
-type ReviewMutationResult =
-  | Awaited<ReturnType<typeof addActionParticipationByAdmin>>
-  | Awaited<ReturnType<typeof reviewActionParticipation>>;
 
 function shouldReconcileParticipantImpact(data: ReviewInput, result: ReviewMutationResult, staleRegistrationRequest: boolean) {
   if (staleRegistrationRequest) return false;
@@ -365,34 +358,6 @@ async function respondToReviewError(
   return handleApiError(error, "POST /api/actions/:actionId/group-join");
 }
 
-async function applyReviewMutation(params: {
-  supabase: ReturnType<typeof getSupabaseServerClient>;
-  actionId: string;
-  userId: string;
-  data: ReviewInput;
-  actionPhase: GroupJoinAction["action_phase"];
-  administrativeRejectionRetry: boolean;
-}) {
-  if ("participantUserId" in params.data) {
-    return addActionParticipationByAdmin(params.supabase, {
-      actionId: params.actionId,
-      targetUserId: params.data.participantUserId,
-      actionPhase: params.actionPhase,
-    });
-  }
-  return reviewActionParticipation(params.supabase, {
-    actionId: params.actionId,
-    participantId: params.data.participantId,
-    decision: params.data.decision,
-    reviewerUserId: params.userId,
-    actionPhase: params.actionPhase,
-    allowAdministrativeRejectionRetry: params.administrativeRejectionRetry,
-    requirePending:
-      params.data.requestKind === "registration_request" ||
-      params.data.requestKind === "post_action_claim",
-  });
-}
-
 async function resolveReviewModeration(params: {
   actionId: string;
   userId: string;
@@ -426,36 +391,6 @@ async function resolveReviewModeration(params: {
   });
   if (!moderation.ok) return moderation;
   return { ok: true as const, supabase, action: actionResolution.action, moderation };
-}
-
-async function prepareReviewMutationState(params: {
-  supabase: ReturnType<typeof getSupabaseServerClient>;
-  actionId: string;
-  userId: string;
-  data: ReviewInput;
-  action: GroupJoinAction;
-  access: Extract<Awaited<ReturnType<GroupJoinModerationParams["resolveReviewerAccess"]>>, { ok: true }>;
-  canOverrideActionParticipants: GroupJoinModerationParams["canOverrideActionParticipants"];
-}) {
-  const { data, action, access } = params;
-  const administrativeRejectionRetry = "decision" in data && data.decision === "reject"
-    && !("requestKind" in data && data.requestKind)
-    && params.canOverrideActionParticipants(access.identity)
-    ? await hasPersistedAdministrativeParticipantRejection({ actionId: params.actionId, participantUserId: data.participantId }).catch((error: unknown) => {
-      console.error("Administrative rejection retry lookup failed", { errorName: error instanceof Error ? error.name : "unknown" });
-      return false;
-    })
-    : false;
-  const previousImpactSnapshot = await captureActionParticipantImpactSnapshot(params.supabase, params.actionId);
-  const result = await applyReviewMutation({
-    supabase: params.supabase,
-    actionId: params.actionId,
-    userId: params.userId,
-    data,
-    actionPhase: action.action_phase,
-    administrativeRejectionRetry,
-  });
-  return { administrativeRejectionRetry, previousImpactSnapshot, result };
 }
 
 export async function handleGroupJoinReview(

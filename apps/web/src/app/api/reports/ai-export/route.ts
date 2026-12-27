@@ -88,7 +88,7 @@ async function generateReportPackage(params: {
       await releaseReportExportSlot({ userId: params.userId, reservation: params.reservation }).catch((releaseError: unknown) => {
         console.error("Markdown report quota reservation release failed", {
           userId: params.userId,
-          error: releaseError instanceof Error ? releaseError.message : "unknown_error",
+          errorName: releaseError instanceof Error ? releaseError.name.slice(0, 80) : "unknown_error",
         });
       });
     }

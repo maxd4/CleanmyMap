@@ -285,4 +285,29 @@ describe("POST /api/reports/ai-export", () => {
     expect(response.status).toBe(500);
     expect(mocks.release).toHaveBeenCalledWith({ userId: "reader", reservation });
   });
+
+  it("bounds quota release logs to the error name without provider details", async () => {
+    const reservation = {
+      allowed: true as const,
+      quotaDay: "2026-09-15",
+      remaining: 9,
+      reservationId: "reservation-log",
+      format: "markdown" as const,
+    };
+    mocks.role.mockResolvedValueOnce("admin");
+    mocks.quota.mockResolvedValueOnce(reservation);
+    mocks.package.mockImplementationOnce(() => { throw new Error("builder provider detail"); });
+    mocks.release.mockRejectedValueOnce(new Error("provider secret and response body"));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await POST(request(validBody));
+
+    expect(response.status).toBe(500);
+    expect(consoleError).toHaveBeenCalledWith(
+      "Markdown report quota reservation release failed",
+      { userId: "reader", errorName: "Error" },
+    );
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain("provider secret and response body");
+    consoleError.mockRestore();
+  });
 });

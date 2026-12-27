@@ -175,7 +175,11 @@ async function applyTeamCreationMutation(access: AuthorizedAction, actorClerkId:
   return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
 }
 
-async function applyTeamCompositionMutation(access: AuthorizedAction, actorClerkId: string, input: MutationInput) {
+async function applyTeamCompositionMutation(
+  access: AuthorizedAction,
+  actorClerkId: string,
+  input: MutationInput & { operation: "member_add" | "auto_distribute" },
+) {
   if (input.operation === "member_add" && (!input.displayLabel || !input.structureKey)) {
     return privateJson({ error: "Le nom et la structure de la personne sont requis." }, 400);
   }
@@ -197,7 +201,12 @@ async function applyTeamMutation(access: AuthorizedAction, actorClerkId: string,
   if (input.operation === "leader_set") return applyTeamLeaderMutation(access, actorClerkId, input);
   if (input.operation === "member_assign_many") return applyTeamBatchMutation(access, actorClerkId, input);
   if (input.operation === "team_create") return applyTeamCreationMutation(access, actorClerkId, input);
-  if (input.operation === "member_add" || input.operation === "auto_distribute") return applyTeamCompositionMutation(access, actorClerkId, input);
+  if (input.operation === "member_add") {
+    return applyTeamCompositionMutation(access, actorClerkId, { ...input, operation: "member_add" });
+  }
+  if (input.operation === "auto_distribute") {
+    return applyTeamCompositionMutation(access, actorClerkId, { ...input, operation: "auto_distribute" });
+  }
   if (!isAttendanceTeamOperation(input.operation)) return privateJson({ error: "Cette opération d’équipe n’est pas reconnue." }, 400);
   const payload: Record<string, string | null> = {};
   if (input.teamName !== undefined) {

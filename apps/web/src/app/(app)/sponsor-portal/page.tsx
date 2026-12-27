@@ -167,7 +167,14 @@ async function loadSponsorActionCreationContext(tab: SponsorPortalTab): Promise<
 }
 
 async function loadSponsorPortalData(tab: SponsorPortalTab, userId: string, clerkReachable: boolean) {
-  const accountCompletion = await loadAccountCompletionGateState({ userId, clerkReachable });
+  let accountCompletion: Awaited<ReturnType<typeof loadAccountCompletionGateState>> | null = null;
+  try {
+    accountCompletion = await loadAccountCompletionGateState({ userId, clerkReachable });
+  } catch (error) {
+    console.error("Sponsor portal account completion state is unavailable", {
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
+  }
   const isResourceTab = tab === "actions" || tab === "opportunities" || tab === "organization";
   let overview: SponsorOverview | null = null;
   if (!isResourceTab) {
