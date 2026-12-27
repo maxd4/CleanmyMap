@@ -89,6 +89,7 @@
     "quality:structure": "node scripts/reports/quality-structure.mjs",
     "quality:gaming": "node scripts/checks/check-quality-gaming.mjs",
     "audit:quality": "node scripts/audits/run-audit-command.mjs audit:quality",
+    "quality:scope": "node scripts/audits/run-audit-command.mjs audit:quality",
     "report:quality-index": "node --max-old-space-size=6144 scripts/reports/quality-file-index.mjs",
     "quality:module-test-metrics": "node scripts/reports/generate-module-test-metrics.mjs",
     "report:modularity:write": "node scripts/reports/generate-modularity-radar.mjs --ref=HEAD --write",

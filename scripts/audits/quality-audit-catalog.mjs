@@ -16,10 +16,10 @@ const definitions = {
   cycles: { profiles: ["architecture", "code"], dependencies: ["import-graph"], scopes: ["web", "mobile"], cost: "medium" },
   structure: { profiles: ["architecture"], dependencies: ["import-graph"], scopes: ["web", "mobile"], cost: "medium" },
   modularity: { profiles: ["architecture", "debt"], dependencies: ["top-heavy", "structure", "cycles", "dead-code", "duplication", "complexity"], scopes: ["web", "mobile"], cost: "low" },
-  "top-heavy": { profiles: ["architecture", "code"], dependencies: ["inventory"], scopes: ["web", "mobile", "node"], cost: "medium" },
+  "top-heavy": { profiles: ["architecture", "code", "complexity-top-heavy"], dependencies: ["inventory"], scopes: ["web", "mobile", "node"], cost: "medium" },
   "dead-code": { profiles: ["code"], scopes: ["web", "mobile"], cost: "high" },
   duplication: { profiles: ["code", "testing"], cost: "high" },
-  complexity: { profiles: ["code", "ui"], dependencies: ["inventory"], scopes: ["web", "mobile", "node"], cost: "medium" },
+  complexity: { profiles: ["code", "ui", "complexity-top-heavy"], dependencies: ["inventory"], scopes: ["web", "mobile", "node"], cost: "medium" },
   maintainability: { profiles: ["code", "ui"], dependencies: ["complexity"], optionalDependencies: ["complexity"], scopes: ["web", "mobile", "node"], cost: "medium" },
   "type-safety": { profiles: ["code"], scopes: ["web", "mobile"], cost: "high" },
   "workspace-lint": { profiles: ["code"], scopes: ["web", "mobile"], cost: "high" },
@@ -39,7 +39,7 @@ const definitions = {
   "debt-prioritization": { profiles: ["debt"], dependencies: ["hotspots", "testability", "maintainability"], cost: "low" },
 };
 
-export const QUALITY_PROFILES = Object.freeze(["all", "architecture", "code", "testing", "debt", "integrity", "documentation", "ui", "changed"]);
+export const QUALITY_PROFILES = Object.freeze(["all", "architecture", "code", "testing", "debt", "integrity", "documentation", "ui", "changed", "complexity-top-heavy"]);
 const ratcheted = new Set(["architecture-boundary", "public-facades", "root-hygiene", "stack-doc-drift", "scope-integrity", "file-naming", "path-integrity", "cycles", "top-heavy", "dead-code", "duplication", "complexity", "workspace-lint", "coverage-duplication", "documentation-governance", "route-drift"]);
 const targets = {
   "import-graph": ["application-code"], "architecture-boundary": ["application-code"], cycles: ["application-code"], structure: ["application-code"],

@@ -18,6 +18,7 @@ const expected = {
   integrity: ["architecture-boundary", "public-facades", "root-hygiene", "stack-doc-drift", "scope-integrity", "file-naming", "path-integrity", "documentation-governance", "reference-drift", "route-drift", "quality-integrity"],
   documentation: ["documentation-maintainability", "documentation-governance", "stack-doc-drift", "reference-drift", "route-drift"],
   ui: ["complexity", "maintainability", "ui-density"],
+  "complexity-top-heavy": ["complexity", "top-heavy"],
 };
 
 test("all --measure reuses coverage and duplication without starting a full coverage campaign", async () => {
@@ -119,9 +120,36 @@ test("all derives from every general public producer, including future registrat
 });
 
 test("the thematic profiles have the declared composition", () => {
-  assert.deepEqual(QUALITY_PROFILES, ["all", "architecture", "code", "testing", "debt", "integrity", "documentation", "ui", "changed"]);
+  assert.deepEqual(QUALITY_PROFILES, ["all", "architecture", "code", "testing", "debt", "integrity", "documentation", "ui", "changed", "complexity-top-heavy"]);
   for (const [profile, members] of Object.entries(expected)) assert.deepEqual(new Set(planQualityAudit(profile).requested), new Set(members), profile);
   assert.deepEqual(planQualityAudit("changed").requested, planQualityAudit("all").requested);
+});
+
+test("complexity-top-heavy plans only shared inventory, complexity and top-heavy for selected scope", async () => {
+  const plan = planQualityAudit("complexity-top-heavy", { scope: "web" });
+  assert.deepEqual(plan.requested, ["top-heavy", "complexity"]);
+  assert.deepEqual(plan.ordered.map(({ id }) => id), ["inventory", "top-heavy", "complexity"]);
+  assert.ok(plan.ordered.every(({ applicable }) => applicable));
+
+  const options = parseQualitySelectors([
+    "--dir=apps/web/src/components/actions/map",
+    "--files=apps/web/src/components/actions/map/example.ts",
+    "--scope=web",
+    "--base-ref=origin/main",
+    "--changed",
+  ], "complexity-top-heavy");
+  assert.deepEqual(options.directories, ["apps/web/src/components/actions/map"]);
+  assert.deepEqual(options.files, ["apps/web/src/components/actions/map/example.ts"]);
+  assert.equal(options.scope, "web");
+  assert.equal(options.baseRef, "origin/main");
+  assert.equal(options.changed, true);
+
+  const calls = [];
+  await executeQualityPlan(plan, async (id) => {
+    calls.push(id);
+    return { status: "PASS", measurementStatus: "MEASURED", findings: [] };
+  });
+  assert.deepEqual(calls, ["inventory", "top-heavy", "complexity"]);
 });
 
 test("dependencies run once before consumers and failures stop dependent producers", async () => {

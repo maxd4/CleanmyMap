@@ -321,6 +321,7 @@ hors de ce catalogue.
 | `documentation` | Maintenabilité, gouvernance, références et routes |
 | `ui` | Densité des interfaces, complexité et maintenabilité |
 | `changed` | Diagnostics applicables aux changements Git |
+| `complexity-top-heavy` | Complexity/functionLength et top-heavy sur le même périmètre sélectionné |
 
 ```bash
 npm run audit:quality -- architecture --scope=web
@@ -330,6 +331,8 @@ npm run audit:quality -- coverage-duplication --scope=mobile
 npm run audit:quality -- all --dir=apps/web/src/lib/actions
 npm run audit:quality -- code --dir=apps/web/src/lib/actions --dir=apps/mobile/src
 npm run audit:quality -- testing --dir=scripts --files=apps/web/src/example.test.ts
+npm run quality:scope -- complexity-top-heavy --dir=apps/web/src/components/actions/map
+npm run quality:scope -- complexity-top-heavy --files=apps/web/src/example.ts --scope=web --base-ref=origin/main --changed
 ```
 
 Les sélecteurs acceptent `--scope=all|web|mobile|node|python|sql`,

@@ -17,9 +17,10 @@ Utiliser le runner déterministe (`artifacts/quality-audits/<SHA>/`, catalogue `
 npm run audit:quality -- dead-code|duplication|top-heavy|complexity|cycles|all|coverage-duplication
 npm run audit:quality -- coverage --scope=web
 npm run audit:quality -- <profil> --scope=<runtime> --json
+npm run quality:scope -- complexity-top-heavy --dir=<dossier>
 ```
 
-Profils : `all`, `architecture`, `code`, `testing`, `debt`, `integrity`, `documentation`, `ui`, `changed`. Sélecteurs : `--files`, `--base-ref`, `--changed`, `--measure`. Si `attentionRequired: false`, ne pas refaire d'analyse exhaustive ; analyser uniquement les deltas/décisions manquantes (sans confondre `PASS` et absence de dette historique).
+Profils : `all`, `architecture`, `code`, `testing`, `debt`, `integrity`, `documentation`, `ui`, `changed`, `complexity-top-heavy`. Ce dernier mesure complexity/functionLength et top-heavy sur la même sélection; utiliser `--dir`, `--files`, `--scope`, `--base-ref` ou `--changed`. Sélecteurs communs : `--files`, `--dir`, `--scope`, `--base-ref`, `--changed`, `--measure`. Si `attentionRequired: false`, ne pas refaire d'analyse exhaustive ; analyser uniquement les deltas/décisions manquantes (sans confondre `PASS` et absence de dette historique).
 
 ## Protocole par lot
 

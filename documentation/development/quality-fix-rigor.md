@@ -16,6 +16,12 @@ Cette règle s’applique à `complexity`, `functionLength`, `maintainability`, 
 
 Corriger à la source : ne pas dupliquer de constantes, formules, versions ou contrats; ne pas créer de consommateurs ou tests artificiels; ne pas renommer, découper ou envelopper artificiellement pour contourner un contrôle. Pour le code mort, vérifier les consommateurs avant suppression et utiliser la justification canonique si nécessaire. Pour le typage et l’asynchrone, ne pas introduire de casts injustifiés, d’assertions non-null indues ou de `catch` silencieux. Pour les graphes, corriger la dépendance ou établir un contrat partagé plutôt que contourner l’analyse.
 
+### Complexity et top-heavy conjointement
+
+Traiter `complexity`/`functionLength` et `top-heavy` ensemble, fichier par fichier, sur chaque périmètre. Chaque extraction doit réduire la complexité ou la longueur de fonction tout en réduisant la taille du fichier source; vérifier aussi que le fichier voisin qui reçoit le code ne franchit pas les seuils top-heavy. Appliquer cette méthode par défaut aux prochains prompts du chantier qualité, même si les deux contrôles sont demandés dans des lots séparés. Traiter les fichiers volumineux purement de test ou de données sans violation de complexity dans une passe finale.
+
+Mesurer le périmètre commun avec `npm run quality:scope -- complexity-top-heavy --dir=<dossier>` (ou `--files`, `--scope`, `--base-ref` et `--changed`) afin que les deux moteurs observent la même sélection.
+
 Ne jamais affaiblir assertions, protections, seuils, exclusions ou tests pour obtenir un résultat favorable. Un faux positif démontré se traite à la source du détecteur ou par le mécanisme canonique de justification.
 
 ## Vérification
