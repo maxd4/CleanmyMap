@@ -273,91 +273,18 @@ function ActionsMapFeedFrame({
 }
 
 
-export function ActionsMapFeedContent({
-  feedData,
-  presentation = "default",
-  tone = "sky",
-  showIntro = true,
-  fullViewport = false,
-  showStoriesCarousel = true,
-  compact = false,
-  zoneQuery = "",
-  selectedActionId = null,
-  onOpenAction,
-  onClearSelection,
-  frameSelectedActionId = null,
-  onResetFilters,
-  mapExportTargetRef,
-  onViewportChange,
-  onViewportInteraction,
-  initialViewport = null,
-  viewportRequest = null,
-  viewportRequestKey = 0,
-  recenterViewport = null,
-  isInitialViewportResolved = true,
-  initialViewportError = null,
-  onRetryInitialViewport,
-  scoreScope = "global",
-  onScoreScopeChange,
-  displayMode = "projected_today",
-  onDisplayModeChange,
-  filters,
-  onZoneQueryChange,
-  onDateScopeChange,
-  onCategoryToggle,
-  onContextFilterChange,
-  onPloggingOnlyChange,
-}: ActionsMapFeedContentProps) {
+export function ActionsMapFeedContent(props: ActionsMapFeedContentProps) {
   const { ref: mapShellRef, isInView: isMapVisible } = useInViewOnce<HTMLElement>({
     rootMargin: "260px 0px",
   });
   const { MapCanvas, mapCanvasError } = useActionsMapCanvas(isMapVisible);
-  const isHomepagePreview = presentation === "homepage-preview";
-  const isImmersive = presentation === "immersive";
+  const isHomepagePreview = props.presentation === "homepage-preview";
 
   if (isHomepagePreview) {
-    return <ActionsMapHomepagePreview feedData={feedData} mapShellRef={mapShellRef} MapCanvas={MapCanvas} initialViewport={initialViewport} viewportRequest={viewportRequest} viewportRequestKey={viewportRequestKey} recenterViewport={recenterViewport} onViewportChange={onViewportChange} onViewportInteraction={onViewportInteraction} />;
+    return <ActionsMapHomepagePreview feedData={props.feedData} mapShellRef={mapShellRef} MapCanvas={MapCanvas} initialViewport={props.initialViewport ?? null} viewportRequest={props.viewportRequest ?? null} viewportRequestKey={props.viewportRequestKey ?? 0} recenterViewport={props.recenterViewport ?? null} onViewportChange={props.onViewportChange} onViewportInteraction={props.onViewportInteraction} />;
   }
 
-  return <ActionsMapFeedFrame
-    feedData={feedData}
-    presentation={presentation}
-    tone={tone}
-    showIntro={showIntro}
-    fullViewport={fullViewport}
-    showStoriesCarousel={showStoriesCarousel}
-    compact={compact}
-    zoneQuery={zoneQuery}
-    selectedActionId={selectedActionId}
-    onOpenAction={onOpenAction}
-    onClearSelection={onClearSelection}
-    frameSelectedActionId={frameSelectedActionId}
-    onResetFilters={onResetFilters}
-    mapExportTargetRef={mapExportTargetRef}
-    onViewportChange={onViewportChange}
-    onViewportInteraction={onViewportInteraction}
-    initialViewport={initialViewport}
-    viewportRequest={viewportRequest}
-    viewportRequestKey={viewportRequestKey}
-    recenterViewport={recenterViewport}
-    isInitialViewportResolved={isInitialViewportResolved}
-    initialViewportError={initialViewportError}
-    onRetryInitialViewport={onRetryInitialViewport}
-    scoreScope={scoreScope}
-    onScoreScopeChange={onScoreScopeChange}
-    displayMode={displayMode}
-    onDisplayModeChange={onDisplayModeChange}
-    filters={filters}
-    onZoneQueryChange={onZoneQueryChange}
-    onDateScopeChange={onDateScopeChange}
-    onCategoryToggle={onCategoryToggle}
-    onContextFilterChange={onContextFilterChange}
-    onPloggingOnlyChange={onPloggingOnlyChange}
-    mapShellRef={mapShellRef}
-    MapCanvas={MapCanvas}
-    mapCanvasError={mapCanvasError}
-    isImmersive={isImmersive}
-  />;
+  return <ActionsMapFeedFrame {...props} mapShellRef={mapShellRef} MapCanvas={MapCanvas} mapCanvasError={mapCanvasError} isImmersive={props.presentation === "immersive"} />;
 }
 
 function ActionsMapFeedWithReferences({
