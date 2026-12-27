@@ -92,75 +92,13 @@ export async function publishPreActionCanonical(params: {
     userId,
     organizerIds,
     persistPublication,
-    persistReviewSubmission,
   } = params;
 
   if (current.status === "rejected" || current.status === "cancelled") {
     return { status: "terminal_state" };
   }
 
-  if (isAssociationActionReviewRequired(current)) {
-    const validation = await validateActionFormalitiesForPublication(current);
-    if (!validation.ok) {
-      return { status: "formality_blocked", blockedFormalityIds: validation.blockedFormalityIds };
-    }
-    if (current.published_at && current.review_state === "approved") {
-      return {
-        status: "published",
-        id: current.id,
-        publishedAt: current.published_at,
-        alreadyPublished: true,
-        reviewState: current.review_state,
-      };
-    }
-    if (persistReviewSubmission) {
-      const persistedReview = await persistReviewSubmission({
-        actionId,
-        actorUserId: userId,
-        expectedUpdatedAt: current.updated_at ?? null,
-      });
-      if (persistedReview.status === "pending_review") {
-        if (persistedReview.reviewState !== "pending_review") {
-          return { status: "review_error", reason: "review_state_mismatch" };
-        }
-        return {
-          status: "pending_review",
-          id: current.id,
-          reviewState: "pending_review",
-        };
-      }
-      if (persistedReview.status === "already_decided") {
-        if (persistedReview.reviewState === "approved" && current.published_at) {
-          return {
-            status: "published",
-            id: current.id,
-            publishedAt: current.published_at,
-            alreadyPublished: true,
-            reviewState: "approved",
-          };
-        }
-        return { status: "already_decided", reviewState: persistedReview.reviewState };
-      }
-      if (persistedReview.status === "review_error") {
-        return { status: "review_error", reason: persistedReview.reason };
-      }
-      return { status: persistedReview.status };
-    }
-    const review = await submitAssociationActionReview({
-      supabase,
-      actionId,
-      actorUserId: userId,
-      expectedUpdatedAt: current.updated_at ?? null,
-    });
-    if (review.status === "conflict") {
-      return { status: "conflict" };
-    }
-    return {
-      status: "pending_review",
-      id: current.id,
-      reviewState: review.review_state ?? "pending_review",
-    };
-  }
+  if (isAssociationActionReviewRequired(current)) return handleAssociationReview(params);
 
   if (current.published_at) {
     return {
@@ -235,4 +173,72 @@ export async function publishPreActionCanonical(params: {
     publishedAt: row.published_at ?? publishedAt,
     alreadyPublished: false,
   };
+}
+
+type CanonicalPreActionPublicationParams = Parameters<typeof publishPreActionCanonical>[0];
+
+async function handleAssociationReview(
+  params: CanonicalPreActionPublicationParams,
+): Promise<CanonicalPreActionPublicationResult> {
+  const { supabase, current, actionId, userId, persistReviewSubmission } = params;
+  const validation = await validateActionFormalitiesForPublication(current);
+    if (!validation.ok) {
+      return { status: "formality_blocked", blockedFormalityIds: validation.blockedFormalityIds };
+    }
+    if (current.published_at && current.review_state === "approved") {
+      return {
+        status: "published",
+        id: current.id,
+        publishedAt: current.published_at,
+        alreadyPublished: true,
+        reviewState: current.review_state,
+      };
+    }
+    if (persistReviewSubmission) {
+      const persistedReview = await persistReviewSubmission({
+        actionId,
+        actorUserId: userId,
+        expectedUpdatedAt: current.updated_at ?? null,
+      });
+      if (persistedReview.status === "pending_review") {
+        if (persistedReview.reviewState !== "pending_review") {
+          return { status: "review_error", reason: "review_state_mismatch" };
+        }
+        return {
+          status: "pending_review",
+          id: current.id,
+          reviewState: "pending_review",
+        };
+      }
+      if (persistedReview.status === "already_decided") {
+        if (persistedReview.reviewState === "approved" && current.published_at) {
+          return {
+            status: "published",
+            id: current.id,
+            publishedAt: current.published_at,
+            alreadyPublished: true,
+            reviewState: "approved",
+          };
+        }
+        return { status: "already_decided", reviewState: persistedReview.reviewState };
+      }
+      if (persistedReview.status === "review_error") {
+        return { status: "review_error", reason: persistedReview.reason };
+      }
+      return { status: persistedReview.status };
+    }
+    const review = await submitAssociationActionReview({
+      supabase,
+      actionId,
+      actorUserId: userId,
+      expectedUpdatedAt: current.updated_at ?? null,
+    });
+    if (review.status === "conflict") {
+      return { status: "conflict" };
+    }
+    return {
+      status: "pending_review",
+      id: current.id,
+      reviewState: review.review_state ?? "pending_review",
+    };
 }
