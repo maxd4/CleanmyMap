@@ -33,6 +33,21 @@ describe("quick signalement draft storage", () => {
     expect(serializeQuickSignalementDraft(parsed!)).not.toContain("2.3522");
   });
 
+  it("preserves clean-place date and geometry mode without persisting location", () => {
+    const serialized = serializeQuickSignalementDraft({
+      recordType: "clean_place",
+      cleanPlaceGeometryMode: "reference_area",
+      observedAt: "2026-12-27",
+    });
+    expect(parseQuickSignalementDraft(serialized)).toEqual({
+      recordType: "clean_place",
+      cleanPlaceGeometryMode: "reference_area",
+      observedAt: "2026-12-27",
+    });
+    expect(serialized).not.toContain("latitude");
+    expect(serialized).not.toContain("longitude");
+  });
+
   it("rejects malformed or empty drafts", () => {
     expect(parseQuickSignalementDraft("not-json")).toBeNull();
     expect(parseQuickSignalementDraft(JSON.stringify({ location: { lat: 1, lng: 2 } }))).toBeNull();
