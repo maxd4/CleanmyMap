@@ -36,7 +36,7 @@ autorisée.
   "manifestVersion": 1,
   "packageStatus": "READY",
   "generatedAt": "date ISO fournie par le serveur",
-  "briefSchemaVersion": 5,
+  "briefSchemaVersion": 6,
   "selection": {
     "scopeKind": "scope autorisé sans sa valeur privée",
     "modules": {},
@@ -46,7 +46,7 @@ autorisée.
     {
       "path": "brief.md",
       "role": "ai-writing-brief",
-      "version": 5,
+      "version": 6,
       "mediaType": "text/markdown; charset=utf-8",
       "sizeBytes": 1234,
       "sha256": "empreinte SHA-256 des octets exacts",

@@ -6,6 +6,7 @@ import type { ReportGenerationHistoryInput } from "@/lib/reports/report-generati
 import type { ReportAiOwnerContext } from "@/lib/reports/report-ai-owner-context";
 import {
   buildAiMarkdownExport,
+  REPORT_AI_BRIEF_SCHEMA_VERSION,
   MAX_AI_MARKDOWN_EXPORT_BYTES,
   type ReportAiPackageSummary,
 } from "@/lib/reports/ai-markdown-export";
@@ -295,7 +296,7 @@ export async function buildReportAiPackage(
   if (markdownBytes.byteLength > MAX_AI_MARKDOWN_EXPORT_BYTES) throw new ReportAiPackageLimitError("Le Markdown dépasse 1 Mio.");
 
   const assets = [
-    { path: "brief.md", role: "ai-writing-brief", version: 5, mediaType: "text/markdown; charset=utf-8", bytes: markdownBytes, provenance: ["server.report_generation", "report.ai_projection"], limitations: [] as string[] },
+    { path: "brief.md", role: "ai-writing-brief", version: REPORT_AI_BRIEF_SCHEMA_VERSION, mediaType: "text/markdown; charset=utf-8", bytes: markdownBytes, provenance: ["server.report_generation", "report.ai_projection"], limitations: [] as string[] },
     ...templateAssets.map((asset) => ({ ...asset, version: 1 })),
     ...(csvBytes ? [{ path: "pieces/donnees-agregees.csv", role: "authorized-chart-table-data", version: 1, mediaType: "text/csv; charset=utf-8", bytes: csvBytes, provenance: ["server.report_generation", "report.ai_projection"], limitations: ["Agrégats uniquement; lignes et identifiants d’action exclus.", "Les statuts et couvertures sont conservés; valeur vide = inconnue, zéro explicite reste 0."] }] : []),
   ];
@@ -308,7 +309,7 @@ export async function buildReportAiPackage(
     manifestVersion: REPORT_AI_PACKAGE_MANIFEST_VERSION,
     packageStatus: omissions.length > 0 ? "PARTIAL" : "READY",
     generatedAt: generatedAtSafe,
-    briefSchemaVersion: 5,
+    briefSchemaVersion: REPORT_AI_BRIEF_SCHEMA_VERSION,
     template: templatePlan,
     compositionPlan: {
       selectedParts,
