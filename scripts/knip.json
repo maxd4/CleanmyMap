@@ -81,7 +81,9 @@
       "entry": [
         "vitest.spogomi.config.ts",
         "scripts/backfill-route-style.mjs",
-        "scripts/smoke-tests.mjs"
+        "scripts/smoke-tests.mjs",
+        "scripts/render-report-reference-templates.mjs",
+        "public/report-reference-templates/source/*.css"
       ],
       "ignoreIssues": {
         "src/lib/actions/unified-source/index.ts": ["types"],

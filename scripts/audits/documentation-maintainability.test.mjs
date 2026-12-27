@@ -66,7 +66,7 @@ test("résume contrats, documents longs, provenance des liens et références no
   const summary = formatDocumentationAuditSummary(report, { maxDetails: 3 });
 
   assert.match(summary, /Liens actifs invalides: 1 \| historiques: 0 \| vendor: 0/);
-  assert.match(summary, /non vérifiables: 3 \(vendor 1, historiques 1, provenance inconnue 0\)/);
+  assert.match(summary, /non vérifiables: 3 \(vendor 1, candidats 0, historiques 1, provenance inconnue 0\)/);
   assert.match(summary, /Nature des références: fichiers absents 3 \| liens vers dossiers 0 \| routes applicatives reconnues 0 \| cibles non vérifiables 1/);
   assert.match(summary, /documentation\/long\.md/);
   assert.match(summary, /apps\/web\/src\/lib\/example\.ts#example.*MISSING_PERMISSIONS/);
@@ -90,6 +90,20 @@ test("preserves missing references in vendored and explicitly historical documen
   assert.equal(documents["documentation/operations/audit.md"].internalLinks.unverified[0].reason, "PRESERVED_HISTORICAL_REFERENCE");
   assert.equal(documents["documentation/operations/audit.md"].internalLinks.unverified.length, 1);
   assert.equal(documents["documentation/current.md"].internalLinks.invalid[0].reason, "TARGET_NOT_FOUND");
+});
+
+test("qualifies candidate documentation links separately while keeping active documentation actionable", () => {
+  const report = run({
+    "documentation/specs/mobile/candidates/apps/mobile/README.md": "# Candidate\n\n[Candidate source](./missing.md)\n",
+    "documentation/current.md": "Statut : CURRENT\n\n[Active source](./missing.md)\n",
+  });
+  const documents = Object.fromEntries(report.documents.map((document) => [document.path, document]));
+  const candidate = documents["documentation/specs/mobile/candidates/apps/mobile/README.md"].internalLinks;
+
+  assert.deepEqual(candidate.invalid, []);
+  assert.equal(candidate.unverified[0].reason, "CANDIDATE_REFERENCE_NOT_MAINTAINED");
+  assert.equal(candidate.unverified[0].provenance, "candidate");
+  assert.deepEqual(documents["documentation/current.md"].internalLinks.invalid.map((link) => link.reason), ["TARGET_NOT_FOUND"]);
 });
 
 test("keeps broken links actionable for mixed lifecycle statuses while preserving clear history and vendor references", () => {

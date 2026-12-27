@@ -132,7 +132,7 @@ export function verifyAuditArchive(bytes) {
       || !summary.findingsAvailable && findings.length !== 0
       || !entries.get("audit-export/summary.md").toString("utf8").includes("Findings disponibles : " + (summary.findingsAvailable ? findings.length : "indisponibles") + "\n")
       || manifest.exportStatus && manifest.metadata?.completeness && manifest.metadata.completeness !== manifest.completeness
-      || JSON.stringify(producers) !== JSON.stringify(summary.producers)
+      || JSON.stringify(producers.map(({ id, measurementStatus, policyStatus, durationMs }) => ({ id, measurementStatus, policyStatus, durationMs }))) !== JSON.stringify(summary.producers)
       || rows.length !== findings.length + 1 || rows[0]?.[0] !== "id"
       || rows.slice(1).some((row, index) => row.length !== rows[0].length || row[0] !== String(findings[index]?.id ?? ""))
       || ["executionStatus", "policyStatus", "completeness"].some((key) => summary[key] !== manifest[key])) {
@@ -161,12 +161,13 @@ function parseFindingCsv(text) {
 function qualityProjectionEntries(qualityReport, metadata) {
   const projection = qualityExportProjection(sanitizeValue(qualityReport), sanitizeValue(metadata));
   const projectionSummary = { findingCount: projection.summary.findingCount, findingsAvailable: projection.summary.findingsAvailable };
+  const producerDetails = Array.isArray(qualityReport?.producers) ? qualityReport.producers : [];
   const files = [
     ["audit-export/summary.md", projection.markdown],
     ["audit-export/summary.json", JSON.stringify(projection.summary, null, 2)],
     ["audit-export/findings.json", JSON.stringify(projection.findings)],
     ["audit-export/findings.csv", projection.csv],
-    ["audit-export/producers.json", JSON.stringify(projection.summary.producers, null, 2)],
+    ["audit-export/producers.json", JSON.stringify(producerDetails, null, 2)],
     ["audit-export/specialized-controls.json", JSON.stringify(projection.summary.specializedControls, null, 2)],
     ["README.md", "# Audit qualité\n\n- manifest.json contient la provenance, les empreintes et omissions.\n- audit-export/summary.md et summary.json présentent les compteurs.\n- findings.json et findings.csv contiennent les findings consolidés disponibles.\n- producers.json décrit les producteurs et leurs mesures.\n- specialized-controls.json référence les contrôles exécutés hors Quality Full et garde leur état `NOT_RUN` ou `SUSPENDED / NOT_RUN` dans ce périmètre.\n- Les rapports natifs et preuves restent à leurs chemins relatifs.\n- Consulter la complétude et les journaux pour les mesures absentes.\n"],
   ].map(([name, text]) => [name, Buffer.from(text)]);
@@ -242,7 +243,8 @@ function appendAuditInputs({ root, files, add, omissions }) {
 }
 
 function pruneExportEntries(entries, total, projectedBytes, omissions) {
-  const removable = [...entries.keys()].reverse().filter((name) => !name.startsWith("audit-export/"));
+  const removable = [...entries.keys()].filter((name) => !name.startsWith("audit-export/"))
+    .sort((left, right) => entries.get(right).data.length - entries.get(left).data.length || left.localeCompare(right));
   let removed = false;
   for (const name of removable) {
     if (total + projectedBytes <= MAX_TOTAL) break;

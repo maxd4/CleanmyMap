@@ -111,6 +111,9 @@ function assertCommitIntentTrailer({ repositoryRoot, commitSha, intentId, runGit
 }
 
 export function prepareCommitAttributionIntent({ repositoryRoot = process.cwd(), parentSha, parentShas, treeSha, files, scope = "", evidence = [], runGitCommand, recoveryAuthorization = null } = {}) {
+  if ((typeof scope === "string" && /[\r\n]/.test(scope)) || (Array.isArray(files) && files.some((file) => typeof file === "string" && /[\r\n]/.test(file)))) {
+    throw new Error("Attribution intent scope and files must not contain line breaks");
+  }
   if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(parentSha ?? "")) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(String(treeSha ?? ""))) throw new Error("PUBLISH_ATTRIBUTION_INTENT_INVALID: parent and tree are required.");
   const normalizedFiles = sortedUnique(files);
   if (!normalizedFiles.length) throw new Error("PUBLISH_ATTRIBUTION_INTENT_INVALID: empty change set.");

@@ -34,6 +34,14 @@ test("allows secondary details inside CmmDisclosure but still checks its summary
   assert.deepEqual(findVisibleCopyJargon("apps/web/src/components/card.tsx", summary).map(({ term }) => term), ["snapshot"]);
 });
 
+test("allows native details content but still scans its summary", () => {
+  const details = `<details><summary>Détails</summary><p>Le snapshot ne mesure pas l’impact.</p></details>`;
+  assert.deepEqual(findVisibleCopyJargon("apps/web/src/components/card.tsx", details), []);
+
+  const summary = `<details><summary>Le snapshot</summary><p>Le calcul est consultable.</p></details>`;
+  assert.deepEqual(findVisibleCopyJargon("apps/web/src/components/card.tsx", summary).map(({ term }) => term), ["snapshot"]);
+});
+
 test("does not report authorized pages, tests, homepage, chat, admin, or legal routes", () => {
   for (const file of [
     "apps/web/src/app/page.tsx",

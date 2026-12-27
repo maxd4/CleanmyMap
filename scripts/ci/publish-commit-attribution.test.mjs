@@ -29,6 +29,8 @@ test("pre-commit attribution fails closed for invalid identities and unavailable
   const candidate = { parentSha, treeSha, files: ["scripts/example.mjs"] };
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, parentSha: "invalid" }), /INTENT_INVALID/);
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, files: [] }), /empty change set/);
+  assert.throws(() => prepareCommitAttributionIntent({ ...candidate, scope: "scope\ncontinued" }), /must not contain line breaks/);
+  assert.throws(() => prepareCommitAttributionIntent({ ...candidate, files: ["scripts/example.mjs", "second\npath.mjs"] }), /must not contain line breaks/);
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, parentShas: [treeSha] }), /invalid parent list/);
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: () => ({ status: 1 }) }), /cannot establish/);
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: args => args[0] === "rev-list"

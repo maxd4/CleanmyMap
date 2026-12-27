@@ -188,6 +188,43 @@ test("verified replacement retains the latest failed result and leaves other ide
   assert.deepEqual(fs.readdirSync(path.dirname(first.path)).sort(), ["quality-code-mobile.zip", "quality-code-web.zip"]);
 });
 
+test("quality exports project producer metadata without duplicating producer details in the summary", (t) => {
+  const directory = fixture(t);
+  const detail = "producer detail ".repeat(8_000);
+  const report = write(directory, "artifacts/quality/profile-code--fixture--report.json", JSON.stringify({
+    findings: [{ id: "one", file: "apps/web/src/lib/reports/generation.ts", rule: "RULE", sources: ["complexity"] }],
+    producers: [{ id: "complexity", measurementStatus: "MEASURED", policyStatus: "PASS", durationMs: 42, detail }],
+    executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE",
+  }));
+  const archive = publish(directory, { identity: "quality-code", files: [report], exitCode: 0 });
+  const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+  const summary = JSON.parse(entries.get("audit-export/summary.json"));
+  const producers = JSON.parse(entries.get("audit-export/producers.json"));
+
+  assert.deepEqual(summary.producers, [{ id: "complexity", measurementStatus: "MEASURED", policyStatus: "PASS", durationMs: 42 }]);
+  assert.equal(producers[0].detail, detail);
+  assert.equal(summary.counts.domain["apps/web/src/lib"], 1);
+  assert.equal(summary.counts.domain["apps/web/src"], undefined);
+});
+
+test("archive pruning evicts the largest raw artifact before the selected quality report", (t) => {
+  const directory = fixture(t);
+  const largeRaw = write(directory, "artifacts/reports/z-large-raw.log", "r".repeat(32 * 1024 * 1024));
+  const smallRaw = write(directory, "artifacts/reports/a-small-raw.log", "s".repeat(3 * 1024 * 1024));
+  const report = write(directory, "artifacts/quality/profile-code--fixture--report.json", JSON.stringify({
+    findings: [], producers: [{ id: "complexity", measurementStatus: "MEASURED", detail: "p".repeat(31 * 1024 * 1024) }],
+    executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE",
+  }));
+  const archive = publish(directory, { identity: "quality-code", files: [largeRaw, smallRaw, report], exitCode: 0 });
+  const manifest = verifyAuditArchive(fs.readFileSync(archive.path));
+  const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+
+  assert.ok(manifest.omissions.some(({ path: omitted }) => omitted === "artifacts/reports/z-large-raw.log"));
+  assert.ok(!manifest.omissions.some(({ path: omitted }) => omitted === "artifacts/quality/profile-code--fixture--report.json"));
+  assert.ok(entries.has("artifacts/quality/profile-code--fixture--report.json"));
+  assert.ok(entries.has("audit-export/producers.json"));
+});
+
 test("quality exports project large and partial reports with consistent counts", (t) => {
   const directory = fixture(t);
   const findings = Array.from({ length: 4000 }, (_, i) => ({

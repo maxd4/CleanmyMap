@@ -103,7 +103,14 @@ export function findVisibleCopyJargon(filePath, sourceText) {
       visit(node.openingElement);
       return;
     }
-    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === "CmmDisclosure") {
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(source) === "details") {
+      visit(node.openingElement);
+      for (const child of node.children) {
+        if (ts.isJsxElement(child) && child.openingElement.tagName.getText(source) === "summary") visit(child);
+      }
+      return;
+    }
+    if (ts.isJsxSelfClosingElement(node) && ["CmmDisclosure", "details"].includes(node.tagName.getText(source))) {
       visit(node.attributes);
       return;
     }

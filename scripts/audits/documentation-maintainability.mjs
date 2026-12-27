@@ -429,13 +429,17 @@ function inspectLinks(file, lines, files, headingsByFile) {
   const directories = buildDirectoryIndex(files);
   const applicationRoutes = buildApplicationRouteIndex(files);
   const lifecycle = documentLifecycle(file, lines).statuses;
-  const isVendoredDocument = /(?:^|\/)(?:vendor|third-party|third_party)(?:\/|$)/i.test(normalizePath(file));
+  const normalizedFile = normalizePath(file);
+  const isVendoredDocument = /(?:^|\/)(?:vendor|third-party|third_party)(?:\/|$)/i.test(normalizedFile);
+  const isCandidateDocument = /^documentation\/specs\/(?:[^/]+\/)*candidates\//i.test(normalizedFile);
   const isPreservedHistoricalDocument = lifecycle.length > 0
     && lifecycle.every((status) => PRESERVED_HISTORICAL_LINK_STATUSES.has(status));
-  const preservedProvenance = isVendoredDocument ? "vendor" : isPreservedHistoricalDocument ? "historical" : null;
+  const preservedProvenance = isVendoredDocument ? "vendor" : isCandidateDocument ? "candidate" : isPreservedHistoricalDocument ? "historical" : null;
   const preserveInvalidReference = (link, resolvedPath) => {
     if (!preservedProvenance) return false;
-    unverified.push({ ...link, reason: isVendoredDocument ? "VENDORED_REFERENCE_NOT_MAINTAINED" : "PRESERVED_HISTORICAL_REFERENCE", resolvedPath, provenance: preservedProvenance });
+    const reason = isVendoredDocument ? "VENDORED_REFERENCE_NOT_MAINTAINED"
+      : isCandidateDocument ? "CANDIDATE_REFERENCE_NOT_MAINTAINED" : "PRESERVED_HISTORICAL_REFERENCE";
+    unverified.push({ ...link, reason, resolvedPath, provenance: preservedProvenance });
     return true;
   };
   for (const { index, line } of markdownContentLines(lines)) {
@@ -678,12 +682,12 @@ export function formatDocumentationAuditSummary(report, { maxDetails = 6 } = {})
   if (longDocuments.length > maxDetails) lines.push(`- … ${longDocuments.length - maxDetails} autres documents dans le JSON.`);
 
   const invalid = documentReferenceRows(report.documents ?? [], "invalid");
-  const invalidCounts = Object.fromEntries(["active", "historical", "vendor", "unstated"].map((source) => [source, invalid.filter((reference) => reference.provenance === source).length]));
+  const invalidCounts = Object.fromEntries(["active", "historical", "vendor", "candidate", "unstated"].map((source) => [source, invalid.filter((reference) => reference.provenance === source).length]));
   const unverified = documentReferenceRows(report.documents ?? [], "unverified");
-  const unverifiedCounts = Object.fromEntries(["active", "historical", "vendor", "unstated"].map((source) => [source, unverified.filter((reference) => reference.provenance === source).length]));
+  const unverifiedCounts = Object.fromEntries(["active", "historical", "vendor", "candidate", "unstated"].map((source) => [source, unverified.filter((reference) => reference.provenance === source).length]));
   const allReferences = (report.documents ?? []).flatMap((document) => (document.internalLinks?.items ?? []));
   const targetKindCounts = Object.fromEntries(["FILE_MISSING", "DIRECTORY", "APPLICATION_ROUTE", "UNVERIFIABLE_REFERENCE"].map((kind) => [kind, allReferences.filter((reference) => reference.targetKind === kind).length]));
-  lines.push(`Liens actifs invalides: ${invalidCounts.active} | historiques: ${invalidCounts.historical} | vendor: ${invalidCounts.vendor} | provenance non établie: ${invalidCounts.unstated} | non vérifiables: ${unverified.length} (vendor ${unverifiedCounts.vendor}, historiques ${unverifiedCounts.historical}, provenance inconnue ${unverifiedCounts.unstated})`);
+  lines.push(`Liens actifs invalides: ${invalidCounts.active} | historiques: ${invalidCounts.historical} | vendor: ${invalidCounts.vendor} | candidats: ${invalidCounts.candidate} | provenance non établie: ${invalidCounts.unstated} | non vérifiables: ${unverified.length} (vendor ${unverifiedCounts.vendor}, candidats ${unverifiedCounts.candidate}, historiques ${unverifiedCounts.historical}, provenance inconnue ${unverifiedCounts.unstated})`);
   lines.push(`Nature des références: fichiers absents ${targetKindCounts.FILE_MISSING} | liens vers dossiers ${targetKindCounts.DIRECTORY} | routes applicatives reconnues ${targetKindCounts.APPLICATION_ROUTE} | cibles non vérifiables ${targetKindCounts.UNVERIFIABLE_REFERENCE}.`);
   for (const reference of invalid.filter((entry) => entry.provenance === "active").slice(0, maxDetails)) {
     lines.push(`- ${reference.documentPath}:L${reference.line} → ${reference.resolvedPath ?? reference.target ?? "cible inconnue"} (${reference.reason}) — corriger ou confirmer la destination CURRENT.`);

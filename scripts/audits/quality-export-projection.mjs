@@ -21,6 +21,10 @@ function csvCell(value) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
+function producerMetadata(producers) {
+  return producers.map(({ id, measurementStatus, policyStatus, durationMs }) => ({ id, measurementStatus, policyStatus, durationMs }));
+}
+
 export function qualityExportProjection(report, metadata = {}) {
   const findings = Array.isArray(report?.findings) ? report.findings.map((finding) =>
     ({ ...qualifyQualityFinding({}, null), ...finding })) : [];
@@ -30,7 +34,10 @@ export function qualityExportProjection(report, metadata = {}) {
   for (const finding of findings) {
     for (const producer of finding.sources ?? []) increment(counts.producer, producer);
     const file = finding.file;
-    const domain = typeof file === "string" ? file.split("/").slice(0, 3).join("/") : null;
+    const segments = typeof file === "string" ? file.split("/") : [];
+    const sourceIndex = segments.indexOf("src");
+    const domainDepth = sourceIndex >= 0 ? Math.min(sourceIndex + 2, segments.length - 1) : Math.min(3, segments.length - 1);
+    const domain = segments.length ? segments.slice(0, domainDepth).join("/") : null;
     increment(counts.domain, domain);
     increment(counts.rule, finding.rule ?? finding.cause);
     increment(counts.severity, finding.severity);
@@ -51,7 +58,7 @@ export function qualityExportProjection(report, metadata = {}) {
     durationMs: contract.durationMs ?? null, requestedScope: contract.requestedScope ?? null,
     analyzedScope: contract.analyzedScope ?? null, selection: report?.selection?.targeted ? report.selection : null,
     limits: contract.limits ?? [], exclusions: contract.exclusions ?? [],
-    producers: report?.producers ?? [],
+    producers: producerMetadata(report?.producers ?? []),
     specializedControls: report?.specializedControls ?? contract.specializedControls ?? [],
     priorityFiles: Object.entries(files).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20) };
   const columns = QUALITY_FINDING_CSV_COLUMNS;

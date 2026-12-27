@@ -132,7 +132,7 @@ bruts; il reste affichable comme snapshot historique et ne peut pas être
 régénéré de façon fiable depuis ses seules URL de l’API d’édition. Ces URLs ne
 sont pas une consigne de rafraîchissement. Les nouveaux snapshots du réseau
 passent par le flux local Geofabrik décrit dans le
-[contrat route](../../lib/route/README.md#snapshots-osm-piétons). Le snapshot
+[contrat route](../../../lib/route/README.md#snapshots-osm-piétons). Le snapshot
 de prédiction reste un prior cartographique, sans preuve de présence actuelle,
 d’accessibilité ou de nettoyabilité; son renouvellement exige une source datée
 empreintée et une projection validée par l’owner du pilote.

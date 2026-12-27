@@ -1,7 +1,7 @@
-export const CLEANWALK_LOGISTICS_SNAPSHOT_SCHEMA_VERSION = 1 as const;
-export const CLEANWALK_LOGISTICS_STALE_AFTER_DAYS = 45;
+const CLEANWALK_LOGISTICS_SNAPSHOT_SCHEMA_VERSION = 1 as const;
+const CLEANWALK_LOGISTICS_STALE_AFTER_DAYS = 45;
 
-export type CleanwalkLogisticsFacility = {
+type CleanwalkLogisticsFacility = {
   id: string;
   source: "ademe-qfdmo" | "sinoe-dma";
   name: string;
@@ -31,7 +31,7 @@ export type CleanwalkLogisticsSnapshot = {
   facilities: CleanwalkLogisticsFacility[];
 };
 
-export type CleanwalkParisDataRecord = {
+type CleanwalkParisDataRecord = {
   source: "dmrWaste" | "composters" | "textile" | "trilib" | "foodShelters" | "glassColumns";
   recordKind: "report" | "infrastructure";
   id: string;
