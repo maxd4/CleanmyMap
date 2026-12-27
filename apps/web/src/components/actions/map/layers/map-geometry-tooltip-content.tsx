@@ -36,6 +36,74 @@ type GeometryTooltipContentProps = {
   actionReading?: GeometryTooltipReading;
 };
 
+function CurrentDisplaySummary({ reading }: { reading: GeometryTooltipReading }) {
+  const date = reading.displayedDate ? formatObservedDate(reading.displayedDate) : "date inconnue";
+  const dateLabel = reading.displaySource === "projected"
+    ? "Projeté aujourd’hui · dernière observation le " + date
+    : "Observé le " + date;
+  const scoreLabel = reading.displayedScoreKind === "unavailable"
+    ? reading.displayedStateLabel ?? "Niveau non quantifié"
+    : (reading.displayedStateLabel ?? "Pollution observée") + " : " + formatScorePercent(Math.round(reading.displayedScore ?? 0));
+
+  return <>
+    <p>{dateLabel}</p>
+    <p>{scoreLabel}</p>
+    {reading.displaySource === "projected" ? <>
+      <p>Temps depuis la dernière action : {reading.elapsedDays} j</p>
+      <p>{reading.projectionConfidenceLabel}</p>
+      <p className="pt-1 cmm-text-caption font-bold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">Estimation · pas une mesure en temps réel</p>
+    </> : null}
+  </>;
+}
+
+function DepartmentScoreSummary({ reading }: { reading: GeometryTooltipReading }) {
+  if (reading.departmentUnavailable) {
+    const insufficient = reading.departmentAvailability === "department_insufficient_data";
+    return <>
+      <p>{insufficient ? "Données départementales insuffisantes" : "Comparaison départementale indisponible"}</p>
+      <p>{insufficient ? "Au moins deux actions éligibles sont nécessaires." : "Aucune référence départementale disponible."}</p>
+    </>;
+  }
+  return <>
+    <p>Score relatif : {formatScorePercent(Math.round(reading.departmentScore ?? 0))}</p>
+    <p>Déchets : {formatScorePercent(Math.round(reading.departmentWasteScore ?? 0))}</p>
+    <p>Mégots : {formatScorePercent(Math.round(reading.departmentButtsScore ?? 0))}</p>
+    <p>Département : {reading.departmentName ?? "non renseigné"}</p>
+    <p>Comparaison au maximum départemental</p>
+  </>;
+}
+
+function GlobalScoreSummary({ reading }: { reading: GeometryTooltipReading }) {
+  return <>
+    <p>Score global : {formatScorePercent(Math.round(reading.globalScore ?? reading.historicalScore))}</p>
+    <p>Déchets : {formatScorePercent(Math.round(reading.globalWasteScore ?? 0))}</p>
+    <p>Mégots : {formatScorePercent(Math.round(reading.globalButtsScore ?? 0))}</p>
+    {reading.displayMode
+      ? <CurrentDisplaySummary reading={reading} />
+      : <>
+          <p>Pollution projetée : {formatScorePercent(Math.round(reading.projectedScore))}</p>
+          <p>Temps depuis la dernière action : {reading.elapsedDays} j</p>
+        </>}
+  </>;
+}
+
+function HistoricalScoreSummary({ reading }: { reading: GeometryTooltipReading }) {
+  return <>
+    <p>Pollution constatée avant l&apos;action : {formatScorePercent(Math.round(reading.historicalScore))}</p>
+    <p>Pollution projetée : {formatScorePercent(Math.round(reading.projectedScore))}</p>
+    <p>Temps depuis la dernière action : {reading.elapsedDays} j</p>
+    <p>{reading.projectionConfidenceLabel}</p>
+    {reading.isEstimate ? <p className="pt-1 cmm-text-caption font-bold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">Estimation · pas une mesure en temps réel</p> : null}
+  </>;
+}
+
+function GeometryTooltipReadingSummary({ reading }: { reading: GeometryTooltipReading }) {
+  if (reading.scoreScope === "department") return <DepartmentScoreSummary reading={reading} />;
+  if (reading.scoreScope === "global") return <GlobalScoreSummary reading={reading} />;
+  if (reading.displayMode) return <CurrentDisplaySummary reading={reading} />;
+  return <HistoricalScoreSummary reading={reading} />;
+}
+
 export function GeometryTooltipContent({
   title,
   geometryModeLabel,
@@ -70,120 +138,7 @@ export function GeometryTooltipContent({
 
       {actionReading ? (
         <div className="mt-2 space-y-0.5 border-t border-slate-200/80 pt-2 cmm-text-small font-semibold text-slate-600 dark:border-slate-700/80 dark:text-slate-300">
-          {actionReading.scoreScope === "department" ? (
-            actionReading.departmentUnavailable ? (
-              <>
-                <p>
-                  {actionReading.departmentAvailability === "department_insufficient_data"
-                    ? "Données départementales insuffisantes"
-                    : "Comparaison départementale indisponible"}
-                </p>
-                <p>
-                  {actionReading.departmentAvailability === "department_insufficient_data"
-                    ? "Au moins deux actions éligibles sont nécessaires."
-                    : "Aucune référence départementale disponible."}
-                </p>
-              </>
-            ) : (
-              <>
-                <p>Score relatif : {formatScorePercent(Math.round(actionReading.departmentScore ?? 0))}</p>
-                <p>Déchets : {formatScorePercent(Math.round(actionReading.departmentWasteScore ?? 0))}</p>
-                <p>Mégots : {formatScorePercent(Math.round(actionReading.departmentButtsScore ?? 0))}</p>
-                <p>Département : {actionReading.departmentName ?? "non renseigné"}</p>
-                <p>Comparaison au maximum départemental</p>
-              </>
-            )
-          ) : actionReading.scoreScope === "global" ? (
-            <>
-              <p>Score global : {formatScorePercent(Math.round(actionReading.globalScore ?? actionReading.historicalScore))}</p>
-              <p>Déchets : {formatScorePercent(Math.round(actionReading.globalWasteScore ?? 0))}</p>
-              <p>Mégots : {formatScorePercent(Math.round(actionReading.globalButtsScore ?? 0))}</p>
-              {actionReading.displayMode ? (
-                <>
-                  <p>
-                    {actionReading.displaySource === "projected"
-                      ? `Projeté aujourd’hui · dernière observation le ${
-                          actionReading.displayedDate
-                            ? formatObservedDate(actionReading.displayedDate)
-                            : "date inconnue"
-                        }`
-                      : `Observé le ${
-                          actionReading.displayedDate
-                            ? formatObservedDate(actionReading.displayedDate)
-                            : "date inconnue"
-                        }`}
-                  </p>
-                  <p>
-                    {actionReading.displayedScoreKind === "unavailable"
-                      ? actionReading.displayedStateLabel ?? "Niveau non quantifié"
-                      : `${actionReading.displayedStateLabel ?? "Pollution observée"} : ${formatScorePercent(
-                          Math.round(actionReading.displayedScore ?? 0),
-                        )}`}
-                  </p>
-                  {actionReading.displaySource === "projected" && (
-                    <>
-                      <p>Temps depuis la dernière action : {actionReading.elapsedDays} j</p>
-                      <p>{actionReading.projectionConfidenceLabel}</p>
-                      <p className="pt-1 cmm-text-caption font-bold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
-                        Estimation · pas une mesure en temps réel
-                      </p>
-                    </>
-                  )}
-                </>
-              ) : (
-                <>
-                  <p>Pollution projetée : {formatScorePercent(Math.round(actionReading.projectedScore))}</p>
-                  <p>Temps depuis la dernière action : {actionReading.elapsedDays} j</p>
-                </>
-              )}
-            </>
-          ) : actionReading.displayMode ? (
-            <>
-              <p>
-                {actionReading.displaySource === "projected"
-                  ? `Projeté aujourd’hui · dernière observation le ${
-                      actionReading.displayedDate
-                        ? formatObservedDate(actionReading.displayedDate)
-                        : "date inconnue"
-                    }`
-                  : `Observé le ${
-                      actionReading.displayedDate
-                        ? formatObservedDate(actionReading.displayedDate)
-                        : "date inconnue"
-                    }`}
-              </p>
-              <p>
-                {actionReading.displayedScoreKind === "unavailable"
-                  ? actionReading.displayedStateLabel ?? "Niveau non quantifié"
-                  : `${actionReading.displayedStateLabel ?? "Pollution observée"} : ${formatScorePercent(
-                      Math.round(actionReading.displayedScore ?? 0),
-                    )}`}
-              </p>
-              {actionReading.displaySource === "projected" && (
-                <>
-                  <p>Temps depuis la dernière action : {actionReading.elapsedDays} j</p>
-                  <p>{actionReading.projectionConfidenceLabel}</p>
-                      <p className="pt-1 cmm-text-caption font-bold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
-                    Estimation · pas une mesure en temps réel
-                  </p>
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <p>
-                Pollution constatée avant l&apos;action : {formatScorePercent(Math.round(actionReading.historicalScore))}
-              </p>
-              <p>Pollution projetée : {formatScorePercent(Math.round(actionReading.projectedScore))}</p>
-              <p>Temps depuis la dernière action : {actionReading.elapsedDays} j</p>
-              <p>{actionReading.projectionConfidenceLabel}</p>
-              {actionReading.isEstimate && (
-                <p className="pt-1 cmm-text-caption font-bold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
-                  Estimation · pas une mesure en temps réel
-                </p>
-              )}
-            </>
-          )}
+          <GeometryTooltipReadingSummary reading={actionReading} />
         </div>
       ) : null}
     </div>
