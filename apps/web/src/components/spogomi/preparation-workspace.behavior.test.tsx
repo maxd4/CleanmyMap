@@ -143,6 +143,24 @@ describe("SPOGOMI preparation workspace", () => {
     renderer.unmount();
   });
 
+  it("keeps a newly created team local until its composition revision is saved", async () => {
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<SpogomiPreparationWorkspace eventId="event-1" section="teams" showHeader={false} />); });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    const teamName = renderer.root.findByProps({ "aria-label": "Nom public de la nouvelle équipe" });
+    act(() => { teamName.props.onChange({ target: { value: "Équipe locale" } }); });
+    await act(async () => { renderer.root.findAllByType("form")[0]?.props.onSubmit({ preventDefault: vi.fn() }); });
+    const placeInput = renderer.root.findByProps({ "aria-label": "Ajouter un participant" });
+    act(() => { placeInput.props.onChange({ target: { value: "Place synthétique" } }); });
+    await act(async () => { renderer.root.findAllByType("form")[1]?.props.onSubmit({ preventDefault: vi.fn() }); });
+    expect(fetchCalls().filter(([input, init]) => String(input).includes("/teams/draft") && init?.method === "POST")).toHaveLength(0);
+    await act(async () => { await renderer.root.findAllByType("button").find((button) => button.props.children === "Enregistrer les modifications")?.props.onClick?.(); await Promise.resolve(); await Promise.resolve(); });
+    const saved = fetchCalls().find(([input, init]) => String(input).includes("/teams/draft") && init?.method === "POST");
+    expect(saved).toBeTruthy();
+    expect(jsonBody(saved)).toEqual(expect.objectContaining({ teams: expect.arrayContaining([expect.objectContaining({ publicName: "Alpha" }), expect.objectContaining({ clientKey: "local-team-1", publicName: "Équipe locale" })]), participants: expect.arrayContaining([expect.objectContaining({ clientKey: "local-place-2", privateLabel: "Place synthétique" })]) }));
+    renderer.unmount();
+  });
+
   it("keeps twenty local edits free of intermediate mutations and sends one division-scoped save", async () => {
     let renderer!: ReturnType<typeof create>;
     act(() => { renderer = create(<SpogomiPreparationWorkspace eventId="event-1" section="teams" showHeader={false} />); });

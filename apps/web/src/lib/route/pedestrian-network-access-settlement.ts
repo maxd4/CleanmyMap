@@ -17,9 +17,8 @@ export function settleMultiSourcePedestrianDistances(params: {
       interruptedByBudget = true;
       break;
     }
-    const current = [...pending].sort((left, right) =>
-      (distancesM.get(left) ?? Number.POSITIVE_INFINITY) - (distancesM.get(right) ?? Number.POSITIVE_INFINITY) || left.localeCompare(right),
-    )[0]!;
+    const current = selectNearestPendingNode(pending, distancesM);
+    if (current === null) break;
     pending.delete(current);
     settledNodes += 1;
     if (resolvedTargetNodeIds.has(current)) finalizedTargetNodeIds.add(current);
@@ -32,4 +31,14 @@ export function settleMultiSourcePedestrianDistances(params: {
     }
   }
   return { settledNodes, interruptedByBudget };
+}
+
+function selectNearestPendingNode(
+  pending: Set<string>,
+  distancesM: Map<string, number>,
+): string | null {
+  const [nearest] = [...pending].sort((left, right) =>
+    (distancesM.get(left) ?? Number.POSITIVE_INFINITY) - (distancesM.get(right) ?? Number.POSITIVE_INFINITY) || left.localeCompare(right),
+  );
+  return nearest ?? null;
 }

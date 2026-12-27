@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ORGANIZER_TYPE_VALUES } from "@/lib/actions/organizer-type";
 import type { ActionDataContract } from "@/lib/actions/data-contract";
 
-export const REPORT_SELECTION_VERSION = "report-selection-v1" as const;
+const REPORT_SELECTION_VERSION = "report-selection-v1" as const;
 
 export const reportSelectionSchema = z.object({
   version: z.literal(REPORT_SELECTION_VERSION),

@@ -80,6 +80,23 @@ describe("SpogomiClosureSummary", () => {
     expect(rendered).not.toContain("Certifications restantes");
   });
 
+  it("renders only validated private snapshot diagnostics and offers its JSON export", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({
+      ...summaryPayload("Clôture figée"),
+      snapshot: {
+        id: "snapshot-1", eventId: "event-snapshot", eventState: "judging", closedAt: "2026-11-09T10:00:00.000Z",
+        actorClerkId: "organizer-1", eventRevision: 7, snapshotVersion: 2,
+        snapshot: { anomalies: [{ code: "missing_evidence", message: "Preuve à vérifier" }] },
+      },
+    }), { status: 200 }));
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = create(<SpogomiClosureSummary eventId="event-snapshot" />); await Promise.resolve(); });
+    expect(textOf(renderer)).toContain("Diagnostic privé de clôture");
+    expect(textOf(renderer)).toContain("Preuve à vérifier");
+    expect(renderer.root.findAllByType("a").some((link) => link.props.href === "/api/spogomi/events/event-snapshot/closure?format=json")).toBe(true);
+    renderer.unmount();
+  });
+
   it("does not expose a failed response body as raw internal data", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 500 }));
     let renderer!: ReactTestRenderer;

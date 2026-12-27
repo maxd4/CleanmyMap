@@ -1,4 +1,4 @@
-import type { AnnuaireEntry } from "@/lib/partners/annuaire-types";
+import type { AnnuaireEntry, PublicEditorialAddress } from "@/lib/partners/annuaire-types";
 import { isPointInParisIntramuros } from "@/lib/geo/paris-arrondissements-boundaries";
 import { getNetworkPublicAddress, getNetworkPublicLogo, type NetworkPublicLogo } from "@/lib/partners/public-network-identity-media";
 import {
@@ -317,38 +317,7 @@ export function buildGeoNetworkEntities(
   for (const entry of filteredEntries) {
     const networkActor = actorByAnnuaireId.get(entry.id) ?? null;
     if (networkActor) seenActorIds.add(networkActor.id);
-    const { coords, verified } = resolveCoordsForEntity(entry.id, entry);
-    const address = getNetworkPublicAddress(networkActor?.id ?? entry.id);
-    const editorialAddress = entry.provenance === "editorial_seed" ? entry.publicAddress : undefined;
-    const locationGroup: GeoLocationGroup = coords
-      ? isInParisIntramuros(coords.lat, coords.lng)
-        ? "in_paris"
-        : "outside_paris"
-      : "unknown_location";
-
-    entities.push({
-      id: entry.id,
-      annuaireEntryId: entry.id,
-      networkActorId: networkActor?.id ?? null,
-      name: entry.name,
-      shortName: formatShortMarkerLabel(entry.name),
-      entry,
-      networkActor,
-      coords,
-      locationGroup,
-      addressStatus: address ? "verified" : resolveAddressStatus(entry, verified),
-      communeLabel: verified?.commune ?? address?.municipality ?? editorialAddress?.municipality ?? entry.location,
-      siteNature: verified?.nature ?? address?.nature ?? editorialAddress?.kind ?? null,
-      sourceUrl: verified?.sourceUrl ?? address?.sourceUrl ?? editorialAddress?.sourceUrl ?? entry.websiteUrl ?? null,
-      publicAddressLabel: verified?.address ?? address?.label ?? editorialAddress?.label ?? null,
-      publicAddressSource: verified?.sourceUrl ?? address?.sourceUrl ?? editorialAddress?.sourceUrl ?? null,
-      logo: getNetworkPublicLogo(networkActor?.id ?? entry.id),
-      primaryFamily: entry.types?.[0] ?? "environnemental",
-      indicators: computeFactualIndicators(
-        networkActor?.id ?? null,
-        formatAnnuaireCoverage(entry),
-      ),
-    });
+    entities.push(buildDirectoryGeoEntity(entry, networkActor));
   }
 
   if (!includeNetworkOnlyActors) return entities;
@@ -358,41 +327,126 @@ export function buildGeoNetworkEntities(
     if (seenActorIds.has(actor.id)) continue;
     if (actor.annuaireEntryId && allEntryIds.has(actor.annuaireEntryId)) continue;
 
-    const { coords, verified } = resolveCoordsForEntity(actor.id, null);
-    const address = getNetworkPublicAddress(actor.id);
-    const locationGroup: GeoLocationGroup = coords
-      ? isInParisIntramuros(coords.lat, coords.lng)
-        ? "in_paris"
-        : "outside_paris"
-      : "unknown_location";
-
-    entities.push({
-      id: actor.id,
-      annuaireEntryId: actor.annuaireEntryId ?? null,
-      networkActorId: actor.id,
-      name: actor.name,
-      shortName: formatShortMarkerLabel(actor.name),
-      entry: null,
-      networkActor: actor,
-      coords,
-      locationGroup,
-      addressStatus: verified || address ? "verified" : "unknown",
-      communeLabel: verified?.commune ?? address?.municipality ?? actor.parisZone.label,
-      siteNature: verified?.nature ?? address?.nature ?? null,
-      publicAddressLabel: verified?.address ?? address?.label ?? null,
-      publicAddressSource: verified?.sourceUrl ?? address?.sourceUrl ?? null,
-      logo: getNetworkPublicLogo(actor.id),
-      sourceUrl:
-        verified?.sourceUrl ??
-        actor.publicChannels?.[0]?.url ??
-        actor.provenance?.sourceUrl ??
-        null,
-      primaryFamily: actor.category,
-      indicators: computeFactualIndicators(actor.id, actor.parisZone.label),
-    });
+    entities.push(buildNetworkOnlyGeoEntity(actor));
   }
 
   return entities;
+}
+
+function geoLocationGroup(coords: GeoNetworkEntity["coords"]): GeoLocationGroup {
+  if (!coords) return "unknown_location";
+  return isInParisIntramuros(coords.lat, coords.lng) ? "in_paris" : "outside_paris";
+}
+
+function buildDirectoryGeoEntity(
+  entry: EnrichedAnnuaireEntry,
+  networkActor: ParisCleanwalkActor | null,
+): GeoNetworkEntity {
+  const { coords, verified } = resolveCoordsForEntity(entry.id, entry);
+  const address = getNetworkPublicAddress(networkActor?.id ?? entry.id);
+  const editorialAddress = entry.provenance === "editorial_seed" ? entry.publicAddress : undefined;
+  return {
+    id: entry.id,
+    annuaireEntryId: entry.id,
+    networkActorId: networkActor?.id ?? null,
+    name: entry.name,
+    shortName: formatShortMarkerLabel(entry.name),
+    entry,
+    networkActor,
+    coords,
+    locationGroup: geoLocationGroup(coords),
+    addressStatus: directoryAddressStatus(address, entry, verified),
+    communeLabel: directoryCommuneLabel(verified, address, editorialAddress, entry.location),
+    siteNature: directorySiteNature(verified, address, editorialAddress),
+    sourceUrl: directorySourceUrl(verified, address, editorialAddress, entry.websiteUrl),
+    publicAddressLabel: directoryAddressLabel(verified, address, editorialAddress),
+    publicAddressSource: directoryAddressSource(verified, address, editorialAddress),
+    logo: getNetworkPublicLogo(networkActor?.id ?? entry.id),
+    primaryFamily: entry.types?.[0] ?? "environnemental",
+    indicators: computeFactualIndicators(networkActor?.id ?? null, formatAnnuaireCoverage(entry)),
+  };
+}
+
+function buildNetworkOnlyGeoEntity(actor: ParisCleanwalkActor): GeoNetworkEntity {
+  const { coords, verified } = resolveCoordsForEntity(actor.id, null);
+  const address = getNetworkPublicAddress(actor.id);
+  return {
+    id: actor.id,
+    annuaireEntryId: actor.annuaireEntryId ?? null,
+    networkActorId: actor.id,
+    name: actor.name,
+    shortName: formatShortMarkerLabel(actor.name),
+    entry: null,
+    networkActor: actor,
+    coords,
+    locationGroup: geoLocationGroup(coords),
+    addressStatus: networkAddressStatus(verified, address),
+    communeLabel: verified?.commune ?? address?.municipality ?? actor.parisZone.label,
+    siteNature: verified?.nature ?? address?.nature ?? null,
+    publicAddressLabel: verified?.address ?? address?.label ?? null,
+    publicAddressSource: verified?.sourceUrl ?? address?.sourceUrl ?? null,
+    logo: getNetworkPublicLogo(actor.id),
+    sourceUrl: verified?.sourceUrl ?? actor.publicChannels?.[0]?.url ?? actor.provenance?.sourceUrl ?? null,
+    primaryFamily: actor.category,
+    indicators: computeFactualIndicators(actor.id, actor.parisZone.label),
+  };
+}
+
+function directoryAddressStatus(
+  address: ReturnType<typeof getNetworkPublicAddress>,
+  entry: EnrichedAnnuaireEntry,
+  verified: VerifiedPrincipalLocation | null,
+): PublicAddressStatus {
+  return address ? "verified" : resolveAddressStatus(entry, verified);
+}
+
+function directoryCommuneLabel(
+  verified: VerifiedPrincipalLocation | null,
+  address: ReturnType<typeof getNetworkPublicAddress>,
+  editorial: PublicEditorialAddress | undefined,
+  location: string,
+): string {
+  return verified?.commune ?? address?.municipality ?? editorial?.municipality ?? location;
+}
+
+function directorySiteNature(
+  verified: VerifiedPrincipalLocation | null,
+  address: ReturnType<typeof getNetworkPublicAddress>,
+  editorial: PublicEditorialAddress | undefined,
+): string | null {
+  return verified?.nature ?? address?.nature ?? editorial?.kind ?? null;
+}
+
+function directorySourceUrl(
+  verified: VerifiedPrincipalLocation | null,
+  address: ReturnType<typeof getNetworkPublicAddress>,
+  editorial: PublicEditorialAddress | undefined,
+  websiteUrl: string | null | undefined,
+): string | null {
+  return verified?.sourceUrl ?? address?.sourceUrl ?? editorial?.sourceUrl ?? websiteUrl ?? null;
+}
+
+function directoryAddressLabel(
+  verified: VerifiedPrincipalLocation | null,
+  address: ReturnType<typeof getNetworkPublicAddress>,
+  editorial: PublicEditorialAddress | undefined,
+): string | null {
+  return verified?.address ?? address?.label ?? editorial?.label ?? null;
+}
+
+function directoryAddressSource(
+  verified: VerifiedPrincipalLocation | null,
+  address: ReturnType<typeof getNetworkPublicAddress>,
+  editorial: PublicEditorialAddress | undefined,
+): string | null {
+  return verified?.sourceUrl ?? address?.sourceUrl ?? editorial?.sourceUrl ?? null;
+}
+
+function networkAddressStatus(
+  verified: VerifiedPrincipalLocation | null,
+  address: ReturnType<typeof getNetworkPublicAddress>,
+): PublicAddressStatus {
+  return verified || address ? "verified" : "unknown";
 }
 
 /**

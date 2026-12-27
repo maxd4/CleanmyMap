@@ -22,13 +22,13 @@ const result = (overrides: Partial<PublicResults> = {}): PublicResults => ({
   regulationComplete: true,
   refreshedAt: "2027-05-01T12:00:00.000Z",
   lifecycleStatus: "certified",
-  sport: { reason: null, entries: [{ rank: 1, teamNumber: 1, publicName: "Équipe Boréale", valueUnit: "points", score: 12.5, presentParticipants: 3, status: "provisional", reason: null }] },
-  butts: { reason: null, entries: [
-    { rank: null, teamNumber: 1, publicName: "Équipe Boréale", valueUnit: "ratio", numerator: 12, denominator: 3, ratio: 4, presentParticipants: 3, status: "pending", reason: "À vérifier" },
-    { rank: null, teamNumber: 2, publicName: "Équipe Rivière", valueUnit: "ratio", numerator: 0, denominator: 0, ratio: null, presentParticipants: 0, status: "unknown", reason: "Mesure absente" },
+  sport: { status: "provisional", reason: null, entries: [{ rank: 1, teamNumber: 1, publicName: "Équipe Boréale", valueUnit: "points", score: 12.5, presentParticipants: 3, status: "provisional", eligible: true, reason: null }] },
+  butts: { status: "provisional", reason: null, entries: [
+    { rank: null, teamNumber: 1, publicName: "Équipe Boréale", valueUnit: "mégots/participant", numerator: 12, denominator: 3, ratio: 4, presentParticipants: 3, status: "provisional", eligible: true, reason: "À vérifier" },
+    { rank: null, teamNumber: 2, publicName: "Équipe Rivière", valueUnit: "mégots/participant", numerator: 0, denominator: 0, ratio: null, presentParticipants: 0, status: "unavailable", eligible: false, reason: "Mesure absente" },
   ] },
-  environmental: { status: "available", totalWasteMassGrams: 2500, cigaretteButtsCount: 12, participantsPresent: 3, projectionVersion: "env-v1" },
-  divisions: [{ id: "division-casual", type: "casual", regulationVersion: "rules-casual", regulationComplete: true, sport: { reason: "Pas encore publié", entries: [] }, butts: { reason: null, entries: [] } }],
+  environmental: { status: "available", totalWasteMassGrams: 2500, cigaretteButtsMassGrams: 30, cigaretteButtsCount: 12, participantsPresent: 3, projectionVersion: "env-v1", sourceHash: "hash-env-v1" },
+  divisions: [{ id: "division-casual", type: "casual", regulationVersion: "rules-casual", regulationComplete: true, sport: { status: "unavailable", reason: "Pas encore publié", entries: [] }, butts: { status: "unavailable", reason: null, entries: [] } }],
   ...overrides,
 });
 const flush = async () => { await new Promise((resolve) => setTimeout(resolve, 0)); for (let index = 0; index < 5; index += 1) await Promise.resolve(); };
@@ -66,7 +66,7 @@ describe("SPOGOMI gallery and public results", () => {
     act(() => { unavailable.unmount(); });
 
     let renderer!: ReturnType<typeof create>;
-    act(() => { renderer = create(<SpogomiPublicResults eventSlug="edition" initial={result({ divisions: [], environmental: { status: "unavailable", totalWasteMassGrams: null, cigaretteButtsCount: null, participantsPresent: null, projectionVersion: null } })} active={false} />); });
+    act(() => { renderer = create(<SpogomiPublicResults eventSlug="edition" initial={result({ divisions: [], environmental: { status: "unavailable", totalWasteMassGrams: null, cigaretteButtsMassGrams: null, cigaretteButtsCount: null, participantsPresent: null, projectionVersion: null, sourceHash: null } })} active={false} />); });
     expect(JSON.stringify(renderer.toJSON())).toContain("Non comparable");
     expect(JSON.stringify(renderer.toJSON())).toContain("n’est pas encore publié");
     act(() => { renderer.unmount(); });

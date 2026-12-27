@@ -30,7 +30,7 @@ const event = {
   registrationStatus: "open",
   resultsStatus: "unavailable",
   divisions: [{ id: "division-casual", type: "casual", registrationStatus: "open", directRegistrationAvailable: true }],
-} as never;
+};
 
 function supabaseFixture() {
   const query = {
@@ -59,7 +59,7 @@ describe("SPOGOMI event journey server quiz projection", () => {
   });
 
   it("passes the current versioned server proof to the selected division", async () => {
-    const journey = await loadSpogomiEventJourney({ event, userId: "user-1", selectedDivisionId: "division-casual", signInHref: "/sign-in" });
+    const journey = await loadSpogomiEventJourney({ event: event as never, userId: "user-1", selectedDivisionId: "division-casual", signInHref: "/sign-in" });
 
     expect(journey.quizProofs).toEqual({ "division-casual": "quiz-v1" });
     expect(journey.steps.find((step) => step.key === "quiz")).toMatchObject({ status: "validated" });
@@ -70,7 +70,7 @@ describe("SPOGOMI event journey server quiz projection", () => {
   it("does not project a stale or absent proof into the admission card", async () => {
     vi.mocked(loadSpogomiRegistrationQuizProofsForUser).mockResolvedValue(new Set());
 
-    const journey = await loadSpogomiEventJourney({ event, userId: "user-1", selectedDivisionId: "division-casual", signInHref: "/sign-in" });
+    const journey = await loadSpogomiEventJourney({ event: event as never, userId: "user-1", selectedDivisionId: "division-casual", signInHref: "/sign-in" });
 
     expect(journey.quizProofs).toEqual({});
     expect(journey.steps.find((step) => step.key === "quiz")).toMatchObject({ status: "todo" });
@@ -79,7 +79,7 @@ describe("SPOGOMI event journey server quiz projection", () => {
 
   it("keeps anonymous journeys private and gates direct registration on readiness", async () => {
     vi.mocked(loadSpogomiRegistrationReadiness).mockRejectedValue(new Error("unavailable"));
-    const journey = await loadSpogomiEventJourney({ event, userId: null, selectedDivisionId: "missing-division", signInHref: "/sign-in", signInHrefByStep: { quiz: "/sign-in?next=quiz" } });
+    const journey = await loadSpogomiEventJourney({ event: event as never, userId: null, selectedDivisionId: "missing-division", signInHref: "/sign-in", signInHrefByStep: { quiz: "/sign-in?next=quiz" } });
     expect(journey.registrationReadinessReady).toBe(false);
     expect(journey.quizProofs).toEqual({});
     expect(journey.steps.find((step) => step.key === "quiz")).toMatchObject({ status: "access_required" });
@@ -111,14 +111,14 @@ describe("SPOGOMI event journey server quiz projection", () => {
     vi.mocked(loadSpogomiVolunteerSummaryForUser).mockRejectedValue(new Error("volunteer unavailable"));
     vi.mocked(resolveSpogomiEventAccessBySlug).mockRejectedValue(new Error("access unavailable"));
     vi.mocked(loadSpogomiFieldOperationsAccess).mockResolvedValue({ isOrganizer: true, capabilities: new Set(["arbitration"]) } as never);
-    const journey = await loadSpogomiEventJourney({ event, userId: "user-1", signInHref: "/sign-in" });
+    const journey = await loadSpogomiEventJourney({ event: event as never, userId: "user-1", signInHref: "/sign-in" });
     expect(journey.steps.find((step) => step.key === "quiz")).toMatchObject({ status: "indeterminate" });
     expect(journey.steps.find((step) => step.key === "identity")).toMatchObject({ status: "later" });
     expect(journey.accessResolution).toBe("unknown");
     expect(journey.steps.find((step) => step.key === "team_application")).toMatchObject({ status: "todo" });
 
     vi.mocked(listSpogomiAdmissionRequestsForRequester).mockResolvedValueOnce([{ requestKind: "registration", status: "approved", divisionId: "division-casual" }] as never);
-    const approved = await loadSpogomiEventJourney({ event, userId: "user-1", signInHref: "/sign-in" });
+    const approved = await loadSpogomiEventJourney({ event: event as never, userId: "user-1", signInHref: "/sign-in" });
     expect(approved.steps.find((step) => step.key === "admission")).toMatchObject({ status: "validated" });
     expect(approved.steps.find((step) => step.key === "identity")).toMatchObject({ status: "indeterminate" });
   });

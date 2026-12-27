@@ -14,6 +14,40 @@ type JoinFormConfirmationDialogProps = {
   onConfirm: () => void;
 };
 
+function getJoinDialogCopy(mode: "join" | "leave", pendingAction: JoinableActionItem, fr: boolean) {
+  if (mode === "join") return {
+    title: fr ? "Confirmer cette inscription ?" : "Confirm this registration?",
+    confirm: fr ? "Envoyer la demande" : "Send request",
+    description: fr ? "Votre demande apparaît dans la file publique." : "Your request appears in the public queue.",
+  };
+  if (pendingAction.awaitingApproval) return {
+    title: fr ? "Annuler cette demande ?" : "Cancel this request?",
+    confirm: fr ? "Annuler la demande" : "Cancel request",
+    description: fr ? "Votre demande disparaîtra de la file publique et pourra être refaite plus tard." : "Your request will disappear from the public queue and can be submitted again later.",
+  };
+  return {
+    title: fr ? "Annuler cette inscription ?" : "Cancel this registration?",
+    confirm: fr ? "Annuler l'inscription" : "Cancel registration",
+    description: fr ? "Votre inscription sera annulée, tout en restant tracée dans votre historique." : "Your registration will be cancelled while remaining traceable in your history.",
+  };
+}
+
+function JoinDialogExplanation({ fr }: { fr: boolean }) {
+  return <>
+    <p>{fr ? "Votre demande apparaît dans la file publique." : "Your request appears in the public queue."}</p>
+    <p>{fr ? "L'organisateur de l'action ou un admin peut l'accepter ou la refuser. Une inscription acceptée ne confirme pas une présence sur le terrain." : "The form creator or an admin can accept or reject it. An accepted registration does not confirm field presence."}</p>
+  </>;
+}
+
+function LeaveDialogExplanation({ pendingAction, fr }: { pendingAction: JoinableActionItem; fr: boolean }) {
+  return <>
+    <p>{pendingAction.awaitingApproval
+      ? fr ? "Cette demande sera retirée de la file publique." : "This request will be removed from the public queue."
+      : fr ? "Cette inscription sera annulée pour cette action." : "This registration will be cancelled for this action."}</p>
+    <p>{fr ? "L'historique conservera la trace de cette modification." : "Your history will keep a trace of this change."}</p>
+  </>;
+}
+
 export function JoinFormConfirmationDialog({
   fr,
   mode,
@@ -39,39 +73,7 @@ export function JoinFormConfirmationDialog({
   }
 
   const isLeaveFlow = mode === "leave";
-  const dialogTitle = isLeaveFlow
-    ? pendingAction.awaitingApproval
-      ? fr
-        ? "Annuler cette demande ?"
-        : "Cancel this request?"
-      : fr
-        ? "Annuler cette inscription ?"
-        : "Cancel this registration?"
-    : fr
-      ? "Confirmer cette inscription ?"
-      : "Confirm this registration?";
-  const confirmLabel = isLeaveFlow
-    ? pendingAction.awaitingApproval
-      ? fr
-        ? "Annuler la demande"
-        : "Cancel request"
-      : fr
-        ? "Annuler l'inscription"
-        : "Cancel registration"
-    : fr
-      ? "Envoyer la demande"
-      : "Send request";
-  const dialogDescription = isLeaveFlow
-    ? pendingAction.awaitingApproval
-      ? fr
-        ? "Votre demande disparaîtra de la file publique et pourra être refaite plus tard."
-        : "Your request will disappear from the public queue and can be submitted again later."
-      : fr
-        ? "Votre inscription sera annulée, tout en restant tracée dans votre historique."
-        : "Your registration will be cancelled while remaining traceable in your history."
-    : fr
-      ? "Votre demande apparaît dans la file publique."
-      : "Your request appears in the public queue.";
+  const copy = getJoinDialogCopy(mode, pendingAction, fr);
 
   return (
     <CmmDialog
@@ -89,7 +91,7 @@ export function JoinFormConfirmationDialog({
               Confirmation
             </p>
             <h2 id="join-dialog-title" className="text-xl font-black tracking-tight">
-              {dialogTitle}
+              {copy.title}
             </h2>
           </div>
 
@@ -104,33 +106,7 @@ export function JoinFormConfirmationDialog({
         </div>
 
         <div id="join-dialog-description" className="mt-4 space-y-3 text-sm leading-relaxed text-slate-700">
-          {isLeaveFlow ? (
-            <>
-              <p>
-                {pendingAction.awaitingApproval
-                  ? fr
-                    ? "Cette demande sera retirée de la file publique."
-                    : "This request will be removed from the public queue."
-                  : fr
-                    ? "Cette inscription sera annulée pour cette action."
-                    : "This registration will be cancelled for this action."}
-              </p>
-              <p>
-                {fr
-                  ? "L'historique conservera la trace de cette modification."
-                  : "Your history will keep a trace of this change."}
-              </p>
-            </>
-          ) : (
-            <>
-              <p>{dialogDescription}</p>
-              <p>
-                {fr
-                  ? "L'organisateur de l'action ou un admin peut l'accepter ou la refuser. Une inscription acceptée ne confirme pas une présence sur le terrain."
-                  : "The form creator or an admin can accept or reject it. An accepted registration does not confirm field presence."}
-              </p>
-            </>
-          )}
+          {isLeaveFlow ? <LeaveDialogExplanation pendingAction={pendingAction} fr={fr} /> : <JoinDialogExplanation fr={fr} />}
           <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/60 px-4 py-3 text-slate-800">
             <p className="text-[10px] font-black uppercase tracking-[0.24em] text-emerald-700/70">
               {fr ? "Action ciblée" : "Selected action"}
@@ -159,7 +135,7 @@ export function JoinFormConfirmationDialog({
             variant="pill"
             size="md"
           >
-            {confirmLabel}
+            {copy.confirm}
           </CmmButton>
         </div>
     </CmmDialog>

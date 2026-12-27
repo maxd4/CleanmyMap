@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { SpogomiSyntheticDemoNotice } from "@/components/spogomi/spogomi-synthetic-demo-notice";
+import { SpogomiWorldCupWalkthrough } from "@/components/spogomi/spogomi-world-cup-walkthrough";
 import {
   SpogomiCachanBalance,
   SpogomiCachanOverview,
@@ -108,6 +109,7 @@ export default async function SpogomiCachanDemonstrationPage({
             CleanMyMap.
           </p>
         </SpogomiSyntheticDemoNotice>
+        <SpogomiWorldCupWalkthrough projection={closure} />
         <section
           id="spogomi-tab-overview"
           className="scroll-mt-6 space-y-4"

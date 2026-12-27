@@ -74,15 +74,44 @@ function EngagementCollectionCard({ collection, fr, view }: {
     <div className="flex items-center gap-3"><BadgeEmblem missionId={collection.id} label={label} acquired={Boolean(collection.currentBadge)} rank={collection.visualGrades?.current?.rank ?? collection.visualGrades?.next.rank} compact /><h3 className="font-bold cmm-text-primary">{label}</h3></div>
     <p className="text-xs cmm-text-secondary">{(fr ? ENGAGEMENT_COLLECTION_CRITERIA_FR : ENGAGEMENT_COLLECTION_CRITERIA_EN)[id]}</p>
     <p className="text-sm cmm-text-secondary">{collection.count} {fr ? "preuves qualifiées" : "qualified proofs"}</p>
+    <EngagementCollectionProgress collection={collection} fr={fr} showNext={view !== "acquired"} />
+    <p className="text-xs cmm-text-secondary">{collection.xpRecorded} XP {fr ? "enregistrée" : "recorded"}</p>
+    <EngagementCollectionHistory collection={collection} fr={fr} />
+  </article>;
+}
+
+function EngagementCollectionProgress({ collection, fr, showNext }: {
+  collection: NonNullable<GamificationSummary["engagementCollections"]>[number];
+  fr: boolean;
+  showNext: boolean;
+}) {
+  return <>
     {collection.currentBadge ? <p className="text-xs font-semibold cmm-text-secondary">{fr ? "Grade acquis" : "Current grade"}: {collection.currentBadge.label}</p> : null}
-    {view !== "acquired" ? <>
+    {showNext ? <>
       <p className="text-sm font-semibold cmm-text-primary">{fr ? "Prochain grade" : "Next grade"}: {collection.nextBadge.label}</p>
       <p className="text-xs cmm-text-secondary">{collection.remaining} {fr ? "preuves restantes" : "proofs remaining"}</p>
-      {collection.nextRewardThreshold !== undefined ? <p className="text-xs cmm-text-secondary">{fr ? "Prochain palier XP" : "Next XP tier"}: {collection.nextRewardThreshold} ({collection.nextRewardRemaining} {fr ? "restantes" : "remaining"})</p> : null}
+      <NextRewardThreshold collection={collection} fr={fr} />
     </> : null}
-    <p className="text-xs cmm-text-secondary">{collection.xpRecorded} XP {fr ? "enregistrée" : "recorded"}</p>
-    {collection.visualGrades && (collection.visualGrades.previous.length || collection.visualGrades.historical?.length) ? <CmmDisclosure summary={fr ? "Historique des grades" : "Grade history"} size="sm" tone="slate"><ul className="space-y-1 text-xs cmm-text-secondary">{[...collection.visualGrades.previous, ...(collection.visualGrades.historical ?? [])].map(grade => <li key={grade.id}>{grade.label}</li>)}</ul></CmmDisclosure> : null}
-  </article>;
+  </>;
+}
+
+function NextRewardThreshold({ collection, fr }: {
+  collection: NonNullable<GamificationSummary["engagementCollections"]>[number];
+  fr: boolean;
+}) {
+  if (collection.nextRewardThreshold === undefined) return null;
+  return <p className="text-xs cmm-text-secondary">{fr ? "Prochain palier XP" : "Next XP tier"}: {collection.nextRewardThreshold} ({collection.nextRewardRemaining} {fr ? "restantes" : "remaining"})</p>;
+}
+
+function EngagementCollectionHistory({ collection, fr }: {
+  collection: NonNullable<GamificationSummary["engagementCollections"]>[number];
+  fr: boolean;
+}) {
+  const grades = collection.visualGrades;
+  if (!grades || (!grades.previous.length && !grades.historical?.length)) return null;
+  return <CmmDisclosure summary={fr ? "Historique des grades" : "Grade history"} size="sm" tone="slate">
+    <ul className="space-y-1 text-xs cmm-text-secondary">{[...grades.previous, ...(grades.historical ?? [])].map(grade => <li key={grade.id}>{grade.label}</li>)}</ul>
+  </CmmDisclosure>;
 }
 
 function Meter({ value, label }: { value: number; label: string }) {
@@ -146,16 +175,26 @@ function ProgressionCard({ item, fr, acquired }: { item: Progression; fr: boolea
       <div className="min-w-0 flex-1"><h3 className="font-bold cmm-text-primary">{item.label}</h3><p className="cmm-text-small cmm-text-secondary">{item.currentValue} {item.metricLabel}</p></div>
       {item.isNewSinceLastRulesMigration ? <span className="text-xs font-bold text-emerald-800">{fr ? "Nouveau" : "New"}</span> : null}
     </div>
-    {acquired ? <GradeDisplay item={item} fr={fr} showNext={false} /> :
-      <>
-        {current ? <p className="text-xs font-semibold cmm-text-secondary">{item.visualGrades ? (fr ? "Grade acquis" : "Acquired grade") : (fr ? "Palier acquis" : "Acquired tier")} : {current}</p> : null}
-        {item.visualGrades ? <p className="text-sm cmm-text-secondary">{fr ? "Prochain grade" : "Next grade"}: {item.visualGrades.next.label} · {item.visualGrades.next.threshold}</p> : null}
-        <p className="text-sm font-semibold cmm-text-primary">{fr ? "Prochain palier" : "Next tier"} : {next ?? (fr ? "Non renseigné" : "Unavailable")}{item.nextTier ? ` · ${item.nextTier.threshold}` : ""}</p>
-        <Meter value={item.progressPercent} label={item.label} />
-      </>}
+    <ProgressionTierContent item={item} fr={fr} acquired={acquired} current={current} next={next} />
     <p className="text-xs font-semibold cmm-text-secondary">{item.grantsXp ? `${item.xpContribution} XP ${fr ? "obtenue" : "earned"}` : fr ? "Sans XP" : "No XP"}</p>
     <Details item={item} fr={fr} />
   </article>;
+}
+
+function ProgressionTierContent({ item, fr, acquired, current, next }: {
+  item: Progression;
+  fr: boolean;
+  acquired: boolean;
+  current: string | null;
+  next: string | undefined;
+}) {
+  if (acquired) return <GradeDisplay item={item} fr={fr} showNext={false} />;
+  return <>
+    {current ? <p className="text-xs font-semibold cmm-text-secondary">{item.visualGrades ? (fr ? "Grade acquis" : "Acquired grade") : (fr ? "Palier acquis" : "Acquired tier")} : {current}</p> : null}
+    {item.visualGrades ? <p className="text-sm cmm-text-secondary">{fr ? "Prochain grade" : "Next grade"}: {item.visualGrades.next.label} · {item.visualGrades.next.threshold}</p> : null}
+    <p className="text-sm font-semibold cmm-text-primary">{fr ? "Prochain palier" : "Next tier"} : {next ?? (fr ? "Non renseigné" : "Unavailable")}{item.nextTier ? ` · ${item.nextTier.threshold}` : ""}</p>
+    <Meter value={item.progressPercent} label={item.label} />
+  </>;
 }
 
 function MilestoneCard({ item, fr }: { item: Milestone; fr: boolean }) {
@@ -185,6 +224,61 @@ function BadgeAlbum({ progressions, fr }: { progressions: Progression[]; fr: boo
   </div>;
 }
 
+function EngagementCollectionsSection({ collections, fr, view }: {
+  collections: NonNullable<GamificationSummary["engagementCollections"]>;
+  fr: boolean;
+  view: CatalogView;
+}) {
+  if (!collections.length) return null;
+  return <section className="space-y-3"><h3 className="font-bold cmm-text-primary">{fr ? "Collections d’engagement" : "Engagement collections"}</h3><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{collections.map((collection) => <EngagementCollectionCard key={collection.id} collection={collection} fr={fr} view={view} />)}</div></section>;
+}
+
+function ProgressionSection({ progressions, fr, view }: {
+  progressions: Progression[];
+  fr: boolean;
+  view: CatalogView;
+}) {
+  return <div id="gamification-progressions" tabIndex={-1} className="space-y-3 scroll-mt-24">
+    {view === "discover" ? <div id="gamification-progressions-new" tabIndex={-1} /> : null}
+    {progressions.length ? <>
+      <h3 className="font-bold cmm-text-primary">{fr ? "Progressions & paliers" : "Progressions & tiers"}</h3>
+      {view === "badges" ? <BadgeAlbum progressions={progressions} fr={fr} /> :
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{progressions.map((item) => <ProgressionCard item={item} key={item.id} fr={fr} acquired={view === "acquired"} />)}</div>}
+    </> : null}
+  </div>;
+}
+
+function MilestoneCategorySection({ category, items, fr }: {
+  category: "XP_MILESTONE" | "BADGE_ONLY";
+  items: Milestone[];
+  fr: boolean;
+}) {
+  if (!items.length) return null;
+  const title = category === "XP_MILESTONE"
+    ? fr ? "Jalons avec XP" : "XP milestones"
+    : fr ? "Jalons de reconnaissance" : "Recognition milestones";
+  return <section key={category} className="space-y-3">
+    <h3 className="font-bold cmm-text-primary">{title}</h3>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map((item) => <MilestoneCard key={item.id} item={item} fr={fr} />)}</div>
+  </section>;
+}
+
+function MilestoneSections({ milestones, fr, view }: {
+  milestones: Milestone[];
+  fr: boolean;
+  view: CatalogView;
+}) {
+  return <div id="gamification-milestones" tabIndex={-1} className="space-y-4 scroll-mt-24">
+    {view === "discover" ? <div id="gamification-milestones-new" tabIndex={-1} /> : null}
+    {(["XP_MILESTONE", "BADGE_ONLY"] as const).map((category) => <MilestoneCategorySection
+      key={category}
+      category={category}
+      items={milestones.filter((item) => item.awardCategory === category)}
+      fr={fr}
+    />)}
+  </div>;
+}
+
 export function GamificationCatalogPanel({ summary, loading, error, locale, view }: {
   summary: GamificationSummary | undefined; loading: boolean; error: unknown; locale: string; view: CatalogView;
 }) {
@@ -195,29 +289,20 @@ export function GamificationCatalogPanel({ summary, loading, error, locale, view
   const title = view === "acquired" ? (fr ? "Vos acquis" : "Your achievements") : view === "active" ? (fr ? "En cours" : "In progress") : view === "discover" ? (fr ? "À débloquer" : "To unlock") : (fr ? "Album de récompenses" : "Reward album");
   return <section aria-label={title} className="space-y-5">
     <h2 className="text-xl font-bold cmm-text-primary">{title}</h2>
-    {view === "badges" && <CmmCard tone="slate">
-      <div className="flex items-start gap-3">
-        <BadgeEmblem missionId="interstructure_cooperation" label={interstructureRecognitionText(fr ? "fr" : "en").title} acquired={false} variant="mission" compact />
-        <div><h3 className="font-bold">{interstructureRecognitionText(fr ? "fr" : "en").title}</h3>
-          <p>{interstructureRecognitionText(fr ? "fr" : "en").description}</p>
-          <p>{fr ? "Reconnaissance de l’action, sans XP personnel." : "Action recognition, without personal XP."}</p></div>
-      </div>
-    </CmmCard>}
+    <BadgeRecognitionNote fr={fr} visible={view === "badges"} />
     {!progressions.length && !milestones.length && !engagementCollections.length ? <CmmCard tone="slate"><p className="cmm-text-body cmm-text-primary">{fr ? "Aucune réalisation dans cette catégorie pour le moment." : "No achievements in this category yet."}</p></CmmCard> : null}
-    {engagementCollections.length ? <section className="space-y-3"><h3 className="font-bold cmm-text-primary">{fr ? "Collections d’engagement" : "Engagement collections"}</h3><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{engagementCollections.map((collection) => <EngagementCollectionCard key={collection.id} collection={collection} fr={fr} view={view} />)}</div></section> : null}
-    <div id="gamification-progressions" tabIndex={-1} className="space-y-3 scroll-mt-24">
-      {view === "discover" ? <div id="gamification-progressions-new" tabIndex={-1} /> : null}
-      {progressions.length ? <><h3 className="font-bold cmm-text-primary">{fr ? "Progressions & paliers" : "Progressions & tiers"}</h3>
-        {view === "badges" ? <BadgeAlbum progressions={progressions} fr={fr} /> :
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{progressions.map((item) => <ProgressionCard item={item} key={item.id} fr={fr} acquired={view === "acquired"} />)}</div>}</> : null}
-    </div>
-    <div id="gamification-milestones" tabIndex={-1} className="space-y-4 scroll-mt-24">
-      {view === "discover" ? <div id="gamification-milestones-new" tabIndex={-1} /> : null}
-      {(["XP_MILESTONE", "BADGE_ONLY"] as const).map((category) => {
-        const items = milestones.filter((item) => item.awardCategory === category);
-        if (!items.length) return null;
-        return <section key={category} className="space-y-3"><h3 className="font-bold cmm-text-primary">{category === "XP_MILESTONE" ? (fr ? "Jalons avec XP" : "XP milestones") : (fr ? "Jalons de reconnaissance" : "Recognition milestones")}</h3><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map((item) => <MilestoneCard key={item.id} item={item} fr={fr} />)}</div></section>;
-      })}
-    </div>
+    <EngagementCollectionsSection collections={engagementCollections} fr={fr} view={view} />
+    <ProgressionSection progressions={progressions} fr={fr} view={view} />
+    <MilestoneSections milestones={milestones} fr={fr} view={view} />
   </section>;
+}
+
+function BadgeRecognitionNote({ fr, visible }: { fr: boolean; visible: boolean }) {
+  if (!visible) return null;
+  const recognition = interstructureRecognitionText(fr ? "fr" : "en");
+  return <CmmCard tone="slate"><div className="flex items-start gap-3">
+    <BadgeEmblem missionId="interstructure_cooperation" label={recognition.title} acquired={false} variant="mission" compact />
+    <div><h3 className="font-bold">{recognition.title}</h3><p>{recognition.description}</p>
+      <p>{fr ? "Reconnaissance de l’action, sans XP personnel." : "Action recognition, without personal XP."}</p></div>
+  </div></CmmCard>;
 }

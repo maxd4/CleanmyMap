@@ -1,7 +1,7 @@
 import { getScientificFactor } from "@/lib/environmental-impact-estimator/scientific-registry";
 import { buildReportProductionObservationSummary } from "@/lib/reports/report-production-observation-reference";
 
-export const REPORT_PRODUCTION_FOOTPRINT_VERSION = "report-production-footprint-v1";
+const REPORT_PRODUCTION_FOOTPRINT_VERSION = "report-production-footprint-v1";
 
 const INFERENCE_ENERGY_FACTOR_IDS = [
   "ai-inference-energy-scenario-low-v1",

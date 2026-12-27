@@ -346,6 +346,18 @@ function PastActionsStatus({ fr, loading, error, itemCount }: { fr: boolean; loa
   </>;
 }
 
+function PastActionsHeader({ fr, itemCount }: { fr: boolean; itemCount: number }) {
+  return <div className="space-y-1">
+    <div className="flex flex-wrap items-center gap-3">
+      <h2 className="text-2xl font-black tracking-tight text-slate-950">{fr ? "Actions passées" : "Past actions"}</h2>
+      <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">{formatCount(itemCount)}</span>
+    </div>
+    <p className="text-sm leading-relaxed text-slate-600">
+      {fr ? "Les résultats affichés proviennent des déclarations publiques terminées. Si vous y avez réellement participé, vous pouvez demander votre rattachement." : "These results come from public completed declarations. If you actually participated, you can request to be linked."}
+    </p>
+  </div>;
+}
+
 export function PastActionsPanel({
   items,
   loading,
@@ -403,15 +415,7 @@ export function PastActionsPanel({
   return (
     <section className="space-y-4 rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm md:p-5">
       {authenticated && <PersonalCollectionBalance fr={fr} />}
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-2xl font-black tracking-tight text-slate-950">{fr ? "Actions passées" : "Past actions"}</h2>
-          <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">{formatCount(items.length)}</span>
-        </div>
-        <p className="text-sm leading-relaxed text-slate-600">
-          {fr ? "Les résultats affichés proviennent des déclarations publiques terminées. Si vous y avez réellement participé, vous pouvez demander votre rattachement." : "These results come from public completed declarations. If you actually participated, you can request to be linked."}
-        </p>
-      </div>
+      <PastActionsHeader fr={fr} itemCount={items.length} />
 
       <PastActionsStatus fr={fr} loading={loading} error={error} itemCount={items.length} />
 

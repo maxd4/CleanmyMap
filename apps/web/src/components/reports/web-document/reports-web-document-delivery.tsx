@@ -32,7 +32,7 @@ export type {
   ReportGenerationHistoryActionState,
   ReportsWebDocumentDeliveryHistoryProps,
 } from "./reports-history-contract";
-export type ReportsWebDocumentExportStatus = {
+type ReportsWebDocumentExportStatus = {
   icon: LucideIcon;
   label: string;
   description: string;

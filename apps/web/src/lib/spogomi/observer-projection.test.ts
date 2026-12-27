@@ -10,12 +10,12 @@ describe("SPOGOMI observer projection access boundary", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("returns null for an unavailable event and false without observer capability", async () => {
-    const supabase = { from: vi.fn() } as never;
+    const supabase = { from: vi.fn() };
     mocks.resolve.mockResolvedValueOnce(null);
-    await expect(loadSpogomiObserverProjection({ supabase, eventId: "event-1", userId: "user-1" })).resolves.toBeNull();
+    await expect(loadSpogomiObserverProjection({ supabase: supabase as never, eventId: "event-1", userId: "user-1" })).resolves.toBeNull();
     mocks.resolve.mockResolvedValueOnce({ event: { id: "event-1" } });
     mocks.hasCapability.mockReturnValueOnce(false);
-    await expect(loadSpogomiObserverProjection({ supabase, eventId: "event-1", userId: "user-1" })).resolves.toBe(false);
+    await expect(loadSpogomiObserverProjection({ supabase: supabase as never, eventId: "event-1", userId: "user-1" })).resolves.toBe(false);
     expect(supabase.from).not.toHaveBeenCalled();
   });
 

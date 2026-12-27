@@ -16,13 +16,63 @@ import {
 
 type SubmitState = "idle" | "submitting" | "success" | "error";
 
-export function ParisNetworkContributionCard({
-  fr = true,
-  territoryId = "FR:REG:11",
-}: {
-  fr?: boolean;
-  territoryId?: string;
-}) {
+const contributionCopy = {
+  fr: {
+    tag: "Contribution citoyenne modérée",
+    title: "Aidez-nous à compléter ce réseau",
+    unsupportedTerritory: "Ce formulaire de contribution est actuellement réservé au pilote Paris intramuros (FR:REG:11). Sélectionnez l'Île-de-France / Paris intramuros pour proposer un acteur parisien.",
+    introduction: "Signalez une structure, une collaboration, une action commune, un contact professionnel public ou une disponibilité de matériel. Toute proposition est relue avant intégration : rien n'est publié automatiquement.",
+    signInPrompt: "La consultation du réseau est publique. Connectez-vous avec votre compte pour envoyer une proposition vérifiable.",
+    signInAction: "Se connecter pour proposer une information",
+    signInButton: "Se connecter pour contribuer",
+    infoTypeLabel: "Type d'information (facultatif)",
+    infoTypeAria: "Type d'information",
+    unspecifiedType: "Non précisé (facultatif)",
+    proofLabel: "URL justificative (facultatif)",
+    proofAria: "URL justificative",
+    descriptionLabel: "Description détaillée (structure, collaboration, contact public ou matériel)",
+    descriptionAria: "Description de la proposition",
+    descriptionPlaceholder: "Décrivez l'information constatée, les structures concernées et la source publique permettant de la vérifier...",
+    savedTitle: "Contribution enregistrée",
+    reference: "Référence",
+    errorTitle: "Envoi impossible",
+    privacy: "Aucune donnée personnelle privée n'est publiée.",
+    submitAria: "Envoyer la proposition au réseau",
+    submitting: "Envoi en cours...",
+    submit: "Envoyer pour vérification",
+    success: "Proposition enregistrée dans la file de vérification éditoriale. Elle n'est pas publiée automatiquement sur le graphe.",
+    networkError: "Une erreur réseau est survenue lors de l'envoi.",
+  },
+  en: {
+    tag: "Moderated citizen contribution",
+    title: "Help us complete this network",
+    unsupportedTerritory: "This contribution form is currently reserved for the Paris intramuros pilot (FR:REG:11). Select Île-de-France / Paris intramuros to submit a Paris actor.",
+    introduction: "Suggest an organization, collaboration, joint action, public professional contact or equipment availability. Every submission is reviewed before integration: nothing is published automatically.",
+    signInPrompt: "Exploring the network is public. Sign in to submit a verifiable suggestion.",
+    signInAction: "Sign in to submit an update",
+    signInButton: "Sign in to contribute",
+    infoTypeLabel: "Information type (optional)",
+    infoTypeAria: "Information type",
+    unspecifiedType: "Unspecified (optional)",
+    proofLabel: "Supporting URL (optional)",
+    proofAria: "Supporting URL",
+    descriptionLabel: "Detailed description",
+    descriptionAria: "Suggestion description",
+    descriptionPlaceholder: "Describe the observed information, organizations involved and public source...",
+    savedTitle: "Contribution saved",
+    reference: "Reference",
+    errorTitle: "Submission failed",
+    privacy: "No private personal data is ever published.",
+    submitAria: "Submit suggestion",
+    submitting: "Sending...",
+    submit: "Submit for review",
+    success: "Suggestion saved to the editorial review queue. It is not automatically published on the graph.",
+    networkError: "A network error occurred during submission.",
+  },
+} as const;
+
+function useContributionCardController(fr: boolean) {
+  const copy = contributionCopy[fr ? "fr" : "en"];
   const { isLoaded, isSignedIn } = useUser();
   const [message, setMessage] = useState("");
   const [infoType, setInfoType] = useState<ContributionInfoType>("");
@@ -34,64 +84,52 @@ export function ParisNetworkContributionCard({
   const openedAtRef = useRef<number>(0);
 
   useEffect(() => {
-    if (openedAtRef.current === 0) {
-      openedAtRef.current = Date.now();
-    }
+    if (openedAtRef.current === 0) openedAtRef.current = Date.now();
   }, []);
 
   const ensureOpenedTimestamp = () => {
-    if (openedAtRef.current === 0) {
-      openedAtRef.current = Date.now();
-    }
+    if (openedAtRef.current === 0) openedAtRef.current = Date.now();
     return openedAtRef.current;
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!isSignedIn || submitState === "submitting") return;
-
-    const built = validateAndBuildContributionPayload({
-      message,
-      infoType,
-      proofUrl,
-      honeypot,
-      submittedAt: ensureOpenedTimestamp(),
-      fr,
-    });
-
+    const built = validateAndBuildContributionPayload({ message, infoType, proofUrl, honeypot, submittedAt: ensureOpenedTimestamp(), fr });
     if (!built.ok) {
       setSubmitState("error");
       setFeedbackMessage(built.error);
       return;
     }
-
     setSubmitState("submitting");
     setFeedbackMessage(null);
     setSavedRequestId(null);
-
     try {
       const result = await submitParisNetworkContribution(built.payload, fr);
       setSubmitState("success");
       setSavedRequestId(result.requestId);
-      setFeedbackMessage(
-        fr
-          ? "Proposition enregistrée dans la file de vérification éditoriale. Elle n'est pas publiée automatiquement sur le graphe."
-          : "Suggestion saved to the editorial review queue. It is not automatically published on the graph.",
-      );
+      setFeedbackMessage(copy.success);
       setMessage("");
       setInfoType("");
       setProofUrl("");
     } catch (error) {
       setSubmitState("error");
-      setFeedbackMessage(
-        error instanceof Error
-          ? error.message
-          : fr
-            ? "Une erreur réseau est survenue lors de l'envoi."
-            : "A network error occurred during submission.",
-      );
+      setFeedbackMessage(error instanceof Error ? error.message : copy.networkError);
     }
   };
+
+  return { isLoaded, isSignedIn, message, setMessage, infoType, setInfoType, proofUrl, setProofUrl, honeypot, setHoneypot, submitState, feedbackMessage, savedRequestId, ensureOpenedTimestamp, handleSubmit };
+}
+
+export function ParisNetworkContributionCard({
+  fr = true,
+  territoryId = "FR:REG:11",
+}: {
+  fr?: boolean;
+  territoryId?: string;
+}) {
+  const copy = contributionCopy[fr ? "fr" : "en"];
+  const { isLoaded, isSignedIn, message, setMessage, infoType, setInfoType, proofUrl, setProofUrl, honeypot, setHoneypot, submitState, feedbackMessage, savedRequestId, ensureOpenedTimestamp, handleSubmit } = useContributionCardController(fr);
 
   const signInHref = buildSignInRedirectHref(PARIS_NETWORK_CONTRIBUTION_PAGE_PATH);
 
@@ -105,20 +143,16 @@ export function ParisNetworkContributionCard({
         <div className="max-w-3xl space-y-2">
           <div className="inline-flex items-center gap-2 rounded-full border border-violet-400/25 bg-violet-500/10 px-3.5 py-1 text-xs font-black uppercase tracking-[0.2em] text-violet-300">
             <MessageSquarePlus size={13} aria-hidden="true" />
-            {fr ? "Contribution citoyenne modérée" : "Moderated citizen contribution"}
+            {copy.tag}
           </div>
           <h3
             id="paris-network-contribution-heading"
             className="text-2xl font-black tracking-tight text-white md:text-3xl"
           >
-            {fr
-              ? "Aidez-nous à compléter ce réseau"
-              : "Help us complete this network"}
+            {copy.title}
           </h3>
           <p role="status" className="text-sm leading-relaxed text-slate-300">
-            {fr
-              ? "Ce formulaire de contribution est actuellement réservé au pilote Paris intramuros (FR:REG:11). Sélectionnez l'Île-de-France / Paris intramuros pour proposer un acteur parisien."
-              : "This contribution form is currently reserved for the Paris intramuros pilot (FR:REG:11). Select Île-de-France / Paris intramuros to submit a Paris actor."}
+            {copy.unsupportedTerritory}
           </p>
         </div>
       </section>
@@ -134,39 +168,33 @@ export function ParisNetworkContributionCard({
       <div className="max-w-3xl space-y-2">
         <div className="inline-flex items-center gap-2 rounded-full border border-violet-400/25 bg-violet-500/10 px-3.5 py-1 text-xs font-black uppercase tracking-[0.2em] text-violet-300">
           <MessageSquarePlus size={13} aria-hidden="true" />
-          {fr ? "Contribution citoyenne modérée" : "Moderated citizen contribution"}
+          {copy.tag}
         </div>
         <h3
           id="paris-network-contribution-heading"
           className="text-2xl font-black tracking-tight text-white md:text-3xl"
         >
-          {fr
-            ? "Aidez-nous à compléter ce réseau"
-            : "Help us complete this network"}
+          {copy.title}
         </h3>
         <p className="text-sm leading-relaxed text-slate-300">
-          {fr
-            ? "Signalez une structure, une collaboration, une action commune, un contact professionnel public ou une disponibilité de matériel. Toute proposition est relue avant intégration : rien n'est publié automatiquement."
-            : "Suggest an organization, collaboration, joint action, public professional contact or equipment availability. Every submission is reviewed before integration: nothing is published automatically."}
+            {copy.introduction}
         </p>
       </div>
 
       {isLoaded && !isSignedIn ? (
         <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-violet-300/20 bg-slate-950/70 p-5 sm:flex-row sm:items-center">
           <p className="text-sm font-medium text-slate-200">
-            {fr
-              ? "La consultation du réseau est publique. Connectez-vous avec votre compte pour envoyer une proposition vérifiable."
-              : "Exploring the network is public. Sign in to submit a verifiable suggestion."}
+            {copy.signInPrompt}
           </p>
           <CmmButton
             href={signInHref}
             tone="important"
             variant="pill"
-            ariaLabel={fr ? "Se connecter pour proposer une information" : "Sign in to submit an update"}
+            ariaLabel={copy.signInAction}
             className="inline-flex shrink-0 items-center gap-2"
           >
             <LogIn size={15} aria-hidden="true" />
-            <span>{fr ? "Se connecter pour contribuer" : "Sign in to contribute"}</span>
+            <span>{copy.signInButton}</span>
           </CmmButton>
         </div>
       ) : (
@@ -187,16 +215,16 @@ export function ParisNetworkContributionCard({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-black uppercase tracking-wider text-violet-200">
-                {fr ? "Type d'information (facultatif)" : "Information type (optional)"}
+                {copy.infoTypeLabel}
               </span>
               <select
-                aria-label={fr ? "Type d'information" : "Information type"}
+                aria-label={copy.infoTypeAria}
                 value={infoType}
                 onChange={(e) => setInfoType(e.target.value as ContributionInfoType)}
                 className="h-11 rounded-xl border border-violet-300/20 bg-slate-950/70 px-3 text-sm font-semibold text-white focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/30"
               >
                 <option value="">
-                  {fr ? "Non précisé (facultatif)" : "Unspecified (optional)"}
+                  {copy.unspecifiedType}
                 </option>
                 {(
                   Object.entries(CONTRIBUTION_INFO_TYPE_LABELS) as [
@@ -213,12 +241,12 @@ export function ParisNetworkContributionCard({
 
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-black uppercase tracking-wider text-violet-200">
-                {fr ? "URL justificative (facultatif)" : "Supporting URL (optional)"}
+                {copy.proofLabel}
               </span>
               <input
                 type="url"
                 inputMode="url"
-                aria-label={fr ? "URL justificative" : "Supporting URL"}
+                aria-label={copy.proofAria}
                 placeholder="https://..."
                 value={proofUrl}
                 onChange={(e) => setProofUrl(e.target.value)}
@@ -229,19 +257,13 @@ export function ParisNetworkContributionCard({
 
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-black uppercase tracking-wider text-violet-200">
-              {fr
-                ? "Description détaillée (structure, collaboration, contact public ou matériel)"
-                : "Detailed description"}
+              {copy.descriptionLabel}
             </span>
             <textarea
               rows={5}
               required
-              aria-label={fr ? "Description de la proposition" : "Suggestion description"}
-              placeholder={
-                fr
-                  ? "Décrivez l'information constatée, les structures concernées et la source publique permettant de la vérifier..."
-                  : "Describe the observed information, organizations involved and public source..."
-              }
+              aria-label={copy.descriptionAria}
+              placeholder={copy.descriptionPlaceholder}
               value={message}
               onFocus={ensureOpenedTimestamp}
               onChange={(e) => setMessage(e.target.value)}
@@ -255,14 +277,14 @@ export function ParisNetworkContributionCard({
               title={
                 <span className="inline-flex items-center gap-2">
                   <CheckCircle2 size={16} aria-hidden="true" />
-                  {fr ? "Contribution enregistrée" : "Contribution saved"}
+                  {copy.savedTitle}
                 </span>
               }
             >
               {feedbackMessage}
               {savedRequestId ? (
                 <span className="mt-1 block text-xs opacity-80">
-                  {fr ? "Référence" : "Reference"} : {savedRequestId}
+                  {copy.reference} : {savedRequestId}
                 </span>
               ) : null}
             </CmmFeedback>
@@ -271,7 +293,7 @@ export function ParisNetworkContributionCard({
           {submitState === "error" && feedbackMessage ? (
             <CmmFeedback
               tone="error"
-              title={fr ? "Envoi impossible" : "Submission failed"}
+              title={copy.errorTitle}
             >
               {feedbackMessage}
             </CmmFeedback>
@@ -279,9 +301,7 @@ export function ParisNetworkContributionCard({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-slate-400">
-              {fr
-                ? "Aucune donnée personnelle privée n'est publiée."
-                : "No private personal data is ever published."}
+              {copy.privacy}
             </p>
             <CmmButton
               type="submit"
@@ -289,18 +309,14 @@ export function ParisNetworkContributionCard({
               variant="pill"
               loading={submitState === "submitting"}
               disabled={!isLoaded || submitState === "submitting"}
-              ariaLabel={fr ? "Envoyer la proposition au réseau" : "Submit suggestion"}
+              ariaLabel={copy.submitAria}
               className="inline-flex items-center gap-2"
             >
               <Send size={14} aria-hidden="true" />
               <span>
                 {submitState === "submitting"
-                  ? fr
-                    ? "Envoi en cours..."
-                    : "Sending..."
-                  : fr
-                    ? "Envoyer pour vérification"
-                    : "Submit for review"}
+                  ? copy.submitting
+                  : copy.submit}
               </span>
             </CmmButton>
           </div>

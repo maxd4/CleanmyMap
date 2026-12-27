@@ -49,7 +49,7 @@ test("signals compressed additions without flagging readable multi-line control 
 test("detects net top-heavy displacement into a neighbor approaching REVIEW", () => {
   const sourceBefore = Array.from({ length: 120 }, (_, index) => `const sourceLine${index} = ${index};`).join("\n");
   const sourceAfter = Array.from({ length: 90 }, (_, index) => `const sourceLine${index} = ${index};`).join("\n");
-  const helperBefore = Array.from({ length: 570 }, (_, index) => `const helperLine${index} = ${index};`).join("\n");
+  const helperBefore = Array.from({ length: 470 }, (_, index) => `const helperLine${index} = ${index};`).join("\n");
   const helperAfter = `${helperBefore}\n${Array.from({ length: 25 }, (_, index) => `const movedLine${index} = ${index};`).join("\n")}`;
   const report = analyzeQualityGaming([
     record("apps/web/src/reports/source.ts", [], { beforeText: sourceBefore, afterText: sourceAfter, deletedLines: Array(30).fill("removed") }),

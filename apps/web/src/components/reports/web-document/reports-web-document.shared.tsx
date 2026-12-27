@@ -8,14 +8,12 @@ import {
 } from "@/lib/reports/report-advanced-filters";
 import {
   DEFAULT_REPORT_PDF_THEME,
-  REPORT_PDF_THEME_OPTIONS,
   type ReportPdfTheme,
 } from "@/lib/pdf-export/report-pdf-theme";
 import {
   DEFAULT_REPORT_DETAIL_LEVEL,
   DEFAULT_REPORT_GENERATION_PERIOD,
   DEFAULT_REPORT_MODULES,
-  DETAIL_LEVEL_OPTIONS,
   REPORT_MODULE_DEFINITIONS,
   REQUIRED_CORE_CHAPTER_IDS,
   buildModuleSelectionLabel,
@@ -34,7 +32,6 @@ export {
   DEFAULT_REPORT_DETAIL_LEVEL,
   DEFAULT_REPORT_GENERATION_PERIOD,
   DEFAULT_REPORT_MODULES,
-  DETAIL_LEVEL_OPTIONS,
   REPORT_MODULE_DEFINITIONS,
   REQUIRED_CORE_CHAPTER_IDS,
   buildModuleSelectionLabel,
@@ -45,7 +42,6 @@ export {
   periodLabel,
   reportPeriodLabel,
   DEFAULT_REPORT_PDF_THEME,
-  REPORT_PDF_THEME_OPTIONS,
   REPORT_ADVANCED_FILTER_DEFAULTS,
 };
 

@@ -41,6 +41,69 @@ export interface ParisNetwork3DBubbleProps {
   fr: boolean;
 }
 
+type PublicActorChannel = ReturnType<typeof sanitizeAndDeduplicatePublicChannels>[number];
+
+function ActorFundingCard({ actor, fr }: { actor: ParisCleanwalkActor; fr: boolean }) {
+  const funding = actor.funding;
+  if (!funding || funding.sources.length === 0) return null;
+  return <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/5 p-2">
+    <div className="flex items-center justify-between gap-2">
+      <p className="font-black uppercase tracking-wider text-xs text-emerald-300">{fr ? "Financement" : "Funding"}</p>
+      {isSafeHttpUrl(funding.sourceUrl) ? <a href={funding.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-emerald-200 underline decoration-emerald-400/50 underline-offset-2 hover:text-white" aria-describedby="cmm-new-tab-hint"><span>Source</span><ExternalLink size={10} aria-hidden="true" /></a> : null}
+    </div>
+    <p className="mt-1 leading-relaxed text-slate-200">{funding.sources.map((src) => {
+      const parts = [src.label];
+      if (typeof src.sharePercent === "number") parts.push(fr ? `${src.sharePercent.toString().replace(".", ",")} %` : `${src.sharePercent}%`);
+      if (typeof src.amountEur === "number") parts.push(`${src.amountEur.toLocaleString(fr ? "fr-FR" : "en-US")} €`);
+      return parts.join(" ");
+    }).join(" · ")}</p>
+    <p className="mt-1 text-sm text-slate-300">{[funding.entityName, funding.calculationBase ?? funding.period, !funding.sharesPublished ? fr ? "Parts non publiées" : "Shares not published" : null, funding.notes ?? null].filter(Boolean).join(" · ")}</p>
+  </div>;
+}
+
+function ActorChannelList({ title, channels, tone }: { title: string; channels: readonly PublicActorChannel[]; tone: "sky" | "violet" | "slate" }) {
+  if (!channels.length) return null;
+  const toneClass = { sky: "text-sky-300", violet: "text-violet-300", slate: "text-slate-300" }[tone];
+  const linkClass = {
+    sky: "font-bold text-sky-200 underline decoration-sky-400/50 hover:text-white",
+    violet: "font-bold text-violet-200 underline decoration-violet-400/50 hover:text-white",
+    slate: "font-semibold text-slate-200 underline decoration-white/30 hover:text-white",
+  }[tone];
+  return <div>
+    <p className={`font-black uppercase tracking-wider text-xs ${toneClass}`}>{title}</p>
+    <ul className="mt-1 space-y-1">{channels.map((channel) => <li key={channel.url}><a href={channel.url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 underline underline-offset-2 ${linkClass}`} aria-describedby="cmm-new-tab-hint"><span>{channel.label}</span><ExternalLink size={11} aria-hidden="true" /></a></li>)}</ul>
+  </div>;
+}
+
+function ActorPublicChannels({ fr, participation, community, officialUrl, other }: { fr: boolean; participation: readonly PublicActorChannel[]; community: readonly PublicActorChannel[]; officialUrl: string | null; other: readonly PublicActorChannel[] }) {
+  return <>
+    <ActorChannelList title={fr ? "Participer aux actions" : "Join actions"} channels={participation} tone="sky" />
+    <ActorChannelList title={fr ? "Rejoindre la communauté" : "Join community"} channels={community} tone="violet" />
+    {officialUrl || other.length ? <div>
+      <p className="font-black uppercase tracking-wider text-xs text-slate-300">{fr ? "Site officiel & canaux publics" : "Official site & public channels"}</p>
+      <ul className="mt-1 space-y-1">{officialUrl ? <li><a href={officialUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-white underline decoration-violet-400/50 underline-offset-2 hover:text-violet-200" aria-describedby="cmm-new-tab-hint"><span>{fr ? "Site web officiel" : "Official website"}</span><ExternalLink size={11} aria-hidden="true" /></a></li> : null}{other.map((channel) => <li key={channel.url}><a href={channel.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-slate-200 underline decoration-white/30 underline-offset-2 hover:text-white" aria-describedby="cmm-new-tab-hint"><span>{channel.label}</span><ExternalLink size={11} aria-hidden="true" /></a></li>)}</ul>
+    </div> : null}
+  </>;
+}
+
+function getActorChannelGroups(actor: ParisCleanwalkActor) {
+  const channels = sanitizeAndDeduplicatePublicChannels(actor.publicChannels);
+  const participation = channels.filter((channel) => ACTION_PARTICIPATION_TYPES.has(channel.type));
+  const community = channels.filter((channel) => COMMUNITY_TYPES.has(channel.type));
+  const officialUrl = isSafeHttpUrl(actor.officialWebsite) ? actor.officialWebsite : null;
+  const other = channels.filter((channel) => !ACTION_PARTICIPATION_TYPES.has(channel.type) && !COMMUNITY_TYPES.has(channel.type) && channel.url !== officialUrl);
+  return { participation, community, officialUrl, other };
+}
+
+function getBubblePositioningStyle(
+  anchorPosition: ParisNetwork3DBubbleProps["anchorPosition"],
+  coords: { leftPx: number; topPx: number; maxHeightPx: number } | null,
+) {
+  if (!anchorPosition) return undefined;
+  if (!coords) return { left: "12px", top: "12px", maxHeight: "calc(100% - 1.5rem)" };
+  return { left: `${coords.leftPx}px`, top: `${coords.topPx}px`, maxHeight: `${coords.maxHeightPx}px` };
+}
+
 function computeClampedBubblePosition(params: {
   anchorPosition: { leftPercent: number; topPercent: number };
   containerWidth: number;
@@ -130,40 +193,13 @@ export function ParisNetwork3DBubble({
   }, [actor.id, anchorPosition]);
 
   const canonicalDetails = isLocked ? projectPublicEntity({ networkActorId: actor.id }) : null;
-  const safeChannels = sanitizeAndDeduplicatePublicChannels(actor.publicChannels);
-  const participationLinks = safeChannels.filter((ch) =>
-    ACTION_PARTICIPATION_TYPES.has(ch.type),
-  );
-  const communityLinks = safeChannels.filter((ch) =>
-    COMMUNITY_TYPES.has(ch.type),
-  );
-  const safeSiteUrl = isSafeHttpUrl(actor.officialWebsite)
-    ? actor.officialWebsite
-    : null;
-  const otherChannels = safeChannels.filter(
-    (ch) =>
-      !ACTION_PARTICIPATION_TYPES.has(ch.type) &&
-      !COMMUNITY_TYPES.has(ch.type) &&
-      ch.url !== safeSiteUrl,
-  );
+  const { participation: participationLinks, community: communityLinks, officialUrl: safeSiteUrl, other: otherChannels } = getActorChannelGroups(actor);
 
   const roleLabels = actor.ecosystemRoles
     .map((role) => PARIS_ECOSYSTEM_ROLE_LABELS[role])
     .join(" · ");
 
-  const positioningStyle = anchorPosition
-    ? clampedCoords
-      ? {
-          left: `${clampedCoords.leftPx}px`,
-          top: `${clampedCoords.topPx}px`,
-          maxHeight: `${clampedCoords.maxHeightPx}px`,
-        }
-      : {
-          left: "12px",
-          top: "12px",
-          maxHeight: "calc(100% - 1.5rem)",
-        }
-    : undefined;
+  const positioningStyle = getBubblePositioningStyle(anchorPosition, clampedCoords);
 
   return (
     <div
@@ -226,57 +262,7 @@ export function ParisNetwork3DBubble({
         </section> : null}
         {getScheduledOperationsForActor(actor.id).map(op => <details key={op.id} className="rounded-lg border border-amber-400/30 p-2"><summary className="cursor-pointer font-semibold text-amber-300">{op.label} · {fr ? "programmée" : "scheduled"}</summary><div className="mt-2"><ScheduledOperationDetails operation={op} fr={fr}/></div></details>)}
         {/* 3b. Financement (uniquement si documenté) */}
-        {actor.funding && actor.funding.sources.length > 0 ? (
-          <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/5 p-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-black uppercase tracking-wider text-xs text-emerald-300">
-                {fr ? "Financement" : "Funding"}
-              </p>
-              {isSafeHttpUrl(actor.funding.sourceUrl) ? (
-                <a
-                  href={actor.funding.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-200 underline decoration-emerald-400/50 underline-offset-2 hover:text-white"
-                 aria-describedby="cmm-new-tab-hint">
-                  <span>{"Source"}</span>
-                  <ExternalLink size={10} aria-hidden="true" />
-                </a>
-              ) : null}
-            </div>
-            <p className="mt-1 leading-relaxed text-slate-200">
-              {actor.funding.sources
-                .map((src) => {
-                  const parts: string[] = [src.label];
-                  if (typeof src.sharePercent === "number") {
-                    const formatted = fr
-                      ? `${src.sharePercent.toString().replace(".", ",")} %`
-                      : `${src.sharePercent}%`;
-                    parts.push(formatted);
-                  }
-                  if (typeof src.amountEur === "number") {
-                    parts.push(`${src.amountEur.toLocaleString(fr ? "fr-FR" : "en-US")} €`);
-                  }
-                  return parts.join(" ");
-                })
-                .join(" · ")}
-            </p>
-            <p className="mt-1 text-sm text-slate-300">
-              {[
-                actor.funding.entityName,
-                actor.funding.calculationBase ?? actor.funding.period,
-                !actor.funding.sharesPublished
-                  ? fr
-                    ? "Parts non publiées"
-                    : "Shares not published"
-                  : null,
-                actor.funding.notes ?? null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
-        ) : null}
+        <ActorFundingCard actor={actor} fr={fr} />
 
         {actor.platformStatus?.v2UnavailableFeaturesNote ? (
           <div className="flex items-start gap-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 p-2 text-xs text-amber-100">
@@ -286,89 +272,7 @@ export function ParisNetwork3DBubble({
         ) : null}
 
         {/* 4. Participer aux actions */}
-        {participationLinks.length > 0 ? (
-          <div>
-            <p className="font-black uppercase tracking-wider text-xs text-sky-300">
-              {fr ? "Participer aux actions" : "Join actions"}
-            </p>
-            <ul className="mt-1 space-y-1">
-              {participationLinks.map((ch) => (
-                <li key={ch.url}>
-                  <a
-                    href={ch.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-bold text-sky-200 underline decoration-sky-400/50 underline-offset-2 hover:text-white"
-                   aria-describedby="cmm-new-tab-hint">
-                    <span>{ch.label}</span>
-                    <ExternalLink size={11} aria-hidden="true" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        {/* 5. Rejoindre la communauté */}
-        {communityLinks.length > 0 ? (
-          <div>
-            <p className="font-black uppercase tracking-wider text-xs text-violet-300">
-              {fr ? "Rejoindre la communauté" : "Join community"}
-            </p>
-            <ul className="mt-1 space-y-1">
-              {communityLinks.map((ch) => (
-                <li key={ch.url}>
-                  <a
-                    href={ch.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-bold text-violet-200 underline decoration-violet-400/50 underline-offset-2 hover:text-white"
-                   aria-describedby="cmm-new-tab-hint">
-                    <span>{ch.label}</span>
-                    <ExternalLink size={11} aria-hidden="true" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        {/* 6. Site web officiel et autres canaux publics pertinents */}
-        {safeSiteUrl || otherChannels.length > 0 ? (
-          <div>
-            <p className="font-black uppercase tracking-wider text-xs text-slate-300">
-              {fr ? "Site officiel & canaux publics" : "Official site & public channels"}
-            </p>
-            <ul className="mt-1 space-y-1">
-              {safeSiteUrl ? (
-                <li>
-                  <a
-                    href={safeSiteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-bold text-white underline decoration-violet-400/50 underline-offset-2 hover:text-violet-200"
-                   aria-describedby="cmm-new-tab-hint">
-                    <span>{fr ? "Site web officiel" : "Official website"}</span>
-                    <ExternalLink size={11} aria-hidden="true" />
-                  </a>
-                </li>
-              ) : null}
-              {otherChannels.map((ch) => (
-                <li key={ch.url}>
-                  <a
-                    href={ch.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-slate-200 underline decoration-white/30 underline-offset-2 hover:text-white"
-                   aria-describedby="cmm-new-tab-hint">
-                    <span>{ch.label}</span>
-                    <ExternalLink size={11} aria-hidden="true" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        <ActorPublicChannels fr={fr} participation={participationLinks} community={communityLinks} officialUrl={safeSiteUrl} other={otherChannels} />
 
         {isLocked ? <PublicStructureContextPanel key={actor.id} context={projectPublicEntity({ networkActorId: actor.id })?.structureContext ?? getActorStructureContext(actor.id)} fr={fr} /> : null}
 

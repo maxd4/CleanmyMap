@@ -6,8 +6,10 @@ import { SectionLabel } from "./gamification-shell";
 import { buildRoleStatusCards } from "./roles-status-panel";
 import type { GamificationPanelProps } from "./gamification-panel-state";
 import { formatProgressionRequirement } from "./progression-requirement-copy";
+import type { LevelRequirementCondition } from "@/lib/gamification/progression/progression-types";
 
 type RoleCard = ReturnType<typeof buildRoleStatusCards>[number];
+const STATUS_ICONS = { observateur: Eye, contributeur: BadgeCheck, referent: Users, mentor: Sparkles } as const;
 
 function getCurrentRoleCard(cards: RoleCard[]): RoleCard {
   for (let index = cards.length - 1; index >= 0; index -= 1) {
@@ -20,6 +22,24 @@ function getCurrentRoleCard(cards: RoleCard[]): RoleCard {
 
 function getNextRoleCard(cards: RoleCard[]): RoleCard | null {
   return cards.find((card) => !card.unlocked) ?? null;
+}
+
+function currentRoleDescription(role: RoleCard, contributionCount: number | undefined, fr: boolean): string {
+  const needsObserverIntro = role.key === "observateur" && (!contributionCount || contributionCount <= 0);
+  if (needsObserverIntro) return fr ? "Découvrez le terrain et suivez la progression." : "Discover the terrain and follow the progression.";
+  return fr ? role.descriptionFr : role.descriptionEn;
+}
+
+function contributionSummary(count: number | undefined, fr: boolean): string {
+  return count && count > 0
+    ? fr ? `${count} actions vérifiées` : `${count} verified actions`
+    : fr ? "Aucune contribution validée pour le moment." : "No validated contribution yet.";
+}
+
+function nextRequirementSummary(missing: LevelRequirementCondition | undefined, locale: string, fr: boolean): string {
+  return missing
+    ? formatProgressionRequirement(missing, locale)
+    : fr ? "Tous les prérequis du prochain niveau sont remplis." : "All next-level requirements are met.";
 }
 
 export function EngagementPanel({
@@ -77,40 +97,11 @@ export function EngagementPanel({
   );
   const currentRole = getCurrentRoleCard(roleCards);
   const nextRole = getNextRoleCard(roleCards);
-  const currentDescription =
-    currentRole.key === "observateur" &&
-    (!progression.recognition.currentContributor || progression.recognition.currentContributor.verifiedContributions <= 0)
-      ? fr
-        ? "Découvrez le terrain et suivez la progression."
-        : "Discover the terrain and follow the progression."
-      : fr
-        ? currentRole.descriptionFr
-        : currentRole.descriptionEn;
-  const contributionNote =
-    progression.recognition.currentContributor?.verifiedContributions &&
-    progression.recognition.currentContributor.verifiedContributions > 0
-      ? fr
-        ? `${progression.recognition.currentContributor.verifiedContributions} actions vérifiées`
-        : `${progression.recognition.currentContributor.verifiedContributions} verified actions`
-      : fr
-        ? "Aucune contribution validée pour le moment."
-        : "No validated contribution yet.";
-  const progressNote = progression.nextLevel.requirements.missing[0]
-    ? formatProgressionRequirement(progression.nextLevel.requirements.missing[0], locale)
-    : fr
-      ? "Tous les prérequis du prochain niveau sont remplis."
-      : "All next-level requirements are met.";
-
-  const StatusIcon =
-    currentRole.key === "observateur"
-      ? Eye
-      : currentRole.key === "contributeur"
-        ? BadgeCheck
-        : currentRole.key === "referent"
-          ? Users
-          : currentRole.key === "mentor"
-            ? Sparkles
-            : ShieldCheck;
+  const contributorCount = progression.recognition.currentContributor?.verifiedContributions;
+  const currentDescription = currentRoleDescription(currentRole, contributorCount, fr);
+  const contributionNote = contributionSummary(contributorCount, fr);
+  const progressNote = nextRequirementSummary(progression.nextLevel.requirements.missing[0], locale, fr);
+  const StatusIcon = STATUS_ICONS[currentRole.key as keyof typeof STATUS_ICONS] ?? ShieldCheck;
 
   return (
     <section className="rounded-[2.25rem] border border-[#ead8d2] bg-white p-6 shadow-[0_18px_60px_rgba(126,31,20,0.08)] lg:p-7">

@@ -19,7 +19,6 @@ import { buildReportPrintCss } from "./report-pdf-theme-print";
 export {
   DEFAULT_REPORT_PDF_THEME,
   getReportPdfThemeTokens,
-  REPORT_PDF_THEME_OPTIONS,
 } from "./report-pdf-theme.tokens";
 export type {
   ReportPdfTheme,

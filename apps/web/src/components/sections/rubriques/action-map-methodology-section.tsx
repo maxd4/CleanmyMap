@@ -104,6 +104,19 @@ export function ActionMapMethodologySection({
       id="methodologie-carte-actions"
       className="scroll-mt-8 space-y-8 rounded-[2rem] border border-rose-100 bg-white p-6 text-slate-950 shadow-[0_20px_52px_-38px_rgba(190,24,93,0.28)] md:p-10"
     >
+      <ActionMapMethodologyOverview isFrench={isFrench} />
+      <ActionMapProjectionDetails isFrench={isFrench} projection={projection} actionMapDoc={actionMapDoc} />
+      <ActionMapCalibrationDetails isFrench={isFrench} />
+    </section>
+  );
+}
+
+
+type ActionMapProjection = ReturnType<typeof buildActionPollutionProjectionMethodology>;
+
+function ActionMapMethodologyOverview({ isFrench }: { isFrench: boolean }) {
+  return (
+    <>
       <div className="space-y-4">
         <p className="cmm-text-caption font-black uppercase tracking-[0.35em] text-rose-700">
           {isFrench ? "Référence cartographique" : "Cartographic reference"}
@@ -201,7 +214,12 @@ export function ActionMapMethodologySection({
             : "Each state exposes source observed|projected|historical, scoreKind measured|projected|unavailable, provenance, date, and action history. A point spot never recolors a polyline. When no quantified Trash Spotter measurement is available, no score is fabricated."}
         </p>
       </div>
+    </>
+  );
+}
 
+function ActionMapProjectionDetails({ isFrench, projection, actionMapDoc }: { isFrench: boolean; projection: ActionMapProjection; actionMapDoc: OpenSourceDoc }) {
+  return (
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
         <div className="space-y-5">
           <div className="rounded-2xl border border-sky-200 bg-sky-50 p-5">
@@ -293,7 +311,11 @@ export function ActionMapMethodologySection({
           />
         </div>
       </div>
+  );
+}
 
+function ActionMapCalibrationDetails({ isFrench }: { isFrench: boolean }) {
+  return (
       <div className="grid gap-6 md:grid-cols-2">
         <div className="rounded-2xl border border-rose-200 bg-rose-50/55 p-5">
           <h3 className="text-sm font-black uppercase tracking-[0.16em] text-slate-950">
@@ -363,6 +385,5 @@ export function ActionMapMethodologySection({
           </ul>
         </div>
       </div>
-    </section>
   );
 }

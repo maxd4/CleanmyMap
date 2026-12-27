@@ -292,122 +292,72 @@ export function buildDisplayedServices(
 ): DisplayService[] {
   const webServices = services.filter((service) => !isDevelopmentAiServiceKey(service.key));
   const serviceByKey = new Map(webServices.map((service) => [service.key, service] as const));
+  return DISPLAY_ORDER.map((definition) => buildDisplayService(definition, serviceByKey, githubStats));
+}
 
-  return DISPLAY_ORDER.map((definition) => {
-    if (definition.key === "github") {
-      const dependabotCount = githubStats?.dependabotOpenAlertsCount;
-      const warningCount = githubStats?.codeScanningWarningCount;
-      const hasSecuritySignals =
-        typeof dependabotCount === "number" || typeof warningCount === "number";
-      const details = [
-        githubStats?.actionsQuotaLabel ?? formatFallbackStatusLabel("kpi"),
-        ...(githubStats?.actionsNotes ?? []),
-        githubStats?.workflowRunsCount30d == null
-          ? `Runs GitHub Actions sur 30 jours: ${formatFallbackStatusLabel("history")}`
-          : `Runs GitHub Actions sur 30 jours: ${formatCount(githubStats.workflowRunsCount30d)}`,
-        dependabotCount === null
-          ? `Dependabot: ${formatFallbackStatusLabel("kpi")}`
-          : `Dependabot: ${dependabotCount}`,
-        warningCount === null
-          ? `Warnings: ${formatFallbackStatusLabel("kpi")}`
-          : `Warnings: ${warningCount}`,
-      ];
+type DisplayDefinition = (typeof DISPLAY_ORDER)[number];
 
-      return {
-        ...definition,
-        service: null,
-        planType: "gratuit",
-        price: "NA",
-        state: hasSecuritySignals
-          ? dependabotCount === 0 && warningCount === 0
-            ? "ok"
-            : "attention"
-          : "NA",
-        primaryMetric: null,
-        metrics: [],
-        summary:
-          githubStats === null
-            ? formatFallbackStatusLabel("kpi")
-            : `Repo ${githubStats.isPrivate ? "privé" : "public"} · Actions ${githubStats.isPrivate ? "quota" : "gratuites et illimitées"}`,
-        details,
-        linkHref: githubStats?.htmlUrl ?? "https://github.com/maxd4/CleanmyMap",
-        linkLabel: "Repo GitHub",
-      };
-    }
+function buildDisplayService(
+  definition: DisplayDefinition,
+  services: ReadonlyMap<EnvironmentalImpactInfrastructureServiceKey, EnvironmentalImpactInfrastructureServiceEstimate>,
+  githubStats: GitHubRepositoryStats | null,
+): DisplayService {
+  if (definition.key === "github") return buildGithubDisplayService(definition, githubStats);
+  const service = services.get(definition.key) ?? null;
+  const quota = service ? buildServiceQuotaSummary(service) : null;
+  const plan = getServicePlanInfo(definition.key);
+  if (definition.key === "resend") return buildResendDisplayService(definition, service, plan, quota);
+  return buildQuotaDisplayService(definition, service, plan, quota);
+}
 
-    const service = serviceByKey.get(definition.key) ?? null;
-    const quotaSummary = service ? buildServiceQuotaSummary(service) : null;
-    const planInfo = getServicePlanInfo(definition.key);
+function buildGithubDisplayService(definition: DisplayDefinition, stats: GitHubRepositoryStats | null): DisplayService {
+  const dependabotCount = stats?.dependabotOpenAlertsCount;
+  const warningCount = stats?.codeScanningWarningCount;
+  const hasSecuritySignals = typeof dependabotCount === "number" || typeof warningCount === "number";
+  const details = [
+    stats?.actionsQuotaLabel ?? formatFallbackStatusLabel("kpi"),
+    ...(stats?.actionsNotes ?? []),
+    stats?.workflowRunsCount30d == null
+      ? `Runs GitHub Actions sur 30 jours: ${formatFallbackStatusLabel("history")}`
+      : `Runs GitHub Actions sur 30 jours: ${formatCount(stats.workflowRunsCount30d)}`,
+    dependabotCount === null ? `Dependabot: ${formatFallbackStatusLabel("kpi")}` : `Dependabot: ${dependabotCount}`,
+    warningCount === null ? `Warnings: ${formatFallbackStatusLabel("kpi")}` : `Warnings: ${warningCount}`,
+  ];
+  return {
+    ...definition,
+    service: null,
+    planType: "gratuit",
+    price: "NA",
+    state: hasSecuritySignals ? dependabotCount === 0 && warningCount === 0 ? "ok" : "attention" : "NA",
+    primaryMetric: null,
+    metrics: [],
+    summary: stats === null ? formatFallbackStatusLabel("kpi") : `Repo ${stats.isPrivate ? "privé" : "public"} · Actions ${stats.isPrivate ? "quota" : "gratuites et illimitées"}`,
+    details,
+    linkHref: stats?.htmlUrl ?? "https://github.com/maxd4/CleanmyMap",
+    linkLabel: "Repo GitHub",
+  };
+}
 
-    if (definition.key === "resend") {
-      const resendEmailsMetric =
-        quotaSummary?.metrics.find((metric) => metric.key === "resendEmailsSent") ?? null;
-      const resendEmailsSummary = resendEmailsMetric
-        ? {
-            ...resendEmailsMetric,
-            isPrimary: true,
-          }
-        : null;
-      const resendEmailsSentText = resendEmailsSummary
-        ? `${formatCount(resendEmailsSummary.quantityPerMonth)} / ${formatCount(
-            resendEmailsSummary.referenceMonthlyQuantity,
-          )}`
-        : "NA";
+function buildResendDisplayService(definition: DisplayDefinition, service: EnvironmentalImpactInfrastructureServiceEstimate | null, plan: ReturnType<typeof getServicePlanInfo>, quota: NonNullable<ReturnType<typeof buildServiceQuotaSummary>> | null): DisplayService {
+  const metric = quota?.metrics.find((item) => item.key === "resendEmailsSent") ?? null;
+  const primaryMetric = metric ? { ...metric, isPrimary: true } : null;
+  const sentText = primaryMetric ? `${formatCount(primaryMetric.quantityPerMonth)} / ${formatCount(primaryMetric.referenceMonthlyQuantity)}` : "NA";
+  return {
+    ...definition, service, planType: plan.type, price: plan.price, state: primaryMetric?.state ?? "NA",
+    primaryMetric, metrics: primaryMetric ? [primaryMetric] : [],
+    summary: primaryMetric ? `${primaryMetric.label} · ${sentText} · ${formatServiceQuotaStateLabel(primaryMetric.state)}` : formatFallbackStatusLabel("quota"),
+    details: ["Transactionnel: 3 000 emails / mois", "Transactionnel: 100 emails / jour", `Emails envoyés: ${sentText}`, `Emails reçus: ${formatFallbackStatusLabel("quota")}`, "Marketing: 1 000 contacts", "Marketing: broadcasts illimités", "Destinataires multiples comptés séparément"],
+    linkHref: null, linkLabel: null,
+  };
+}
 
-      return {
-        ...definition,
-        service,
-        planType: planInfo.type,
-        price: planInfo.price,
-        state: resendEmailsSummary?.state ?? "NA",
-        primaryMetric: resendEmailsSummary,
-        metrics: resendEmailsSummary ? [resendEmailsSummary] : [],
-        summary: resendEmailsSummary
-          ? `${resendEmailsSummary.label} · ${resendEmailsSentText} · ${formatServiceQuotaStateLabel(resendEmailsSummary.state)}`
-          : formatFallbackStatusLabel("quota"),
-        details: [
-          "Transactionnel: 3 000 emails / mois",
-          "Transactionnel: 100 emails / jour",
-          `Emails envoyés: ${resendEmailsSentText}`,
-          `Emails reçus: ${formatFallbackStatusLabel("quota")}`,
-          "Marketing: 1 000 contacts",
-          "Marketing: broadcasts illimités",
-          "Destinataires multiples comptés séparément",
-        ],
-        linkHref: null,
-        linkLabel: null,
-      };
-    }
-
-    const details = [
-      ...(planInfo.cycleResetLabel ? [planInfo.cycleResetLabel] : []),
-      ...(planInfo.notes ?? []),
-      ...(definition.key === "lwsDomain"
-        ? [
-            "2 Go d’hébergement web",
-            "2 adresses e-mails pro",
-            "2 Go par boîte mail",
-            "10 000 e-mails stockés par boîte",
-            "Pièce jointe jusqu’à 25 Mo",
-          ]
-        : []),
-    ];
-
-    return {
-      ...definition,
-      service,
-      planType: planInfo.type,
-      price: planInfo.price,
-      state: quotaSummary?.state ?? "NA",
-      primaryMetric: quotaSummary?.primaryMetric ?? null,
-      metrics: quotaSummary?.metrics ?? [],
-      summary: quotaSummary?.primaryMetric
-        ? `${quotaSummary.primaryMetric.label} · ${formatPercent(quotaSummary.primaryMetric.consumedPercent)} · ${formatServiceQuotaStateLabel(quotaSummary.primaryMetric.state)}`
-        : formatFallbackStatusLabel("quota"),
-      details,
-      linkHref: null,
-      linkLabel: null,
-    };
-  });
+function buildQuotaDisplayService(definition: DisplayDefinition, service: EnvironmentalImpactInfrastructureServiceEstimate | null, plan: ReturnType<typeof getServicePlanInfo>, quota: NonNullable<ReturnType<typeof buildServiceQuotaSummary>> | null): DisplayService {
+  const details = [...(plan.cycleResetLabel ? [plan.cycleResetLabel] : []), ...(plan.notes ?? []), ...(definition.key === "lwsDomain" ? ["2 Go d’hébergement web", "2 adresses e-mails pro", "2 Go par boîte mail", "10 000 e-mails stockés par boîte", "Pièce jointe jusqu’à 25 Mo"] : [])];
+  return {
+    ...definition, service, planType: plan.type, price: plan.price, state: quota?.state ?? "NA",
+    primaryMetric: quota?.primaryMetric ?? null, metrics: quota?.metrics ?? [],
+    summary: quota?.primaryMetric ? `${quota.primaryMetric.label} · ${formatPercent(quota.primaryMetric.consumedPercent)} · ${formatServiceQuotaStateLabel(quota.primaryMetric.state)}` : formatFallbackStatusLabel("quota"),
+    details, linkHref: null, linkLabel: null,
+  };
 }
 export { getImpactVisual };

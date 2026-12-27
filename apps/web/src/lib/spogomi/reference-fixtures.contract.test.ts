@@ -9,6 +9,15 @@ type Scenario = { scenario_name: string; mode: string; official: boolean; parent
 
 const scenario = JSON.parse(readFileSync(new URL("../../../../../documentation/features/spogomi-references/fixtures/scenario_cachan_cleanmymap_mixed.json", import.meta.url), "utf8")) as Scenario;
 const placesCsv = readFileSync(new URL("../../../../../documentation/features/spogomi-references/fixtures/cachan_2026_places_SYNTHETIQUES.csv", import.meta.url), "utf8");
+const templatesDirectory = new URL("../../../../../documentation/features/spogomi-references/templates/", import.meta.url);
+
+const expectedTemplateHeaders = {
+  "tickets_places.csv": ["place_id", "order_group_id", "group_preference", "identity_status", "registration_status", "attendance_status", "person_display_name", "source_row_id"],
+  "composition_equipes.csv": ["mode", "team_id", "team_public_name", "place_id", "composition_status", "attendance_status", "day_j_edit_policy"],
+  "mesures_pesees.csv": ["event_id", "team_id", "submission_version", "category_code", "mass_grams", "direct_object_count", "measurement_method", "provenance", "source_reference", "arbitration_comment", "status", "certified_by_ref", "certified_at"],
+  "penalites.csv": ["event_id", "team_id", "submission_version", "penalty_code", "decision_reason", "penalty_points", "decision_status", "proof_reference", "reviewer_ref", "reviewed_at"],
+  "classement_export_lignes.csv": ["event_id", "team_id", "team_public_name", "mode", "regulation_version", "status", "rank", "category_code", "mass_grams", "direct_object_count", "points_category", "points_bruts", "penalites_points", "score_final", "mass_total_grams", "registered_count", "present_verified_count", "source_submission_id"],
+} as const;
 
 function parsePlaces() {
   const [header, ...lines] = placesCsv.trim().split(/\r?\n/);
@@ -39,6 +48,26 @@ function forbiddenManifestPaths(value: unknown, path = "scenario"): string[] {
 }
 
 describe("SPOGOMI mixed reference scenario", () => {
+  it("keeps all five provisional CSV headers stable, separates mass from counts, and excludes sensitive columns", () => {
+    const templateHeaders = Object.fromEntries(Object.entries(expectedTemplateHeaders).map(([fileName]) => {
+      const contents = readFileSync(new URL(fileName, templatesDirectory), "utf8").trim();
+      return [fileName, contents.split(/\r?\n/, 1)[0].split(",")];
+    }));
+
+    expect(templateHeaders).toEqual(expectedTemplateHeaders);
+    expect(Object.keys(templateHeaders)).toHaveLength(5);
+    for (const [fileName, headers] of Object.entries(templateHeaders)) {
+      expect(headers.filter((header) => /email|e_mail|phone|telephone|mobile|barcode|identity_document|passport|nationality|birth|age|address|latitude|longitude|gps|coordinate/i.test(header)), fileName).toEqual([]);
+    }
+    expect(templateHeaders["tickets_places.csv"]).toContain("place_id");
+    expect(templateHeaders["composition_equipes.csv"]).toContain("team_id");
+    expect(templateHeaders["composition_equipes.csv"]).toContain("place_id");
+    expect(templateHeaders["mesures_pesees.csv"]).toContain("mass_grams");
+    expect(templateHeaders["mesures_pesees.csv"]).toContain("direct_object_count");
+    expect(templateHeaders["mesures_pesees.csv"]).toContain("status");
+    expect(templateHeaders["penalites.csv"]).toEqual(expect.arrayContaining(["decision_reason", "proof_reference"]));
+  });
+
   it("keeps one synthetic parent action, two divisions and the 37 existing places without duplication", () => {
     expect(scenario.scenario_name).toBe("SPOGOMI Cachan, démonstration CleanMyMap");
     expect(scenario.mode).toBe("mixed");

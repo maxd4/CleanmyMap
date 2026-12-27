@@ -1,8 +1,8 @@
-export const REPORT_PRODUCTION_OBSERVATION_SCHEMA = "cleanmymap.report-production-observation";
-export const REPORT_PRODUCTION_OBSERVATION_SCHEMA_VERSION = 1;
-export const REPORT_PRODUCTION_OBSERVATION_DATASET_VERSION = "2026-12-25-v1";
+const REPORT_PRODUCTION_OBSERVATION_SCHEMA = "cleanmymap.report-production-observation";
+const REPORT_PRODUCTION_OBSERVATION_SCHEMA_VERSION = 1;
+const REPORT_PRODUCTION_OBSERVATION_DATASET_VERSION = "2026-12-25-v1";
 
-export type ReportProductionEvidenceClass =
+type ReportProductionEvidenceClass =
   | "INSTRUMENTED_MEASUREMENT"
   | "PROVIDER_DECLARATION"
   | "CALCULATED_ESTIMATE"

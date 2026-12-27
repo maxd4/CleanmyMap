@@ -33,7 +33,7 @@ describe("SPOGOMI composition mutation service", () => {
     await expect(moveParticipantToTeam({ supabase: scoped.client as never, event, participantId: "participant-1", teamId: null, divisionId: "division-1", actorClerkId: "organizer" })).resolves.toEqual(result);
     expect(scoped.rpc).toHaveBeenCalledWith("spogomi_move_participant_to_team_for_division", expect.objectContaining({ p_expected_revision: 9, p_team_id: null, p_division_id: "division-1" }));
     const shared = database({ ...result, divisionId: undefined });
-    await expect(moveParticipantToTeam({ supabase: shared.client as never, event: {}, participantId: "participant-1", teamId: "team-1", actorClerkId: "organizer" })).resolves.toMatchObject({ teamId: null });
+    await expect(moveParticipantToTeam({ supabase: shared.client as never, event: { id: "event-1", composition_revision: 0 }, participantId: "participant-1", teamId: "team-1", actorClerkId: "organizer" })).resolves.toMatchObject({ teamId: null });
     expect(shared.rpc).toHaveBeenCalledWith("spogomi_move_participant_to_team", expect.objectContaining({ p_expected_revision: 0 }));
     await expect(moveParticipantToTeam({ supabase: database({ teamId: 7 }).client as never, event, participantId: "p", teamId: null, actorClerkId: "o" })).rejects.toThrow(/déplacement.*invalide/i);
   });

@@ -111,32 +111,68 @@ export function ActionAccessibilitySupportPanel({
         ? "Consultez les conditions indiquées pour l’action ci-dessus. Vous n’avez pas à déclarer un handicap ni à fournir de renseignement médical."
         : "Review the action conditions shown above. You do not need to disclose a disability or medical information."}
     </p>
-    {!isRegistrationConfirmed ? <p className="mt-3 rounded-xl bg-white/80 p-3 text-sm text-violet-950">
+    {!isRegistrationConfirmed ? <RegistrationRequiredNotice fr={fr} /> : null}
+    {isRegistrationConfirmed ? <SupportRequestForm
+      fr={fr}
+      data={data}
+      error={error}
+      isLoading={isLoading}
+      request={request}
+      selectedNeeds={selectedNeeds}
+      trackingConsent={trackingConsent}
+      pending={pending}
+      mutationError={mutationError}
+      onToggleNeed={toggleNeed}
+      onTrackingConsentChange={setTrackingConsentOverride}
+      onSave={() => { void save(); }}
+      onRemove={() => { void remove(); }}
+    /> : null}
+  </section>;
+}
+
+function RegistrationRequiredNotice({ fr }: { fr: boolean }) {
+  return <p className="mt-3 rounded-xl bg-white/80 p-3 text-sm text-violet-950">
       {fr
         ? "Pour partager une demande privée avec l’organisateur, rejoignez d’abord cette action et attendez la confirmation de votre inscription. Utilisez le parcours normal « Rejoindre »."
         : "To share a private request with the organizer, first join this action and wait for registration confirmation. Use the usual Join flow."}
-    </p> : null}
-    {isRegistrationConfirmed ? <div className="mt-3 space-y-3">
+  </p>;
+}
+
+function SupportRequestForm({ fr, data, error, isLoading, request, selectedNeeds, trackingConsent, pending, mutationError, onToggleNeed, onTrackingConsentChange, onSave, onRemove }: {
+  fr: boolean;
+  data?: SupportResponse;
+  error: unknown;
+  isLoading: boolean;
+  request: ActionAccessibilitySupportRequest | null;
+  selectedNeeds: ActionAccessibilityNeed[];
+  trackingConsent: boolean;
+  pending: boolean;
+  mutationError: string | null;
+  onToggleNeed: (need: ActionAccessibilityNeed) => void;
+  onTrackingConsentChange: (value: boolean) => void;
+  onSave: () => void;
+  onRemove: () => void;
+}) {
+  return <div className="mt-3 space-y-3">
       {isLoading ? <p role="status" className="text-sm text-violet-900">Chargement de votre demande…</p> : null}
       {error ? <p role="alert" className="text-sm text-rose-800">La demande privée est momentanément indisponible.</p> : null}
       <fieldset disabled={pending || isLoading || Boolean(error)} className="space-y-2">
         <legend className="text-sm font-bold text-violet-950">{fr ? "De quoi avez-vous besoin pour cette action ? (facultatif)" : "What would help you take part? (optional)"}</legend>
         {ACTION_ACCESSIBILITY_NEEDS.map((need) => <label key={need} className="flex min-h-11 items-start gap-3 rounded-xl border border-violet-100 bg-white px-3 py-2 text-sm text-slate-800">
-          <input type="checkbox" className="mt-1 size-4 accent-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" checked={selectedNeeds.includes(need)} onChange={() => toggleNeed(need)} />
+          <input type="checkbox" className="mt-1 size-4 accent-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" checked={selectedNeeds.includes(need)} onChange={() => onToggleNeed(need)} />
           <span>{NEED_LABELS[need][fr ? "fr" : "en"]}</span>
         </label>)}
       </fieldset>
       <label className="flex items-start gap-3 rounded-xl border border-violet-100 bg-white px-3 py-3 text-sm text-slate-800">
-        <input type="checkbox" className="mt-1 size-4 accent-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" checked={trackingConsent} onChange={(event) => setTrackingConsentOverride(event.target.checked)} disabled={pending || isLoading || Boolean(error)} />
+        <input type="checkbox" className="mt-1 size-4 accent-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" checked={trackingConsent} onChange={(event) => onTrackingConsentChange(event.target.checked)} disabled={pending || isLoading || Boolean(error)} />
         <span>{fr ? "J’accepte un suivi manuel avec l’organisateur le jour de l’action (accueil, contact convenu et fin de participation)." : "I agree to manual check-ins with the organizer on the action day (welcome, agreed contact and end of participation)."}</span>
       </label>
       <p className="text-xs leading-5 text-violet-900/80">{fr ? "Votre demande est visible uniquement par vous et les organisateurs habilités. Elle est supprimée au plus tard 90 jours après la date de l’action. Ne saisissez aucun commentaire médical. Un accompagnement bénévole n’est pas un service professionnel ni une garantie de prise en charge." : "Your request is visible only to you and authorized organizers. It is deleted no later than 90 days after the action date. Do not enter medical notes. Volunteer support is not a professional service or a guarantee of assistance."}</p>
       {mutationError ? <p role="alert" className="text-sm text-rose-800">{mutationError}</p> : null}
       {data?.request ? <p role="status" className="text-xs font-semibold text-violet-900">{fr ? "Demande enregistrée." : "Request saved."}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={pending || selectedNeeds.length === 0} onClick={() => { void save(); }} className="min-h-11 rounded-full bg-violet-800 px-4 py-2 text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:opacity-50">{pending ? (fr ? "Enregistrement…" : "Saving…") : (fr ? "Enregistrer ma demande" : "Save my request")}</button>
-        {request ? <button type="button" disabled={pending} onClick={() => { void remove(); }} className="min-h-11 rounded-full border border-violet-300 bg-white px-4 py-2 text-sm font-bold text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:opacity-50">{fr ? "Annuler et supprimer ma demande" : "Cancel and delete my request"}</button> : null}
+        <button type="button" disabled={pending || selectedNeeds.length === 0} onClick={onSave} className="min-h-11 rounded-full bg-violet-800 px-4 py-2 text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:opacity-50">{pending ? (fr ? "Enregistrement…" : "Saving…") : (fr ? "Enregistrer ma demande" : "Save my request")}</button>
+        {request ? <button type="button" disabled={pending} onClick={onRemove} className="min-h-11 rounded-full border border-violet-300 bg-white px-4 py-2 text-sm font-bold text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:opacity-50">{fr ? "Annuler et supprimer ma demande" : "Cancel and delete my request"}</button> : null}
       </div>
-    </div> : null}
-  </section>;
+  </div>;
 }

@@ -272,46 +272,36 @@ export function ActionCard({
           onShareAction={onShareAction}
         />
       </div>
-
-      <ActionPracticalInformation info={item.practicalInfo} fr={fr} />
-      {authenticated && item.practicalInfo.equipmentNeeds?.length ? <ActionEquipmentNeedsPanel actionId={item.id} authenticated fr={fr} /> : null}
-
-      {isPreAction ? <ActionAccessibilitySupportPanel
-        actionId={item.id}
-        isRegistrationConfirmed={item.participationStatus === "confirmed"}
-        fr={fr}
-      /> : null}
-
-      {authenticated && isPreAction && item.joined && !item.awaitingApproval ? (
-        <>
-          {item.participationStatus === "confirmed" ? <ParticipantVisibilityConsentControl actionId={item.id} fr={fr} /> : null}
-          <ActionBuddyPanel
-            actionId={item.id}
-            fr={fr}
-            hasConfirmedFinalParticipation={item.hasConfirmedFinalParticipation}
-          />
-          {item.participationStatus === "confirmed" ? <ActionRidesPanel actionId={item.id} fr={fr} /> : null}
-        </>
-      ) : null}
-      {authenticated && item.actionPhase === "post_action_complete" && item.participationStatus === "confirmed"
-        ? <ParticipationStructureChoice actionId={item.id} fr={fr} /> : null}
-
-      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
-        <span className="flex flex-wrap items-center gap-2">
-          {footerLabel}
-          {item.eventRef ? (
-            <Link href={buildCommunityEventHref(item.eventRef, "future")} className="font-semibold text-emerald-800 underline underline-offset-2">
-              {fr ? "Voir l’événement communautaire" : "View community event"}
-            </Link>
-          ) : null}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck size={12} className="text-emerald-700" />
-          {fr ? "Inscription sécurisée" : "Protected registration"}
-        </span>
-      </div>
+      <ActionCardAdditionalSections item={item} fr={fr} authenticated={authenticated} isPreAction={isPreAction} footerLabel={footerLabel} />
     </article>
   );
+}
+
+function ActionCardAdditionalSections({ item, fr, authenticated, isPreAction, footerLabel }: {
+  item: JoinableActionItem; fr: boolean; authenticated: boolean; isPreAction: boolean; footerLabel: string;
+}) {
+  const confirmed = item.participationStatus === "confirmed";
+  const showParticipantControls = authenticated && isPreAction && item.joined && !item.awaitingApproval;
+  const showPostActionChoice = authenticated && item.actionPhase === "post_action_complete" && confirmed;
+  return <>
+    <ActionPracticalInformation info={item.practicalInfo} fr={fr} />
+    {authenticated && item.practicalInfo.equipmentNeeds?.length ? <ActionEquipmentNeedsPanel actionId={item.id} authenticated fr={fr} /> : null}
+    {isPreAction ? <ActionAccessibilitySupportPanel actionId={item.id} isRegistrationConfirmed={confirmed} fr={fr} /> : null}
+    {showParticipantControls ? <>
+      {confirmed ? <ParticipantVisibilityConsentControl actionId={item.id} fr={fr} /> : null}
+      <ActionBuddyPanel actionId={item.id} fr={fr} hasConfirmedFinalParticipation={item.hasConfirmedFinalParticipation} />
+      {confirmed ? <ActionRidesPanel actionId={item.id} fr={fr} /> : null}
+    </> : null}
+    {showPostActionChoice ? <ParticipationStructureChoice actionId={item.id} fr={fr} /> : null}
+    <ActionCardFooter item={item} fr={fr} footerLabel={footerLabel} />
+  </>;
+}
+
+function ActionCardFooter({ item, fr, footerLabel }: { item: JoinableActionItem; fr: boolean; footerLabel: string }) {
+  return <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
+    <span className="flex flex-wrap items-center gap-2">{footerLabel}{item.eventRef ? <Link href={buildCommunityEventHref(item.eventRef, "future")} className="font-semibold text-emerald-800 underline underline-offset-2">{fr ? "Voir l’événement communautaire" : "View community event"}</Link> : null}</span>
+    <span className="inline-flex items-center gap-1.5"><ShieldCheck size={12} className="text-emerald-700" />{fr ? "Inscription sécurisée" : "Protected registration"}</span>
+  </div>;
 }
 
 export function QueueRow({

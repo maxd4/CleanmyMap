@@ -11,7 +11,7 @@ import {
 } from "@/lib/reports/report-detail-level";
 import type { ReportGenerationPeriodSelection } from "@/lib/reports/generation-period";
 
-export const DETAIL_LEVEL_OPTIONS = [
+const DETAIL_LEVEL_OPTIONS = [
   {
     id: "concis",
     label: "Concis",

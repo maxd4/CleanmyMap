@@ -36,8 +36,6 @@ import type { RoutePollutionPotential } from "./route-pollution-potential";
 import type { RoutePollutionRelevanceAssessment } from "./route-pollution-relevance";
 import type { RouteNearestRelevantSearch } from "./route-nearest-relevant";
 
-export type { MeetingOpportunity } from "./route-meeting-opportunities";
-
 export {
   isRoutePickupPreference,
 } from "./route-pickup-preference";

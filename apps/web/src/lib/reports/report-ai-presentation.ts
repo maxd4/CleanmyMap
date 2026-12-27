@@ -2,7 +2,7 @@ import type { DetailLevelId } from "./report-pdf-data";
 import type { ReportGenerationHistoryTheme } from "./report-generation-history-contract";
 
 export type ReportAiPresentationMode = "default" | "one_page";
-export type ReportAiVisualStyle = "monochrome" | "colorful";
+type ReportAiVisualStyle = "monochrome" | "colorful";
 export type ReportAiLocale = "fr" | "en";
 
 export type ReportAiPresentation = {
@@ -11,7 +11,7 @@ export type ReportAiPresentation = {
   locale: ReportAiLocale;
 };
 
-export const DEFAULT_REPORT_AI_PRESENTATION: ReportAiPresentation = {
+const DEFAULT_REPORT_AI_PRESENTATION: ReportAiPresentation = {
   mode: "default",
   style: "colorful",
   locale: "fr",

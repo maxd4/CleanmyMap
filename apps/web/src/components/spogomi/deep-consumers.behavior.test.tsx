@@ -44,7 +44,7 @@ const dashboard = {
 };
 
 type ButtonProps = { children?: React.ReactNode; disabled?: boolean; onClick: () => unknown };
-type TextareaProps = { value?: string };
+type TextareaProps = { value?: string; onChange?: (event: { target: { value: string } }) => unknown };
 type LinkProps = { href?: string };
 type StatusProps = { children?: React.ReactNode };
 type InputProps = { value?: string; disabled?: boolean; onChange?: (event: { target: { value: string } }) => unknown };
@@ -103,6 +103,42 @@ describe("SPOGOMI deep consumer states", () => {
     const mutationCall = fetchCalls().reverse().find((call) => call[1]?.method === "POST");
     const payload = jsonBody(mutationCall);
     expect(payload).toEqual(expect.objectContaining({ action: "phase", divisionId: "division-1", phase: "collection" }));
+    renderer.unmount();
+  });
+
+  it("records returns, measurements and reviewed incidents only through their granted field capabilities", async () => {
+    const operational = {
+      ...dashboard,
+      teams: [{ id: "team-1", division_id: "division-1", team_number: 1, public_name: "Alpha" }],
+      returns: [{ team_id: "team-1", returned_at: "2026-11-09T10:00:00Z" }],
+      incidents: [{ id: "incident-1", division_id: "division-1", team_id: "team-1", category: "delay", observed_at: "2026-11-09T10:00:00Z", decision_status: "open" }],
+      measurements: [{ id: "measurement-1", division_id: "division-1", team_id: "team-1", category_rule_id: "category-1", measurement_kind: "mass", status: "pending", revision: 1, updated_at: "2026-11-09T10:00:00Z" }],
+    };
+    fetchMock.mockImplementation((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(init?.method === "POST" ? response({ recorded: true }) : response(operational)));
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<SpogomiFieldOperationsPanel eventId="event-1" capabilities={["arrival", "measurement_entry", "arbitration", "certification"]} />); });
+    await settle();
+    const selects = renderer.root.findAllByType("select");
+    const teamSelects = selects.filter((select) => select.findAllByType("option").some((option) => option.props.value === "team-1"));
+    await act(async () => { teamSelects.forEach((select) => propsOf<SelectProps>(select).onChange?.({ target: { value: "team-1" } })); });
+    const measurementValue = renderer.root.findByProps({ placeholder: "Valeur mesurée" });
+    act(() => { propsOf<InputProps>(measurementValue).onChange?.({ target: { value: "1250" } }); });
+    await act(async () => { renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === "Constater le retour maintenant")?.onClick(); await Promise.resolve(); });
+    await settle();
+    await act(async () => { renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === "Enregistrer la mesure")?.onClick(); await Promise.resolve(); });
+    await settle();
+    const observation = renderer.root.findByProps({ placeholder: "Observation brute, sans décision implicite" });
+    act(() => { propsOf<TextareaProps>(observation).onChange?.({ target: { value: "Retard observé, sans pénalité automatique." } }); });
+    await act(async () => { renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === "Enregistrer l’observation")?.onClick(); await Promise.resolve(); });
+    await settle();
+    const rule = renderer.root.findByProps({ placeholder: "Référence du règlement" });
+    const justification = renderer.root.findByProps({ placeholder: "Justification de la décision" });
+    act(() => { propsOf<InputProps>(rule).onChange?.({ target: { value: "rules-v1 / retard" } }); propsOf<InputProps>(justification).onChange?.({ target: { value: "Seuil documenté et vérifié." } }); });
+    await act(async () => { renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === "Décider un avertissement")?.onClick(); await Promise.resolve(); });
+    await settle();
+    expect(fetchCalls().filter((call) => call[1]?.method === "POST")).toHaveLength(4);
+    expect(fetchCalls().filter((call) => call[1]?.method === "POST").map((call) => jsonBody(call).action)).toEqual(["return", "measurement", "incident", "incident_decision"]);
+    expect(JSON.stringify(renderer.toJSON())).toContain("Décision enregistrée.");
     renderer.unmount();
   });
 
@@ -222,6 +258,24 @@ describe("SPOGOMI deep consumer states", () => {
     renderer.unmount();
   });
 
+  it("abandons a local schedule draft and restores the persisted time", async () => {
+    const persistedDashboard = {
+      ...dashboard,
+      operations: [{ division_id: "division-1", timezone_name: "Europe/Paris", regulation_version: "rules-v1", official_start_at: "2026-11-08T08:00:00.000Z", collection_limit_at: null, sorting_limit_at: null, weighing_start_at: null, weighing_end_at: null, collection_end_at: null }],
+    };
+    fetchMock.mockResolvedValueOnce(response(persistedDashboard));
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<SpogomiFieldOperationsPanel eventId="event-1" capabilities={["timing"]} />); });
+    await settle();
+    const start = renderer.root.findByProps({ name: "officialStartAt" });
+    act(() => { propsOf<InputProps>(start).onChange?.({ target: { value: "2026-11-08T11:00" } }); });
+    expect(renderer.root.findAllByType("button").map(buttonProps).some((button) => button.children === "Abandonner le brouillon")).toBe(true);
+    act(() => { renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === "Abandonner le brouillon")?.onClick(); });
+    expect(propsOf<InputProps>(renderer.root.findByProps({ name: "officialStartAt" })).value).toBe("2026-11-08T09:00");
+    expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "status" })).children).toBe("Brouillon d’horaires abandonné pour cette division.");
+    renderer.unmount();
+  });
+
   it("keeps field-operation controls busy until a mutation settles", async () => {
     let resolvePost!: (value: Response) => void;
     fetchMock.mockImplementation((_input: RequestInfo | URL, init?: RequestInit) => {
@@ -265,6 +319,15 @@ describe("SPOGOMI deep consumer states", () => {
     expect(propsOf<StatusProps>(renderer.root.findByType("h2")).children).toBe("Accueil et présences");
     expect(renderer.root.findAllByType("span").map((node) => propsOf<StatusProps>(node).children)).toContainEqual([1, " participant(s)"]);
     expect(renderer.root.findAllByType("span").map((node) => propsOf<StatusProps>(node).children)).toContain("unknown");
+    renderer.unmount();
+  });
+
+  it("rejects malformed attendance rows instead of rendering partial participant data", async () => {
+    fetchMock.mockResolvedValueOnce(response({ participants: [{ ...attendanceRow("unknown"), team: { number: "1", publicName: "Malformed" } }], total: 1 }));
+    const renderer = renderAttendance();
+    await settle();
+    expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "alert" })).children).toBe("Le pointage a renvoyé un participant invalide.");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Malformed");
     renderer.unmount();
   });
 
@@ -478,6 +541,35 @@ describe("SPOGOMI deep consumer states", () => {
     await act(async () => { publish?.onClick(); await Promise.resolve(); });
     expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "alert" })).children).toBe("La source a changé.");
     expect(renderer.root.findAllByProps({ role: "status" })).toHaveLength(0);
+    renderer.unmount();
+  });
+
+  it("renders a fully mapped preview and rejects a malformed refresh without discarding the last view", async () => {
+    const preview = {
+      currentProjection: { id: "projection-1", projectionRevision: 3, sourceHash: "hash-current", status: "published" },
+      projection: {
+        actionId: "action-1", projectionVersion: "v3", sourceHash: "hash-current", readyForPublication: false,
+        teamsIncluded: 2, participantsPresent: 5, totalWasteMassGrams: 0, cigaretteButtsMassGrams: null, cigaretteButtsCount: 0,
+        categoriesWithoutMapping: ["plastic"], excludedMeasures: [{ teamId: "team-2", categoryCode: "glass", reason: "preuve absente" }],
+        organizer: { name: "Association synthétique", organizerType: "association" }, officialRoute: { fileName: "route-demo.gpx", referenceDistanceKm: 2.4 },
+      },
+    };
+    fetchMock.mockReset().mockResolvedValueOnce(response(preview)).mockResolvedValueOnce(response({ projection: { readyForPublication: true } }));
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<SpogomiConsolidationPanel eventId="event-1" />); });
+    await settle();
+    const rendered = JSON.stringify(renderer.toJSON());
+    expect(rendered).toContain("0 g");
+    expect(rendered).toContain("non renseigné");
+    expect(rendered).toContain("Catégories sans correspondance");
+    expect(rendered).toContain("Mesures exclues");
+    expect(rendered).toContain("route-demo.gpx");
+    expect(rendered).toContain("Association synthétique");
+    expect(renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === "Publier le bilan")?.disabled).toBe(true);
+    await act(async () => { renderer.root.findAllByType("button").map(buttonProps).find((button) => button.children === "Actualiser")?.onClick(); await Promise.resolve(); });
+    await settle();
+    expect(propsOf<StatusProps>(renderer.root.findByProps({ role: "alert" })).children).toBe("L’aperçu du bilan a renvoyé une réponse invalide.");
+    expect(JSON.stringify(renderer.toJSON())).toContain("route-demo.gpx");
     renderer.unmount();
   });
 

@@ -16,25 +16,38 @@ const GAMIFICATION_TABS = [
 
 export type GamificationTab = (typeof GAMIFICATION_TABS)[number]["id"];
 
+const FIXED_TARGET_TABS: Record<string, GamificationTab> = {
+  "gamification-reconciliation-history": "acquired",
+  "gamification-level-progress": "acquired",
+  "spogomi-collection": "badges",
+  "gamification-terrain-specializations": "badges",
+  "gamification-progressions-new": "discover",
+  "gamification-milestones-new": "discover",
+  "gamification-progressions": "badges",
+  "gamification-milestones": "badges",
+};
+
 export function tabForGamificationTarget(id: string, summary?: GamificationSummary): GamificationTab | null {
-  if (id === "gamification-reconciliation-history" || id === "gamification-level-progress" || id.startsWith("acquired-progression-")) return "acquired";
-  if (id === "spogomi-collection" || id === "gamification-terrain-specializations") return "badges";
-  if (id === "gamification-progressions-new" || id === "gamification-milestones-new") return "discover";
-  if (id === "gamification-progressions" || id === "gamification-milestones") return "badges";
-  if (id.startsWith("progression-")) {
-    const item = summary?.progressions.find((entry) => `progression-${entry.id}` === id);
-    if (item?.state === "not_started") return "discover";
-    if (item?.state === "in_progress") return "active";
-    if (item?.state === "completed") return "acquired";
-    return null;
-  }
-  if (id.startsWith("milestone-")) {
-    const item = summary?.milestones.find((entry) => `milestone-${entry.id}` === id);
-    if (item?.state === "completed") return "acquired";
-    if (item?.state === "in_progress") return "active";
-    if (item?.state === "not_started") return "discover";
-  }
+  if (id.startsWith("acquired-progression-")) return "acquired";
+  const fixedTab = FIXED_TARGET_TABS[id];
+  if (fixedTab) return fixedTab;
+  if (id.startsWith("progression-")) return progressionTargetTab(id, summary);
+  if (id.startsWith("milestone-")) return milestoneTargetTab(id, summary);
   return null;
+}
+
+function progressionTargetTab(id: string, summary?: GamificationSummary): GamificationTab | null {
+  const item = summary?.progressions.find((entry) => `progression-${entry.id}` === id);
+  return item?.state === "completed" ? "acquired"
+    : item?.state === "in_progress" ? "active"
+      : item?.state === "not_started" ? "discover" : null;
+}
+
+function milestoneTargetTab(id: string, summary?: GamificationSummary): GamificationTab | null {
+  const item = summary?.milestones.find((entry) => `milestone-${entry.id}` === id);
+  return item?.state === "completed" ? "acquired"
+    : item?.state === "in_progress" ? "active"
+      : item?.state === "not_started" ? "discover" : null;
 }
 
 export function mountedGamificationTarget(id: string, summary?: GamificationSummary): string {

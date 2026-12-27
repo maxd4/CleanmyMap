@@ -3,7 +3,11 @@ import type { OsmNodeInput, OsmWayInput, PedestrianNetworkEdge } from "./pedestr
 type Builder = {
   nodes: Map<string, OsmNodeInput & { componentId: string | null }>;
   edges: PedestrianNetworkEdge[];
-  connections: Array<{ fromNodeId: string; toNodeId: string; edgeKey: string }>;
+  connections: Array<{
+    fromNodeId: string;
+    toNodeId: string;
+    edgeKey: string;
+  }>;
 };
 
 type ResolvedSegment = {

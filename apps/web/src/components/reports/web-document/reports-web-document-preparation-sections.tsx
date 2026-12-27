@@ -2,12 +2,10 @@
 
 import { CalendarDays, MapPin } from "lucide-react";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
-import { ReportsAdvancedFiltersPanel } from "./reports-advanced-filters-panel";
 import {
   REPORT_MODULE_DEFINITIONS,
   periodLabel,
   type ModuleState,
-  type ReportAdvancedFilters,
   type ReportPdfTheme,
   type SelectedPeriodId,
 } from "./reports-web-document.shared";
@@ -445,38 +443,6 @@ export function ReportsModuleControls(props: {
           );
         })}
       </div>
-    </div>
-  );
-}
-
-export function ReportsAdvancedFilterControls(props: {
-  filters: ReportAdvancedFilters;
-  onChange: (filters: ReportAdvancedFilters) => void;
-  availability: "available" | "unavailable";
-  open: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/70">
-      <button
-        type="button"
-        aria-expanded={props.open}
-        aria-controls="reports-advanced-filters"
-        onClick={props.onToggle}
-        className="flex min-h-12 w-full items-center justify-between px-4 text-left text-sm font-black text-slate-900"
-      >
-        <span>Filtres avancés</span>
-        <span aria-hidden="true" className="text-slate-500">
-          {props.open ? "−" : "+"}
-        </span>
-      </button>
-      {props.open ? (
-        <ReportsAdvancedFiltersPanel
-          filters={props.filters}
-          onChange={props.onChange}
-          actionMediaAvailability={props.availability}
-        />
-      ) : null}
     </div>
   );
 }

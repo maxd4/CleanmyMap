@@ -40,10 +40,20 @@ import {
 } from "./cigarette-butts-engine";
 import {
   normalizeClearedCigaretteButtsMeasurements,
-  resolveFallbackCigaretteButtsInputSource,
-  resolveUnambiguousCigaretteButtsSourceReplacement,
   type MeasurementClearFlags,
 } from "./cigarette-butts-clearing";
+import {
+  canonicalInputSource,
+  inferExplicitMeasurementFields,
+  isScalarInputSource,
+  normalizeCount,
+  normalizeNullableNonNegative,
+  readScalarSourceValue,
+  resolveUserInputSource,
+  sameMeasurementValue,
+  toLotSource,
+  type CigaretteButtsMeasurementField,
+} from "./cigarette-butts-user-source";
 
 export {
   aggregateCigaretteButtsLots,
@@ -81,34 +91,6 @@ export type {
   CigaretteButtsRecalculationStatus,
   RawCigaretteButtsMeasurementInput,
 } from "./cigarette-butts-engine";
-
-function normalizeNullableNonNegative(
-  value: number | null | undefined,
-): number | null {
-  if (value === null || value === undefined) return null;
-  return Number.isFinite(value) && value >= 0 ? value : null;
-}
-
-function normalizeCount(value: number | null | undefined): number | null {
-  const normalized = normalizeNullableNonNegative(value);
-  return normalized === null ? null : Math.trunc(normalized);
-}
-
-function canonicalInputSource(
-  source: CigaretteButtsInputSource | undefined,
-): CigaretteButtsInputSource | undefined {
-  return source === "mass" ? "mass_kg" : source;
-}
-
-function isScalarInputSource(
-  source: CigaretteButtsInputSource | null | undefined,
-): source is "count" | "mass" | "mass_kg" | "volume_l" {
-  return source === "count" || source === "mass" || source === "mass_kg" || source === "volume_l";
-}
-
-function toLotSource(source: CigaretteButtsInputSource): CigaretteButtsLotSource {
-  return source === "mass" ? "mass_kg" : source as CigaretteButtsLotSource;
-}
 
 /**
  * Calculates all scalar equivalents from the one source the user entered.
@@ -371,6 +353,51 @@ function hasPersistedLotSnapshot(
     persisted?.cigaretteButtsLotsSummary !== undefined;
 }
 
+type HistoricalLotResults = NonNullable<ActionCigaretteButtsMeasurements["cigaretteButtsLotResults"]>;
+
+function resolveHistoricalLotFormulaVersion(
+  results: HistoricalLotResults,
+  fallbackVersion: string | null | undefined,
+): string | null {
+  const versions = new Set(results.flatMap((result) => [
+    result.massConversionFormulaVersion,
+    result.volumeConversionFormulaVersion,
+  ]).filter((version): version is string => Boolean(version)));
+  if (versions.size !== 1) return fallbackVersion ?? null;
+  return versions.values().next().value ?? fallbackVersion ?? null;
+}
+
+function resolveHistoricalLotCondition(
+  results: HistoricalLotResults,
+  lots: readonly CigaretteButtsLotInput[],
+  fallback: CigaretteButtsMeasurementInput["cigaretteButtsCondition"],
+): ActionMegotsCondition | null {
+  return results[0]?.condition ?? lots[0]?.condition ?? resolveCondition(fallback);
+}
+
+function resolveHistoricalLotProvenance(
+  lots: readonly CigaretteButtsLotInput[],
+  results: HistoricalLotResults,
+  massKg: number | null,
+  fallback: CigaretteButtsMeasurementInput,
+): Pick<ActionCigaretteButtsMeasurements,
+  "cigaretteButtsCountProvenance" | "cigaretteButtsMassProvenance" | "cigaretteButtsVolumeProvenance" | "cigaretteButtsRecalculationStatus"
+> {
+  const hasOnlyCountLots = lots.length > 0 && lots.every((lot) => lot.source === "count");
+  const hasVolumeLot = lots.some((lot) => lot.source === "volume_l");
+  const hasDerivedLot = lots.some((lot) => lot.source !== "count");
+  return {
+    cigaretteButtsCountProvenance: hasOnlyCountLots ? "counted" : "unknown",
+    cigaretteButtsMassProvenance: results.length === 0 && massKg !== null
+      ? resolveProvenance(fallback.cigaretteButtsMassProvenance, "unknown")
+      : "unknown",
+    cigaretteButtsVolumeProvenance: hasVolumeLot
+      ? resolveProvenance(fallback.cigaretteButtsVolumeProvenance, "measured")
+      : "unknown",
+    cigaretteButtsRecalculationStatus: hasDerivedLot ? "not_recalculable" : "not_applicable",
+  };
+}
+
 function preserveUnrecalculableLotSnapshot(
   lots: CigaretteButtsLotInput[],
   persisted: Pick<
@@ -386,38 +413,19 @@ function preserveUnrecalculableLotSnapshot(
   const massKg = summary
     ? summary.totalMassKg
     : normalizeNullableNonNegative(fallbackInput.cigaretteButtsMassKg);
-  const hasDerivedLot = normalizedLots.some((lot) => lot.source !== "count");
-  const hasVolumeLot = normalizedLots.some((lot) => lot.source === "volume_l");
-  const formulaVersions = new Set(
-    results.flatMap((result) => [
-      result.massConversionFormulaVersion,
-      result.volumeConversionFormulaVersion,
-    ]).filter((version): version is string => Boolean(version)),
-  );
+  const provenance = resolveHistoricalLotProvenance(normalizedLots, results, massKg, fallbackInput);
   return {
     cigaretteButtsCount: count,
     cigaretteButtsMassKg: massKg,
-    cigaretteButtsVolumeLiters: hasVolumeLot
+    cigaretteButtsVolumeLiters: normalizedLots.some((lot) => lot.source === "volume_l")
       ? summary?.totalVolumeLiters ?? normalizeNullableNonNegative(fallbackInput.cigaretteButtsVolumeLiters)
       : null,
-    cigaretteButtsCondition: results[0]?.condition ?? normalizedLots[0]?.condition ??
-      resolveCondition(fallbackInput.cigaretteButtsCondition),
-    cigaretteButtsCountProvenance: normalizedLots.length > 0 &&
-      normalizedLots.every((lot) => lot.source === "count")
-      ? "counted"
-      : "unknown",
-    cigaretteButtsMassProvenance: results.length === 0 && massKg !== null
-      ? resolveProvenance(fallbackInput.cigaretteButtsMassProvenance, "unknown")
-      : "unknown",
-    cigaretteButtsVolumeProvenance: hasVolumeLot
-      ? resolveProvenance(fallbackInput.cigaretteButtsVolumeProvenance, "measured")
-      : "unknown",
-    cigaretteButtsConversionFormulaVersion: formulaVersions.size === 1
-      ? [...formulaVersions][0]!
-      : fallbackInput.cigaretteButtsConversionFormulaVersion ?? null,
-    cigaretteButtsRecalculationStatus: hasDerivedLot
-      ? "not_recalculable"
-      : "not_applicable",
+    cigaretteButtsCondition: resolveHistoricalLotCondition(results, normalizedLots, fallbackInput.cigaretteButtsCondition),
+    ...provenance,
+    cigaretteButtsConversionFormulaVersion: resolveHistoricalLotFormulaVersion(
+      results,
+      fallbackInput.cigaretteButtsConversionFormulaVersion,
+    ),
     cigaretteButtsLots: normalizedLots,
     cigaretteButtsLotResults: results,
     cigaretteButtsLotsSummary: summary,
@@ -457,6 +465,7 @@ export function normalizeCigaretteButtsMeasurementsFromUserInput(
   const inputSource = resolveUserInputSource(
     effectiveInput,
     existingMeasurements,
+    inferCigaretteButtsInputSource,
     explicitMeasurementFields,
   );
   const cleared = normalizeClearedCigaretteButtsMeasurements(
@@ -469,49 +478,93 @@ export function normalizeCigaretteButtsMeasurementsFromUserInput(
   );
   if (cleared) return cleared;
   const explicitInputSource = hasExplicitInputSource(effectiveInput, existingMeasurements);
+  return normalizeResolvedUserInput({
+    rawInput: input,
+    effectiveInput,
+    existingMeasurements,
+    inputSource,
+    clearFlags,
+    explicitInputSource,
+    options,
+  });
+}
+
+type ResolvedUserInput = {
+  readonly rawInput: RawCigaretteButtsMeasurementInput;
+  readonly effectiveInput: RawCigaretteButtsMeasurementInput;
+  readonly existingMeasurements: ActionCigaretteButtsMeasurements | null | undefined;
+  readonly inputSource: CigaretteButtsInputSource;
+  readonly clearFlags: ReturnType<typeof readMeasurementClearFlags>;
+  readonly explicitInputSource: boolean;
+  readonly options: {
+    preserveExplicitNulls?: boolean;
+    explicitNullFields?: CigaretteButtsMeasurementField[];
+  };
+};
+
+function scalarFieldForLotSource(source: CigaretteButtsLotSource): CigaretteButtsMeasurementField {
+  if (source === "count") return "cigaretteButtsCount";
+  if (source === "mass_kg") return "cigaretteButtsMassKg";
+  return "cigaretteButtsVolumeLiters";
+}
+
+function scalarValuesMatchExisting(
+  input: RawCigaretteButtsMeasurementInput,
+  existing: ActionCigaretteButtsMeasurements,
+): boolean {
+  return sameMeasurementValue(normalizeCount(input.cigaretteButtsCount), existing.cigaretteButtsCount) &&
+    sameMeasurementValue(normalizeNullableNonNegative(input.cigaretteButtsMassKg), existing.cigaretteButtsMassKg) &&
+    sameMeasurementValue(normalizeNullableNonNegative(input.cigaretteButtsVolumeLiters), existing.cigaretteButtsVolumeLiters);
+}
+
+function canReusePersistedScalarMeasurement(
+  existing: ActionCigaretteButtsMeasurements | null | undefined,
+  scalarSource: CigaretteButtsLotSource | null,
+  scalarCondition: ActionMegotsCondition | null,
+  existingScalarSource: CigaretteButtsLotSource | null,
+  sameValues: boolean,
+): boolean {
+  return Boolean(existing && scalarSource && scalarCondition === existing.cigaretteButtsCondition &&
+    sameValues && existingScalarSource === scalarSource);
+}
+
+function normalizedScalarInput(
+  input: RawCigaretteButtsMeasurementInput,
+  existing: ActionCigaretteButtsMeasurements | null | undefined,
+  inputSource: CigaretteButtsInputSource,
+): ActionCigaretteButtsMeasurements | null {
   const scalarSource = isScalarInputSource(inputSource) ? toLotSource(inputSource) : null;
-  const scalarValue = scalarSource === "count"
-    ? normalizeCount(effectiveInput.cigaretteButtsCount)
-    : scalarSource === "mass_kg"
-      ? normalizeNullableNonNegative(effectiveInput.cigaretteButtsMassKg)
-      : scalarSource === "volume_l"
-        ? normalizeNullableNonNegative(effectiveInput.cigaretteButtsVolumeLiters)
-        : null;
-  const scalarCondition = resolveCondition(effectiveInput.cigaretteButtsCondition);
-  const existingScalarSource = isScalarInputSource(inferCigaretteButtsInputSource(existingMeasurements))
-    ? toLotSource(inferCigaretteButtsInputSource(existingMeasurements))
+  const scalarValue = scalarSource
+    ? readScalarSourceValue(input, scalarFieldForLotSource(scalarSource))
     : null;
-  const sameScalarValuesAsExisting = existingMeasurements !== null && existingMeasurements !== undefined &&
-    sameMeasurementValue(normalizeCount(effectiveInput.cigaretteButtsCount), existingMeasurements.cigaretteButtsCount) &&
-    sameMeasurementValue(normalizeNullableNonNegative(effectiveInput.cigaretteButtsMassKg), existingMeasurements.cigaretteButtsMassKg) &&
-    sameMeasurementValue(normalizeNullableNonNegative(effectiveInput.cigaretteButtsVolumeLiters), existingMeasurements.cigaretteButtsVolumeLiters);
-  if (
-    existingMeasurements &&
-    scalarSource &&
-    scalarCondition === existingMeasurements.cigaretteButtsCondition &&
-    sameScalarValuesAsExisting &&
-    existingScalarSource === scalarSource
-  ) {
-    return existingMeasurements;
+  const scalarCondition = resolveCondition(input.cigaretteButtsCondition);
+  const existingSource = inferCigaretteButtsInputSource(existing);
+  const existingScalarSource = isScalarInputSource(existingSource) ? toLotSource(existingSource) : null;
+  const sameValues = existing ? scalarValuesMatchExisting(input, existing) : false;
+  if (existing && canReusePersistedScalarMeasurement(existing, scalarSource, scalarCondition, existingScalarSource, sameValues)) {
+    return existing;
   }
-  if (scalarSource && scalarValue !== null && scalarCondition) {
-    const reuseHistoricalVersions = existingMeasurements !== null &&
-      existingMeasurements !== undefined &&
-      sameScalarValuesAsExisting &&
-      existingScalarSource === scalarSource;
-    return calculateCigaretteButtsMeasurementFromSource({
-      source: scalarSource,
-      value: scalarValue,
-      condition: scalarCondition,
-      volumeConversionVersion: reuseHistoricalVersions
-        ? existingMeasurements.cigaretteButtsVolumeConversionFormulaVersion
-        : undefined,
-      massConversionVersion: reuseHistoricalVersions
-        ? existingMeasurements.cigaretteButtsConversionFormulaVersion
-        : undefined,
-    });
-  }
-  const sourceSpecificInput = buildSourceSpecificInput(effectiveInput, inputSource, explicitInputSource);
+  if (!scalarSource || scalarValue === null || !scalarCondition) return null;
+
+  const reuseHistoricalVersions = existing !== null && existing !== undefined &&
+    sameValues && existingScalarSource === scalarSource;
+  return calculateCigaretteButtsMeasurementFromSource({
+    source: scalarSource,
+    value: scalarValue,
+    condition: scalarCondition,
+    volumeConversionVersion: reuseHistoricalVersions ? existing.cigaretteButtsVolumeConversionFormulaVersion : undefined,
+    massConversionVersion: reuseHistoricalVersions ? existing.cigaretteButtsConversionFormulaVersion : undefined,
+  });
+}
+
+function normalizeResolvedUserInput(context: ResolvedUserInput): ActionCigaretteButtsMeasurements {
+  const scalar = normalizedScalarInput(context.effectiveInput, context.existingMeasurements, context.inputSource);
+  if (scalar) return scalar;
+  const sourceSpecificInput = buildSourceSpecificInput(
+    context.effectiveInput,
+    context.inputSource,
+    context.explicitInputSource,
+  );
   const normalized = normalizeCigaretteButtsMeasurements({
     cigaretteButtsCount: sourceSpecificInput.cigaretteButtsCount,
     cigaretteButtsMassKg: sourceSpecificInput.cigaretteButtsMassKg,
@@ -521,12 +574,12 @@ export function normalizeCigaretteButtsMeasurementsFromUserInput(
   });
   preserveHistoricalMeasurementProvenance(
     normalized,
-    existingMeasurements,
-    inputSource,
-    clearFlags,
-    explicitInputSource,
+    context.existingMeasurements,
+    context.inputSource,
+    context.clearFlags,
+    context.explicitInputSource,
   );
-  return applyExplicitMeasurementNulls(normalized, input, options);
+  return applyExplicitMeasurementNulls(normalized, context.rawInput, context.options);
 }
 
 function mergeExistingMeasurementInput(
@@ -612,10 +665,6 @@ function applyExplicitMeasurementNulls(
   return result;
 }
 
-function sameMeasurementValue(left: number | null, right: number | null): boolean {
-  return left === right;
-}
-
 function sameCountAndMass(
   left: Pick<ActionCigaretteButtsMeasurements, "cigaretteButtsCount" | "cigaretteButtsMassKg">,
   right: Pick<ActionCigaretteButtsMeasurements, "cigaretteButtsCount" | "cigaretteButtsMassKg">,
@@ -624,119 +673,6 @@ function sameCountAndMass(
     sameMeasurementValue(left.cigaretteButtsCount, right.cigaretteButtsCount) &&
     sameMeasurementValue(left.cigaretteButtsMassKg, right.cigaretteButtsMassKg)
   );
-}
-
-function resolveUserInputSource(
-  input: RawCigaretteButtsMeasurementInput,
-  existingMeasurements: ActionCigaretteButtsMeasurements | null | undefined,
-  explicitMeasurementFields: readonly string[] = [],
-): CigaretteButtsInputSource {
-  if (!existingMeasurements) {
-    return input.cigaretteButtsInputSource ?? "unknown";
-  }
-
-  const persistedSource = inferCigaretteButtsInputSource(existingMeasurements);
-  const countChanged =
-    input.cigaretteButtsCount !== undefined &&
-    !sameMeasurementValue(
-      normalizeCount(input.cigaretteButtsCount),
-      existingMeasurements.cigaretteButtsCount,
-    );
-  const massChanged =
-    input.cigaretteButtsMassKg !== undefined &&
-    !sameMeasurementValue(
-      normalizeNullableNonNegative(input.cigaretteButtsMassKg),
-      existingMeasurements.cigaretteButtsMassKg,
-    );
-  const volumeChanged =
-    input.cigaretteButtsVolumeLiters !== undefined &&
-    !sameMeasurementValue(
-      normalizeNullableNonNegative(input.cigaretteButtsVolumeLiters),
-      existingMeasurements.cigaretteButtsVolumeLiters,
-    );
-  const replacementCandidates = resolveUnambiguousCigaretteButtsSourceReplacement(
-    persistedSource,
-    input,
-    explicitMeasurementFields,
-    countChanged,
-    massChanged,
-    volumeChanged,
-  );
-  const explicitSource = input.cigaretteButtsInputSource;
-  if (isScalarInputSource(explicitSource)) {
-    const sourceValueChanged = explicitSource === "count"
-      ? countChanged
-      : explicitSource === "mass" || explicitSource === "mass_kg"
-        ? massChanged
-        : volumeChanged;
-    const canonicalPersistedSource = canonicalInputSource(persistedSource);
-    const sourceField = scalarMeasurementField(explicitSource);
-    const sourceWasSubmitted = sourceField !== null && explicitMeasurementFields.includes(sourceField);
-    const persistedField = scalarMeasurementField(persistedSource);
-    const persistedSourceWasCleared = persistedField !== null && (
-      persistedField === "cigaretteButtsCount"
-        ? input.cigaretteButtsCount === null
-        : persistedField === "cigaretteButtsMassKg"
-          ? input.cigaretteButtsMassKg === null
-          : input.cigaretteButtsVolumeLiters === null
-    );
-    const sourceValue = sourceField === "cigaretteButtsCount"
-      ? normalizeCount(input.cigaretteButtsCount)
-      : sourceField === "cigaretteButtsMassKg"
-        ? normalizeNullableNonNegative(input.cigaretteButtsMassKg)
-        : sourceField === "cigaretteButtsVolumeLiters"
-          ? normalizeNullableNonNegative(input.cigaretteButtsVolumeLiters)
-          : null;
-    if (
-      sourceValue !== null &&
-      (
-        sourceValueChanged ||
-        canonicalPersistedSource === canonicalInputSource(explicitSource) ||
-        (sourceWasSubmitted && persistedSourceWasCleared && persistedField !== sourceField)
-      ) &&
-      (replacementCandidates.length === 0 ||
-        replacementCandidates.length === 1 && replacementCandidates[0] === canonicalInputSource(explicitSource))
-    ) {
-      return explicitSource;
-    }
-  }
-  if (replacementCandidates.length === 1) return replacementCandidates[0];
-  if (replacementCandidates.length > 1) return persistedSource;
-  if (countChanged || massChanged || volumeChanged) {
-    return resolveFallbackCigaretteButtsInputSource(
-      input.cigaretteButtsInputSource,
-      persistedSource,
-      countChanged,
-      massChanged,
-      volumeChanged,
-    );
-  }
-
-  // A condition-only edit must follow the persisted source. An ambiguous
-  // historical pair stays ambiguous, regardless of a forged payload hint.
-  return persistedSource;
-}
-
-function inferExplicitMeasurementFields(
-  input: RawCigaretteButtsMeasurementInput,
-): Array<"cigaretteButtsCount" | "cigaretteButtsMassKg" | "cigaretteButtsVolumeLiters"> {
-  const fields = [
-    "cigaretteButtsCount",
-    "cigaretteButtsMassKg",
-    "cigaretteButtsVolumeLiters",
-  ] as const;
-  return fields.filter((field): field is typeof fields[number] =>
-    Object.prototype.hasOwnProperty.call(input, field),
-  );
-}
-
-function scalarMeasurementField(
-  source: CigaretteButtsInputSource,
-): "cigaretteButtsCount" | "cigaretteButtsMassKg" | "cigaretteButtsVolumeLiters" | null {
-  if (source === "count") return "cigaretteButtsCount";
-  if (source === "mass" || source === "mass_kg") return "cigaretteButtsMassKg";
-  if (source === "volume_l") return "cigaretteButtsVolumeLiters";
-  return null;
 }
 
 export function hasCigaretteButtsMeasurement(

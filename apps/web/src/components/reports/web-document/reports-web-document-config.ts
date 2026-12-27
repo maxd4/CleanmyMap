@@ -70,7 +70,3 @@ export function buildResumeNoticeLines(params: {
   }
   return lines;
 }
-
-export function getScopeOptionsKey(kind: string): "accounts" | "associations" | "arrondissements" {
-  return kind === "account" ? "accounts" : kind === "association" ? "associations" : "arrondissements";
-}

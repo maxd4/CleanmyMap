@@ -11,14 +11,14 @@ import {
 } from "@/lib/reports/ai-markdown-export";
 import { resolveReportAiPresentation, type ReportAiPresentation } from "@/lib/reports/report-ai-presentation";
 
-export const REPORT_AI_PACKAGE_MANIFEST_VERSION = 1 as const;
-export const REPORT_AI_TEMPLATE_VERSION = "template-v1" as const;
-export const MAX_REPORT_AI_PACKAGE_BYTES = 1024 * 1024;
-export const MAX_REPORT_AI_PACKAGE_WORKING_BYTES = 5 * 1024 * 1024;
-export const MAX_REPORT_AI_CSV_BYTES = 256 * 1024;
-export const MAX_REPORT_AI_TEMPLATE_ASSET_BYTES = 256 * 1024;
-export const MAX_REPORT_AI_PACKAGE_FILES = 16;
-export const MAX_REPORT_AI_PACKAGE_ROWS = 100;
+const REPORT_AI_PACKAGE_MANIFEST_VERSION = 1 as const;
+const REPORT_AI_TEMPLATE_VERSION = "template-v1" as const;
+const MAX_REPORT_AI_PACKAGE_BYTES = 1024 * 1024;
+const MAX_REPORT_AI_PACKAGE_WORKING_BYTES = 5 * 1024 * 1024;
+const MAX_REPORT_AI_CSV_BYTES = 256 * 1024;
+const MAX_REPORT_AI_TEMPLATE_ASSET_BYTES = 256 * 1024;
+const MAX_REPORT_AI_PACKAGE_FILES = 16;
+const MAX_REPORT_AI_PACKAGE_ROWS = 100;
 
 export class ReportAiPackageLimitError extends Error {
   constructor(message = "Le paquet de rapport IA dépasse une limite de ressources.") {

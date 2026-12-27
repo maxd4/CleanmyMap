@@ -871,6 +871,23 @@ describe("SPOGOMI consumer components", () => {
     renderer.unmount();
   });
 
+  it("rejects a pending team request without linking an identity and renders the decision note", async () => {
+    fetchMock.mockReset();
+    const pending = { id: "join-reject", teamId: "team-1", requesterClerkId: "requester-1", status: "pending", matchedParticipantId: null, verificationNote: null, resolutionNote: null, createdAt: "2026-06-01T09:00:00.000Z" };
+    fetchMock.mockResolvedValueOnce(jsonResponse({ requests: [pending] }))
+      .mockResolvedValueOnce(jsonResponse({ status: "rejected" }))
+      .mockResolvedValueOnce(jsonResponse({ requests: [{ ...pending, status: "rejected", resolutionNote: "Aucun rapprochement vérifié." }] }));
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<SpogomiTeamJoinRequestsPanel eventId="event-1" teams={[{ id: "team-1", public_name: "Alpha", team_number: 1 }]} participants={[]} />); });
+    await act(flushEffects);
+    await act(async () => { findButton(renderer, "Refuser").props.onClick(); await flushEffects(); });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(fetchMock.mock.calls[1]?.[1]?.body as string)).toEqual({ requestId: "join-reject", status: "rejected", matchedParticipantId: undefined, verificationNote: undefined, resolutionNote: undefined });
+    expect(JSON.stringify(renderer.toJSON())).toContain("Refusée");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Aucun rapprochement vérifié.");
+    renderer.unmount();
+  });
+
   it("clears team join selections and ignores a late decision error from the previous event", async () => {
     fetchMock.mockReset();
     let rejectDecision!: (reason: unknown) => void;

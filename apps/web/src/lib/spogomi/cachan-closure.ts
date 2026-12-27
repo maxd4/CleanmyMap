@@ -24,7 +24,10 @@ type CachanSyntheticTeamResult = {
   placeIds: string[];
   compositionStatus: string;
   attendanceStatus: string;
+  initialMeasurementState: string;
   presentParticipants: number;
+  rawScore: number;
+  penaltyPoints: number;
   score: number;
   scoreLabel: "synthetic_final";
   massGrams: number;
@@ -167,10 +170,15 @@ function buildTeamResult(team: BaseTeam, division: BaseDivision): CachanSyntheti
   if (JSON.stringify(team.place_ids) !== JSON.stringify(closureTeam.present_place_ids)) {
     throw new Error(`Synthetic attendance must preserve the final composition for ${team.team_ref}`);
   }
-  const calculation = calculateSpogomiCompetitionResult(buildCompetitionInput(team, division, closureTeam));
+  const competitionInput = buildCompetitionInput(team, division, closureTeam);
+  const calculation = calculateSpogomiCompetitionResult(competitionInput);
   if (calculation.officialScore === null || calculation.scoreStatus !== "official" || calculation.buttsPerParticipant === null) {
     throw new Error(`Synthetic closure result is incomplete for ${team.team_ref}`);
   }
+  const penaltyPoints = (competitionInput.appliedPenalties ?? []).reduce(
+    (total, penalty) => total + penalty.points,
+    0,
+  );
   return {
     teamRef: team.team_ref,
     divisionRef: team.division_ref,
@@ -178,7 +186,10 @@ function buildTeamResult(team: BaseTeam, division: BaseDivision): CachanSyntheti
     placeIds: [...team.place_ids],
     compositionStatus: closureTeam.composition_status,
     attendanceStatus: closureTeam.attendance_status,
+    initialMeasurementState: team.initial_measurement_state,
     presentParticipants: closureTeam.present_place_ids.length,
+    rawScore: calculation.officialScore + penaltyPoints,
+    penaltyPoints,
     score: calculation.officialScore,
     scoreLabel: "synthetic_final",
     massGrams: calculation.physicalTotals.massGrams ?? 0,
