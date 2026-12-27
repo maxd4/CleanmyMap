@@ -26,11 +26,22 @@ function InclusiveParticipationCard({ action }: { action: Action }) {
         {action.accessibilityPausePlan ? <p className="cmm-text-body cmm-text-primary"><strong>Pauses :</strong> {action.accessibilityPausePlan}</p> : null}
         {action.accessibilityEarlyDeparturePlan ? <p className="cmm-text-body cmm-text-primary"><strong>Sortie anticipée :</strong> {action.accessibilityEarlyDeparturePlan}</p> : null}
         {action.accessibilityAlternativeMissions.length > 0 ? <div><p className="font-semibold">Missions alternatives prévues</p><ul className="list-disc pl-5">{action.accessibilityAlternativeMissions.map((mission) => <li key={mission}>{mission}</li>)}</ul></div> : null}
-        {action.accessibilityConditionsSource || action.accessibilityConditionsVerifiedAt ? <p className="cmm-text-caption text-violet-800">Conditions renseignées depuis {action.accessibilityConditionsSource || "source non précisée"}{action.accessibilityConditionsVerifiedAt ? ` · vérifiées le ${action.accessibilityConditionsVerifiedAt}` : " · date inconnue"}. Vérification à reconduire si le tracé ou les conditions ont changé.</p> : null}
+        {action.accessibilityConditionsSource || action.accessibilityConditionsVerifiedAt ? (
+          <p className="cmm-text-caption text-violet-800">
+            Conditions renseignées depuis {action.accessibilityConditionsSource || "source non précisée"}
+            {action.accessibilityConditionsVerifiedAt
+              ? ` · vérifiées le ${action.accessibilityConditionsVerifiedAt}`
+              : " · date inconnue"}
+            . Vérification à reconduire si le tracé ou les conditions ont changé.
+          </p>
+        ) : null}
         {action.accessibilityAlternativeRoute ? (
           <div className="rounded-xl bg-violet-50 p-3 text-sm">
             <p className="font-semibold">Itinéraire alternatif sélectionné · version {action.accessibilityAlternativeRoute.versionId}</p>
-            <p>{action.accessibilityAlternativeRoute.routeCount} parcours · sélectionné le {new Date(action.accessibilityAlternativeRoute.appliedAt).toLocaleDateString("fr-FR")}</p>
+            <p>
+              {action.accessibilityAlternativeRoute.routeCount} parcours · sélectionné le{" "}
+              {new Date(action.accessibilityAlternativeRoute.appliedAt).toLocaleDateString("fr-FR")}
+            </p>
             {!action.accessibilityAlternativeRoute.isCurrentVersion ? <p className="font-semibold text-amber-800">Cette sélection ne correspond plus à la version active ; sa validité doit être revue.</p> : null}
             <p className="text-xs">Le tracé est une référence planifiée et ne garantit pas l’accessibilité actuelle.</p>
           </div>

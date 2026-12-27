@@ -5,6 +5,7 @@ import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmField, CmmInput, CmmSelect } from "@/components/ui/cmm-field";
 import type { ActionParticipationReviewItem } from "@/lib/actions/participation/group-participation";
 import { aggregateCigaretteButtsLots, type CigaretteButtsLotInput, type CigaretteButtsLotSource } from "@/lib/waste/cigarette-butts";
+import { parseDraft } from "./action-participant-impact-parsing";
 
 type Props = {
   actionId: string;
@@ -13,7 +14,7 @@ type Props = {
   onSaved: () => void;
 };
 
-type Draft = {
+export type Draft = {
   mode: "automatic" | "individual";
   wasteKg: string;
   wasteCondition: "sec" | "humide" | "mouille";
@@ -24,12 +25,16 @@ type Draft = {
   buttsLots: DraftButtsLot[] | null;
 };
 
-type DraftButtsLot = {
+export type DraftButtsLot = {
   id: string;
   source: CigaretteButtsLotSource;
   value: string;
   condition: "propre" | "humide" | "mouille";
 };
+
+type ButtsLotSummaryResult = NonNullable<
+  NonNullable<ActionParticipationReviewItem["individualImpact"]>["cigaretteButtsLots"]
+>["results"][number];
 
 const EMPTY_DRAFT: Omit<Draft, "mode"> = {
   wasteKg: "",
@@ -54,11 +59,11 @@ function draftFromParticipant(participant: ActionParticipationReviewItem): Draft
   const measurement = participant.individualImpact;
   return {
     mode: measurement ? "individual" : "automatic",
-    wasteKg: measurement?.wasteKg === null || measurement?.wasteKg === undefined ? "" : String(measurement.wasteKg),
+    wasteKg: formatDraftMeasurement(measurement?.wasteKg),
     wasteCondition: measurement?.wasteCondition ?? "sec",
     wasteMeasurementMethod: measurement?.wasteMeasurementMethod ?? EMPTY_DRAFT.wasteMeasurementMethod,
-    buttsCount: measurement?.cigaretteButtsCount === null || measurement?.cigaretteButtsCount === undefined ? "" : String(measurement.cigaretteButtsCount),
-    buttsMassKg: measurement?.cigaretteButtsMassKg === null || measurement?.cigaretteButtsMassKg === undefined ? "" : String(measurement.cigaretteButtsMassKg),
+    buttsCount: formatDraftMeasurement(measurement?.cigaretteButtsCount),
+    buttsMassKg: formatDraftMeasurement(measurement?.cigaretteButtsMassKg),
     buttsCondition: measurement?.cigaretteButtsCondition ?? "propre",
     buttsLots: measurement?.cigaretteButtsLots?.lots.map((lot) => ({
       id: lot.id,
@@ -69,54 +74,12 @@ function draftFromParticipant(participant: ActionParticipationReviewItem): Draft
   };
 }
 
+function formatDraftMeasurement(value: number | null | undefined): string {
+  return value == null ? "" : String(value);
+}
+
 function formatNumber(value: number | null, fr: boolean, maximumFractionDigits = 2): string {
   return value === null ? "NA" : value.toLocaleString(fr ? "fr-FR" : "en-US", { maximumFractionDigits });
-}
-
-function parseLotsDraft(draft: Draft, fr: boolean, wasteKg: number | null) {
-  const sourceLots = draft.buttsLots ?? [];
-  const lots: CigaretteButtsLotInput[] = [];
-  for (const lot of sourceLots) {
-    const value = lot.value.trim() === "" ? null : Number(lot.value);
-    if (value === null || !Number.isFinite(value) || value < 0 || (lot.source === "count" && !Number.isInteger(value))) {
-      return { error: fr ? "Chaque lot doit avoir une valeur valide." : "Each lot must have a valid value." };
-    }
-    lots.push({ id: lot.id, source: lot.source, value, condition: lot.condition });
-  }
-  if (sourceLots.length === 0 && (draft.buttsCount.trim() !== "" || draft.buttsMassKg.trim() !== "")) {
-    return { error: fr ? "L’ancienne mesure est ambiguë : choisissez explicitement la source du lot." : "The legacy measurement is ambiguous: explicitly choose the lot source." };
-  }
-  const hasWaste = wasteKg !== null;
-  const invalidWaste = hasWaste && !Number.isFinite(wasteKg);
-  const duplicateLots = lots.length > 0 && aggregateCigaretteButtsLots(lots).lots.length !== lots.length;
-  if (invalidWaste || duplicateLots) {
-    return { error: fr ? "Les mesures doivent être numériques et les identifiants de lots distincts." : "Measurements must be numeric and lot identifiers must be distinct." };
-  }
-  if (!hasWaste && lots.length === 0) {
-    return { error: fr ? "Renseignez au moins une mesure, ou repassez en quote-part automatique." : "Enter at least one measurement, or switch back to automatic share." };
-  }
-  return { wasteKg, buttsLots: lots, buttsCount: null, buttsMassKg: null, hasWaste, hasButts: lots.length > 0 };
-}
-
-function parseLegacyDraft(draft: Draft, fr: boolean, wasteKg: number | null) {
-  const buttsCount = draft.buttsCount.trim() === "" ? null : Number(draft.buttsCount);
-  const buttsMassKg = draft.buttsMassKg.trim() === "" ? null : Number(draft.buttsMassKg);
-  const hasWaste = wasteKg !== null;
-  const hasButts = buttsCount !== null || buttsMassKg !== null;
-  if ((hasWaste && !Number.isFinite(wasteKg)) || (hasButts && (!Number.isFinite(buttsCount ?? 0) || !Number.isFinite(buttsMassKg ?? 0)))) {
-    return { error: fr ? "Les mesures doivent être numériques." : "Measurements must be numeric." };
-  }
-  if (!hasWaste && !hasButts) {
-    return { error: fr ? "Renseignez au moins une mesure, ou repassez en quote-part automatique." : "Enter at least one measurement, or switch back to automatic share." };
-  }
-  return { wasteKg, buttsCount, buttsMassKg, buttsLots: null, hasWaste, hasButts };
-}
-
-function parseDraft(draft: Draft, fr: boolean) {
-  const wasteKg = draft.wasteKg.trim() === "" ? null : Number(draft.wasteKg);
-  return draft.buttsLots !== null
-    ? parseLotsDraft(draft, fr, wasteKg)
-    : parseLegacyDraft(draft, fr, wasteKg);
 }
 
 async function persistImpactMeasurement(
@@ -126,7 +89,7 @@ async function persistImpactMeasurement(
   fr: boolean,
 ): Promise<string | null> {
   const parsed = parseDraft(draft, fr);
-  if ("error" in parsed && parsed.error) return parsed.error;
+  if ("error" in parsed) return parsed.error;
   const { wasteKg, buttsCount, buttsMassKg, buttsLots, hasWaste, hasButts } = parsed;
   try {
     const response = await fetch(`/api/actions/${encodeURIComponent(actionId)}/participant-impact`, {
@@ -196,11 +159,31 @@ function ImpactMeasurementSummary({
       {measurement.cigaretteButtsLots ? (
         <div>
           <p>Mégots : {measurement.cigaretteButtsLots.lots.length} lot(s) · {formatNumber(measurement.cigaretteButtsLots.summary.totalCount, fr, 0)} comparables · {measurement.cigaretteButtsLots.summary.estimatedCount > 0 ? "part estimée" : "comptés"}</p>
-          <p className="pl-3 text-slate-600">{measurement.cigaretteButtsLots.results.map((lot) => `${lot.source === "count" ? `${formatNumber(lot.value, fr, 0)} comptés` : lot.source === "mass_kg" ? `${formatNumber(lot.value, fr, 3)} kg brut` : `${formatNumber(lot.value, fr, 3)} L brut`} → ${formatNumber(lot.count, fr, 0)} · ${lot.condition}`).join(" · ")}</p>
+          <p className="pl-3 text-slate-600">
+            {measurement.cigaretteButtsLots.results.map((lot) => formatButtsLotSummary(lot, fr)).join(" · ")}
+          </p>
         </div>
-      ) : measurement.cigaretteButtsCount !== null || measurement.cigaretteButtsMassKg !== null ? <p>Mégots : {measurement.cigaretteButtsCount !== null ? `${formatNumber(measurement.cigaretteButtsCount, fr, 0)} comptés` : `${formatNumber(measurement.cigaretteButtsMassKg, fr, 3)} kg brut`} · {measurement.cigaretteButtsCondition ?? "condition inconnue"} · {formatNumber(measurement.comparableButtsCount, fr, 0)} comparables ({measurement.comparableButtsProvenance ?? "NA"})</p> : null}
+      ) : measurement.cigaretteButtsCount !== null || measurement.cigaretteButtsMassKg !== null ? (
+        <p>
+          Mégots : {measurement.cigaretteButtsCount !== null
+            ? `${formatNumber(measurement.cigaretteButtsCount, fr, 0)} comptés`
+            : `${formatNumber(measurement.cigaretteButtsMassKg, fr, 3)} kg brut`}
+          {" · "}{measurement.cigaretteButtsCondition ?? "condition inconnue"}
+          {" · "}{formatNumber(measurement.comparableButtsCount, fr, 0)} comparables
+          {" ("}{measurement.comparableButtsProvenance ?? "NA"}{")"}
+        </p>
+      ) : null}
     </div>
   );
+}
+
+function formatButtsLotSummary(lot: ButtsLotSummaryResult, fr: boolean): string {
+  const rawValue = lot.source === "count"
+    ? `${formatNumber(lot.value, fr, 0)} comptés`
+    : lot.source === "mass_kg"
+      ? `${formatNumber(lot.value, fr, 3)} kg brut`
+      : `${formatNumber(lot.value, fr, 3)} L brut`;
+  return `${rawValue} → ${formatNumber(lot.count, fr, 0)} · ${lot.condition}`;
 }
 
 function ImpactAutomaticControls({ fr, setDraft }: { fr: boolean; setDraft: Dispatch<SetStateAction<Draft>> }) {
@@ -325,7 +308,13 @@ function ImpactIndividualForm({
               </div>
             </div>
           ))}
-          {draft.buttsLots.length === 0 ? <p className="text-xs text-slate-600">{fr ? "Ajoutez un lot pour enregistrer une attribution. Une ancienne paire nombre/masse n’est jamais convertie automatiquement en deux lots." : "Add a lot to save an attribution. A legacy count/mass pair is never automatically converted into two lots."}</p> : null}
+          {draft.buttsLots.length === 0 ? (
+            <p className="text-xs text-slate-600">
+              {fr
+                ? "Ajoutez un lot pour enregistrer une attribution. Une ancienne paire nombre/masse n’est jamais convertie automatiquement en deux lots."
+                : "Add a lot to save an attribution. A legacy count/mass pair is never automatically converted into two lots."}
+            </p>
+          ) : null}
           {draft.buttsLots.length > 0 ? (() => {
             const candidateLots = draft.buttsLots.flatMap((lot) => {
               const value = Number(lot.value);
@@ -334,7 +323,14 @@ function ImpactIndividualForm({
                 : [];
             });
             const summary = aggregateCigaretteButtsLots(candidateLots).summary;
-            return <p className="text-xs text-slate-700">{fr ? "Total lots :" : "Lot total:"} {formatNumber(summary.totalCount, fr, 0)} {fr ? "comparables" : "comparable"} · {formatNumber(summary.countedCount, fr, 0)} {fr ? "comptés" : "counted"} · {formatNumber(summary.estimatedCount, fr, 0)} {fr ? "estimés" : "estimated"}</p>;
+            return (
+              <p className="text-xs text-slate-700">
+                {fr ? "Total lots:" : "Lot total:"} {formatNumber(summary.totalCount, fr, 0)}
+                {" "}{fr ? "comparables" : "comparable"} · {formatNumber(summary.countedCount, fr, 0)}
+                {" "}{fr ? "comptés" : "counted"} · {formatNumber(summary.estimatedCount, fr, 0)}
+                {" "}{fr ? "estimés" : "estimated"}
+              </p>
+            );
           })() : null}
         </div>
       )}
@@ -508,7 +504,9 @@ export function ActionParticipantImpactEditor({ actionId, participants, fr, onSa
           {fr ? "Attribution individuelle de l’impact" : "Individual impact attribution"}
         </p>
         <p className="mt-1 cmm-text-small cmm-text-secondary">
-          {fr ? "Les mesures ne concernent que les participations confirmées. Les valeurs brutes sont conservées ; la conversion humide est réservée à la gamification." : "Measurements apply only to confirmed participations. Raw values are preserved; moisture conversion is reserved for gamification."}
+          {fr
+            ? "Les mesures ne concernent que les participations confirmées. Les valeurs brutes sont conservées ; la conversion humide est réservée à la gamification."
+            : "Measurements apply only to confirmed participations. Raw values are preserved; moisture conversion is reserved for gamification."}
         </p>
       </div>
       {participants.length > 0 ? (

@@ -73,19 +73,83 @@ function usePublicActions(locale: string) {
   return { actions, actionQuery, setActionQuery, status, nextCursor, partialSource, filteredActions, loadActions };
 }
 
+function publicActionsStatusMessage(
+  status: OpportunitiesStatus,
+  actionsCount: number,
+  filteredCount: number,
+  fr: boolean,
+): { message: string; role?: "status" | "alert" } | null {
+  if (status === "loading") {
+    return { message: fr ? "Chargement des inscriptions admissibles…" : "Loading eligible registrations…", role: "status" };
+  }
+  if (status === "error") {
+    return { message: fr ? "Les collectes publiques sont indisponibles." : "Public collections are unavailable.", role: "alert" };
+  }
+  if (status === "idle") {
+    return { message: fr ? "Chargez les collectes dont l’inscription est ouverte." : "Load collections with open registration." };
+  }
+  if (status !== "success") return null;
+  if (actionsCount === 0) {
+    return { message: fr ? "Aucune inscription publique n’est actuellement ouverte." : "No public registrations are currently open." };
+  }
+  if (filteredCount === 0) {
+    return { message: fr ? "Aucune collecte ne correspond à la recherche." : "No collection matches the search." };
+  }
+  return null;
+}
+
 function PublicActionsCard({ fr, ...state }: ReturnType<typeof usePublicActions> & { fr: boolean }) {
   const { actions, actionQuery, setActionQuery, status, nextCursor, partialSource, filteredActions, loadActions } = state;
-  return <CmmCard className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">{fr ? "Collectes publiques ouvertes" : "Open public collections"}</h2><button type="button" onClick={() => void loadActions()} disabled={status === "loading"}>{status === "loading" ? (fr ? "Chargement…" : "Loading…") : (fr ? "Actualiser" : "Refresh")}</button></div>
-    <label className="block">{fr ? "Rechercher une collecte" : "Search collections"}<input className="cmm-input mt-1 w-full" type="search" value={actionQuery} onChange={event => setActionQuery(event.target.value)} /></label>
-    {status === "loading" ? <p role="status">{fr ? "Chargement des inscriptions admissibles…" : "Loading eligible registrations…"}</p> : null}
-    {status === "error" ? <p role="alert">{fr ? "Les collectes publiques sont indisponibles." : "Public collections are unavailable."}</p> : null}
-    {status === "idle" ? <p>{fr ? "Chargez les collectes dont l’inscription est ouverte." : "Load collections with open registration."}</p> : null}
-    {status === "success" && actions.length === 0 ? <p>{fr ? "Aucune inscription publique n’est actuellement ouverte." : "No public registrations are currently open."}</p> : null}
-    {status === "success" && actions.length > 0 && filteredActions.length === 0 ? <p>{fr ? "Aucune collecte ne correspond à la recherche." : "No collection matches the search."}</p> : null}
-    <ul className="divide-y divide-border">{filteredActions.map(action => <li className="py-3" key={action.id}><h3 className="font-semibold">{action.title || (fr ? "Collecte publique" : "Public collection")}</h3><time dateTime={action.actionDate}>{action.actionDate}</time><p>{action.locationLabel}</p><a className="underline" href={`/sections/rejoindre-une-action?actionId=${encodeURIComponent(action.id)}`}>{fr ? "Voir et rejoindre" : "View and join"}</a></li>)}</ul>
-    {partialSource ? <p role="status">{fr ? "Une partie des sources reste à parcourir." : "Some source results still need to be scanned."}</p> : null}
-    {nextCursor && status !== "loading" ? <button type="button" onClick={() => void loadActions(nextCursor)}>{fr ? "Charger plus de collectes admissibles" : "Load more eligible collections"}</button> : null}
-  </CmmCard>;
+  const statusMessage = publicActionsStatusMessage(status, actions.length, filteredActions.length, fr);
+  const refreshLabel = status === "loading"
+    ? fr ? "Chargement…" : "Loading…"
+    : fr ? "Actualiser" : "Refresh";
+
+  return (
+    <CmmCard className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-bold">{fr ? "Collectes publiques ouvertes" : "Open public collections"}</h2>
+        <button type="button" onClick={() => void loadActions()} disabled={status === "loading"}>
+          {refreshLabel}
+        </button>
+      </div>
+      <label className="block">
+        {fr ? "Rechercher une collecte" : "Search collections"}
+        <input
+          className="cmm-input mt-1 w-full"
+          type="search"
+          value={actionQuery}
+          onChange={(event) => setActionQuery(event.target.value)}
+        />
+      </label>
+      {statusMessage ? <p role={statusMessage.role}>{statusMessage.message}</p> : null}
+      <ul className="divide-y divide-border">
+        {filteredActions.map((action) => (
+          <li className="py-3" key={action.id}>
+            <h3 className="font-semibold">{action.title || (fr ? "Collecte publique" : "Public collection")}</h3>
+            <time dateTime={action.actionDate}>{action.actionDate}</time>
+            <p>{action.locationLabel}</p>
+            <a
+              className="underline"
+              href={`/sections/rejoindre-une-action?actionId=${encodeURIComponent(action.id)}`}
+            >
+              {fr ? "Voir et rejoindre" : "View and join"}
+            </a>
+          </li>
+        ))}
+      </ul>
+      {partialSource ? (
+        <p role="status">
+          {fr ? "Une partie des sources reste à parcourir." : "Some source results still need to be scanned."}
+        </p>
+      ) : null}
+      {nextCursor && status !== "loading" ? (
+        <button type="button" onClick={() => void loadActions(nextCursor)}>
+          {fr ? "Charger plus de collectes admissibles" : "Load more eligible collections"}
+        </button>
+      ) : null}
+    </CmmCard>
+  );
 }
 
 export function EnterpriseOpportunitiesPanel({ locale }: { locale: "fr" | "en" }) {
@@ -96,10 +160,36 @@ export function EnterpriseOpportunitiesPanel({ locale }: { locale: "fr" | "en" }
   const publicActions = usePublicActions(locale);
   const projection = selectedRef ? resolveCatalogEntity(selectedRef, logic.enrichedEntries) : null;
   const selectedActor = projection?.directoryEntry ? { ...projection.directoryEntry, distanceKm: null } : null;
-  return <div className="space-y-5">
-    <CmmCard className="space-y-2"><h2 className="font-bold">{fr ? "Associations, partenaires et collaborations" : "Associations, partners and collaborations"}</h2><p>{fr ? "Les structures proviennent de l’annuaire public canonique. Les demandes privées et les coordonnées non publiées ne sont pas exposées ici." : "Organizations come from the canonical public directory. Private requests and unpublished contact details are not exposed here."}</p></CmmCard>
-    <AnnuaireDirectoryCatalog logic={logic} fr={fr} preferences={preferences} onPreferences={setPreferences} onOpenProfile={setSelectedRef} />
-    <PublicActionsCard fr={fr} {...publicActions} />
-    {projection ? <AnnuairePartnerDrawer entry={selectedActor} projection={projection} onOpenEntity={setSelectedRef} isOpen onClose={() => setSelectedRef(null)} fr={fr} /> : null}
-  </div>;
+  return (
+    <div className="space-y-5">
+      <CmmCard className="space-y-2">
+        <h2 className="font-bold">
+          {fr ? "Associations, partenaires et collaborations" : "Associations, partners and collaborations"}
+        </h2>
+        <p>
+          {fr
+            ? "Les structures proviennent de l’annuaire public canonique. Les demandes privées et les coordonnées non publiées ne sont pas exposées ici."
+            : "Organizations come from the canonical public directory. Private requests and unpublished contact details are not exposed here."}
+        </p>
+      </CmmCard>
+      <AnnuaireDirectoryCatalog
+        logic={logic}
+        fr={fr}
+        preferences={preferences}
+        onPreferences={setPreferences}
+        onOpenProfile={setSelectedRef}
+      />
+      <PublicActionsCard fr={fr} {...publicActions} />
+      {projection ? (
+        <AnnuairePartnerDrawer
+          entry={selectedActor}
+          projection={projection}
+          onOpenEntity={setSelectedRef}
+          isOpen
+          onClose={() => setSelectedRef(null)}
+          fr={fr}
+        />
+      ) : null}
+    </div>
+  );
 }

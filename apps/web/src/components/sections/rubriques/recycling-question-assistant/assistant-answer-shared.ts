@@ -231,16 +231,88 @@ export type AmbiguousCardboardCopy = Pick<Answer, "kind" | "tone" | "badge" | "t
 
 export const AMBIGUOUS_CARDBOARD_COPY: Record<AmbiguousCardboardMode, Record<Locale, AmbiguousCardboardCopy>> = {
   material: {
-    fr: { kind: "unknown", tone: "amber", badge: "Nature du carton à préciser", title: "La matière carton ne suffit pas à déterminer la filière", summary: "Précise s'il s'agit d'un emballage, d'un objet en carton ou d'un carton composite avant de choisir un bac.", bullets: ["Un emballage carton vide peut se trier, même avec une trace de graisse.", "Une matière seule, un carton composite ou un objet non identifié ne prouve pas qu'il s'agit d'un emballage.", "Ne choisis pas le bac papier-carton avant d'avoir identifié l'objet."], nextStep: "Précise la nature exacte de l'objet : emballage vide, boîte, carton composite ou autre objet." },
-    en: { kind: "unknown", tone: "amber", badge: "Specify the cardboard item", title: "Cardboard material alone is not enough to choose a route", summary: "Say whether it is packaging, a cardboard object or composite cardboard before choosing a bin.", bullets: ["Empty cardboard packaging can be recycled, even with a grease mark.", "Material alone, composite cardboard or an unidentified object does not prove that it is packaging.", "Do not choose the paper-and-cardboard bin before identifying the item."], nextStep: "Specify the item: empty packaging, box, composite carton or another cardboard object." },
+    fr: {
+      kind: "unknown",
+      tone: "amber",
+      badge: "Nature du carton à préciser",
+      title: "La matière carton ne suffit pas à déterminer la filière",
+      summary: "Précise s'il s'agit d'un emballage, d'un objet en carton ou d'un carton composite avant de choisir un bac.",
+      bullets: [
+        "Un emballage carton vide peut se trier, même avec une trace de graisse.",
+        "Une matière seule, un carton composite ou un objet non identifié ne prouve pas qu'il s'agit d'un emballage.",
+        "Ne choisis pas le bac papier-carton avant d'avoir identifié l'objet.",
+      ],
+      nextStep: "Précise la nature exacte de l'objet : emballage vide, boîte, carton composite ou autre objet.",
+    },
+    en: {
+      kind: "unknown",
+      tone: "amber",
+      badge: "Specify the cardboard item",
+      title: "Cardboard material alone is not enough to choose a route",
+      summary: "Say whether it is packaging, a cardboard object or composite cardboard before choosing a bin.",
+      bullets: [
+        "Empty cardboard packaging can be recycled, even with a grease mark.",
+        "Material alone, composite cardboard or an unidentified object does not prove that it is packaging.",
+        "Do not choose the paper-and-cardboard bin before identifying the item.",
+      ],
+      nextStep: "Specify the item: empty packaging, box, composite carton or another cardboard object.",
+    },
   },
   contamination: {
-    fr: { kind: "unknown", tone: "amber", badge: "Contamination du carton à préciser", title: "La contamination du carton ne permet pas de choisir le bac", summary: "Précise la nature de la contamination avant de choisir une filière : une salissure générique ne prouve pas qu'il s'agit de graisse alimentaire.", bullets: ["Une contamination décrite comme sale, souillée ou contaminée peut être alimentaire, chimique ou autre.", "Une trace de graisse alimentaire sur un emballage vide suit la consigne papier-carton, mais elle doit être établie.", "Ne choisis pas le bac papier-carton tant que la nature de la contamination n'est pas connue."], nextStep: "Précise la contamination : trace alimentaire, produit chimique ou autre souillure." },
-    en: { kind: "unknown", tone: "amber", badge: "Specify the cardboard contamination", title: "The cardboard contamination is not enough to choose a bin", summary: "Specify the contamination before choosing a route: generic dirt does not prove that it is food grease.", bullets: ["Dirt, soiling or contamination can be food-related, chemical or something else.", "A food-grease mark on empty packaging follows the paper-and-cardboard guidance, but it must be established.", "Do not choose the paper-and-cardboard bin while the contamination is unknown."], nextStep: "Specify the contamination: food residue, chemical product or another type of soiling." },
+    fr: {
+      kind: "unknown",
+      tone: "amber",
+      badge: "Contamination du carton à préciser",
+      title: "La contamination du carton ne permet pas de choisir le bac",
+      summary: "Précise la nature de la contamination avant de choisir une filière : une salissure générique ne prouve pas qu'il s'agit de graisse alimentaire.",
+      bullets: [
+        "Une contamination décrite comme sale, souillée ou contaminée peut être alimentaire, chimique ou autre.",
+        "Une trace de graisse alimentaire sur un emballage vide suit la consigne papier-carton, mais elle doit être établie.",
+        "Ne choisis pas le bac papier-carton tant que la nature de la contamination n'est pas connue.",
+      ],
+      nextStep: "Précise la contamination : trace alimentaire, produit chimique ou autre souillure.",
+    },
+    en: {
+      kind: "unknown",
+      tone: "amber",
+      badge: "Specify the cardboard contamination",
+      title: "The cardboard contamination is not enough to choose a bin",
+      summary: "Specify the contamination before choosing a route: generic dirt does not prove that it is food grease.",
+      bullets: [
+        "Dirt, soiling or contamination can be food-related, chemical or something else.",
+        "A food-grease mark on empty packaging follows the paper-and-cardboard guidance, but it must be established.",
+        "Do not choose the paper-and-cardboard bin while the contamination is unknown.",
+      ],
+      nextStep: "Specify the contamination: food residue, chemical product or another type of soiling.",
+    },
   },
   hazardous: {
-    fr: { kind: "decheterie", tone: "rose", badge: "Contamination à vérifier", title: "Un carton contaminé par un produit doit suivre une filière vérifiée", summary: "Ne le mets pas automatiquement dans le bac de tri : vérifie la filière locale pour les déchets chimiques ou dangereux.", bullets: ["La peinture, les solvants, les huiles et autres produits chimiques ne suivent pas le tri ordinaire.", "Garde l'objet isolé et ne l'ouvre pas si son contenu est incertain.", "La filière dépend du produit et de la consigne de la collectivité."], nextStep: "Identifie le produit et vérifie la déchèterie ou la filière locale pour déchets dangereux." },
-    en: { kind: "decheterie", tone: "rose", badge: "Contamination to verify", title: "Cardboard contaminated by a product needs a verified route", summary: "Do not automatically put it in recycling: check the local route for chemical or hazardous waste.", bullets: ["Paint, solvents, oils and other chemicals do not follow ordinary recycling.", "Keep the item isolated and do not open it if its contents are uncertain.", "The route depends on the product and local-authority guidance."], nextStep: "Identify the product and check the recycling center or local hazardous-waste route." },
+    fr: {
+      kind: "decheterie",
+      tone: "rose",
+      badge: "Contamination à vérifier",
+      title: "Un carton contaminé par un produit doit suivre une filière vérifiée",
+      summary: "Ne le mets pas automatiquement dans le bac de tri : vérifie la filière locale pour les déchets chimiques ou dangereux.",
+      bullets: [
+        "La peinture, les solvants, les huiles et autres produits chimiques ne suivent pas le tri ordinaire.",
+        "Garde l'objet isolé et ne l'ouvre pas si son contenu est incertain.",
+        "La filière dépend du produit et de la consigne de la collectivité.",
+      ],
+      nextStep: "Identifie le produit et vérifie la déchèterie ou la filière locale pour déchets dangereux.",
+    },
+    en: {
+      kind: "decheterie",
+      tone: "rose",
+      badge: "Contamination to verify",
+      title: "Cardboard contaminated by a product needs a verified route",
+      summary: "Do not automatically put it in recycling: check the local route for chemical or hazardous waste.",
+      bullets: [
+        "Paint, solvents, oils and other chemicals do not follow ordinary recycling.",
+        "Keep the item isolated and do not open it if its contents are uncertain.",
+        "The route depends on the product and local-authority guidance.",
+      ],
+      nextStep: "Identify the product and check the recycling center or local hazardous-waste route.",
+    },
   },
 };
 

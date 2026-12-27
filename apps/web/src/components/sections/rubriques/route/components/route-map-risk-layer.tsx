@@ -123,13 +123,41 @@ export function RouteRiskHeatmapControls({
     ["waste", fr ? "Déchets" : "Waste", "#e2e8f0"],
     ["mixed", fr ? "Mixte" : "Mixed", "#e2e8f0"],
   ];
-  return <div className="pointer-events-auto absolute bottom-3 left-3 right-3 z-[1000] rounded-2xl border border-white/15 bg-slate-950/90 p-3 text-white shadow-xl backdrop-blur-xl" data-route-risk-heatmap>
+  return (
+    <div
+      className="pointer-events-auto absolute bottom-3 left-3 right-3 z-[1000] rounded-2xl border border-white/15 bg-slate-950/90 p-3 text-white shadow-xl backdrop-blur-xl"
+      data-route-risk-heatmap
+    >
     <div className="flex flex-wrap items-center justify-between gap-3">
       <fieldset>
         <legend className="cmm-text-caption font-black uppercase tracking-[0.16em] text-emerald-100/75">{fr ? "Couche de risque théorique" : "Theoretical risk layer"}</legend>
-        <button type="button" aria-pressed={visible} onClick={onToggleVisibility} className="mt-2 min-h-10 rounded-full border border-white/25 px-3 py-1.5 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">{visible ? (fr ? "Masquer la projection" : "Hide projection") : (fr ? "Afficher la projection" : "Show projection")}</button>
+        <button
+          type="button"
+          aria-pressed={visible}
+          onClick={onToggleVisibility}
+          className="mt-2 min-h-10 rounded-full border border-white/25 px-3 py-1.5 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300"
+        >
+          {visible
+            ? fr ? "Masquer la projection" : "Hide projection"
+            : fr ? "Afficher la projection" : "Show projection"}
+        </button>
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={fr ? "Filtrer la couche de risque" : "Filter risk layer"}>
-          {buttons.map(([value, label, color]) => <button key={value} type="button" aria-pressed={category === value} onClick={() => onChange?.(value)} className={`rounded-full border px-3 py-1.5 text-xs font-black transition ${category === value ? "border-white bg-white/15" : "border-white/15 bg-white/[0.04] hover:border-white/35"}`}><span aria-hidden="true" className={`mr-1.5 inline-block h-2 w-2 rounded-full border border-slate-300 ${category === value ? "ring-2 ring-emerald-300 ring-offset-1 ring-offset-slate-950" : ""}`} style={{ backgroundColor: color }} />{label}</button>)}
+          {buttons.map(([value, label, color]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={category === value}
+              onClick={() => onChange?.(value)}
+              className={`rounded-full border px-3 py-1.5 text-xs font-black transition ${category === value ? "border-white bg-white/15" : "border-white/15 bg-white/[0.04] hover:border-white/35"}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`mr-1.5 inline-block h-2 w-2 rounded-full border border-slate-300 ${category === value ? "ring-2 ring-emerald-300 ring-offset-1 ring-offset-slate-950" : ""}`}
+                style={{ backgroundColor: color }}
+              />
+              {label}
+            </button>
+          ))}
         </div>
       </fieldset>
       <div className="text-right text-xs font-semibold text-slate-200/80">
@@ -138,9 +166,16 @@ export function RouteRiskHeatmapControls({
         <p className="text-emerald-100/70">{fr ? "Ce n’est pas une mesure de pollution observée." : "This is not a measurement of observed pollution."}</p>
       </div>
     </div>
-    <p className="mt-2 text-xs font-semibold text-slate-200/75">{fr ? "La bordure indique la catégorie sélectionnée ; la couleur indique uniquement l’intensité du risque théorique." : "The border marks the selected category; color indicates theoretical risk intensity only."}</p>
+    <p className="mt-2 text-xs font-semibold text-slate-200/75">
+      {fr
+        ? "La bordure indique la catégorie sélectionnée ; la couleur indique uniquement l’intensité du risque théorique."
+        : "The border marks the selected category; color indicates theoretical risk intensity only."}
+    </p>
     <div className="mt-2 flex items-center gap-3 text-xs font-semibold text-slate-200/75" aria-label={fr ? "Légende de l’intensité du risque" : "Risk intensity legend"}>
-      <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-green-600" />0–49</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500" />50–74</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-red-600" />75–100</span>
+      <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-green-600" />0–49</span>
+      <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500" />50–74</span>
+      <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-red-600" />75–100</span>
     </div>
-  </div>;
+    </div>
+  );
 }

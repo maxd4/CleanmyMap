@@ -1,8 +1,9 @@
-import type { RouteGeometry, RouteGeometryLeg, RouteTopology } from "./route-contract";
-import { PLANNER_WALKING_SPEED_KM_PER_HOUR } from "../actions/route-target-distance.ts";
+import type { RouteGeometry, RouteTopology } from "./route-contract";
 import { settleMultiSourcePedestrianDistances } from "./pedestrian-network-access-settlement";
 import { indexPedestrianGraph, resolvePedestrianSourceGroups } from "./pedestrian-network-access-resolution";
 import { appendDirectedPedestrianEdges } from "./pedestrian-network-import-edges";
+import { resolveExactDirectedEdgePoints } from "./pedestrian-network-edge-resolution";
+import { routeThroughPedestrianNetworkCore } from "./pedestrian-network-route-through";
 
 export const PEDESTRIAN_NETWORK_IMPORTER_VERSION = "pedestrian-network-v3" as const;
 export const PEDESTRIAN_NETWORK_KEY = "paris-pantheon-jardin-des-plantes" as const;
@@ -470,85 +471,6 @@ export function resolvePedestrianNetworkPoint(
   return nearest && nearest.distanceM <= maxSnapDistanceM ? nearest : null;
 }
 
-const EXACT_EDGE_MATCH_TOLERANCE_M = 0.05;
-
-function resolveExactDirectedEdgePoints(
-  point: Coordinate,
-  edges: readonly PedestrianNetworkEdge[],
-): Array<{ nodeId: string; distanceM: number; errorM: number; edgeKey: string }> {
-  const matches = new Map<string, { nodeId: string; distanceM: number; errorM: number; edgeKey: string }>();
-  for (const edge of edges) {
-    let travelledM = 0;
-    let edgeMatch: { nodeId: string; distanceM: number; errorM: number; edgeKey: string } | null = null;
-    for (let index = 0; index < edge.coordinates.length - 1; index += 1) {
-      const start = edge.coordinates[index]!;
-      const end = edge.coordinates[index + 1]!;
-      const latitudeScale = 111_320;
-      const longitudeScale = latitudeScale * Math.cos((point[0] * Math.PI) / 180);
-      const dx = (end[1] - start[1]) * longitudeScale;
-      const dy = (end[0] - start[0]) * latitudeScale;
-      const px = (point[1] - start[1]) * longitudeScale;
-      const py = (point[0] - start[0]) * latitudeScale;
-      const lengthSquared = dx * dx + dy * dy;
-      const fraction = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, (px * dx + py * dy) / lengthSquared));
-      const projected: Coordinate = [start[0] + ((end[0] - start[0]) * fraction), start[1] + ((end[1] - start[1]) * fraction)];
-      const errorM = haversineMeters(point, projected);
-      const segmentLengthM = haversineMeters(start, end);
-      if (errorM <= EXACT_EDGE_MATCH_TOLERANCE_M) {
-        const distanceM = Math.max(
-          0,
-          edge.lengthM - travelledM - (fraction * segmentLengthM),
-        );
-        const candidate = { nodeId: edge.toNodeId, distanceM, errorM, edgeKey: edge.edgeKey };
-        if (!edgeMatch || errorM < edgeMatch.errorM ||
-          (errorM === edgeMatch.errorM && distanceM < edgeMatch.distanceM)) {
-          edgeMatch = candidate;
-        }
-      }
-      travelledM += segmentLengthM;
-    }
-    if (edgeMatch) matches.set(edge.edgeKey, edgeMatch);
-  }
-  return [...matches.values()].sort((left, right) =>
-    left.distanceM - right.distanceM || left.edgeKey.localeCompare(right.edgeKey),
-  );
-}
-
-function routeBetweenNodes(
-  fromNodeId: string,
-  toNodeId: string,
-  adjacency: Map<string, PedestrianNetworkEdge[]>,
-): { edges: PedestrianNetworkEdge[]; distanceM: number } | null {
-  const distances = new Map<string, number>([[fromNodeId, 0]]);
-  const previous = new Map<string, { nodeId: string; edge: PedestrianNetworkEdge }>();
-  const pending = new Set([fromNodeId]);
-  while (pending.size > 0) {
-    const current = [...pending].sort((left, right) =>
-      (distances.get(left) ?? Number.POSITIVE_INFINITY) - (distances.get(right) ?? Number.POSITIVE_INFINITY) || left.localeCompare(right),
-    )[0]!;
-    pending.delete(current);
-    if (current === toNodeId) break;
-    for (const edge of adjacency.get(current) ?? []) {
-      const candidateDistance = (distances.get(current) ?? Number.POSITIVE_INFINITY) + edge.lengthM;
-      if (candidateDistance < (distances.get(edge.toNodeId) ?? Number.POSITIVE_INFINITY)) {
-        distances.set(edge.toNodeId, candidateDistance);
-        previous.set(edge.toNodeId, { nodeId: current, edge });
-        pending.add(edge.toNodeId);
-      }
-    }
-  }
-  if (!distances.has(toNodeId)) return null;
-  const routeEdges: PedestrianNetworkEdge[] = [];
-  let current = toNodeId;
-  while (current !== fromNodeId) {
-    const step = previous.get(current);
-    if (!step) return null;
-    routeEdges.unshift(step.edge);
-    current = step.nodeId;
-  }
-  return { edges: routeEdges, distanceM: distances.get(toNodeId) ?? 0 };
-}
-
 export function shortestPedestrianAccessFromSources(
   graph: PedestrianNetworkGraph,
   sourceCoordinates: readonly Coordinate[],
@@ -586,7 +508,7 @@ export function shortestPedestrianAccessFromSources(
     edges: graph.edges,
     maxSnapDistanceM,
     resolvePoint: resolvePedestrianNetworkPoint,
-    resolveExactEdgePoints: resolveExactDirectedEdgePoints,
+    resolveExactEdgePoints: (point, edges) => resolveExactDirectedEdgePoints(point, edges, haversineMeters),
   });
   const sources = sourceGroups.flat();
   const targets = resolvePedestrianTargets(targetCoordinates, nodes, maxSnapDistanceM, resolvedTargetNodeIds);
@@ -650,70 +572,8 @@ export function routeThroughPedestrianNetwork(
   requestedCoordinates: Coordinate[],
   options: { topology?: RouteTopology; maxSnapDistanceM?: number } = {},
 ): RouteGeometry | null {
-  if (requestedCoordinates.length < 2 || requestedCoordinates.some((point) => !finiteCoordinate(point))) return null;
-  const nodes = new Map<string, Coordinate>();
-  const adjacency = new Map<string, PedestrianNetworkEdge[]>();
-  for (const edge of graph.edges) {
-    nodes.set(edge.fromNodeId, edge.coordinates[0]!);
-    nodes.set(edge.toNodeId, edge.coordinates.at(-1)!);
-    const outgoing = adjacency.get(edge.fromNodeId) ?? [];
-    outgoing.push(edge);
-    adjacency.set(edge.fromNodeId, outgoing);
-  }
-  const resolvedPoints = requestedCoordinates.map((point) =>
-    resolvePedestrianNetworkPoint(point, nodes, options.maxSnapDistanceM),
-  );
-  if (resolvedPoints.some((resolved) => resolved === null)) return null;
-  const snappedNodeIds = resolvedPoints.map((resolved) => resolved!.nodeId);
-
-  const coordinates: Coordinate[] = [];
-  const legs: RouteGeometryLeg[] = [];
-  let totalDistanceM = 0;
-  for (let index = 0; index < snappedNodeIds.length - 1; index += 1) {
-    const fromNodeId = snappedNodeIds[index]!;
-    const toNodeId = snappedNodeIds[index + 1]!;
-    const route = routeBetweenNodes(fromNodeId, toNodeId, adjacency);
-    if (!route) return null;
-    const legCoordinates = route.edges.flatMap((edge, edgeIndex) =>
-      edgeIndex === 0 ? edge.coordinates : edge.coordinates.slice(1),
-    );
-    if (legCoordinates.length > 0) {
-      if (coordinates.length === 0) coordinates.push(...legCoordinates);
-      else coordinates.push(...legCoordinates.slice(1));
-    } else if (coordinates.length === 0) {
-      coordinates.push(nodes.get(fromNodeId)!);
-    }
-    totalDistanceM += route.distanceM;
-    legs.push({
-      fromStopIndex: index,
-      toStopIndex: index + 1,
-      distanceKm: Number((route.distanceM / 1000).toFixed(2)),
-      estimatedMinutes: Math.max(0, Math.round((route.distanceM / 1000 / PLANNER_WALKING_SPEED_KM_PER_HOUR) * 60)),
-      steps: route.edges.map((edge) => ({
-        name: edge.name,
-        distanceKm: Number((edge.lengthM / 1000).toFixed(2)),
-        durationMinutes: Math.max(0, Math.round((edge.lengthM / 1000 / PLANNER_WALKING_SPEED_KM_PER_HOUR) * 60)),
-        maneuver: null,
-        segmentReference: edge.edgeKey,
-        geometry: edge.coordinates,
-      })),
-    });
-  }
-  const isLoop = (options.topology ?? "loop") === "loop";
-  if (coordinates.length === 0) {
-    coordinates.push(nodes.get(snappedNodeIds[0]!)!);
-  }
-  return {
-    isLoop,
-    origin: resolvedPoints[0]!.coordinate,
-    returnLeg: isLoop ? legs.at(-1) ?? null : null,
-    coordinates,
-    distanceKm: Number((totalDistanceM / 1000).toFixed(2)),
-    durationMinutes: Math.max(0, Math.round((totalDistanceM / 1000 / PLANNER_WALKING_SPEED_KM_PER_HOUR) * 60)),
-    legs,
-    provider: "stored-network",
-    profile: "foot",
-    mode: "network",
-    estimated: true,
-  };
+  return routeThroughPedestrianNetworkCore(graph, requestedCoordinates, options, {
+    finiteCoordinate,
+    resolvePoint: resolvePedestrianNetworkPoint,
+  });
 }

@@ -1,4 +1,4 @@
-import { findAiModelSelection, findAiModelArchitectureReference, type AiModelArchitectureScenario, type AiModelRecord, type ExecutionEnvironment } from "./model-catalog";
+import { findAiModelArchitectureReference, type AiModelArchitectureScenario, type AiModelRecord, type ExecutionEnvironment } from "./model-catalog";
 import {
   computeEcologitsCompatibleImpacts,
   ECOLOGITS_METADATA,
@@ -15,7 +15,6 @@ import {
 } from "./scientific-registry";
 import { roundPhysicalOutput } from "./physical-rounding";
 import { resolveEcologitsDeployment } from "./ecologits-model-reference";
-import { buildTraceEquations, buildTraceFactors, buildTraceIndicators, resolveTraceMethod, resolveTraceQualification } from "./personal-ai-trace";
 import { evaluateAntiDoubleCountingCompliance, resolveMarketBasedDisclosure, resolvePersonalAiModalityCoverage } from "./personal-ai-estimator-derived";
 import { resolveModelContext } from "./personal-ai-model-context";
 import { validatePersonalAiInput } from "./personal-ai-estimator.validation";
@@ -24,7 +23,7 @@ import { calculateQualifiedEnergyImpacts } from "./ai-qualified-energy-impacts";
 import { buildPersonalAiMethodologyTrace, resolveNonCalculableModalities, resolveOverallPersonalAiQuality, resolvePersonalAiFormulaTrace } from "./personal-ai-estimator-output";
 
 export { type EnergyScenario, type PersonalAiFootprintInput, type PersonalAiFootprintEstimate } from "./personal-ai-estimator.types";
-import type { EnergyScenario, AccountingRegion, PersonalAiFootprintInput, PersonalAiFootprintEstimate, AiFootprintScientificTrace, ModalityEstimate, PersonalAiEducationalComparisonAmounts } from "./personal-ai-estimator.types";
+import type { EnergyScenario, AccountingRegion, PersonalAiFootprintInput, PersonalAiFootprintEstimate, ModalityEstimate, PersonalAiEducationalComparisonAmounts } from "./personal-ai-estimator.types";
 
 const EMPTY_PHYSICAL_TOTALS: PersonalAiFootprintEstimate["physicalTotals"] = {
   itEnergyKwh: null, facilityEnergyKwh: null, localWallEnergyKwh: null, operationalKgCo2e: null, directWaterLiters: null, indirectWaterLiters: null,
@@ -486,136 +485,8 @@ function buildNonTextModalities(input: PersonalAiFootprintInput): {
   };
 }
 
-function buildArchitectureTrace(
-  modelRecord: AiModelRecord | undefined,
-  architecture: AiModelArchitectureScenario | undefined,
-): AiFootprintScientificTrace["architecture"] {
-  return {
-    type: modelRecord?.architecture.type ?? null,
-    isReasoningModel: modelRecord?.architecture.isReasoningModel ?? null,
-    evidence: architecture?.evidence ?? null,
-    activeParametersBillion: architecture?.activeParametersBillion ?? null,
-    totalParametersBillion: architecture?.totalParametersBillion ?? null,
-    source: architecture?.source ?? null,
-    sourceUrls: architecture?.sourceUrls ?? [],
-    reviewedOn: architecture?.reviewedOn ?? null,
-    confidence: architecture?.confidence ?? null,
-    notes: architecture?.notes ?? [],
-  };
-}
+import { buildScientificTrace } from "./personal-ai-estimator-trace-builder";
 
-function buildTraceUsage(input: PersonalAiFootprintInput, scenario: EnergyScenario, activityCount: number | null): AiFootprintScientificTrace["usage"] {
-  const usage = input.textUsage;
-  const inputTokens = usage?.inputTokens;
-  const cachedTokens = usage?.cachedTokens;
-  return {
-    totalTokens: usage?.totalTokens ?? activityCount,
-    inputTokens: inputTokens ?? null,
-    outputTokens: usage?.outputTokens ?? null,
-    cachedInputTokens: cachedTokens ?? null,
-    uncachedInputTokens: typeof inputTokens === "number" && typeof cachedTokens === "number" ? inputTokens - cachedTokens : null,
-    reasoningTokensIncludedInOutput: usage?.reasoningTokensIncluded ?? null,
-    granularity: usage?.granularity ?? null,
-    requestCount: input.requestCount ?? null,
-    energyScenario: scenario,
-    aggregation: null,
-  };
-}
-
-function buildTraceInfrastructure(
-  input: PersonalAiFootprintInput,
-  executionEnvironment: ExecutionEnvironment,
-  region: AccountingRegion,
-  pue: number,
-  totals: PersonalAiFootprintEstimate["physicalTotals"],
-  ecologitsTrace?: EcologitsImpactsResult["calculationTrace"],
-): AiFootprintScientificTrace["infrastructure"] {
-  return {
-    executionEnvironment,
-    region,
-    pue,
-    pueApplied: executionEnvironment === "cloud_api" && totals.itEnergyKwh !== null && totals.facilityEnergyKwh !== null,
-    datacenterWueLitersPerKwhIt: input.datacenterWue ?? null,
-    measuredEnergyKwh: input.energyMeasurement?.kwh ?? input.measuredEnergyKwh ?? null,
-    measurementBoundary: input.energyMeasurement?.boundary ?? null,
-    measurementEvidence: input.energyMeasurement?.evidence ?? null,
-    localWatts: input.localPower?.watts ?? null,
-    localIdleWatts: input.localPower?.idleWatts ?? null,
-    localDurationSeconds: input.localPower?.durationSeconds ?? null,
-    batchSize: ecologitsTrace?.deployment.batchSize ?? input.batchSize ?? null,
-    quantizationBits: ecologitsTrace?.deployment.quantizationBits ?? null,
-    gpuMemoryGb: ecologitsTrace?.deployment.gpuMemoryGb ?? null,
-    tokensPerSecond: ecologitsTrace?.deployment.tokensPerSecond ?? input.tps ?? null,
-    timeToFirstTokenSeconds: ecologitsTrace?.deployment.timeToFirstTokenSeconds ?? input.ttftSeconds ?? null,
-    durationSeconds: input.measuredDurationSeconds ?? null,
-  };
-}
-
-function buildScientificTrace(params: {
-  readonly input: PersonalAiFootprintInput;
-  readonly scenario: EnergyScenario;
-  readonly region: AccountingRegion;
-  readonly executionEnv: ExecutionEnvironment;
-  readonly pue: number;
-  readonly modelRecord?: AiModelRecord;
-  readonly architectureScenario?: AiModelArchitectureScenario;
-  readonly availableArchitectureScenario?: AiModelArchitectureScenario;
-  readonly textDiagnostic: EnvironmentalDataQualityDiagnostic;
-  readonly totals: PersonalAiFootprintEstimate["physicalTotals"];
-  readonly textModality: ModalityEstimate;
-  readonly usedOfficialEcologitsFormula: boolean;
-  readonly ecologitsCalculationTrace?: EcologitsImpactsResult["calculationTrace"];
-}): AiFootprintScientificTrace {
-  const { input, scenario, region, executionEnv, pue, modelRecord, architectureScenario, availableArchitectureScenario, textDiagnostic, totals, textModality, usedOfficialEcologitsFormula, ecologitsCalculationTrace } = params;
-  const method = resolveTraceMethod({ textDiagnostic, usedOfficialEcologitsFormula, architectureScenario, totals });
-  const qualification = resolveTraceQualification(textDiagnostic);
-  const modelSelection = findAiModelSelection(input.modelId);
-  const architectureAvailable = architectureScenario ?? availableArchitectureScenario ?? (modelRecord &&
-    typeof modelRecord.architecture.activeParametersBillion === "number" &&
-    typeof modelRecord.architecture.totalParametersBillion === "number"
-    ? {
-      activeParametersBillion: modelRecord.architecture.activeParametersBillion,
-      totalParametersBillion: modelRecord.architecture.totalParametersBillion,
-      evidence: "EXTERNAL_DOCUMENTED" as const,
-      source: modelRecord.verifiableSources[0] ?? "catalogue historique CleanMyMap",
-      notes: [],
-    }
-    : undefined);
-  const architectureUsed = usedOfficialEcologitsFormula ? architectureAvailable : undefined;
-  const appliedFactors = buildTraceFactors({ input, scenario, region, method, activityCount: textModality.activityCount, totals, ecologitsCalculationTrace });
-  const indicatorIds = ["itEnergyKwh", "facilityEnergyKwh", "localWallEnergyKwh", "localIncrementalEnergyKwh", "operationalKgCo2e", "embodiedKgCo2e", "partialLcaKgCo2e", "directWaterLiters", "indirectWaterLiters", "totalWaterLiters", "primaryEnergyMj", "abioticDepletionKgSbEq"];
-  const equations = buildTraceEquations(method, indicatorIds);
-  const scientificTrace: AiFootprintScientificTrace = {
-    schemaVersion: "ai-footprint-calculation-trace-v1",
-    chain: "AI_ENVIRONMENTAL_FOOTPRINT",
-    method,
-    qualification,
-    estimator: { id: "personal-ai-estimator", version: "personal-ai-estimator-2026.11-v4" },
-    physicalEngine: { id: usedOfficialEcologitsFormula ? "ecologits-official-dag" : method === "GENERIC_FALLBACK" ? "cleanmymap-historical-fallback" : "none", packageVersion: usedOfficialEcologitsFormula ? ECOLOGITS_METADATA.version : null, coreVersion: usedOfficialEcologitsFormula ? ECOLOGITS_METADATA.coreVersion : null, sourceCommit: usedOfficialEcologitsFormula ? ECOLOGITS_METADATA.sourceCommit : null },
-    model: {
-      id: input.modelId ?? null,
-      name: modelRecord?.name ?? modelSelection?.name ?? null,
-      publisher: modelRecord?.publisher ?? modelSelection?.publisher ?? null,
-      version: modelRecord?.version ?? modelSelection?.version ?? null,
-    },
-    architecture: buildArchitectureTrace(modelRecord, architectureUsed),
-    availableArchitecture: architectureAvailable ? { evidence: architectureAvailable.evidence, activeParametersBillion: architectureAvailable.activeParametersBillion, totalParametersBillion: architectureAvailable.totalParametersBillion, source: architectureAvailable.source, sourceUrls: architectureAvailable.sourceUrls ?? [], reviewedOn: architectureAvailable.reviewedOn ?? null, confidence: architectureAvailable.confidence ?? null, notes: architectureAvailable.notes } : null,
-    usage: buildTraceUsage(input, scenario, textModality.activityCount),
-    infrastructure: buildTraceInfrastructure(input, executionEnv, region, pue, totals, ecologitsCalculationTrace),
-    factors: appliedFactors,
-    equations,
-    indicators: buildTraceIndicators(totals, method, qualification, appliedFactors),
-    scenario: { id: scenario, interpretation: "SENSITIVITY_NOT_CONFIDENCE_INTERVAL", alternatives: ["low", "central", "high"] },
-    limits: [
-      "Cette trace décrit uniquement la chaîne d'empreinte environnementale IA; elle ne contient aucune hypothèse de collecte.",
-      "Les valeurs nulles sont indisponibles physiquement, jamais des zéros.",
-      ...(usedOfficialEcologitsFormula ? ["Le DAG officiel EcoLogits calcule les impacts physiques de l'inférence; les tokens d'entrée, cache et raisonnement sont consignés comme données de qualification et ne deviennent pas des multiplicateurs non documentés."] : []),
-      ...(method === "GENERIC_FALLBACK" ? ["Les facteurs génériques CleanMyMap ne sont pas des paramètres EcoLogits et ne décrivent pas une architecture de modèle."] : []),
-      ...(qualification === "PROXY" ? ["Cette sortie est une sensibilité hypothétique et non un intervalle de confiance statistique."] : []),
-    ],
-  };
-  return scientificTrace;
-}
 export function estimatePersonalAiFootprint(
   input: PersonalAiFootprintInput,
   generatedAt = new Date().toISOString(),

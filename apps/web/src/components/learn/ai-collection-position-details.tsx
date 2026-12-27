@@ -112,7 +112,15 @@ function ResolvedPositionDetails({ position, fr, words, number }: {
 }) {
   return <>
     <p className="mt-2 text-xs text-slate-700">
-      {fr ? "Objectif / projection conditionnelle / réalisable / écart" : "Target / conditional projection / realizable / deviation"} · CO₂e {number(position.theoreticalTarget.carbon)} / {number(position.projectedTarget.carbon)} / {number(position.realizableTarget.carbon)} / {number(position.deviations.carbon)} · {fr ? "eau" : "water"} {number(position.theoreticalTarget.water)} / {number(position.projectedTarget.water)} / {number(position.realizableTarget.water)} / {number(position.deviations.water)} · {fr ? "mégots" : "butts"} {number(position.theoreticalTarget.butts)} / {number(position.projectedTarget.butts)} / {number(position.realizableTarget.butts)} / {number(position.deviations.butts)}
+      {fr
+        ? "Objectif / projection conditionnelle / réalisable / écart"
+        : "Target / conditional projection / realizable / deviation"}
+      {" · CO₂e "}
+      {number(position.theoreticalTarget.carbon)} / {number(position.projectedTarget.carbon)} / {number(position.realizableTarget.carbon)} / {number(position.deviations.carbon)}
+      {` · ${fr ? "eau" : "water"} `}
+      {number(position.theoreticalTarget.water)} / {number(position.projectedTarget.water)} / {number(position.realizableTarget.water)} / {number(position.deviations.water)}
+      {` · ${fr ? "mégots" : "butts"} `}
+      {number(position.theoreticalTarget.butts)} / {number(position.projectedTarget.butts)} / {number(position.realizableTarget.butts)} / {number(position.deviations.butts)}
     </p>
     <PositionMetricsGrid position={position} fr={fr} words={words} number={number} />
     <MaterialBalanceTable position={position} fr={fr} number={number} />
@@ -122,6 +130,12 @@ function ResolvedPositionDetails({ position, fr, words, number }: {
 }
 
 export function AiCollectionPositionDetails({ position, isFrench: fr, words, number }: Props) {
-  if (!position) return <p className="mt-2 text-sm text-slate-700">{fr ? "Aucune position résolue." : "No resolved position."}</p>;
+  if (!position) {
+    return (
+      <p className="mt-2 text-sm text-slate-700">
+        {fr ? "Aucune position résolue." : "No resolved position."}
+      </p>
+    );
+  }
   return <ResolvedPositionDetails position={position} fr={fr} words={words} number={number} />;
 }

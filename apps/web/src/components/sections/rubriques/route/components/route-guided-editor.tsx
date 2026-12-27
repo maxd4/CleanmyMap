@@ -69,7 +69,73 @@ type RouteGuidedGroupPanelProps = {
   updateGroup: (groupIndex: number, updater: (group: RouteTerritorialGuidedMode["groups"][number]) => void) => void;
   updateWaypoint: (groupIndex: number, waypointIndex: number, updater: (waypoint: RouteGuidedWaypoint) => void) => void;
 };
-type RouteGuidedBudgetPanelProps = Pick<RouteGuidedEditorProps, "mode" | "origin" | "fr"> & Pick<RouteGuidedGroupPanelProps, "activeGroupIndex" | "mapTarget" | "setMapTarget" | "updateMode"> & { budgetIsValid: boolean; allocatedMinutes: number; handleMapPoint: (coordinate: RouteGuidedCoordinate) => void; activeGroup: RouteTerritorialGuidedMode["groups"][number] | undefined };
+type RouteGuidedBudgetPanelProps = Pick<RouteGuidedEditorProps, "mode" | "origin" | "fr"> & Pick<RouteGuidedGroupPanelProps, "activeGroupIndex" | "mapTarget" | "setMapTarget" | "updateMode"> & {
+  budgetIsValid: boolean;
+  allocatedMinutes: number;
+  handleMapPoint: (coordinate: RouteGuidedCoordinate) => void;
+  activeGroup: RouteTerritorialGuidedMode["groups"][number] | undefined;
+};
+
+type RouteGuidedBudgetField = keyof RouteTerritorialGuidedMode["budget"];
+
+const ROUTE_GUIDED_BUDGET_FIELDS: { field: RouteGuidedBudgetField; fr: string; en: string }[] = [
+  { field: "totalMinutes", fr: "Créneau total", en: "Total slot" },
+  { field: "organizationMarginMinutes", fr: "Organisation", en: "Organization" },
+  { field: "travelMaxMinutes", fr: "Déplacement max", en: "Max travel" },
+  { field: "minimumCollectionMinutes", fr: "Collecte minimale", en: "Minimum collection" },
+];
+
+function updateGuidedBudgetField(
+  updateMode: RouteGuidedGroupPanelProps["updateMode"],
+  field: RouteGuidedBudgetField,
+  value: string,
+) {
+  const minimum = field === "organizationMarginMinutes" ? 0 : 1;
+  const numericValue = Number(value || 0);
+  updateMode((next) => {
+    next.budget[field] = Math.min(
+      MAX_ROUTE_GUIDED_TOTAL_BUDGET_MINUTES,
+      Math.max(minimum, numericValue),
+    );
+  });
+}
+
+function routeGuidedBudgetSummary(mode: RouteTerritorialGuidedMode, fr: boolean, valid: boolean, allocatedMinutes: number): string {
+  const { organizationMarginMinutes, travelMaxMinutes, minimumCollectionMinutes } = mode.budget;
+  const summary = fr
+    ? `Répartition : ${organizationMarginMinutes} + ${travelMaxMinutes} + ${minimumCollectionMinutes} = ${allocatedMinutes} min.`
+    : `Allocation: ${organizationMarginMinutes} + ${travelMaxMinutes} + ${minimumCollectionMinutes} = ${allocatedMinutes} min.`;
+  if (valid) return summary;
+  return `${summary}${fr ? " Ajustez les valeurs pour atteindre le créneau total." : " Adjust the values to reach the total slot."}`;
+}
+
+function routeGuidedMapModeLabel(target: GuidedMapTarget, fr: boolean): string {
+  if (!fr) return target;
+  if (target === "origin") return "départ commun";
+  if (target === "sector") return "centre du secteur";
+  return "ajout d’un passage";
+}
+
+function RouteGuidedBudgetFields({ mode, fr, updateMode }: Pick<RouteGuidedBudgetPanelProps, "mode" | "fr" | "updateMode">) {
+  return (
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      {ROUTE_GUIDED_BUDGET_FIELDS.map(({ field, fr: frLabel, en }) => (
+        <label key={field} className="flex flex-col gap-2 text-xs font-bold text-sky-50/90">
+          {fr ? frLabel : en} (min)
+          <input
+            className={inputClass}
+            type="number"
+            min={field === "organizationMarginMinutes" ? 0 : 1}
+            max={MAX_ROUTE_GUIDED_TOTAL_BUDGET_MINUTES}
+            step={1}
+            value={mode.budget[field]}
+            onChange={(event) => updateGuidedBudgetField(updateMode, field, event.target.value)}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
 
 function RouteGuidedGroupsPanel(panel: RouteGuidedGroupPanelProps) {
   const { mode, fr, activeGroupIndex, setActiveGroupIndex, mapTarget, setMapTarget, totalVolunteers, maxVolunteerCountForGroup, updateMode, addGroup, removeGroup, moveWaypoint, updateGroup, updateWaypoint } = panel;
@@ -177,17 +243,63 @@ function RouteGuidedGroupsPanel(panel: RouteGuidedGroupPanelProps) {
                   </button>
                 </div>
                 {group.waypoints.map((waypoint, waypointIndex) => (
-                  <div key={waypoint.id} className="grid gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-3 sm:grid-cols-[auto_1fr_auto] sm:items-center">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-300/20 text-sm font-black text-sky-50" aria-label={`${fr ? "Ordre" : "Order"} ${waypointIndex + 1}`}>{waypointIndex + 1}</span>
+                  <div
+                    key={waypoint.id}
+                    className="grid gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-3 sm:grid-cols-[auto_1fr_auto] sm:items-center"
+                  >
+                    <span
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-300/20 text-sm font-black text-sky-50"
+                      aria-label={`${fr ? "Ordre" : "Order"} ${waypointIndex + 1}`}
+                    >
+                      {waypointIndex + 1}
+                    </span>
                     <div className="min-w-0">
-                      <label className="sr-only" htmlFor={`guided-waypoint-${groupIndex}-${waypointIndex}`}>{fr ? "Nom du passage" : "Waypoint name"}</label>
-                      <input id={`guided-waypoint-${groupIndex}-${waypointIndex}`} className={`${inputClass} w-full`} value={waypoint.label} onChange={(event) => updateWaypoint(groupIndex, waypointIndex, (current) => { current.label = event.target.value; })} />
+                      <label
+                        className="sr-only"
+                        htmlFor={`guided-waypoint-${groupIndex}-${waypointIndex}`}
+                      >
+                        {fr ? "Nom du passage" : "Waypoint name"}
+                      </label>
+                      <input
+                        id={`guided-waypoint-${groupIndex}-${waypointIndex}`}
+                        className={`${inputClass} w-full`}
+                        value={waypoint.label}
+                        onChange={(event) => updateWaypoint(groupIndex, waypointIndex, (current) => {
+                          current.label = event.target.value;
+                        })}
+                      />
                       <p className="mt-1 font-mono text-xs text-sky-100">{coordinateLabel(waypoint)}</p>
                     </div>
                     <div className="flex justify-end gap-1">
-                      <button type="button" aria-label={fr ? "Monter le passage" : "Move waypoint up"} disabled={waypointIndex === 0} onClick={() => moveWaypoint(groupIndex, waypointIndex, -1)} className="rounded-lg border border-white/10 p-2 text-sky-50 disabled:opacity-30"><ArrowUp size={14} aria-hidden="true" /></button>
-                      <button type="button" aria-label={fr ? "Descendre le passage" : "Move waypoint down"} disabled={waypointIndex === group.waypoints.length - 1} onClick={() => moveWaypoint(groupIndex, waypointIndex, 1)} className="rounded-lg border border-white/10 p-2 text-sky-50 disabled:opacity-30"><ArrowDown size={14} aria-hidden="true" /></button>
-                      <button type="button" aria-label={fr ? "Supprimer le passage" : "Delete waypoint"} disabled={group.waypoints.length <= 1} onClick={() => updateGroup(groupIndex, (current) => { current.waypoints.splice(waypointIndex, 1); })} className="rounded-lg border border-rose-200/20 p-2 text-rose-100 disabled:opacity-30"><Trash2 size={14} aria-hidden="true" /></button>
+                      <button
+                        type="button"
+                        aria-label={fr ? "Monter le passage" : "Move waypoint up"}
+                        disabled={waypointIndex === 0}
+                        onClick={() => moveWaypoint(groupIndex, waypointIndex, -1)}
+                        className="rounded-lg border border-white/10 p-2 text-sky-50 disabled:opacity-30"
+                      >
+                        <ArrowUp size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={fr ? "Descendre le passage" : "Move waypoint down"}
+                        disabled={waypointIndex === group.waypoints.length - 1}
+                        onClick={() => moveWaypoint(groupIndex, waypointIndex, 1)}
+                        className="rounded-lg border border-white/10 p-2 text-sky-50 disabled:opacity-30"
+                      >
+                        <ArrowDown size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={fr ? "Supprimer le passage" : "Delete waypoint"}
+                        disabled={group.waypoints.length <= 1}
+                        onClick={() => updateGroup(groupIndex, (current) => {
+                          current.waypoints.splice(waypointIndex, 1);
+                        })}
+                        className="rounded-lg border border-rose-200/20 p-2 text-rose-100 disabled:opacity-30"
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -203,51 +315,50 @@ function RouteGuidedGroupsPanel(panel: RouteGuidedGroupPanelProps) {
 
 function RouteGuidedBudgetPanel(panel: RouteGuidedBudgetPanelProps) {
   const { mode, origin, fr, activeGroupIndex, mapTarget, setMapTarget, activeGroup, budgetIsValid, allocatedMinutes, handleMapPoint, updateMode } = panel;
+  const originSummary = origin
+    ? coordinateLabel(origin)
+    : fr ? "Non choisi : cliquez sur la carte." : "Not chosen: click the map.";
+  const budgetSummary = routeGuidedBudgetSummary(mode, fr, budgetIsValid, allocatedMinutes);
+  const mapModeLabel = routeGuidedMapModeLabel(mapTarget, fr);
   return (
-        <div className="space-y-3">
-          <div className="rounded-2xl border border-sky-100/10 bg-sky-950/20 p-3">
-            <p className="text-sm font-black text-sky-50">{fr ? "Départ commun" : "Common start"}</p>
-            <p className="mt-1 text-xs text-sky-100/70">
-              {origin ? coordinateLabel(origin) : fr ? "Non choisi : cliquez sur la carte." : "Not chosen: click the map."}
-            </p>
-            <button type="button" onClick={() => setMapTarget("origin")} className={`mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${mapTarget === "origin" ? "border-sky-100/70 bg-sky-300/20" : "border-sky-100/20"}`}>
-              <MapPin size={15} aria-hidden="true" />
-              {fr ? "Choisir le départ sur la carte" : "Choose start on map"}
-            </button>
-          </div>
-          <div className="rounded-2xl border border-sky-100/10 bg-sky-950/20 p-3">
-            <p className="text-sm font-black text-sky-50">{fr ? "Budget guidé" : "Guided budget"}</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {([
-                ["totalMinutes", fr ? "Créneau total" : "Total slot"],
-                ["organizationMarginMinutes", fr ? "Organisation" : "Organization"],
-                ["travelMaxMinutes", fr ? "Déplacement max" : "Max travel"],
-                ["minimumCollectionMinutes", fr ? "Collecte minimale" : "Minimum collection"],
-              ] as const).map(([field, label]) => (
-                <label key={field} className="flex flex-col gap-2 text-xs font-bold text-sky-50/90">
-                  {label} (min)
-                  <input className={inputClass} type="number" min={field === "organizationMarginMinutes" ? 0 : 1} max={MAX_ROUTE_GUIDED_TOTAL_BUDGET_MINUTES} step={1} value={mode.budget[field]} onChange={(event) => updateMode((next) => { next.budget[field] = Math.min(MAX_ROUTE_GUIDED_TOTAL_BUDGET_MINUTES, Math.max(field === "organizationMarginMinutes" ? 0 : 1, Number(event.target.value || 0))); })} />
-                </label>
-              ))}
-            </div>
-            <p className={`mt-3 text-xs font-bold ${budgetIsValid ? "text-emerald-200" : "text-amber-200"}`} role={budgetIsValid ? undefined : "alert"}>
-              {fr ? `Répartition : ${mode.budget.organizationMarginMinutes} + ${mode.budget.travelMaxMinutes} + ${mode.budget.minimumCollectionMinutes} = ${allocatedMinutes} min.` : `Allocation: ${mode.budget.organizationMarginMinutes} + ${mode.budget.travelMaxMinutes} + ${mode.budget.minimumCollectionMinutes} = ${allocatedMinutes} min.`}
-              {!budgetIsValid ? (fr ? " Ajustez les valeurs pour atteindre le créneau total." : " Adjust the values to reach the total slot.") : null}
-            </p>
-          </div>
-          <RouteMap
-            stops={[]}
-            routeGeometry={EMPTY_ROUTE_GEOMETRY}
-            guidedGroups={mode.groups}
-            guidedActiveGroupIndex={activeGroupIndex + 1}
-            onSelectGuidedPoint={handleMapPoint}
-            origin={origin}
-            fr={fr}
-          />
-          <p className="text-xs font-semibold text-sky-100/65" role="status">
-            {fr ? `Mode carte : ${mapTarget === "origin" ? "départ commun" : mapTarget === "sector" ? "centre du secteur" : "ajout d’un passage"}. Groupe actif : ${activeGroup?.label ?? activeGroupIndex + 1}.` : `Map mode: ${mapTarget}. Active group: ${activeGroup?.label ?? activeGroupIndex + 1}.`}
-          </p>
-        </div>
+    <div className="space-y-3">
+      <div className="rounded-2xl border border-sky-100/10 bg-sky-950/20 p-3">
+        <p className="text-sm font-black text-sky-50">{fr ? "Départ commun" : "Common start"}</p>
+        <p className="mt-1 text-xs text-sky-100/70">{originSummary}</p>
+        <button
+          type="button"
+          onClick={() => setMapTarget("origin")}
+          className={`mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${mapTarget === "origin" ? "border-sky-100/70 bg-sky-300/20" : "border-sky-100/20"}`}
+        >
+          <MapPin size={15} aria-hidden="true" />
+          {fr ? "Choisir le départ sur la carte" : "Choose start on map"}
+        </button>
+      </div>
+      <div className="rounded-2xl border border-sky-100/10 bg-sky-950/20 p-3">
+        <p className="text-sm font-black text-sky-50">{fr ? "Budget guidé" : "Guided budget"}</p>
+        <RouteGuidedBudgetFields mode={mode} fr={fr} updateMode={updateMode} />
+        <p
+          className={`mt-3 text-xs font-bold ${budgetIsValid ? "text-emerald-200" : "text-amber-200"}`}
+          role={budgetIsValid ? undefined : "alert"}
+        >
+          {budgetSummary}
+        </p>
+      </div>
+      <RouteMap
+        stops={[]}
+        routeGeometry={EMPTY_ROUTE_GEOMETRY}
+        guidedGroups={mode.groups}
+        guidedActiveGroupIndex={activeGroupIndex + 1}
+        onSelectGuidedPoint={handleMapPoint}
+        origin={origin}
+        fr={fr}
+      />
+      <p className="text-xs font-semibold text-sky-100/65" role="status">
+        {fr
+          ? `Mode carte : ${mapModeLabel}. Groupe actif : ${activeGroup?.label ?? activeGroupIndex + 1}.`
+          : `Map mode: ${mapModeLabel}. Active group: ${activeGroup?.label ?? activeGroupIndex + 1}.`}
+      </p>
+    </div>
   );
 }
 
@@ -408,9 +519,35 @@ export function RouteGuidedEditor({
       {validationError ? <p role="alert" className="mt-4 rounded-xl border border-amber-300/25 bg-amber-500/10 p-3 text-xs font-bold text-amber-100">{validationError}</p> : null}
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.1fr_0.9fr]">
-        <RouteGuidedGroupsPanel mode={mode} fr={fr} activeGroupIndex={activeGroupIndex} setActiveGroupIndex={setActiveGroupIndex} mapTarget={mapTarget} setMapTarget={setMapTarget} totalVolunteers={totalVolunteers} maxVolunteerCountForGroup={maxVolunteerCountForGroup} updateMode={updateMode} addGroup={addGroup} removeGroup={removeGroup} moveWaypoint={moveWaypoint} updateGroup={updateGroup} updateWaypoint={updateWaypoint} />
-
-        <RouteGuidedBudgetPanel mode={mode} origin={origin} fr={fr} activeGroupIndex={activeGroupIndex} mapTarget={mapTarget} setMapTarget={setMapTarget} activeGroup={activeGroup} budgetIsValid={budgetIsValid} allocatedMinutes={allocatedMinutes} handleMapPoint={handleMapPoint} updateMode={updateMode} />
+        <RouteGuidedGroupsPanel
+          mode={mode}
+          fr={fr}
+          activeGroupIndex={activeGroupIndex}
+          setActiveGroupIndex={setActiveGroupIndex}
+          mapTarget={mapTarget}
+          setMapTarget={setMapTarget}
+          totalVolunteers={totalVolunteers}
+          maxVolunteerCountForGroup={maxVolunteerCountForGroup}
+          updateMode={updateMode}
+          addGroup={addGroup}
+          removeGroup={removeGroup}
+          moveWaypoint={moveWaypoint}
+          updateGroup={updateGroup}
+          updateWaypoint={updateWaypoint}
+        />
+        <RouteGuidedBudgetPanel
+          mode={mode}
+          origin={origin}
+          fr={fr}
+          activeGroupIndex={activeGroupIndex}
+          mapTarget={mapTarget}
+          setMapTarget={setMapTarget}
+          activeGroup={activeGroup}
+          budgetIsValid={budgetIsValid}
+          allocatedMinutes={allocatedMinutes}
+          handleMapPoint={handleMapPoint}
+          updateMode={updateMode}
+        />
       </div>
       <p className="mt-4 text-xs text-sky-100/60">
         {fr ? `${options.volunteers} bénévoles dans les paramètres généraux ; les effectifs guidés détaillés totalisent ${totalVolunteers}.` : `${options.volunteers} volunteers in general settings; detailed guided groups total ${totalVolunteers}.`}
