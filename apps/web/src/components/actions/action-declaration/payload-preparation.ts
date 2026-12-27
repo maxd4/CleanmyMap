@@ -155,10 +155,18 @@ function buildFieldRoleIntentions(
 function buildPreparationContentFields(
   form: FormState,
 ) {
-  const equipmentInventory = normalizeEquipmentInventory(form.equipmentInventory);
-  const refreshmentsProvided = normalizeRefreshmentsProvided(form.refreshmentsProvided);
   const legacyVolunteerCount = /^(0|[1-9]\d*)$/.test(form.volunteersCount) ? Number(form.volunteersCount) : undefined;
   const organizationalRelations = normalizeActionOrganizationalRelationsForFrame(form.organizerType || null, form.organizationalRelations, legacyVolunteerCount);
+  return {
+    ...buildPreparationIdentityFields(form),
+    ...buildPreparationAccessibilityFields(form),
+    ...buildPreparationMaterialsFields(form),
+    ...buildPreparationCoordinationFields(form),
+    organizationalRelations,
+  };
+}
+
+function buildPreparationIdentityFields(form: FormState) {
   return {
     plogging: form.plogging,
     ...(form.organizerReferenceStatus ? { organizerReferenceStatus: form.organizerReferenceStatus } : {}),
@@ -174,6 +182,11 @@ function buildPreparationContentFields(
     ...(form.placeType ? { placeType: form.placeType } : {}),
     ...(form.estimatedDifficulty ? { estimatedDifficulty: form.estimatedDifficulty } : {}),
     ...buildPreparationGuidanceFields(form),
+  };
+}
+
+function buildPreparationAccessibilityFields(form: FormState) {
+  return {
     accessibilityStatus: form.accessibilityStatus,
     accessibilityPausePlan: form.accessibilityPausePlan.trim() || undefined,
     accessibilityEarlyDeparturePlan: form.accessibilityEarlyDeparturePlan.trim() || undefined,
@@ -183,6 +196,13 @@ function buildPreparationContentFields(
     ...(form.accessibilityAlternativeRouteVersionId
       ? { accessibilityAlternativeRouteVersionId: form.accessibilityAlternativeRouteVersionId }
       : {}),
+  };
+}
+
+function buildPreparationMaterialsFields(form: FormState) {
+  const equipmentInventory = normalizeEquipmentInventory(form.equipmentInventory);
+  const refreshmentsProvided = normalizeRefreshmentsProvided(form.refreshmentsProvided);
+  return {
     formalitiesContext: form.formalitiesContext ?? undefined,
     formalitiesSupportNeeds: form.formalitiesSupportNeeds,
     materialsProvided: form.materialsProvided.trim() || undefined,
@@ -190,13 +210,17 @@ function buildPreparationContentFields(
     ...(equipmentInventory ? { equipmentInventory } : {}),
     equipmentNeeds: normalizeActionEquipmentNeeds(form.equipmentNeeds) ?? [],
     ...(refreshmentsProvided ? { refreshmentsProvided } : {}),
+  };
+}
+
+function buildPreparationCoordinationFields(form: FormState) {
+  return {
     participantMessage: form.participantMessage.trim() || undefined,
     fieldRoleIntentions: buildFieldRoleIntentions(form),
     logisticsNotes: form.logisticsNotes.trim() || undefined,
     preparationChecklist:
       form.preparationChecklist.length > 0 ? [...form.preparationChecklist] : undefined,
     checklistBeforeDeparture: form.checklistBeforeDeparture.trim() || undefined,
-    organizationalRelations,
   };
 }
 
@@ -395,6 +419,41 @@ function buildHydratedParticipationFields(
   };
 }
 
+function buildHydratedRoutingFields(
+  form: FormState,
+  preparationData: ActionPreparationData,
+  routeTopology: ReturnType<typeof resolveActionRouteTopology>,
+  resolvedTarget: ReturnType<typeof resolveRouteTargetDistance>,
+) {
+  const storedInterventionMode = normalizeActionInterventionMode(preparationData.interventionMode);
+  const hasLegacyPlannerRoute = Boolean(preparationData.operationalRoute || preparationData.routeCalibrationContext);
+  return {
+    interventionMode: storedInterventionMode ?? (hasLegacyPlannerRoute ? null : form.interventionMode),
+    ...buildHydratedLocationFields(form, preparationData, routeTopology),
+    ...buildHydratedTimingFields(form, preparationData, resolvedTarget),
+    ...buildHydratedGeometryFields(form, preparationData),
+    operationalRoute: preparationData.operationalRoute ?? form.operationalRoute,
+    routeCalibrationContext: preparationData.routeCalibrationContext ?? form.routeCalibrationContext,
+  };
+}
+
+function buildHydratedGeometryFields(form: FormState, preparationData: ActionPreparationData) {
+  const importedPlan = preparationData.gpxImport?.intent === "planned" || preparationData.gpxImport?.provenance === "planned"
+    ? preparationData.gpxImport
+    : form.plannedRouteGpx;
+  return {
+    midRouteCoordinates: preparationData.midRouteCoordinates ?? form.midRouteCoordinates,
+    arrivalCoordinates: preparationData.arrivalCoordinates ?? form.arrivalCoordinates,
+    gpxImport: preparationData.gpxImport ?? form.gpxImport,
+    plannedRouteGpx: preparationData.plannedRouteGpx ?? importedPlan,
+    plannedRouteDescription: preparationData.plannedRouteDescription ?? form.plannedRouteDescription,
+    observedRouteDescription: preparationData.observedRouteDescription ?? form.observedRouteDescription,
+    routeReferenceImageMediaId: preparationData.routeReferenceImageMediaId === undefined
+      ? form.routeReferenceImageMediaId
+      : preparationData.routeReferenceImageMediaId,
+  };
+}
+
 export function applyPreparationDataToForm(
   form: FormState,
   preparationData: ActionPreparationData | null | undefined,
@@ -413,30 +472,11 @@ export function applyPreparationDataToForm(
     routeTargetDistanceKm: preparationData.routeTargetDistanceKm,
     routeTargetDistanceSource: preparationData.routeTargetDistanceSource,
   });
-  const storedInterventionMode = normalizeActionInterventionMode(preparationData.interventionMode);
-  const legacyPlannerRoute = Boolean(preparationData.operationalRoute || preparationData.routeCalibrationContext);
-
   return {
     ...form,
-    interventionMode: storedInterventionMode ?? (legacyPlannerRoute ? null : form.interventionMode),
     plogging: preparationData.plogging === true,
-    ...buildHydratedLocationFields(form, preparationData, routeTopology),
-    ...buildHydratedTimingFields(form, preparationData, resolvedTarget),
-    midRouteCoordinates: preparationData.midRouteCoordinates ?? form.midRouteCoordinates,
-    arrivalCoordinates: preparationData.arrivalCoordinates ?? form.arrivalCoordinates,
-    gpxImport: preparationData.gpxImport ?? form.gpxImport,
-    plannedRouteGpx: preparationData.plannedRouteGpx ??
-      ((preparationData.gpxImport?.intent === "planned" || preparationData.gpxImport?.provenance === "planned")
-        ? preparationData.gpxImport
-        : form.plannedRouteGpx),
-    plannedRouteDescription: preparationData.plannedRouteDescription ?? form.plannedRouteDescription,
-    observedRouteDescription: preparationData.observedRouteDescription ?? form.observedRouteDescription,
-    routeReferenceImageMediaId: preparationData.routeReferenceImageMediaId === undefined
-      ? form.routeReferenceImageMediaId
-      : preparationData.routeReferenceImageMediaId,
+    ...buildHydratedRoutingFields(form, preparationData, routeTopology, resolvedTarget),
     ...buildHydratedDescriptionFields(form, preparationData),
     ...buildHydratedParticipationFields(form, preparationData),
-    operationalRoute: preparationData.operationalRoute ?? form.operationalRoute,
-    routeCalibrationContext: preparationData.routeCalibrationContext ?? form.routeCalibrationContext,
   };
 }
