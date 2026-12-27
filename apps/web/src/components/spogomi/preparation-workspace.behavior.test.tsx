@@ -232,6 +232,63 @@ describe("SPOGOMI preparation workspace", () => {
     renderer.unmount();
   });
 
+  it("publishes event and result visibility through the scoped workspace action", async () => {
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<SpogomiPreparationWorkspace eventId="event-1" section="settings" showHeader={false} />); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); await Promise.resolve(); });
+
+    const publishEvent = renderer.root.findAllByType("button").find((button) => button.props.children === "Publier l’événement");
+    expect(publishEvent?.props.disabled).toBe(false);
+    await act(async () => { publishEvent?.props.onClick?.(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    const visibility = renderer.root.findByProps({ "aria-label": "Visibilité publique des résultats" });
+    await act(async () => { visibility.props.onChange({ target: { value: "provisional" } }); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const eventPatches = fetchCalls().filter(([url, init]) => String(url).startsWith("/api/spogomi/events/event-1") && init?.method === "PATCH");
+    expect(eventPatches.map(jsonBody)).toEqual([
+      expect.objectContaining({ publicVisibility: "published" }),
+      expect.objectContaining({ publicResultsVisibility: "provisional" }),
+    ]);
+    renderer.unmount();
+  });
+
+  it("saves private labels and participant assignments", async () => {
+    const assignedBody = { ...body, participants: body.participants.map((participant) => ({ ...participant, team_id: "team-1" })) };
+    fetchMock.mockImplementation((input: RequestInfo | URL) => String(input).includes("/identity-code")
+      ? Promise.resolve(new Response(JSON.stringify({ code: "SYNTH-42" }), { status: 200 }))
+      : Promise.resolve(new Response(JSON.stringify(assignedBody), { status: 200 })));
+    let latestDraftControls: { dirty: boolean; save: () => Promise<boolean>; cancel: () => void } | undefined;
+    let renderer!: ReturnType<typeof create>;
+    act(() => { renderer = create(<SpogomiPreparationWorkspace eventId="event-1" section="teams" showHeader={false} onDraftStateChange={(controls) => { latestDraftControls = controls; }} />); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); await Promise.resolve(); });
+    const casualTab = renderer.root.findAll((node) => node.props.role === "tab").find((node) => node.props.children === "Casual");
+    act(() => { casualTab?.props.onClick?.(); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); await Promise.resolve(); });
+
+    const identityCode = renderer.root.findAllByType("button").find((button) => button.props.children === "Code de liaison");
+    await act(async () => { await identityCode?.props.onClick?.(); await new Promise((resolve) => setTimeout(resolve, 0)); await Promise.resolve(); });
+    expect(fetchCalls().some(([url]) => String(url).includes("/identity-code"))).toBe(true);
+    expect(JSON.stringify(renderer.toJSON())).toContain("SYNTH-42");
+
+    act(() => { renderer.root.findAllByType("button").find((button) => button.props.children === "Modifier")?.props.onClick?.(); });
+    const privateLabel = renderer.root.findAllByType("input").find((input) => String(input.props["aria-label"]).startsWith("Libellé privé de"));
+    expect(privateLabel).toBeTruthy();
+    act(() => { privateLabel?.props.onChange({ target: { value: "Libellé synthétique révisé" } }); });
+    act(() => { renderer.root.findAllByType("button").find((button) => button.props.children === "Appliquer")?.props.onClick?.(); });
+
+    const assignment = renderer.root.findAllByType("select").find((select) => String(select.props["aria-label"]).startsWith("Déplacer "));
+    act(() => { assignment?.props.onChange({ target: { value: "" } }); });
+    expect(latestDraftControls?.dirty).toBe(true);
+
+    const save = renderer.root.findAllByType("button").find((button) => button.props.children === "Enregistrer les modifications");
+    await act(async () => { save?.props.onClick?.(); await new Promise((resolve) => setTimeout(resolve, 0)); await Promise.resolve(); });
+    const savedDraft = fetchCalls().find(([url, init]) => String(url).includes("/teams/draft") && init?.method === "POST");
+    expect(jsonBody(savedDraft)).toEqual(expect.objectContaining({
+      teams: [expect.objectContaining({ id: "team-1" })],
+      participants: [expect.objectContaining({ id: "participant-1", privateLabel: "Libellé synthétique révisé", teamKey: null })],
+    }));
+    renderer.unmount();
+  });
+
   it("activates an inactive division from its checklist link before exposing its regulation target", async () => {
     let renderer!: ReturnType<typeof create>;
     act(() => { renderer = create(<SpogomiPreparationWorkspace eventId="event-1" section="settings" showHeader={false} />); });
@@ -248,10 +305,13 @@ describe("SPOGOMI preparation workspace", () => {
   it("previews a synthetic roster, exposes its anomaly, then confirms only the selected rows", async () => {
     const preview = {
       sourceSystem: "cachan_ticketing", format: "csv", fileName: "synthetic-roster.csv", contentHash: "hash-roster", importKey: "import-roster", encoding: "utf-8", sheetName: null, headerRow: 1,
-      rowsRead: 2, headers: ["ticket", "name"], unknownHeaders: [],
-      rows: [{ rowNumber: 2, name: "Participant synthétique", externalReference: "TICKET-1", groupPreference: null }],
+      rowsRead: 52, headers: ["ticket", "name"], unknownHeaders: [],
+      rows: Array.from({ length: 51 }, (_, index) => ({ rowNumber: index + 2, name: `Participant synthétique ${index + 1}`, externalReference: `TICKET-${index + 1}`, groupPreference: null })),
       errors: [{ rowNumber: 3, code: "empty_occupant", message: "Place sans occupant" }],
-      mapping: { ticketReference: "ticket", name: "name" }, sheetCandidates: [], columnDiagnostics: [], missingFields: [], ambiguousFields: [],
+      mapping: { ticketReference: "ticket", name: "name" }, sheetCandidates: [
+        { index: 0, name: "Billetterie", headerRow: 1, recognizedFieldCount: 2, confidence: "high", rowCount: 52 },
+        { index: 1, name: "Participants", headerRow: 1, recognizedFieldCount: 2, confidence: "high", rowCount: 52 },
+      ], columnDiagnostics: [], missingFields: [], ambiguousFields: [],
       probableDuplicateRowNumbers: [], ignoredRowNumbers: [], cancelledRowNumbers: [], changedRowNumbers: [], conflictRowNumbers: [], rowEffects: { "2": "created" }, requiresExplicitSelection: false,
     };
     const calls: Array<[RequestInfo | URL, RequestInit | undefined]> = [];
@@ -272,6 +332,19 @@ describe("SPOGOMI preparation workspace", () => {
     await act(async () => { propsOf<FileInputProps>(fileInput!).onChange?.({ target: { files: [file] } } as unknown as React.ChangeEvent<HTMLInputElement>); await new Promise((resolve) => setTimeout(resolve, 0)); await Promise.resolve(); });
     const rendered = JSON.stringify(renderer.toJSON());
     expect(rendered).toContain("Place sans occupant");
+    expect(renderer.root.findAllByType("button").find((button) => button.props.children === "Confirmer la sélection")?.props.disabled).toBe(false);
+
+    const sheet = renderer.root.findAllByType("select")[0];
+    await act(async () => { sheet?.props.onChange({ target: { value: "Participants" } }); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const ticketMapping = renderer.root.findAllByType("select").find((select) => select.props.value === "ticket");
+    await act(async () => { ticketMapping?.props.onChange({ target: { value: "name" } }); await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    await act(async () => { renderer.root.findAllByType("button").find((button) => button.props.children === "Sélectionner toutes les lignes admissibles")?.props.onClick?.(); });
+    await act(async () => { renderer.root.findAllByType("button").find((button) => button.props.children === "Tout désélectionner")?.props.onClick?.(); });
+    const rosterRow = renderer.root.findAllByType("input").filter((input) => input.props.type === "checkbox").at(-1);
+    act(() => { rosterRow?.props.onChange(); });
+    await act(async () => { renderer.root.findAllByType("button").find((button) => button.props.children === "Page suivante")?.props.onClick?.(); });
+    await act(async () => { renderer.root.findAllByType("button").find((button) => button.props.children === "Page précédente")?.props.onClick?.(); });
     expect(renderer.root.findAllByType("button").find((button) => button.props.children === "Confirmer la sélection")?.props.disabled).toBe(false);
 
     const confirm = renderer.root.findAllByType("button").find((button) => button.props.children === "Confirmer la sélection");
@@ -398,9 +471,18 @@ describe("SPOGOMI preparation workspace", () => {
     let renderer!: ReturnType<typeof create>;
     act(() => { renderer = create(<SpogomiPreparationWorkspace eventId="event-1" section="teams" showHeader={false} />); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); await Promise.resolve(); });
+    const casualTab = renderer.root.findAll((node) => node.props.role === "tab").find((node) => node.props.children === "Casual");
+    act(() => { casualTab?.props.onClick?.(); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); await Promise.resolve(); });
     const previewButton = renderer.root.findAllByType("button").find((button) => button.props.children === "Prévisualiser ou régénérer");
     await act(async () => { await propsOf<ButtonProps>(previewButton!).onClick?.(); await Promise.resolve(); });
     expect(renderer.root.findByProps({ children: "Composition déterministe" })).toBeTruthy();
+    const previewAssignment = renderer.root.findByProps({ "aria-label": "Affectation de la place participant-1" });
+    await act(async () => { previewAssignment.props.onChange({ target: { value: "2" } }); await Promise.resolve(); });
+    const cancelPreview = renderer.root.findAllByType("button").find((button) => button.props.children === "Annuler");
+    act(() => { cancelPreview?.props.onClick?.(); });
+    expect(renderer.root.findAll((node) => node.props.children === "Composition déterministe")).toHaveLength(0);
+    await act(async () => { await propsOf<ButtonProps>(previewButton!).onClick?.(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     const confirmButton = renderer.root.findAllByType("button").find((button) => button.props.children === "Confirmer cette proposition");
     await act(async () => { await propsOf<ButtonProps>(confirmButton!).onClick?.(); await Promise.resolve(); });
     const previewCall = fetchCalls().find((call) => String(call[0]).includes("/teams/auto"));
