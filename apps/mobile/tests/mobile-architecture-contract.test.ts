@@ -141,7 +141,7 @@ describe('mobile architecture boundaries', () => {
   })
 
   it('keeps the Expo entrypoint and documentation on the new boundaries', () => {
-    const appSource = readFileSync(join(mobileRoot, 'mobile-app.tsx'), 'utf8')
+    const appSource = readFileSync(join(mobileRoot, 'mobile-app.tsx'), 'utf8') + readFileSync(join(mobileRoot, 'mobile-app-screens.tsx'), 'utf8')
     const readme = readFileSync(join(mobileRoot, 'README.md'), 'utf8')
 
     expect(appSource).toContain('./navigation/mobile-shell')
