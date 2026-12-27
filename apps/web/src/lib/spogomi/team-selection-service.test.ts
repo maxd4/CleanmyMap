@@ -45,4 +45,21 @@ describe("collective team selection service", () => {
     rpc.mockResolvedValueOnce({ data: null, error: { code: "23514", message: "spogomi_team_selection_capacity_reached" } });
     await expect(updateSpogomiTeamSelectionConfig({ supabase: { rpc } as never, eventId: "event", actorClerkId: "organizer", expectedRevision: 0, enabled: true, maximumSelectedTeams: 35, questions: [] })).rejects.toMatchObject({ kind: "validation" });
   });
+
+  it("rejects malformed application and decision responses and maps forbidden, missing and duplicate errors", async () => {
+    await expect(submitSpogomiTeamApplication({ supabase: { rpc: vi.fn().mockResolvedValue({ data: { applicationId: "app", status: "approved" }, error: null }) } as never, eventId: "e", divisionId: "d", actorClerkId: "u", teamName: "Team", members: [], answers: {}, challengePhotoStoragePath: "private/p", challengeComment: "Done", membersConsent: true })).rejects.toMatchObject({ kind: "unavailable" });
+    await expect(decideSpogomiTeamApplication({ supabase: { rpc: vi.fn().mockResolvedValue({ data: { applicationId: "other", status: "selected", actorClerkId: "admin", revision: 1 }, error: null }) } as never, eventId: "e", applicationId: "app", actorClerkId: "admin", decision: "selected", reason: "Review", expectedRevision: 0, teamChallengeDecision: "approved", teamChallengeReason: null })).rejects.toMatchObject({ kind: "unavailable" });
+    for (const [code, kind] of [["42501", "forbidden"], ["23505", "conflict"], ["P0002", "unavailable"], ["22023", "validation"]] as const) {
+      await expect(withdrawSpogomiTeamApplication({ supabase: { rpc: vi.fn().mockResolvedValue({ data: null, error: { code } }) } as never, eventId: "e", applicationId: "app", actorClerkId: "u" })).rejects.toMatchObject({ kind });
+    }
+  });
+
+  it("loads a post-conversion revision when the RPC omits it and rejects unreadable revisions", async () => {
+    const makeClient = (data: unknown, error: unknown = null) => ({
+      rpc: vi.fn().mockResolvedValue({ data: { teamId: "team-1", alreadyConverted: true }, error: null }),
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data, error }) }) }) }),
+    });
+    await expect(convertSpogomiTeamApplication({ supabase: makeClient({ composition_revision: 9 }) as never, eventId: "e", applicationId: "app", actorClerkId: "admin", expectedCompositionRevision: 8 })).resolves.toMatchObject({ compositionRevision: 9 });
+    await expect(convertSpogomiTeamApplication({ supabase: makeClient(null) as never, eventId: "e", applicationId: "app", actorClerkId: "admin", expectedCompositionRevision: 8 })).rejects.toMatchObject({ kind: "unavailable" });
+  });
 });

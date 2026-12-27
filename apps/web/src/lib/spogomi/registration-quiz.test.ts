@@ -33,4 +33,15 @@ describe("SPOGOMI registration quiz contract", () => {
     expect(parseSpogomiRegistrationQuizDefinition({ ...definition, quizVersion: 4 })).toBeNull();
     expect(parseSpogomiRegistrationQuizEvaluation({ passed: true })).toBeNull();
   });
+
+  it("rejects malformed nested options, missing information and evaluation errors", () => {
+    expect(parseSpogomiRegistrationQuizDefinition(null)).toBeNull();
+    expect(parseSpogomiRegistrationQuizDefinition({ ...definition, sourceReference: 42 })).toBeNull();
+    expect(parseSpogomiRegistrationQuizDefinition({ ...definition, missing: [{ id: "x", label: "X", status: "unknown", href: "#x" }] })).toBeNull();
+    expect(parseSpogomiRegistrationQuizDefinition({ ...definition, missing: [{ id: "x", label: "X", status: "incomplete", href: "#x", detail: "À compléter" }] })?.missing[0]?.detail).toBe("À compléter");
+    expect(parseSpogomiRegistrationQuizDefinition({ ...definition, questions: [{ id: "q", prompt: "Question", critical: true, options: [{ id: "a", label: "A" }] }] })).toBeNull();
+    expect(parseSpogomiRegistrationQuizDefinition({ ...definition, questions: [{ id: "q", prompt: "Question", critical: true, options: [{ id: "a", label: "A" }, null] }] })).toBeNull();
+    expect(parseSpogomiRegistrationQuizEvaluation({ passed: true, quizVersion: "v", score: 1, totalQuestions: 1, criticalCorrect: 1, criticalTotal: 1, otherCorrect: 0, otherTotal: 0, proofId: null, errors: [{ questionId: "q", explanation: "Réponse attendue" }] })?.errors).toEqual([{ questionId: "q", explanation: "Réponse attendue" }]);
+    expect(parseSpogomiRegistrationQuizEvaluation({ passed: true, quizVersion: "v", score: 1, totalQuestions: 1, criticalCorrect: 1, criticalTotal: 1, otherCorrect: 0, otherTotal: 0, proofId: null, errors: [null] })).toBeNull();
+  });
 });

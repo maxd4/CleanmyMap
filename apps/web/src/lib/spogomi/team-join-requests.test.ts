@@ -5,7 +5,9 @@ vi.mock("server-only", () => ({}));
 
 import {
   createSpogomiTeamJoinRequest,
+  listSpogomiTeamJoinRequestsForAdmin,
   loadSpogomiTeamJoinRequestForRequester,
+  projectSpogomiTeamJoinRequestForRequester,
   transitionSpogomiTeamJoinRequest,
 } from "./team-join-requests";
 
@@ -286,5 +288,22 @@ describe("SPOGOMI team join requests", () => {
     expect(baseMigration).not.toContain("action_participants");
     expect(baseMigration).not.toMatch(/display_name|email|ticket/i);
     expect(baseMigration).toMatch(/revoke all on table public\.spogomi_team_join_requests from public, anon, authenticated/i);
+  });
+
+  it("maps join request RPC failures and rejects malformed creation responses", async () => {
+    for (const [code, kind] of [["P0002", "unavailable"], ["23505", "conflict"], ["PT409", "conflict"], ["40001", "conflict"], ["42501", "forbidden"], ["XX000", "validation"]] as const) {
+      await expect(transitionSpogomiTeamJoinRequest({ supabase: { rpc: vi.fn().mockResolvedValue({ data: null, error: { code } }) } as never, requestId: "request", eventId: "event", targetStatus: "rejected", actorKind: "admin", actorClerkId: "admin" })).rejects.toMatchObject({ kind });
+    }
+    await expect(createSpogomiTeamJoinRequest({ supabase: { rpc: vi.fn().mockResolvedValue({ data: null, error: null }) } as never, eventId: "event", teamId: "team-1", requesterClerkId: "user" })).rejects.toMatchObject({ kind: "validation" });
+    await expect(createSpogomiTeamJoinRequest({ supabase: { rpc: vi.fn().mockResolvedValue({ data: [{ request_id: "r", request_team_id: "" }], error: null }), from: vi.fn() } as never, eventId: "event", teamId: "team-1", requesterClerkId: "user" })).rejects.toMatchObject({ kind: "validation" });
+  });
+
+  it("projects requester fields and returns an organizer list with team labels", async () => {
+    const request = { id: "request-1", eventId: "event-1", teamId: "team-1", requesterClerkId: "user-1", status: "pending" as const, matchedParticipantId: null, verificationNote: null, resolutionNote: null, decidedByClerkId: null, decidedAt: null, createdAt: "2026-10-15T09:00:00Z", team: { publicName: "Alpha", teamNumber: 1 } };
+    expect(projectSpogomiTeamJoinRequestForRequester(request)).toEqual({ id: request.id, teamId: request.teamId, status: request.status, decidedAt: null, createdAt: request.createdAt, team: request.team });
+    const rows = dataQuery([{ id: "request-1", event_id: "event-1", team_id: "team-1", requester_clerk_id: "user-1", status: "pending", created_at: "2026-10-15T09:00:00Z" }]);
+    const labels = teamQuery();
+    const supabase = { from: vi.fn((table: string) => table === "spogomi_team_join_requests" ? rows : labels) } as never;
+    await expect(listSpogomiTeamJoinRequestsForAdmin(supabase, "event-1")).resolves.toMatchObject([{ id: "request-1", team: { publicName: "Alpha", teamNumber: 1 } }]);
   });
 });

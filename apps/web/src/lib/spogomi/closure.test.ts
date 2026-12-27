@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { deriveSpogomiClosureSummary, effectiveSpogomiTeamClosureDecision } from "./closure";
-import { loadSpogomiClosureSummary, setSpogomiTeamClosureDecision } from "./closure-service";
+import { loadSpogomiClosureSnapshot, loadSpogomiClosureSummary, setSpogomiTeamClosureDecision, transitionSpogomiEvent } from "./closure-service";
 
 describe("SPOGOMI closure decisions", () => {
   it.each([
@@ -238,5 +238,27 @@ describe("SPOGOMI closure decisions", () => {
     expect(summary?.divisions[1]).toMatchObject({ id: "div-wc", certifiedTeams: 0, blockers: ["certification_remaining"] });
     expect(summary?.certificationsRemaining).toBe(1);
     expect(summary?.arbitration).toBe("ongoing");
+  });
+
+  it("returns no summary for a missing event and propagates event read failures", async () => {
+    const makeClient = (event: { data: unknown; error: unknown }) => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => event }) }) }) });
+    await expect(loadSpogomiClosureSummary({ supabase: makeClient({ data: null, error: null }) as never, eventId: "missing" })).resolves.toBeNull();
+    await expect(loadSpogomiClosureSummary({ supabase: makeClient({ data: null, error: new Error("event read") }) as never, eventId: "event-1" })).rejects.toThrow("event read");
+  });
+
+  it("validates private closure snapshot state and payload before projection", async () => {
+    const read = (data: unknown, error: unknown = null) => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data, error }) }) }) }) });
+    await expect(loadSpogomiClosureSnapshot({ supabase: read(null) as never, eventId: "event-1" })).resolves.toBeNull();
+    const valid = { id: "snapshot-1", event_id: "event-1", event_state: "judging", closed_at: "2026-12-01T10:00:00Z", actor_clerk_id: "organizer-1", event_revision: 4, snapshot_version: 1, snapshot: { teams: [] } };
+    await expect(loadSpogomiClosureSnapshot({ supabase: read(valid) as never, eventId: "event-1" })).resolves.toMatchObject({ eventId: "event-1", snapshot: { teams: [] } });
+    await expect(loadSpogomiClosureSnapshot({ supabase: read({ ...valid, event_state: "finished" }) as never, eventId: "event-1" })).rejects.toThrow(/snapshot privé.*invalide/i);
+    await expect(loadSpogomiClosureSnapshot({ supabase: read(null, new Error("snapshot read")) as never, eventId: "event-1" })).rejects.toThrow("snapshot read");
+  });
+
+  it("maps event transitions to conflicts and rejects malformed transition payloads", async () => {
+    const params = { eventId: "event-1", transition: "close" as const, expectedRevision: 4, actorClerkId: "organizer-1" };
+    await expect(transitionSpogomiEvent({ supabase: { rpc: vi.fn().mockResolvedValue({ data: null, error: { code: "23505" } }) } as never, ...params })).rejects.toThrow(/Conflict/);
+    await expect(transitionSpogomiEvent({ supabase: { rpc: vi.fn().mockResolvedValue({ data: null, error: { code: "42501" } }) } as never, ...params })).rejects.toMatchObject({ code: "42501" });
+    await expect(transitionSpogomiEvent({ supabase: { rpc: vi.fn().mockResolvedValue({ data: [] , error: null }) } as never, ...params })).rejects.toThrow(/transition SPOGOMI est invalide/);
   });
 });

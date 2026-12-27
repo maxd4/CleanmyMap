@@ -6,6 +6,7 @@ import {
   createSpogomiRefereeApplication,
   decideSpogomiRefereeApplication,
   loadSpogomiRefereeQuiz,
+  loadSpogomiRefereeApplication,
   submitSpogomiRefereeQuiz,
 } from "./referee-qualification-service";
 
@@ -109,5 +110,26 @@ describe("SPOGOMI referee qualification service", () => {
         answers: { q01: "choice_b" },
       }),
     ).rejects.toMatchObject({ kind: "validation" });
+  });
+
+  it("loads nullable applications and marks stale qualification snapshots as non-current", async () => {
+    const queryFor = (data: unknown, error: unknown = null) => {
+      const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data, error })) };
+      return query;
+    };
+    const empty = { from: vi.fn(() => queryFor(null)) } as never;
+    await expect(loadSpogomiRefereeApplication({ supabase: empty, eventId: "event-1", divisionId: "division-1", clerkId: "user-1" })).resolves.toBeNull();
+    const row = { id: "application-1", event_id: "event-1", division_id: "division-1", status: "habilitated", quiz_version: "old-quiz", regulation_version: "old-rules", theory_proof_id: "proof", practical_confirmation_version: "practice" };
+    const rpc = vi.fn().mockResolvedValue({ data: { eventId: "event-1", divisionId: "division-1", regulationVersion: "new-rules", quizVersion: "new-quiz", available: true, sourceReference: null, missing: [], questions: [] }, error: null });
+    const supabase = { from: vi.fn(() => queryFor(row)), rpc } as never;
+    await expect(loadSpogomiRefereeApplication({ supabase, eventId: "event-1", divisionId: "division-1", clerkId: "user-1" })).resolves.toMatchObject({ qualificationCurrent: false });
+    await expect(loadSpogomiRefereeApplication({ supabase: { from: vi.fn(() => queryFor(null, new Error("read"))) } as never, eventId: "event-1", divisionId: "division-1", clerkId: "user-1" })).rejects.toMatchObject({ kind: "unavailable" });
+  });
+
+  it("rejects malformed quiz contracts and maps unavailable and forbidden errors", async () => {
+    await expect(loadSpogomiRefereeQuiz({ supabase: supabaseFor({ data: { eventId: "event-1" } }), eventId: "event-1", divisionId: "division-1" })).rejects.toMatchObject({ kind: "validation" });
+    await expect(submitSpogomiRefereeQuiz({ supabase: supabaseFor({ data: { passed: true } }), eventId: "event-1", divisionId: "division-1", userId: "user-1", quizVersion: "v1", answers: {} })).rejects.toMatchObject({ kind: "validation" });
+    await expect(loadSpogomiRefereeQuiz({ supabase: supabaseFor({ error: { code: "P0002" } }), eventId: "event-1", divisionId: "division-1" })).rejects.toMatchObject({ kind: "unavailable" });
+    await expect(loadSpogomiRefereeQuiz({ supabase: supabaseFor({ error: { code: "42501" } }), eventId: "event-1", divisionId: "division-1" })).rejects.toMatchObject({ kind: "forbidden" });
   });
 });

@@ -153,4 +153,27 @@ describe("SPOGOMI identity assistance", () => {
     expect(migration).toMatch(/grant execute on function public\.transition_spogomi_identity_assistance_request[\s\S]*?to service_role/i);
     expect(migration).not.toMatch(/display_name|email|ticket/i);
   });
+
+  it.each([
+    [{ code: "P0002" }, "unavailable"],
+    [{ code: "PT409" }, "conflict"],
+    [{ code: "40001" }, "conflict"],
+    [{ code: "42501" }, "validation"],
+    [{ code: "XX000" }, "validation"],
+  ] as const)("maps request RPC error %o", async (error, kind) => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error });
+    await expect(createSpogomiIdentityAssistanceRequest({ supabase: { rpc } as never, eventId: "event-1", requesterClerkId: "user-1" })).rejects.toMatchObject({ kind });
+  });
+
+  it("rejects malformed writes and propagates read failures", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [{ request_id: "request-1", request_status: "treated" }], error: null });
+    await expect(createSpogomiIdentityAssistanceRequest({ supabase: { rpc } as never, eventId: "event-1", requesterClerkId: "user-1" })).rejects.toMatchObject({ kind: "validation" });
+    const failed = {
+      select: vi.fn(() => failed), eq: vi.fn(() => failed), order: vi.fn(() => failed), limit: vi.fn(() => failed),
+      then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: null, error: new Error("read failed") }).then(resolve),
+    };
+    const supabase = { from: vi.fn(() => failed) } as never;
+    await expect(listSpogomiIdentityAssistanceRequests(supabase, "event-1")).rejects.toThrow("read failed");
+    await expect(loadSpogomiIdentityAssistanceRequestForRequester(supabase, { eventId: "event-1", requesterClerkId: "user-1" })).rejects.toThrow("read failed");
+  });
 });

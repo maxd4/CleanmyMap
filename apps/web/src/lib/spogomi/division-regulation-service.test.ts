@@ -42,6 +42,29 @@ describe("SPOGOMI division regulation service", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("rejects a missing event and maps every persisted regulation error class", async () => {
+    const rpc = vi.fn();
+    vi.mocked(loadSpogomiEventForOrganizer).mockResolvedValueOnce(null as never);
+    await expect(updateSpogomiDivisionRegulation({ supabase: { rpc } as never, eventId: "missing", divisionId: "division-1", userId: "user-1", input: baseInput })).rejects.toThrow(/Not found/);
+    vi.mocked(loadSpogomiEventForOrganizer).mockResolvedValue({ id: "event-1" } as never);
+    for (const [error, pattern] of [
+      [{ code: "PT409", message: "stale" }, /Conflict/],
+      [{ code: "22023", message: "bad rule" }, /Validation: bad rule/],
+      [{ code: "42501", message: "forbidden" }, /Forbidden/],
+    ] as const) {
+      const failedRpc = vi.fn().mockResolvedValue({ data: null, error });
+      await expect(updateSpogomiDivisionRegulation({ supabase: { rpc: failedRpc } as never, eventId: "event-1", divisionId: "division-1", userId: "user-1", input: baseInput })).rejects.toThrow(pattern);
+    }
+  });
+
+  it("preserves incomplete regulations with null optional sections", async () => {
+    vi.mocked(loadSpogomiEventForOrganizer).mockResolvedValueOnce({ id: "event-1" } as never);
+    const rpc = vi.fn().mockResolvedValue({ data: { updated: true }, error: null });
+    const input = { ...baseInput, regulationVersion: "  casual-test-v1  ", regulationStatus: "incomplete" as const, rounding: null, eligibility: null, regulationSourceReference: "  source  " };
+    await expect(updateSpogomiDivisionRegulation({ supabase: { rpc } as never, eventId: "event-1", divisionId: "division-1", userId: "user-1", input })).resolves.toEqual({ updated: true });
+    expect(rpc).toHaveBeenCalledWith("spogomi_update_division_regulation", expect.objectContaining({ p_regulation_version: "  casual-test-v1  ", p_regulation_source_reference: "  source  ", p_regulation_config: expect.objectContaining({ rounding: null, eligibility: null }) }));
+  });
+
   it("passes the full division payload and preserves stale-revision conflicts", async () => {
     vi.mocked(loadSpogomiEventForOrganizer).mockResolvedValueOnce({ id: "event-1" } as never);
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: "40001", message: "stale" } });

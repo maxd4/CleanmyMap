@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { upsertSpogomiGalleryPhoto, withdrawSpogomiGalleryPhoto } from "./photo-gallery-service";
+import { loadPublishedSpogomiGalleryForAction, loadSpogomiGalleryEntries, upsertSpogomiGalleryPhoto, withdrawSpogomiGalleryPhoto } from "./photo-gallery-service";
 
 function fakeSupabase(initialPreparationData: Record<string, unknown>, simulateConflict = false) {
   let preparationData = initialPreparationData;
@@ -65,6 +65,16 @@ const publishedInput = {
 };
 
 describe("SPOGOMI gallery service mutations", () => {
+  it("keeps drafts private and returns an empty public gallery for unpublished or absent actions", async () => {
+    const makeClient = (data: unknown, error: unknown = null) => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data, error }) }) }) }) });
+    const storedPhoto = { ...publishedInput, approvedAt: "2026-10-12T08:00:00.000Z", approvedByUserId: "organizer-1", publishedAt: "2026-10-12T08:00:00.000Z", withdrawnAt: null };
+    const privateAction = { id: "action-1", status: "draft", published_at: null, moderation_visibility: "visible", preparation_data: { spogomiGallery: [storedPhoto, null, storedPhoto] } };
+    await expect(loadSpogomiGalleryEntries({ supabase: makeClient(privateAction) as never, actionId: "action-1" })).resolves.toHaveLength(1);
+    await expect(loadPublishedSpogomiGalleryForAction({ supabase: makeClient(privateAction) as never, actionId: "action-1" })).resolves.toEqual([]);
+    await expect(loadSpogomiGalleryEntries({ supabase: makeClient(null) as never, actionId: "missing" })).resolves.toEqual([]);
+    await expect(loadSpogomiGalleryEntries({ supabase: makeClient(null, new Error("gallery read")) as never, actionId: "action-1" })).rejects.toThrow("gallery read");
+  });
+
   it("retries a compare-and-swap conflict without losing concurrent preparation metadata", async () => {
     const fake = fakeSupabase({ otherFeature: { enabled: true }, spogomiGallery: [] }, true);
     const photo = await upsertSpogomiGalleryPhoto({
@@ -95,5 +105,11 @@ describe("SPOGOMI gallery service mutations", () => {
     const withdrawn = await withdrawSpogomiGalleryPhoto({ supabase: fake.client as never, actionId: "action-1", photoId: "photo-1", withdrawnAt: "2026-10-12T12:00:00.000Z" });
     expect(withdrawn).toBe(true);
     expect(fake.getPreparationData().spogomiGallery).toMatchObject([{ status: "withdrawn" }, { id: "draft-1", status: "draft" }]);
+  });
+
+  it("returns false for an absent or draft withdrawal without changing stored data", async () => {
+    const fake = fakeSupabase({ spogomiGallery: [{ ...publishedInput, status: "draft", approvedForPublication: false }] });
+    await expect(withdrawSpogomiGalleryPhoto({ supabase: fake.client as never, actionId: "action-1", photoId: "missing", withdrawnAt: "2026-10-12T12:00:00.000Z" })).resolves.toBe(false);
+    await expect(withdrawSpogomiGalleryPhoto({ supabase: fake.client as never, actionId: "action-1", photoId: "photo-1", withdrawnAt: "2026-10-12T12:00:00.000Z" })).resolves.toBe(false);
   });
 });

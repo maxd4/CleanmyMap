@@ -20,7 +20,7 @@ vi.mock("@clerk/nextjs/server", () => ({
   }),
 }));
 
-import { loadSpogomiTeamRefereeState } from "./team-referee-service";
+import { assignSpogomiTeamReferee, loadSpogomiPublicTeamRefereeStatuses, loadSpogomiTeamRefereeState, revokeSpogomiTeamReferee } from "./team-referee-service";
 import { loadSpogomiManagementProjection } from "./management-projection";
 import type { EventRow } from "./preparation/preparation-service";
 
@@ -30,8 +30,10 @@ function createPagedSupabaseMock(params: {
   tables: Record<string, TableRow[]>;
   quizVersionByDivision?: Record<string, string>;
   recordedIsFilters?: Array<{ table: string; column: string; value: unknown }>;
+  errorTable?: string;
+  errorMessage?: string;
 }) {
-  const { tables, quizVersionByDivision = {}, recordedIsFilters = [] } = params;
+  const { tables, quizVersionByDivision = {}, recordedIsFilters = [], errorTable, errorMessage } = params;
 
   const makeQuery = (table: string) => {
     const filters: Array<(row: TableRow) => boolean> = [];
@@ -41,13 +43,17 @@ function createPagedSupabaseMock(params: {
       const source = tables[table] ?? [];
       const filtered = source.filter((row) => filters.every((fn) => fn(row)));
       const sliced = rangeBounds ? filtered.slice(rangeBounds[0], rangeBounds[1] + 1) : filtered;
-      return { data: sliced, error: null, count: filtered.length };
+      return { data: sliced, error: table === errorTable ? { message: errorMessage ?? `${table} unavailable` } : null, count: filtered.length };
     };
 
     const builder: Record<string, unknown> = {
       select: () => builder,
       eq: (col: string, val: unknown) => {
         filters.push((row) => row[col] === val);
+        return builder;
+      },
+      in: (col: string, values: unknown[]) => {
+        filters.push((row) => values.includes(row[col]));
         return builder;
       },
       is: (col: string, val: unknown) => {
@@ -62,7 +68,7 @@ function createPagedSupabaseMock(params: {
       },
       maybeSingle: async () => {
         const res = await execute();
-        return { data: res.data[0] ?? null, error: null };
+        return { data: res.data[0] ?? null, error: res.error };
       },
       then: (resolve: (value: unknown) => unknown, reject?: (err: unknown) => unknown) =>
         execute().then(resolve, reject),
@@ -309,5 +315,62 @@ describe("SPOGOMI team referee division-scoped qualification and pagination", ()
     });
     expect(missingDivisionResult.teamReferees[0]?.status).toBe("pending_validation");
     expect(missingDivisionResult.refereeCandidates).toEqual([]);
+  });
+});
+
+describe("SPOGOMI team referee mutation RPCs", () => {
+  it("keeps assignment and revocation scoped and maps authorization and conflict errors", async () => {
+    const params = { eventId: "event-1", divisionId: "division-1", teamId: "team-1", refereeClerkId: "ref-1", actorClerkId: "organizer-1", reason: "  Vérification  " };
+    const rpc = vi.fn().mockResolvedValue({ data: { ok: true }, error: null });
+    await expect(assignSpogomiTeamReferee({ supabase: { rpc } as never, ...params })).resolves.toEqual({ ok: true });
+    expect(rpc).toHaveBeenLastCalledWith("spogomi_assign_team_referee", expect.objectContaining({ p_reason: "  Vérification  " }));
+    await expect(revokeSpogomiTeamReferee({ supabase: { rpc } as never, ...params })).resolves.toEqual({ ok: true });
+    expect(rpc).toHaveBeenLastCalledWith("spogomi_revoke_team_referee", expect.objectContaining({ p_team_id: "team-1" }));
+    for (const [error, kind] of [[{ code: "23505" }, "conflict"], [{ code: "42501" }, "forbidden"], [{ code: "P0002" }, "not_found"], [{ message: "other" }, "validation"]] as const) {
+      await expect(assignSpogomiTeamReferee({ supabase: { rpc: vi.fn().mockResolvedValue({ data: null, error }) } as never, ...params })).rejects.toMatchObject({ kind });
+    }
+  });
+
+  it("projects public referee states without loading identity names", async () => {
+    const supabase = createPagedSupabaseMock({ tables: {} });
+    await expect(loadSpogomiPublicTeamRefereeStatuses({ supabase, eventId: "event-1", teams: [] })).resolves.toEqual(new Map());
+  });
+
+  it("keeps the management projection valid with no divisions or roster rows", async () => {
+    const projection = await loadSpogomiManagementProjection({ supabase: createPagedSupabaseMock({ tables: {} }), event: { id: "event-1" } as unknown as EventRow });
+    expect(projection).toMatchObject({ divisions: [], participants: [], teams: [], teamReadiness: null, route: null, collectiveCompositionProtectionAvailable: true });
+  });
+
+  it("marks collective composition protection unavailable when its roster projection fails", async () => {
+    const projection = await loadSpogomiManagementProjection({
+      supabase: createPagedSupabaseMock({ errorTable: "spogomi_team_application_roster_members", tables: { spogomi_participants: [{ id: "participant-1", event_id: "event-1", registration_status: "registered", team_id: "team-1", source_system: "manual_roster", ticket_status: null, ticket_deleted: false }] } }),
+      event: { id: "event-1" } as unknown as EventRow,
+    });
+    expect(projection.collectiveCompositionProtectionAvailable).toBe(false);
+    expect(projection.participants[0]).not.toHaveProperty("collectiveApplicationIds");
+  });
+
+  it("projects an active Casual division and its registered competitor counts", async () => {
+    const projection = await loadSpogomiManagementProjection({
+      supabase: createPagedSupabaseMock({ tables: {
+        spogomi_divisions: [{ id: "division-1", event_id: "event-1", division_type: "casual", division_key: "casual", regulation_version: "rules-v1" }],
+        spogomi_teams: [{ id: "team-1", event_id: "event-1", division_id: "division-1", team_number: 1, public_name: "Alpha", composition_state: "draft" }],
+        spogomi_participants: [
+          { id: "participant-1", event_id: "event-1", division_id: "division-1", team_id: "team-1", registration_status: "registered", source_system: "manual_roster", ticket_status: null, ticket_deleted: false },
+          { id: "participant-2", event_id: "event-1", division_id: "division-1", team_id: "team-1", registration_status: "registered", source_system: "cachan_ticketing", ticket_status: "paid", ticket_deleted: false },
+          { id: "participant-3", event_id: "event-1", division_id: "division-1", team_id: null, registration_status: "registered", source_system: "cachan_ticketing", ticket_status: "cancelled", ticket_deleted: false },
+        ],
+      } }),
+      event: { id: "event-1" } as unknown as EventRow,
+      divisionId: "division-1",
+    });
+    expect(projection.teamReadiness).toMatchObject({ divisionId: "division-1", divisionType: "casual", available: true, teams: [{ activeCompetitorCount: 2 }] });
+    expect(projection.participants.map((participant) => participant.composition_eligible)).toEqual([true, true, false]);
+  });
+
+  it("keeps the legacy team query fallback explicit and propagates unrelated team read errors", async () => {
+    const params = { event: { id: "event-1" } as unknown as EventRow };
+    await expect(loadSpogomiManagementProjection({ ...params, supabase: createPagedSupabaseMock({ errorTable: "spogomi_teams", errorMessage: "column leader_participant_id does not exist", tables: {} }) })).rejects.toThrow("column leader_participant_id does not exist");
+    await expect(loadSpogomiManagementProjection({ ...params, supabase: createPagedSupabaseMock({ errorTable: "spogomi_teams", tables: {} }) })).rejects.toThrow("spogomi_teams unavailable");
   });
 });

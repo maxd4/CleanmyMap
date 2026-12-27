@@ -11,7 +11,7 @@ vi.mock("./results-projection", async () => {
 
 import { loadSpogomiResultsProjection } from "./results-projection-service";
 
-function fakeSupabase() {
+function fakeSupabase(overrides: Record<string, unknown> = {}) {
   const rows: Record<string, unknown> = {
     spogomi_events: {
       id: "event-1", action_id: "action-1", name: "SPOGOMI", location_label: "Paris", mode: "casual", state: "certified",
@@ -30,6 +30,7 @@ function fakeSupabase() {
     spogomi_participants: [],
     spogomi_official_rankings: [],
     spogomi_action_consolidations: null,
+    ...overrides,
   };
 
   return {
@@ -58,5 +59,29 @@ describe("SPOGOMI results projection loader", () => {
       certified_submission_id: null,
       updated_at: "2026-10-12T10:01:00Z",
     });
+  });
+
+  it("returns null for absent or non-public event rows and rejects malformed event contracts", async () => {
+    await expect(loadSpogomiResultsProjection({ supabase: fakeSupabase({ spogomi_events: null }) as never, eventId: "missing" })).resolves.toBeNull();
+    await expect(loadSpogomiResultsProjection({ supabase: fakeSupabase({ spogomi_events: { id: "event-1" } }) as never, eventId: "event-1" })).rejects.toThrow(/projection de l’événement.*invalide/i);
+    const privateEvent = { id: "event-1", action_id: "action-1", name: "SPOGOMI", location_label: "Paris", mode: "casual", state: "upcoming", starts_at: "2026-10-12T09:00:00Z", ends_at: null, official_timezone: null, regulation_version: "rules-v1", regulation_status: "complete", regulation_source_reference: null, regulation_config: {}, team_size_config: {}, public_visibility: "private", public_results_visibility: "hidden", updated_at: "2026-10-12T10:00:00Z" };
+    await expect(loadSpogomiResultsProjection({ supabase: fakeSupabase({ spogomi_events: privateEvent }) as never, eventId: "event-1", publicOnly: true })).resolves.toBeNull();
+    const cancelled = { ...privateEvent, public_visibility: "published", state: "cancelled" };
+    await expect(loadSpogomiResultsProjection({ supabase: fakeSupabase({ spogomi_events: cancelled }) as never, eventId: "event-1", publicOnly: true })).resolves.toBeNull();
+    for (const invalid of [
+      { ...privateEvent, mode: "other" },
+      { ...privateEvent, regulation_status: "unknown" },
+      { ...privateEvent, public_visibility: "unlisted" },
+      { ...privateEvent, public_results_visibility: "draft" },
+      { ...privateEvent, ends_at: 4 },
+    ]) await expect(loadSpogomiResultsProjection({ supabase: fakeSupabase({ spogomi_events: invalid }) as never, eventId: "event-1" })).rejects.toThrow(/projection de l’événement.*invalide/i);
+  });
+
+  it("includes a versioned published consolidation only when the persisted payload is valid", async () => {
+    await loadSpogomiResultsProjection({ supabase: fakeSupabase({ spogomi_action_consolidations: { projection: { version: 1 }, published_at: "2026-10-12T10:00:00Z" } }) as never, eventId: "event-1", visibilityOverride: "certified" });
+    const source = buildProjection.mock.calls.at(-1)?.[0] as { consolidation: unknown; event: { publicResultsVisibility: string } };
+    expect(source.consolidation).toEqual({ projection: { version: 1 }, published_at: "2026-10-12T10:00:00Z" });
+    expect(source.event.publicResultsVisibility).toBe("certified");
+    await expect(loadSpogomiResultsProjection({ supabase: fakeSupabase({ spogomi_action_consolidations: { projection: null, published_at: "2026-10-12T10:00:00Z" } }) as never, eventId: "event-1" })).rejects.toThrow(/projection de consolidation.*invalide/i);
   });
 });

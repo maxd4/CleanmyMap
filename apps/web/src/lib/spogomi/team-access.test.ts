@@ -14,6 +14,10 @@ function makeSupabase(options: {
   grantRevokedAt?: string | null;
   sessionExpiresAt?: string;
   sessionRevokedAt?: string | null;
+  missingTeam?: boolean;
+  missingGrant?: boolean;
+  missingEvent?: boolean;
+  errorTable?: string;
 } = {}) {
   const calls: string[] = [];
   const grantExpiresAt = options.grantExpiresAt ?? "2999-01-01T00:00:00.000Z";
@@ -32,14 +36,15 @@ function makeSupabase(options: {
       update: vi.fn(() => query),
       insert: vi.fn(() => query),
       maybeSingle: vi.fn(async () => {
-        if (table === "spogomi_teams") return { data: { id: "team-1", event_id: "event-1", division_id: "division-1" }, error: null };
+        if (table === options.errorTable) return { data: null, error: new Error(`${table} failed`) };
+        if (table === "spogomi_teams") return { data: options.missingTeam ? null : { id: "team-1", event_id: "event-1", division_id: "division-1" }, error: null };
         if (table === "spogomi_team_access_grants" && (selectValue.includes("token_hash") || selectValue.includes("expires_at, revoked_at"))) {
-          return { data: { id: "grant-1", event_id: "event-1", team_id: "team-1", division_id: "division-1", expires_at: grantExpiresAt, revoked_at: grantRevokedAt }, error: null };
+          return { data: options.missingGrant ? null : { id: "grant-1", event_id: "event-1", team_id: "team-1", division_id: "division-1", expires_at: grantExpiresAt, revoked_at: grantRevokedAt }, error: null };
         }
         if (table === "spogomi_team_access_sessions") {
           return { data: { id: "session-1", grant_id: "grant-1", event_id: "event-1", team_id: "team-1", division_id: "division-1", expires_at: sessionExpiresAt, revoked_at: sessionRevokedAt }, error: null };
         }
-        if (table === "spogomi_events") return { data: { id: "event-1", event_slug: "paris-2026" }, error: null };
+        if (table === "spogomi_events") return { data: options.missingEvent ? null : { id: "event-1", event_slug: "paris-2026" }, error: null };
         return { data: null, error: null };
       }),
       single: vi.fn(async () => {
@@ -122,5 +127,14 @@ describe("SPOGOMI team access", () => {
       divisionId: "division-1",
       teamId: "team-1",
     });
+  });
+
+  it("rejects missing grants and teams, propagates provider errors, and returns null for an unbound session", async () => {
+    await expect(issueSpogomiTeamAccessGrant({ supabase: makeSupabase({ missingTeam: true }) as never, eventId: "event-1", teamId: "team-1", createdByClerkId: "organizer" })).rejects.toThrow("Team not found");
+    await expect(issueSpogomiTeamAccessGrant({ supabase: makeSupabase({ errorTable: "spogomi_teams" }) as never, eventId: "event-1", teamId: "team-1", createdByClerkId: "organizer" })).rejects.toThrow("spogomi_teams failed");
+    await expect(consumeSpogomiTeamAccessToken({ supabase: makeSupabase({ missingGrant: true }) as never, token: "a".repeat(40), eventSlug: "paris-2026" })).rejects.toThrow("not found");
+    await expect(consumeSpogomiTeamAccessToken({ supabase: makeSupabase({ missingEvent: true }) as never, token: "a".repeat(40), eventSlug: "paris-2026" })).rejects.toThrow("forbidden");
+    await expect(loadSpogomiTeamSession(makeSupabase({ missingGrant: true }) as never, "a".repeat(40))).resolves.toBeNull();
+    await expect(loadSpogomiTeamSession(makeSupabase({ missingEvent: true }) as never, "a".repeat(40))).resolves.toBeNull();
   });
 });

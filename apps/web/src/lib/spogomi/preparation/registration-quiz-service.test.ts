@@ -58,4 +58,27 @@ describe("SPOGOMI registration quiz service", () => {
     };
     await expect(loadSpogomiRegistrationQuizProofsForUser({ supabase: { from: vi.fn(() => query) } as never, eventId: "event-1", userId: "user-1", quizVersions: new Map([["division-1", "quiz-v1"]]), registrationContractRevision: 3 })).rejects.toMatchObject({ kind: "unavailable" });
   });
+
+  it.each([
+    [{ message: "spogomi_registration_quiz_stale: changed" }, "stale"],
+    [{ code: "P0002" }, "unavailable"],
+    [{ code: "42501" }, "forbidden"],
+    [{ code: "22023" }, "validation"],
+    [{ code: "XX000" }, "validation"],
+  ] as const)("maps definition RPC errors %o", async (error, kind) => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error });
+    await expect(loadSpogomiRegistrationQuiz({ supabase: { rpc } as never, eventId: "event-1", divisionId: "division-1" })).rejects.toMatchObject({ kind });
+  });
+
+  it("rejects an invalid definition and sends bounded optional experience details", async () => {
+    await expect(loadSpogomiRegistrationQuiz({ supabase: { rpc: vi.fn().mockResolvedValue({ data: {}, error: null }) } as never, eventId: "event-1", divisionId: "division-1" })).rejects.toMatchObject({ kind: "validation" });
+    const rpc = vi.fn().mockResolvedValue({ data: evaluation, error: null });
+    await submitSpogomiRegistrationQuiz({ supabase: { rpc } as never, eventId: "event-1", divisionId: "division-1", userId: "user-1", quizVersion: "quiz-v1", answers: {}, experienceDescription: ` ${"x".repeat(2100)} ` });
+    expect(rpc.mock.calls[0]?.[1]).toMatchObject({ p_experience: null, p_experience_description: "x".repeat(2000) });
+    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), in: vi.fn(() => query), then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: null, error: null }).then(resolve) };
+    await expect(loadSpogomiRegistrationQuizProofsForUser({ supabase: { from: vi.fn(() => query) } as never, eventId: "event-1", userId: "user-1", quizVersions: new Map([["division-1", "quiz-v1"]]), registrationContractRevision: 3 })).resolves.toEqual(new Set());
+    const emptySupabase = { from: vi.fn() };
+    await expect(loadSpogomiRegistrationQuizProofsForUser({ supabase: emptySupabase as never, eventId: "event-1", userId: "user-1", quizVersions: new Map(), registrationContractRevision: 3 })).resolves.toEqual(new Set());
+    expect(emptySupabase.from).not.toHaveBeenCalled();
+  });
 });

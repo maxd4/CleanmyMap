@@ -138,6 +138,12 @@ describe("SPOGOMI consolidation service", () => {
     await expect(buildSpogomiConsolidationPreview({ supabase: fixture.supabase, eventId: "missing-event" })).rejects.toThrow("event not found");
   });
 
+  it("uses the fallback environmental mapping version when an event has none", async () => {
+    const fixture = supabaseFor({ spogomi_events: [{ id: "event-1", action_id: "action-1", name: "Edition", location_label: "Paris", starts_at: "2026-10-12T09:00:00Z", ends_at: null, state: "certified", environmental_mapping_version: null, updated_at: "event-updated" }] });
+    const preview = await buildSpogomiConsolidationPreview({ supabase: fixture.supabase, eventId: "event-1" });
+    expect(preview.projection.consolidationKey).toMatch(/^spogomi-environmental:/);
+  });
+
   it("fails closed when a source dependency or the current projection cannot be read", async () => {
     await expect(buildSpogomiConsolidationPreview({
       supabase: supabaseFor({}, {}, { spogomi_events: { message: "event read failed" } }).supabase,
@@ -161,6 +167,7 @@ describe("SPOGOMI consolidation service", () => {
   });
 
   it.each([
+    [{ code: "PT409", message: "stale token" }, /Conflict: stale token/],
     [{ code: "40001", message: "stale projection" }, /Conflict: stale projection/],
     [{ code: "23514", message: "projection invalid" }, /Conflict: projection invalid/],
     [{ code: "42501", message: "forbidden" }, /forbidden/],

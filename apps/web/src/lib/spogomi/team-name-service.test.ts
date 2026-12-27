@@ -47,4 +47,20 @@ describe("renameSpogomiTeam", () => {
       actorClerkId: "user-1",
     })).rejects.toThrow(/changé entre-temps/);
   });
+
+  it.each([
+    [{ code: "23505", message: "duplicate" }, /déjà utilisé/],
+    [{ message: "already used" }, /déjà utilisé/],
+    [{ code: "23514", message: "invalid name" }, /Validation: invalid name/],
+    [{ message: "validation failed" }, /Validation:/],
+    [{ code: "XX000", message: "database unavailable" }, /database unavailable/],
+  ])("maps persistence failures without returning an unvalidated name: %o", async (error, expected) => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error });
+    await expect(renameSpogomiTeam({ supabase: { rpc } as never, eventId: "event-1", teamId: "team-1", expectedPublicName: "Équipe 3", publicName: "Les Écureuils", actorClerkId: "user-1" })).rejects.toThrow(expected);
+  });
+
+  it("rejects malformed success payloads", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: { public_name: 42 }, error: null });
+    await expect(renameSpogomiTeam({ supabase: { rpc } as never, eventId: "event-1", teamId: "team-1", expectedPublicName: "Équipe 3", publicName: "Les Écureuils", actorClerkId: "user-1" })).rejects.toThrow(/réponse.*invalide/i);
+  });
 });
