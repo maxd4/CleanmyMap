@@ -31,24 +31,10 @@ export function ActionAttendanceRegistryEntryPoint({ actionId, mode }: { actionI
 
 export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNeeds = true, plannedStructures, expectedTeamCount = 0, participantTotal, onParticipantAdded }: { actionId: string; mode: AttendanceRegistryMode; showEquipmentNeeds?: boolean; plannedStructures?: ActionAttendanceStructureSnapshot[]; expectedTeamCount?: number; participantTotal?: number; onParticipantAdded?: (structureKey: string) => void }) {
   const { snapshot, loadState, errorMessage, busyKey, mutate, refresh } = useActionAttendanceRegistry(actionId);
-  const [label, setLabel] = useState("");
-  const [filter, setFilter] = useState("");
 
   const activeEntries = useMemo(() => (snapshot?.entries ?? []).filter((entry) => entry.deleted_at === null), [snapshot]);
-  const registrations = snapshot?.registrations ?? [];
-  const registrationsWithoutEntry = registrations.filter((registration) =>
-    !activeEntries.some((entry) => entry.clerk_user_id === registration.userId),
-  );
   const counts = useMemo(() => activeEntries.reduce((total, entry) => ({ ...total, [entry.attendance_status]: total[entry.attendance_status] + 1 }), { unknown: 0, present: 0, absent: 0 }), [activeEntries]);
   if (loadState === "forbidden") return null;
-
-  async function add(status: "unknown" | "present") {
-    if (!label.trim()) return;
-    try {
-      await mutate({ operation: "add", displayLabel: label.trim(), attendanceStatus: status });
-      setLabel("");
-    } catch { /* Keep the draft visible for retry. */ }
-  }
 
   const declaredTotal = snapshot?.declared.total;
   const gap = declaredTotal === null || declaredTotal === undefined ? null : declaredTotal - counts.present;
@@ -64,28 +50,8 @@ export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNee
       {loadState === "error" ? <div role="alert" className="space-y-2 text-sm"><p>Le registre privé est indisponible.</p><CmmButton type="button" size="sm" onClick={() => { void refresh(); }}>Réessayer</CmmButton></div> : null}
       {snapshot ? <>
         <section aria-labelledby="attendance-people-heading" className="space-y-3"><h3 id="attendance-people-heading" className="text-lg font-black text-violet-950">Personnes et présences</h3>
-        <dl className="grid grid-cols-3 gap-2 text-center text-sm" aria-label="Compteurs de présence"><div className="rounded-xl bg-slate-50 p-2"><dt>À confirmer</dt><dd className="text-lg font-black">{counts.unknown}</dd></div><div className="rounded-xl bg-emerald-50 p-2"><dt>Présents</dt><dd className="text-lg font-black">{counts.present}</dd></div><div className="rounded-xl bg-amber-50 p-2"><dt>Absents</dt><dd className="text-lg font-black">{counts.absent}</dd></div></dl>
-        {mode === "bilan" ? <div className="rounded-xl bg-slate-50 p-3 text-sm"><p><strong>Présences notées :</strong> {counts.present}</p><p><strong>Total déclaré :</strong> {declaredTotal ?? "non renseigné"}</p>{snapshot.declared.adults !== null ? <p>Adultes : {snapshot.declared.adults} · Retraités : {snapshot.declared.retired ?? "non renseigné"} · Enfants : {snapshot.declared.children ?? "non renseigné"}</p> : null}{gap !== null ? <p><strong>Différence avec le total déclaré :</strong> {gap}. Le total déclaré ne donne pas les noms.</p> : <p>Différence indisponible : total déclaré non renseigné.</p>}</div> : null}
-        <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3" aria-label="Catégories démographiques du registre">
-          <h4 className="font-bold text-slate-900">Catégories indiquées dans le registre</h4>
-          <div className="flex flex-wrap gap-4 text-sm">
-            <span><AttendanceDemographicBadge category="child" /> · {demographics.categorized.childrenCount}</span>
-            <span><AttendanceDemographicBadge category="adult" /> · {demographics.categorized.adultCount}</span>
-            <span><AttendanceDemographicBadge category="retired" /> · {demographics.categorized.retiredCount}</span>
-            {(Object.entries(demographics.forecastDefaults) as Array<[keyof AttendanceDemographicCounts, number]>).filter(([, count]) => count > 0).map(([key, count]) => {
-              const category = key === "childrenCount" ? "child" : key === "retiredCount" ? "retired" : "adult";
-              return <span key={key} className="text-slate-600"><AttendanceDemographicBadge category={category} forecastDefault /> · {count} emplacement(s)</span>;
-            })}
-          </div>
-          {mode === "bilan" ? <div className="border-t border-slate-200 pt-2 text-sm"><strong>Présents par catégorie indiquée :</strong> Enfants {demographics.observed.childrenCount} · Adultes {demographics.observed.adultCount} · Retraités {demographics.observed.retiredCount}</div> : null}
-        </section>
-        <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-3" aria-label="Ajouter une personne au registre">
-          <CmmField label="Identité" hint="Saisissez un libellé minimal. Évitez les données sensibles, surtout pour les mineurs. Le bénévole peut réclamer sa participation après la collecte."><CmmInput value={label} maxLength={160} autoComplete="off" onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void add("unknown"); } }} onChange={(event) => { setLabel(event.target.value); }} /></CmmField>
-          <div className="flex flex-wrap gap-2"><CmmButton type="button" tone="primary" disabled={!label.trim() || Boolean(busyKey)} onClick={() => { void add("unknown"); }}>Ajouter à la liste</CmmButton><CmmButton type="button" disabled={!label.trim() || !snapshot.canMarkPresent || Boolean(busyKey)} onClick={() => { void add("present"); }}>Ajouter comme présent</CmmButton></div>
-        </section>
-        <CmmField label="Rechercher dans la liste"><CmmInput value={filter} onChange={(event) => setFilter(event.target.value)} /></CmmField>
-        <ActionAttendanceTeamsEditor entries={activeEntries} teams={snapshot.teams ?? []} structures={plannedStructures ?? snapshot.structures ?? []} expectedTeamCount={expectedTeamCount} participantTotal={participantTotal ?? activeEntries.length} filter={filter} canMarkPresent={snapshot.canMarkPresent} busyKey={busyKey} errorMessage={errorMessage} onMutate={async (mutation: RegistryMutation) => { const result = await mutate(mutation); if (mutation.operation === "member_add" && mutation.structureKey) onParticipantAdded?.(mutation.structureKey); return result; }} />
-        {registrationsWithoutEntry.length ? <div className="space-y-2 rounded-xl border border-sky-100 bg-sky-50/50 p-3"><h4 className="font-bold text-sky-950">Personnes inscrites non ajoutées à la liste des présences</h4><ul className="space-y-1 text-sm">{registrationsWithoutEntry.map((registration) => <li key={registration.userId} className="break-all">Compte participant · {registration.userId} · {registration.status === "confirmed" ? "Inscription confirmée" : registration.status === "pending" ? "Inscription à confirmer" : "Inscription annulée"}</li>)}</ul><p className="text-xs text-slate-700">L’inscription est déjà enregistrée. La présence n’est pas encore notée.</p></div> : null}
+        <AttendanceRegistrySummary counts={counts} declaredTotal={declaredTotal} declared={snapshot.declared} gap={gap} demographics={demographics} mode={mode} />
+        <AttendanceRegistryRoster snapshot={snapshot} entries={activeEntries} plannedStructures={plannedStructures} expectedTeamCount={expectedTeamCount} participantTotal={participantTotal} busyKey={busyKey} errorMessage={errorMessage} onParticipantAdded={onParticipantAdded} mutate={mutate} />
         <p className="text-xs text-slate-600">Le retrait de la liste est conservé pendant la durée prévue. Pour demander l’effacement définitif, utilisez le canal RGPD officiel.</p>
         </section>
         <details className="rounded-2xl border border-violet-100 p-3"><summary className="cursor-pointer font-bold text-violet-950">Transfert historique d’organisation</summary><div className="mt-3"><ActionFieldRolesPanel actionId={actionId} transfersOnly /></div></details>
@@ -95,4 +61,80 @@ export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNee
       </> : null}
     </div>
   </CmmCard></div>;
+}
+
+function AttendanceRegistrySummary({ counts, declaredTotal, declared, gap, demographics, mode }: {
+  counts: { unknown: number; present: number; absent: number };
+  declaredTotal: number | null | undefined;
+  declared: { adults: number | null; retired: number | null; children: number | null };
+  gap: number | null;
+  demographics: { categorized: AttendanceDemographicCounts; forecastDefaults: AttendanceDemographicCounts; observed: AttendanceDemographicCounts };
+  mode: AttendanceRegistryMode;
+}) {
+  return <>
+    <dl className="grid grid-cols-3 gap-2 text-center text-sm" aria-label="Compteurs de présence"><div className="rounded-xl bg-slate-50 p-2"><dt>À confirmer</dt><dd className="text-lg font-black">{counts.unknown}</dd></div><div className="rounded-xl bg-emerald-50 p-2"><dt>Présents</dt><dd className="text-lg font-black">{counts.present}</dd></div><div className="rounded-xl bg-amber-50 p-2"><dt>Absents</dt><dd className="text-lg font-black">{counts.absent}</dd></div></dl>
+    {mode === "bilan" ? <div className="rounded-xl bg-slate-50 p-3 text-sm"><p><strong>Présences notées :</strong> {counts.present}</p><p><strong>Total déclaré :</strong> {declaredTotal ?? "non renseigné"}</p>{declared.adults !== null ? <p>Adultes : {declared.adults} · Retraités : {declared.retired ?? "non renseigné"} · Enfants : {declared.children ?? "non renseigné"}</p> : null}{gap !== null ? <p><strong>Différence avec le total déclaré :</strong> {gap}. Le total déclaré ne donne pas les noms.</p> : <p>Différence indisponible : total déclaré non renseigné.</p>}</div> : null}
+    <AttendanceRegistryDemographics demographics={demographics} mode={mode} />
+  </>;
+}
+
+function AttendanceRegistryDemographics({ demographics, mode }: { demographics: AttendanceRegistrySummaryProps["demographics"]; mode: AttendanceRegistryMode }) {
+  return <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3" aria-label="Catégories démographiques du registre">
+    <h4 className="font-bold text-slate-900">Catégories indiquées dans le registre</h4>
+    <div className="flex flex-wrap gap-4 text-sm">
+      <span><AttendanceDemographicBadge category="child" /> · {demographics.categorized.childrenCount}</span>
+      <span><AttendanceDemographicBadge category="adult" /> · {demographics.categorized.adultCount}</span>
+      <span><AttendanceDemographicBadge category="retired" /> · {demographics.categorized.retiredCount}</span>
+      {(Object.entries(demographics.forecastDefaults) as Array<[keyof AttendanceDemographicCounts, number]>).filter(([, count]) => count > 0).map(([key, count]) => {
+        const category = key === "childrenCount" ? "child" : key === "retiredCount" ? "retired" : "adult";
+        return <span key={key} className="text-slate-600"><AttendanceDemographicBadge category={category} forecastDefault /> · {count} emplacement(s)</span>;
+      })}
+    </div>
+    {mode === "bilan" ? <div className="border-t border-slate-200 pt-2 text-sm"><strong>Présents par catégorie indiquée :</strong> Enfants {demographics.observed.childrenCount} · Adultes {demographics.observed.adultCount} · Retraités {demographics.observed.retiredCount}</div> : null}
+  </section>;
+}
+
+type AttendanceRegistrySummaryProps = Parameters<typeof AttendanceRegistrySummary>[0];
+
+function UnlistedRegistrations({ registrations }: { registrations: Array<{ userId: string; status: string }> }) {
+  if (!registrations.length) return null;
+  return <div className="space-y-2 rounded-xl border border-sky-100 bg-sky-50/50 p-3"><h4 className="font-bold text-sky-950">Personnes inscrites non ajoutées à la liste des présences</h4><ul className="space-y-1 text-sm">{registrations.map((registration) => <li key={registration.userId} className="break-all">Compte participant · {registration.userId} · {registration.status === "confirmed" ? "Inscription confirmée" : registration.status === "pending" ? "Inscription à confirmer" : "Inscription annulée"}</li>)}</ul><p className="text-xs text-slate-700">L’inscription est déjà enregistrée. La présence n’est pas encore notée.</p></div>;
+}
+
+type AttendanceRegistrySnapshot = NonNullable<ReturnType<typeof useActionAttendanceRegistry>["snapshot"]>;
+
+function AttendanceRegistryRoster({ snapshot, entries, plannedStructures, expectedTeamCount, participantTotal, busyKey, errorMessage, onParticipantAdded, mutate }: {
+  snapshot: AttendanceRegistrySnapshot;
+  entries: AttendanceRegistrySnapshot["entries"];
+  plannedStructures?: ActionAttendanceStructureSnapshot[];
+  expectedTeamCount: number;
+  participantTotal?: number;
+  busyKey: string | null;
+  errorMessage: string | null;
+  onParticipantAdded?: (structureKey: string) => void;
+  mutate: ReturnType<typeof useActionAttendanceRegistry>["mutate"];
+}) {
+  const [label, setLabel] = useState("");
+  const [filter, setFilter] = useState("");
+  const registrationsWithoutEntry = (snapshot.registrations ?? []).filter((registration) =>
+    !entries.some((entry) => entry.clerk_user_id === registration.userId),
+  );
+
+  async function add(status: "unknown" | "present") {
+    if (!label.trim()) return;
+    try {
+      await mutate({ operation: "add", displayLabel: label.trim(), attendanceStatus: status });
+      setLabel("");
+    } catch { /* Keep the draft visible for retry. */ }
+  }
+
+  return <>
+    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-3" aria-label="Ajouter une personne au registre">
+      <CmmField label="Identité" hint="Saisissez un libellé minimal. Évitez les données sensibles, surtout pour les mineurs. Le bénévole peut réclamer sa participation après la collecte."><CmmInput value={label} maxLength={160} autoComplete="off" onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void add("unknown"); } }} onChange={(event) => { setLabel(event.target.value); }} /></CmmField>
+      <div className="flex flex-wrap gap-2"><CmmButton type="button" tone="primary" disabled={!label.trim() || Boolean(busyKey)} onClick={() => { void add("unknown"); }}>Ajouter à la liste</CmmButton><CmmButton type="button" disabled={!label.trim() || !snapshot.canMarkPresent || Boolean(busyKey)} onClick={() => { void add("present"); }}>Ajouter comme présent</CmmButton></div>
+    </section>
+    <CmmField label="Rechercher dans la liste"><CmmInput value={filter} onChange={(event) => setFilter(event.target.value)} /></CmmField>
+    <ActionAttendanceTeamsEditor entries={entries} teams={snapshot.teams ?? []} structures={plannedStructures ?? snapshot.structures ?? []} expectedTeamCount={expectedTeamCount} participantTotal={participantTotal ?? entries.length} filter={filter} canMarkPresent={snapshot.canMarkPresent} busyKey={busyKey} errorMessage={errorMessage} onMutate={async (mutation: RegistryMutation) => { const result = await mutate(mutation); if (mutation.operation === "member_add" && mutation.structureKey) onParticipantAdded?.(mutation.structureKey); return result; }} />
+    <UnlistedRegistrations registrations={registrationsWithoutEntry} />
+  </>;
 }
