@@ -1,5 +1,5 @@
 import * as support from "./quality-file-index.test-support.mjs";
-const { assert, crypto, fs, os, path, test, buildArchitectureCouplingProjection, buildQualityFileIndex, buildQualityFileIndexMarkdown, filterCoverageZoneCatalog, generateCoverageZoneCatalog, generateQualityFileIndex, readOfflineQualityRun, createAuditPaths, listFlatQualityProjectionArtifacts, resolveArchitectureEdge, stableId, sha, runId, fileA, fileB, testFile, dataFile, architectureProjectionFixture, tempRoot, reports, manifests, aggregateManifest, structureReport, buildRun, documentationReport, writeRun, decisionTriageFixtureRun, criticalTriageCandidate } = support;
+const { assert, fs, path, test, buildQualityFileIndex, buildQualityFileIndexMarkdown, filterCoverageZoneCatalog, generateCoverageZoneCatalog, readOfflineQualityRun, stableId, sha, runId, fileA, fileB, testFile, dataFile, tempRoot, reports, manifests, aggregateManifest, structureReport, buildRun, documentationReport, writeRun, decisionTriageFixtureRun, criticalTriageCandidate } = support;
 
 test("le catalogue ciblé réutilise inventaire, graphe et couverture sans lire un run quality complet", () => {
   const file = "apps/web/src/components/actions/action.ts";

@@ -1,5 +1,5 @@
 import * as support from "./quality-file-index.test-support.mjs";
-const { assert, crypto, fs, os, path, test, buildArchitectureCouplingProjection, buildQualityFileIndex, buildQualityFileIndexMarkdown, filterCoverageZoneCatalog, generateCoverageZoneCatalog, generateQualityFileIndex, readOfflineQualityRun, createAuditPaths, listFlatQualityProjectionArtifacts, resolveArchitectureEdge, stableId, sha, runId, fileA, fileB, testFile, dataFile, architectureProjectionFixture, tempRoot, reports, manifests, aggregateManifest, structureReport, buildRun, documentationReport, writeRun, decisionTriageFixtureRun, criticalTriageCandidate } = support;
+const { assert, path, test, buildQualityFileIndex, buildQualityFileIndexMarkdown, resolveArchitectureEdge, runId, fileA, fileB, testFile, architectureProjectionFixture, reports, manifests, aggregateManifest, structureReport, buildRun, documentationReport } = support;
 
 test("écarte les structures fournies périmées sans contaminer les compteurs ni le Markdown", () => {
   const run = buildRun();

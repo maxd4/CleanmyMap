@@ -1,5 +1,5 @@
 import * as support from "./reception-gate.test-support.mjs";
-const { assert, createHash, execFileSync, initializeTemporaryRepository, writeTemporaryRepositoryFile, fs, os, path, test, runWithExecutionEvidence, prepareCommitAttributionIntent, finalizeCommitAttribution, fileURLToPath, COVERAGE_ENFORCEMENT_POLICY, COVERAGE_ENFORCEMENT_SUSPENDED, NODE_PYTHON_RISK_FAMILIES, classifyCoverageFile, evaluateCandidateFileCoverage, getApplicableCoverageMetrics, DUPLICATION_IMPROVEMENT_TARGETS, detectIdenticalNewTests, evaluateReception, extractNormalizedTestBodies, inferRuntimeScope, isInstrumentableRuntimeFile, validateReceptionException, provenEmptyMetrics, readSummaryMetricsByFile, readVerifiedScopedRunOccurrences, runReceptionCheck, DUPLICATION_TOOL_VERSION, repositoryRoot, SHA_A, SHA_B, initializeReceptionRepository, installReceptionCliFixture, metric, fullMetrics, PASS_SCENARIO, evaluateTrustedReception } = support;
+const { assert, path, test, DUPLICATION_IMPROVEMENT_TARGETS, detectIdenticalNewTests, evaluateReception, SHA_A, SHA_B, fullMetrics, PASS_SCENARIO, evaluateTrustedReception } = support;
 
 test("reception refuses new clones, identical new tests, and unjustified modified-file duplication", () => {
   const baseInput = {

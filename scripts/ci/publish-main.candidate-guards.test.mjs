@@ -1,5 +1,5 @@
 import * as support from "./publish-main.test-support.mjs";
-const { assert, execFileSync, spawn, spawnSync, fs, os, path, test, captureWorktreeCandidate, commitCandidateImpl, diagnosePhantomCallerIndexDeletions, makeCandidateRevalidationError, publishMainImpl, preserveCallerIndexBeforeRecovery, runCandidateCoverageGate, validatePushBypassAcknowledgement, verifyCallerIndexRecoverySnapshot, acquirePublicationFinalizationLock, verifyGitHubPushAuthorization, removePathWithRetry, prepareCommitAttributionIntent, readCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution, reservePublicationAttempt, commitCandidate, fixtureRepository, exactCandidatePatch, captureCandidate, fakeGit, publishMain, pushCalls } = support;
+const { assert, execFileSync, fs, path, test, captureWorktreeCandidate, commitCandidateImpl, diagnosePhantomCallerIndexDeletions, makeCandidateRevalidationError, preserveCallerIndexBeforeRecovery, verifyCallerIndexRecoverySnapshot, acquirePublicationFinalizationLock, removePathWithRetry, commitCandidate, fixtureRepository, captureCandidate } = support;
 
 test("phantom caller-index deletion diagnostic reports without mutating index or worktree", () => {
   const root = fixtureRepository();
