@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import L, { type LeafletEvent } from "leaflet";
 import"leaflet-draw";
 import { CircleMarker, MapContainer, TileLayer, useMap } from"react-leaflet";
+import { applyMapControlAccessibilityLabels, MapControlAccessibilityLabels } from "./action-drawing-map-accessibility";
 import "leaflet/dist/leaflet.css";
 import "leaflet-draw/dist/leaflet.draw.css";
 import type { ActionDrawing, ActionGeometrySource } from"@/lib/actions/types";
@@ -303,16 +304,6 @@ useEffect(() => {
  return null;
 }
 
-function MapControlAccessibilityLabels() {
- const map = useMap();
-
- useEffect(() => {
-  applyMapControlAccessibilityLabels(map.getContainer());
- }, [map]);
-
- return null;
-}
-
 function FitDrawingViewport({
  drawing,
  previewDrawings,
@@ -349,29 +340,6 @@ function FitDrawingViewport({
  }, [geometryKey, map]);
 
  return null;
-}
-
-function applyMapControlAccessibilityLabels(container: HTMLElement): void {
- const labels: Array<[string, string]> = [
-  [".leaflet-control-zoom-in", "Zoomer sur la carte"],
-  [".leaflet-control-zoom-out", "Dézoomer sur la carte"],
-  [".leaflet-draw-draw-polyline", "Dessiner un tracé"],
-  [".leaflet-draw-draw-polygon", "Dessiner une zone"],
-  [".leaflet-draw-edit-edit", "Modifier le tracé dessiné"],
-  [".leaflet-draw-edit-remove", "Effacer un tracé dessiné"],
-  [".leaflet-draw-actions a", "Action de dessin sur la carte"],
- ];
-
- for (const [selector, label] of labels) {
-  container.querySelectorAll<HTMLElement>(selector).forEach((element) => {
-   if (!element.getAttribute("aria-label")) {
-    element.setAttribute("aria-label", label);
-   }
-   if (element.tagName === "A" && !element.getAttribute("role")) {
-    element.setAttribute("role", "button");
-   }
-  });
- }
 }
 
 type ActionDrawingMapProps = {
