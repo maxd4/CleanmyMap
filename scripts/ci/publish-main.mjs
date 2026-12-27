@@ -745,11 +745,11 @@ export function commitCandidate({
 }
 
 function runGit(args) {
-  const result = spawnSync(gitExecutable(), args, { encoding: "utf8", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
+  const r = spawnSync(gitExecutable(), args, { encoding: "utf8", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" }, maxBuffer: 72e6 });
   return {
-    status: result.status ?? 1,
-    stdout: result.stdout ?? "",
-    stderr: result.stderr ?? "",
+    status: r.status ?? 1,
+    stdout: r.stdout ?? "",
+    stderr: r.stderr ?? "",
   };
 }
 
