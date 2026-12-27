@@ -1,4 +1,6 @@
-import { createInitialFormState } from "./payload";
+import { buildCreateActionPayload, createInitialFormState } from "./payload";
+
+type PayloadUserMetadata = Parameters<typeof buildCreateActionPayload>[0]["userMetadata"];
 
 export function buildBaseForm() {
   const form = createInitialFormState("Alice");
@@ -18,4 +20,20 @@ export function buildBaseForm() {
   form.routeAdjustmentMessage = "Éviter l'avenue principale";
   form.organizerType = "association";
   return form;
+}
+
+export function buildActionPayload(
+  form: ReturnType<typeof buildBaseForm>,
+  userMetadata?: PayloadUserMetadata,
+) {
+  return buildCreateActionPayload({
+    form,
+    declarationMode: "complete",
+    effectiveManualDrawingEnabled: false,
+    drawingIsValid: false,
+    manualDrawing: null,
+    isEntrepriseMode: false,
+    linkedEventId: undefined,
+    ...(userMetadata ? { userMetadata } : {}),
+  });
 }
