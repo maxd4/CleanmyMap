@@ -29,5 +29,6 @@ export function routeEventStatusLabel(
 ): string {
   if (status === "past") return fr ? "Passé" : "Past";
  if (status === "today") return fr ? "Aujourd’hui" : "Today";
+ if (status === "date_unknown") return fr ? "Date inconnue" : "Date unknown";
  return fr ? "À venir" : "Upcoming";
 }

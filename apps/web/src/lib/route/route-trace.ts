@@ -17,6 +17,7 @@ import {
 import type {
   RouteEventPressureContribution,
   RouteEventSignalContext,
+  RouteEventTemporalAudit,
 } from "./route-event-pressure";
 import type { RouteEventCenteredContext } from "./route-event-centered";
 import type {
@@ -253,6 +254,7 @@ export type RouteRecommendationTrace = {
     signalHorizonDays: number;
     spatialRadiusKm: number;
     maxScoreBoost: number;
+    temporalAudit?: RouteEventTemporalAudit;
   };
   eventCentered: RouteEventCenteredContext | null;
   spatialPrior: {
@@ -305,6 +307,22 @@ export type BuildRouteRecommendationTraceInput = {
   weatherContext?: PlannerWeatherContext;
   recentCleaningCooldown?: RouteRecentCleaningCooldownAudit;
 };
+
+function buildEventSignalTrace(
+  context: RouteEventSignalContext,
+): RouteRecommendationTrace["eventSignal"] {
+  return {
+    completedEventsConsidered: context.completedEventsConsidered,
+    geolocatedCompletedEvents: context.geolocatedCompletedEvents,
+    eventsWithoutCoordinates: context.eventsWithoutCoordinates,
+    sourceAvailable: context.sourceAvailable,
+    recentWindowDays: 16,
+    signalHorizonDays: 56,
+    spatialRadiusKm: 2,
+    maxScoreBoost: 20,
+    ...(context.temporalAudit ? { temporalAudit: structuredClone(context.temporalAudit) } : {}),
+  };
+}
 
 function recentCleaningCooldownTrace(
   input: BuildRouteRecommendationTraceInput,
@@ -546,16 +564,7 @@ export function buildRouteRecommendationTrace(
     warnings: [...new Set(warnings)],
     approximations,
     fallbacks,
-    eventSignal: {
-      completedEventsConsidered: eventSignalContext.completedEventsConsidered,
-      geolocatedCompletedEvents: eventSignalContext.geolocatedCompletedEvents,
-      eventsWithoutCoordinates: eventSignalContext.eventsWithoutCoordinates,
-      sourceAvailable: eventSignalContext.sourceAvailable,
-      recentWindowDays: 16,
-      signalHorizonDays: 56,
-      spatialRadiusKm: 2,
-      maxScoreBoost: 20,
-    },
+    eventSignal: buildEventSignalTrace(eventSignalContext),
     eventCentered: input.eventCenteredContext ?? null,
     spatialPrior: input.spatialPrior ?? null,
     prediction: input.predictionSummary ?? null,

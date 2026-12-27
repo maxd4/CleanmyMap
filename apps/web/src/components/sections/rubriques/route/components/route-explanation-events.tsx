@@ -32,13 +32,15 @@ export function EventExplanation({
       <div className="mt-3 rounded-xl border border-amber-300/20 bg-amber-500/10 p-4 text-sm text-amber-50">
         <h4 className="font-bold text-white">Événement choisi comme ancre</h4>
         <p className="mt-2">
-          {trace.eventCentered.event.title} · {trace.eventCentered.event.locationLabel} · {trace.eventCentered.event.eventDate} · {routeEventStatusLabel(trace.eventCentered.temporalStatus, fr)}.
+          {trace.eventCentered.event.title} · {trace.eventCentered.event.locationLabel} · {trace.eventCentered.event.eventDate ?? "Date inconnue"} · {routeEventStatusLabel(trace.eventCentered.temporalStatus, fr)}.
         </p>
         <p className="mt-1 text-xs text-amber-100/80">
           Distance origine → événement : {formatDistance(trace.eventCentered.distanceFromOriginKm)}. Rayon d’ancrage : {formatDistance(trace.eventCentered.radiusKm)} ; poids d’ancrage : {formatNumber(trace.eventCentered.anchorWeight * 100, 0)} %.
         </p>
         <p className="mt-1 text-xs text-amber-100/80">
-          {trace.eventCentered.temporalStatus === "future"
+          {trace.eventCentered.temporalStatus === "date_unknown"
+            ? "Rôle : date d’événement inconnue ; aucun statut passé, actuel ou futur n’est déduit."
+            : trace.eventCentered.temporalStatus === "future"
             ? "Rôle : anticipation autour d’un événement futur ; aucune pollution n’est présentée comme observée."
             : trace.eventCentered.temporalStatus === "today"
               ? "Rôle : ancrage le jour de l’événement ; ce n’est pas un signalement de déchet."

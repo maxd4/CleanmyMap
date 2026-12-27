@@ -44,4 +44,14 @@ describe("route event pressure", () => {
       "event-1",
     ]);
   });
+
+  it("includes current and recent events while keeping old and unknown dates neutral", () => {
+    const now = new Date("2026-09-05T12:00:00.000Z");
+    const attendance = { yes: 2, maybe: 0, no: 0, capacityTarget: null };
+    expect(calculateRouteEventPressure({ ...event, eventDate: "2026-09-05" }, candidate, attendance, now)).not.toBeNull();
+    expect(calculateRouteEventPressure({ ...event, eventDate: "2026-08-31" }, candidate, attendance, now)).not.toBeNull();
+    expect(calculateRouteEventPressure({ ...event, eventDate: "2026-07-01" }, candidate, attendance, now)).toBeNull();
+    expect(calculateRouteEventPressure({ ...event, eventDate: null }, candidate, attendance, now)).toBeNull();
+    expect(calculateRouteEventPressure({ ...event, eventDate: "2026-02-31" }, candidate, attendance, now)).toBeNull();
+  });
 });

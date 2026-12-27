@@ -287,23 +287,34 @@ export function plannedWaypointsForGroup(
   return group.waypoints.map((waypoint, order) => ({ ...waypoint, order }));
 }
 
-export type RouteEventTemporalStatus = "past" | "today" | "future";
+export type RouteEventTemporalStatus = "past" | "today" | "future" | "date_unknown";
+
+export function parseRouteEventCalendarDate(eventDate: string | null): number | null {
+  if (!eventDate || !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return null;
+  const parsed = Date.parse(`${eventDate}T00:00:00.000Z`);
+  return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) === eventDate
+    ? parsed
+    : null;
+}
 
 export function routeEventTemporalStatus(
-  eventDate: string,
+  eventDate: string | null,
   now = new Date(),
 ): RouteEventTemporalStatus {
+  const eventTime = parseRouteEventCalendarDate(eventDate);
+  if (eventTime === null) return "date_unknown";
   const today = now.toISOString().slice(0, 10);
-  if (eventDate < today) return "past";
-  if (eventDate === today) return "today";
+  const eventDay = new Date(eventTime).toISOString().slice(0, 10);
+  if (eventDay < today) return "past";
+  if (eventDay === today) return "today";
   return "future";
 }
 export function routeEventAgeDays(
-  eventDate: string,
+  eventDate: string | null,
   now = new Date(),
 ): number | null {
-  const eventTime = new Date(`${eventDate}T00:00:00.000Z`).getTime();
- if (!Number.isFinite(eventTime)) return null;
- const ageDays = (now.getTime() - eventTime) / 86_400_000;
+  const eventTime = parseRouteEventCalendarDate(eventDate);
+  if (eventTime === null) return null;
+  const ageDays = (now.getTime() - eventTime) / 86_400_000;
  return ageDays >= 0 ? ageDays : null;
 }

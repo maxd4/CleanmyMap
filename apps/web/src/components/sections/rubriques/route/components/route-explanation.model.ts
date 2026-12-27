@@ -122,7 +122,7 @@ export function riskLabel(value: number): string {
   return formatScorePercent(value);
 }
 
-export type RouteEventTemporalStatus = "past" | "today" | "future";
+export type RouteEventTemporalStatus = "past" | "today" | "future" | "date_unknown";
 
 export function routeEventStatusLabel(
   status: RouteEventTemporalStatus,
@@ -130,6 +130,7 @@ export function routeEventStatusLabel(
 ): string {
   if (status === "past") return fr ? "Passé" : "Past";
   if (status === "today") return fr ? "Aujourd’hui" : "Today";
+  if (status === "date_unknown") return fr ? "Date inconnue" : "Date unknown";
   return fr ? "À venir" : "Upcoming";
 }
 

@@ -7,7 +7,7 @@ import type { RouteEventCenteredAnchor } from "./route-event-centered";
 type RouteEventAnchorRow = {
   id: string;
   title: string;
-  event_date: string;
+  event_date: string | null;
   location_label: string;
   latitude: number | null;
   longitude: number | null;

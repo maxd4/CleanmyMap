@@ -1,11 +1,11 @@
 import { routeDistanceKm } from "./route-planner";
+import { routeEventAgeDays } from "./route-planning-mode";
 
 const ROUTE_EVENT_RECENT_WINDOW_DAYS = 16;
 export const ROUTE_EVENT_SIGNAL_HORIZON_DAYS = 56;
 const ROUTE_EVENT_SPATIAL_RADIUS_KM = 2;
 const ROUTE_EVENT_MAX_SCORE_BOOST = 20;
 
-const DAY_MS = 86_400_000;
 const MAX_ATTENDANCE_PROXY = 12;
 
 export type RouteEventCandidateLocation = {
@@ -17,7 +17,7 @@ export type RouteEventCandidateLocation = {
 export type RouteEventRecord = {
   id: string;
   title: string;
-  eventDate: string;
+  eventDate: string | null;
   locationLabel: string;
   latitude: number | null;
   longitude: number | null;
@@ -66,6 +66,19 @@ export type RouteEventSignalContext = {
   futureEventSignals: string[];
   sourceAvailable: boolean;
   warnings: string[];
+  temporalAudit?: RouteEventTemporalAudit;
+};
+
+export type RouteEventTemporalAudit = {
+  policyVersion: "route-event-time-v1";
+  provenance: "community_events.event_date";
+  precision: "date_only";
+  unavailableFields: ["starts_at", "ends_at", "recurrence"];
+  counts: { current: number; recentPast: number; future: number; dateUnknown: number };
+  windows: { recentDays: number; signalHorizonDays: number; futureContextDays: number };
+  spatialRadiusKm: number;
+  maxScoreBoost: number;
+  suppressedAnchorIds: string[];
 };
 
 const EMPTY_ATTENDANCE: RouteEventAttendance = {
@@ -92,22 +105,6 @@ export function isValidRouteEventCoordinatePair(
     longitude >= -180 &&
     longitude <= 180
   );
-}
-
-function parseEventDate(eventDate: string): number | null {
-  const parsed = new Date(
-    /^\d{4}-\d{2}-\d{2}$/.test(eventDate)
-      ? `${eventDate}T00:00:00.000Z`
-      : eventDate,
-  ).getTime();
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function routeEventAgeDays(eventDate: string, now: Date): number | null {
-  const eventTime = parseEventDate(eventDate);
-  if (eventTime === null) return null;
-  const ageDays = (now.getTime() - eventTime) / DAY_MS;
-  return ageDays >= 0 ? ageDays : null;
 }
 
 function routeEventRecencyFactor(ageDays: number): number {
@@ -153,7 +150,7 @@ export function calculateRouteEventPressure(
 ): RouteEventPressureContribution | null {
   if (!isValidRouteEventCoordinatePair(event.latitude, event.longitude)) return null;
   const ageDays = routeEventAgeDays(event.eventDate, now);
-  if (ageDays === null || ageDays >= ROUTE_EVENT_SIGNAL_HORIZON_DAYS) return null;
+  if (event.eventDate === null || ageDays === null || ageDays >= ROUTE_EVENT_SIGNAL_HORIZON_DAYS) return null;
   const latitude = event.latitude;
   const longitude = event.longitude;
   if (latitude === null || longitude === null) return null;

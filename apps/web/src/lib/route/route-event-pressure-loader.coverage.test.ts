@@ -44,4 +44,31 @@ describe("route event pressure loader", () => {
     const failedClient = { from: vi.fn((table: string) => table === "community_events" ? eventQuery : failedRsvps) } as never;
     await expect(loadCachedRouteEventSignalContext(() => failedClient, [], new Date("2026-10-27T12:00:00Z"))).rejects.toThrow("rsvp unavailable");
   });
+
+  it("keeps current/recent pressure, reports unknown dates, and suppresses the event anchor", async () => {
+    const events = query([
+      { id: "current", title: "Aujourd’hui", event_date: "2026-10-27", location_label: "Paris", latitude: 48.85, longitude: 2.35, description: null },
+      { id: "recent", title: "Récent", event_date: "2026-10-20", location_label: "Paris", latitude: 48.85, longitude: 2.35, description: null },
+      { id: "anchor", title: "Ancre", event_date: "2026-10-20", location_label: "Paris", latitude: 48.85, longitude: 2.35, description: null },
+      { id: "future", title: "Futur", event_date: "2026-10-30", location_label: "Paris", latitude: 48.85, longitude: 2.35, description: null },
+      { id: "unknown", title: "Date inconnue", event_date: null, location_label: "Paris", latitude: 48.85, longitude: 2.35, description: null },
+      { id: "invalid", title: "Date invalide", event_date: "2026-02-31", location_label: "Paris", latitude: 48.85, longitude: 2.35, description: null },
+    ]);
+    const rsvps = query([]);
+    const client = { from: vi.fn((table: string) => table === "community_events" ? events : rsvps) } as never;
+    const result = await loadCachedRouteEventSignalContext(
+      () => client,
+      [{ id: "candidate", latitude: 48.85, longitude: 2.35 }],
+      new Date("2026-10-27T12:00:00Z"),
+      ["anchor"],
+    );
+    expect(result.candidatePressureById.get("candidate")?.contributions.map((item) => item.eventId)).toEqual(["current", "recent"]);
+    expect(result.futureEventSignals).toHaveLength(1);
+    expect(result.temporalAudit).toMatchObject({
+      provenance: "community_events.event_date",
+      precision: "date_only",
+      counts: { current: 1, recentPast: 1, future: 1, dateUnknown: 2 },
+      suppressedAnchorIds: ["anchor"],
+    });
+  });
 });

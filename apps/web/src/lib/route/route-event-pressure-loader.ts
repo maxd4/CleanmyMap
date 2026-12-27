@@ -12,6 +12,7 @@ import {
   type RouteEventRecord,
   type RouteEventSignalContext,
 } from "./route-event-pressure";
+import { routeEventAgeDays, routeEventTemporalStatus } from "./route-planning-mode";
 import {
   ROUTE_EVENT_PRESSURE_CACHE_REVALIDATE_SECONDS,
   ROUTE_EVENT_PRESSURE_CACHE_TAG,
@@ -20,7 +21,7 @@ import {
 type RouteEventDatabaseRow = {
   id: string;
   title: string;
-  event_date: string;
+  event_date: string | null;
   location_label: string;
   latitude: number | null;
   longitude: number | null;
@@ -31,6 +32,8 @@ type RouteEventSnapshot = {
   events: RouteEventRecord[];
   attendanceByEventId: Map<string, RouteEventAttendance>;
 };
+
+export const ROUTE_EVENT_FUTURE_CONTEXT_DAYS = 21;
 
 function isoDateDaysFromNow(now: Date, days: number): string {
   const value = new Date(now);
@@ -56,7 +59,7 @@ async function loadRouteEventSnapshot(
     .from("community_events")
     .select("id, title, event_date, location_label, latitude, longitude, description")
     .gte("event_date", isoDateDaysFromNow(now, -ROUTE_EVENT_SIGNAL_HORIZON_DAYS))
-    .lte("event_date", isoDateDaysFromNow(now, 21))
+    .lte("event_date", isoDateDaysFromNow(now, ROUTE_EVENT_FUTURE_CONTEXT_DAYS))
     .order("event_date", { ascending: true })
     .order("id", { ascending: true })
     .limit(560);
@@ -96,29 +99,61 @@ function buildRouteEventSignalContext(
   snapshot: RouteEventSnapshot,
   candidates: RouteEventCandidateLocation[],
   now: Date,
+  excludedEventIds: readonly string[] = [],
 ): RouteEventSignalContext {
-  const today = now.toISOString().slice(0, 10);
-  const completedEvents = snapshot.events.filter((event) => event.eventDate < today);
-  const futureEvents = snapshot.events.filter((event) => event.eventDate >= today);
-  const geolocatedCompletedEvents = completedEvents.filter((event) =>
+  const suppressedIds = [...new Set(excludedEventIds)].sort();
+  const suppressed = new Set(suppressedIds);
+  const events = snapshot.events.filter((event) => !suppressed.has(event.id));
+  const pastEvents = events.filter((event) => routeEventTemporalStatus(event.eventDate, now) === "past");
+  const currentEvents = events.filter((event) => routeEventTemporalStatus(event.eventDate, now) === "today");
+  const futureEvents = events.filter((event) => routeEventTemporalStatus(event.eventDate, now) === "future");
+  const unknownEvents = events.filter((event) => routeEventTemporalStatus(event.eventDate, now) === "date_unknown");
+  const pressureEvents = [...pastEvents, ...currentEvents].filter((event) => {
+    const ageDays = routeEventAgeDays(event.eventDate, now);
+    return ageDays !== null && ageDays < ROUTE_EVENT_SIGNAL_HORIZON_DAYS;
+  });
+  const geolocatedPressureEvents = pressureEvents.filter((event) =>
     isValidRouteEventCoordinatePair(event.latitude, event.longitude),
   );
   return {
     candidatePressureById: buildRouteEventPressureByCandidate(
-      geolocatedCompletedEvents,
+      geolocatedPressureEvents,
       snapshot.attendanceByEventId,
       candidates,
       now,
     ),
-    completedEventsConsidered: completedEvents.length,
-    geolocatedCompletedEvents: geolocatedCompletedEvents.length,
-    eventsWithoutCoordinates: completedEvents.length - geolocatedCompletedEvents.length,
+    completedEventsConsidered: pastEvents.length,
+    geolocatedCompletedEvents: pastEvents.filter((event) =>
+      isValidRouteEventCoordinatePair(event.latitude, event.longitude),
+    ).length,
+    eventsWithoutCoordinates: pastEvents.filter((event) =>
+      !isValidRouteEventCoordinatePair(event.latitude, event.longitude),
+    ).length,
     futureEventSignals: futureEvents.slice(0, 3).map(
       (event) =>
         `Événement à venir : ${event.title} (${event.eventDate}) à ${event.locationLabel}, signal d’anticipation distinct.`,
     ),
     sourceAvailable: true,
     warnings: [],
+    temporalAudit: {
+      policyVersion: "route-event-time-v1",
+      provenance: "community_events.event_date",
+      precision: "date_only",
+      unavailableFields: ["starts_at", "ends_at", "recurrence"],
+      counts: {
+        current: currentEvents.length,
+        recentPast: pastEvents.filter((event) => {
+          const ageDays = routeEventAgeDays(event.eventDate, now);
+          return ageDays !== null && ageDays < 16;
+        }).length,
+        future: futureEvents.length,
+        dateUnknown: unknownEvents.length,
+      },
+      windows: { recentDays: 16, signalHorizonDays: ROUTE_EVENT_SIGNAL_HORIZON_DAYS, futureContextDays: ROUTE_EVENT_FUTURE_CONTEXT_DAYS },
+      spatialRadiusKm: 2,
+      maxScoreBoost: 20,
+      suppressedAnchorIds: suppressedIds,
+    },
   };
 }
 
@@ -126,6 +161,7 @@ export async function loadCachedRouteEventSignalContext(
   getSupabaseClient: () => SupabaseClient,
   candidates: RouteEventCandidateLocation[],
   now = new Date(),
+  excludedEventIds: readonly string[] = [],
 ): Promise<RouteEventSignalContext> {
   const cached = unstable_cache(
     async () => loadRouteEventSnapshot(getSupabaseClient()),
@@ -135,5 +171,5 @@ export async function loadCachedRouteEventSignalContext(
     tags: [ROUTE_EVENT_PRESSURE_CACHE_TAG],
    },
  );
- return buildRouteEventSignalContext(await cached(), candidates, now);
+ return buildRouteEventSignalContext(await cached(), candidates, now, excludedEventIds);
 }

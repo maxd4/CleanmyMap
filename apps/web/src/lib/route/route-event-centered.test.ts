@@ -48,4 +48,15 @@ describe("event-centered planning", () => {
     expect(context.selectedCandidateIds).toEqual(["near"]);
     expect(context.temporalStatus).toBe("today");
   });
+
+  it("keeps an unknown anchor date explicit without inventing temporal status", () => {
+    const context = buildRouteEventCenteredContext(
+      { id: "unknown", title: "Événement", eventDate: null, locationLabel: "Paris", latitude: 48.8566, longitude: 2.3522 },
+      { latitude: 48.85, longitude: 2.35 },
+      [],
+      [],
+      new Date("2026-09-05T12:00:00.000Z"),
+    );
+    expect(context).toMatchObject({ temporalStatus: "date_unknown", ageDays: null, role: "unknown_temporal_anchor" });
+  });
 });

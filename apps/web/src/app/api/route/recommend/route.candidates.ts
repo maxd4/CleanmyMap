@@ -63,6 +63,7 @@ export async function loadRouteEventPressure(
 
 export async function loadRouteCandidateData(
   supabase: SupabaseClient,
+  excludedEventIds: readonly string[] = [],
 ): Promise<{
   contracts: Awaited<ReturnType<typeof loadRouteRecommendationSource>>["items"];
   isTruncated: boolean;
@@ -93,6 +94,8 @@ export async function loadRouteCandidateData(
   const routeEventSignalContext = await loadCachedRouteEventSignalContext(
     () => supabase,
     actionableCandidates,
+    new Date(),
+    excludedEventIds,
   ).catch((eventSignalError: unknown) => {
     console.warn(
       "Route recommendation event signal unavailable; continuing without it",

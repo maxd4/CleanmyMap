@@ -143,6 +143,22 @@ En mode event-centered, le contexte événementiel et l’ancrage sont conservé
 dans la trace : événement, statut temporel, rayon, poids d’ancrage, candidats
 favorisés et impacts par candidat. Cet ancrage reste soumis au budget et aux
 contraintes de sécurité.
+Le signal de pression utilise la date civile `community_events.event_date`
+comme seule provenance temporelle : précision date-only, sans heure de début,
+heure de fin ni récurrence disponible dans cette source. Une date du jour est
+classée `today` et peut contribuer à la pression ; une date passée contribue
+pendant une fenêtre récente de 16 jours, puis décroît jusqu’à l’horizon de 56
+jours. Les événements futurs restent un signal d’anticipation distinct sur un
+horizon de 21 jours, sans pression de collecte. Date absente ou invalide est
+classée `date_unknown` et reste neutre pour le signal temporel. Le statut,
+l’âge lorsqu’il est calculable, les fenêtres, les comptes et la provenance
+sont exposés dans `trace.eventSignal.temporalAudit`.
+L’identifiant de l’événement choisi comme ancre est exclu du calcul de pression
+candidate pour qu’il n’y contribue pas une seconde fois ; son influence
+spatiale explicite en mode event-centered reste visible séparément. Le contrat
+expérimental des micro-localisations parisiennes demeure inactif pour le
+classement. Sa validation d’intervalles `startsAt`/`endsAt` ne fournit donc pas
+une précision horaire aux événements actifs.
 Ces contraintes peuvent empêcher la sélection d’une zone pourtant prioritaire.
 Le résultat doit alors conserver la décision et la raison de l’exclusion dans
 la trace lorsque le contrat le permet.

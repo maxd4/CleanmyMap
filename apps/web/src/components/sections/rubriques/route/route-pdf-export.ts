@@ -98,7 +98,8 @@ function formatDateTime(value: string): string {
   }).format(date);
 }
 
-function formatDate(value: string): string {
+function formatDate(value: string | null): string {
+  if (value === null) return "Date inconnue";
   const date = new Date(`${value}T00:00:00.000Z`);
   if (!Number.isFinite(date.getTime())) return value;
   return new Intl.DateTimeFormat("fr-FR", {

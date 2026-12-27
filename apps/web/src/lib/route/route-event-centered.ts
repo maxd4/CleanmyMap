@@ -12,7 +12,7 @@ const ROUTE_EVENT_CENTERED_IMPACT_LIMIT = 24;
 export type RouteEventCenteredAnchor = {
   id: string;
   title: string;
-  eventDate: string;
+  eventDate: string | null;
   locationLabel: string;
   latitude: number;
   longitude: number;
@@ -33,7 +33,7 @@ export type RouteEventCenteredContext = {
   temporalStatus: RouteEventTemporalStatus;
   ageDays: number | null;
   distanceFromOriginKm: number;
-  role: "post_event_anchor" | "today_anchor" | "anticipation_anchor";
+  role: "post_event_anchor" | "today_anchor" | "anticipation_anchor" | "unknown_temporal_anchor";
   radiusKm: number;
   anchorWeight: number;
   favoredCandidateIds: string[];
@@ -116,7 +116,9 @@ export function buildRouteEventCenteredContext(
     ageDays: routeEventAgeDays(event.eventDate, now),
     distanceFromOriginKm: routeDistanceKm(origin, event),
     role:
-      temporalStatus === "future"
+      temporalStatus === "date_unknown"
+        ? "unknown_temporal_anchor"
+        : temporalStatus === "future"
         ? "anticipation_anchor"
         : temporalStatus === "today"
           ? "today_anchor"

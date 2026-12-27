@@ -6,6 +6,8 @@ import {
   MAX_ROUTE_GUIDED_WAYPOINT_ID_LENGTH,
   MAX_ROUTE_GUIDED_WAYPOINT_LABEL_LENGTH,
   routeGuidedBudgetForMode,
+  routeEventAgeDays,
+  routeEventTemporalStatus,
   routeTerritorialGuidedModeValidationError,
   ROUTE_TERRITORIAL_GUIDED_LEGACY_VERSION,
 } from "./route-planning-mode";
@@ -211,5 +213,18 @@ describe("guided planning budgets", () => {
 
     expect(budget).toEqual(mode.budget);
     assertBudgetArithmetic(budget);
+  });
+});
+
+describe("route event date-only temporal status", () => {
+  const now = new Date("2026-09-05T12:00:00.000Z");
+
+  it("distinguishes past, current and future dates while keeping missing or invalid dates unknown", () => {
+    expect(routeEventTemporalStatus("2026-09-04", now)).toBe("past");
+    expect(routeEventTemporalStatus("2026-09-05", now)).toBe("today");
+    expect(routeEventTemporalStatus("2026-09-06", now)).toBe("future");
+    expect(routeEventTemporalStatus(null, now)).toBe("date_unknown");
+    expect(routeEventTemporalStatus("2026-02-31", now)).toBe("date_unknown");
+    expect(routeEventAgeDays("2026-02-31", now)).toBeNull();
   });
 });

@@ -165,7 +165,10 @@ async function loadRouteRecommendationContext(
     return { response: NextResponse.json({ error: "A geolocated event is required for event-centered planning." }, { status: 422 }) };
   }
 
-  const candidateData = await loadRouteCandidateData(supabase);
+  const candidateData = await loadRouteCandidateData(
+    supabase,
+    eventCenteredAnchor ? [eventCenteredAnchor.id] : [],
+  );
   const candidateOrigin = resolveOriginWithinConfirmedZone(initialOrigin.origin, startZone, candidateData);
   if ("response" in candidateOrigin) return { response: candidateOrigin.response };
   const { origin } = candidateOrigin;
