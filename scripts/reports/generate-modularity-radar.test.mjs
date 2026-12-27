@@ -195,7 +195,7 @@ test("human decisions are preserved and remain the only source of architecture d
 
 test("le radar mesure les roots Web et mobile du gate top-heavy", () => {
   assert.deepEqual(MODULARITY_SCAN_ROOTS, TOP_HEAVY_SCAN_ROOTS);
-  assert.deepEqual(MODULARITY_SCAN_ROOTS, ["apps/web/src", "apps/mobile"]);
+  assert.deepEqual(MODULARITY_SCAN_ROOTS, ["apps/web/src", "apps/mobile", "scripts", "e2e"]);
 });
 
 test("the migrated registry preserves every human decision and manual field", () => {

@@ -1,9 +1,9 @@
 import type { RouteGeometry, RouteTopology } from "./route-contract";
-import { settleMultiSourcePedestrianDistances } from "./pedestrian-network-access-settlement";
-import { indexPedestrianGraph, resolvePedestrianSourceGroups } from "./pedestrian-network-access-resolution";
-import { appendDirectedPedestrianEdges } from "./pedestrian-network-import-edges";
-import { resolveExactDirectedEdgePoints } from "./pedestrian-network-edge-resolution";
-import { routeThroughPedestrianNetworkCore } from "./pedestrian-network-route-through";
+import { settleMultiSourcePedestrianDistances } from "./pedestrian-network-access-settlement.ts";
+import { indexPedestrianGraph, resolvePedestrianSourceGroups } from "./pedestrian-network-access-resolution.ts";
+import { appendDirectedPedestrianEdges } from "./pedestrian-network-import-edges.ts";
+import { resolveExactDirectedEdgePoints } from "./pedestrian-network-edge-resolution.ts";
+import { routeThroughPedestrianNetworkCore } from "./pedestrian-network-route-through.ts";
 
 export const PEDESTRIAN_NETWORK_IMPORTER_VERSION = "pedestrian-network-v3" as const;
 export const PEDESTRIAN_NETWORK_KEY = "paris-pantheon-jardin-des-plantes" as const;

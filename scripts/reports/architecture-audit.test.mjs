@@ -360,8 +360,8 @@ test("architecture inventory includes first-party MJS and JS, classifies tests, 
   assert.equal(isAboveReview(generated), false);
 
   const radarRows = collectMeasuredRows(view, ["scripts"]);
-  assert.deepEqual(radarRows.map((row) => row.file), ["scripts/radar.ts"]);
-  assert.equal(isAboveReview(radarRows[0]), true);
+  assert.deepEqual(radarRows.map((row) => row.file), Object.keys(files));
+  assert.equal(isAboveReview(radarRows.find((row) => row.file === "scripts/radar.ts")), true);
 
   const graph = collectImportGraph(
     { ...view, isFile: (file) => Object.hasOwn(files, file), readText: (file) => files[file] },

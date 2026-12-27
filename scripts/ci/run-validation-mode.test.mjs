@@ -1105,7 +1105,7 @@ function publicationProof(baseSha) {
     verificationMethod: "fixture",
   };
 }
-
+function commitFixture(options) { return commitCandidate({ ...options, runCommand: () => ({ status: 0 }) }); }
 function publicationRuntime(root, { runCheck, publishMain = async ({ expectedCandidateSha }) => expectedCandidateSha, coverageGate = async () => {}, releaseGate = async () => {}, commitCandidate: commitCandidateImpl, log = () => {} } = {}) {
   return {
     repositoryRoot: root,
@@ -1136,7 +1136,7 @@ function publicationRuntime(root, { runCheck, publishMain = async ({ expectedCan
     releaseGate,
     coverageGate,
     publishMain,
-    commitCandidate: commitCandidateImpl,
+    commitCandidate: commitCandidateImpl ?? commitFixture,
     log,
   };
 }
@@ -1176,7 +1176,7 @@ async function runAutoPublicationFixture({ runCheck, createRunCheck, publishMain
   return { root, result, baseSha, productionSha: productionLag ? productionSha : baseSha, proofPath, patchPath };
 }
 
-test("publishes a candidate based on origin/main when Production Vercel is older", async () => {
+test("publishes from origin/main when Production Vercel lags", async () => {
   let releaseBaseSha = "";
   let publishBaseSha = "";
   let publisherOptions;
@@ -1209,7 +1209,7 @@ test("refuses publication when origin/main advances after the validated capture"
   let published = false;
   const fixture = await runAutoPublicationFixture({
     commitCandidate: async (options) => {
-      const committed = commitCandidate(options);
+      const committed = commitFixture(options);
       const advanced = execFileSync("git", ["-c", "user.name=fixture", "-c", "user.email=fixture@cleanmymap.local", "commit-tree", `${committed.commitSha}^{tree}`, "-p", committed.commitSha, "-m", "concurrent remote"], { cwd: options.repositoryRoot, encoding: "utf8" }).trim();
       execFileSync("git", ["update-ref", "refs/remotes/origin/main", advanced], { cwd: options.repositoryRoot });
       return committed;
@@ -1225,7 +1225,7 @@ test("refuses publication when origin/main advances after the validated capture"
   }
 });
 
-test("DEPLOY pins the validated commit and rejects a substituted publication result", async () => {
+test("DEPLOY pins the validated commit and rejects substitution", async () => {
   let pinned;
   const fixture = await runAutoPublicationFixture({
     publishMain: async ({ expectedCandidateSha }) => {
@@ -1240,7 +1240,7 @@ test("DEPLOY pins the validated commit and rejects a substituted publication res
   } finally { removeFixture(fixture.root); }
 });
 
-test("rebuilds and fully revalidates a candidate after a concurrent disjoint parent commit", async () => {
+test("revalidates a candidate after a concurrent disjoint parent commit", async () => {
   let commitCalls = 0;
   let validationChecks = 0;
   const publishedParents = [];
@@ -1274,7 +1274,7 @@ test("rebuilds and fully revalidates a candidate after a concurrent disjoint par
           "during multiprocess commit preparation",
         );
       }
-      return commitCandidate(options);
+      return commitFixture(options);
     },
     publishMain: async ({ expectedCandidateSha, expectedRemoteSha }) => {
       publishedParents.push(expectedRemoteSha);
@@ -1330,7 +1330,7 @@ test("restores the caller Git index and removes the temporary index after prefli
   }
 });
 
-test("auto-publishes only after a completely green DEPLOY candidate", async () => {
+test("auto-publishes only after all DEPLOY checks pass", async () => {
   let published = false;
   const fixture = await runAutoPublicationFixture({
     publishMain: async ({ expectedRemoteSha, expectedCandidateSha }) => {
@@ -1349,11 +1349,11 @@ test("auto-publishes only after a completely green DEPLOY candidate", async () =
   }
 });
 
-test("orders candidate validation, exact commit, final gates, then publication", async () => {
+test("orders validation, commit, gates, and publication", async () => {
   const events = [];
   const fixture = await runAutoPublicationFixture({
     runCheck: async () => { events.push("candidate-validation"); return { status: "PASS", exitCode: 0 }; },
-    commitCandidate: async (options) => { events.push("commit"); return commitCandidate(options); },
+    commitCandidate: async (options) => { events.push("commit"); return commitFixture(options); },
     releaseGate: async () => { events.push("release-gate"); },
     coverageGate: async () => { events.push("coverage-gate"); },
     publishMain: async ({ expectedCandidateSha }) => { events.push("publish"); return expectedCandidateSha; },
@@ -1445,7 +1445,7 @@ test("automatic publication preserves foreign staged, unstaged, untracked, and i
   }
 });
 
-test("a push failure leaves the validated commit local and never reports publication", async () => {
+test("push failure keeps the validated commit local", async () => {
   const fixture = await runAutoPublicationFixture({
     publishMain: async () => { throw new Error("simulated push failure"); },
   });
