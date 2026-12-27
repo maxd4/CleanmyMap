@@ -55,126 +55,140 @@ function QuantityGaugeVisual({
   referenceLabel,
 }: QuantityGaugeVisualProps) {
   const [benchmarkHelpOpen, setBenchmarkHelpOpen] = useState(false);
-  const hasReference = referenceStatus === "available" &&
-    benchmarkPerVolunteer !== null &&
-    Number.isFinite(benchmarkPerVolunteer) &&
-    benchmarkPerVolunteer >= 0;
-  const hasCurrent = currentPerVolunteer !== null &&
-    Number.isFinite(currentPerVolunteer) &&
-    currentPerVolunteer >= 0;
-  const hasPositiveReference = hasReference && benchmarkPerVolunteer! > 0;
-  const hasBenchmark = hasPositiveReference && hasCurrent;
-  const normalized = hasBenchmark
-    ? clamp(currentPerVolunteer! / (2 * benchmarkPerVolunteer!), 0, 1)
-    : 0;
-  const surfaceClass = tone === "emerald"
-    ? "border-emerald-100 bg-emerald-50/65"
-    : "border-blue-100 bg-blue-50/65";
-  const dividerClass = tone === "emerald" ? "bg-emerald-300/60" : "bg-blue-300/60";
-  const statusLabel = referenceStatus === "loading"
-    ? "Chargement de la moyenne…"
-    : referenceStatus === "insufficient"
-      ? "Référence insuffisante."
-      : referenceStatus === "unavailable"
-        ? "Moyenne indisponible."
-        : !hasReference
-          ? "Moyenne indisponible."
-          : !hasPositiveReference
-            ? "Ratio indisponible lorsque la moyenne vaut zéro."
-            : !hasCurrent
-              ? measurementAvailable
-                ? "Participants insuffisamment renseignés."
-                : "Mesure à saisir pour comparer."
-              : "";
-  const hasComparisonStatus = statusLabel.length > 0 && !hasBenchmark;
-  const helpId = `${testId}-benchmark-help`;
-  const currentReferenceLabel = currentPerVolunteer === null
-    ? "mesure absente"
-    : tone === "emerald"
-      ? `${formatKg(currentPerVolunteer)} kg`
-      : `${formatCount(currentPerVolunteer)} mégots`;
-  const sourceLabel = benchmarkSourceCount > 0
-    ? `${benchmarkSourceCount} action(s) source`
-    : "effectif source non renseigné";
-  const denominatorLabel = currentUnitDenominator !== null &&
-    Number.isFinite(currentUnitDenominator) && currentUnitDenominator > 0
-    ? new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(currentUnitDenominator)
-    : "non renseigné";
-  const currentTotalLabel = currentTotal === null
-    ? "mesure absente"
-    : tone === "emerald"
-      ? `${formatKg(currentTotal)} kg`
-      : `${formatCount(currentTotal)} mégots`;
-
+  const {
+    hasReference, hasPositiveReference, hasBenchmark, normalized, surfaceClass, dividerClass,
+    statusLabel, hasComparisonStatus, helpId, currentReferenceLabel, sourceLabel, denominatorLabel, currentTotalLabel,
+  } = resolveQuantityGaugeDisplay({
+    currentPerVolunteer, benchmarkPerVolunteer, currentTotal, currentUnitDenominator, tone,
+    measurementAvailable, benchmarkSourceCount, referenceStatus, testId,
+  });
   return (
     <figure
       className={cn("flex min-h-[244px] min-w-0 flex-col items-center justify-center rounded-2xl border px-3 py-4 sm:px-5", surfaceClass)}
       data-testid={testId}
       aria-label={`${label} : ${valueLabel}. ${hasBenchmark && benchmarkLabel ? `${referenceLabel} : ${benchmarkLabel} / ${referenceUnitLabel}.` : statusLabel}`}
     >
-      <div
-        className="relative size-[clamp(9rem,18vw,13rem)] max-w-full shrink-0"
-        data-testid={`${testId}-icon`}
-        data-fill-percent={Math.round(normalized * 100)}
-      >
-        <GaugeIcon size={208} strokeWidth={1.35} className="absolute inset-0 h-full w-full text-slate-600/80" aria-hidden="true" />
-        <div
-          className="absolute inset-0 overflow-hidden transition-[clip-path] duration-500 ease-out motion-reduce:transition-none"
-          style={{ clipPath: `inset(${100 - normalized * 100}% 0 0 0)` }}
-          aria-hidden="true"
-        >
-          <GaugeIcon size={208} strokeWidth={1.35} className={cn(colorClass, "h-full w-full fill-current")} />
-        </div>
-        {hasReference ? (
-          <div className="absolute inset-x-1 top-1/2 -translate-y-1/2">
-            <div className={cn("h-1 rounded-full bg-white shadow-[0_0_0_1px_rgba(15,23,42,0.22)]", dividerClass)} aria-hidden="true" />
-            <button
-              type="button"
-              aria-expanded={benchmarkHelpOpen}
-              aria-controls={helpId}
-              aria-label={`Expliquer ${referenceLabel}`}
-              onClick={() => setBenchmarkHelpOpen((open) => !open)}
-              className="absolute left-1/2 top-1/2 flex max-w-[96%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white px-2 py-1 text-xs font-black leading-3 text-slate-800 shadow-sm outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
-            >
-              Moyenne · {benchmarkLabel}
-            </button>
-          </div>
-        ) : null}
-      </div>
-      {hasReference ? (
-        <div className="mt-3 max-w-full text-center">
-          {benchmarkHelpOpen ? (
-            <div id={helpId} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs leading-4 text-slate-600 shadow-sm" role="note">
-              <p className="font-bold text-slate-800">{referenceLabel} : {benchmarkLabel} / {referenceUnitLabel}</p>
-              <p>{sourceLabel}.</p>
-              <p>Dénominateur de cette action : {denominatorLabel} {referenceUnitLabel}.</p>
-              <p className="mt-1">{hasBenchmark
-                ? `Calcul : ${currentTotal !== null && currentUnitDenominator !== null ? `${currentTotalLabel} / ${denominatorLabel} = ${currentReferenceLabel}` : currentReferenceLabel} ; ${currentReferenceLabel} / (2 × ${benchmarkLabel}) = ${Math.round(normalized * 100)} %.`
-                : hasReference && !hasPositiveReference
-                  ? "Ratio non calculé : la moyenne de référence vaut zéro."
-                  : "Ratio calculé dès qu’une mesure et un dénominateur valides sont disponibles."}</p>
-              <Link href="/methodologie#methodologie-collecte" aria-label="Ouvrir la méthodologie des références de collecte" className="mt-1 inline-flex items-center gap-1 font-bold text-blue-700 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><Info size={13} aria-hidden="true" />Méthodologie</Link>
-            </div>
-          ) : null}
-          {hasComparisonStatus ? (
-            <p
-              data-testid={`${testId}-comparison-status`}
-              className="mt-1 text-xs font-semibold text-slate-600"
-              role="status"
-              aria-live="polite"
-            >
-              {statusLabel}
-            </p>
-          ) : null}
-        </div>
-      ) : (
-        <p data-testid={`${testId}-reference-status`} className="mt-3 text-center text-xs font-semibold text-slate-600" role={referenceStatus === "loading" ? "status" : undefined}>
-          {statusLabel}
-        </p>
-      )}
+      <GaugeArtwork icon={GaugeIcon} colorClass={colorClass} testId={testId} normalized={normalized} hasReference={hasReference} dividerClass={dividerClass} benchmarkLabel={benchmarkLabel} referenceLabel={referenceLabel} helpId={helpId} helpOpen={benchmarkHelpOpen} onHelpToggle={() => setBenchmarkHelpOpen((open) => !open)} />
+      <GaugeReferenceStatus hasReference={hasReference} helpOpen={benchmarkHelpOpen} helpId={helpId} referenceLabel={referenceLabel} benchmarkLabel={benchmarkLabel} referenceUnitLabel={referenceUnitLabel} sourceLabel={sourceLabel} denominatorLabel={denominatorLabel} hasBenchmark={hasBenchmark} hasPositiveReference={hasPositiveReference} currentTotal={currentTotal} currentUnitDenominator={currentUnitDenominator} currentTotalLabel={currentTotalLabel} currentReferenceLabel={currentReferenceLabel} normalized={normalized} statusLabel={statusLabel} hasComparisonStatus={hasComparisonStatus} testId={testId} referenceStatus={referenceStatus} />
       <figcaption className="sr-only">Jauge indicative : elle ne change pas les valeurs acceptées dans les champs.</figcaption>
     </figure>
   );
+}
+
+function resolveQuantityGaugeDisplay({ currentPerVolunteer, benchmarkPerVolunteer, currentTotal, currentUnitDenominator, tone, measurementAvailable, benchmarkSourceCount, referenceStatus, testId }: Pick<QuantityGaugeVisualProps, "currentPerVolunteer" | "benchmarkPerVolunteer" | "currentTotal" | "currentUnitDenominator" | "tone" | "measurementAvailable" | "benchmarkSourceCount" | "referenceStatus" | "testId">) {
+  const currentValue = currentPerVolunteer ?? null;
+  const referenceValue = benchmarkPerVolunteer ?? null;
+  const hasReference = referenceStatus === "available" &&
+    referenceValue !== null && Number.isFinite(referenceValue) && referenceValue >= 0;
+  const hasCurrent = currentValue !== null && Number.isFinite(currentValue) && currentValue >= 0;
+  const validReference = hasReference ? referenceValue : null;
+  const validCurrent = hasCurrent ? currentValue : null;
+  const hasPositiveReference = validReference !== null && validReference > 0;
+  const hasBenchmark = hasPositiveReference && hasCurrent;
+  const normalized = validCurrent === null || validReference === null || validReference <= 0
+    ? 0
+    : clamp(validCurrent / (2 * validReference), 0, 1);
+  const surfaceClass = tone === "emerald"
+    ? "border-emerald-100 bg-emerald-50/65"
+    : "border-blue-100 bg-blue-50/65";
+  const dividerClass = tone === "emerald" ? "bg-emerald-300/60" : "bg-blue-300/60";
+  const statusLabel = resolveGaugeStatusLabel({ referenceStatus, hasReference, hasPositiveReference, hasCurrent, measurementAvailable });
+  const hasComparisonStatus = statusLabel.length > 0 && !hasBenchmark;
+  const helpId = `${testId}-benchmark-help`;
+  const currentReferenceLabel = formatGaugeMeasurement(currentPerVolunteer ?? null, tone);
+  const sourceLabel = benchmarkSourceCount > 0
+    ? `${benchmarkSourceCount} action(s) source`
+    : "effectif source non renseigné";
+  const denominator = currentUnitDenominator ?? null;
+  const denominatorLabel = denominator !== null &&
+    Number.isFinite(denominator) && denominator > 0
+    ? new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(denominator)
+    : "non renseigné";
+  const currentTotalLabel = formatGaugeMeasurement(currentTotal ?? null, tone);
+  return { hasReference, hasPositiveReference, hasBenchmark, normalized, surfaceClass, dividerClass, statusLabel, hasComparisonStatus, helpId, currentReferenceLabel, sourceLabel, denominatorLabel, currentTotalLabel };
+}
+
+function GaugeArtwork({ icon: GaugeIcon, colorClass, testId, normalized, hasReference, dividerClass, benchmarkLabel, referenceLabel, helpId, helpOpen, onHelpToggle }: {
+  icon: LucideIcon; colorClass: string; testId: string; normalized: number; hasReference: boolean; dividerClass: string;
+  benchmarkLabel?: string; referenceLabel: string; helpId: string; helpOpen: boolean; onHelpToggle: () => void;
+}) {
+  return <div className="relative size-[clamp(9rem,18vw,13rem)] max-w-full shrink-0" data-testid={`${testId}-icon`} data-fill-percent={Math.round(normalized * 100)}>
+    <GaugeIcon size={208} strokeWidth={1.35} className="absolute inset-0 h-full w-full text-slate-600/80" aria-hidden="true" />
+    <div className="absolute inset-0 overflow-hidden transition-[clip-path] duration-500 ease-out motion-reduce:transition-none" style={{ clipPath: `inset(${100 - normalized * 100}% 0 0 0)` }} aria-hidden="true">
+      <GaugeIcon size={208} strokeWidth={1.35} className={cn(colorClass, "h-full w-full fill-current")} />
+    </div>
+    {hasReference ? <div className="absolute inset-x-1 top-1/2 -translate-y-1/2">
+      <div className={cn("h-1 rounded-full bg-white shadow-[0_0_0_1px_rgba(15,23,42,0.22)]", dividerClass)} aria-hidden="true" />
+      <button type="button" aria-expanded={helpOpen} aria-controls={helpId} aria-label={`Expliquer ${referenceLabel}`} onClick={onHelpToggle} className="absolute left-1/2 top-1/2 flex max-w-[96%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white px-2 py-1 text-xs font-black leading-3 text-slate-800 shadow-sm outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">Moyenne · {benchmarkLabel}</button>
+    </div> : null}
+  </div>;
+}
+
+type GaugeReferenceStatusProps = {
+  hasReference: boolean; helpOpen: boolean; helpId: string; referenceLabel: string; benchmarkLabel?: string; referenceUnitLabel: string;
+  sourceLabel: string; denominatorLabel: string; hasBenchmark: boolean; hasPositiveReference: boolean; currentTotal: number | null;
+  currentUnitDenominator: number | null; currentTotalLabel: string; currentReferenceLabel: string; normalized: number;
+  statusLabel: string; hasComparisonStatus: boolean; testId: string; referenceStatus: HarvestReferenceStatus;
+};
+
+function GaugeReferenceStatus(props: GaugeReferenceStatusProps) {
+  if (!props.hasReference) return <p data-testid={`${props.testId}-reference-status`} className="mt-3 text-center text-xs font-semibold text-slate-600" role={props.referenceStatus === "loading" ? "status" : undefined}>{props.statusLabel}</p>;
+  return <div className="mt-3 max-w-full text-center">
+    {props.helpOpen ? <GaugeHelpDetails {...props} /> : null}
+    {props.hasComparisonStatus ? <p data-testid={`${props.testId}-comparison-status`} className="mt-1 text-xs font-semibold text-slate-600" role="status" aria-live="polite">{props.statusLabel}</p> : null}
+  </div>;
+}
+
+function GaugeHelpDetails(props: Pick<GaugeReferenceStatusProps, "helpId" | "referenceLabel" | "benchmarkLabel" | "referenceUnitLabel" | "sourceLabel" | "denominatorLabel" | "hasBenchmark" | "hasReference" | "hasPositiveReference" | "currentTotal" | "currentUnitDenominator" | "currentTotalLabel" | "currentReferenceLabel" | "normalized">) {
+  return <div id={props.helpId} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs leading-4 text-slate-600 shadow-sm" role="note">
+    <p className="font-bold text-slate-800">{props.referenceLabel} : {props.benchmarkLabel} / {props.referenceUnitLabel}</p>
+    <p>{props.sourceLabel}.</p>
+    <p>Dénominateur de cette action : {props.denominatorLabel} {props.referenceUnitLabel}.</p>
+    <p className="mt-1">{getGaugeCalculationExplanation(props)}</p>
+    <Link href="/methodologie#methodologie-collecte" aria-label="Ouvrir la méthodologie des références de collecte" className="mt-1 inline-flex items-center gap-1 font-bold text-blue-700 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><Info size={13} aria-hidden="true" />Méthodologie</Link>
+  </div>;
+}
+
+function resolveGaugeStatusLabel({ referenceStatus, hasReference, hasPositiveReference, hasCurrent, measurementAvailable }: {
+  referenceStatus: HarvestReferenceStatus;
+  hasReference: boolean;
+  hasPositiveReference: boolean;
+  hasCurrent: boolean;
+  measurementAvailable: boolean;
+}) {
+  if (referenceStatus === "loading") return "Chargement de la moyenne…";
+  if (referenceStatus === "insufficient") return "Référence insuffisante.";
+  if (referenceStatus === "unavailable" || !hasReference) return "Moyenne indisponible.";
+  if (!hasPositiveReference) return "Ratio indisponible lorsque la moyenne vaut zéro.";
+  if (hasCurrent) return "";
+  return measurementAvailable ? "Participants insuffisamment renseignés." : "Mesure à saisir pour comparer.";
+}
+
+function formatGaugeMeasurement(value: number | null, tone: QuantityGaugeVisualProps["tone"]) {
+  if (value === null) return "mesure absente";
+  return tone === "emerald" ? `${formatKg(value)} kg` : `${formatCount(value)} mégots`;
+}
+
+function getGaugeCalculationExplanation({ hasBenchmark, hasReference, hasPositiveReference, currentTotal, currentUnitDenominator, currentTotalLabel, denominatorLabel, currentReferenceLabel, benchmarkLabel, normalized }: {
+  hasBenchmark: boolean;
+  hasReference: boolean;
+  hasPositiveReference: boolean;
+  currentTotal: number | null;
+  currentUnitDenominator: number | null;
+  currentTotalLabel: string;
+  denominatorLabel: string;
+  currentReferenceLabel: string;
+  benchmarkLabel?: string;
+  normalized: number;
+}) {
+  if (hasBenchmark) {
+    const totalCalculation = currentTotal !== null && currentUnitDenominator !== null
+      ? `${currentTotalLabel} / ${denominatorLabel} = ${currentReferenceLabel}`
+      : currentReferenceLabel;
+    return `Calcul : ${totalCalculation} ; ${currentReferenceLabel} / (2 × ${benchmarkLabel}) = ${Math.round(normalized * 100)} %.`;
+  }
+  if (hasReference && !hasPositiveReference) return "Ratio non calculé : la moyenne de référence vaut zéro.";
+  return "Ratio calculé dès qu’une mesure et un dénominateur valides sont disponibles.";
 }
 
 export function TrashBinGauge({
