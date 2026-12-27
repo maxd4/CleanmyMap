@@ -23,6 +23,7 @@ import { runMaintainabilityAudit } from "../checks/check-maintainability.mjs";
 import { runTypeSafetyAudit } from "../checks/check-type-safety.mjs";
 import { buildCoverageInsightsReport, formatCoverageInsightsReport, normalizeCoverageInsightsScope } from "../checks/check-coverage-insights.mjs";
 import { formatCoverageDuplicationReport, runCoverageDuplicationDiagnostic } from "./coverage-duplication-diagnostic.mjs";
+import { qualitySummaryFindingLines } from "./quality-export-projection.mjs";
 import {
   formatScopeIntegrityReport,
   normalizeScopeIntegrityScope,
@@ -453,7 +454,7 @@ export function enrichTopHeavyEvaluation(evaluation, humanDecisionsByFile) {
 }
 
 const ATTENTION_EXPLANATIONS = Object.freeze({
-  "dead-code": "This summary is a generated projection of the dead-code gate. `attentionRequired: false` means that no new dead-code finding, historical actionable finding, or stale justification requiring review was observed; justified historical items remain in the baseline.",
+  "dead-code": "Generated dead-code gate projection. A false attention flag means no new or stale review is pending; historical actionable and justified items remain baselined.",
   duplication: "This summary is a generated projection of the duplication gate. `attentionRequired: false` means that no failing duplication scope, new clone delta, or stale justification was observed; justified historical clones remain in the baseline.",
   "top-heavy": "This summary is a generated projection of the top-heavy gate. `attentionRequired: false` means that no new top-heavy delta or unqualified REVIEW requiring a new analysis was observed; it does not mean that historical large-file debt is absent.",
   complexity: "This summary is a generated projection of the complexity and function-length gate. `attentionRequired: false` means that no complexity/length violation, regression, or stale baseline entry was observed; historical baseline entries remain tracked.",
@@ -476,11 +477,11 @@ function makeSummary({ audit, manifest, result, paths }) {
     `- Audited HEAD: \`${manifest.auditedHead}\``,
     `- Read provenance: **${manifest.readProvenance}**`,
     `- Result class: **${manifest.resultClass}**`,
-    `- Status: **${manifest.status}**`,
+    `- Status: **${manifest.status}** ; measurement: **${result?.measurementStatus ?? "NOT_MEASURED"}**`,
     `- Attention required: **${manifest.attentionRequired ? "yes" : "no"}**`,
     `- Raw report: \`${path.relative(path.dirname(paths.summary), paths.report).replaceAll("\\", "/")}\``,
-    "",
     explanation,
+    ...qualitySummaryFindingLines(result),
   ];
   if (audit === "coverage-duplication" && result?.summary) {
     lines.splice(6, 0,
@@ -1168,8 +1169,7 @@ export async function runQualityAudit(mode, {
   }
 }
 
-// Profiles share the same producer results as the legacy artifact writer.
-// The latter remains responsible for the established all/index file format.
+// Keep the legacy all/index writer alongside shared producer projections.
 export function persistQualityCheckpoint({ root, sha, runId, mode, options, results, reason }) {
   const paths = createAuditPaths({ root, auditedHead: sha, audit: QUALITY_PROFILES.includes(mode) ? `profile-${mode}` : mode, runId: `${runId}-checkpoint` });
   const manifest = { schemaVersion: 1, kind: "quality-producer-checkpoint", auditedHead: sha, runId,

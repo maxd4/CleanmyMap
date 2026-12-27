@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { consolidateQualityResults, normalizeQualityFinding, producerFindings, qualifyNativeQualityResult } from "./quality-audit-producers.mjs";
-import { qualityCsvValue, qualityExportProjection, QUALITY_FINDING_CSV_COLUMNS } from "./quality-export-projection.mjs";
+import { qualityCsvValue, qualityExportProjection, qualitySummaryFindingLines, QUALITY_FINDING_CSV_COLUMNS } from "./quality-export-projection.mjs";
 import { exportAuditArchive, verifyAuditArchive } from "./audit-export-archive.mjs";
 import { readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
 
@@ -77,7 +77,8 @@ test("native structural findings keep folder locations without file attribution"
   assert.equal(fileFinding.informationStatus.file, "AVAILABLE");
 
   const projection = qualityExportProjection(report);
-  assert.deepEqual(projection.summary.priorityFiles, [["scripts/audits/finding.mjs", 1]]);
+  assert.deepEqual(projection.summary.priorityFiles, [["scripts/audits", { total: 1, blocking: 0, informational: 1 }],
+    ["scripts/audits/finding.mjs", { total: 1, blocking: 0, informational: 1 }]]);
   assert.ok(projection.csv.includes('"scripts/audits"'));
   assert.match(projection.csv, /"scripts\/audits\/finding\.mjs"/);
   const json = JSON.parse(JSON.stringify(projection.findings));
@@ -99,6 +100,47 @@ test("native structural findings keep folder locations without file attribution"
   assert.equal(zipStructural.folder, "scripts/audits");
   assert.equal(zipStructural.file, null);
   assert.match(entries.get("audit-export/findings.csv").toString("utf8"), /scripts\/audits/);
+  assert.ok(entries.has("audit-export/triage-summary.md"));
+  assert.ok(entries.has("audit-export/actionable-findings.json"));
+});
+
+test("projection uses folder domains, ranks blockers first, and exports bounded actionable triage", () => {
+  const findings = [
+    { id: "informational", file: "scripts/ci/example.mjs", classification: "HISTORICAL_DEBT", policyImpact: "INFORMATIONAL", message: "historical" },
+    { id: "blocking", file: "scripts/audits/blocker.mjs", classification: "POLICY_VIOLATION", policyImpact: "BLOCKING", message: "fix me" },
+    { id: "structure", file: null, folder: "apps/web/src/features/map", classification: "STRUCTURE", policyImpact: "INFORMATIONAL", message: "folder review" },
+    { id: "new", file: "apps/web/src/features/new.ts", baselineStatus: "NEW", policyImpact: "WARNING", message: "new finding" },
+  ];
+  const projection = qualityExportProjection({ findings, debtProgress: { status: "NOT_MEASURED" } });
+  assert.equal(projection.summary.counts.domain["apps/web/src/features"], 2);
+  assert.equal(projection.summary.counts.domain["scripts/ci"], 1);
+  assert.equal(projection.summary.priorityFiles[0][0], "scripts/audits/blocker.mjs");
+  assert.deepEqual(projection.actionableFindings.files.map((entry) => entry.file), ["apps/web/src/features/new.ts", "scripts/audits/blocker.mjs"]);
+  assert.equal(projection.actionableFindings.totalActionableFindings, 2);
+  assert.equal(projection.actionableFindings.omittedFindings, 0);
+  assert.ok(Buffer.byteLength(projection.triageMarkdown) < 15 * 1024);
+  assert.ok(Buffer.byteLength(JSON.stringify(projection.actionableFindings, null, 2)) < 250 * 1024);
+  assert.match(projection.markdown, /Mesure de progression de dette : NOT_MEASURED/);
+  const duplicate = qualityExportProjection({ findings: [findings[1], { ...findings[1], sources: ["second-producer"] }] });
+  assert.equal(duplicate.actionableFindings.totalActionableFindings, 1, "same file and finding id deduplicate across producers");
+});
+
+test("actionable triage reports omissions when the compact finding cap is reached", () => {
+  const findings = Array.from({ length: 510 }, (_, index) => ({ id: `blocking-${index}`, file: `scripts/ci/${index}.mjs`,
+    classification: "POLICY_VIOLATION", policyImpact: "BLOCKING", message: `finding ${index}` }));
+  const projection = qualityExportProjection({ findings });
+  assert.equal(projection.actionableFindings.includedFindings, 500);
+  assert.equal(projection.actionableFindings.omittedFindings, 10);
+  assert.equal(projection.findings.length, 510, "the canonical findings projection remains complete");
+});
+
+test("individual summaries show distinct files, inline findings, and explicit unmeasured state", () => {
+  assert.deepEqual(qualitySummaryFindingLines({ findings: [{ file: "scripts/a.mjs", rule: "RULE_A" },
+    { file: "scripts/a.mjs", rule: "RULE_B" }, { folder: "apps/web/src/features" }] }), [
+    "- Distinct finding files: 2", "- Top finding files: scripts/a.mjs (2); apps/web/src/features (1)",
+    "- Inline findings (3): scripts/a.mjs — RULE_A; scripts/a.mjs — RULE_B; apps/web/src/features — finding",
+  ]);
+  assert.deepEqual(qualitySummaryFindingLines({}), ["- Distinct finding files: NOT_MEASURED", "- Top finding files: NOT_MEASURED"]);
 });
 
 test("missing and unknown fields remain distinct without invented measurements", () => {

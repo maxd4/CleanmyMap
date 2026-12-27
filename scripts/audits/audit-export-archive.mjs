@@ -103,10 +103,14 @@ export function verifyAuditArchive(bytes) {
   if (manifest.projection) {
     const summary = JSON.parse(entries.get("audit-export/summary.json")?.toString("utf8") ?? "null");
     for (const name of ["summary.json", "summary.md", "findings.json", "findings.csv", "producers.json",
+      "triage-summary.md", "actionable-findings.json",
       ...(summary?.schemaVersion >= 4 ? ["specialized-controls.json"] : [])]) {
       if (!entries.has("audit-export/" + name)) throw new Error("AUDIT_EXPORT_PROJECTION_MISSING");
     }
+    if (entries.get("audit-export/triage-summary.md").length >= 15 * 1024
+      || entries.get("audit-export/actionable-findings.json").length >= 250 * 1024) throw new Error("AUDIT_EXPORT_TRIAGE_SIZE_LIMIT");
     const findings = JSON.parse(entries.get("audit-export/findings.json").toString("utf8"));
+    const actionableFindings = JSON.parse(entries.get("audit-export/actionable-findings.json").toString("utf8"));
     const producers = JSON.parse(entries.get("audit-export/producers.json").toString("utf8"));
     const specializedControls = summary.specializedControls ?? [];
     if (summary.schemaVersion >= 4 && JSON.stringify(JSON.parse(entries.get("audit-export/specialized-controls.json").toString("utf8"))) !== JSON.stringify(specializedControls)) {
@@ -138,6 +142,19 @@ export function verifyAuditArchive(bytes) {
       || ["executionStatus", "policyStatus", "completeness"].some((key) => summary[key] !== manifest[key])) {
       throw new Error("AUDIT_EXPORT_COUNT_MISMATCH");
     }
+    const actionableKeys = new Set(findings.filter((finding) => finding.classification === "POLICY_VIOLATION" || finding.policyImpact === "BLOCKING"
+      || finding.baselineStatus === "NEW" || finding.ratchetViolation === true
+      || ["ratchetViolations", "reviewRatchetViolations"].includes(finding.rule)).map((finding) =>
+      `${finding.file ?? finding.folder ?? "UNKNOWN"}\0${finding.id ?? `${finding.rule ?? finding.cause ?? "UNKNOWN"}\0${finding.line ?? ""}\0${finding.message ?? ""}`}`));
+    const actionableTotal = actionableKeys.size;
+    if (actionableFindings?.schemaVersion !== 1 || actionableFindings.findingsAvailable !== summary.findingsAvailable
+      || actionableFindings.totalActionableFindings !== (summary.findingsAvailable ? actionableTotal : null)
+      || actionableFindings.includedFindings + actionableFindings.omittedFindings !== (summary.findingsAvailable ? actionableTotal : 0)
+      || !Array.isArray(actionableFindings.files)
+      || actionableFindings.files.some((file) => !file.file || !Array.isArray(file.findings) || file.count !== file.findings.length)
+      || !entries.get("audit-export/triage-summary.md").toString("utf8").includes(`Findings actionnables : ${summary.findingsAvailable ? actionableTotal : "NOT_MEASURED"}`)) {
+      throw new Error("AUDIT_EXPORT_TRIAGE_INVALID");
+    }
   }
   return manifest;
 }
@@ -167,9 +184,11 @@ function qualityProjectionEntries(qualityReport, metadata) {
     ["audit-export/summary.json", JSON.stringify(projection.summary, null, 2)],
     ["audit-export/findings.json", JSON.stringify(projection.findings)],
     ["audit-export/findings.csv", projection.csv],
+    ["audit-export/triage-summary.md", projection.triageMarkdown],
+    ["audit-export/actionable-findings.json", JSON.stringify(projection.actionableFindings, null, 2)],
     ["audit-export/producers.json", JSON.stringify(producerDetails, null, 2)],
     ["audit-export/specialized-controls.json", JSON.stringify(projection.summary.specializedControls, null, 2)],
-    ["README.md", "# Audit qualité\n\n- manifest.json contient la provenance, les empreintes et omissions.\n- audit-export/summary.md et summary.json présentent les compteurs.\n- findings.json et findings.csv contiennent les findings consolidés disponibles.\n- producers.json décrit les producteurs et leurs mesures.\n- specialized-controls.json référence les contrôles exécutés hors Quality Full et garde leur état `NOT_RUN` ou `SUSPENDED / NOT_RUN` dans ce périmètre.\n- Les rapports natifs et preuves restent à leurs chemins relatifs.\n- Consulter la complétude et les journaux pour les mesures absentes.\n"],
+    ["README.md", "# Audit qualité\n\n- manifest.json contient la provenance, les empreintes et omissions.\n- audit-export/summary.md et summary.json présentent les compteurs.\n- audit-export/triage-summary.md et actionable-findings.json donnent la vue compacte des findings actionnables.\n- findings.json et findings.csv contiennent les findings consolidés disponibles.\n- producers.json décrit les producteurs et leurs mesures.\n- specialized-controls.json référence les contrôles exécutés hors Quality Full et garde leur état `NOT_RUN` ou `SUSPENDED / NOT_RUN` dans ce périmètre.\n- Les rapports natifs et preuves restent à leurs chemins relatifs.\n- Consulter la complétude et les journaux pour les mesures absentes.\n"],
   ].map(([name, text]) => [name, Buffer.from(text)]);
   return { summary: projectionSummary, files, bytes: files.reduce((total, [, data]) => total + data.length, 0) };
 }

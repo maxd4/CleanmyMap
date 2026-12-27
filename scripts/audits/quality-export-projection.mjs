@@ -25,24 +25,126 @@ function producerMetadata(producers) {
   return producers.map(({ id, measurementStatus, policyStatus, durationMs }) => ({ id, measurementStatus, policyStatus, durationMs }));
 }
 
+export function qualitySummaryFindingLines(result) {
+  const findingsAvailable = Array.isArray(result?.findings);
+  const findings = findingsAvailable ? result.findings : [];
+  const byFile = new Map();
+  for (const finding of findings) {
+    const file = finding.file ?? finding.path ?? finding.folder;
+    if (typeof file === "string" && file) byFile.set(file, (byFile.get(file) ?? 0) + 1);
+  }
+  const files = [...byFile].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const lines = [`- Distinct finding files: ${findingsAvailable ? files.length : "NOT_MEASURED"}`,
+    `- Top finding files: ${findingsAvailable ? files.slice(0, 10).map(([file, count]) => `${file} (${count})`).join("; ") || "aucun" : "NOT_MEASURED"}`];
+  if (findingsAvailable && findings.length <= 20) {
+    const inline = findings.map((finding) => `${finding.file ?? finding.path ?? finding.folder ?? "UNKNOWN"} — ${finding.rule ?? finding.cause ?? finding.id ?? "finding"}`).join("; ");
+    lines.push(`- Inline findings (${findings.length}): ${inline}`);
+  }
+  return lines;
+}
+
+const MAX_ACTIONABLE_BYTES = 250 * 1024;
+const MAX_ACTIONABLE_FINDINGS = 500;
+const MAX_TRIAGE_BYTES = 15 * 1024;
+
+function actionable(finding) {
+  return finding.classification === "POLICY_VIOLATION" || finding.policyImpact === "BLOCKING"
+    || finding.baselineStatus === "NEW" || finding.ratchetViolation === true
+    || ["ratchetViolations", "reviewRatchetViolations"].includes(finding.rule);
+}
+
+function findingFile(finding) {
+  if (typeof finding.file === "string" && finding.file) return finding.file;
+  if (typeof finding.folder === "string" && finding.folder) return finding.folder;
+  return "UNKNOWN";
+}
+
+function compactActionableFindings(findings, findingsAvailable) {
+  const grouped = new Map();
+  const seen = new Set();
+  for (const finding of findings) {
+    if (!actionable(finding)) continue;
+    const file = findingFile(finding);
+    const identity = `${file}\0${finding.id ?? `${finding.rule ?? finding.cause ?? "UNKNOWN"}\0${finding.line ?? ""}\0${finding.message ?? ""}`}`;
+    if (seen.has(identity)) continue;
+    seen.add(identity);
+    if (!grouped.has(file)) grouped.set(file, []);
+    grouped.get(file).push({ id: finding.id ?? null, rule: finding.rule ?? finding.cause ?? null,
+      severity: finding.severity ?? null, classification: finding.classification ?? null,
+      policyImpact: finding.policyImpact ?? null, baselineStatus: finding.baselineStatus ?? null,
+      ratchetViolation: finding.ratchetViolation ?? null, line: finding.line ?? null,
+      message: typeof finding.message === "string" ? finding.message.slice(0, 320) : null });
+  }
+  const ordered = [...grouped].sort(([a], [b]) => a.localeCompare(b));
+  const candidates = ordered.flatMap(([file, entries]) => entries.map((finding) => ({ file, ...finding })));
+  const selected = [];
+  let bytes = 0;
+  for (const finding of candidates.slice(0, MAX_ACTIONABLE_FINDINGS)) {
+    const serialized = Buffer.byteLength(JSON.stringify(finding));
+    if (bytes + serialized > MAX_ACTIONABLE_BYTES - 1024) break;
+    selected.push(finding);
+    bytes += serialized;
+  }
+  const selectedByFile = new Map();
+  for (const finding of selected) {
+    if (!selectedByFile.has(finding.file)) selectedByFile.set(finding.file, []);
+    const { file, ...detail } = finding;
+    selectedByFile.get(file).push(detail);
+  }
+  const document = { schemaVersion: 1, findingsAvailable, totalActionableFindings: findingsAvailable ? candidates.length : null,
+    includedFindings: selected.length, omittedFindings: candidates.length - selected.length,
+    files: [...selectedByFile].map(([file, entries]) => ({ file, count: entries.length, findings: entries })) };
+  // The explicit omission counters remain present even when many large rows are dropped.
+  while (Buffer.byteLength(JSON.stringify(document, null, 2)) > MAX_ACTIONABLE_BYTES && document.files.length) {
+    const last = document.files.at(-1);
+    document.includedFindings -= last.findings.length;
+    document.omittedFindings += last.findings.length;
+    document.files.pop();
+  }
+  return document;
+}
+
+function buildTriageMarkdown(summary, actionableFindings) {
+  const top = summary.priorityFiles.slice(0, 10).map(([file, counts]) =>
+    `- ${file} — ${counts.blocking} bloquant(s), ${counts.informational} informatif(s), ${counts.total} total`);
+  const lines = ["# Triage des findings qualité", "", `- Findings consolidés : ${summary.findingCount ?? "NOT_MEASURED"}`,
+    `- Findings actionnables : ${actionableFindings.findingsAvailable ? actionableFindings.totalActionableFindings : "NOT_MEASURED"}`,
+    `- Fichiers actionnables inclus : ${actionableFindings.files.length}`,
+    `- Findings omis du JSON compact : ${actionableFindings.omittedFindings}`,
+    `- Mesure de progression de dette : ${summary.debtProgress.status ?? "NOT_MEASURED"}`,
+    "", "## Fichiers prioritaires", "", ...(top.length ? top : ["- Aucun finding disponible"]),
+    "", "Les exports findings.json et findings.csv conservent tous les findings, y compris historiques et informatifs.", ""];
+  let markdown = lines.join("\n");
+  if (Buffer.byteLength(markdown) > MAX_TRIAGE_BYTES) markdown = markdown.slice(0, MAX_TRIAGE_BYTES - 40) + "\n\n[Résumé tronqué]\n";
+  return markdown;
+}
+
 export function qualityExportProjection(report, metadata = {}) {
   const findings = Array.isArray(report?.findings) ? report.findings.map((finding) =>
     ({ ...qualifyQualityFinding({}, null), ...finding })) : [];
   const counts = { producer: Object.create(null), domain: Object.create(null), rule: Object.create(null),
     severity: Object.create(null), classification: Object.create(null) };
   const files = Object.create(null);
+  const blockingFiles = Object.create(null);
+  const informationalFiles = Object.create(null);
   for (const finding of findings) {
     for (const producer of finding.sources ?? []) increment(counts.producer, producer);
     const file = finding.file;
-    const segments = typeof file === "string" ? file.split("/") : [];
+    const location = typeof file === "string" && file ? file : finding.folder;
+    const segments = typeof location === "string" && location ? location.split("/") : [];
     const sourceIndex = segments.indexOf("src");
-    const domainDepth = sourceIndex >= 0 ? Math.min(sourceIndex + 2, segments.length - 1) : Math.min(3, segments.length - 1);
+    const isFolder = !(typeof file === "string" && file) && typeof finding.folder === "string";
+    const domainDepth = sourceIndex >= 0 ? Math.min(sourceIndex + 2, segments.length)
+      : isFolder ? segments.length : Math.max(1, segments.length - 1);
     const domain = segments.length ? segments.slice(0, domainDepth).join("/") : null;
     increment(counts.domain, domain);
     increment(counts.rule, finding.rule ?? finding.cause);
     increment(counts.severity, finding.severity);
     increment(counts.classification, finding.classification);
-    if (typeof file === "string") increment(files, file);
+    const fileKey = findingFile(finding);
+    increment(files, fileKey);
+    if (finding.policyImpact === "BLOCKING" || finding.classification === "POLICY_VIOLATION" || finding.ratchetViolation === true) increment(blockingFiles, fileKey);
+    else increment(informationalFiles, fileKey);
   }
   const contract = report?.contract ?? metadata ?? {};
   const findingsAvailable = Array.isArray(report?.findings);
@@ -60,7 +162,11 @@ export function qualityExportProjection(report, metadata = {}) {
     limits: contract.limits ?? [], exclusions: contract.exclusions ?? [],
     producers: producerMetadata(report?.producers ?? []),
     specializedControls: report?.specializedControls ?? contract.specializedControls ?? [],
-    priorityFiles: Object.entries(files).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20) };
+    priorityFiles: Object.entries(files).map(([file, total]) => [file, { total,
+      blocking: blockingFiles[file] ?? 0, informational: informationalFiles[file] ?? 0 }])
+      .sort((a, b) => b[1].blocking - a[1].blocking || b[1].total - a[1].total || a[0].localeCompare(b[0])).slice(0, 20) };
+  const actionableFindings = compactActionableFindings(findings, findingsAvailable);
+  const triageMarkdown = buildTriageMarkdown(summary, actionableFindings);
   const columns = QUALITY_FINDING_CSV_COLUMNS;
   const csv = [columns.join(","), ...findings.map((finding) => columns.map((key) => csvCell(finding[key])).join(","))].join("\n") + "\n";
   const table = (values) => Object.entries(values).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -72,6 +178,7 @@ export function qualityExportProjection(report, metadata = {}) {
 - Complétude : ${summary.completeness}
 - Durée (ms) : ${summary.durationMs ?? "UNKNOWN"}
 - Findings disponibles : ${summary.findingCount ?? "indisponibles"}
+- Mesure de progression de dette : ${summary.debtProgress.status ?? "NOT_MEASURED"}
 
 ## Dette et non-régression
 
@@ -99,8 +206,8 @@ ${table(counts.severity)}
 ## Classification
 ${table(counts.classification)}
 
-## Fichiers prioritaires par nombre de findings
-${summary.priorityFiles.map(([file, count]) => `- ${file.replaceAll("\n", " ")} — ${count}`).join("\n") || "- Aucun fichier disponible"}
+## Fichiers prioritaires (bloquants avant informatifs)
+${summary.priorityFiles.map(([file, counts]) => `- ${file.replaceAll("\n", " ")} — ${counts.blocking} bloquant(s), ${counts.informational} informatif(s), ${counts.total} total`).join("\n") || "- Aucun fichier disponible"}
 
 ## Producteurs et mesures
 ${summary.producers.map((producer) => `- ${producer.id} — ${producer.measurementStatus} ; politique ${producer.policyStatus} ; ${producer.durationMs ?? "UNKNOWN"} ms`).join("\n") || "- Rapport indisponible"}
@@ -112,8 +219,8 @@ ${summary.specializedControls.map((control) => `- ${control.tool} — ${control.
 ${JSON.stringify({ limits: summary.limits, exclusions: summary.exclusions }, null, 2)}
 
 Les catégories inconnues restent UNKNOWN. Un total par producteur peut compter
-une occurrence liée à plusieurs sources. Les fichiers prioritaires sont classés
-par nombre de findings, sans estimation de criticité.
+une occurrence liée à plusieurs sources. La priorité distingue les findings
+bloquants des signaux informatifs.
 `;
-  return { summary, findings, csv, markdown };
+  return { summary, findings, csv, markdown, actionableFindings, triageMarkdown };
 }
