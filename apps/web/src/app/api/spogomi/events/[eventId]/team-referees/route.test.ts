@@ -126,4 +126,17 @@ describe("SPOGOMI team-referees API route", () => {
       expect.objectContaining({ eventId, divisionId, teamId, actorClerkId: "org-1", reason: "Remplacement" }),
     );
   });
+
+  it("validates both mutations and maps missing, validation, and provider errors", async () => {
+    expect((await POST(new Request("http://localhost", { method: "POST", body: "{" }), { params: Promise.resolve({ eventId }) })).status).toBe(422);
+    expect((await DELETE(new Request("http://localhost", { method: "DELETE", body: JSON.stringify({ divisionId, teamId }) }), { params: Promise.resolve({ eventId }) })).status).toBe(200);
+    mocks.assignSpogomiTeamReferee.mockRejectedValueOnce(new SpogomiTeamRefereeError("Équipe absente", "not_found"));
+    expect((await POST(new Request("http://localhost", { method: "POST", body: JSON.stringify({ divisionId, teamId, refereeClerkId: "referee-1" }) }), { params: Promise.resolve({ eventId }) })).status).toBe(404);
+    mocks.revokeSpogomiTeamReferee.mockRejectedValueOnce(new SpogomiTeamRefereeError("Motif invalide", "validation"));
+    expect((await DELETE(new Request("http://localhost", { method: "DELETE", body: JSON.stringify({ divisionId, teamId }) }), { params: Promise.resolve({ eventId }) })).status).toBe(422);
+    mocks.assignSpogomiTeamReferee.mockRejectedValueOnce(new Error("forbidden actor"));
+    expect((await POST(new Request("http://localhost", { method: "POST", body: JSON.stringify({ divisionId, teamId, refereeClerkId: "referee-1" }) }), { params: Promise.resolve({ eventId }) })).status).toBe(403);
+    mocks.revokeSpogomiTeamReferee.mockRejectedValueOnce(new Error("private provider detail"));
+    expect((await DELETE(new Request("http://localhost", { method: "DELETE", body: JSON.stringify({ divisionId, teamId }) }), { params: Promise.resolve({ eventId }) })).status).toBe(500);
+  });
 });

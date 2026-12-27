@@ -62,4 +62,20 @@ describe("SPOGOMI volunteer help proposal organizer route", () => {
     expect(response.status).toBe(200);
     expect(transitionMock).toHaveBeenCalledWith({ supabase: {}, proposalId: "22222222-2222-4222-8222-222222222222", eventId, targetStatus: "accepted", actorClerkId: "organizer-1", decisionNote: "Merci pour votre aide." });
   });
+
+  it("rejects malformed or rate-limited decisions and maps owner failures", async () => {
+    const { GET, PATCH } = await import("./route");
+    expect(requireResponse(await GET(request(), spogomiEventParams("bad"))).status).toBe(422);
+    enforceRateLimitMock.mockResolvedValueOnce(new Response("limited", { status: 429 }));
+    expect(requireResponse(await GET(request(), spogomiEventParams(eventId))).status).toBe(429);
+    expect(requireResponse(await PATCH(request("PATCH", { proposalId: "bad", status: "accepted" }), spogomiEventParams(eventId))).status).toBe(422);
+    transitionMock.mockRejectedValueOnce(new ProposalErrorMock("absent", "unavailable"));
+    expect(requireResponse(await PATCH(request("PATCH", { proposalId: "22222222-2222-4222-8222-222222222222", status: "accepted" }), spogomiEventParams(eventId))).status).toBe(404);
+    transitionMock.mockRejectedValueOnce(new ProposalErrorMock("conflict", "conflict"));
+    expect(requireResponse(await PATCH(request("PATCH", { proposalId: "22222222-2222-4222-8222-222222222222", status: "rejected" }), spogomiEventParams(eventId))).status).toBe(409);
+    listOrganizerMock.mockRejectedValueOnce(new Error("private provider detail"));
+    expect(requireResponse(await GET(request(), spogomiEventParams(eventId))).status).toBe(500);
+    transitionMock.mockRejectedValueOnce(new Error("private provider detail"));
+    expect(requireResponse(await PATCH(request("PATCH", { proposalId: "22222222-2222-4222-8222-222222222222", status: "accepted" }), spogomiEventParams(eventId))).status).toBe(500);
+  });
 });

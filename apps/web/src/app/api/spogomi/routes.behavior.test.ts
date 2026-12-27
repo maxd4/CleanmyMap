@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 const mocks = vi.hoisted(() => {
+  const queryResult: { data: unknown; error: unknown } = { data: [], error: null };
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => {
     maybeSingle: vi.fn(),
     single: vi.fn(),
     then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
-      Promise.resolve({ data: [], error: null }).then(resolve, reject),
+      Promise.resolve(queryResult).then(resolve, reject),
   };
   const supabase = {
     from: vi.fn(() => query),
@@ -110,6 +111,7 @@ const mocks = vi.hoisted(() => {
 
   return {
     query,
+    queryResult,
     supabase,
     event,
     requireAuthenticatedAccess,
@@ -289,6 +291,8 @@ function formRequest(url: string, fields: Record<string, string | File>, method 
 describe("SPOGOMI persistence routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.queryResult.data = [];
+    mocks.queryResult.error = null;
     mocks.event.state = "draft";
     mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: true, userId: "user-1" });
     mocks.requireAdminAccess.mockResolvedValue({ ok: true, userId: "user-1" });
@@ -405,6 +409,7 @@ describe("SPOGOMI persistence routes", () => {
     expect((await auto.POST(jsonRequest("http://localhost", { confirm: true, proposalFingerprint: "proposal", expectedRevision: 1 }), eventContext)).status).toBe(200);
 
     const lock = await import("./events/[eventId]/teams/lock/route");
+    expect((await lock.POST(new Request("http://localhost", { method: "POST", headers: { "content-type": "application/json" }, body: "{" }), eventContext)).status).toBe(200);
     const lockResponse = await lock.POST(jsonRequest("http://localhost", { expectedRevision: 1 }), eventContext);
     expect(lockResponse.status).toBe(200);
     expect(await lockResponse.json()).toEqual({ already_processed: false, locked: true, teamCount: 2, compositionRevision: 8 });
@@ -413,6 +418,7 @@ describe("SPOGOMI persistence routes", () => {
     expect(await replayLockResponse.json()).toEqual({ already_processed: true, locked: true, teamCount: 2, compositionRevision: 8 });
 
     const move = await import("./events/[eventId]/teams/move/route");
+    expect((await move.POST(new Request("http://localhost", { method: "POST", headers: { "content-type": "application/json" }, body: "{" }), eventContext)).status).toBe(422);
     const moveResponse = await move.POST(jsonRequest("http://localhost", { participantId: "11111111-1111-4111-8111-111111111111", teamId: "22222222-2222-4222-8222-222222222222", expectedRevision: 1 }), eventContext);
     expect(moveResponse.status).toBe(200);
     expect(await moveResponse.json()).toEqual({ already_processed: false, participantId: "participant-1", teamId: "team-1", compositionRevision: 8 });
@@ -663,7 +669,17 @@ describe("SPOGOMI persistence routes", () => {
     expect(accessResponse.headers.get("Referrer-Policy")).toBe("no-referrer");
 
     const contributions = await import("./events/[eventId]/contributions/route");
+    mocks.auth.mockResolvedValueOnce({ userId: null });
+    expect((await contributions.GET(new Request("http://localhost"), eventContext)).status).toBe(401);
     expect((await contributions.GET(new Request("http://localhost"), eventContext)).status).toBe(200);
+    mocks.loadSpogomiVolunteerEventForUser.mockResolvedValueOnce({ eventName: "SPOGOMI Paris", eventDate: "2027-01-01", locationLabel: "Paris", missions: [
+      { id: "certified-1", kind: "collector", status: "certified", evidenceReference: "proof-1" },
+      { id: "uncertified-1", kind: "referee", status: "pending", evidenceReference: "proof-2" },
+      { id: "empty-proof", kind: "collector", status: "certified", evidenceReference: "  " },
+    ] });
+    mocks.queryResult.data = [{ certificate_reference: "cert-1", status: "active", source_fingerprint: "fingerprint" }];
+    const linkedContribution = await contributions.GET(new Request("http://localhost"), eventContext);
+    expect(await linkedContribution.json()).toMatchObject({ event: { missions: [{ id: "certified-1" }] }, certificate: { certificate_reference: "cert-1" } });
 
     const certificates = await import("./certificates/route");
     expect((await certificates.POST(jsonRequest("http://localhost", {}))).status).toBe(400);
@@ -695,5 +711,67 @@ describe("SPOGOMI persistence routes", () => {
 
     const attestations = await import("./events/[eventId]/recognition/attestations/route");
     expect((await attestations.POST(jsonRequest("http://localhost", { participantId: "11111111-1111-4111-8111-111111111111", kind: "collector", status: "certified", evidenceReference: "evidence", certificationVersion: "v1" }), eventContext)).status).toBe(200);
+  });
+
+  it("covers validation, authorization and provider failure branches of targeted persistence routes", async () => {
+    const lock = await import("./events/[eventId]/teams/lock/route");
+    expect((await lock.POST(jsonRequest("http://localhost", { expectedRevision: -1 }), eventContext)).status).toBe(422);
+    mocks.loadAuthorizedSpogomiEvent.mockResolvedValueOnce({ supabase: mocks.supabase, authorized: { response: new Response("forbidden", { status: 403 }) } });
+    expect((await lock.POST(jsonRequest("http://localhost", {}), eventContext)).status).toBe(403);
+    mocks.lockSpogomiTeams.mockRejectedValueOnce(new mocks.SpogomiCompositionProtectionError("stale"));
+    expect((await lock.POST(jsonRequest("http://localhost", {}), eventContext)).status).toBe(409);
+    mocks.lockSpogomiTeams.mockRejectedValueOnce(new Error("private lock detail"));
+    const lockFailure = await lock.POST(jsonRequest("http://localhost", {}), eventContext);
+    expect(lockFailure.status).toBe(500);
+    expect(await lockFailure.text()).not.toContain("private lock detail");
+
+    const move = await import("./events/[eventId]/teams/move/route");
+    expect((await move.POST(jsonRequest("http://localhost", { participantId: "bad", teamId: null }), eventContext)).status).toBe(422);
+    mocks.moveParticipantToTeam.mockRejectedValueOnce(new mocks.SpogomiCompositionProtectionError("stale"));
+    expect((await move.POST(jsonRequest("http://localhost", { participantId: "11111111-1111-4111-8111-111111111111", teamId: null }), eventContext)).status).toBe(409);
+    mocks.moveParticipantToTeam.mockRejectedValueOnce(new Error("private move detail"));
+    expect((await move.POST(jsonRequest("http://localhost", { participantId: "11111111-1111-4111-8111-111111111111", teamId: null }), eventContext)).status).toBe(500);
+
+    const eventRoute = await import("./events/[eventId]/route");
+    mocks.loadSpogomiEventForOrganizer.mockResolvedValueOnce(false);
+    expect((await eventRoute.GET(new Request("http://localhost"), eventContext)).status).toBe(403);
+    mocks.loadSpogomiEventForOrganizer.mockResolvedValueOnce(null);
+    expect((await eventRoute.GET(new Request("http://localhost"), eventContext)).status).toBe(404);
+    mocks.loadSpogomiEventForOrganizer.mockRejectedValueOnce(new Error("private read detail"));
+    expect((await eventRoute.GET(new Request("http://localhost"), eventContext)).status).toBe(500);
+    mocks.loadSpogomiEventForOrganizer.mockResolvedValueOnce(false);
+    expect((await eventRoute.PATCH(jsonRequest("http://localhost", {}), eventContext)).status).toBe(403);
+    mocks.loadSpogomiEventForOrganizer.mockResolvedValueOnce(null);
+    expect((await eventRoute.PATCH(jsonRequest("http://localhost", {}), eventContext)).status).toBe(404);
+    mocks.loadSpogomiEventForOrganizer.mockResolvedValueOnce(mocks.event);
+    expect((await eventRoute.PATCH(jsonRequest("http://localhost", { registrationPolicy: { enabled: true } }), eventContext)).status).toBe(500);
+
+    const recognition = await import("./events/[eventId]/recognition/reconcile/route");
+    mocks.requireAuthenticatedAccess.mockResolvedValueOnce({ ok: false });
+    expect((await recognition.POST(new Request("http://localhost"), eventContext)).status).toBe(401);
+    mocks.loadAuthorizedSpogomiEvent.mockResolvedValueOnce({ supabase: mocks.supabase, authorized: { response: new Response("forbidden", { status: 403 }) } });
+    expect((await recognition.POST(new Request("http://localhost"), eventContext)).status).toBe(403);
+    mocks.reconcileSpogomiRecognition.mockRejectedValueOnce(new Error("partial"));
+    mocks.getSpogomiRecognitionPartialDetails.mockReturnValueOnce({ retryable: true });
+    expect((await recognition.POST(new Request("http://localhost"), eventContext)).status).toBe(503);
+    mocks.reconcileSpogomiRecognition.mockRejectedValueOnce(new Error("provider"));
+    expect((await recognition.POST(new Request("http://localhost"), eventContext)).status).toBe(500);
+
+    const attestations = await import("./events/[eventId]/recognition/attestations/route");
+    expect((await attestations.POST(jsonRequest("http://localhost", { participantId: "bad", kind: "collector", status: "certified" }), eventContext)).status).toBe(400);
+    mocks.supabase.rpc.mockResolvedValueOnce({ data: null, error: new Error("provider") });
+    expect((await attestations.POST(jsonRequest("http://localhost", { participantId: "11111111-1111-4111-8111-111111111111", kind: "collector", status: "certified", evidenceReference: "proof", certificationVersion: "v1" }), eventContext)).status).toBe(500);
+    mocks.event.state = "certified";
+    mocks.supabase.rpc.mockResolvedValueOnce({ data: { id: "attestation" }, error: null });
+    mocks.reconcileSpogomiRecognition.mockRejectedValueOnce(new Error("reconcile"));
+    expect((await attestations.POST(jsonRequest("http://localhost", { participantId: "11111111-1111-4111-8111-111111111111", kind: "collector", status: "certified", evidenceReference: "proof", certificationVersion: "v1" }), eventContext)).status).toBe(503);
+
+    const certificates = await import("./certificates/route");
+    mocks.auth.mockResolvedValueOnce({ userId: null });
+    expect((await certificates.POST(jsonRequest("http://localhost", { eventId: "11111111-1111-4111-8111-111111111111" }))).status).toBe(401);
+    mocks.issueSpogomiVolunteerCertificate.mockRejectedValueOnce(new Error("private certificate detail"));
+    const certificateFailure = await certificates.POST(jsonRequest("http://localhost", { eventId: "11111111-1111-4111-8111-111111111111" }));
+    expect(certificateFailure.status).toBe(500);
+    expect(await certificateFailure.text()).not.toContain("private certificate detail");
   });
 });

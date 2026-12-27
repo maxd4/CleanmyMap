@@ -109,4 +109,19 @@ describe("SPOGOMI identity assistance requester route", () => {
     expect(response.status).toBe(401);
     expect(loadRequestMock).not.toHaveBeenCalled();
   });
+
+  it("respects rate limits and maps unavailable or failed cancellation reads", async () => {
+    const { GET, DELETE } = await import("./route");
+    enforceRateLimitMock.mockResolvedValueOnce(new Response("limited", { status: 429 }));
+    expect((await GET(new Request("http://localhost"), { params: Promise.resolve({ eventId: "event-1" }) })).status).toBe(429);
+    loadRequestMock.mockResolvedValueOnce(null);
+    expect((await DELETE(new Request("http://localhost", { method: "DELETE" }), { params: Promise.resolve({ eventId: "event-1" }) })).status).toBe(404);
+    loadRequestMock.mockResolvedValueOnce({ id: "request-1" });
+    transitionRequestMock.mockRejectedValueOnce(new Error("private provider detail"));
+    const failed = await DELETE(new Request("http://localhost", { method: "DELETE" }), { params: Promise.resolve({ eventId: "event-1" }) });
+    expect(failed.status).toBe(500);
+    expect(await failed.text()).not.toContain("private provider detail");
+    loadRequestMock.mockRejectedValueOnce(new Error("private read detail"));
+    expect((await GET(new Request("http://localhost"), { params: Promise.resolve({ eventId: "event-1" }) })).status).toBe(500);
+  });
 });

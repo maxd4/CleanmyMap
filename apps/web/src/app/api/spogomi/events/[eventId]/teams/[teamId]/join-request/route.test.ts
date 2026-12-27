@@ -30,7 +30,9 @@ vi.mock("@/lib/spogomi/team-join-requests", () => ({
     team: request.team,
   }),
   transitionSpogomiTeamJoinRequest: transitionRequestMock,
-  SpogomiTeamJoinRequestError: class SpogomiTeamJoinRequestError extends Error { kind = "conflict" as const; },
+  SpogomiTeamJoinRequestError: class SpogomiTeamJoinRequestError extends Error {
+    constructor(message: string, readonly kind: "unavailable" | "conflict" | "forbidden" | "validation" = "conflict") { super(message); }
+  },
 }));
 vi.mock("@/lib/http/auth-responses", () => ({
   unauthorizedJsonResponse: () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }),
@@ -154,5 +156,27 @@ describe("SPOGOMI public team join request", () => {
     const response = requireResponse(await DELETE(new Request("http://localhost", { method: "DELETE" }), { params: Promise.resolve(params) }));
     expect(response.status).toBe(404);
     expect(transitionRequestMock).not.toHaveBeenCalled();
+  });
+
+  it("maps rate limits, idempotent creates, conflicts, and provider failures", async () => {
+    const { GET, POST, DELETE } = await import("./route");
+    enforceRateLimitMock.mockResolvedValueOnce(new Response("limited", { status: 429 }));
+    expect(requireResponse(await GET(new Request("http://localhost"), { params: Promise.resolve(params) })).status).toBe(429);
+    createRequestMock.mockResolvedValueOnce({ id: "request-1", status: "approved", teamId: params.teamId, decidedAt: null, createdAt: "now", team: null });
+    expect(requireResponse(await POST(new Request("http://localhost", { method: "POST" }), { params: Promise.resolve(params) })).status).toBe(200);
+    createRequestMock.mockRejectedValueOnce(new Error("provider detail"));
+    expect(requireResponse(await POST(new Request("http://localhost", { method: "POST" }), { params: Promise.resolve(params) })).status).toBe(500);
+    loadRequestMock.mockRejectedValueOnce(new Error("provider detail"));
+    expect(requireResponse(await GET(new Request("http://localhost"), { params: Promise.resolve(params) })).status).toBe(500);
+    loadRequestMock.mockResolvedValueOnce({ id: "request-1" });
+    transitionRequestMock.mockRejectedValueOnce(new Error("provider detail"));
+    expect(requireResponse(await DELETE(new Request("http://localhost", { method: "DELETE" }), { params: Promise.resolve(params) })).status).toBe(500);
+    createRequestMock.mockRejectedValueOnce(new (await import("@/lib/spogomi/team-join-requests")).SpogomiTeamJoinRequestError("gone", "unavailable"));
+    expect(requireResponse(await POST(new Request("http://localhost", { method: "POST" }), { params: Promise.resolve(params) })).status).toBe(404);
+    createRequestMock.mockRejectedValueOnce(new (await import("@/lib/spogomi/team-join-requests")).SpogomiTeamJoinRequestError("forbidden", "forbidden"));
+    expect(requireResponse(await POST(new Request("http://localhost", { method: "POST" }), { params: Promise.resolve(params) })).status).toBe(403);
+    loadRequestMock.mockResolvedValueOnce({ id: "request-1" });
+    transitionRequestMock.mockRejectedValueOnce(new (await import("@/lib/spogomi/team-join-requests")).SpogomiTeamJoinRequestError("invalid", "validation"));
+    expect(requireResponse(await DELETE(new Request("http://localhost", { method: "DELETE" }), { params: Promise.resolve(params) })).status).toBe(400);
   });
 });
