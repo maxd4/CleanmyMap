@@ -67,6 +67,26 @@ describe("applyRouteRecentCleaningCooldown", () => {
     expect(result.candidates[0]?.score).toBe(100);
   });
 
+  it("keeps same-calendar-day observations in cooldown and lets the next day override it", () => {
+    const sameDay = applyRouteRecentCleaningCooldown({
+      candidates: [candidate("same-day", 2.3572, "observed", "2026-12-17T08:00:00.000Z")],
+      routes: [route],
+      asOf: "2026-12-27T12:00:00.000Z",
+      sourceStatus: "available",
+    });
+    const nextDay = applyRouteRecentCleaningCooldown({
+      candidates: [candidate("next-day", 2.3572, "observed", "2026-12-18T00:00:00.000Z")],
+      routes: [route],
+      asOf: "2026-12-27T12:00:00.000Z",
+      sourceStatus: "available",
+    });
+
+    expect(sameDay.audit.decisions[0]?.outcome).toBe("recently_cleaned_within_cooldown");
+    expect(sameDay.candidates[0]?.score).toBe(25);
+    expect(nextDay.audit.decisions[0]?.outcome).toBe("observation_overrode_cooldown");
+    expect(nextDay.candidates[0]?.score).toBe(100);
+  });
+
   it("does not apply cooldown when dates or usable route geometry are missing", () => {
     const result = applyRouteRecentCleaningCooldown({
       candidates: [candidate("target", 2.3572, "observed")],

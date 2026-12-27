@@ -3,6 +3,7 @@ export const ROUTE_RECENT_CLEANING_COOLDOWN_VERSION =
 export const ROUTE_RECENT_CLEANING_COOLDOWN_DAYS = 30;
 export const ROUTE_RECENT_CLEANING_MATCH_RADIUS_METERS = 20;
 export const ROUTE_RECENT_CLEANING_PRIORITY_MULTIPLIER = 0.25;
+const UTC_CALENDAR_DAY_MS = 86_400_000;
 
 export type RouteRecentCleaningRoute = {
   actionDate: string;
@@ -171,7 +172,10 @@ function decisionForCandidate(params: {
     ? params.candidate.evidence.observedAt ?? null
     : null;
   const observedAtMs = observedAt ? Date.parse(observedAt) : Number.NaN;
-  if (Number.isFinite(observedAtMs) && observedAtMs > latestMatch.actionMs) {
+  if (
+    Number.isFinite(observedAtMs) &&
+    observedAtMs >= latestMatch.actionMs + UTC_CALENDAR_DAY_MS
+  ) {
     return {
       ...base,
       outcome: "observation_overrode_cooldown",

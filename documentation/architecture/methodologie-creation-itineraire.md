@@ -387,10 +387,15 @@ ni `observed`, ni un snapshot ou une action historique. Les lignes
 `operationalRoute` planifiées, les géométries absentes ou invalides et les
 actions non validées ne créent aucune couverture.
 
-Une observation `observed` plus récente que le parcours correspondant annule
-le malus pour cette cible. La trace conserve, pour chaque cible évaluée, la
-version de règle, la date d’action retenue, la distance de correspondance et
-la décision `recently_cleaned_within_cooldown` ou son motif de non-application.
+`actionDate` ne porte pas d’heure canonique : une observation `observed` annule
+le malus uniquement si son horodatage UTC tombe strictement après le jour
+calendaire UTC de l’action : une observation le même jour ne suffit pas, et le
+lendemain à 00:00 UTC constitue la première heure qui lève le malus. Le
+multiplicateur réduit le score dans chaque famille et ne renverse pas la
+priorité du planner pour `observed` sur `predicted`. La trace conserve, pour
+chaque cible évaluée, la version de règle, la date d’action retenue, la
+distance de correspondance et la décision `recently_cleaned_within_cooldown`
+ou son motif de non-application.
 Une source plafonnée ou contenant des lignes inexploitables est signalée
 partielle ; une source indisponible ne produit aucun cool-down. Les snapshots
 déjà générés restent immuables : cette règle ne s’applique qu’aux nouvelles
