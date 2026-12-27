@@ -21,6 +21,8 @@ import {
 import { adminAccessErrorJsonResponse } from "@/lib/http/auth-responses";
 import { acquireBackpressure, releaseBackpressure } from "@/lib/backpressure";
 import { isIsoDateString } from "@/lib/security/validation";
+import { ACTION_WASTE_MEASUREMENT_METHODS } from "@/lib/waste/measurement";
+import { hasUnsupportedCigaretteButtsVisionEstimate } from "@/lib/actions/metadata";
 
 export const runtime = "nodejs";
 const IMPORT_CONFIRM_PHRASE = "CONFIRMER IMPORT";
@@ -44,10 +46,15 @@ const importActionSchema = z.object({
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
   wasteKg: z.number().nullable(),
+  wasteMeasurementMethod: z.enum(ACTION_WASTE_MEASUREMENT_METHODS).nullable().optional(),
   cigaretteButts: z.number().int().nullable(),
   volunteersCount: z.number().int(),
   durationMinutes: z.number().int(),
-  notes: z.string().trim().max(2000).optional(),
+  notes: z.string().trim().max(2000).refine(
+    (value) => !hasUnsupportedCigaretteButtsVisionEstimate(value),
+    "Les estimations visuelles ou IA ne peuvent pas porter sur les mégots.",
+  ).optional(),
+  visionEstimate: z.never().nullable().optional(),
   status: z.enum(["pending", "approved", "rejected"]).optional(),
 });
 
@@ -135,6 +142,7 @@ function prepareImportItem(item: ImportItem): PreparedImport {
       actorName: item.actorName,
       associationName: item.associationName,
       wasteKg: item.wasteKg,
+      wasteMeasurementMethod: item.wasteMeasurementMethod,
       cigaretteButts: item.cigaretteButts,
       volunteersCount: item.volunteersCount,
       durationMinutes: item.durationMinutes,

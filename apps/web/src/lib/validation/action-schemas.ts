@@ -24,6 +24,7 @@ import {
   volunteerParticipationSchema,
 } from "./action-measurements";
 import { compareWasteCharacterizationToTotal } from "@/lib/waste";
+import { hasUnsupportedCigaretteButtsVisionEstimate } from "@/lib/actions/metadata";
 import { commonActionIdentitySchemaFields, userMetadataSchema } from "./action-identity";
 import { photoAssetSchema } from "./action-media";
 import {
@@ -318,7 +319,10 @@ const createActionLegacyBaseSchema = z.object({
   collectorsCount: z.number().int().min(0).max(500).nullable().optional(),
   collectorsCountProvenance: z.enum(["participant_total_default", "user_confirmed", "user_unknown", "historical_default_accepted"]).optional(),
   durationMinutes: z.number().int().min(0).max(24 * 60).default(0),
-  notes: z.string().max(1000).optional(),
+  notes: z.string().max(1000).refine(
+    (value) => !hasUnsupportedCigaretteButtsVisionEstimate(value),
+    "Les estimations visuelles ou IA ne peuvent pas porter sur les mégots.",
+  ).optional(),
   manualDrawing: manualDrawingSchema.optional(),
   geometrySource: actionInputGeometrySourceSchema.nullable().optional(),
   submissionMode: z.enum(["quick", "complete"]).optional(),
@@ -371,7 +375,10 @@ const createActionContractSchema = z.object({
     collectorsCount: z.number().int().min(0).max(500).nullable().optional(),
     collectorsCountProvenance: z.enum(["participant_total_default", "user_confirmed", "user_unknown", "historical_default_accepted"]).optional(),
     durationMinutes: z.number().int().min(0).max(24 * 60).optional(),
-    notes: z.string().max(1000).optional(),
+    notes: z.string().max(1000).refine(
+      (value) => !hasUnsupportedCigaretteButtsVisionEstimate(value),
+      "Les estimations visuelles ou IA ne peuvent pas porter sur les mégots.",
+    ).optional(),
     routeStyle: z.enum(["direct", "souple"]).optional(),
     routeTopology: z.enum(["loop", "point_to_point"]).optional(),
     routeAdjustmentMessage: z.string().max(500).optional(),

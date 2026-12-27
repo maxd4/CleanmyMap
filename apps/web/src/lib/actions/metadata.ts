@@ -18,6 +18,8 @@ import {
   type ActionInputMetadata,
   type ActionNotesMeta,
 } from "./metadata-payload";
+import { containsCigaretteButtsEstimate } from "./action-vision-estimate-guard";
+export { hasUnsupportedCigaretteButtsVisionEstimate } from "./action-vision-estimate-guard";
 
 const META_PREFIX = "[cmm-meta]";
 const INGESTION_SYNC_MARKER = "[google-sheet-sync]";
@@ -152,6 +154,47 @@ function applyParsedStructuredActionNotesMeta(
   parsed: ActionNotesMeta,
   state: ActionNotesExtractionState,
 ): void {
+  applyParsedStructuredWasteAndParticipationMeta(parsed, state);
+  applyParsedStructuredActionContextMeta(parsed, state);
+}
+
+function applyParsedStructuredWasteAndParticipationMeta(
+  parsed: ActionNotesMeta,
+  state: ActionNotesExtractionState,
+): void {
+  applyParsedCigaretteButtsMeta(parsed, state);
+  if (parsed.volunteerParticipation && typeof parsed.volunteerParticipation === "object") {
+    state.volunteerParticipation = normalizeVolunteerParticipation(parsed.volunteerParticipation);
+  }
+  if (parsed.collectionAttributionVersion === "collectors-v1") {
+    state.collectionAttributionVersion = parsed.collectionAttributionVersion;
+  }
+  if (parsed.collectorsCountProvenance === null) {
+    state.collectorsCountProvenance = null;
+  } else if (parsed.collectorsCountProvenance === "participant_total_default" || parsed.collectorsCountProvenance === "user_confirmed" || parsed.collectorsCountProvenance === "user_unknown" || parsed.collectorsCountProvenance === "historical_default_accepted") {
+    state.collectorsCountProvenance = parsed.collectorsCountProvenance;
+  }
+}
+
+function applyParsedCigaretteButtsMeta(
+  parsed: ActionNotesMeta,
+  state: ActionNotesExtractionState,
+): void {
+  if (parsed.cigaretteButtsKg === null || (typeof parsed.cigaretteButtsKg === "number" && Number.isFinite(parsed.cigaretteButtsKg) && parsed.cigaretteButtsKg >= 0)) {
+    state.cigaretteButtsKg = parsed.cigaretteButtsKg;
+  }
+  if (parsed.cigaretteButtsMeasurements && typeof parsed.cigaretteButtsMeasurements === "object") {
+    state.cigaretteButtsMeasurements = normalizeCigaretteButtsMeasurements({
+      ...parsed.cigaretteButtsMeasurements,
+      deriveMissingFromMassOrCount: false,
+    });
+  }
+}
+
+function applyParsedStructuredActionContextMeta(
+  parsed: ActionNotesMeta,
+  state: ActionNotesExtractionState,
+): void {
   if (
     parsed.submissionMode === "quick" ||
     parsed.submissionMode === "complete"
@@ -169,36 +212,6 @@ function applyParsedStructuredActionNotesMeta(
     parsed.wasteMeasurementMethod === "inconnue"
   ) {
     state.wasteMeasurementMethod = parsed.wasteMeasurementMethod;
-  }
-  if (
-    parsed.cigaretteButtsKg === null ||
-    (typeof parsed.cigaretteButtsKg === "number" &&
-      Number.isFinite(parsed.cigaretteButtsKg) &&
-      parsed.cigaretteButtsKg >= 0)
-  ) {
-    state.cigaretteButtsKg = parsed.cigaretteButtsKg;
-  }
-  if (
-    parsed.cigaretteButtsMeasurements &&
-    typeof parsed.cigaretteButtsMeasurements === "object"
-  ) {
-    state.cigaretteButtsMeasurements = normalizeCigaretteButtsMeasurements({
-      ...parsed.cigaretteButtsMeasurements,
-      deriveMissingFromMassOrCount: false,
-    });
-  }
-  if (parsed.volunteerParticipation && typeof parsed.volunteerParticipation === "object") {
-    state.volunteerParticipation = normalizeVolunteerParticipation(
-      parsed.volunteerParticipation,
-    );
-  }
-  if (parsed.collectionAttributionVersion === "collectors-v1") {
-    state.collectionAttributionVersion = parsed.collectionAttributionVersion;
-  }
-  if (parsed.collectorsCountProvenance === null) {
-    state.collectorsCountProvenance = null;
-  } else if (parsed.collectorsCountProvenance === "participant_total_default" || parsed.collectorsCountProvenance === "user_confirmed" || parsed.collectorsCountProvenance === "user_unknown" || parsed.collectorsCountProvenance === "historical_default_accepted") {
-    state.collectorsCountProvenance = parsed.collectorsCountProvenance;
   }
   if (
     typeof parsed.associationName === "string" &&
@@ -245,7 +258,11 @@ function applyParsedContentActionNotesMeta(
   if (Array.isArray(parsed.photos)) {
     state.photos = parsed.photos;
   }
-  if (parsed.visionEstimate && typeof parsed.visionEstimate === "object") {
+  if (
+    parsed.visionEstimate &&
+    typeof parsed.visionEstimate === "object" &&
+    !containsCigaretteButtsEstimate(parsed.visionEstimate)
+  ) {
     state.visionEstimate = parsed.visionEstimate;
   }
 }

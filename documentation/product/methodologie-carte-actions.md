@@ -262,6 +262,17 @@ doit être lue directement dans :
 
 `apps/web/src/lib/actions/pollution/pollution-score.ts`
 
+La méthode de mesure de la masse hors mégots reste distincte de son score
+normalisé. `balance_suspendue` et `balance_au_sol` indiquent une masse pesée ;
+`estimation_visuelle` doit être signalée par « Valeur estimée, non pesée » sur
+la masse et sur la composante déchets qui en dépend. Une méthode absente ou
+`inconnue` reste inconnue. Le score mégots conserve sa provenance indépendante
+quand il est calculé sans cette masse. Les mégots ne sont pas estimés
+visuellement ou par IA : leurs sources brutes et conversions versionnées
+restent régies par leurs contrats. Le pilote photo IA ACT-004 reste PLAN et
+n'alimente pas automatiquement le bilan. Ces mentions ne changent aucune
+formule, référence scientifique ou donnée brute.
+
 Cette référence maximale du score cartographique ne doit être confondue ni avec
 le repère visuel du formulaire ni avec la RPC globale historique
 `action_collection_reference_averages_v1()`. Le formulaire utilise la RPC

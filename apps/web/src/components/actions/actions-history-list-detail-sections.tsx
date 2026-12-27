@@ -9,6 +9,8 @@ import { formatDate } from "./actions-history-list.helpers";
 import { formatScorePercent } from "@/lib/formatters/score";
 import { getPlaceTypeLabel } from "@/lib/actions/place-type-options";
 import { ActionDataQualityPanel } from "@/components/actions/action-data-quality-panel";
+import { WasteMeasurementDisclosure } from "@/components/actions/waste-measurement-disclosure";
+import { isVisualWasteEstimate } from "@/lib/waste/measurement-presentation";
 import { auditActionData } from "@/lib/actions/quality/data-quality";
 import type { ActionListItem, ActionVisionEstimate } from "@/lib/actions/types";
 import type { ActionWasteMeasurementMethod } from "@/lib/waste/measurement";
@@ -86,7 +88,7 @@ function ActionHistoryQualityEvidence({ selectedItem, summary, actionId }: {
   const volunteers = metadata?.volunteersCount ?? selectedItem.volunteers_count;
   return <ActionDataQualityPanel summary={summary} correctionActionId={actionId} fields={[
     { label: "Date observée", value: observedAt ?? "Absente" },
-    { label: "Déchets", value: wasteKg != null ? `${wasteKg} kg` : "Absents", provenance: metadata?.wasteMeasurementMethod ?? summary.provenance.measures },
+    { label: "Déchets", value: wasteKg != null ? `${wasteKg} kg` : "Absents", wasteMeasurementMethod: metadata?.wasteMeasurementMethod ?? null },
     { label: "Mégots", value: butts != null ? String(butts) : "Absents" },
     { label: "Présences déclarées", value: volunteers != null ? String(volunteers) : "Absentes" },
   ]} />;
@@ -151,6 +153,8 @@ function ActionHistoryScoreSummary({ selectedItem, selectedQuality, selectedLost
   correctiveAction: string | null;
 }) {
   const placeType = selectedItem.contract?.metadata.placeType;
+  const wasteKg = selectedItem.contract?.metadata.wasteKg ?? selectedItem.waste_kg;
+  const wasteMethod = selectedItem.contract?.metadata.wasteMeasurementMethod;
   return <>
     <p className="cmm-text-caption font-semibold uppercase tracking-wide cmm-text-muted">Detail score qualite</p>
     <p className="mt-1 cmm-text-small cmm-text-secondary">
@@ -159,6 +163,9 @@ function ActionHistoryScoreSummary({ selectedItem, selectedQuality, selectedLost
     </p>
     <p className="mt-1 cmm-text-caption cmm-text-secondary">Facteurs: {" "}{selectedQuality.flags.length > 0 ? selectedQuality.flags.join(",") : "Aucun facteur critique."}</p>
     <p className="mt-1 cmm-text-caption cmm-text-secondary">Piste de correction : {correctiveAction} La date observée est une trace historique ; ne la modifiez pas pour améliorer le diagnostic.</p>
+    {wasteKg !== null && wasteKg !== undefined && isVisualWasteEstimate(wasteMethod) ? (
+      <WasteMeasurementDisclosure method={wasteMethod} className="mt-2 cmm-text-caption font-semibold text-amber-800" />
+    ) : null}
   </>;
 }
 

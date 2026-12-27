@@ -172,7 +172,7 @@ function ActionDeclarationReviewSummary({
         summary={audit}
         localCorrectionTargets
         fields={[
-          { label: "Déchets collectés", value: form.wasteKg.trim() ? `${form.wasteKg} kg` : "Absent", provenance: form.wasteMeasurementMethod || "non précisée" },
+          { label: "Déchets collectés", value: form.wasteKg.trim() ? `${form.wasteKg} kg` : "Absents", wasteMeasurementMethod: form.wasteMeasurementMethod || null },
           { label: "Mégots", value: megotsSourceValues.length > 0 ? megotsSourceValues.join(" · ") : "Absent", provenance: form.cigaretteButtsInputSource ?? "unknown" },
           { label: "État des mégots", value: form.wasteMegotsCondition || "Non renseigné" },
           { label: "Présence déclarée", value: participantsSummary },

@@ -6,6 +6,7 @@ export function toPollutionScoreInput(
 ): PollutionScoreInputs {
   return {
     wasteKg: action.metadata.wasteKg,
+    wasteMeasurementMethod: action.metadata.wasteMeasurementMethod ?? null,
     cigaretteButts: action.metadata.cigaretteButts,
     volunteersCount: action.metadata.volunteersCount,
     durationMinutes: action.metadata.durationMinutes,

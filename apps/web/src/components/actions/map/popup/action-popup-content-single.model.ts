@@ -35,11 +35,15 @@ import { buildActionNavigationLinks } from "@/lib/actions/navigation-links";
 type GeometryConfidence = ReturnType<typeof resolveActionMapGeometryViewModel>["confidence"];
 
 function buildSingleActionPopupMetrics(item: ActionMapItem) {
-  const wasteKg = mapItemWasteKg(item) ?? 0;
+  const rawWasteKg = mapItemWasteKg(item);
+  const wasteKg = rawWasteKg ?? 0;
   const butts = mapItemCigaretteButts(item) ?? 0;
+  const isAction = isActionMapItem(item);
 
   return {
     wasteKg,
+    wasteMassKnown: rawWasteKg !== null && rawWasteKg !== undefined,
+    wasteMeasurementMethod: isAction ? item.contract?.metadata.wasteMeasurementMethod ?? null : undefined,
     butts,
     volunteers: mapItemVolunteersCount(item),
     durationMinutes: Number(item.contract?.metadata.durationMinutes ?? 0),

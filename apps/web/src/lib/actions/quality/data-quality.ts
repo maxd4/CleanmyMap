@@ -19,7 +19,7 @@ export type {
   ActionDataQualitySummary,
 } from "./data-quality-types";
 
-const ACTION_DATA_QUALITY_VERSION = "action-data-quality-2026.10-v2";
+const ACTION_DATA_QUALITY_VERSION = "action-data-quality-2026.10-v3";
 
 const ACTION_DATA_QUALITY_THRESHOLDS = {
   monthlyWarningRate: 0.1,
@@ -40,8 +40,8 @@ export type ActionDataQualityInput = {
   cigaretteButts?: unknown;
   volunteersCount?: unknown;
   durationMinutes?: unknown;
-  visionEstimate?: ActionVisionEstimate | null;
   wasteMeasurementMethod?: ActionWasteMeasurementMethod | null;
+  visionEstimate?: ActionVisionEstimate | null;
   geometrySource?: ActionGeometrySource | null;
   geometryConfidence?: number | null;
   hasGeometry?: boolean;
@@ -118,12 +118,10 @@ export function auditActionData(
 ): ActionDataQualitySummary {
   const geolocationState = classifyGeolocation(input.latitude, input.longitude);
   const hasGeometry = input.hasGeometry ?? false;
-  const measuresProvenance: ActionDataProvenance =
-    input.wasteKg === null || input.wasteKg === undefined
-      ? "missing"
-      : input.visionEstimate?.provisional || input.wasteMeasurementMethod === "estimation_visuelle"
-        ? "estimated"
-        : "measured";
+  const measuresProvenance: ActionDataProvenance = resolveWasteMeasurementProvenance(
+    input.wasteKg,
+    input.wasteMeasurementMethod,
+  );
   const anomalies: ActionDataAnomaly[] = [];
 
   if (!input.locationLabel?.trim()) {
@@ -208,7 +206,7 @@ export function auditActionData(
       buildAnomaly(
         "estimated_measure",
         "warning",
-        "L'impact poids provient d'une estimation provisoire.",
+        "Valeur estimée, non pesée",
       ),
     );
   }
@@ -269,6 +267,16 @@ export function auditActionData(
   };
 }
 
+function resolveWasteMeasurementProvenance(
+  wasteKg: unknown,
+  method: ActionWasteMeasurementMethod | null | undefined,
+): ActionDataProvenance {
+  if (wasteKg === null || wasteKg === undefined) return "missing";
+  if (method === "estimation_visuelle") return "estimated";
+  if (method === "balance_suspendue" || method === "balance_au_sol") return "measured";
+  return "unknown";
+}
+
 export function auditActionContract(
   contract: ActionDataContract,
 ): ActionDataQualitySummary {
@@ -282,7 +290,6 @@ export function auditActionContract(
     cigaretteButts: contract.metadata.cigaretteButts,
     volunteersCount: contract.metadata.volunteersCount,
     durationMinutes: contract.metadata.durationMinutes,
-    visionEstimate: contract.metadata.visionEstimate,
     wasteMeasurementMethod: contract.metadata.wasteMeasurementMethod,
     geometrySource: contract.geometry.geometrySource,
     geometryConfidence: contract.geometry.confidence,
@@ -345,6 +352,7 @@ export function buildMonthlyActionDataQualityReview(params: {
     measured: 0,
     derived: 0,
     estimated: 0,
+    unknown: 0,
     missing: 0,
   } satisfies Record<ActionDataProvenance, number>;
   const geometryProvenance = {

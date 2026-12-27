@@ -7,6 +7,7 @@ export type ActionDataProvenance =
   | "measured"
   | "derived"
   | "estimated"
+  | "unknown"
   | "missing";
 
 /**

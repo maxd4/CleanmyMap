@@ -11,6 +11,7 @@ function buildProps(
   type: "action" | "spot" | "clean_place",
   eligibleForSingleActionReport = false,
   canCorrect = false,
+  wasteMeasurementMethod: "estimation_visuelle" | null = null,
 ): ActionsHistoryListDetailsProps {
   return {
     selectedItem: {
@@ -25,6 +26,8 @@ function buildProps(
         metadata: {
           placeType: "Quai",
           actionPhase: eligibleForSingleActionReport ? "post_action_complete" : null,
+          wasteKg: 0,
+          wasteMeasurementMethod,
         },
       },
     },
@@ -104,6 +107,15 @@ describe("actions history signalement media entry point", () => {
     expect(markup).toContain("ne la modifiez pas pour améliorer le diagnostic");
     expect(markup).toContain("Limites de preuve géographique");
     expect(markup).not.toContain("Ouvrir le champ concerné");
+  });
+
+  it("discloses a visually estimated zero mass in review", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(ActionsHistoryListDetails, buildProps("action", false, false, "estimation_visuelle")),
+    );
+
+    expect(markup).toContain("Valeur estimée, non pesée");
+    expect(markup).toContain('aria-label="Valeur estimée, non pesée"');
   });
 
   it("links an anomaly to the existing editable form only for the creator", () => {

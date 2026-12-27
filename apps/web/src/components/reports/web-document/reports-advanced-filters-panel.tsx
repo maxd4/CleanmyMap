@@ -48,6 +48,7 @@ export function ReportsAdvancedFiltersPanel({
             <option value="derived">Dérivées</option>
             <option value="estimated">Estimées</option>
             <option value="missing">Indisponibles</option>
+            <option value="unknown">Inconnue</option>
           </select>
         </label>
         <label className="text-xs font-semibold text-slate-600">

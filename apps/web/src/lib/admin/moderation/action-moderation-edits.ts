@@ -8,7 +8,7 @@ import {
   GEOMETRY_CONFIDENCE,
   toGeoJsonString,
 } from "@/lib/actions/geometry/derived-geometry";
-import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
+import { extractActionMetadataFromNotes, hasUnsupportedCigaretteButtsVisionEstimate } from "@/lib/actions/metadata";
 import { buildPersistedNotes } from "@/lib/actions/persistence/notes";
 import type { ActionDrawing, CreateActionPayload } from "@/lib/actions/types";
 import type { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -80,7 +80,10 @@ export const actionEditsSchema = z
     ...commonActionCigaretteButtSchemaFields,
     volunteersCount: z.number().int().min(1).max(500).optional(),
     durationMinutes: z.number().int().min(0).max(24 * 60).optional(),
-    notes: z.string().trim().max(1000).nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().refine(
+      (value) => value === null || !hasUnsupportedCigaretteButtsVisionEstimate(value),
+      "Les estimations visuelles ou IA ne peuvent pas porter sur les mégots.",
+    ).optional(),
     placeType: z.string().trim().max(80).nullable().optional(),
     submissionMode: z.enum(["quick", "complete"]).nullable().optional(),
     wasteBreakdown: adminWasteBreakdownSchema.nullable().optional(),
@@ -88,6 +91,7 @@ export const actionEditsSchema = z
       .enum(["balance_suspendue", "balance_au_sol", "estimation_visuelle", "autre", "inconnue"])
       .nullable()
       .optional(),
+    visionEstimate: z.never().nullable().optional(),
     manualDrawing: manualDrawingSchema.nullable().optional(),
   })
   .optional();

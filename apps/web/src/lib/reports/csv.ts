@@ -42,7 +42,7 @@ export type ActionCsvRowWithDrawing = ActionCsvRow & {
   manual_drawing_geojson?: string | null;
   data_quality_status?: "ok" | "warning" | "blocking" | null;
   data_quality_anomalies?: string | null;
-  measures_provenance?: "measured" | "derived" | "estimated" | "missing" | null;
+  measures_provenance?: "measured" | "derived" | "estimated" | "missing" | "unknown" | null;
   geometry_provenance?: ActionGeometryProvenance | null;
   impact_provenance?: "derived" | null;
   cigarette_butts_counted?: number | null;

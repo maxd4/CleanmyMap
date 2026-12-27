@@ -47,6 +47,12 @@ describe("action moderation edit contract", () => {
     ).toBe(false);
   });
 
+  it("rejects visual or AI cigarette-butt estimates in moderation edits", () => {
+    expect(actionEditsSchema.safeParse({ visionEstimate: { cigaretteButtsCount: 12 } }).success).toBe(false);
+    expect(actionEditsSchema.safeParse({ notes: '[cmm-meta]{"visionEstimate":{"butts":12}}' }).success).toBe(false);
+    expect(actionEditsSchema.safeParse({ wasteMeasurementMethod: "estimation_visuelle" }).success).toBe(true);
+  });
+
   it("does not expose volunteer derived fields as moderation input", () => {
     const parsed = actionEditsSchema.parse({
       volunteerParticipation: {

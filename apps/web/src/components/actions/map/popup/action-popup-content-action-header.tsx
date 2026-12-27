@@ -2,6 +2,7 @@ import type { ActionPollutionProjectionPresentation } from "@/lib/actions/pollut
 import type { CurrentPlaceState } from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import type { ScopedActionPollutionScore } from "../scores/pollution-score-scope";
+import type { ActionWasteMeasurementMethod } from "@/lib/waste/measurement";
 
 export type ActionPopupContentActionHeaderProps = {
   recordTypeLabel: string;
@@ -21,6 +22,7 @@ export type ActionPopupContentActionHeaderProps = {
   geometryMetricLabel: string | null;
   observedAt: string;
   wasteKg: number;
+  wasteMeasurement?: { massKnown: boolean; method: ActionWasteMeasurementMethod | null };
   butts: number;
   actionProjection: ActionPollutionProjectionPresentation | null;
   scoreScope: PollutionScoreScope;

@@ -213,6 +213,8 @@ describe("action popup presentation", () => {
         geometryReality: "real",
         observedAt: "08/04/2026",
         wasteKg: 5,
+        wasteMassKnown: true,
+        wasteMeasurementMethod: "estimation_visuelle",
         butts: 42,
         actionProjection: {
           historicalScore: 42,
@@ -271,6 +273,7 @@ describe("action popup presentation", () => {
         geometryReality: "real",
         observedAt: "08/04/2026",
         wasteKg: 5,
+        wasteMeasurement: { massKnown: true, method: "estimation_visuelle" },
         butts: 42,
         actionProjection: {
           historicalScore: 80,
@@ -357,6 +360,7 @@ describe("action popup presentation", () => {
         geometryReality: "real",
         observedAt: "08/04/2026",
         wasteKg: 5,
+        wasteMeasurement: { massKnown: true, method: "estimation_visuelle" },
         butts: 42,
         actionProjection: null,
         scoreScope: "department",
@@ -374,7 +378,47 @@ describe("action popup presentation", () => {
     expect(markup).toContain("Comparaison départementale");
     expect(markup).toContain("Score relatif 62 %");
     expect(markup).toContain("Référence Paris");
+    expect(markup).toContain("Valeur estimée, non pesée");
+    expect(markup).toContain("Score déchets : Valeur estimée, non pesée");
     expect(markup).not.toContain("Estimation à partir des dernières données disponibles");
+  });
+
+  it("does not mark an independent butts-only score as estimated waste", () => {
+    const markup = renderToStaticMarkup(React.createElement(ActionPopupContentHeader, {
+      recordTypeLabel: "Action terrain",
+      locationLabel: "Quai de test",
+      actionTitle: "Nettoyage du quai",
+      isAction: true,
+      color: "#f97316",
+      score: 52,
+      scoreLoading: false,
+      scoreReading: { label: "Moyen", guidance: "Lecture", tone: "amber" },
+      scoreSourceLabel: "Référence terrain",
+      wasteScore: 0,
+      buttsScore: 52,
+      statusLabel: "Validée",
+      placeType: null,
+      quality: null,
+      geometryLabel: "Point",
+      geometryModeLabel: "Point",
+      geometryKind: "point",
+      geometryPointLabel: "1 point",
+      geometryConfidenceLabel: null,
+      geometryMetricLabel: null,
+      geometryReality: "real",
+      observedAt: "08/04/2026",
+      wasteKg: 0,
+      wasteMeasurement: { massKnown: false, method: "estimation_visuelle" },
+      butts: 42,
+      actionProjection: null,
+      scoreScope: "global",
+      scoreUnavailable: false,
+      globalScore: { score: 52, historicalScore: 52, wasteScore: null, buttsScore: 52, departmentRelativeScore: null, availability: "available", source: "global" },
+      departmentScore: null,
+    }));
+
+    expect(markup).toContain("Mégots 52 %");
+    expect(markup).not.toContain("Score déchets : Valeur estimée, non pesée");
   });
 
   it("states when the department reference is unavailable without falling back", () => {

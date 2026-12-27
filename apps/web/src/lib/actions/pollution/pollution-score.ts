@@ -27,6 +27,8 @@ export type PollutionScoreBreakdown = {
 
 export type PollutionScoreInputs = {
   wasteKg?: number | null;
+  /** Provenance carried for presentation; the score formula intentionally ignores it. */
+  wasteMeasurementMethod?: import("@/lib/waste/measurement").ActionWasteMeasurementMethod | null;
   cigaretteButts?: number | null;
   volunteersCount?: number | null;
   durationMinutes?: number | null;

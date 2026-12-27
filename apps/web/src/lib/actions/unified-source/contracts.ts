@@ -55,7 +55,7 @@ export function normalizeExternalActionImport(
       cigaretteButts: payload.metadata.cigaretteButts,
       volunteersCount: payload.metadata.volunteersCount,
       durationMinutes: payload.metadata.durationMinutes,
-      visionEstimate: payload.metadata.visionEstimate,
+      wasteMeasurementMethod: payload.metadata.wasteMeasurementMethod,
     }),
   };
 }

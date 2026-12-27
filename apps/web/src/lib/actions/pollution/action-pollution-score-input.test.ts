@@ -18,10 +18,12 @@ describe("toPollutionScoreInput", () => {
       volunteersCount: 4,
       durationMinutes: 90,
       actionPhase: "post_action_complete",
+      wasteMeasurementMethod: "estimation_visuelle",
     });
 
     expect(toPollutionScoreInput(action)).toEqual({
       wasteKg: 12.5,
+      wasteMeasurementMethod: "estimation_visuelle",
       cigaretteButts: 80,
       volunteersCount: 4,
       durationMinutes: 90,
@@ -46,10 +48,12 @@ describe("toPollutionScoreInput", () => {
       volunteersCount: 0,
       durationMinutes: 0,
       actionPhase: "post_action_complete",
+      wasteMeasurementMethod: null,
     });
 
     expect(toPollutionScoreInput(action)).toEqual({
       wasteKg: null,
+      wasteMeasurementMethod: null,
       cigaretteButts: null,
       volunteersCount: 0,
       durationMinutes: 0,

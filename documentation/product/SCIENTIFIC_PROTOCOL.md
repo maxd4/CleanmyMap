@@ -258,6 +258,21 @@ bornée entre 0 et 100. Le score historique est le maximum des composantes
 disponibles ; une métrique absente n'est pas assimilée à zéro et, si aucune
 composante n'est exploitable, le score est indisponible.
 
+La provenance de la masse de déchets hors mégots est portée par
+`wasteMeasurementMethod`. `balance_suspendue` et `balance_au_sol` indiquent une
+masse pesée ; `estimation_visuelle` indique une estimation visuelle et doit être
+présentée avec « Valeur estimée, non pesée ». Une méthode absente ou
+`inconnue` reste inconnue : elle ne permet pas de qualifier rétroactivement la
+masse d'observation pesée. Cette provenance qualifie la masse et la composante
+déchets qui l'utilise, pas le score normalisé en général. La composante mégots
+reste indépendante lorsqu'elle est calculée sans cette masse. Les mégots
+acceptent les sources brutes comptage, masse pesée et volume mesuré selon leurs
+contrats ; les conversions scientifiques versionnées sont des dérivés de ces
+sources, jamais des estimations visuelles ou IA. Le pilote photo IA ACT-004
+reste PLAN et ne renseigne aucune valeur automatiquement. Cette règle ne
+modifie ni les données brutes, ni les formules, références ou critères
+d'éligibilité scientifique.
+
 La population de référence correspond au contrat de la carte versionné avan
 `77e72b0b` : actions `approved`. La frontière publique actuelle conserve en
 plus `moderation_visibility = 'visible'`, conformément au contrat de sécurité

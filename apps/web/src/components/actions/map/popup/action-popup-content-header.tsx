@@ -6,6 +6,22 @@ import { resolveActionPopupContentHeaderModel } from "./action-popup-content-hea
 import type { ActionPopupContentHeaderProps } from "./action-popup-content-header.types";
 
 export type { ActionPopupContentHeaderProps } from "./action-popup-content-header.types";
+function resolveHeaderModel(props: Pick<
+  ActionPopupContentHeaderProps,
+  "score" | "scoreLoading" | "observedAt" | "actionProjection" | "displayMode" | "currentPlaceState" | "scoreScope" | "scoreUnavailable"
+>) {
+  return resolveActionPopupContentHeaderModel({
+    score: props.score,
+    scoreLoading: props.scoreLoading,
+    observedAt: props.observedAt,
+    actionProjection: props.actionProjection,
+    displayMode: props.displayMode,
+    currentPlaceState: props.currentPlaceState ?? null,
+    scoreScope: props.scoreScope ?? "global",
+    scoreUnavailable: props.scoreUnavailable ?? false,
+  });
+}
+
 export function ActionPopupContentHeader({
   recordTypeLabel,
   locationLabel,
@@ -30,21 +46,18 @@ export function ActionPopupContentHeader({
   geometryReality,
   observedAt,
   wasteKg,
+  wasteMeasurement,
   butts,
   actionProjection,
   displayMode,
-  currentPlaceState = null,
-  scoreScope = "global",
-  scoreUnavailable = false,
-  globalScore = null,
-  departmentScore = null,
-  departmentName = null,
+  currentPlaceState = null, scoreScope = "global", scoreUnavailable = false,
+  globalScore = null, departmentScore = null, departmentName = null,
   hasQuantifiedPollutionScore = true,
   compact = false,
 }: ActionPopupContentHeaderProps) {
   const geometryTone = getGeometryTone(geometryReality, isAction);
   if (isAction) {
-    const model = resolveActionPopupContentHeaderModel({
+    const model = resolveHeaderModel({
       score,
       scoreLoading,
       observedAt,
@@ -104,6 +117,7 @@ export function ActionPopupContentHeader({
         geometryMetricLabel={geometryMetricLabel}
         observedAt={observedAt}
         wasteKg={wasteKg}
+        wasteMeasurement={wasteMeasurement}
         butts={butts}
         actionProjection={actionProjection}
         scoreScope={scoreScope}

@@ -59,7 +59,7 @@ describe("report advanced filters", () => {
     expect(result.map((contract) => contract.id)).toEqual(["lower", "upper"]);
   });
 
-  it("uses canonical quality, provenance, geometry and declaration fields", () => {
+  it("uses canonical quality, unknown measurement provenance, geometry and declaration fields", () => {
     const contracts = [
       makeContract("canonical", {
         wasteKg: 4,
@@ -88,7 +88,7 @@ describe("report advanced filters", () => {
         validCoordinates: "required",
         geometryProvenance: "observed",
         declarationOrigin: "complete",
-        measureProvenance: "measured",
+        measureProvenance: "unknown",
       },
       now,
     });
@@ -112,6 +112,20 @@ describe("report advanced filters", () => {
     });
 
     expect(result.map((contract) => contract.id)).toEqual(["structured"]);
+  });
+
+  it("filters actions whose measurement method remains unknown", () => {
+    const contracts = [
+      makeContract("unknown-method", { wasteMeasurementMethod: null }),
+      makeContract("weighed", { wasteMeasurementMethod: "balance_suspendue" }),
+    ];
+    const result = filterActionContractsByAdvancedFilters({
+      contracts,
+      filters: { ...REPORT_ADVANCED_FILTER_DEFAULTS, measureProvenance: "unknown" },
+      now,
+    });
+
+    expect(result.map((contract) => contract.id)).toEqual(["unknown-method"]);
   });
 
   it("treats only ready evidence counts as photographic proof and fails closed when unavailable", () => {

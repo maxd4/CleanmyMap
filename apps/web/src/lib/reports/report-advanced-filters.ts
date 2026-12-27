@@ -28,7 +28,7 @@ export const REPORT_ADVANCED_FILTER_DEFAULTS = {
 
 const dataQualitySchema = z.enum(["all", "without_blocking_anomaly"]);
 const qualityGradeSchema = z.enum(["any", "A", "B", "C"]);
-const provenanceSchema = z.enum(["any", "measured", "derived", "estimated", "missing"]);
+const provenanceSchema = z.enum(["any", "measured", "derived", "estimated", "missing", "unknown"]);
 const geometryProvenanceSchema = z.enum([
   "any",
   "observed",

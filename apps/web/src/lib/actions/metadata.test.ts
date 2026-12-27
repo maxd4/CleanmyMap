@@ -3,6 +3,7 @@ import {
   appendActionMetadataToNotes,
   deriveActionTitleFromMetadata,
   extractActionMetadataFromNotes,
+  hasUnsupportedCigaretteButtsVisionEstimate,
   setActionGroupJoinEnabledInNotes,
 } from "./metadata";
 import { buildMetadataPayload, hasActionMetadata } from "./metadata-payload";
@@ -230,5 +231,12 @@ describe("action metadata notes", () => {
       routeStyle: "souple",
     });
     expect(hasActionMetadata({ wasteBreakdown: metadata.wasteBreakdown })).toBe(false);
+  });
+
+  it("rejects a visual or AI butt estimate inside the persisted metadata marker without rewriting notes", () => {
+    const raw = '[cmm-meta]{"visionEstimate":{"modelVersion":"legacy","cigaretteButts":{"value":12}}}';
+    expect(hasUnsupportedCigaretteButtsVisionEstimate(raw)).toBe(true);
+    expect(extractActionMetadataFromNotes(raw).visionEstimate).toBeNull();
+    expect(raw).toContain('"cigaretteButts"');
   });
 });

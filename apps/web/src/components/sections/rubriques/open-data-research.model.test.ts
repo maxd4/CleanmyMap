@@ -27,6 +27,12 @@ describe("public research sample",()=>{
     expect(projectResearchSample(body([],{partialSource:false,sourceHealth:{partial:true}}),q,"2026-11-25").partialSource).toBe(true);
     expect(()=>projectResearchSample({status:"ok",count:1,items:[]},q,"2026-11-25")).toThrow();
   });
+  it("preserves unknown measurement provenance in research projections",()=>{
+    const base=item("unknown", "post_action_complete", {wasteMeasurementMethod:"inconnue"});
+    const unknown={...base,contract:{...base.contract,dataQuality:{provenance:{measures:"unknown",geometry:"unknown",impact:"derived"}}}};
+    const result=projectResearchSample(body([unknown]),q,"2026-11-25");
+    expect(result.rows[0]).toMatchObject({massMethod:"inconnue",measuresProvenance:"unknown"});
+  });
   it("never converts a spot to a cleanup",()=>{
     const spot=item("spot");spot.contract.type="spot";
     expect(projectResearchSample(body([spot]),q,"2026-11-25").rows).toHaveLength(0);

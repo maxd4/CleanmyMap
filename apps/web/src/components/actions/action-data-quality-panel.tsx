@@ -2,11 +2,14 @@ import type {
   ActionDataAnomaly,
   ActionDataQualitySummary,
 } from "@/lib/actions/quality/data-quality-types";
+import type { ActionWasteMeasurementMethod } from "@/lib/waste/measurement";
+import { WasteMeasurementDisclosure } from "./waste-measurement-disclosure";
 
 export type ActionQualityField = {
   label: string;
   value: string;
   provenance?: string;
+  wasteMeasurementMethod?: ActionWasteMeasurementMethod | null;
 };
 
 const CORRECTION_TARGETS: Partial<Record<ActionDataAnomaly["code"], string>> = {
@@ -93,7 +96,11 @@ export function ActionDataQualityPanel({
             <div key={field.label} className="rounded-lg bg-white px-3 py-2">
               <dt className="text-xs font-semibold text-slate-600">{field.label}</dt>
               <dd className="mt-0.5 text-sm font-medium text-slate-900">{field.value}</dd>
-              {field.provenance ? <dd className="text-xs text-slate-600">Provenance : {field.provenance}</dd> : null}
+              {field.wasteMeasurementMethod !== undefined ? (
+                <dd className="mt-1">
+                  <WasteMeasurementDisclosure method={field.wasteMeasurementMethod} />
+                </dd>
+              ) : field.provenance ? <dd className="text-xs text-slate-600">Provenance : {field.provenance}</dd> : null}
             </div>
           ))}
         </dl>

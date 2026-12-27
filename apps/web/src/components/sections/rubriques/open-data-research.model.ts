@@ -55,7 +55,7 @@ function projectRow(item:unknown,query:ResearchQuery,today:string):ResearchRow|n
     durationMinutes:duration!==null&&duration>0?duration:null,
     massMethod:isAction?enumValue(metadata.wasteMeasurementMethod,["balance_suspendue","balance_au_sol","estimation_visuelle","autre","inconnue"]):null,
     buttsProvenance:isAction?enumValue(butts?.cigaretteButtsCountProvenance,["counted","weight_converted","volume_converted"]):null,
-    measuresProvenance:enumValue(provenance?.measures,["measured","derived","estimated","missing"]),
+    measuresProvenance:enumValue(provenance?.measures,["measured","derived","estimated","missing","unknown"]),
     geometryProvenance:enumValue(provenance?.geometry,["observed","declared","reference","reconstructed","estimated","fallback","missing","unknown"]),
     qualityStatus:enumValue(quality?.status,["ok","warning","blocking"]),
   };

@@ -157,6 +157,7 @@ function SingleActionPopupView({
         geometryReality={geometry.geometry.reality}
         observedAt={identity.observedAt}
         wasteKg={metrics.wasteKg}
+        wasteMeasurement={{ massKnown: metrics.wasteMassKnown, method: metrics.wasteMeasurementMethod ?? null }}
         butts={metrics.butts}
         actionProjection={actionProjection}
         displayMode={displayMode}

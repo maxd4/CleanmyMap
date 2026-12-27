@@ -3,6 +3,7 @@ import type { CurrentPlaceState, CurrentPlaceStateMode } from "@/lib/actions/pol
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import type { ScopedActionPollutionScore } from "../scores/pollution-score-scope";
 import type { ScoreReading } from "./action-popup-content.helpers";
+import type { ActionWasteMeasurementMethod } from "@/lib/waste/measurement";
 
 export type ActionPopupContentHeaderProps = {
   recordTypeLabel: string;
@@ -28,6 +29,7 @@ export type ActionPopupContentHeaderProps = {
   geometryReality: string | null;
   observedAt: string;
   wasteKg: number;
+  wasteMeasurement?: { massKnown: boolean; method: ActionWasteMeasurementMethod | null };
   butts: number;
   actionProjection: ActionPollutionProjectionPresentation | null;
   displayMode?: CurrentPlaceStateMode;

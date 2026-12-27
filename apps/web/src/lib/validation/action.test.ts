@@ -143,6 +143,44 @@ describe("createActionSchema core declarations", () => {
     expect(parsed.cigaretteButtsCount).toBe(0);
   });
 
+  it("rejects visual or AI cigarette-butt estimates in create and patch payloads", () => {
+    const visionEstimate = {
+      modelVersion: "waste-vision-v1",
+      source: "vision" as const,
+      provisional: true,
+      bagsCount: { value: 1, confidence: 0.8 },
+      fillLevel: { value: 30, confidence: 0.8 },
+      density: { value: "sec" as const, confidence: 0.8 },
+      wasteKg: { value: 2, confidence: 0.7 },
+      cigaretteButts: { value: 12, confidence: 0.7 },
+    };
+    const wasteOnlyEstimate = {
+      modelVersion: visionEstimate.modelVersion,
+      source: visionEstimate.source,
+      provisional: visionEstimate.provisional,
+      bagsCount: visionEstimate.bagsCount,
+      fillLevel: visionEstimate.fillLevel,
+      density: visionEstimate.density,
+      wasteKg: visionEstimate.wasteKg,
+    };
+
+    expect(createActionSchema.safeParse({ ...basePayload, visionEstimate }).success).toBe(false);
+    expect(createActionSchema.safeParse({
+      ...basePayload,
+      visionEstimate: { ...wasteOnlyEstimate, bagsCount: { ...visionEstimate.bagsCount, cigaretteButtsCount: 12 } },
+    }).success).toBe(false);
+    expect(updateActionSchema.safeParse({ visionEstimate }).success).toBe(false);
+    expect(createActionSchema.safeParse({
+      ...basePayload,
+      wasteKg: 0,
+      wasteMeasurementMethod: "estimation_visuelle",
+    }).success).toBe(true);
+    expect(createActionSchema.safeParse({
+      ...basePayload,
+      notes: '[cmm-meta]{"visionEstimate":{"cigaretteButtsCount":12}}',
+    }).success).toBe(false);
+  });
+
   it("normalizes legacy route topology from the arrival and rejects missing point-to-point arrivals", () => {
     const legacyPointToPoint = createActionSchema.parse({
       ...basePayload,

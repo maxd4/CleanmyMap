@@ -68,28 +68,27 @@ describe("action data quality contract", () => {
     expect(invalid.status).toBe("blocking");
   });
 
-  it("marks vision estimates and derived impact without confusing them with measurements", () => {
+  it("does not infer mass provenance from a photo estimate when no method is recorded", () => {
     const result = auditActionData({
       observedAt: "2026-08-04",
       locationLabel: "Quai de test",
       latitude: 48.85,
       longitude: 2.35,
       wasteKg: 4,
-      visionEstimate: { provisional: true } as never,
       geometrySource: "routed",
       geometryConfidence: 0.8,
       hasGeometry: true,
     });
 
-    expect(result.provenance.measures).toBe("estimated");
+    expect(result.provenance.measures).toBe("unknown");
     expect(result.provenance.geometry).toBe("reconstructed");
     expect(result.provenance.impact).toBe("derived");
-    expect(result.warnings.map((item) => item.code)).toContain(
+    expect(result.warnings.map((item) => item.code)).not.toContain(
       "estimated_measure",
     );
   });
 
-  it("keeps a visual waste estimate distinct from a measured mass", () => {
+  it("keeps visual estimate, explicit zero, unknown, and measured mass distinct", () => {
     const result = auditActionData({
       observedAt: "2026-08-04",
       locationLabel: "Quai de test",
@@ -99,6 +98,12 @@ describe("action data quality contract", () => {
 
     expect(result.provenance.measures).toBe("estimated");
     expect(result.warnings.map((item) => item.code)).toContain("estimated_measure");
+    expect(result.warnings.find((item) => item.code === "estimated_measure")?.message).toBe("Valeur estimée, non pesée");
+
+    expect(auditActionData({ wasteKg: 0, wasteMeasurementMethod: "estimation_visuelle" }).provenance.measures).toBe("estimated");
+    expect(auditActionData({ wasteKg: null, wasteMeasurementMethod: "estimation_visuelle" }).provenance.measures).toBe("missing");
+    expect(auditActionData({ wasteKg: 4, wasteMeasurementMethod: null }).provenance.measures).toBe("unknown");
+    expect(auditActionData({ wasteKg: 4, wasteMeasurementMethod: "balance_suspendue" }).provenance.measures).toBe("measured");
   });
 
   it.each([

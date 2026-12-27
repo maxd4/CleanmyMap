@@ -145,6 +145,8 @@ describe("POST /api/actions/import", () => {
   it.each([
     ["invalid_json", "{", 400],
     ["invalid_payload", JSON.stringify({ items: [] }), 400],
+    ["invalid_payload", JSON.stringify(payload({ visionEstimate: { cigaretteButtsCount: 12 } })), 400],
+    ["invalid_payload", JSON.stringify(payload({ notes: '[cmm-meta]{"visionEstimate":{"butts":12}}' })), 400],
   ])("audits malformed input (%s) and does not create actions", async (code, body, status) => {
     const { POST } = await import("./route");
     const response = await POST(new Request("http://localhost/api/actions/import", { method: "POST", body }));
@@ -216,6 +218,19 @@ describe("POST /api/actions/import", () => {
       outcome: "success",
       details: { count: 1, payloadHash: "payload-hash" },
     });
+  });
+
+  it("preserves the declared non-butt visual mass method during dry-run", async () => {
+    const { POST } = await import("./route");
+    const response = await POST(new Request("http://localhost/api/actions/import", {
+      method: "POST",
+      body: JSON.stringify(payload({ wasteMeasurementMethod: "estimation_visuelle" })),
+    }));
+
+    expect(response.status).toBe(200);
+    expect(normalizeExternalActionImportMock).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: expect.objectContaining({ wasteMeasurementMethod: "estimation_visuelle" }),
+    }));
   });
 
   it("does not let a dry-run query parameter select the write path", async () => {

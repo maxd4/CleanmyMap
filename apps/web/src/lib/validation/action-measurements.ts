@@ -225,23 +225,23 @@ export const visionEstimateSchema = z.object({
     value: z.number().int().min(0).max(1000),
     confidence: z.number().min(0).max(1),
     interval: z.tuple([z.number(), z.number()]).nullable().optional(),
-  }),
+  }).strict(),
   fillLevel: z.object({
     value: z.number().min(0).max(100),
     confidence: z.number().min(0).max(1),
     interval: z.tuple([z.number(), z.number()]).nullable().optional(),
-  }),
+  }).strict(),
   density: z.object({
     value: z.enum(["sec", "humide_dense", "mouille"]),
     confidence: z.number().min(0).max(1),
     interval: z.tuple([z.number(), z.number()]).nullable().optional(),
-  }),
+  }).strict(),
   wasteKg: z.object({
     value: z.number().min(0).max(ACTION_MEASUREMENT_MAX_KG),
     confidence: z.number().min(0).max(1),
     interval: z.tuple([z.number(), z.number()]).nullable().optional(),
-  }),
-});
+  }).strict(),
+}).strict();
 
 const commonActionMeasurementSchemaFields = {
   wasteKg: wasteMassSchema.nullable().optional(),

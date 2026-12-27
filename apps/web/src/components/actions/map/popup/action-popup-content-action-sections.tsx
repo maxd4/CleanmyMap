@@ -4,6 +4,8 @@ import { formatProjectionConfidenceLabel } from "@/lib/actions/pollution/project
 import { formatScorePercent } from "@/lib/formatters/score";
 import { ScoreRing } from "./action-popup-content-score-ring";
 import type { ActionPopupContentActionHeaderProps } from "./action-popup-content-action-header";
+import { WasteMeasurementDisclosure } from "@/components/actions/waste-measurement-disclosure";
+import { isVisualWasteEstimate } from "@/lib/waste/measurement-presentation";
 
 export function ActionPopupContentActionLead({
   recordTypeLabel,
@@ -111,6 +113,7 @@ export function ActionPopupContentActionScoreDetails({
   globalScore,
   wasteScore,
   buttsScore,
+  wasteMeasurement,
   departmentScore,
   departmentName,
 }: ActionPopupContentActionHeaderProps) {
@@ -132,6 +135,7 @@ export function ActionPopupContentActionScoreDetails({
         buttsScore={buttsScore}
         departmentScore={departmentScore}
         departmentName={departmentName}
+        wasteMeasurement={wasteMeasurement}
       />
     </>
   );
@@ -188,10 +192,13 @@ function ActionPopupContentActionReferences({
   buttsScore,
   departmentScore,
   departmentName,
+  wasteMeasurement,
 }: Pick<
   ActionPopupContentActionHeaderProps,
-  "score" | "globalScore" | "wasteScore" | "buttsScore" | "departmentScore" | "departmentName"
+  | "score" | "globalScore" | "wasteScore" | "buttsScore" | "departmentScore" | "departmentName"
+  | "wasteMeasurement"
 >) {
+  const disclosesEstimatedWaste = shouldDiscloseEstimatedWaste(wasteMeasurement, globalScore?.wasteScore, departmentScore?.wasteScore);
   return (
     <div
         className="grid gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/85 p-3 dark:border-slate-800 dark:bg-slate-900/45 sm:grid-cols-2"
@@ -205,6 +212,7 @@ function ActionPopupContentActionReferences({
             <p>Déchets {formatScorePercent(Math.round(globalScore?.wasteScore ?? wasteScore))}</p>
             <p>Mégots {formatScorePercent(Math.round(globalScore?.buttsScore ?? buttsScore))}</p>
             <p>Score global {formatScorePercent(Math.round(globalScore?.historicalScore ?? score))}</p>
+            {disclosesEstimatedWaste ? <EstimatedWasteScoreNotice /> : null}
           </div>
         </div>
         <div className="space-y-2">
@@ -217,6 +225,7 @@ function ActionPopupContentActionReferences({
               <p>Mégots {formatScorePercent(Math.round(departmentScore.buttsScore ?? 0))}</p>
               <p>Score relatif {formatScorePercent(Math.round(departmentScore.score))}</p>
               <p>Référence {departmentName ?? "département"}</p>
+              {disclosesEstimatedWaste ? <EstimatedWasteScoreNotice /> : null}
             </div>
           ) : (
             <div className="space-y-1 cmm-text-small font-semibold text-slate-600 dark:text-slate-300">
@@ -237,6 +246,29 @@ function ActionPopupContentActionReferences({
   );
 }
 
+function shouldDiscloseEstimatedWaste(
+  measurement: ActionPopupContentActionHeaderProps["wasteMeasurement"],
+  globalWasteScore: number | null | undefined,
+  departmentWasteScore: number | null | undefined,
+): boolean {
+  return (globalWasteScore != null || departmentWasteScore != null) &&
+    measurement?.massKnown === true &&
+    isVisualWasteEstimate(measurement.method);
+}
+
+function EstimatedWasteScoreNotice() {
+  return (
+    <p
+      className="mt-1 cmm-text-caption font-semibold text-amber-800 dark:text-amber-300"
+      role="note"
+      aria-label="Score déchets : Valeur estimée, non pesée"
+    >
+      <span aria-hidden="true">⚠️ </span>
+      Score déchets : Valeur estimée, non pesée
+    </p>
+  );
+}
+
 export function ActionPopupContentActionResults({
   geometryKind,
   geometryLabel,
@@ -245,6 +277,7 @@ export function ActionPopupContentActionResults({
   geometryConfidenceLabel,
   geometryMetricLabel,
   wasteKg,
+  wasteMeasurement,
   butts,
 }: ActionPopupContentActionHeaderProps) {
   return (
@@ -259,6 +292,9 @@ export function ActionPopupContentActionResults({
             <p className="text-sm font-bold text-slate-900 dark:text-slate-50">
               {formatNumber(wasteKg, " kg")}
             </p>
+            {wasteMeasurement ? (
+              <WasteMeasurementDisclosure method={wasteMeasurement.method} className="mt-1 cmm-text-caption font-semibold text-slate-700 dark:text-slate-300" />
+            ) : null}
           </div>
           <div className="rounded-xl border border-sky-100 bg-white/80 px-3 py-2 dark:border-sky-900/60 dark:bg-slate-950/40">
             <p className="cmm-text-caption text-slate-500">Mégots</p>
