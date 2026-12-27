@@ -33,16 +33,53 @@ describe("resolveRouteEvacuationReferences", () => {
     expect(outsideRadius).toMatchObject({ status: "unavailable", reason: "no-nearby-references", references: [] });
   });
 
-  it("rejette une arrivée ou un rayon invalide sans fabriquer de coordonnée", () => {
+  it("rejette une arrivée invalide sans fabriquer de coordonnée", () => {
     const invalidArrival = resolveRouteEvacuationReferences(
       { latitude: 91, longitude: 2.3522 },
       [candidate("point", 2.3523)],
     );
     expect(invalidArrival).toMatchObject({ status: "unavailable", reason: "invalid-arrival", references: [] });
-    expect(resolveRouteEvacuationReferences(
+  });
+
+  it("plafonne le rayon à 1 500 m et conserve un rayon valide inférieur", () => {
+    const arrival = { latitude: 48.8566, longitude: 2.3522 };
+    const references = [candidate("point", 2.3523)];
+
+    expect(resolveRouteEvacuationReferences(arrival, references, 5_000).radiusMeters).toBe(1_500);
+    expect(resolveRouteEvacuationReferences(arrival, references, 500).radiusMeters).toBe(500);
+  });
+
+  it.each([0, -1, Number.NaN])("remplace le rayon invalide %s par le plafond canonique", (radius) => {
+    const result = resolveRouteEvacuationReferences(
       { latitude: 48.8566, longitude: 2.3522 },
       [candidate("point", 2.3523)],
-      20_000,
-    ).radiusMeters).toBe(1_500);
+      radius,
+    );
+
+    expect(result.radiusMeters).toBe(1_500);
+  });
+
+  it.each(["javascript:alert(1)", "http://example.test/source", "https://[malformed"])(
+    "exclut une provenance URL invalide ou non HTTPS: %s",
+    (url) => {
+      const invalid = { ...candidate("invalid", 2.3523), provenance: { ...provenance, url } };
+      const result = resolveRouteEvacuationReferences(
+        { latitude: 48.8566, longitude: 2.3522 },
+        [invalid],
+      );
+
+      expect(result).toMatchObject({ status: "unavailable", reason: "no-nearby-references", references: [] });
+    },
+  );
+
+  it("garde les provenances HTTPS valides et exclut les autres candidats", () => {
+    const valid = candidate("valid", 2.3523);
+    const invalid = { ...candidate("invalid", 2.3524), provenance: { ...provenance, url: "http://example.test" } };
+    const result = resolveRouteEvacuationReferences(
+      { latitude: 48.8566, longitude: 2.3522 },
+      [invalid, valid],
+    );
+
+    expect(result.references.map(({ id }) => id)).toEqual(["valid"]);
   });
 });

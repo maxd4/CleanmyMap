@@ -26,7 +26,7 @@ export function RouteEvacuationNotice({
               <span className="font-semibold">{reference.label}</span>
               <span className="text-sky-100/75"> · {Math.round(reference.distanceMeters)} m · {reference.provenance.label}</span>
               <span className="block text-xs text-sky-100/70">{fr ? "Source mise à jour le" : "Source updated"} {reference.provenance.updatedAt}</span>
-              <a className="mt-1 inline-block text-xs font-semibold underline" href={reference.provenance.url} target="_blank" rel="noreferrer">
+              <a className="mt-1 inline-block text-xs font-semibold underline" href={reference.provenance.url} target="_blank" rel="noopener noreferrer">
                 {fr ? "Consulter la source" : "View source"}
               </a>
             </li>

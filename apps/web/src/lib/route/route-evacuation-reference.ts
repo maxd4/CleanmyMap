@@ -33,6 +33,15 @@ function validCoordinate(coordinate: Coordinate): coordinate is { latitude: numb
     && coordinate.longitude >= -180 && coordinate.longitude <= 180);
 }
 
+function isValidHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 function distanceMeters(from: Coordinate, to: Coordinate): number {
   if (!validCoordinate(from) || !validCoordinate(to)) return Number.POSITIVE_INFINITY;
   const radians = (degrees: number) => degrees * Math.PI / 180;
@@ -42,7 +51,7 @@ function distanceMeters(from: Coordinate, to: Coordinate): number {
   const toLatitude = radians(to.latitude);
   const a = Math.sin(latitudeDelta / 2) ** 2
     + Math.cos(fromLatitude) * Math.cos(toLatitude) * Math.sin(longitudeDelta / 2) ** 2;
-  return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
 }
 
 /**
@@ -54,8 +63,8 @@ export function resolveRouteEvacuationReferences(
   candidates: readonly RouteEvacuationReferenceCandidate[],
   radiusMeters = ROUTE_EVACUATION_REFERENCE_RADIUS_METERS,
 ): RouteEvacuationResolution {
-  const radius = Number.isFinite(radiusMeters) && radiusMeters > 0 && radiusMeters <= 10_000
-    ? radiusMeters
+  const radius = Number.isFinite(radiusMeters) && radiusMeters > 0
+    ? Math.min(radiusMeters, ROUTE_EVACUATION_REFERENCE_RADIUS_METERS)
     : ROUTE_EVACUATION_REFERENCE_RADIUS_METERS;
 
   if (candidates.length === 0) {
@@ -66,7 +75,7 @@ export function resolveRouteEvacuationReferences(
   }
 
   const references = candidates
-    .filter((candidate) => validCoordinate(candidate))
+    .filter((candidate) => validCoordinate(candidate) && isValidHttpsUrl(candidate.provenance.url))
     .map((candidate) => ({ ...candidate, distanceMeters: distanceMeters(arrival, candidate) }))
     .filter((candidate) => candidate.distanceMeters <= radius)
     .sort((left, right) => left.distanceMeters - right.distanceMeters || left.id.localeCompare(right.id));

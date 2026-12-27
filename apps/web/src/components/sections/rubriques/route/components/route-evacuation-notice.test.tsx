@@ -31,6 +31,7 @@ describe("RouteEvacuationNotice", () => {
     expect(markup).toContain('data-route-evacuation-status="available"');
     expect(markup).toContain("Point de remise validé");
     expect(markup).toContain("Convention municipale");
+    expect(markup).toContain('rel="noopener noreferrer"');
     expect(markup).toContain("hors tracé");
   });
 });
