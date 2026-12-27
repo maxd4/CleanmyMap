@@ -249,8 +249,9 @@ test("archive pruning evicts the largest raw artifact before the selected qualit
 
   const rawOmission = manifest.omissions.find(({ path: omitted }) => omitted === "artifacts/reports/z-large-raw.log");
   assert.equal(rawOmission.reason, "TOTAL_LIMIT");
-  assert.equal(rawOmission.bytes, fs.statSync(largeRaw).size);
-  assert.equal(rawOmission.sha256, hash(fs.readFileSync(largeRaw)));
+  const largeRawBytes = fs.readFileSync(largeRaw);
+  assert.equal(rawOmission.bytes, largeRawBytes.length);
+  assert.equal(rawOmission.sha256, hash(largeRawBytes));
   assert.ok(!manifest.omissions.some(({ path: omitted }) => ["artifacts/reports/profile-code--fixture--summary.md",
     "artifacts/reports/profile-code--fixture--manifest.json"].includes(omitted)));
   assert.equal(entries.get("artifacts/reports/profile-code--fixture--summary.md").toString(), "summary must remain");
@@ -510,8 +511,9 @@ test("profile, empty, absent and oversized quality reports retain honest export 
   assert.ok(partial.limits.includes("QUALITY_REPORT_SIZE_LIMIT"));
   const omitted = partial.omissions.find((o) => o.path === "artifacts/quality/profile-code--run--report.json");
   assert.equal(omitted.reason, "SIZE_LIMIT");
-  assert.equal(omitted.bytes, fs.statSync(profile).size);
-  assert.equal(omitted.sha256, hash(fs.readFileSync(profile)));
+  const profileBytes = fs.readFileSync(profile);
+  assert.equal(omitted.bytes, profileBytes.length);
+  assert.equal(omitted.sha256, hash(profileBytes));
 });
 
 test("ui-density native quality findings remain available in the canonical export", (t) => {
