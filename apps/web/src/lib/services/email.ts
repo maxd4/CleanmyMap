@@ -117,6 +117,9 @@ async function reserveQuotaForDelivery(params: {
   if (reservation.status === "in_progress") {
     throw new Error("Email delivery with this idempotency key is still unresolved.");
   }
+  if (reservation.status === "rejected") {
+    throw new Error("Email delivery with this idempotency key was already rejected. Use a new idempotency key to retry.");
+  }
   if (reservation.status === "already_confirmed") {
     return { reserved: false, replayedId: reservation.messageId };
   }

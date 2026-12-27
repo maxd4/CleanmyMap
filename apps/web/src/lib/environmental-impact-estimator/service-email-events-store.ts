@@ -25,6 +25,7 @@ export type EmailQuotaReservation = {
 export type EmailQuotaReservationResult =
   | { status: "reserved" }
   | { status: "already_confirmed"; messageId: string | null }
+  | { status: "rejected" }
   | { status: "in_progress" }
   | { status: "quota_exceeded"; remaining: number };
 
@@ -234,6 +235,7 @@ export async function reserveServiceEmailRecipients(params: {
   if (result.status === "already_confirmed") {
     return { status: "already_confirmed", messageId: typeof result.message_id === "string" ? result.message_id : null };
   }
+  if (result.status === "rejected") return { status: "rejected" };
   if (result.status === "in_progress") return { status: "in_progress" };
   if (result.status === "quota_exceeded") {
     return { status: "quota_exceeded", remaining: Number(result.remaining ?? 0) };

@@ -378,6 +378,24 @@ describe("email service", () => {
     expect(sendMock).not.toHaveBeenCalled();
   });
 
+  it("reports a previously rejected idempotency key without claiming delivery is in progress", async () => {
+    reserveServiceEmailRecipientsMock.mockResolvedValue({ status: "rejected" });
+    const sendMock = vi.fn();
+    getResendClientMock.mockReturnValue({ emails: { send: sendMock } });
+    const { sendEmail } = await import("./email");
+
+    await expect(sendEmail({
+      actorUserId: "user_123",
+      idempotencyKey: "previously-rejected",
+      to: "a@example.com",
+      subject: "Rejected replay",
+      html: "<p>x</p>",
+    })).rejects.toThrow("was already rejected. Use a new idempotency key to retry.");
+
+    expect(sendMock).not.toHaveBeenCalled();
+    expect(finishServiceEmailReservationMock).not.toHaveBeenCalled();
+  });
+
   it("redacts string and hostile provider diagnostics while preserving the original rejection", async () => {
     const providerError = "Authorization: Bearer top-secret-token; password=secret-value";
     getResendClientMock.mockReturnValue({
