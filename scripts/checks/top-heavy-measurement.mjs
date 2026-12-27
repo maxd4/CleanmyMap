@@ -11,8 +11,13 @@ function isIgnoredPath(file) {
     || /(?:^|\/)(?:third[-_]?party)(?:\/|$)/i.test(file);
 }
 
+export function isTopHeavyMeasuredPath(file) {
+  return TOP_HEAVY_SCAN_ROOTS.some((root) => file.startsWith(`${root}/`))
+    && HEAVY_FILE_EXTENSIONS.has(path.posix.extname(file)) && !isIgnoredPath(file);
+}
+
 function isMeasuredFile(file) {
-  return HEAVY_FILE_EXTENSIONS.has(path.posix.extname(file)) && !isIgnoredPath(file);
+  return isTopHeavyMeasuredPath(file);
 }
 
 function isArchitectureSourceFile(file) {

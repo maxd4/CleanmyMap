@@ -1280,7 +1280,7 @@ export async function runQualityProfile(mode, {
         : {}),
       ...(id === "top-heavy" && selection().targeted
         ? { topHeavyRunner: (settings) => runTopHeavyPolicy({ ...settings,
-          selectedFiles: selection().files.filter((file) => matchesQualityTargets(file, ["application-typescript"])) }) }
+          selectedFiles: selection().files.filter((file) => matchesQualityTargets(file, ["top-heavy-source"])) }) }
         : {}),
       ...(graph() ? { graphBuilder: () => graph() } : {}),
       ...(graph() ? { structureRunner: (settings) => buildQualityStructureFromRepository({ ...settings, importGraph: graph() }) } : {}),

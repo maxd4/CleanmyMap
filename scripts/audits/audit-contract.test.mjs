@@ -16,7 +16,7 @@ test("discovery exposes the same plans, dependencies and capabilities as the cat
   assert.equal(result.status, 0, result.stderr);
   const catalog = JSON.parse(result.stdout);
   assert.deepEqual(catalog, describeAuditCatalog());
-  assert.equal(Object.keys(catalog.quality.profiles).length, 9);
+  assert.equal(Object.keys(catalog.quality.profiles).length, 10);
   assert.ok(catalog.quality.producers.complexity.scopes.includes("node"));
   assert.deepEqual(catalog.quality.producers.cycles.dependencies, ["import-graph"]);
   assert.equal(catalog.families.vercel["api-routes"].completeness, "VERIFIED_LIST");

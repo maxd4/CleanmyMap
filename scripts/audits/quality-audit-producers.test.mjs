@@ -455,7 +455,7 @@ test("the runtime matrix follows engine roots and extensions", () => {
     ["apps/web/instrumentation-client.ts", [false, false, true, false]],
     ["apps/mobile/src/a.tsx", [true, true, true, true]],
     ["apps/mobile/scripts/task.ts", [true, true, true, true]],
-    ["scripts/task.mjs", [false, false, false, true]],
+    ["scripts/task.mjs", [true, false, false, true]],
     ["apps/web/scripts/task.ts", [false, false, false, false]],
     ["maintenance/python/a.py", [false, false, false, false]],
     ["apps/web/supabase/a.sql", [false, false, false, false]],
@@ -503,8 +503,9 @@ test("the profile reports selected live measurements and excludes other runtimes
   const large = "export function calculate(n: number) { return n; }\n" + "// line\n".repeat(610);
   write(selected, large);
   write(other, large);
+  write("scripts/sample.mjs", "export const sample = true;\n");
   write("scripts/checks/heavy-files-baseline.json", JSON.stringify({ version: 3, allowed: [], review: [] }));
-  git("add", selected, other, "scripts/checks/heavy-files-baseline.json");
+  git("add", selected, other, "scripts/sample.mjs", "scripts/checks/heavy-files-baseline.json");
   git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "sources");
   write(selected, large + "// live change\n");
   const result = await runQualityProfile("top-heavy", { root, persist: false,
@@ -513,10 +514,10 @@ test("the profile reports selected live measurements and excludes other runtimes
   const producer = result.producers.find((entry) => entry.id === "top-heavy");
   assert.equal(producer.readProvenance, "WORKTREE_LIVE");
   assert.equal(producer.policyStatus, "FAIL");
-  assert.deepEqual(new Set(producer.analysisScope.measuredFiles), new Set([selected, other]));
-  assert.deepEqual(producer.analysisScope.excludedFiles, [{ file: "scripts/sample.mjs", reason: "OUTSIDE_PRODUCER_SOURCE_SCOPE" }]);
+  assert.deepEqual(new Set(producer.analysisScope.measuredFiles), new Set([selected, other, "scripts/sample.mjs"]));
+  assert.deepEqual(producer.analysisScope.excludedFiles, []);
   assert.ok(result.findings.some((entry) => entry.file === selected));
-  assert.ok(result.findings.every((entry) => entry.file !== "scripts/sample.mjs"));
+  assert.ok(producer.analysisScope.measuredFiles.includes("scripts/sample.mjs"));
 });
 
 test("complexity measures selected TypeScript and detects a real new violation", (t) => {

@@ -43,7 +43,7 @@ export const QUALITY_PROFILES = Object.freeze(["all", "architecture", "code", "t
 const ratcheted = new Set(["architecture-boundary", "public-facades", "root-hygiene", "stack-doc-drift", "scope-integrity", "file-naming", "path-integrity", "cycles", "top-heavy", "dead-code", "duplication", "complexity", "workspace-lint", "coverage-duplication", "documentation-maintainability", "documentation-governance", "route-drift"]);
 const targets = {
   "import-graph": ["application-code"], "architecture-boundary": ["application-code"], cycles: ["application-code"], structure: ["application-code"],
-  modularity: ["application-code"], "top-heavy": ["any"], "dead-code": ["application-code"], duplication: ["code"],
+  modularity: ["application-code"], "top-heavy": ["top-heavy-source"], "dead-code": ["application-code"], duplication: ["code"],
   complexity: ["application-typescript"], maintainability: ["maintainability"], "type-safety": ["application-typed"],
   "workspace-lint": ["workspace-lint"],
   coverage: ["coverage-source"], "module-test-metrics": ["module-source"], "identical-tests": ["test"],

@@ -22,11 +22,9 @@ import { hasPagesSiteRouteDrift, runPagesSiteRouteDriftAudit } from "../checks/c
 import { detectIdenticalNewTests } from "../checks/reception-gate.mjs";
 import { createCorrelationSignalsFromAuditResults, createRadarRows } from "../reports/generate-modularity-radar.mjs";
 import { buildQualityTestabilityReport } from "../reports/quality-audit-signals.mjs";
-import { isUiSourcePath, buildUiDensityReport } from "./ui-density.mjs";
-import { isCanonicalSourcePath } from "../checks/check-maintainability.mjs";
-import { isScannable } from "../checks/check-type-safety.mjs";
-import { WEB_INSTRUMENTATION_FILES } from "../checks/quality-workspace-paths.mjs";
-import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
+import { buildUiDensityReport } from "./ui-density.mjs";
+import { matchesQualityTargets } from "./quality-target-matching.mjs";
+export { matchesQualityTargets } from "./quality-target-matching.mjs";
 import { isCompleteQualityMeasurement, qualityMeasurementStatus, QUALITY_CATALOG } from "./quality-audit-catalog.mjs";
 import { qualityVerdict, summarizeQualityVerdicts } from "./quality-verdict.mjs";
 import { summarizeMutationReport } from "../checks/mutation-policy.mjs";
@@ -47,32 +45,6 @@ function runtimeForFile(file) {
 
 function isIdenticalTestSource(file) {
   return /(?:\.[cm]?[jt]sx?|\.py)$/i.test(file) && classifyRepositoryFile(file).nature === "test";
-}
-
-export function matchesQualityTargets(file, targets) {
-  const code = /\.(?:[cm]?[jt]sx?|py|sql)$/i.test(file);
-  const test = classifyRepositoryFile(file).nature === "test";
-  const runtime = runtimeForFile(file);
-  const applicationSource = file.startsWith("apps/web/src/") || file.startsWith("apps/mobile/");
-  return targets.some((target) => {
-    if (target === "any") return true;
-    if (target === "code") return code;
-    if (target === "coverage-source") return ["web", "mobile", "node", "python"].includes(runtime)
-      && isInstrumentableCoveragePath(file, { scope: runtime });
-    if (target === "module-source") return code && ["web", "mobile", "node", "python"].includes(runtime);
-    if (target === "test") return test && isIdenticalTestSource(file);
-    if (target === "typescript") return /\.(?:ts|tsx|mts|cts)$/i.test(file);
-    if (target === "application-code") return applicationSource && /\.(?:[cm]?[jt]sx?)$/i.test(file);
-    if (target === "application-typescript") return applicationSource && /\.(?:ts|tsx)$/.test(file);
-    if (target === "application-typed") return (applicationSource || WEB_INSTRUMENTATION_FILES.includes(file)) && isScannable(file);
-    if (target === "workspace-lint") return workspaceLintPath(file) !== null;
-    if (target === "maintainability") return isCanonicalSourcePath(file)
-      && (applicationSource || (runtime === "node" && file.startsWith("scripts/")));
-    if (target === "ui") return applicationSource && isUiSourcePath(file);
-    if (target === "documentation") return /\.(?:md|mdx)$/i.test(file);
-    if (target === "configuration") return /(?:\.json|\.ya?ml|\.toml)$/i.test(file);
-    return false;
-  });
 }
 
 export function parseQualitySelectors(args, profile) {
