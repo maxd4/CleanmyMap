@@ -11,15 +11,6 @@
       "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
     },
     {
-      "path": "scripts/ci/candidate-lifecycle.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1027,
-      "maxBytes": 50844,
-      "decision": "DEFERRED_SPLIT",
-      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
-    },
-    {
       "path": "scripts/ci/coverage-publication.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
