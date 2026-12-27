@@ -44,6 +44,7 @@ type RouteExplanationDisplayProps = {
 function RouteSummarySection(displayProps: RouteExplanationDisplayProps) {
   const { data, fr, originLabel, providerLabel, profileLabel, isLoop, displayedSelections, metricProvenance, metricMeasurementLabel, metricIsNetworkMeasured, serviceMinutes, operationalTotalMinutes, arrivalLabel, openArrivalSummary } = displayProps;
   const trace = data.trace;
+  const allocation = trace.distanceAllocation;
   return (
         <section aria-labelledby="route-explanation-summary">
           <h3 id="route-explanation-summary" className="text-base font-black text-white">
@@ -63,9 +64,9 @@ function RouteSummarySection(displayProps: RouteExplanationDisplayProps) {
             <div>
               <dt className="text-slate-500">Collecte / liaison · ratio</dt>
               <dd className="font-semibold text-white">
-                {formatDistance(trace.distanceAllocation.collectionDistanceKm)} / {formatDistance(trace.distanceAllocation.originLinkDistanceKm)} · {trace.distanceAllocation.collectionToOriginLinkRatio === null
+                {formatDistance(allocation?.collectionDistanceKm ?? null)} / {formatDistance(allocation?.originLinkDistanceKm ?? null)} · {allocation?.collectionToOriginLinkRatio == null
                   ? "ratio indisponible"
-                  : `${formatNumber(trace.distanceAllocation.collectionToOriginLinkRatio, 3)}:1`}
+                  : `${formatNumber(allocation.collectionToOriginLinkRatio, 3)}:1`}
               </dd>
             </div>
             <div>

@@ -210,7 +210,8 @@ export type RouteRecommendationTrace = {
     totalKm: number;
     segmentsTotalKm: number | null;
   };
-  distanceAllocation: RouteDistanceAllocation;
+  /** Omitted by legacy persisted traces; current builders always populate it. */
+  distanceAllocation?: RouteDistanceAllocation;
   duration: {
     networkMinutes: number | null;
     estimatedMinutes: number | null;

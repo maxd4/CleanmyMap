@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { RouteExplanationData } from "./route-explanation.model";
 import { riskLabel } from "./route-explanation.model";
 import { RouteExplanation } from "./route-explanation";
+import { buildCleanupWorkload } from "@/lib/route/route-cleanup-workload";
 
 function dataFor(mode: "network" | "fallback"): RouteExplanationData {
   const observedEvidence = {
@@ -14,9 +15,23 @@ function dataFor(mode: "network" | "fallback"): RouteExplanationData {
   return {
     isLoop: true,
     planningMode: { type: "free" },
+    status: "ok",
+    dataStatus: "complete",
+    dataLayers: { observed: "complete", prediction: "unavailable", recommendation: "ok" },
+    isTruncated: false,
+    sourceHealth: {
+      partial: false,
+      failedSources: [],
+      availableSources: ["spots"],
+      warnings: [],
+    },
     origin: { latitude: 48.8566, longitude: 2.3522, source: "browser" },
     travelDistanceKm: 2.4,
     travelMinutes: 32,
+    travelBudgetMinutes: 60,
+    volunteers: 1,
+    groupCount: 1,
+    constraintsApplied: { pickupPreference: "balanced" },
     loop: {
       isLoop: true,
       origin: { latitude: 48.8566, longitude: 2.3522, source: "browser" },
@@ -29,8 +44,43 @@ function dataFor(mode: "network" | "fallback"): RouteExplanationData {
       label: "Place de test",
       latitude: 48.86,
       longitude: 2.35,
+      segmentKm: 1.2,
+      estimatedMinutes: 16,
+      priorityReason: "Étape de test.",
+      score: 80,
     }],
+    withinBudget: true,
+    serviceMinutesEstimate: null,
+    totalMinutesEstimate: null,
+    diagnostics: {
+      loaded: 1,
+      eligible: 1,
+      excluded: 0,
+      selected: mode === "network" ? 1 : 0,
+      sourcePartial: false,
+      truncated: false,
+      excludedUnsafe: 0,
+      excludedByTravelBudget: 0,
+    },
+    generatedAt: "2026-08-20T10:00:00.000Z",
+    engineVersion: "route-planner-v2",
+    prediction: predictionFor("all"),
+    routeGeometry: {
+      isLoop: true,
+      origin: [48.8566, 2.3522],
+      returnLeg: null,
+      coordinates: [[48.8566, 2.3522], [48.86, 2.35], [48.8566, 2.3522]],
+      distanceKm: 2.4,
+      durationMinutes: 32,
+      legs: [],
+      provider: mode === "network" ? "fossgis-osrm" : "none",
+      profile: mode === "network" ? "foot" : null,
+      mode,
+      estimated: mode === "fallback",
+    },
     trace: {
+      isLoop: true,
+      routeTopology: "loop",
       engineVersion: "route-planner-v2",
       planningMode: { type: "free" },
       parameters: {
@@ -45,6 +95,7 @@ function dataFor(mode: "network" | "fallback"): RouteExplanationData {
       selectedStops: mode === "network" ? [{
         step: 1,
         id: "spot-1",
+        selectionSource: "planner_selection",
         criteriaUsed: ["priority_score", "incremental_travel_cost", "return_travel_cost"],
         normalizedScoreComponents: { priority: 0.8, travel: 0.9 },
         combinedScore: 0.835,
@@ -63,6 +114,14 @@ function dataFor(mode: "network" | "fallback"): RouteExplanationData {
         evidence: observedEvidence,
         eventContributions: [],
         eventScoreContribution: 0,
+        cleanupWorkload: buildCleanupWorkload({
+          family: "observed",
+          id: "spot-1",
+          source: "trash_spotter_spots",
+          observedAt: "2026-08-20T10:00:00.000Z",
+          wasteCategories: ["ordinary"],
+          safety: { volunteerEligibility: "eligible", specializationReason: null },
+        }),
       }] : [],
       loop: {
         isLoop: true,
@@ -124,8 +183,71 @@ function dataFor(mode: "network" | "fallback"): RouteExplanationData {
       warnings: [],
       approximations: mode === "fallback" ? ["distance estimée"] : [],
       fallbacks: mode === "fallback" ? ["fallback_route_geometry"] : [],
+      eventSignal: {
+        completedEventsConsidered: 0,
+        geolocatedCompletedEvents: 0,
+        eventsWithoutCoordinates: 0,
+        sourceAvailable: true,
+        recentWindowDays: 30,
+        signalHorizonDays: 90,
+        spatialRadiusKm: 2,
+        maxScoreBoost: 0,
+      },
+      eventCentered: null,
+      spatialPrior: null,
+      finalRoutingReconciliation: {
+        stopsBefore: mode === "network" ? 1 : 0,
+        stopsAfter: mode === "network" ? 1 : 0,
+        excludedCandidateIds: [],
+        providerCalls: mode === "network" ? 1 : 0,
+        firstProviderMode: mode,
+        finalGeometryMode: mode,
+        degraded: mode === "fallback",
+        warning: null,
+      },
+      multiRoute: null,
     },
-  } as unknown as RouteExplanationData;
+    scoreBreakdown: { priority: 80, distance: 20 },
+    tradeoffs: [],
+    proactiveAssistant: {
+      actNow: "",
+      criticalNearby: "",
+      mostUsefulAction: "",
+      operationalSignalZones: [],
+      upcomingEvents: [],
+      hotspots: [],
+    },
+    groups: [],
+    groupRoutes: [],
+    multiRoute: {
+      groupCount: 1,
+      volunteers: 1,
+      totalDistanceKm: 2.4,
+      totalDurationMinutes: 32,
+      coverageGain: 0,
+      sharedTargetRatio: 0,
+      sharedDistanceKm: null,
+      sharedDistanceRatio: null,
+      balanceDistance: 0,
+      balanceDuration: 0,
+      balanceTargetCount: 0,
+      balanceVolunteerCount: 0,
+      fallbackGroupCount: mode === "fallback" ? 1 : 0,
+      networkDistanceMeasured: mode === "network",
+    },
+    partition: {
+      metrics: { sharedTargetRatio: 0, coverageGain: 0, balanceDistance: 0, balanceDuration: 0, balanceTargetCount: 0 },
+      audit: {
+        mode: "single-group-compatible",
+        planningMode: "free",
+        consideredCandidateIds: mode === "network" ? ["spot-1"] : [],
+        excludedUnsafeCandidateIds: [],
+        excludedByPartitionBoundCandidateIds: [],
+        assignments: [],
+        overlapCosts: { sameTarget: 0, samePredictiveZone: 0, nearbyCorridor: 0, networkSharedDistanceKm: null, networkDistanceMeasured: mode === "network" },
+      },
+    },
+  } satisfies RouteExplanationData;
 }
 
 function predictionFor(riskFocus: "all" | "waste" | "cigaretteButts") {
@@ -234,18 +356,30 @@ describe("RouteExplanation", () => {
     expect(markup).toContain("0 km / 2,4 km · 0:1");
 
     const zeroLiaison = dataFor("fallback");
-    (zeroLiaison.trace as unknown as { distanceAllocation: { collectionDistanceKm: number; originLinkDistanceKm: number; collectionToOriginLinkRatio: number | null } }).distanceAllocation = {
-      collectionDistanceKm: 1,
-      originLinkDistanceKm: 0,
-      collectionToOriginLinkRatio: null,
+    zeroLiaison.trace = {
+      ...zeroLiaison.trace,
+      distanceAllocation: {
+        collectionDistanceKm: 1,
+        originLinkDistanceKm: 0,
+        collectionToOriginLinkRatio: null,
+      },
     };
     const safeMarkup = renderToStaticMarkup(<RouteExplanation data={zeroLiaison} fr />);
     expect(safeMarkup).toContain("1 km / 0 km · ratio indisponible");
     expect(safeMarkup).not.toContain("NaN");
 
+    const legacy = dataFor("network");
+    const legacyTrace = { ...legacy.trace };
+    delete legacyTrace.distanceAllocation;
+    legacy.trace = legacyTrace;
+    const legacyMarkup = renderToStaticMarkup(<RouteExplanation data={legacy} fr />);
+    expect(legacyMarkup).toContain("Inconnue / Inconnue · ratio indisponible");
+    expect(legacyMarkup).not.toContain("NaN");
+
     const eventCentered = dataFor("network");
-    eventCentered.planningMode = { type: "event-centered", eventId: "event-1" };
-    (eventCentered.trace as unknown as { planningMode: { type: string; eventId: string } }).planningMode = eventCentered.planningMode;
+    const eventPlanningMode: RouteExplanationData["planningMode"] = { type: "event-centered", eventId: "event-1" };
+    eventCentered.planningMode = eventPlanningMode;
+    eventCentered.trace = { ...eventCentered.trace, planningMode: eventPlanningMode };
     expect(renderToStaticMarkup(<RouteExplanation data={eventCentered} fr />)).toContain("0 km / 2,4 km · 0:1");
   });
 
