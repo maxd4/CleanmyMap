@@ -170,51 +170,172 @@ function PrivateActionAccessSectionState({
   return (
     <section aria-labelledby="before-access-mode-title" className="space-y-2">
       <fieldset className="grid gap-2 sm:grid-cols-2">
-      <legend id="before-access-mode-title" className={showLegend ? "text-sm font-bold text-emerald-950 sm:col-span-2" : "sr-only"}>{en ? "Visibility" : "Visibilité"}</legend>
-        {showModeControl ? <>
-          <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 ${accessMode === "public" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
-            <input type="radio" name="before-access-mode" aria-label={en ? "Public" : "Publique"} checked={accessMode === "public"} onChange={() => onChange("public")} />
-            <strong>{en ? "Public" : "Publique"}</strong>
-          </label>
-          <div className={`flex min-h-11 flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 ${accessMode === "invite_link" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
-            <label className="flex min-h-8 cursor-pointer items-center gap-2">
-            <input type="radio" name="before-access-mode" aria-label={en ? "Private, by invitation" : "Privée, sur invitation"} checked={accessMode === "invite_link"} onChange={() => { if (!accessCode) { setCodeSaved(false); setAccessCode(createPrivateAccessCode()); } onChange("invite_link"); }} />
-              <strong>{en ? "Private, by invitation" : "Privée, sur invitation"}</strong>
-            </label>
-            {accessMode === "invite_link" ? <>
-              {accessCode ? <code className="rounded-md border border-emerald-200 bg-white px-2 py-1 font-mono font-bold tracking-widest" aria-label={en ? "Private access code" : "Code d’accès privé"}>{accessCode}</code> : <span className="text-xs text-slate-600">{codeSaved ? (en ? "Code active" : "Code actif · régénérer pour le partager") : (en ? "Generate an access code" : "Générez un code d’accès")}</span>}
-              {accessCode ? <CmmButton type="button" tone="secondary" variant="pill" size="sm" disabled={codeBusy || !actionId || codeSaved !== true} onClick={() => { void navigator.clipboard.writeText(accessCode).then(() => setCodeCopied(true)).catch(() => setError(en ? "Clipboard unavailable." : "Presse-papiers indisponible.")); }}>{codeCopied ? <Check size={14} /> : <Copy size={14} />}{codeCopied ? en ? "Copied" : "Copié" : en ? "Copy" : "Copier"}</CmmButton> : null}
-              <CmmButton type="button" tone="secondary" variant="pill" size="sm" disabled={codeBusy} onClick={() => { setCodeSaved(false); setAccessCode(createPrivateAccessCode()); }}><RefreshCw size={14} />{en ? "Regenerate" : "Régénérer"}</CmmButton>
-            </> : null}
-          </div>
-          {organizationScoped ? <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 sm:col-span-2 ${accessMode === "internal" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
-            <input type="radio" name="before-access-mode" aria-label={en ? "Internal, organization members only" : "Interne, membres de l’organisation"} checked={accessMode === "internal"} onChange={() => onChange("internal")} />
-            <span><strong className="block">{en ? "Internal, organization members only" : "Interne, réservée aux membres"}</strong><span className="text-xs text-emerald-950">{en ? "Active members of this organization can view or join the collection." : "Les membres actifs de cette organisation peuvent consulter et rejoindre la collecte."}</span></span>
-          </label> : null}
-        </> : null}
-        {showInvitationManagement && accessMode === "invite_link" ? (
-          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 sm:col-span-2">
-            <div className="flex items-start gap-2"><Link2 size={15} className="mt-0.5 shrink-0" /><p>{en ? "Manage the existing invitation link." : "Gérez le lien d’invitation existant."}</p></div>
-            {!actionId ? <p className="mt-1 text-xs text-amber-900/75">{en ? "Save to generate the link." : "Enregistrez pour générer le lien."}</p> : (
-              <div className="mt-2 space-y-2">
-                <div className="flex flex-wrap gap-2">
-                  <CmmButton type="button" tone="primary" variant="pill" size="sm" onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ generateLink(); }} disabled={busy}>
-                    {busy ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}{link?.active ? en ? "Renew link" : "Renouveler le lien" : en ? "Generate link" : "Générer le lien"}
-                  </CmmButton>
-                  {link?.active && link.url ? <CmmButton type="button" tone="secondary" variant="pill" size="sm" onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ copyLink(); }}><>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? en ? "Copied" : "Copié" : en ? "Copy" : "Copier"}</></CmmButton> : null}
-                  {link?.active && link.url ? <CmmButton type="button" tone="secondary" variant="pill" size="sm" disabled={busy} onClick={() => setQrOpen(true)}>QR code</CmmButton> : null}
-                  {link?.active ? <CmmButton type="button" tone="secondary" variant="pill" size="sm" onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ revokeLink(); }} disabled={busy}><X size={14} />{en ? "Revoke" : "Révoquer"}</CmmButton> : null}
-                </div>
-                {link?.active && link.url ? <QRCodeDialog isOpen={qrOpen} onClose={() => setQrOpen(false)} value={link.url} title={en ? "Collection invitation" : "Invitation à la collecte"} description={en ? "This private link can be forwarded. Share it only with invitees." : "Ce lien privé est transmissible. Ne le diffusez qu’aux personnes invitées."} /> : null}
-                {link?.active && link.url ? <p className="break-all rounded-xl bg-white/70 px-3 py-2 text-xs text-amber-950">{link.url}</p> : null}
-                {link?.active && link.expiresAt ? <p className="text-xs text-amber-900/75">{en ? "Valid until" : "Valable jusqu’au"} {new Date(link.expiresAt).toLocaleDateString(en ? "en-GB" : "fr-FR")}.</p> : null}
-              </div>
-            )}
-            {error ? <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{error}</p> : null}
-          </div>
+        <legend id="before-access-mode-title" className={showLegend ? "text-sm font-bold text-emerald-950 sm:col-span-2" : "sr-only"}>
+          {en ? "Visibility" : "Visibilité"}
+        </legend>
+        {showModeControl ? (
+          <AccessModeControls
+            accessMode={accessMode}
+            locale={locale}
+            actionId={actionId}
+            codeBusy={codeBusy}
+            codeCopied={codeCopied}
+            codeSaved={codeSaved}
+            accessCode={accessCode}
+            organizationScoped={organizationScoped}
+            onChange={onChange}
+            onGenerateCode={() => { setCodeSaved(false); setAccessCode(createPrivateAccessCode()); }}
+            onCopyCode={async () => {
+              if (!accessCode) return;
+              try {
+                await navigator.clipboard.writeText(accessCode);
+                setCodeCopied(true);
+              } catch {
+                setError(en ? "Clipboard unavailable." : "Presse-papiers indisponible.");
+              }
+            }}
+          />
         ) : null}
-        {accessMode === "internal" ? <p className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-sm text-blue-950">{en ? "Only active members of this organization can view or join the collection." : "Seuls les membres actifs de cette organisation peuvent consulter et rejoindre la collecte."}</p> : null}
+        {showInvitationManagement && accessMode === "invite_link" ? (
+          <InvitationManagement
+            actionId={actionId}
+            locale={locale}
+            busy={busy}
+            copied={copied}
+            error={error}
+            link={link}
+            qrOpen={qrOpen}
+            onGenerate={() => { void generateLink(); }}
+            onCopy={() => { void copyLink(); }}
+            onRevoke={() => { void revokeLink(); }}
+            onQrOpenChange={setQrOpen}
+          />
+        ) : null}
+        {accessMode === "internal" ? <InternalAccessMessage locale={locale} /> : null}
       </fieldset>
     </section>
   );
+}
+
+type AccessModeControlsProps = {
+  accessMode: ActionAccessMode;
+  locale: "fr" | "en";
+  actionId?: string | null;
+  codeBusy: boolean;
+  codeCopied: boolean;
+  codeSaved: boolean | null;
+  accessCode: string | null;
+  organizationScoped: boolean;
+  onChange: (mode: ActionAccessMode) => void;
+  onGenerateCode: () => void;
+  onCopyCode: () => Promise<void>;
+};
+
+function AccessModeControls(props: AccessModeControlsProps) {
+  const en = props.locale === "en";
+  return (
+    <>
+      <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 ${props.accessMode === "public" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
+        <input type="radio" name="before-access-mode" aria-label={en ? "Public" : "Publique"} checked={props.accessMode === "public"} onChange={() => props.onChange("public")} />
+        <strong>{en ? "Public" : "Publique"}</strong>
+      </label>
+      <div className={`flex min-h-11 flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 ${props.accessMode === "invite_link" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
+        <label className="flex min-h-8 cursor-pointer items-center gap-2">
+          <input type="radio" name="before-access-mode" aria-label={en ? "Private, by invitation" : "Privée, sur invitation"} checked={props.accessMode === "invite_link"} onChange={() => { if (!props.accessCode) props.onGenerateCode(); props.onChange("invite_link"); }} />
+          <strong>{en ? "Private, by invitation" : "Privée, sur invitation"}</strong>
+        </label>
+        {props.accessMode === "invite_link" ? <InviteCodeControls {...props} /> : null}
+      </div>
+      {props.organizationScoped ? <InternalAccessOption {...props} /> : null}
+    </>
+  );
+}
+
+function InviteCodeControls(props: AccessModeControlsProps) {
+  const en = props.locale === "en";
+  return (
+    <>
+      {props.accessCode ? (
+        <code className="rounded-md border border-emerald-200 bg-white px-2 py-1 font-mono font-bold tracking-widest" aria-label={en ? "Private access code" : "Code d’accès privé"}>{props.accessCode}</code>
+      ) : (
+        <span className="text-xs text-slate-600">{props.codeSaved ? (en ? "Code active" : "Code actif · régénérer pour le partager") : (en ? "Generate an access code" : "Générez un code d’accès")}</span>
+      )}
+      {props.accessCode ? (
+        <CmmButton type="button" tone="secondary" variant="pill" size="sm" disabled={props.codeBusy || !props.actionId || props.codeSaved !== true} onClick={() => { void props.onCopyCode(); }}>
+          {props.codeCopied ? <Check size={14} /> : <Copy size={14} />}{props.codeCopied ? en ? "Copied" : "Copié" : en ? "Copy" : "Copier"}
+        </CmmButton>
+      ) : null}
+      <CmmButton type="button" tone="secondary" variant="pill" size="sm" disabled={props.codeBusy} onClick={props.onGenerateCode}>
+        <RefreshCw size={14} />{en ? "Regenerate" : "Régénérer"}
+      </CmmButton>
+    </>
+  );
+}
+
+function InternalAccessOption(props: AccessModeControlsProps) {
+  const en = props.locale === "en";
+  return (
+    <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 sm:col-span-2 ${props.accessMode === "internal" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
+      <input type="radio" name="before-access-mode" aria-label={en ? "Internal, organization members only" : "Interne, membres de l’organisation"} checked={props.accessMode === "internal"} onChange={() => props.onChange("internal")} />
+      <span><strong className="block">{en ? "Internal, organization members only" : "Interne, réservée aux membres"}</strong><span className="text-xs text-emerald-950">{en ? "Active members of this organization can view or join the collection." : "Les membres actifs de cette organisation peuvent consulter et rejoindre la collecte."}</span></span>
+    </label>
+  );
+}
+
+type InvitationManagementProps = {
+  actionId?: string | null;
+  locale: "fr" | "en";
+  busy: boolean;
+  copied: boolean;
+  error: string | null;
+  link: InviteLinkState | null;
+  qrOpen: boolean;
+  onGenerate: () => void;
+  onCopy: () => void;
+  onRevoke: () => void;
+  onQrOpenChange: (open: boolean) => void;
+};
+
+function InvitationManagement(props: InvitationManagementProps) {
+  const en = props.locale === "en";
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 sm:col-span-2">
+      <div className="flex items-start gap-2"><Link2 size={15} className="mt-0.5 shrink-0" /><p>{en ? "Manage the existing invitation link." : "Gérez le lien d’invitation existant."}</p></div>
+      {!props.actionId ? <p className="mt-1 text-xs text-amber-900/75">{en ? "Save to generate the link." : "Enregistrez pour générer le lien."}</p> : <InvitationLinkControls {...props} />}
+      {props.error ? <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{props.error}</p> : null}
+    </div>
+  );
+}
+
+function InvitationLinkControls(props: InvitationManagementProps) {
+  const en = props.locale === "en";
+  const activeUrl = props.link?.active && props.link.url ? props.link.url : null;
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <CmmButton type="button" tone="primary" variant="pill" size="sm" onClick={props.onGenerate} disabled={props.busy}>
+          {props.busy ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}{props.link?.active ? en ? "Renew link" : "Renouveler le lien" : en ? "Generate link" : "Générer le lien"}
+        </CmmButton>
+        {activeUrl ? <CmmButton type="button" tone="secondary" variant="pill" size="sm" onClick={props.onCopy}>{props.copied ? <Check size={14} /> : <Copy size={14} />}{props.copied ? en ? "Copied" : "Copié" : en ? "Copy" : "Copier"}</CmmButton> : null}
+        {activeUrl ? <CmmButton type="button" tone="secondary" variant="pill" size="sm" disabled={props.busy} onClick={() => props.onQrOpenChange(true)}>QR code</CmmButton> : null}
+        {props.link?.active ? <CmmButton type="button" tone="secondary" variant="pill" size="sm" onClick={props.onRevoke} disabled={props.busy}><X size={14} />{en ? "Revoke" : "Révoquer"}</CmmButton> : null}
+      </div>
+      {activeUrl ? <InvitationLinkDetails {...props} url={activeUrl} /> : null}
+    </div>
+  );
+}
+
+function InvitationLinkDetails(props: InvitationManagementProps & { url: string }) {
+  const en = props.locale === "en";
+  return (
+    <>
+      <QRCodeDialog isOpen={props.qrOpen} onClose={() => props.onQrOpenChange(false)} value={props.url} title={en ? "Collection invitation" : "Invitation à la collecte"} description={en ? "This private link can be forwarded. Share it only with invitees." : "Ce lien privé est transmissible. Ne le diffusez qu’aux personnes invitées."} />
+      <p className="break-all rounded-xl bg-white/70 px-3 py-2 text-xs text-amber-950">{props.url}</p>
+      {props.link?.expiresAt ? <p className="text-xs text-amber-900/75">{en ? "Valid until" : "Valable jusqu’au"} {new Date(props.link.expiresAt).toLocaleDateString(en ? "en-GB" : "fr-FR")}.</p> : null}
+    </>
+  );
+}
+
+function InternalAccessMessage({ locale }: { locale: "fr" | "en" }) {
+  return <p className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-sm text-blue-950">{locale === "en" ? "Only active members of this organization can view or join the collection." : "Seuls les membres actifs de cette organisation peuvent consulter et rejoindre la collecte."}</p>;
 }

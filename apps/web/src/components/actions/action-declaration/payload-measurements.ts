@@ -146,14 +146,7 @@ export function buildCreateActionPayloadMeasurementFields(
     cigaretteButts: enteredButtsCount,
     cigaretteButtsCount: enteredButtsCount,
     volunteerParticipation: parts.volunteerParticipationInput as CreateActionPayload["volunteerParticipation"],
-    collectorsCount: shouldProposeCollectorDefault
-      ? participantTotal
-      : form.collectorsCount.trim() === "" ? null : toOptionalNumber(form.collectorsCount) ?? null,
-    collectorsCountProvenance: shouldProposeCollectorDefault
-      ? "participant_total_default"
-      : form.collectorsCountProvenance === "participant_total_default" || form.collectorsCountProvenance === "user_confirmed" || form.collectorsCountProvenance === "user_unknown" || form.collectorsCountProvenance === "historical_default_accepted"
-      ? form.collectorsCountProvenance
-      : undefined,
+    ...resolveCollectorsPayloadFields(form, participantTotal, shouldProposeCollectorDefault),
     ...(derivedVolunteersCount === null || derivedVolunteersCount === undefined
       ? {}
       : { volunteersCount: derivedVolunteersCount }),
@@ -162,20 +155,63 @@ export function buildCreateActionPayloadMeasurementFields(
     eventEndTime: form.eventEndTime.trim() || null,
     actionTimezone: form.actionTimezone.trim() || null,
     wasteMeasurementMethod: form.wasteMeasurementMethod || undefined,
-    wasteBreakdown: {
-      ...(collectionDraft ? (() => {
-        const collectionDeclaration = collectionDraftToDeclaration(collectionDraft, form);
-        return { ...projectCollectionBreakdown(collectionDeclaration), collectionDeclaration };
-      })() : {}),
-      ...(!collectionDraft ? {
-        recyclablesKg: toOptionalNumber(form.wasteRecyclablesKg) ?? null,
-        glassKg: toOptionalNumber(form.wasteGlassKg) ?? null,
-        householdWasteKg: toOptionalNumber(form.wasteHouseholdKg) ?? null,
-        otherWasteKg: toOptionalNumber(form.wasteOtherKg) ?? null,
-        characterizationKg: resolveWasteCharacterization(form),
-      } : {}),
-      unusualObjects: form.wasteUnusualObjects.trim() || null,
-      specialHandlingWaste: form.wasteSpecialHandlingWaste.trim() || null,
-    },
+    wasteBreakdown: resolveWasteBreakdown(form, collectionDraft),
+  };
+}
+
+function resolveCollectorsPayloadFields(
+  form: FormState,
+  participantTotal: number | undefined,
+  shouldProposeCollectorDefault: boolean,
+): Pick<CreateActionPayload, "collectorsCount" | "collectorsCountProvenance"> {
+  const acceptedProvenance = [
+    "participant_total_default",
+    "user_confirmed",
+    "user_unknown",
+    "historical_default_accepted",
+  ] as const;
+  const provenance = form.collectorsCountProvenance;
+  return {
+    collectorsCount: shouldProposeCollectorDefault
+      ? participantTotal
+      : form.collectorsCount.trim() === "" ? null : toOptionalNumber(form.collectorsCount) ?? null,
+    collectorsCountProvenance: shouldProposeCollectorDefault
+      ? "participant_total_default"
+      : isAcceptedCollectorsProvenance(provenance, acceptedProvenance)
+        ? provenance
+        : undefined,
+  };
+}
+
+function isAcceptedCollectorsProvenance(
+  value: FormState["collectorsCountProvenance"],
+  accepted: readonly string[],
+): value is "participant_total_default" | "user_confirmed" | "user_unknown" | "historical_default_accepted" {
+  return value !== null && accepted.some((candidate) => candidate === value);
+}
+
+function resolveWasteBreakdown(form: FormState, collectionDraft: FormState["collectionDeclaration"]) {
+  const collectionFields = collectionDraft
+    ? buildDeclaredCollectionFields(collectionDraft, form)
+    : buildManualCollectionFields(form);
+  return {
+    ...collectionFields,
+    unusualObjects: form.wasteUnusualObjects.trim() || null,
+    specialHandlingWaste: form.wasteSpecialHandlingWaste.trim() || null,
+  };
+}
+
+function buildDeclaredCollectionFields(collectionDraft: NonNullable<FormState["collectionDeclaration"]>, form: FormState) {
+  const collectionDeclaration = collectionDraftToDeclaration(collectionDraft, form);
+  return { ...projectCollectionBreakdown(collectionDeclaration), collectionDeclaration };
+}
+
+function buildManualCollectionFields(form: FormState) {
+  return {
+    recyclablesKg: toOptionalNumber(form.wasteRecyclablesKg) ?? null,
+    glassKg: toOptionalNumber(form.wasteGlassKg) ?? null,
+    householdWasteKg: toOptionalNumber(form.wasteHouseholdKg) ?? null,
+    otherWasteKg: toOptionalNumber(form.wasteOtherKg) ?? null,
+    characterizationKg: resolveWasteCharacterization(form),
   };
 }
