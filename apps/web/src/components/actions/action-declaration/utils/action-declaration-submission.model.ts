@@ -144,6 +144,16 @@ type SubmissionValidationParams = {
 };
 
 function getMeasurementIssues(form: FormState): ValidationIssue[] {
+  return [
+    ...getNumericMeasurementIssues(form),
+    ...getCharacterizationIssues(form),
+    ...(form.cigaretteButtsLots === null
+      ? getScalarButtsConditionIssues(form)
+      : getCigaretteButtsLotsIssues(form.cigaretteButtsLots)),
+  ];
+}
+
+function getNumericMeasurementIssues(form: FormState): ValidationIssue[] {
   const fields = [
     ["wasteKg", form.wasteKg], ["wasteRecyclablesKg", form.wasteRecyclablesKg],
     ["wasteGlassKg", form.wasteGlassKg], ["wasteHouseholdKg", form.wasteHouseholdKg],
@@ -156,75 +166,49 @@ function getMeasurementIssues(form: FormState): ValidationIssue[] {
   if (form.collectionDeclaration?.privatePrice?.changed && !toPrivatePricePayload(form.collectionDeclaration.privatePrice)) {
     issues.push({ field: "wasteMegotsKg", message: "Renseignez un montant payé valide en euros et centimes." });
   }
+  return issues;
+}
+
+function getCharacterizationIssues(form: FormState): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
   for (const value of Object.values(form.wasteCharacterizationKg)) {
     if (value?.trim() && !Number.isFinite(Number(value))) {
       issues.push({ field: "wasteCharacterizationKg", message: "Saisissez une masse caractérisée numérique ou laissez le champ vide." });
     }
   }
-  if (form.cigaretteButtsLots === null) {
-    const hasScalarButtsMeasurement = [
-      form.cigaretteButtsCount,
-      form.wasteMegotsKg,
-      form.cigaretteButtsVolumeLiters,
-    ].some((value) => {
-      const numericValue = Number(value.trim());
-      return value.trim() !== "" && Number.isFinite(numericValue) && numericValue > 0;
-    });
-    if (hasScalarButtsMeasurement && !form.wasteMegotsCondition) {
-      issues.push({
-        field: "wasteMegotsCondition",
-        message: "Choisissez l’état des mégots pour calculer leurs équivalents.",
-      });
-    }
-    return issues;
-  }
-  if (form.cigaretteButtsLots.length > MAX_CIGARETTE_BUTTS_LOTS) {
-    issues.push({ field: "cigaretteButtsLots", message: `Limitez les collectes de mégots à ${MAX_CIGARETTE_BUTTS_LOTS} lots.` });
-  }
-  const seen = new Set<string>();
-  const calculableLots = [] as Array<{
+  return issues;
+}
+
+function getScalarButtsConditionIssues(form: FormState): ValidationIssue[] {
+  const values = [form.cigaretteButtsCount, form.wasteMegotsKg, form.cigaretteButtsVolumeLiters];
+  const hasScalarButtsMeasurement = values.some((value) => {
+    const numericValue = Number(value.trim());
+    return value.trim() !== "" && Number.isFinite(numericValue) && numericValue > 0;
+  });
+  if (!hasScalarButtsMeasurement || form.wasteMegotsCondition) return [];
+  return [{ field: "wasteMegotsCondition", message: "Choisissez l’état des mégots pour calculer leurs équivalents." }];
+}
+
+type CalculableButtsLot = {
     id: string;
     source: "count" | "mass_kg" | "volume_l";
     value: number;
     condition: "propre" | "humide" | "mouille";
-  }>;
+};
+
+function getCigaretteButtsLotsIssues(lots: NonNullable<FormState["cigaretteButtsLots"]>): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (lots.length > MAX_CIGARETTE_BUTTS_LOTS) {
+    issues.push({ field: "cigaretteButtsLots", message: `Limitez les collectes de mégots à ${MAX_CIGARETTE_BUTTS_LOTS} lots.` });
+  }
+  const seen = new Set<string>();
+  const calculableLots: CalculableButtsLot[] = [];
   let canCalculateTotal = true;
-  for (const lot of form.cigaretteButtsLots) {
-    const value = lot.value.trim();
-    const numericValue = Number(value);
-    if (!value) {
-      canCalculateTotal = false;
-      continue;
-    }
-    if (!lot.id.trim() || seen.has(lot.id.trim())) {
-      issues.push({ field: "cigaretteButtsLots", message: "Chaque lot de mégots doit avoir un identifiant unique." });
-    }
-    seen.add(lot.id.trim());
-    if (!Number.isFinite(numericValue) || numericValue < 0) {
-      issues.push({ field: "cigaretteButtsLots", message: "Chaque lot de mégots doit contenir une valeur numérique non négative." });
-      canCalculateTotal = false;
-      continue;
-    }
-    if (lot.source === "count" && (!Number.isInteger(numericValue) || numericValue > MAX_CIGARETTE_BUTTS_COUNT)) {
-      issues.push({ field: "cigaretteButtsLots", message: `Un lot compté doit être un entier compris entre 0 et ${MAX_CIGARETTE_BUTTS_COUNT}.` });
-      canCalculateTotal = false;
-      continue;
-    }
-    if (lot.source !== "count" && numericValue > ACTION_MEASUREMENT_MAX_KG) {
-      issues.push({ field: "cigaretteButtsLots", message: `La masse ou le volume d’un lot doit rester inférieur ou égal à ${ACTION_MEASUREMENT_MAX_KG}.` });
-      canCalculateTotal = false;
-      continue;
-    }
-    if (numericValue === 0 && !lot.condition) continue;
-    if (!lot.condition) {
-      issues.push({
-        field: "cigaretteButtsLots",
-        message: "Choisissez l’état global des mégots pour calculer les équivalents des lots.",
-      });
-      canCalculateTotal = false;
-      continue;
-    }
-    calculableLots.push({ id: lot.id.trim(), source: lot.source, value: numericValue, condition: lot.condition });
+  for (const lot of lots) {
+    const result = validateCigaretteButtsLot(lot, seen);
+    issues.push(...result.issues);
+    canCalculateTotal = canCalculateTotal && result.canCalculateTotal;
+    if (result.calculableLot) calculableLots.push(result.calculableLot);
   }
   if (canCalculateTotal) {
     const totalMessage = getCigaretteButtsLotsTotalLimitMessage(
@@ -235,6 +219,38 @@ function getMeasurementIssues(form: FormState): ValidationIssue[] {
     }
   }
   return issues;
+}
+
+function validateCigaretteButtsLot(lot: NonNullable<FormState["cigaretteButtsLots"]>[number], seen: Set<string>) {
+  const issues: ValidationIssue[] = [];
+  const id = lot.id.trim();
+  const value = lot.value.trim();
+  if (!value) return { issues, canCalculateTotal: false, calculableLot: null };
+  if (!id || seen.has(id)) issues.push({ field: "cigaretteButtsLots", message: "Chaque lot de mégots doit avoir un identifiant unique." });
+  seen.add(id);
+  const numericValue = Number(value);
+  if (!Number.isFinite(numericValue) || numericValue < 0) {
+    issues.push({ field: "cigaretteButtsLots", message: "Chaque lot de mégots doit contenir une valeur numérique non négative." });
+    return { issues, canCalculateTotal: false, calculableLot: null };
+  }
+  if (lot.source === "count" && (!Number.isInteger(numericValue) || numericValue > MAX_CIGARETTE_BUTTS_COUNT)) {
+    issues.push({ field: "cigaretteButtsLots", message: `Un lot compté doit être un entier compris entre 0 et ${MAX_CIGARETTE_BUTTS_COUNT}.` });
+    return { issues, canCalculateTotal: false, calculableLot: null };
+  }
+  if (lot.source !== "count" && numericValue > ACTION_MEASUREMENT_MAX_KG) {
+    issues.push({ field: "cigaretteButtsLots", message: `La masse ou le volume d’un lot doit rester inférieur ou égal à ${ACTION_MEASUREMENT_MAX_KG}.` });
+    return { issues, canCalculateTotal: false, calculableLot: null };
+  }
+  if (numericValue === 0 && !lot.condition) return { issues, canCalculateTotal: true, calculableLot: null };
+  if (!lot.condition) {
+    issues.push({ field: "cigaretteButtsLots", message: "Choisissez l’état global des mégots pour calculer les équivalents des lots." });
+    return { issues, canCalculateTotal: false, calculableLot: null };
+  }
+  return {
+    issues,
+    canCalculateTotal: true,
+    calculableLot: { id, source: lot.source, value: numericValue, condition: lot.condition },
+  };
 }
 
 function getParticipantIssues(form: FormState): ValidationIssue[] {
