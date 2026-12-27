@@ -1,28 +1,51 @@
-# Decisions en attente
+# Décisions produit et arbitrages en attente
 
-**Statut : `PLAN` — arbitrages produit ouverts.** Ce registre ne prouve aucune capacité `CURRENT`.
+**Statut : `PLAN` — les arbitrages ci-dessous fixent des garde-fous produit ; les décisions conditionnelles et les arbitrages de rôles scientifique et entreprise restent ouverts.** Ce registre ne prouve aucune capacité `CURRENT`.
 
-## A arbitrer
-- Niveau de priorisation des recommandations proactives Itineraire IA.
-- Strategie d'ouverture API externe (quota, auth, format).
-- Cadre de calibration des proxys d'impact par territoire.
-- Ordre final des priorites DU selon le calendrier reel de livraison.
-- Niveau de profondeur attendu pour le module data quality.
-- Perimetre exact du PDF web complet attendu pour validation academique.
-- Seuils minimaux de qualite et de performance pour cloturer chaque lot critique.
+## Arbitrages retenus pour les sept points produit
+
+Ces décisions cadrent les évolutions futures sans modifier les contrats runtime
+`CURRENT`, créer de capacité ou transformer un objectif `PLAN / TARGET` en
+engagement acquis.
+
+1. **Proactivité de l’Itinéraire IA.** Les recommandations restent des
+   suggestions explicables et contrôlées par l’utilisateur. La distinction
+   `observed` / `predicted` est conservée ; aucune automatisation forte n’est
+   retenue.
+2. **Ouverture d’une API externe.** Aucune API générique ou publique n’est
+   retenue sans consommateur et besoin établis. Toute future route partenaire
+   suivra le [standard API CURRENT](../development/api-standard.md) : AuthN,
+   AuthZ, quota et DTO propres à la route, sans rôle implicite.
+3. **Proxys d’impact par territoire.** Les proxys actuels gardent leurs limites
+   explicites. Aucun coefficient territorial ne sera ajouté sans données
+   représentatives et protocole de calibration validé.
+4. **Priorités DU.** L’ordre produit P0 / P1 / P2 de la
+   [roadmap priorisée](./roadmap-priorisee.md) reste le cadre. L’ordre DU final
+   sera fixé à partir des dates et dépendances réelles, pas d’un calendrier
+   supposé.
+5. **Profondeur du module data quality.** Le niveau retenu est un socle lisible
+   couvrant provenance, complétude, période et couverture, incertitudes et
+   limites. Aucun score global ni promesse de certification n’est retenu.
+6. **PDF web pour validation académique.** Réutiliser le moteur et les thèmes
+   `impact` et `scientific` existants ; ne pas créer de second moteur. Les
+   exigences de PDF balisé, PDF/UA ou PDF/A-3 restent `PLAN` jusqu’à définition
+   des critères par le destinataire académique.
+7. **Seuils de qualité et performance.** Définir les critères par lot critique
+   et les relier à une baseline comparable. Maintenir les invariants de
+   sécurité, AuthZ et intégrité, sans seuil numérique global arbitraire.
 
 ## Arbitrages territoriaux (`PLAN`)
 
-Les éléments suivants restent à décider après les preuves P0 et les échanges
-avec des acteurs disponibles ; ils ne remettent pas en cause l'ambition
-stratégique décrite dans l'[ambition territoriale de référence](./ambition-territoriale-paris.md) :
+Un pilote borné ne sera cadré qu’après confirmation d’un territoire et
+d’acteurs volontaires, en tenant compte des preuves P0. Il faudra alors décider
+le périmètre et le calendrier, les responsabilités opérationnelles, les
+consignes, les soutiens matériels, le cadre conventionnel, la charge acceptable
+et les critères de validation terrain. Les conditions d’un éventuel essaimage
+seront décidées à partir de ces résultats. Cela ne remet pas en cause
+l’ambition stratégique décrite dans l’[ambition territoriale de référence](./ambition-territoriale-paris.md).
 
-- territoire et partenaires qui accepteraient effectivement de participer à
-  une première expérimentation, ainsi que le périmètre et le calendrier ;
-- responsabilités opérationnelles, consignes, soutiens matériels et cadre
-  conventionnel applicables au pilote ;
-- critères de validation terrain, charge acceptable et conditions autorisant
-  ou écartant un essaimage vers d'autres communes.
+Aucun partenaire, mandat, convention, rôle applicatif `brigadier` ou permission
+territoriale n’est acquis ni créé par cet arbitrage.
 
 Le nombre cible de référents et le positionnement de Paris comme territoire
 d'expérimentation sont des éléments de stratégie `PLAN / TARGET`, non des
