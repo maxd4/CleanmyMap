@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import useSWR from "swr";
+import type { z } from "zod";
 import { ArrowLeft, CalendarDays, Send } from "lucide-react";
 import { useChatSurfaceActivity } from "./chat-surface-activity-context";
 import { SPOGOMI_CHAT_ROOMS, spogomiRoomLabels, spogomiDirectorySchema, spogomiThreadSchema, isSpogomiRoomWritable, type SpogomiRoom, type SpogomiChatEvent } from "@/lib/chat/spogomi-chat-contract";
@@ -33,6 +34,7 @@ export function useSpogomiRoomDirectory(owner: string | undefined) {
   };
 }
 type Selection = { eventId: string; room: SpogomiRoom } | null;
+type SpogomiThread = z.infer<typeof spogomiThreadSchema>;
 export function SpogomiRoomDirectory({ directory, selected, onSelect }: {
   directory: ReturnType<typeof useSpogomiRoomDirectory>;
   selected: Selection;
@@ -54,6 +56,45 @@ export function SpogomiRoomDirectory({ directory, selected, onSelect }: {
     {directory.canReset ? <button type="button" onClick={directory.reset} className="text-sm underline">Première page</button> : null}
     {directory.canNext ? <button type="button" onClick={directory.next} className="text-sm underline">Autres événements</button> : null}
   </section>;
+}
+
+function SpogomiRoomSearch({ query, search, onQuery, onSearch, onClear }: {
+  query: string; search: string; onQuery: (value: string) => void; onSearch: (value: string) => void; onClear: () => void;
+}) {
+  return <form className="flex gap-2 px-4 py-3 border-b border-rose-200/40" onSubmit={event => { event.preventDefault(); onSearch(query.trim().length >= 2 ? query.trim() : ""); }}>
+    <input aria-label="Rechercher dans ce salon" className="min-w-0 flex-1 rounded-lg border border-[var(--border-default)] bg-transparent p-2 text-sm" value={query} maxLength={100} onChange={event => onQuery(event.target.value)} placeholder="Rechercher dans ce salon" />
+    <button type="submit" className="text-sm font-medium">Rechercher</button>
+    {search ? <button type="button" className="text-sm underline" onClick={onClear}>Effacer</button> : null}
+  </form>;
+}
+
+function SpogomiRoomTimeline({ owner, thread, search, cursor, hasError, isLoading, mutate, onCursor }: {
+  owner: string; thread: SpogomiThread | undefined; search: string; cursor: { createdAt: string; id: string } | null;
+  hasError: boolean; isLoading: boolean; mutate: () => void; onCursor: (cursor: { createdAt: string; id: string } | null) => void;
+}) {
+  return <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-3" aria-live="polite">
+    {hasError ? <p role="alert">Discussion indisponible. <button type="button" className="underline" onClick={mutate}>Réessayer</button></p> : null}
+    {isLoading ? <p>Chargement…</p> : null}
+    {cursor ? <button type="button" onClick={() => onCursor(null)} className="text-sm underline">Messages récents</button> : null}
+    {thread?.nextCursor ? <button type="button" onClick={() => onCursor(thread.nextCursor)} className="block text-sm underline">Messages précédents</button> : null}
+    {thread && !thread.messages.length ? <p className="text-center py-12 text-sm opacity-75">{search ? "Aucun résultat." : "Commencez la discussion de cet événement."}</p> : null}
+    {thread?.messages.map(message => <article key={message.id} className={`max-w-[85%] w-fit rounded-2xl px-4 py-3 border border-[var(--border-default)] ${message.senderId === owner ? "ml-auto bg-rose-100/70 text-slate-950" : "bg-[var(--bg-elevated)]"}`}>
+      <p className="text-xs font-semibold">{message.senderId === owner ? "Vous" : message.senderName} · {new Date(message.createdAt).toLocaleString("fr-FR")}</p>
+      <p className="mt-1 whitespace-pre-wrap break-words text-sm">{message.content}</p>
+    </article>)}
+  </div>;
+}
+
+function SpogomiRoomComposer({ content, writable, sending, sendError, onContent, onSubmit }: {
+  content: string; writable: boolean; sending: boolean; sendError: boolean; onContent: (value: string) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  return <form onSubmit={onSubmit} className="shrink-0 border-t border-rose-200/60 p-4">
+    <textarea aria-label="Message SPOGOMI" value={content} onChange={event => onContent(event.target.value)} disabled={!writable || sending} rows={4} maxLength={2000}
+      placeholder={writable ? "Écrire dans ce salon…" : "Discussion en lecture seule"} className="w-full min-h-24 max-h-56 resize-y rounded-xl border border-[var(--border-default)] bg-transparent p-3 text-sm" />
+    <div className="flex items-center justify-between gap-2 pt-2"><span className="text-xs opacity-75">{content.length}/2000</span>
+      <button type="submit" disabled={!writable || sending || !content.trim()} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 bg-emerald-800 text-white disabled:opacity-50"><Send size={16} />Envoyer</button></div>
+    {sendError ? <p role="alert" className="text-sm text-rose-700">Envoi impossible. Réessayez.</p> : null}
+  </form>;
 }
 
 export function SpogomiRoomPane({ owner, event, room, onBack }: {
@@ -93,28 +134,8 @@ export function SpogomiRoomPane({ owner, event, room, onBack }: {
         <h2 className="font-bold text-lg">{spogomiRoomLabels[room]}</h2></div>
       <button type="button" onClick={onBack} className="ml-auto hidden text-sm underline md:block">Retour</button>
     </header>
-    <form className="flex gap-2 px-4 py-3 border-b border-rose-200/40" onSubmit={e => { e.preventDefault(); setSearch(query.trim().length >= 2 ? query.trim() : ""); setCursor(null); }}>
-      <input aria-label="Rechercher dans ce salon" className="min-w-0 flex-1 rounded-lg border border-[var(--border-default)] bg-transparent p-2 text-sm" value={query} maxLength={100} onChange={e => setQuery(e.target.value)} placeholder="Rechercher dans ce salon" />
-      <button type="submit" className="text-sm font-medium">Rechercher</button>
-      {search ? <button type="button" className="text-sm underline" onClick={() => { setQuery(""); setSearch(""); setCursor(null); }}>Effacer</button> : null}
-    </form>
-    <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-3" aria-live="polite">
-      {result.error ? <p role="alert">Discussion indisponible. <button type="button" className="underline" onClick={() => void result.mutate()}>Réessayer</button></p> : null}
-      {result.isLoading ? <p>Chargement…</p> : null}
-      {cursor ? <button type="button" onClick={() => setCursor(null)} className="text-sm underline">Messages récents</button> : null}
-      {thread?.nextCursor ? <button type="button" onClick={() => setCursor(thread.nextCursor)} className="block text-sm underline">Messages précédents</button> : null}
-      {thread && !thread.messages.length ? <p className="text-center py-12 text-sm opacity-75">{search ? "Aucun résultat." : "Commencez la discussion de cet événement."}</p> : null}
-      {thread?.messages.map(message => <article key={message.id} className={`max-w-[85%] w-fit rounded-2xl px-4 py-3 border border-[var(--border-default)] ${message.senderId === owner ? "ml-auto bg-rose-100/70 text-slate-950" : "bg-[var(--bg-elevated)]"}`}>
-        <p className="text-xs font-semibold">{message.senderId === owner ? "Vous" : message.senderName} · {new Date(message.createdAt).toLocaleString("fr-FR")}</p>
-        <p className="mt-1 whitespace-pre-wrap break-words text-sm">{message.content}</p>
-      </article>)}
-    </div>
-    <form onSubmit={(event) => { void submit(event); }} className="shrink-0 border-t border-rose-200/60 p-4">
-      <textarea aria-label="Message SPOGOMI" value={content} onChange={e => setContent(e.target.value)} disabled={!writable || sending} rows={4} maxLength={2000}
-        placeholder={writable ? "Écrire dans ce salon…" : "Discussion en lecture seule"} className="w-full min-h-24 max-h-56 resize-y rounded-xl border border-[var(--border-default)] bg-transparent p-3 text-sm" />
-      <div className="flex items-center justify-between gap-2 pt-2"><span className="text-xs opacity-75">{content.length}/2000</span>
-        <button type="submit" disabled={!writable || sending || !content.trim()} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 bg-emerald-800 text-white disabled:opacity-50"><Send size={16} />Envoyer</button></div>
-      {sendError ? <p role="alert" className="text-sm text-rose-700">Envoi impossible. Réessayez.</p> : null}
-    </form>
+    <SpogomiRoomSearch query={query} search={search} onQuery={setQuery} onSearch={value => { setSearch(value); setCursor(null); }} onClear={() => { setQuery(""); setSearch(""); setCursor(null); }} />
+    <SpogomiRoomTimeline owner={owner} thread={thread} search={search} cursor={cursor} hasError={Boolean(result.error)} isLoading={result.isLoading} mutate={() => { void result.mutate(); }} onCursor={setCursor} />
+    <SpogomiRoomComposer content={content} writable={writable} sending={sending} sendError={sendError} onContent={setContent} onSubmit={event => { void submit(event); }} />
   </section>;
 }
