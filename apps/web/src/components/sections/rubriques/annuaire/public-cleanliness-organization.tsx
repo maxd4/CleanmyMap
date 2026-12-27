@@ -1,25 +1,19 @@
 "use client";
 
-import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { useRef, useState, type Ref } from "react";
 import { PublicCleanlinessCoverageTable } from "./public-cleanliness-coverage-table";
 import { PublicCleanlinessNeedPanel } from "./public-cleanliness-need-panel";
-import { PublicCleanlinessOrgChart } from "./public-cleanliness-org-chart";
-import { getPublicCleanlinessNeedRoute, type PublicCleanlinessNeed, getPublicInstitutionalContributions } from "@/lib/partners/public-cleanliness-needs";
-import { getPublicInstitutionalPeople } from "@/lib/partners/public-cleanliness-people";
-import { getInstitutionStructureContext } from "@/lib/partners/public-structure-context";
-import { projectPublicEntity } from "@/lib/partners/public-entity-projection";
-import { PARIS_CLEANWALK_ACTORS } from "@/lib/partners/paris-cleanwalk-network";
-import { PublicStructureContextPanel } from "./public-structure-context-panel";
-import { PublicEntityDetails } from "./public-entity-details";
+import type { PublicCleanlinessNeed } from "@/lib/partners/public-cleanliness-needs";
 import { getArrondissementCityOptions, getArrondissementMunicipalLabel, type ArrondissementCity } from "@/lib/geo/paris-arrondissements";
 import { CmmSectionGroup } from "@/components/ui/cmm-section";
-import { cn } from "@/lib/utils";
+import { PublicCleanlinessDetailsPanel } from "./public-cleanliness-details-panel";
+import { PublicCleanlinessTreePanel } from "./public-cleanliness-tree-panel";
+import { usePublicCleanlinessSelection, type PublicCleanlinessNavigation } from "./use-public-cleanliness-selection";
+import { usePublicCleanlinessOrganizationModel } from "./use-public-cleanliness-organization-model";
+export type { PublicCleanlinessNavigation } from "./use-public-cleanliness-selection";
 import {
-  filterPublicCleanlinessNodes,
-  getPublicCleanlinessContact,
   getPublicCleanlinessCityDataset,
   PUBLIC_CLEANLINESS_CITY_DATASETS,
-  PARIS_PUBLIC_CLEANLINESS_DATASET,
   type PublicCleanlinessCityDatasets,
   type PublicCleanlinessFilters,
   type PublicCleanlinessOrganizationNode,
@@ -102,17 +96,10 @@ const DESCRIPTION_EN: Record<string, string> = {
   "private-collectors": "Private companies collect municipal waste in some arrondissements. Contractors and exact scopes are not named here.",
 };
 
-const STATUS_STYLE = {
-  confirmed: "border-emerald-500/30 bg-emerald-500/10 cmm-text-success",
-  historical: "border-amber-500/30 bg-amber-500/10 cmm-text-warning",
-  unknown: "border-[var(--cmm-surface-border)] bg-[var(--cmm-surface-background-muted)] cmm-text-secondary",
-} as const;
-
-const EMPTY_NODES: readonly PublicCleanlinessOrganizationNode[] = [];
-const EMPTY_RELATIONS: readonly PublicCleanlinessOrganizationRelation[] = [];
-const EMPTY_SOURCES: readonly { id: string; label: string; url: string; sourceContentDate?: string; verifiedAt: string; evidence: "official_current" | "official_historical" | "official_job_profile" | "operator_statement" | "professional_self_statement" }[] = [];
-
-export type PublicCleanlinessNavigation = { openNode: (id: string) => boolean };
+function resolvePublicCleanlinessDisplayName(node: PublicCleanlinessOrganizationNode, fr: boolean) {
+  if (fr) return node.name;
+  return NAME_EN[node.id] ?? (node.id.startsWith("division-") ? node.name.replace("Division territoriale", "Territorial division") : node.name);
+}
 
 export function PublicCleanlinessOrganization({
   fr = true,
@@ -139,147 +126,119 @@ export function PublicCleanlinessOrganization({
   const [highlightNeed, setHighlightNeed] = useState(false);
   const [selectedRelationId, setSelectedRelationId] = useState<string|null>(null);
   const detailsRef = useRef<HTMLElement>(null);
-  const dataset = getPublicCleanlinessCityDataset(filters.city, datasets);
-  const needRoute = dataset && filters.arrondissement!==null ? getPublicCleanlinessNeedRoute(dataset,`${dataset.city}:${filters.arrondissement}`,need) : null;
-  const highlightedIds = highlightNeed && needRoute ? new Set(needRoute.targets.map(target=>target.id)) : undefined;
-  const visibleNodes = useMemo(() => filterPublicCleanlinessNodes(filters, datasets), [filters, datasets]);
-  const visibleIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes]);
-  const nodes = dataset?.nodes ?? EMPTY_NODES;
-  const relations = dataset?.relations ?? EMPTY_RELATIONS;
-  const sources = dataset?.sources ?? EMPTY_SOURCES;
-  const nodeById = new Map(nodes.map((node) => [node.id, node]));
-  const childrenById = new Map<string, string[]>();
-  const parentById = new Map<string, string>();
-  for (const relation of relations) {
-    if (relation.kind !== "hierarchy") continue;
-    const childIds = childrenById.get(relation.from) ?? [];
-    childIds.push(relation.to);
-    childrenById.set(relation.from, childIds);
-    parentById.set(relation.to, relation.from);
-  }
-  const includedIds = new Set(visibleIds);
-  for (const id of visibleIds) {
-    let current = id;
-    const visited = new Set<string>();
-    while (!visited.has(current)) {
-      visited.add(current);
-      const parent = parentById.get(current);
-      if (!parent) break;
-      includedIds.add(parent);
-      current = parent;
-    }
-  }
-  const roots = nodes.filter((node) => !parentById.has(node.id) && includedIds.has(node.id));
-  const mandateNodes = new Set(relations.filter(edge => edge.kind === "mandate").flatMap(edge => [edge.from, edge.to]));
-  const standaloneRoots = roots.filter(node => node.kind === "person" || node.kind === "position" || (node.kind === "unit" && mandateNodes.has(node.id)));
-  const standaloneRootIds = new Set(standaloneRoots.map(node => node.id));
-  const administrativeRoots = roots.filter(node => !standaloneRootIds.has(node.id));
-  const selected = (includedIds.has(selectedId) ? nodeById.get(selectedId) : undefined) ?? visibleNodes[0] ?? null;
-  const canonicalDetails = selected && dataset === PARIS_PUBLIC_CLEANLINESS_DATASET ? projectPublicEntity({ institutionId: selected.id }) : null;
-  const selectedRelations = selected ? relations.filter((edge) => edge.from === selected.id || edge.to === selected.id) : [];
-  const institutionalPeople = selected && dataset ? getPublicInstitutionalPeople(dataset, selected.id) : [];
-  const documentedContributions = selected && dataset ? getPublicInstitutionalContributions(dataset, selected.id) : [];
-  const selectedContact = selected ? getPublicCleanlinessContact(selected, sources) : null;
-
-  const getPath = (nodeId: string): PublicCleanlinessOrganizationNode[] => {
-    const path: PublicCleanlinessOrganizationNode[] = [];
-    const visited = new Set<string>();
-    let current: string | undefined = nodeId;
-    while (current && !visited.has(current)) {
-      visited.add(current);
-      const node = nodeById.get(current);
-      if (node) path.push(node);
-      current = parentById.get(current);
-    }
-    return path.reverse();
-  };
-  const selectedPath = selected ? getPath(selected.id) : [];
-  const nextLevelNodes = selected
-    ? (childrenById.get(selected.id) ?? []).filter((id) => includedIds.has(id)).map((id) => nodeById.get(id)).filter((node): node is PublicCleanlinessOrganizationNode => Boolean(node))
-    : [];
-
-  const displayName = (node: PublicCleanlinessOrganizationNode) => {
-    if (fr) return node.name;
-    if (NAME_EN[node.id]) return NAME_EN[node.id];
-    if (node.id.startsWith("division-")) return node.name.replace("Division territoriale", "Territorial division");
-    return node.name;
-  };
+  const model = usePublicCleanlinessOrganizationModel({ filters, datasets, selectedId, highlightNeed, need });
+  const {
+    dataset, needRoute, highlightedIds, relations, sources, nodeById, childrenById,
+    includedIds, standaloneRoots, standaloneRootIds, administrativeRoots, selected,
+    getPath, canonicalDetails, selectedRelations, institutionalPeople,
+    documentedContributions, selectedContact, selectedPath,
+  } = model;
+  const displayName = (node: PublicCleanlinessOrganizationNode) => resolvePublicCleanlinessDisplayName(node, fr);
   const displayDescription = (node: PublicCleanlinessOrganizationNode) => fr ? node.description : DESCRIPTION_EN[node.id] ?? node.description;
   const kindLabel = (kind: PublicCleanlinessOrganizationNode["kind"]) => text.kinds[kind];
   const statusLabel = (status: PublicCleanlinessOrganizationNode["assignment"]) => text.assignment[status];
   const relationKindLabel = (kind: PublicCleanlinessOrganizationRelation["kind"]) => text.relationKinds[kind];
   const relationStatusLabel = (status: PublicCleanlinessOrganizationRelation["status"]) => text.relationStatus[status];
 
-  const updateFilters = (nextFilters: PublicCleanlinessFilters) => {
-    setFilters(nextFilters);
-    const nextVisible = filterPublicCleanlinessNodes(nextFilters, datasets);
-    setSelectedId((current) => nextVisible.some((node) => node.id === current) ? current : nextVisible[0]?.id ?? "");
-  };
+  const { updateFilters, selectRelatedNode, selectTreeNode } = usePublicCleanlinessSelection({
+    filters, setFilters, setSelectedId, setCollapsed, datasets, includedIds, nodeById, getPath, navigationRef,
+  });
   const updateFilter = <K extends keyof PublicCleanlinessFilters>(key: K, value: PublicCleanlinessFilters[K]) => updateFilters({ ...filters, [key]: value });
-  const selectRelatedNode = (nodeId: string) => {
-    const related = nodeById.get(nodeId);
-    if (!related) return;
-    if (includedIds.has(nodeId)) {
-      setSelectedId(nodeId);
-      setCollapsed(current => {
-        const next = { ...current };
-        for (const node of getPath(nodeId)) next[node.id] = false;
-        return next;
-      });
-      return;
-    }
-    const nextFilters = {
-      ...filters,
-      arrondissement: filters.arrondissement === null || related.territoryIds.length === 0 || related.territoryIds.includes(`${filters.city}:${filters.arrondissement}`) ? filters.arrondissement : null,
-      service: "all",
-      query: "",
-    } satisfies PublicCleanlinessFilters;
-    updateFilters(nextFilters);
-    setSelectedId(nodeId);
-    setCollapsed((current) => {
-      const next = { ...current };
-      for (const node of getPath(nodeId)) next[node.id] = false;
-      return next;
-    });
-  };
-  useImperativeHandle(navigationRef, () => ({
-    openNode(id) {
-      const paris = getPublicCleanlinessCityDataset("Paris", datasets);
-      if (!paris?.nodes.some(node => node.id === id)) return false;
-      if (filters.city === "Paris") {
-        selectRelatedNode(id);
-      } else {
-        setFilters({ city: "Paris", arrondissement: null, service: "all", query: "" });
-        setSelectedId(id);
-        setCollapsed({});
-      }
-      return true;
-    },
-  }));
   const linkedActorId = selected && dataset?.city === "Paris" ? getNetworkActorId?.(selected) : null;
-  const selectTreeNode = (nodeId: string) => includedIds.has(nodeId) ? setSelectedId(nodeId) : selectRelatedNode(nodeId);
   const isSearching = filters.query.trim().length > 0;
-
-  const renderNode = (node: PublicCleanlinessOrganizationNode, depth: number): ReactNode => {
-    const children = (childrenById.get(node.id) ?? []).filter((id) => includedIds.has(id)).map((id) => nodeById.get(id)).filter((value): value is PublicCleanlinessOrganizationNode => Boolean(value));
-    const isCollapsed = !isSearching && (collapsed[node.id] ?? false);
-    const stateLabel = statusLabel(node.assignment);
-    return <li key={node.id}>
-      <div className="flex items-start gap-2" style={{ marginInlineStart: `${Math.min(depth, 4) * 0.5}rem` }}>
-        {children.length > 0 && !isSearching ? <button type="button" aria-label={`${isCollapsed ? text.expand : text.collapse} ${displayName(node)}`} aria-expanded={!isCollapsed} aria-controls={`org-children-${node.id}`} onClick={() => setCollapsed((current) => ({ ...current, [node.id]: !isCollapsed }))} className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--cmm-surface-border)] cmm-text-primary hover:bg-violet-500/10">{isCollapsed ? "+" : "−"}</button> : <span className="mt-1 inline-block h-8 w-8 shrink-0" aria-hidden="true" />}
-        <button type="button" aria-current={selected?.id === node.id ? "true" : undefined} data-assignment={node.assignment} onClick={() => selectTreeNode(node.id)} className={cn("min-w-0 flex-1 rounded-xl border px-3 py-2 text-left transition", selected?.id === node.id ? "border-violet-500 bg-violet-500/10" : "border-[var(--cmm-surface-border)] bg-[var(--cmm-surface-background-muted)] hover:border-violet-500/40")}>
-          <span className="flex flex-wrap items-center gap-2"><span className="font-bold cmm-text-primary">{displayName(node)}</span><span className="rounded-full border border-[var(--cmm-surface-border)] px-2 py-0.5 text-xs cmm-text-secondary">{kindLabel(node.kind)}</span><span className={cn("rounded-full border px-2 py-0.5 text-xs", STATUS_STYLE[node.assignment])}>{stateLabel}</span></span>
-        </button>
-      </div>
-      {children.length > 0 && !isCollapsed ? <ul id={`org-children-${node.id}`} className="mt-2 list-none space-y-2">{children.map((child) => renderNode(child, depth + 1))}</ul> : null}
-    </li>;
-  };
 
   const districtCount = cityOptions.find((city) => city.value === filters.city)?.arrondissementCount ?? 0;
   const districtLabel = (number: number) => fr
     ? getArrondissementMunicipalLabel(filters.city as ArrondissementCity, number)
     : `${filters.city} ${number}${number === 1 ? "st" : "th"} ${text.arrSuffix}`;
 
+  return <PublicCleanlinessOrganizationView
+    fr={fr} text={text} filters={filters} cityOptions={cityOptions} districtCount={districtCount}
+    districtLabel={districtLabel} dataset={dataset} needRoute={needRoute} need={need}
+    setNeed={setNeed} highlightNeed={highlightNeed} highlightedIds={highlightedIds} setHighlightNeed={setHighlightNeed}
+    viewMode={viewMode} setViewMode={setViewMode} zoom={zoom} setZoom={setZoom}
+    setCollapsed={setCollapsed} collapsed={collapsed} updateFilters={updateFilters}
+    updateFilter={updateFilter} selectRelatedNode={selectRelatedNode}
+    selectTreeNode={selectTreeNode} detailsRef={detailsRef}
+    relations={relations} sources={sources} nodeById={nodeById}
+    childrenById={childrenById} includedIds={includedIds} administrativeRoots={administrativeRoots}
+    standaloneRoots={standaloneRoots} standaloneRootIds={standaloneRootIds} selected={selected}
+    selectedPath={selectedPath} canonicalDetails={canonicalDetails} selectedRelations={selectedRelations}
+    setSelectedRelationId={setSelectedRelationId}
+    institutionalPeople={institutionalPeople} documentedContributions={documentedContributions}
+    selectedContact={selectedContact} linkedActorId={linkedActorId} selectedRelationId={selectedRelationId}
+    displayName={displayName} displayDescription={displayDescription} kindLabel={kindLabel}
+    statusLabel={statusLabel} relationKindLabel={relationKindLabel} relationStatusLabel={relationStatusLabel}
+    isSearching={isSearching} onOpenNetworkActor={onOpenNetworkActor}
+  />;
+}
+
+type OrganizationModel = ReturnType<typeof usePublicCleanlinessOrganizationModel>;
+
+type PublicCleanlinessOrganizationViewProps = {
+  fr: boolean;
+  text: typeof COPY.fr | typeof COPY.en;
+  filters: PublicCleanlinessFilters;
+  cityOptions: ReturnType<typeof getArrondissementCityOptions>;
+  districtCount: number;
+  districtLabel: (number: number) => string;
+  dataset: OrganizationModel["dataset"];
+  needRoute: OrganizationModel["needRoute"];
+  need: PublicCleanlinessNeed;
+  setNeed: (next: PublicCleanlinessNeed) => void;
+  highlightNeed: boolean;
+  highlightedIds?: Set<string>;
+  setHighlightNeed: (update: (value: boolean) => boolean) => void;
+  viewMode: "chart" | "list";
+  setViewMode: (mode: "chart" | "list") => void;
+  zoom: number;
+  setZoom: (update: number | ((value: number) => number)) => void;
+  setCollapsed: (update: (value: Record<string, boolean>) => Record<string, boolean>) => void;
+  collapsed: Record<string, boolean>;
+  updateFilters: (next: PublicCleanlinessFilters) => void;
+  updateFilter: <K extends keyof PublicCleanlinessFilters>(key: K, value: PublicCleanlinessFilters[K]) => void;
+  selectRelatedNode: (id: string) => void;
+  selectTreeNode: (id: string) => void;
+  detailsRef: { current: HTMLElement | null };
+  relations: readonly PublicCleanlinessOrganizationRelation[];
+  sources: OrganizationModel["sources"];
+  nodeById: Map<string, PublicCleanlinessOrganizationNode>;
+  childrenById: Map<string, string[]>;
+  includedIds: Set<string>;
+  administrativeRoots: PublicCleanlinessOrganizationNode[];
+  standaloneRoots: PublicCleanlinessOrganizationNode[];
+  standaloneRootIds: Set<string>;
+  selected: PublicCleanlinessOrganizationNode | null;
+  selectedPath: PublicCleanlinessOrganizationNode[];
+  canonicalDetails: OrganizationModel["canonicalDetails"];
+  selectedRelations: OrganizationModel["selectedRelations"];
+  institutionalPeople: OrganizationModel["institutionalPeople"];
+  documentedContributions: OrganizationModel["documentedContributions"];
+  selectedContact: OrganizationModel["selectedContact"];
+  linkedActorId: string | null | undefined;
+  selectedRelationId: string | null;
+  setSelectedRelationId: (id: string) => void;
+  displayName: (node: PublicCleanlinessOrganizationNode) => string;
+  displayDescription: (node: PublicCleanlinessOrganizationNode) => string;
+  kindLabel: (kind: PublicCleanlinessOrganizationNode["kind"]) => string;
+  statusLabel: (status: PublicCleanlinessOrganizationNode["assignment"]) => string;
+  relationKindLabel: (kind: PublicCleanlinessOrganizationRelation["kind"]) => string;
+  relationStatusLabel: (status: PublicCleanlinessOrganizationRelation["status"]) => string;
+  isSearching: boolean;
+  onOpenNetworkActor?: (actorId: string) => void;
+};
+
+function PublicCleanlinessOrganizationView(props: PublicCleanlinessOrganizationViewProps) {
+  const {
+    fr, text, filters, cityOptions, districtCount, districtLabel, dataset, needRoute, need,
+    setNeed, highlightNeed, highlightedIds, setHighlightNeed, viewMode, setViewMode, zoom, setZoom,
+    setCollapsed, collapsed, updateFilters, updateFilter, selectRelatedNode, selectTreeNode, detailsRef,
+    relations, sources, nodeById, childrenById, includedIds, administrativeRoots,
+    standaloneRoots, standaloneRootIds, selected, selectedPath, canonicalDetails, selectedRelations,
+    institutionalPeople, documentedContributions, selectedContact, linkedActorId, selectedRelationId, setSelectedRelationId,
+    displayName, displayDescription, kindLabel, statusLabel, relationKindLabel, relationStatusLabel,
+    isSearching, onOpenNetworkActor,
+  } = props;
   return <CmmSectionGroup>
     <section data-testid="public-cleanliness-organization" aria-labelledby="public-cleanliness-heading" className="rounded-3xl border border-[var(--cmm-surface-border)] bg-[var(--cmm-surface-background)] p-4 md:p-6">
       <div className="mb-6 max-w-3xl space-y-3">
@@ -314,116 +273,40 @@ export function PublicCleanlinessOrganization({
         <label className="text-xs font-bold cmm-text-secondary">{text.service}<select aria-label={text.serviceAria} value={filters.service} onChange={(event) => updateFilter("service", event.target.value as PublicCleanlinessFilters["service"])} className="cmm-input mt-1 block w-full">{Object.entries(text.serviceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="text-xs font-bold cmm-text-secondary">{text.search}<input type="search" aria-label={text.searchAria} value={filters.query} onChange={(event) => updateFilter("query", event.target.value)} placeholder={text.searchPlaceholder} className="cmm-input mt-1 block w-full placeholder:text-[var(--text-muted)]" /></label>
           </div>
-          <div className="overflow-hidden rounded-2xl border border-[var(--cmm-surface-border)] p-3 md:p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-sm font-black cmm-text-primary">{text.tree}</h3>
-              {needRoute ? <button type="button" aria-pressed={highlightNeed} className="rounded-lg border px-2 py-1 text-xs cmm-text-primary" onClick={()=>setHighlightNeed(v=>!v)}>{fr?"Mettre en évidence les interlocuteurs du besoin":"Highlight contacts for this need"}</button>:null}
-              <div className="flex flex-wrap items-center gap-2">
-                <div role="group" aria-label={fr ? "Mode d'affichage de l'organigramme" : "Organization chart view mode"} className="flex items-center gap-1 rounded-xl border border-[var(--cmm-surface-border)] bg-[var(--cmm-surface-background-muted)] p-1">
-                  <button type="button" aria-pressed={viewMode === "chart"} onClick={() => { setViewMode("chart"); setZoom(1); }} className={cn("rounded-lg px-3 py-1.5 text-xs font-semibold", viewMode === "chart" ? "bg-violet-500/20 cmm-text-primary" : "cmm-text-secondary")}>
-                    {fr ? "Organigramme" : "Org chart"}
-                  </button>
-                  <button type="button" aria-pressed={viewMode === "list"} onClick={() => { setViewMode("list"); setZoom(1); }} className={cn("rounded-lg px-3 py-1.5 text-xs font-semibold", viewMode === "list" ? "bg-violet-500/20 cmm-text-primary" : "cmm-text-secondary")}>
-                    {fr ? "Liste" : "List"}
-                  </button>
-                </div>
-                <div role="group" aria-label={text.zoom} className="flex items-center gap-2">
-                  <button type="button" aria-label={text.zoomOut} onClick={() => setZoom((value) => Math.max(viewMode === "chart" ? 0.2 : 0.7, Math.round((value - 0.1) * 10) / 10))} className="rounded-lg border border-[var(--cmm-surface-border)] px-3 py-2 text-sm cmm-text-primary">−</button>
-                  <button type="button" aria-label={text.zoomReset} onClick={() => setZoom(1)} className="min-w-16 rounded-lg border border-[var(--cmm-surface-border)] px-3 py-2 text-xs font-bold cmm-text-primary">{Math.round(zoom * 100)}%</button>
-                  <button type="button" aria-label={text.zoomIn} onClick={() => setZoom((value) => Math.min(viewMode === "chart" ? 60 : 1.4, Math.round((value + 0.1) * 10) / 10))} className="rounded-lg border border-[var(--cmm-surface-border)] px-3 py-2 text-sm cmm-text-primary">+</button>
-                </div>
-              </div>
-            </div>
-            {roots.length ? (
-              <div className="space-y-3">
-                {viewMode === "chart" ? (
-                  <PublicCleanlinessOrgChart
-                    fr={fr}
-                    administrativeRoots={roots}
-                    childrenById={childrenById}
-                    nodeById={nodeById}
-                    relations={relations}
-                    includedIds={includedIds}
-                    selectedId={selected?.id ?? null}
-                    collapsed={collapsed}
-                    isSearching={isSearching}
-                    zoom={zoom}
-                    treeLabel={text.tree}
-                    expandLabel={text.expand}
-                    collapseLabel={text.collapse}
-                    fitLabel={fr ? "Cadrer" : "Fit"}
-                    legendLabels={{
-                      confirmed: text.assignment.confirmed,
-                      historical: text.assignment.historical,
-                      unknown: text.assignment.unknown,
-                      nonHierarchyNote: fr ? "Les autres relations ne constituent pas des rattachements" : "Other links are not reporting lines",
-                    }}
-                    displayName={displayName}
-                    kindLabel={kindLabel}
-                    statusLabel={statusLabel}
-                    statusStyle={STATUS_STYLE}
-                    onSelect={selectTreeNode}
-                    onToggleCollapse={(nodeId, next) => setCollapsed((current) => ({ ...current, [nodeId]: next }))}
-                    onResetView={() => setZoom(1)}
-                    onZoomChange={setZoom}
-                    highlightedIds={highlightedIds}
-                    onSelectRelation={id => { const edge=relations.find(item=>item.id===id); if (!edge) return; selectRelatedNode(edge.from); setSelectedRelationId(id); }}
-                  />
-                ) : (
-                  <div className="max-h-[38rem] overflow-auto">
-                    <div className="min-w-0" style={{ fontSize: `${zoom}rem` }}>
-                      <ul aria-label={text.tree} className="list-none space-y-2">{administrativeRoots.map(rootNode => renderNode(rootNode, 0))}</ul>
-                    </div>
-                  </div>
-                )}
-                {viewMode === "list" && standaloneRoots.length ? <details className="rounded-xl border border-[var(--cmm-surface-border)] bg-[var(--cmm-surface-background-muted)] p-2" open={Boolean(filters.query.trim()) || Boolean(selectedPath[0] && standaloneRootIds.has(selectedPath[0].id))}>
-                  <summary className="cursor-pointer text-sm font-semibold cmm-text-info">{text.standalone} ({standaloneRoots.length})</summary>
-                  <ul aria-label={text.standalone} className="mt-2 list-none space-y-2">{standaloneRoots.map(rootNode => renderNode(rootNode, 0))}</ul>
-                </details> : null}
-              </div>
-            ) : <p role="status" className="p-5 text-sm cmm-text-primary">{text.noResults}</p>}
-          </div>
-
-          <section aria-label={text.levels} className="rounded-2xl border border-[var(--cmm-surface-border)] bg-[var(--cmm-surface-background-muted)] p-4">
-            <h3 className="text-sm font-black cmm-text-primary">{text.levels}</h3>
-            {selectedPath.length ? <nav aria-label={text.levels} className="mt-3 flex flex-wrap items-center gap-2">{selectedPath.map((node, index) => <span key={node.id} className="flex items-center gap-2">{index > 0 ? <span aria-hidden="true" className="cmm-text-secondary">›</span> : null}<button type="button" aria-current={index === selectedPath.length - 1 ? "location" : undefined} onClick={() => selectTreeNode(node.id)} className="rounded-lg border border-[var(--cmm-surface-border)] px-3 py-2 text-left text-xs font-bold cmm-text-primary hover:bg-violet-500/10">{displayName(node)}</button></span>)}</nav> : <p className="mt-3 text-xs cmm-text-secondary">{text.noResults}</p>}
-            <h4 className="mt-4 text-xs font-bold uppercase tracking-wide cmm-text-secondary">{text.levelNext}</h4>
-            {nextLevelNodes.length ? <ul className="mt-2 flex flex-wrap gap-2">{nextLevelNodes.map((node) => <li key={node.id}><button type="button" onClick={() => selectTreeNode(node.id)} className="rounded-xl border border-[var(--cmm-surface-border)] bg-[var(--cmm-surface-background)] px-3 py-2 text-left text-xs font-semibold cmm-text-primary hover:border-violet-500/40">{text.explore}: {displayName(node)} <span className={cn("ml-1 inline-block rounded-full border px-2 py-0.5", STATUS_STYLE[node.assignment])}>{statusLabel(node.assignment)}</span></button></li>)}</ul> : <p className="mt-2 text-xs cmm-text-secondary">{text.noLevelChildren}</p>}
-          </section>
+          <PublicCleanlinessTreePanel
+            fr={fr} text={text} needRoute={Boolean(needRoute)} highlightNeed={highlightNeed}
+            viewMode={viewMode} zoom={zoom}
+            administrativeRoots={administrativeRoots} standaloneRoots={standaloneRoots}
+            standaloneRootIds={standaloneRootIds} selectedPath={selectedPath}
+            selected={selected} filters={filters} childrenById={childrenById}
+            nodeById={nodeById} relations={relations} includedIds={includedIds}
+            highlightedIds={highlightedIds}
+            collapsed={collapsed} isSearching={isSearching} displayName={displayName}
+            kindLabel={kindLabel} statusLabel={statusLabel}
+            onHighlightToggle={() => setHighlightNeed(value => !value)}
+            onViewModeChange={mode => { setViewMode(mode); setZoom(1); }}
+            onZoomChange={setZoom} onSelectTreeNode={selectTreeNode}
+            onToggleCollapse={(nodeId, next) => setCollapsed(current => ({ ...current, [nodeId]: next }))}
+            onSelectRelation={id => {
+              const edge = relations.find(item => item.id === id);
+              if (!edge) return;
+              selectRelatedNode(edge.from);
+              setSelectedRelationId(id);
+            }}
+          />
         </div>
 
-        <aside ref={detailsRef} tabIndex={-1} aria-live="polite" aria-label={text.selected} className="rounded-2xl border border-[var(--cmm-surface-border)] bg-[var(--cmm-surface-background-muted)] p-4">
-          {selected ? <>
-            <p className="text-xs font-black uppercase tracking-widest cmm-text-info">{text.selected} · {kindLabel(selected.kind)}</p>
-            <h3 className="mt-2 text-xl font-black cmm-text-primary">{displayName(selected)}</h3>
-            <p className="mt-3 text-sm leading-6 cmm-text-primary">{displayDescription(selected)}</p>
-            {linkedActorId && onOpenNetworkActor ? <button type="button" onClick={() => onOpenNetworkActor(linkedActorId)} className="mt-3 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-left text-sm font-semibold cmm-text-primary hover:bg-violet-500/20 focus-visible:ring-2 focus-visible:ring-violet-400">{fr ? "Voir dans le réseau des acteurs" : "View in the actor network"}</button> : null}
-            {canonicalDetails ? <PublicEntityDetails projection={canonicalDetails} fr={fr} selectedRelationId={selectedRelationId} onOpen={ref => { if (ref.institutionId) selectRelatedNode(ref.institutionId); else if (ref.networkActorId) onOpenNetworkActor?.(ref.networkActorId); }} /> : <>
-            <p data-assignment={selected.assignment} className={cn("mt-3 inline-flex rounded-full border px-3 py-1 text-xs font-bold", STATUS_STYLE[selected.assignment])}>{text.status}: {statusLabel(selected.assignment)}</p>
-            {selected.territoryIds.length ? <p className="mt-2 text-xs cmm-text-secondary">{text.territory}: {selected.territoryIds.map((id) => id.replace(`${filters.city}:`, `${filters.city} `)).join(", ")}</p> : <p className="mt-2 text-xs cmm-text-secondary">{text.assignmentUnknown}</p>}
-            {selected.legalEmployerId ? <p className="mt-2 text-xs cmm-text-secondary">{text.legalEmployer}: {nodeById.has(selected.legalEmployerId) ? displayName(nodeById.get(selected.legalEmployerId)!) : selected.legalEmployerId}</p> : null}
-            {selected.unitId ? <p className="mt-2 text-xs cmm-text-secondary">{text.unit}: {nodeById.has(selected.unitId) ? displayName(nodeById.get(selected.unitId)!) : selected.unitId}</p> : null}
-            {selectedContact ? <p className="mt-2 text-xs cmm-text-secondary">{text.contact}: <a href={selectedContact.url} target="_blank" rel="noopener noreferrer" className="cmm-text-info underline underline-offset-2" aria-describedby="cmm-new-tab-hint">{selectedContact.label}</a></p> : null}
-            {institutionalPeople.length ? <section className="mt-4"><h4 className="text-xs font-black uppercase tracking-wider cmm-text-primary">{fr ? "Personnes et affectations documentées" : "Documented people and assignments"}</h4><ul className="mt-2 space-y-2">{institutionalPeople.map(({ person, assignments }) => <li key={person.id} className="rounded-xl border border-[var(--cmm-surface-border)] p-3 text-xs cmm-text-primary"><button type="button" onClick={() => selectRelatedNode(person.id)} className="font-bold cmm-text-info underline">{displayName(person)}</button><ul className="mt-1 space-y-1">{assignments.map(({ role, relation, status }) => <li key={relation.id}>{displayName(role)} · {relationStatusLabel(status)}</li>)}</ul></li>)}</ul></section> : null}
-            {selectedRelations.length ? <section className="mt-4"><h4 className="text-xs font-black uppercase tracking-wider cmm-text-primary">{text.relationsTitle}</h4><ul className="mt-2 space-y-3">{selectedRelations.map((edge) => {
-              const relatedId = edge.from === selected.id ? edge.to : edge.from;
-              const related = nodeById.get(relatedId);
-              const relationSources = edge.sourceIds.map((id) => sources.find((source) => source.id === id)).filter((source): source is (typeof sources)[number] => Boolean(source));
-              return <li key={edge.id} className="rounded-xl border border-[var(--cmm-surface-border)] p-3 text-xs cmm-text-primary">
-                <p>{relationKindLabel(edge.kind)} · <span className={cn("inline-flex rounded-full border px-2 py-0.5", STATUS_STYLE[edge.status])}>{relationStatusLabel(edge.status)}</span></p>
-                {edge.validFrom || edge.validUntil ? <p className="mt-1 cmm-text-secondary">{fr ? "Période publiée" : "Published period"}: {edge.validFrom ?? "?"} → {edge.validUntil ?? "?"}</p> : null}
-                {related ? <button type="button" onClick={() => selectRelatedNode(related.id)} className="mt-2 text-left font-bold cmm-text-info underline underline-offset-2">{text.explore}: {displayName(related)}</button> : null}
-                <div className="mt-2"><span className="font-bold cmm-text-primary">{text.relationSource}:</span><ul className="mt-1 space-y-1">{relationSources.map((source) => <li key={source.id}><a href={source.url} target="_blank" rel="noopener noreferrer" className="cmm-text-info underline underline-offset-2" aria-describedby="cmm-new-tab-hint">{source.label}</a><span className="cmm-text-secondary"> · {text.verified} {source.verifiedAt}</span></li>)}</ul></div>
-              </li>;
-            })}</ul></section> : null}
-            {documentedContributions.length ? <section className="mt-4 text-xs cmm-text-primary"><h4 className="font-black uppercase tracking-wider cmm-text-primary">{fr ? "Contributions publiques documentées" : "Documented public contributions"}</h4><p className="mt-1 cmm-text-secondary">{fr ? "Relations reprises du réseau public, pas un partenariat CleanMyMap ni un engagement actuel." : "Relations from the public network; not a CleanMyMap partnership or current commitment."}</p><ul className="mt-2 space-y-2">{documentedContributions.map(item => <li key={item.id} className="rounded-xl border border-[var(--cmm-surface-border)] p-3">
-              <p className="font-semibold cmm-text-primary">{item.title}</p><button type="button" onClick={() => selectRelatedNode(item.otherId)} className="cmm-text-info underline">{item.otherName}</button><p className="mt-1">{item.summary}</p><p><a href={item.source.url} target="_blank" rel="noopener noreferrer" className="cmm-text-info underline" aria-describedby="cmm-new-tab-hint">{item.source.label}</a> · {item.source.verifiedAt}</p>
-            </li>)}</ul></section> : null}
-            {dataset ? <PublicStructureContextPanel key={selected.id} context={dataset === PARIS_PUBLIC_CLEANLINESS_DATASET ? projectPublicEntity({ institutionId: selected.id })?.structureContext ?? null : getInstitutionStructureContext(dataset, selected, PARIS_CLEANWALK_ACTORS)} fr={fr} /> : null}
-            <div className="mt-4"><h4 className="text-xs font-black uppercase tracking-wider cmm-text-primary">{text.sources}</h4><ul className="mt-2 space-y-2">{selected.sourceIds.map((id) => sources.find((item) => item.id === id)).filter((item): item is (typeof sources)[number] => Boolean(item)).map((item) => <li key={item.id}><a href={item.url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold cmm-text-info underline underline-offset-2" aria-describedby="cmm-new-tab-hint">{item.label}</a><p className="mt-0.5 text-xs cmm-text-secondary">{item.sourceContentDate ? `${text.sourceUpdated} ${item.sourceContentDate} · ` : ""}{text.verified} {item.verifiedAt} · {text.proof}: {text.evidenceLabels[item.evidence]}</p></li>)}</ul></div>
-            </>}
-          </> : <p role="status" className="text-sm cmm-text-primary">{text.noResults}</p>}
-        </aside>
+        <PublicCleanlinessDetailsPanel
+          fr={fr} text={text} selected={selected} dataset={dataset} selectedContact={selectedContact}
+          canonicalDetails={canonicalDetails} selectedRelations={selectedRelations}
+          institutionalPeople={institutionalPeople} documentedContributions={documentedContributions}
+          linkedActorId={linkedActorId} selectedRelationId={selectedRelationId} sources={sources}
+          nodeById={nodeById} displayName={displayName} displayDescription={displayDescription}
+          kindLabel={kindLabel} statusLabel={statusLabel} relationKindLabel={relationKindLabel}
+          relationStatusLabel={relationStatusLabel} onOpenNetworkActor={onOpenNetworkActor}
+          detailsRef={detailsRef}
+          onSelectRelated={selectRelatedNode}
+        />
       </div>}
       {dataset ? <PublicCleanlinessCoverageTable dataset={dataset} fr={fr} onSelect={nodeId => {
         selectRelatedNode(nodeId);
