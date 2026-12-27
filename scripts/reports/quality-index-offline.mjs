@@ -31,9 +31,9 @@ function validateManifest(manifest, { audit, auditedSha, runId }) {
     throw new Error(`Manifest ${audit} incohérent: originMain.`);
   }
   if (audit !== "profile-all" && typeof manifest.readProvenance !== "string") throw new Error(`Manifest ${audit} sans readProvenance.`);
-  const scopes = audit === "scope-integrity" ? ["web", "mobile", "node", "python", "all"] : ["web", "mobile", "all"];
+  const scopes = audit === "scope-integrity" ? ["web", "mobile", "node", "python", "sql", "all"] : ["web", "mobile", "all"];
   if (manifest.scope !== undefined && !scopes.includes(manifest.scope)) throw new Error(`Manifest ${audit} incohérent: scope.`);
-  if (!["PASS", "PASS_WITH_GRACE", "FAIL", "SKIPPED_BY_POLICY"].includes(manifest.status)) throw new Error(`Manifest ${audit} sans status valide.`);
+  if (!["PASS", "PASS_WITH_GRACE", "FAIL", "NOT_MEASURED", "SKIPPED_BY_POLICY"].includes(manifest.status)) throw new Error(`Manifest ${audit} sans status valide.`);
   return manifest;
 }
 
@@ -48,6 +48,7 @@ function reportStatus(audit, report) {
 function expectedOverallStatus(statuses) {
   if (statuses.includes("FAIL")) return "FAIL";
   if (statuses.includes("SKIPPED_BY_POLICY")) return "SKIPPED_BY_POLICY";
+  if (statuses.includes("NOT_MEASURED")) return "NOT_MEASURED";
   if (statuses.includes("PASS_WITH_GRACE")) return "PASS_WITH_GRACE";
   return "PASS";
 }

@@ -366,7 +366,13 @@ test("a single audit writes manifest, raw report and generated summary only belo
 test("all writes every gate and the aggregate as flat files for one run", async (t) => {
   const root = temporaryQualityRoot(t);
 
-    const result = await runQualityAudit("all", { root, runId: "run-all", snapshot: () => stableSnapshot, engine: async (audit) => fixtureResult(audit) });
+    const result = await runQualityAudit("all", {
+      root,
+      runId: "run-all",
+      snapshot: () => stableSnapshot,
+      engine: async (audit) => fixtureResult(audit),
+    });
+    assert.match(fs.readFileSync(result.allPaths.summary, "utf8"), /Couverture effective par scope & producteurs non mesurés/);
     const names = fs.readdirSync(path.join(root, "artifacts", "quality-audits", sha)).sort();
     assert.equal(names.length, 45);
     for (const audit of [...qualityAudits, "all"]) {
@@ -416,7 +422,7 @@ test("all keeps ui-density measurement failure non-blocking for historical gates
 
 });
 
-test("all reduces FAIL, SKIPPED_BY_POLICY and PASS_WITH_GRACE in runner priority order", async () => {
+test("all ignores unconfigured raw policy skips and preserves FAIL/PASS_WITH_GRACE priority", async () => {
   const withDuplicationGrace = async (audit) => {
     const result = fixtureResult(audit);
     if (audit !== "duplication") return result;
@@ -425,21 +431,13 @@ test("all reduces FAIL, SKIPPED_BY_POLICY and PASS_WITH_GRACE in runner priority
   const scenarios = [
     {
       runId: "run-status-skipped",
-      expected: "SKIPPED_BY_POLICY",
+      expected: "NOT_MEASURED",
       engine: async (audit) => audit === "cycles" ? { ...fixtureResult("cycles"), status: "SKIPPED_BY_POLICY", gateStatus: "SKIPPED_BY_POLICY" } : fixtureResult(audit),
     },
     {
       runId: "run-status-grace",
       expected: "PASS_WITH_GRACE",
       engine: withDuplicationGrace,
-    },
-    {
-      runId: "run-status-grace-skipped",
-      expected: "SKIPPED_BY_POLICY",
-      engine: async (audit) => {
-        if (audit === "cycles") return { ...fixtureResult("cycles"), status: "SKIPPED_BY_POLICY", gateStatus: "SKIPPED_BY_POLICY" };
-        return withDuplicationGrace(audit);
-      },
     },
     {
       runId: "run-status-fail",
@@ -474,23 +472,23 @@ test("all reduces FAIL, SKIPPED_BY_POLICY and PASS_WITH_GRACE in runner priority
   }
 });
 
-test("offline lit le run réel produit avec cycles SKIPPED_BY_POLICY", async (t) => {
+test("offline expose NOT_MEASURED pour un skip brut non configuré", async (t) => {
   const root = temporaryQualityRoot(t);
 
     const result = await runQualityAudit("all", {
       root,
-      runId: "run-offline-skipped",
+      runId: "run-offline-unmeasured",
       snapshot: () => stableSnapshot,
       engine: async (audit) => audit === "cycles"
         ? { ...fixtureResult("cycles"), status: "SKIPPED_BY_POLICY", gateStatus: "SKIPPED_BY_POLICY" }
-        : fixtureResult(audit),
+        : audit === "duplication"
+          ? { status: "NOT_MEASURED", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] }
+          : fixtureResult(audit),
     });
-    const offline = readOfflineQualityRun({ root, auditedSha: sha, runId: "run-offline-skipped" });
-    assert.equal(result.status, "SKIPPED_BY_POLICY");
-    assert.equal(offline.aggregateManifest.status, "SKIPPED_BY_POLICY");
-    assert.equal(offline.manifests.cycles.status, "SKIPPED_BY_POLICY");
-    assert.equal(offline.reports.cycles.status, "SKIPPED_BY_POLICY");
-    assert.equal(offline.manifests.complexity.status, "PASS");
+    const offline = readOfflineQualityRun({ root, auditedSha: sha, runId: "run-offline-unmeasured" });
+    assert.equal(result.status, "NOT_MEASURED");
+    assert.equal(offline.reports.cycles.status, "NOT_MEASURED");
+    assert.equal(offline.reports.duplication.status, "NOT_MEASURED");
 
 });
 

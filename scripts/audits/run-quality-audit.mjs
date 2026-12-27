@@ -52,9 +52,10 @@ import {
   retainQualityAuditArtifacts,
   writeAuditArtifactFiles,
 } from "./quality-audit-storage.mjs";
-import { isQualityAuditSkippedByPolicy } from "./quality-audit-policy.mjs";
+import { isQualityAuditSkippedByPolicy, summarizeQualityAuditStatus } from "./quality-audit-policy.mjs";
 import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mjs";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, isCompleteQualityMeasurement, planQualityAudit, qualityMeasurementStatus } from "./quality-audit-catalog.mjs";
+import { scopeCoverageSummary } from "./quality-scope-summary.mjs";
 import { consolidateQualityResults, createQualityProducers, describeQualityAnalysis, describeQualitySelectors, matchesQualityTargets, parseQualitySelectors, qualifyNativeQualityResult, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
 import { parseExplicitFileOptions } from "./quality-audit-options.mjs";
 import { auditCandidate, auditContractHelp, auditMetadata } from "./audit-contract.mjs";
@@ -215,7 +216,8 @@ function scopedDuplicationApplicationStatus(result) {
 }
 
 function statusForAudit(audit, result) {
-  if (result?.status === "SKIPPED_BY_POLICY") return "SKIPPED_BY_POLICY";
+  if (result?.status === "NOT_MEASURED") return "NOT_MEASURED";
+  if (result?.status === "SKIPPED_BY_POLICY") return isQualityAuditSkippedByPolicy(audit) ? "SKIPPED_BY_POLICY" : "NOT_MEASURED";
   if (audit !== "duplication" && result?.status === "FAIL") return "FAIL";
   if (audit === "dead-code") return hasBlockingDeadCodeFindings(result.comparison) ? "FAIL" : "PASS";
   if (audit === "duplication") {
@@ -883,7 +885,7 @@ async function executeAuditBatch(audits, { engine, root, snapshot, runId, scope 
     const status = statusForAudit(audit, raw);
     const attention = attentionRequired(audit, raw);
     const projection = audit === "duplication" ? duplicationProjectionMetadata(raw) : null;
-    const nativeResult = projection ? { ...raw, ...projection, status } : raw;
+    const nativeResult = raw && typeof raw === "object" ? { ...raw, ...(projection ?? {}), status } : raw;
     results.push({
       audit,
       result: nativeResult && typeof nativeResult === "object" ? qualifyNativeQualityResult(audit, nativeResult) : nativeResult,
@@ -960,11 +962,6 @@ function writeAuditManifests({ root, auditedHead, runId, generatedAt, results, f
   });
 }
 
-function summarizeAuditStatus(manifests) {
-  const statusPriority = ["FAIL", "SKIPPED_BY_POLICY", "PASS_WITH_GRACE"];
-  return statusPriority.find((status) => manifests.some((entry) => entry.status === status)) ?? "PASS";
-}
-
 async function buildAggregateInputs({ root, auditedHead, runId, documentationRunner, architectureBuilder, structure }) {
   const phase = "aggregate-inputs";
   const finishMemoryPhase = beginQualityAuditMemoryPhase(phase);
@@ -980,10 +977,7 @@ async function buildAggregateInputs({ root, auditedHead, runId, documentationRun
   } catch (error) {
     architecture = buildArchitectureCouplingProjection({ error });
   }
-  const result = {
-    documentation,
-    architecture: { ...architecture, structure: structure ?? null },
-  };
+  const result = { documentation, architecture: { ...architecture, structure: structure ?? null } };
   finishMemoryPhase();
   return result;
 }
@@ -1035,6 +1029,7 @@ function writeAggregateArtifacts({ root, auditedHead, runId, generatedAt, manife
       "",
       ...manifests.map((entry) => `- ${entry.audit}: **${entry.status}**, attention **${entry.attentionRequired ? "yes" : "no"}**`),
       `- documentation-maintainability: **${documentation.status}**, attention **${documentation.attentionRequired ? "yes" : "no"}**`,
+      ...scopeCoverageSummary(orchestration),
     ].join("\n") + "\n",
     fsApi,
   });
@@ -1104,7 +1099,7 @@ export async function runQualityAudit(mode, {
     const evaluatedManifests = mode === "all" ? manifests.filter((entry) => QUALITY_GATE_AUDITS.includes(entry.audit)) : manifests;
     const overallStatus = orchestration
       ? orchestration.executionStatus === "FAIL" ? "FAIL" : orchestration.policyStatus
-      : summarizeAuditStatus(evaluatedManifests);
+      : summarizeQualityAuditStatus(evaluatedManifests);
     const overallAttention = manifests.some((entry) => entry.attentionRequired);
     let allPaths = null;
     let projectionPaths = null;
@@ -1222,7 +1217,7 @@ export async function runQualityProfile(mode, {
       // changes to either selected files or their reference peers.
       const proof = git(["status", "--porcelain", "--untracked-files=normal"], root)
         ? null : duplicationProofLoader({ root, auditedSha: start.auditedHead });
-      if (!proof && !options.measure) return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] };
+      if (!proof && !options.measure) return { status: "NOT_MEASURED", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] };
       if (!scopes.length) return { status: "PASS", measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SELECTED_FILES", results: [] };
       const before = proof ? null : captureDuplicationBaselines(root);
       const nativeResult = proof ?? duplicationRunner({ scopes, justificationScopes: scopes, publicationRoot: null });
@@ -1238,17 +1233,17 @@ export async function runQualityProfile(mode, {
     }
     if (id === "duplication" && !options.measure) {
       const proof = duplicationProofLoader({ root, auditedSha: start.auditedHead });
-      if (!proof) return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] };
+      if (!proof) return { status: "NOT_MEASURED", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] };
       return {
         ...proof, scope: "all", measurementStatus: "MEASURED",
         status: proof.results.some((entry) => entry.comparison.status === "FAIL") ? "FAIL" : "PASS",
       };
     }
     if (id === "coverage-duplication" && !previousResults.duplication?.results?.length) {
-      return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "DUPLICATION_MEASUREMENT_UNAVAILABLE" };
+      return { status: "NOT_MEASURED", measurementStatus: "NOT_MEASURED", reason: "DUPLICATION_MEASUREMENT_UNAVAILABLE" };
     }
     if (id === "coverage-duplication" && previousResults.duplication?.evidenceScope === "SELECTED_FILES") {
-      return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "GLOBAL_DUPLICATION_METRICS_UNAVAILABLE" };
+      return { status: "NOT_MEASURED", measurementStatus: "NOT_MEASURED", reason: "GLOBAL_DUPLICATION_METRICS_UNAVAILABLE" };
     }
     let firstCoverageRead = true;
     const coverageDuplicationRunner = (settings) => runCoverageDuplicationDiagnostic({
@@ -1415,8 +1410,7 @@ export async function runQualityProfile(mode, {
       orchestration.contract.completeness = "PARTIAL";
       orchestration.contract.limits.push("LEGACY_PROJECTION_FAILED");
     }
-    // The legacy aggregate can exceed the export input limit and has a different
-    // shape. Persist the consolidated contract separately for the canonical export.
+    // The legacy aggregate can exceed export limits; persist the consolidated contract separately.
     const exportPaths = createAuditPaths({ root, auditedHead: start.auditedHead, audit: "profile-all", runId });
     const contract = { ...orchestration.contract };
     delete contract.findings;

@@ -14,6 +14,7 @@ test("les axes de mesure, de politique et d'exécution restent indépendants", (
     [{ status: "PASS", measurementStatus: "PARTIAL" }, "PASS", "NOT_MEASURED", "PARTIAL", 0, 1],
     [{ status: "PASS", measurementStatus: "STALE" }, "PASS", "NOT_MEASURED", "PARTIAL", 0, 1],
     [{ status: "NOT_MEASURED" }, "PASS", "NOT_MEASURED", "PARTIAL", 0, 1],
+    [{ status: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING" }, "PASS", "NOT_MEASURED", "PARTIAL", 0, 1],
     [{ measurementStatus: "NOT_APPLICABLE", reason: "outside scope" }, "PASS", "NOT_APPLICABLE", "COMPLETE", 0, 0],
     [{ measurementStatus: "NOT_APPLICABLE" }, "PASS", "NOT_MEASURED", "PARTIAL", 0, 1],
     [{ status: "PASS", measurementStatus: "invalid" }, "FAIL", "NOT_MEASURED", "PARTIAL", 1, 1],

@@ -66,6 +66,7 @@ export const QUALITY_CATALOG = Object.freeze(Object.fromEntries(Object.entries(d
   nativeControl: QUALITY_CONTROL_ROUTES[id] ?? null,
   targets: targets[id] ?? ["any"],
   selectionMode: selectedFileProducers.has(id) ? "SELECTED_FILES" : "GLOBAL",
+  scopeSpecific: Object.hasOwn(entry, "scopes"),
   ...entry,
 })])));
 

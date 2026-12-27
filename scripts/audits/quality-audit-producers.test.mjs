@@ -272,10 +272,14 @@ test("les projections conservent les limites de mesure et les sources de dette",
   assert.equal(partial.measurementStatus, "PARTIAL");
   assert.deepEqual(partial.foldersRequiringReview, ["folder"]);
   const debt = await run("debt-prioritization", [
-    ["hotspots", { findings: [{ file: "a" }] }], ["testability", {}],
-    ["maintainability", { findings: [{ file: "b" }] }],
+    ["hotspots", { findings: [{ file: "a" }, { file: "apps/mobile/vendor/pkg/index.ts" }, { file: "apps/mobile/features/map/map.ts" }, { file: "apps/mobile/features/map/map.ts", fileB: "apps/mobile/vendor/pkg/index.ts" }] }], ["testability", {}],
+    ["maintainability", { findings: [{ file: "b" }, { path: "apps/mobile/vendor/pkg/index.ts" }] }],
   ]);
-  assert.deepEqual(debt.findings, [{ file: "a", source: "hotspots" }, { file: "b", source: "maintainability" }]);
+  assert.deepEqual(debt.findings, [
+    { file: "a", source: "hotspots" },
+    { file: "apps/mobile/features/map/map.ts", source: "hotspots" },
+    { file: "b", source: "maintainability" },
+  ]);
   const missing = await run("module-test-metrics", []);
   const mutation = await run("mutation", []);
   assert.equal(missing.measurementStatus, "NOT_MEASURED");
@@ -449,6 +453,10 @@ test("les profils ciblés attestent les exclusions et les preuves manquantes", a
 });
 
 test("the runtime matrix follows engine roots and extensions", () => {
+  assert.equal(QUALITY_CATALOG.cycles.scopeSpecific, true);
+  assert.equal(QUALITY_CATALOG.duplication.scopeSpecific, false);
+  assert.equal(matchesQualityTargets("apps/mobile/vendor/maps/index.ts", ["maintainability"]), false);
+  assert.equal(matchesQualityTargets("apps/mobile/features/maps/index.ts", ["maintainability"]), true);
   const cases = [
     ["apps/web/src/a.ts", [true, true, true, true]],
     ["apps/web/instrumentation.ts", [false, false, true, false]],

@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { analyzeMaintainabilitySources } from "./check-maintainability.mjs";
+import { analyzeMaintainabilitySources, isCanonicalSourcePath } from "./check-maintainability.mjs";
 import { profileFunctionControlFlow } from "./control-flow-profile.mjs";
 
 const fixturePath = "apps/web/src/maintainability-fixture.ts";
+
+test("maintainability exclut vendor et conserve les features mobile", () => {
+  assert.equal(isCanonicalSourcePath("apps/mobile/vendor/maps/index.ts"), false);
+  assert.equal(isCanonicalSourcePath("apps/mobile/features/maps/index.ts"), true);
+});
 
 const fixtureSource = `
 function complex(value: number, other: number) {

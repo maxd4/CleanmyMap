@@ -368,6 +368,8 @@ test("the complexity producer includes CommonJS runtime sources and rejects unsu
   assert.equal(isComplexitySourcePath("apps/mobile/scripts/maestro-runtime-config.js"), true);
   assert.equal(isComplexitySourcePath("apps/mobile/scripts/maestro-runtime-config.jsx"), true);
   assert.equal(isComplexitySourcePath("apps/mobile/scripts/maestro-runtime-config.json"), false);
+  assert.equal(isComplexitySourcePath("apps/mobile/vendor/map/index.ts"), false);
+  assert.equal(isComplexitySourcePath("apps/mobile/features/map/index.ts"), true);
   assert.deepEqual(listFunctionMetadata("apps/mobile/scripts/maestro-runtime-config.cjs", "function resolve(config) { return config; } module.exports = { resolve };" )
     .map(({ functionIdentity, line, functionStartLine, functionEndLine }) => ({ functionIdentity, line, functionStartLine, functionEndLine })),
   [{ functionIdentity: "named:resolve#1", line: 1, functionStartLine: 1, functionEndLine: 1 }]);

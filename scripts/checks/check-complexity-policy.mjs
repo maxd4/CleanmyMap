@@ -39,7 +39,9 @@ function normalizeRepositoryPath(file) {
 }
 
 export function isComplexitySourcePath(file) {
-  return /\.(?:cjs|mjs|js|jsx|ts|tsx)$/.test(normalizeRepositoryPath(file));
+  const normalized = normalizeRepositoryPath(file);
+  return /\.(?:cjs|mjs|js|jsx|ts|tsx)$/.test(normalized)
+    && !normalized.startsWith("apps/mobile/vendor/");
 }
 
 function git(args) {

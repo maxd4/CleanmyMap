@@ -317,10 +317,10 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
         const coverage = dependency("coverage");
         const duplication = dependency("duplication");
         if (!duplication?.results?.length) {
-          return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "DUPLICATION_MEASUREMENT_UNAVAILABLE" };
+          return { status: "NOT_MEASURED", measurementStatus: "NOT_MEASURED", reason: "DUPLICATION_MEASUREMENT_UNAVAILABLE" };
         }
         if (duplication.evidenceScope === "SELECTED_FILES") {
-          return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "GLOBAL_DUPLICATION_METRICS_UNAVAILABLE" };
+          return { status: "NOT_MEASURED", measurementStatus: "NOT_MEASURED", reason: "GLOBAL_DUPLICATION_METRICS_UNAVAILABLE" };
         }
         // An aggregate measurement may reuse evidence and measure duplication.
         // It must never start an unbounded coverage campaign.
@@ -431,6 +431,7 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     }
     if (id === "debt-prioritization") {
       const findings = ["hotspots", "testability", "maintainability"].flatMap((name) => producerFindings(name, dependency(name))
+        .filter((finding) => !isVendoredMobileFinding(finding))
         .map((finding) => ({ ...finding, source: name })));
       return report(findings, { policyScope: "informational" });
     }
@@ -491,6 +492,11 @@ export function producerFindings(id, result) {
     });
   if (id === "duplication") return (result.results ?? []).flatMap((entry) => (entry.occurrences ?? []).map((occurrence) => ({ ...occurrence, scope: entry.scopeName })));
   return [];
+}
+
+function isVendoredMobileFinding(finding) {
+  return [finding?.file, finding?.path, finding?.fileA, finding?.fileB, finding?.from, finding?.to]
+    .some((file) => typeof file === "string" && file.replaceAll("\\", "/").startsWith("apps/mobile/vendor/"));
 }
 
 function findingLocations(finding, id, diagnostics) {
