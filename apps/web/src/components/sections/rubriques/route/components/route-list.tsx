@@ -39,9 +39,6 @@ export function RouteList({
                   </span>
                   {item.label}
                 </span>
-                <span className="inline-flex rounded-full border border-emerald-200/12 bg-[rgba(17,56,41,0.72)] px-2.5 py-1 cmm-text-small font-semibold text-emerald-50/86">
-                  {item.priorityReason}
-                </span>
               </button>
               <div className="shrink-0 space-y-2 sm:text-right">
                 <p className="rounded-2xl border border-emerald-200/12 bg-[rgba(17,56,41,0.72)] px-3 py-2 text-sm font-medium text-emerald-100/80">

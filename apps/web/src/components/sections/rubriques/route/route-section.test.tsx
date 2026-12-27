@@ -8,16 +8,17 @@ const mocks = vi.hoisted(() => ({
   requestRecommendation: vi.fn(),
   requestNearestRelevantRoute: vi.fn(),
   routerPush: vi.fn(),
+  routeError: null as Error | null,
   routeData: {
     status: "ok",
     dataStatus: "complete",
-    routeGeometry: { mode: "fallback" },
+    routeGeometry: { mode: "fallback", coordinates: [] },
     origin: { source: "browser" },
   } as Record<string, unknown>,
 }));
 
 vi.mock("@clerk/nextjs", () => ({ useUser: mocks.useUser }));
-vi.mock("next/dynamic", () => ({ default: (loader: () => Promise<unknown>) => { void loader().catch(() => undefined); return () => null; } }));
+vi.mock("next/dynamic", () => ({ default: (loader: () => Promise<unknown>) => { void loader().catch(() => undefined); return () => <div data-route-map />; } }));
 vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.routerPush }) }));
 vi.mock("@/components/ui/cmm-skeleton", () => ({ CmmSkeleton: () => null }));
@@ -27,20 +28,20 @@ vi.mock("framer-motion", () => ({ AnimatePresence: ({ children }: { children: Re
 vi.mock("./components/route-summary-cards", () => ({ RouteSummaryCards: () => null }));
 vi.mock("./components/route-constraints-form", () => ({ RouteOptionsForm: () => null }));
 vi.mock("./components/route-assistant", () => ({ RouteAssistant: () => null }));
-vi.mock("./components/route-list", () => ({ RouteList: () => null }));
+vi.mock("./components/route-list", () => ({ RouteList: () => <div data-route-list /> }));
 vi.mock("./components/route-event-selector", () => ({ RouteEventSelector: () => <div data-route-event-selector /> }));
 vi.mock("./components/route-explanation", () => ({ RouteExplanation: () => <div data-route-explanation /> }));
-vi.mock("./components/route-pdf-export", () => ({ RoutePdfExport: ({ onUsePatterns }: { onUsePatterns: () => void }) => <button type="button" onClick={onUsePatterns}>Use patterns</button> }));
+vi.mock("./components/route-pdf-export", () => ({ RoutePdfExport: ({ onUsePatterns }: { onUsePatterns: () => void }) => <button type="button" data-route-pdf onClick={onUsePatterns}>Use patterns</button> }));
 vi.mock("./components/route-weather-summary", () => ({ RouteWeatherSummary: () => <div data-route-weather-summary /> }));
 vi.mock("./components/route-alternative-comparison", () => ({ RouteAlternativeComparison: () => <div data-route-alternative-comparison /> }));
-vi.mock("./route-origin", () => ({ getRouteOriginLabel: () => "", getRouteRecommendationErrorMessage: () => "" }));
+vi.mock("./route-origin", () => ({ getRouteOriginLabel: () => "", getRouteRecommendationErrorMessage: () => "Le calcul de l’itinéraire a échoué. Réessayez." }));
 vi.mock("./hooks/use-route-data", () => ({
   useRouteData: () => ({
     options: { priorityVsTravel: 65, travelBudgetMinutes: 60, maxStops: 6 },
     setOptions: vi.fn(),
     data: mocks.routeData,
     isLoading: false,
-    error: null,
+    error: mocks.routeError,
     picks: [],
     totalKm: 0,
     totalMinutes: 0,
@@ -163,7 +164,7 @@ function buildRouteResults(overrides: Record<string, unknown> = {}) {
       setRiskHeatmapCategory={() => undefined}
       groupRoutes={groups as never}
       visibleStops={[]}
-      visibleGeometry={{} as never}
+      visibleGeometry={{ coordinates: [] } as never}
       totalKm={4}
       totalMinutes={26}
       serviceMinutes={null}
@@ -193,13 +194,20 @@ describe("RouteSection explainability wiring", () => {
     Object.assign(mocks.routeData, {
       status: "ok",
       dataStatus: "complete",
-      routeGeometry: { mode: "fallback" },
+      routeGeometry: { mode: "fallback", coordinates: [] },
       origin: { source: "browser" },
       groupRoutes: [],
     });
+    mocks.routeError = null;
   });
 
   it("keeps the event selector and trigger in the route domain without hypothesis explanation clutter", () => {
+    Object.assign(mocks.routeData, {
+      sourceHealth: { warnings: ["SUPABASE_SOURCE_DEGRADED"] },
+      proactiveAssistant: {
+        hotspots: [{ label: "Hotspots détectés - signal 9/10", reason: "Signaux opérationnels · Pression événement · Actions récentes | Spots" }],
+      },
+    });
     const markup = renderToStaticMarkup(
       <EffectiveAuthStateProvider localDevAuth={{ active: true, role: "benevole" }}>
         <RouteSection />
@@ -208,6 +216,22 @@ describe("RouteSection explainability wiring", () => {
     expect(markup).toContain("data-route-event-selector");
     expect(markup).not.toContain("data-route-explanation");
     expect(markup).toContain("Calculer la recommandation");
+    expect(markup).not.toContain("Hotspots détectés");
+    expect(markup).not.toContain("Signaux opérationnels");
+    expect(markup).not.toContain("Pression événement");
+    expect(markup).not.toContain("SUPABASE_SOURCE_DEGRADED");
+  });
+
+  it("keeps a clear accessible alert when route calculation fails", () => {
+    mocks.routeError = new Error("network unavailable");
+    const markup = renderToStaticMarkup(
+      <EffectiveAuthStateProvider localDevAuth={{ active: true, role: "benevole" }}>
+        <RouteSection />
+      </EffectiveAuthStateProvider>,
+    );
+
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain("Le calcul de l’itinéraire a échoué. Réessayez.");
   });
 
   it("attaches a valid current result directly without planner navigation", async () => {
@@ -271,6 +295,20 @@ describe("RouteSection explainability wiring", () => {
     expect(markup).not.toContain("projection-v1");
     expect(markup).not.toContain("inconnu (géométrie non vérifiable)");
     expect(markup).not.toContain("La durée d’action complète n’est pas encore fiable");
+  });
+
+  it("places the summary, map, group selection, steps and PDF in volunteer reading order", () => {
+    const markup = renderRouteResults();
+    const positions = [
+      markup.indexOf("4.00 km"),
+      markup.indexOf("data-route-map"),
+      markup.indexOf("Tous les groupes"),
+      markup.indexOf("data-route-list"),
+      markup.indexOf("data-route-pdf"),
+    ];
+
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((left, right) => left - right));
   });
 
   it("renders a simplified English loop with meeting point coordinates only", () => {

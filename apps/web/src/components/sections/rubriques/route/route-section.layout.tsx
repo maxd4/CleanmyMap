@@ -4,10 +4,9 @@ import { CmmSkeleton } from "@/components/ui/cmm-skeleton";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { Info } from "lucide-react";
 import { motion } from "framer-motion";
-import { RouteAssistant } from "./components/route-assistant";
 import { RouteOriginAndTriggerControls } from "./route-section.controls";
 import { RouteResults } from "./route-section.results";
-import { getRouteOriginLabel, getRouteRecommendationErrorMessage } from "./route-origin";
+import { getRouteRecommendationErrorMessage } from "./route-origin";
 import { deriveRouteSectionState } from "./route-section.model";
 import type { RouteMultiRouteDisplayMode, RouteResponse } from "./route-types";
 import type { PlannerActionHandoff } from "@/lib/route/route-operational";
@@ -45,8 +44,8 @@ function RouteSectionStatusMessages({
   return <>
     {isLoading ? <CmmCard tone="emerald" variant="muted" size="md" className="space-y-4"><CmmSkeleton className="h-8 w-1/3 rounded-xl" /><div className="grid grid-cols-2 gap-3"><CmmSkeleton className="h-20 rounded-2xl" /><CmmSkeleton className="h-20 rounded-2xl" /></div><CmmSkeleton className="h-[min(48vh,28rem)] rounded-2xl" /></CmmCard> : null}
     {error ? <motion.div initial={{ opacity: 1, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} role="alert" className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-950"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><Info size={20} aria-hidden="true" /></div><p className="text-sm font-bold leading-snug">{getRouteRecommendationErrorMessage(error, fr)}</p></motion.div> : null}
-    {dataStatusMessage && data ? <div role="status" data-route-status={data.status} data-route-data-status={data.dataStatus} className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950"><p>{dataStatusMessage}</p>{data.isTruncated ? <p className="mt-1 text-xs font-medium text-amber-900/75">{fr ? "Le volume chargé a atteint la limite de recommandation." : "The loaded volume reached the recommendation limit."}</p> : null}{data.sourceHealth.warnings.map((warning) => <p key={warning} className="mt-1 text-xs font-medium text-amber-900/75">{warning}</p>)}</div> : null}
-    {data ? <p role="status" data-route-origin-source={data.origin.source} className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-950">{fr ? "Point de départ utilisé : " : "Starting point used: "}{getRouteOriginLabel(data.origin.source, fr)}</p> : null}
+    {dataStatusMessage && data ? <div role="status" data-route-status={data.status} data-route-data-status={data.dataStatus} className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950"><p>{dataStatusMessage}</p>{data.isTruncated ? <p className="mt-1 text-xs font-medium text-amber-900/75">{fr ? "Le nombre de points proposés a atteint sa limite." : "The number of suggested stops reached its limit."}</p> : null}</div> : null}
+    {data?.origin.source === "approximate_saved_area" ? <p role="status" data-route-origin-source={data.origin.source} className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-950">{fr ? "Départ approximatif : vérifiez le point de rendez-vous sur la carte." : "Approximate start: check the meeting point on the map."}</p> : null}
     {attachmentResult?.data === data && attachmentResult && !attachmentResult.ok ? <p role="alert" className="text-sm font-semibold text-rose-700">Le parcours n’a pas pu être rattaché. Vérifiez le formulaire et recalculez si nécessaire.</p> : null}
     {onAttachRecommendation && attachmentResult?.data === data && attachmentResult?.ok ? <p role="status" className="text-sm font-semibold text-emerald-800">Parcours rattaché au formulaire.</p> : null}
   </>;
@@ -73,7 +72,6 @@ return (
               recommendationRequested={recommendationRequested}
               requestRecommendation={requestRecommendation}
             />
-            <RouteAssistant data={data} hasData={hasData} fr={fr} />
           </div>
         </aside>
         <section aria-label={fr ? "Résultats de l’itinéraire" : "Route results"} className="min-w-0 space-y-4">
