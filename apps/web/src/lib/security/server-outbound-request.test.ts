@@ -27,7 +27,7 @@ describe("server outbound request policy", () => {
     expect(transport).toHaveBeenCalledWith(expect.objectContaining({
       url: expect.objectContaining({ hostname: "img.clerk.com" }),
       address: { address: "93.184.216.34", family: 4 },
-      timeoutMs: 1000,
+      timeoutMs: expect.any(Number),
       maxBytes: 1024,
     }));
   });
@@ -106,6 +106,38 @@ describe("server outbound request policy", () => {
     expect(firstAuthorization).toBe("Bearer secret");
     expect(transport.mock.calls[1]?.[0].headers.get("authorization")).toBeNull();
     expect(transport.mock.calls[1]?.[0].headers.get("cookie")).toBeNull();
+  });
+
+  it("uses one absolute timeout budget across DNS and redirects", async () => {
+    let now = 1_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const resolve = vi.fn(async () => {
+      if (resolve.mock.calls.length === 2) now += 7;
+      return publicDns();
+    });
+    const transport = vi.fn(async (input: { timeoutMs: number }) => {
+      if (transport.mock.calls.length === 1) {
+        now += 4;
+        return { status: 302, headers: new Headers({ location: "https://images.clerk.dev/avatar.png" }), body: new Uint8Array() };
+      }
+      return ok(String(input.timeoutMs));
+    });
+
+    try {
+      await expect(createServerOutboundRequester({ resolve, transport })("https://img.clerk.com/avatar.png", {
+        allowedHosts: ["img.clerk.com", "images.clerk.dev"],
+        maxBytes: 1024,
+        timeoutMs: 10,
+        maxRedirects: 1,
+      })).rejects.toThrow("Délai total de requête sortante dépassé.");
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(transport).toHaveBeenCalledOnce();
+    expect(transport.mock.calls[0]?.[0].timeoutMs).toBeGreaterThan(0);
+    expect(transport.mock.calls[0]?.[0].timeoutMs).toBeLessThanOrEqual(10);
   });
 
   it("blocks redirects outside the allowlist and oversized bodies", async () => {

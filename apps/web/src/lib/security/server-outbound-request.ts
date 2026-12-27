@@ -25,7 +25,7 @@ type TransportInput = {
 type TransportResponse = {
   status: number;
   headers: Headers;
-  body: Uint8Array;
+  body: Uint8Array<ArrayBuffer>;
 };
 
 type OutboundDependencies = {
@@ -67,14 +67,28 @@ async function resolveWithTimeout(
   timeoutMs: number,
   resolve: OutboundDependencies["resolve"],
 ): Promise<readonly ResolvedAddress[]> {
+  return await withTimeout(
+    resolve(hostname),
+    timeoutMs,
+    "Délai de résolution DNS dépassé.",
+  );
+}
+
+async function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message: string): Promise<T> {
   let rejectTimeout: (error: Error) => void = () => undefined;
   const timeoutPromise = new Promise<never>((_, reject) => { rejectTimeout = reject; });
-  const timeout = setTimeout(() => rejectTimeout(new Error("Délai de résolution DNS dépassé.")), timeoutMs);
+  const timeout = setTimeout(() => rejectTimeout(new Error(message)), timeoutMs);
   try {
-    return await Promise.race([resolve(hostname), timeoutPromise]);
+    return await Promise.race([operation, timeoutPromise]);
   } finally {
     clearTimeout(timeout);
   }
+}
+
+function remainingTime(deadline: number): number {
+  const remainingMs = deadline - Date.now();
+  if (remainingMs <= 0) throw new Error("Délai total de requête sortante dépassé.");
+  return remainingMs;
 }
 
 async function requestPinned(input: TransportInput): Promise<TransportResponse> {
@@ -101,6 +115,18 @@ async function requestPinned(input: TransportInput): Promise<TransportResponse> 
       headers: { ...Object.fromEntries(input.headers), host: input.url.host },
       signal: controller.signal,
     }, (response) => {
+      const status = response.statusCode ?? 0;
+      const headers = new Headers();
+      for (const [name, value] of Object.entries(response.headers)) {
+        if (typeof value === "string") headers.set(name, value);
+      }
+      if (REDIRECT_STATUSES.has(status) && headers.has("location")) {
+        settled = true;
+        clearDeadline();
+        response.destroy();
+        resolve({ status, headers, body: new Uint8Array(new ArrayBuffer(0)) });
+        return;
+      }
       const chunks: Buffer[] = [];
       let totalBytes = 0;
       const declaredLength = Number(response.headers["content-length"] ?? "");
@@ -121,13 +147,12 @@ async function requestPinned(input: TransportInput): Promise<TransportResponse> 
       });
       response.on("end", () => {
         clearDeadline();
-        const headers = new Headers();
-        for (const [name, value] of Object.entries(response.headers)) {
-          if (typeof value === "string") headers.set(name, value);
-        }
         if (settled) return;
         settled = true;
-        resolve({ status: response.statusCode ?? 0, headers, body: new Uint8Array(Buffer.concat(chunks)) });
+        const body = Buffer.concat(chunks);
+        const copy = new Uint8Array(new ArrayBuffer(body.byteLength));
+        copy.set(body);
+        resolve({ status, headers, body: copy });
       });
       response.on("error", (error) => fail(error));
     });
@@ -143,6 +168,7 @@ export function createServerOutboundRequester(dependencies: OutboundDependencies
     rawUrl: string | URL,
     options: ServerOutboundRequestOptions,
 ): Promise<Response> {
+    const deadline = Date.now() + options.timeoutMs;
     const allowedHosts = new Set(options.allowedHosts.map((host) => host.toLowerCase()));
     if (
       allowedHosts.size === 0 ||
@@ -160,19 +186,25 @@ export function createServerOutboundRequester(dependencies: OutboundDependencies
     for (let redirectCount = 0; ; redirectCount += 1) {
       const addresses = await resolveWithTimeout(
         url.hostname.replace(/^\[|\]$/g, ""),
-        options.timeoutMs,
+        remainingTime(deadline),
         dependencies.resolve,
       );
       if (addresses.length === 0 || addresses.some((address) => !isPublicIpAddress(address.address))) {
         throw new Error("Résolution DNS sortante non publique.");
       }
-      const result = await dependencies.transport({
-        url,
-        address: addresses[0]!,
-        headers,
-        timeoutMs: options.timeoutMs,
-        maxBytes: options.maxBytes,
-      });
+      const timeoutMs = remainingTime(deadline);
+      const result = await withTimeout(
+        dependencies.transport({
+          url,
+          address: addresses[0]!,
+          headers,
+          timeoutMs,
+          maxBytes: options.maxBytes,
+        }),
+        timeoutMs,
+        "Délai total de requête sortante dépassé.",
+      );
+      remainingTime(deadline);
       const location = result.headers.get("location");
       if (!REDIRECT_STATUSES.has(result.status) || !location) {
         if (result.body.byteLength > options.maxBytes) throw new Error("Réponse sortante trop volumineuse.");
