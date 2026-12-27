@@ -917,4 +917,32 @@ describe("SPOGOMI consumer components", () => {
     expect(JSON.stringify(renderer.toJSON())).not.toContain("requester-b");
     renderer.unmount();
   });
+
+  it("retries a presence regularization after POST and DELETE failures without changing division scope", async () => {
+    authState.isSignedIn = true;
+    const request = { id: "presence-1", requestKind: "presence_regularization", divisionId: "casual", status: "pending", providedContext: "Présence à confirmer", decisionMessage: null, createdAt: "2026-10-01T08:00:00Z" };
+    fetchMock.mockResolvedValueOnce(jsonResponse({ requests: [] }))
+      .mockResolvedValueOnce(jsonResponse({ error: "Écriture refusée" }, 503))
+      .mockResolvedValueOnce(jsonResponse({ request }, 201))
+      .mockResolvedValueOnce(jsonResponse({ error: "Annulation refusée" }, 409))
+      .mockResolvedValueOnce(jsonResponse({ request: { ...request, status: "cancelled" } }));
+    let renderer!: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(<SpogomiAdmissionRequestCard eventId="event-1" lifecycle="in_progress" initialDivisionId="casual" signInHref="/sign-in" divisions={[{ id: "casual", type: "casual", directRegistrationAvailable: false }]} />);
+      await flushEffects();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    const context = renderer.root.findByType("textarea");
+    act(() => { propsOf<TextareaProps>(context).onChange({ target: { value: "Présence constatée par le contrôle d’arrivée." } }); });
+    await act(async () => { findButton(renderer, "Envoyer la régularisation").props.onClick(); await flushEffects(); });
+    expect(renderer.root.findByProps({ role: "alert" }).props.children).toBe("Écriture refusée");
+    await act(async () => { findButton(renderer, "Envoyer la régularisation").props.onClick(); await flushEffects(); });
+    expect(JSON.parse(String((fetchMock.mock.calls[2]?.[1] as RequestInit).body))).toMatchObject({ requestKind: "presence_regularization", divisionId: "casual", providedContext: "Présence constatée par le contrôle d’arrivée." });
+    await act(async () => { findButton(renderer, "Annuler la demande").props.onClick(); await flushEffects(); });
+    expect(renderer.root.findByProps({ role: "alert" }).props.children).toBe("Annulation refusée");
+    await act(async () => { findButton(renderer, "Annuler la demande").props.onClick(); await flushEffects(); });
+    expect(JSON.parse(String((fetchMock.mock.calls[4]?.[1] as RequestInit).body))).toEqual({ requestId: "presence-1" });
+    expect(JSON.stringify(renderer.toJSON())).toContain("Envoyer la régularisation");
+    await act(async () => { renderer.unmount(); });
+  });
 });
