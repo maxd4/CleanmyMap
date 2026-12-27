@@ -448,9 +448,16 @@ Pour le mode guidé v1, qui peut omettre `volunteerCount` dans le mode, le serve
 utilise les effectifs fiables du snapshot ou de l’itinéraire actif ; sans preuve
 exploitable d’une redistribution, il refuse conservativement la proposition.
 Le mode guidé v1 conserve son absence de budget v2. L’application utilise une
-concurrence optimiste sur `actions.updated_at`
-et refuse par `409` une proposition construite depuis un état devenu obsolète,
+concurrence optimiste sur `actions.published_at` et `actions.updated_at` et
+refuse par `409` une proposition construite depuis un état devenu obsolète,
 afin de ne pas écraser une modification concurrente de `preparation_data`.
+
+**Limite de preuve R08 — `PARTIEL`.** Le test existant simule les écritures
+concurrentes ; aucune preuve PostgreSQL réelle ne démontre encore le
+compare-and-swap des deux horodatages. La réception complète de R09–R15 reste
+également ouverte : les tests ciblés ne remplacent pas une réception intégrée
+des parcours navigateur. Les campagnes E2E sont `SUSPENDED / NOT_RUN` selon la
+gouvernance globale ; ce statut ne constitue pas un `PASS`.
 
 Le flux de données est donc :
 
