@@ -1,12 +1,12 @@
 # PLAN | Enrichissement du risque de pollution par les infrastructures et micro-lieux urbains
 
-**Statut : `PLAN / PARTIAL PILOT` - snapshot OSM et calque UI livrés ; contrat complet différé.**<br>
+**Statut : `PLAN / PARTIAL PILOT` - pilote statique 5e/6e et snapshot expérimental de quatre familles Paris Data ; projection des micro-lieux différée.**<br>
 **Objet :** conserver le catalogue des données urbaines et le contrat d'intégration future des micro-lieux dans les scores prédictifs de mégots et de déchets de CleanMyMap.<br>
 **Chemin cible :** `documentation/plans/enrichissement-micro-lieux-risque-pollution.md`<br>
 **Périmètre pilote :** voies et espaces publics accessibles aux piétons de Paris intra-muros ; réutilisation à terme dans les communes françaises, y compris les petites villes.<br>
 **Établi le :** 1er novembre 2026.<br>
 **Référence de travail :** `maxd4/CleanmyMap`, branche `main`, documents canoniques consultés le 1er novembre 2026. Relire `main` avant toute intégration.<br>
-**Limite du pilote :** le snapshot statique 5e/6e et le calque facultatif sont intégrés sans activer le planner ni les annotations ; engager le contrat complet uniquement après satisfaction des conditions d'entrée de la section 2.
+**Limite du pilote :** le snapshot statique 5e/6e et le calque facultatif restent séparés du snapshot expérimental de micro-lieux. Aucun des deux n'active une contribution micro-lieu dans le planner ; engager cette projection uniquement après satisfaction des conditions d'entrée de la section 2.
 
 > Ce document est un inventaire exploitable et un plan de reprise, pas un calcul livré, un schéma de base de données approuvé, une preuve que toutes les sources ont été importées, ni une étude démontrant les coefficients de pollution. Les chiffres de risque éventuels doivent rester des hypothèses tant qu'ils ne sont pas calibrés. Aucun traitement de données ni aucune modification GitHub n'est effectué par ce fichier.
 
@@ -38,6 +38,12 @@ Le lot d'intégration reste `DEFERRED` tant que ces éléments ne sont pas dispo
 6. **Protocole d'évaluation** : métriques terrain, échantillonnage et protocole comparatif définis *avant* l'ajout de coefficients actifs.
 
 Il est possible de préparer un **catalogue hors runtime** plus tôt (repérage des sources, test de licences, petit échantillon de qualité). Cela ne doit pas changer les scores en production.
+
+### Phases 0–2 et état de réception
+
+- **Phase 0 — catalogue et snapshot hors requête : reçu pour le périmètre expérimental actuel.** L'importeur produit un snapshot versionné pour Vélib', marchés, événements municipaux et espaces verts. Il conserve licence déclarée, version de catalogue, date de rafraîchissement, géométrie d'origine et calendrier lorsqu'ils sont fournis. Le contrôle qualité couvre le schéma d'export et les limites d'import ; il ne constitue pas un inventaire exhaustif des sources P0/P1/P2, une baseline OSM, une mesure de complétude territoriale ni une vérification juridique indépendante de chaque licence.
+- **Phase 1 — identité et projection géographique : partiellement reçue à la frontière du snapshot.** Le contrat exige les quatre familles, les identités composites `source:id`, une géométrie GeoJSON WGS84 bornée et un calendrier typé par famille. Deux identifiants locaux égaux de familles différentes restent distincts. Aucune fusion sémantique bar/restaurant/terrasse, arrêt/abri, ni aucun rattachement à un côté de rue, une connexion piétonne, un accès ou une activité n'est déduit. Les sources ou calendriers absents restent inconnus ; les géométries invalides ne sont pas projetées.
+- **Phase 2 — projection dans le modèle et le planner : non engagée.** Elle reste conditionnée à tous les critères de la section 2. Les données expérimentales restent `rankingContribution: inactive`, hors de `buildFactors`, du prior morphologique et du chemin de requête ; les facteurs actifs de marché, d'événement et de morphologie ne reçoivent aucun second apport. La carte et le planner devront partager une projection/version unique si cette phase est autorisée. Aucune calibration de durée ni activation de modèle n'appartient à cette réception.
 
 ### Sources de vérité à relire à la reprise
 
@@ -252,9 +258,12 @@ Lister et qualifier les catalogues publics
 ## 9. Conditions d'activation scientifique et de reprise
 
 - L'activation de poids ou de seuils en production reste subordonnée aux conditions d'entrée de la section 2 et à une calibration indépendante sur relevés homogènes (**mégots comptés / 100 m** et **autres déchets comptés / 100 m**, avec largeur/surface inspectée si connue) séparés spatialement et temporellement des données d'entraînement ; sans gain reproductible démontré, les POI restent une couche exploratoire sans majoration automatique.
+- Une étude spatiale menée à Madrid peut motiver une hypothèse sur la distribution des mégots, mais ne valide ni son transfert à Paris ni un effet propre des stations Vélib' ; elle ne fournit aucun coefficient utilisable pour ce plan ([étude publiée dans Environmental Research](https://pubmed.ncbi.nlm.nih.gov/32004828/)).
 - L'extension aux sources P1 puis P2 dépend de la démonstration d'un gain marginal, sans formule différente par ville.
 
 ## 10. Scénarios d'acceptation obligatoires à la reprise
+
+Pour le snapshot expérimental déjà livré, la réception R12/R13 porte sur le contrat d'ingestion et la séparation avec les facteurs actifs, pas sur les futures fusions, projections de rue ou activations décrites ci-dessous. Le garde vérifie les quatre sources, leurs versions et fraîcheurs, les identités composites, les géométries, les calendriers et le statut `UNKNOWN` des données absentes. L'importeur reste hors hot path et aucune source expérimentale n'entre dans le classement. Les cas qui exigent un graphe piéton, une fusion inter-catalogues, un recalcul de modèle ou une preuve de sécurité demeurent des critères de la phase 2, pas des capacités acquises.
 
 1. Une rue possède trois tronçons et une terrasse : seul l'espace géographiquement pertinent reçoit l'influence ; la rue entière n'est pas artificiellement saturée.
 2. Bar BDCOM + restaurant OSM + terrasse Paris Data désignant **un établissement** : rapprochement explicite, pas de triple comptage.
@@ -306,4 +315,4 @@ Les références suivantes sont des **portails sources**, pas une preuve d'impor
 - [Base Adresse Nationale](https://adresse.data.gouv.fr/outils/telechargements)
 - [Apur, données de commerces](https://www.apur.org/fr/open-data-cartes/open-data/base-donnees-commerces-parisiens)
 
-**État final de ce document : `PLAN / DEFERRED`. Aucune donnée importée, aucune formule ajoutée, aucun hotspot implémenté, aucun test exécuté.**
+**État courant : `PLAN / DEFERRED` pour la projection des micro-lieux.** Le snapshot expérimental v2 et son importeur hors requête existent et leurs tests ciblés couvrent le contrat de données ; les facteurs expérimentaux restent hors ranking. Les sources plus larges, la fusion d'identités, le rattachement au graphe, la projection carte/planner, l'évaluation/calibration et les hotspots restent non livrés et soumis aux conditions de la section 2.

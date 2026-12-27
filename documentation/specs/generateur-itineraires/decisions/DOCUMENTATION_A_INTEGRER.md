@@ -20,7 +20,7 @@ Adapter les fiches route/alias et espace organisation, coordinateur, signalement
 
 « Les risques de mégots et de déchets restent distincts. Les stations de mobilité partagée sont un proxy expérimental de fréquentation dont l'effet propre n'est pas prouvé. Les marchés et événements sont des facteurs existants dont l'affinement temporel doit éviter les doubles contributions. Le contexte des parcs distingue intérieur calme et points fréquentés. Les nouveaux signaux non calibrés ne modifient pas le classement actif. L'absence de source ou de couverture est représentée comme inconnue. Les importations sont versionnées et réalisées hors chemin critique de la requête. »
 
-Le patch 05 modifie directement le plan `enrichissement-micro-lieux-risque-pollution.md`. Ne pas présenter les imports ou facteurs futurs comme CURRENT tant qu'ils ne sont pas exécutés et vérifiés.
+Le delta scientifique utile est transféré au plan `enrichissement-micro-lieux-risque-pollution.md` et aux owners du risque. Le snapshot des quatre familles reste expérimental et hors ranking ; les fusions, projections de rue et calibrations futures restent PLAN tant que les conditions d'entrée ne sont pas satisfaites.
 
 ## `documentation/plans/calques-carte-itineraire.md`
 
