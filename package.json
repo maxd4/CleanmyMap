@@ -88,6 +88,7 @@
     "quality:cycles": "node scripts/checks/check-cycles.mjs",
     "quality:structure": "node scripts/reports/quality-structure.mjs",
     "quality:gaming": "node scripts/checks/check-quality-gaming.mjs",
+    "check:lot-quality": "node scripts/checks/check-lot-quality-delta.mjs",
     "audit:quality": "node scripts/audits/run-audit-command.mjs audit:quality",
     "quality:scope": "node scripts/audits/run-audit-command.mjs audit:quality",
     "report:quality-index": "node --max-old-space-size=6144 scripts/reports/quality-file-index.mjs",

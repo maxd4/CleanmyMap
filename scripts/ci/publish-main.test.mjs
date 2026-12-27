@@ -7,7 +7,7 @@ import test from "node:test";
 
 import {
   captureWorktreeCandidate,
-  commitCandidate,
+  commitCandidate as commitCandidateImpl,
   diagnosePhantomCallerIndexDeletions,
   makeCandidateRevalidationError,
   publishMain as publishMainImpl,
@@ -23,6 +23,9 @@ import { prepareCommitAttributionIntent, readCommitAttributionIntent, readCommit
 import { reservePublicationAttempt } from "./validation-investigation-state.mjs";
 
 let fixtureTemplate;
+function commitCandidate(options) {
+  return commitCandidateImpl({ ...options, qualityDeltaExemptionReason: options.qualityDeltaExemptionReason ?? "isolated publisher unit fixture" });
+}
 test.after(() => { if (fixtureTemplate) removePathWithRetry(fixtureTemplate, { recursive: true }); });
 
 test("phantom caller-index deletion diagnostic reports without mutating index or worktree", () => {
@@ -144,6 +147,24 @@ test("publication refuses a patch that omits an attributed worktree file", (t) =
   const candidatePatch = execFileSync("git", ["diff", "--binary", "--full-index", "--", "README.md"], { cwd: root, encoding: "utf8" });
   assert.throws(() => captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["README.md", "other.txt"], candidatePatch }), /CANDIDATE_ATTRIBUTION_INVALID/);
   assert.equal(fs.readFileSync(path.join(root, "other.txt"), "utf8"), "untracked\n");
+});
+
+test("commitCandidate runs the lot quality gate before attribution and blocks on new findings", (t) => {
+  const root = fixtureRepository();
+  t.after(() => removePathWithRetry(root, { recursive: true }));
+  const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  fs.writeFileSync(path.join(root, "README.md"), "candidate\n");
+  const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["README.md"] });
+  t.after(() => candidate.cleanup());
+  let gateArgs;
+  assert.throws(() => commitCandidateImpl({
+    repositoryRoot: root,
+    candidate,
+    runPreCommit: false,
+    runCommand: (_executable, args) => { gateArgs = args; return { status: 1, stderr: "complexity: README.md:4" }; },
+  }), /DEPLOY_LOT_QUALITY_DELTA_FAILED.*complexity: README\.md:4/s);
+  assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), baseSha);
+  assert.deepEqual(gateArgs.slice(1), ["--base-ref=" + baseSha, "--files=README.md"]);
 });
 
 test("snapshot creation and verification reject unsafe filesystem entries", (t) => {

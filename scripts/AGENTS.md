@@ -98,6 +98,8 @@ par le gate ciblé canonique de `AGENTS.md`.
 
 Ne jamais exécuter `git commit` directement; utiliser `npm run publish:main` pour le flux attribué du lot. Le hook `.githooks/commit-msg` rejette tout message sans un unique trailer UUID `CleanMyMap-Attribution-Intent`; les commits créés par les chemins publisher/recovery utilisent `commit-tree` et y ajoutent leur intention avant création.
 
+Avant toute création d’un commit attribué, lancer `npm run check:lot-quality -- --base-ref=<base> --files=<chemins-exacts>` sur les seuls fichiers du lot, corriger les nouvelles violations complexity/functionLength et top-heavy, puis corriger chaque signal quality-gaming ou démontrer et consigner son faux positif. `commitCandidate` relance automatiquement ce contrôle sur son candidat isolé et bloque le commit si un signal reste. Les hooks Git restent inchangés et ne lancent aucun de ces moteurs. Une publication de secours hors code ou un faux positif démontré peut fournir `qualityDeltaExemptionReason` à `commitCandidate` uniquement avec une raison explicite, conservée dans la preuve d’attribution; ne pas employer cette exemption pour une violation réelle.
+
 - Distinguer `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`, `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE`. Réutiliser une preuve uniquement si ses entrées correspondent.
 - `run-validation-mode --auto-publish` exige `--candidate-patch-file` avec les seuls hunks attribués et
   `--candidate-file` avec leurs chemins exacts. Construire l'index isolé depuis `HEAD` . Le patch seul ne

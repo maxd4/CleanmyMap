@@ -627,6 +627,7 @@ export function commitCandidate({
   callerIndexLockTimeoutMs = CALLER_INDEX_LOCK_TIMEOUT_MS,
   callerIndexLockSleep = waitSynchronously,
   callerIndexReconciliation = null,
+  qualityDeltaExemptionReason = "",
   runCommand = (executable, args, env = process.env) => {
     const command = executable === "npm"
       ? packageManagerInvocation({ name: "npm", executable: process.platform === "win32" ? "npm.cmd" : "npm" })
@@ -682,6 +683,22 @@ export function commitCandidate({
 
     preserveSharedIndexBeforeRecovery("before initial candidate preflight");
     assertFinalizationCandidate("before pre-commit guard");
+    let lotQualityEvidence;
+    if (qualityDeltaExemptionReason) {
+      const reason = String(qualityDeltaExemptionReason).trim();
+      if (!reason) throw new Error("DEPLOY_LOT_QUALITY_EXEMPTION_REASON_REQUIRED");
+      lotQualityEvidence = { kind: "lot-quality-delta-exemption", reason, files: candidate.actualPaths };
+      console.warn(`LOT_QUALITY_DELTA_EXEMPTED: ${reason}`);
+    } else {
+      const qualityArgs = [path.join(repositoryRoot, "scripts/checks/check-lot-quality-delta.mjs"), `--base-ref=${candidate.baseSha}`];
+      for (const file of candidate.actualPaths) qualityArgs.push(`--files=${file}`);
+      const quality = runCommand(process.execPath, qualityArgs, { ...candidate.indexEnv, ...process.env });
+      if ((quality?.status ?? 1) !== 0) {
+        const detail = [quality?.stderr, quality?.stdout].filter(Boolean).join("\n").trim();
+        throw new Error(`DEPLOY_LOT_QUALITY_DELTA_FAILED: fix the new complexity/top-heavy findings or correct a proven quality-gaming false positive before committing.${detail ? `\n${detail}` : ""}`);
+      }
+      lotQualityEvidence = { kind: "lot-quality-delta", files: candidate.actualPaths, baseSha: candidate.baseSha };
+    }
     if (runPreCommit) {
       const guard = runCommand("npm", ["run", "precommit:guard"], commitEnv);
       if ((guard.status ?? 1) !== 0) throw new Error("DEPLOY_PUBLICATION_PRECOMMIT_FAILED");
@@ -698,7 +715,7 @@ export function commitCandidate({
       stagedPatchSha256: snapshot.manifest.stagedPatch.sha256,
       ownerAttribution: snapshot.manifest.ownerAttribution,
     }));
-    const commitEvidence = [...(candidate.evidence ?? []), ...recoveryEvidence, ...callerIndexReconciliationEvidence];
+    const commitEvidence = [...(candidate.evidence ?? []), lotQualityEvidence, ...recoveryEvidence, ...callerIndexReconciliationEvidence];
     const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths, scope: commitMessage || candidate.scope, evidence: commitEvidence });
     verifyCommitAttributionIntent({ repositoryRoot, intentId: intent.intentId, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths });
     const parentSha = candidate.baseSha;
