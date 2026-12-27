@@ -125,6 +125,48 @@ test("the thematic profiles have the declared composition", () => {
   assert.deepEqual(planQualityAudit("changed").requested, planQualityAudit("all").requested);
 });
 
+test("fast quality plans report slow producers as NOT_RUN and force PARTIAL", async () => {
+  const parsed = parseQualitySelectors(["--fast"], "all");
+  assert.equal(parsed.fast, true);
+  const plan = planQualityAudit("all");
+  const calls = [];
+  const results = await executeQualityPlan(plan, async (id) => {
+    calls.push(id);
+    return { status: "PASS", measurementStatus: "MEASURED", findings: [] };
+  }, { fast: parsed.fast });
+  for (const id of ["type-safety", "workspace-lint"]) {
+    const result = results.get(id);
+    assert.equal(result.status, "NOT_RUN");
+    assert.equal(result.executionStatus, "NOT_RUN");
+    assert.equal(result.measurementStatus, "NOT_RUN");
+    assert.equal(result.reason, "FAST_MODE_OMITS_SLOW_PRODUCER");
+    assert.ok(!calls.includes(id));
+  }
+  const consolidated = consolidateQualityResults(results, plan.requested);
+  assert.equal(consolidated.completeness, "PARTIAL");
+  assert.notEqual(consolidated.completeness, "COMPLETE");
+  for (const id of ["type-safety", "workspace-lint"]) {
+    const producer = consolidated.producers.find((entry) => entry.id === id);
+    assert.equal(producer.executionStatus, "NOT_RUN");
+    assert.equal(producer.measurementStatus, "NOT_RUN");
+    assert.equal(producer.policyStatus, "NOT_MEASURED");
+  }
+});
+
+test("the all quality runner forwards --fast to the producer plan", async () => {
+  const result = await runQualityProfile("all", {
+    options: parseQualitySelectors(["--fast"], "all"),
+    persist: false,
+    engine: async () => ({ status: "PASS", measurementStatus: "MEASURED", findings: [] }),
+  });
+  const orchestration = result.orchestration ?? result;
+  assert.equal(orchestration.completeness, "PARTIAL");
+  const producer = orchestration.producers.find((entry) => entry.id === "type-safety");
+  assert.equal(producer.executionStatus, "NOT_RUN");
+  assert.equal(producer.measurementStatus, "NOT_RUN");
+  assert.equal(producer.policyStatus, "NOT_MEASURED");
+});
+
 test("complexity-top-heavy plans only shared inventory, complexity and top-heavy for selected scope", async () => {
   const plan = planQualityAudit("complexity-top-heavy", { scope: "web" });
   assert.deepEqual(plan.requested, ["top-heavy", "complexity"]);

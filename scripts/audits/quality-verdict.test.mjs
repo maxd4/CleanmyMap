@@ -25,6 +25,10 @@ test("les axes de mesure, de politique et d'exécution restent indépendants", (
     assert.equal(qualityAuditExitCode({ orchestration: report }), normalExit);
     assert.equal(qualityAuditExitCode({ orchestration: report }, { strict: true }), strictExit);
   }
+  const skipped = qualityVerdict({ status: "NOT_RUN", executionStatus: "NOT_RUN", measurementStatus: "NOT_RUN" }, {
+    measurementStatus: "NOT_RUN", complete: false,
+  });
+  assert.deepEqual(skipped, { executionStatus: "NOT_RUN", policyStatus: "NOT_MEASURED" });
 });
 
 test("une erreur de producteur bloque ses dépendants et conserve les verdicts indépendants", async () => {

@@ -1318,7 +1318,7 @@ export async function runQualityProfile(mode, {
       return { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SELECTED_FILES" };
     }
     return execute(id, context);
-  });
+  }, { fast: options.fast });
   const selection = results.get("inventory")?.selection;
   const effectiveScope = ["web", "mobile"].includes(options.scope) ? options.scope : "all";
   for (const producer of plan.ordered) {

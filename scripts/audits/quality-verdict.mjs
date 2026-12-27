@@ -8,7 +8,7 @@ const isPresent = (value) => value !== null && value !== undefined;
 
 export function qualityVerdict(result, { measurementStatus, complete, informational = false }) {
   const invalid = !result || typeof result !== "object"
-    || (isPresent(result.executionStatus) && !["PASS", "FAIL"].includes(result.executionStatus))
+    || (isPresent(result.executionStatus) && !["PASS", "FAIL", "NOT_RUN"].includes(result.executionStatus))
     || (isPresent(result.policyStatus) && !policyValues.has(result.policyStatus))
     || (isPresent(result.status) && !nativeValues.has(result.status))
     || (isPresent(result.measurementStatus) && !nativeValues.has(result.measurementStatus)
@@ -26,7 +26,7 @@ export function qualityVerdict(result, { measurementStatus, complete, informatio
   else if (native === "PASS") policyStatus = "PASS";
   else if (native === "NOT_APPLICABLE") policyStatus = "NOT_APPLICABLE";
   else policyStatus = "NOT_MEASURED";
-  return { executionStatus: failed ? "FAIL" : "PASS", policyStatus,
+  return { executionStatus: failed ? "FAIL" : result?.executionStatus === "NOT_RUN" ? "NOT_RUN" : "PASS", policyStatus,
     ...(invalid ? { verdictDiagnostic: "INVALID_PRODUCER_VERDICT" } : {}) };
 }
 

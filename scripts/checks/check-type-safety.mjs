@@ -429,8 +429,7 @@ async function lintProjectBatch({ root, project, workspaceFiles, instrumentation
       }
     }
   } finally {
-    // Clear typescript-eslint's module-level TS Program/AST caches between workspaces
-    // and before subsequent audits so multi-GB TypeScript programs can be reclaimed.
+    // Release parser caches between projects and after workers; typed programs can span multiple GB.
     if (clearOnExit) clearCaches();
   }
   return { entry, findings, diagnostics, exceptions };
@@ -474,7 +473,7 @@ async function runTypedWorker({ root, project, workspaceFiles, policy }) {
 
 export async function analyzeTypeSafetySources({ root = process.cwd(), files, projects = projectDefinitions(root), eslintFactory, webBatchSize = WEB_BATCH_SIZE, scope = "all", executionMode = "bounded", availableBytes, typedWorkerRunner = isolatedTypedBatches } = {}) {
   if (!["bounded", "legacy"].includes(executionMode)) throw new RangeError("Unknown typed lint execution mode");
-  const policy = typeSafetyBatchPolicy({ availableBytes, batchSize: webBatchSize, batchesPerWorker: executionMode === "legacy" ? 1 : 4 });
+  const policy = typeSafetyBatchPolicy({ availableBytes, batchSize: webBatchSize, batchesPerWorker: executionMode === "legacy" ? 1 : 16 });
   if (executionMode === "legacy") {
     policy.batchSize = webBatchSize;
     policy.heapLimitMiB = null;

@@ -48,7 +48,7 @@ function isIdenticalTestSource(file) {
 }
 
 export function parseQualitySelectors(args, profile) {
-  const options = { scope: "all", files: [], baseRef: null, changed: profile === "changed", measure: false, strict: false, json: false, explicitFiles: false };
+  const options = { scope: "all", files: [], baseRef: null, changed: profile === "changed", measure: false, strict: false, json: false, fast: false, explicitFiles: false };
   for (const arg of args.filter((item) => item.startsWith("--"))) {
     if (arg.startsWith("--scope=")) options.scope = arg.slice(8);
     else if (arg.startsWith("--dir=")) {
@@ -62,6 +62,7 @@ export function parseQualitySelectors(args, profile) {
     else if (arg === "--measure") options.measure = true;
     else if (arg === "--strict") options.strict = true;
     else if (arg === "--json") options.json = true;
+    else if (arg === "--fast") options.fast = true;
     else throw new Error(`Unknown quality selector: ${arg}`);
   }
   if (!["all", "web", "mobile", "node", "python", "sql"].includes(options.scope)) throw new Error(`Unsupported quality scope: ${options.scope}`);

@@ -116,7 +116,8 @@ export function qualityMeasurementStatus(result) {
   const status = result.measurementStatus;
   if (["EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(status) && !result.reason) return "NOT_MEASURED";
   if (["EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(status)) return status;
-  if (["NOT_MEASURED", "SKIPPED_BY_POLICY", "NOT_RUN", "MEASUREMENT_FAILED"].includes(result.status)) return "NOT_MEASURED";
+  if (result.status === "NOT_RUN" || status === "NOT_RUN") return "NOT_RUN";
+  if (["NOT_MEASURED", "SKIPPED_BY_POLICY", "MEASUREMENT_FAILED"].includes(result.status)) return "NOT_MEASURED";
   if (status === "MEASUREMENT_FAILED") return "NOT_MEASURED";
   if (["MEASURED", "MEASURED_NOT_RATCHETED", "EXCLUDED_JUSTIFIED", "NOT_APPLICABLE", "STALE", "PARTIAL", "NOT_MEASURED"].includes(status)) return status;
   if (["MIXED", "MEASURED_WITH_LIMITS"].includes(status)) return "PARTIAL";
@@ -145,7 +146,10 @@ export async function executeQualityPlan(plan, execute, context = {}) {
     let result;
     const unavailable = producer.dependencies.filter((id) => !results.has(id) || results.get(id).executionStatus === "FAIL");
     const emptySelection = producer.dependencies.some((id) => results.get(id)?.reason === "EMPTY_SELECTION");
-    if (!producer.applicable) result = { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "OUTSIDE_PRODUCER_SCOPE" };
+    if (context.fast && ["type-safety", "workspace-lint"].includes(producer.id)) result = {
+      status: "NOT_RUN", executionStatus: "NOT_RUN", measurementStatus: "NOT_RUN", reason: "FAST_MODE_OMITS_SLOW_PRODUCER",
+    };
+    else if (!producer.applicable) result = { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "OUTSIDE_PRODUCER_SCOPE" };
     else if (unavailable.length) result = { executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: `Dependency failed: ${unavailable.join(", ")}` };
     else if (emptySelection) result = { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "EMPTY_SELECTION" };
     else if (producer.dependencies.some((id) => results.get(id).measurementStatus === "EXCLUDED_JUSTIFIED" && !producer.optionalDependencies?.includes(id))) {

@@ -15,7 +15,7 @@ test("resource policy bounds batches and recognizes only memory failures", () =>
   const high = typeSafetyBatchPolicy({ availableBytes: 32 * 1024 ** 3 });
   assert.ok(low.batchSize < high.batchSize);
   assert.equal(high.batchSize, 256);
-  assert.equal(high.batchesPerWorker, 4);
+  assert.equal(high.batchesPerWorker, 16);
   assert.throws(() => typeSafetyBatchPolicy({ batchSize: 0 }), /positive integer/);
   assert.equal(isTypedWorkerMemoryFailure({ stderr: "JavaScript heap out of memory" }), true);
   assert.equal(isTypedWorkerMemoryFailure({ signal: "SIGABRT", stderr: "invalid config" }), false);

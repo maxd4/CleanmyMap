@@ -112,6 +112,13 @@ conservent leurs chemins relatifs. Les limites, omissions et métadonnées non
 vérifiées sont signalées. Les contenus sensibles reconnus sont expurgés.
 Les rapports natifs non structurés peuvent rester partiels.
 
+Le runner qualité accepte `--fast` sur les profils pour omettre les producteurs
+`type-safety` et `workspace-lint`. Ces entrées restent visibles avec
+`executionStatus: NOT_RUN`, `measurementStatus: NOT_RUN` et la raison
+`FAST_MODE_OMITS_SLOW_PRODUCER`; le profil est toujours `PARTIAL`, jamais
+`COMPLETE`. Cette option ne modifie pas les règles ni la couverture du mode
+normal.
+
 Le rapport qualité final est enregistré explicitement par le producteur du
 rapport. Le lanceur accepte les findings et producteurs à la racine d’un profil
 ou dans `qualityOrchestration` pour un rapport global. Les rapports secondaires
