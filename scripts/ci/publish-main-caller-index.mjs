@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { readFileNoFollowSync } from "./safe-paths.mjs";
-import { CALLER_INDEX_LOCK_TIMEOUT_MS, candidateFingerprint, createTemporaryIndex, gitTextAt, normalizePath, runGitAt, sortedUnique, waitSynchronously, worktreeGitEnv } from "./publish-main-shared.mjs";
+import { CALLER_INDEX_LOCK_TIMEOUT_MS, candidateFingerprint, createTemporaryIndex, gitTextAt, normalizePath, runGitAt, sortedUnique, waitSynchronously } from "./publish-main-shared.mjs";
 
 function resolveCallerIndexPath(repositoryRoot, candidate) {
   const configuredIndex = candidate.callerIndexEnv.GIT_INDEX_FILE;

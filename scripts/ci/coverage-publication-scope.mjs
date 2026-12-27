@@ -6,19 +6,16 @@ import {
   COVERAGE_ENFORCEMENT_POLICY,
   COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT,
   COVERAGE_SCOPE_FINGERPRINT,
-  MOBILE_COVERAGE_SCOPE_FINGERPRINT,
   classifyCoverageFile,
   isInstrumentableCoveragePath,
 } from "../checks/coverage-policy.mjs";
 import { computeConfigurationFingerprint } from "../checks/coverage-evidence.mjs";
 import { assertSafeGitRef, gitExecutable } from "./git-executable.mjs";
 import { normalizeCoverageSummarySources, normalizeCoverageSourcePath } from "../checks/coverage-source-paths.mjs";
-import { evaluateSmallDiffExemption, getCumulativeGitDiffStats, hasPriorCoverageDeficit } from "./incremental-web-coverage.mjs";
+import { evaluateSmallDiffExemption } from "./incremental-web-coverage.mjs";
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const HASH_PATTERN = /^[0-9a-f]{64}$/i;
-const PROOF_SCHEMA_VERSION = 1;
-const PUBLICATION_ROOT = path.join("artifacts", "coverage-publication");
 
 function sha256(file) {
   return createHash("sha256").update(fs.readFileSync(file)).digest("hex");

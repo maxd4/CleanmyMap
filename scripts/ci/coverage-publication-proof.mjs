@@ -6,7 +6,7 @@ import { performance } from "node:perf_hooks";
 import { COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT, COVERAGE_SCOPE_FINGERPRINT, MOBILE_COVERAGE_SCOPE_FINGERPRINT } from "../checks/coverage-policy.mjs";
 import { validateCoverageEvidence } from "../checks/coverage-evidence.mjs";
 import { assertCoverageCandidateIdentity, getCoverageCandidateTreeSha, getCandidateSha, getWorktreeCandidateFiles } from "./validation-evidence.mjs";
-import { assertSafeGitRef, gitExecutable } from "./git-executable.mjs";
+import { gitExecutable } from "./git-executable.mjs";
 import { assertSafeDirectoryRoot, assertSafeExternalPath, resolvePathWithinRoot } from "./safe-paths.mjs";
 import { buildTargetedWebScope, getCandidateDiffFiles, gitSha, normalizePath } from "./coverage-publication-scope.mjs";
 

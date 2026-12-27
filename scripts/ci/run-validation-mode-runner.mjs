@@ -4,14 +4,14 @@ import path from "node:path";
 import process from "node:process";
 import {
   acquireFullValidationLock, cleanupValidationEvidence, createCandidateFingerprint, createValidationEvidenceKey,
-  getCandidateTreeSha, getCandidateSha, readDevelopmentValidationEvidence, writeFullValidationEvidence,
+  getCandidateTreeSha, getCandidateSha, readDevelopmentValidationEvidence,
   writeDeployValidationEvidence, writeDevelopmentValidationEvidence, verifyDynamicCandidateMaterialization,
 } from "./validation-evidence.mjs";
 import { inspectVercelCandidateDeployment, resolveDeployCandidate } from "./deploy-validation.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
-import { assertCandidateFilesStable, assertWorktreeCandidateStable, captureWorktreeCandidate, commitCandidate, makeCandidateRevalidationError, publishMain } from "./publish-main.mjs";
+import { captureWorktreeCandidate, commitCandidate, publishMain } from "./publish-main.mjs";
 import { classifyValidationFailure, createModeValidationPlan, getBudgetDecision } from "./validation-modes.mjs";
 import { parseArgs, getCandidateFiles, createProgressReporter, runCheck, runChecksWithScheduler, printReport, readDeploymentProof, runPendingReleaseGate } from "./run-validation-mode-support.mjs";
 import { evaluateCompletionState } from "./run-validation-mode-completion.mjs";
@@ -279,7 +279,7 @@ async function runValidationModeAttempt(
       publicationCandidate, dynamicCandidate, deploymentProof, deployScope, validationFiles,
       candidateSha, candidateFingerprint, plan, changedFiles, startedAt,
     });
-    const { elapsedSeconds, completionSha, completionDynamicCandidate, completionDeployScope, completionChangedFiles, completionFingerprint, worktreeStable, dynamicStable, checkoutStable } = completionState;
+    const { elapsedSeconds, completionSha, completionFingerprint, dynamicStable, checkoutStable } = completionState;
     if (plan.mode === "DEPLOY" && !deployScope?.valid) {
       failed.push(`deploy-candidate: ${deployScope?.reason ?? "DEPLOY_SCOPE_NOT_ESTABLISHED"}`);
     }

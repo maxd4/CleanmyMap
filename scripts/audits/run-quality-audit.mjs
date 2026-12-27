@@ -16,7 +16,7 @@ import { describeAuditCatalog } from "./audit-family.mjs";
 import { registerQualityAuditExport } from "./audit-export-inputs.mjs";
 import { AUDIT_MODES, QualityAuditError, REPOSITORY_ROOT } from "./quality-audit-contract.mjs";
 import { serialize } from "./quality-audit-serialization.mjs";
-import { captureRepositorySnapshot, runQualityAudit, runQualityProfile, persistQualityCheckpoint, consolidateQualityCheckpoint } from "./quality-audit-runtime.mjs";
+import { runQualityAudit, runQualityProfile } from "./quality-audit-runtime.mjs";
 export { AUDIT_MODES } from "./quality-audit-contract.mjs";
 export { createAuditPaths } from "./quality-audit-storage.mjs";
 export { attentionRequired, buildHumanDecisionsByFile, enrichTopHeavyEvaluation } from "./quality-audit-result-policy.mjs";

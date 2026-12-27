@@ -2,12 +2,12 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { gitExecutable } from "../ci/git-executable.mjs";
-import { QUALITY_GATE_AUDITS, AUXILIARY_AUDITS, AUDIT_MODES, REPOSITORY_ROOT, ACQUIRED_ARCHITECTURE_DECISIONS, QualityAuditError } from "./quality-audit-contract.mjs";
+import { QUALITY_GATE_AUDITS, AUXILIARY_AUDITS, AUDIT_MODES, REPOSITORY_ROOT, QualityAuditError } from "./quality-audit-contract.mjs";
 import { executeAudit } from "./quality-audit-execution.mjs";
-import { attentionRequired, statusForAudit } from "./quality-audit-result-policy.mjs";
+import { statusForAudit } from "./quality-audit-result-policy.mjs";
 import { createAuditPaths, beginActiveAudit, endActiveAudit, writeAuditArtifactFiles } from "./quality-audit-storage.mjs";
 import { isQualityAuditSkippedByPolicy, summarizeQualityAuditStatus } from "./quality-audit-policy.mjs";
-import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, isCompleteQualityMeasurement, planQualityAudit, qualityMeasurementStatus } from "./quality-audit-catalog.mjs";
+import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, isCompleteQualityMeasurement, planQualityAudit } from "./quality-audit-catalog.mjs";
 import {
   consolidateQualityResults,
   createQualityProducers,
@@ -15,10 +15,9 @@ import {
   describeQualitySelectors,
   matchesQualityTargets,
   parseQualitySelectors,
-  qualifyNativeQualityResult,
   runSelectedQualityAnalysis,
 } from "./quality-audit-producers.mjs";
-import { auditCandidate, auditMetadata } from "./audit-contract.mjs";
+import { auditMetadata } from "./audit-contract.mjs";
 import { hasNativeMeasurement, qualityResultExitCode } from "./quality-verdict.mjs";
 import { captureDuplicationBaselines, attachDuplicationBaselines } from "./quality-finding-qualification.mjs";
 import { duplicationScopesForFiles, projectDuplicationOccurrences } from "../checks/targeted-duplication.mjs";
@@ -36,16 +35,10 @@ import { loadDuplicationFromProof } from "./coverage-duplication-diagnostic.mjs"
 import { buildQualityStructureFromRepository } from "../reports/quality-structure.mjs";
 import { buildArchitectureCouplingFromRepository, buildArchitectureCouplingProjection } from "../reports/quality-file-index.mjs";
 import { buildDocumentationMaintainabilityReport } from "./documentation-maintainability.mjs";
-import { parseHumanDecisions } from "../reports/generate-modularity-radar.mjs";
 import { resolveE2eCampaignPolicy } from "../ci/e2e-campaign-policy.mjs";
-import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
 import { writeSerializedJsonInChunks } from "./json-stream.mjs";
-import { serialize } from "./quality-audit-serialization.mjs";
-import { qualitySummaryFindingLines } from "./quality-export-projection.mjs";
-import { scopeCoverageSummary } from "./quality-scope-summary.mjs";
 import { QUALITY_SPECIALIZED_CONTROL_REFERENCES } from "./quality-control-inventory.mjs";
 import {
-  beginQualityAuditMemoryPhase,
   addRadarProjection,
   buildAggregateInputs,
   executeAuditBatch,

@@ -8,14 +8,10 @@ import { createInvestigationSignatureId, recordInvestigationAttempts, resolveInv
 import {
   WORKFLOW_STAGES,
   createEvidenceReport,
-  finalizeWorkflowEvidence,
-  initializeWorkflowEvidence,
   readExistingWorkflowStages,
-  runCanonicalReset,
   stageRecord,
-  verifyCanonicalSchemaSeed,
 } from "./supabase-sql-proof-lifecycle.mjs";
-import { repositoryRoot, evidencePath, logDirectory, pgtapDirectory, EVIDENCE_ARTIFACT, CONTRACT_MARKERS, MULTISESSION_PROOFS, SQL_PROOF_OBJECTS } from "./run-supabase-sql-proof-config.mjs";
+import { repositoryRoot, evidencePath, EVIDENCE_ARTIFACT, CONTRACT_MARKERS, MULTISESSION_PROOFS } from "./run-supabase-sql-proof-config.mjs";
 import {
   extractPlan,
   normalizePath,
@@ -41,7 +37,6 @@ import {
   pgTapCounts,
   classifyProofFailure,
   pgtapCliPath,
-  pgtapDiagnosticArgs,
   pgtapDiagnosticArgsForSchema,
   pgtapRuntimeSchemaQueryArgs,
   supabaseNetworkArgs,

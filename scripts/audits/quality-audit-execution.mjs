@@ -12,14 +12,12 @@ import { createRepositoryView } from "../checks/repository-view.mjs";
 import { readHumanDecisionsFromView } from "../reports/generate-modularity-radar.mjs";
 import { buildQualityHotspotsReport, buildQualityTestabilityReport } from "../reports/quality-audit-signals.mjs";
 import { buildQualityStructureFromRepository } from "../reports/quality-structure.mjs";
-import { buildDocumentationMaintainabilityReport } from "./documentation-maintainability.mjs";
 import { buildUiDensityNotMeasured, buildUiDensityReport, formatUiDensityReport } from "./ui-density.mjs";
 import { isQualityAuditSkippedByPolicy } from "./quality-audit-policy.mjs";
 import { normalizeQualityScope } from "../checks/quality-scope.mjs";
 import { QualityAuditError } from "./quality-audit-contract.mjs";
 import { captureDuplicationBaselines, attachDuplicationBaselines } from "./quality-finding-qualification.mjs";
 import {
-  attentionRequired,
   buildHumanDecisionsByFile,
   enrichTopHeavyEvaluation,
   isComplexityResult,

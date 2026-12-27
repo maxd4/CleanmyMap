@@ -1,7 +1,6 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import process from "node:process";
 
 export const SUPABASE_START_CATEGORIES = Object.freeze({
   DOCKER_UNAVAILABLE: "DOCKER_UNAVAILABLE",

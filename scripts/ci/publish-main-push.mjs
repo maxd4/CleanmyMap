@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { gitExecutable } from "./git-executable.mjs";
 import { prepareCommitAttributionIntent } from "./publish-commit-attribution.mjs";
-import { CALLER_INDEX_LOCK_TIMEOUT_MS, DEFAULT_MAX_ATTEMPTS, DEFAULT_BACKOFF_MS, runGitAt, gitTextAt, sortedUnique, waitSynchronously, waitMs, worktreeGitEnv } from "./publish-main-shared.mjs";
+import { CALLER_INDEX_LOCK_TIMEOUT_MS, runGitAt, gitTextAt, sortedUnique, waitSynchronously, worktreeGitEnv } from "./publish-main-shared.mjs";
 
 export function runGit(args) {
   const r = spawnSync(gitExecutable(), args, { encoding: "utf8", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" }, maxBuffer: 72e6 });

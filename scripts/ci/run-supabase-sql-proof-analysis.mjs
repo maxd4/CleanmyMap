@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { classifyProofFailure } from "./run-supabase-sql-proof-process.mjs";
 import { CONTRACT_MARKERS, MULTISESSION_PROOFS, repositoryRoot, pgtapDirectory, applicationContractDirectory, e2eContractDirectory } from "./run-supabase-sql-proof-config.mjs";

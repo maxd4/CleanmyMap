@@ -9,8 +9,7 @@ import { gitExecutable } from "./git-executable.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import { reservePublicationAttempt, resolvePublicationSession } from "./validation-investigation-state.mjs";
 import { verifyPublishedCommitAttributions, recordPublicationProvenance, finalizeMergeCommitAttribution } from "./publish-commit-attribution.mjs";
-import { DEFAULT_MAX_ATTEMPTS, DEFAULT_BACKOFF_MS, MAX_FALLBACK_COVERAGE_VALIDATIONS, diagnosePhantomCallerIndexDeletions, gitTextAt, logElapsed, waitMs } from "./publish-main-shared.mjs";
-import { assertCandidateFilesStable, assertWorktreeCandidateStable, captureWorktreeCandidate, commitCandidate, makeCandidateRevalidationError } from "./publish-main-candidate.mjs";
+import { DEFAULT_MAX_ATTEMPTS, DEFAULT_BACKOFF_MS, MAX_FALLBACK_COVERAGE_VALIDATIONS, diagnosePhantomCallerIndexDeletions, logElapsed, waitMs } from "./publish-main-shared.mjs";
 import {
   assertMain,
   assertNoOperationInProgress,

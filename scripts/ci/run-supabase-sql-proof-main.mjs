@@ -1,6 +1,4 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { runSupabaseSqlProof, candidateSha, writeReport, baseRecord, migrationEvidence, assertEphemeralSupabaseTestEnvironment } from "./run-supabase-sql-proof-runner.mjs";
 import { inventorySqlProofs } from "./run-supabase-sql-proof-analysis.mjs";
 import { prioritizePaths, runCommand, commandName, supabaseNetworkArgs } from "./run-supabase-sql-proof-process.mjs";

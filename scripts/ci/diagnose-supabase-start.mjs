@@ -1,18 +1,17 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { parseSupabaseBootstrapJobs } from "./supabase-start-bootstrap.mjs";
 import {
-  SUPABASE_START_CATEGORIES, SUPABASE_START_REQUIRED_SERVICES, classifyContainerStates, collectDbRuntimeChecks,
-  dockerContainersCommand, dockerImagesCommand, dockerNetworksCommand, parseContainerServices,
+  SUPABASE_START_CATEGORIES, SUPABASE_START_REQUIRED_SERVICES, classifyContainerStates,
+  parseContainerServices,
   parseJsonObject, parseListeningPorts, probe, readConfigContract, sanitizeVersion, unavailableContainerStates,
 } from "./supabase-start-diagnostic-signals.mjs";
 import {
-  firstErrorSignalPatterns, inferFailureService, inferFirstErrorEvidence, inferFirstFailedStep, inferMigrationId,
-  inferStartStep, parseDockerLifecycleEvents, parseFirstDockerFailureEvent, postgresFailingStatement,
-  postgresInstructionLocation, postgresSqlErrorEvidence, safeSqlErrorDetail, sanitizeBootstrapJobError,
-  sanitizeErrorExcerpt, signalForSqlState, sqlStateFromLogLine,
+  inferFailureService, inferFirstErrorEvidence, inferFirstFailedStep, inferMigrationId,
+  inferStartStep, parseDockerLifecycleEvents, parseFirstDockerFailureEvent,
+  postgresSqlErrorEvidence, sanitizeBootstrapJobError,
+  signalForSqlState, sqlStateFromLogLine,
 } from "./supabase-start-diagnostic-errors.mjs";
 import {
   collectStartProgressSnapshot, dbConnectivityDiagnosis, healthState, inferConfirmedFailureService,
