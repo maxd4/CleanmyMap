@@ -16,6 +16,24 @@ export type ActionDeclarationExportPickerViewProps = {
   controller: ActionDeclarationExportPickerController;
 };
 
+function ActionDeclarationExportPresetSummary({ isCompactViewport, activeBundle, imageTargetCount }: {
+  isCompactViewport: boolean;
+  activeBundle: ActionDeclarationExportPickerController["activeBundle"];
+  imageTargetCount: number;
+}) {
+  return <details className="rounded-[1.5rem] border border-slate-200 bg-white p-3" open={!isCompactViewport}>
+    <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
+      <div>
+        <p className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500">Preset recommandé</p>
+        <p className="mt-1 text-sm font-semibold text-slate-900">{activeBundle.label}</p>
+        <p className="mt-1 hidden text-sm text-slate-600 sm:block">{activeBundle.description}</p>
+      </div>
+      {imageTargetCount > 1 ? <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-slate-600">{imageTargetCount}</span> : null}
+    </summary>
+    {imageTargetCount > 1 ? <p className="mt-2 text-xs font-semibold text-emerald-700">{imageTargetCount} fichiers PNG seront téléchargés séparément.</p> : null}
+  </details>;
+}
+
 export function ActionDeclarationExportPickerView({
   isOpen,
   onClose,
@@ -78,30 +96,7 @@ export function ActionDeclarationExportPickerView({
             />
 
             <section className="space-y-3">
-              <details
-                className="rounded-[1.5rem] border border-slate-200 bg-white p-3"
-                open={!isCompactViewport}
-              >
-                <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500">
-                      Preset recommandé
-                    </p>
-                    <p className="mt-1 text-sm font-semibold text-slate-900">{activeBundle.label}</p>
-                    <p className="mt-1 hidden text-sm text-slate-600 sm:block">{activeBundle.description}</p>
-                  </div>
-                  {activeBundleImageTargets.length > 1 ? (
-                    <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-slate-600">
-                      {activeBundleImageTargets.length}
-                    </span>
-                  ) : null}
-                </summary>
-                {activeBundleImageTargets.length > 1 ? (
-                  <p className="mt-2 text-xs font-semibold text-emerald-700">
-                    {activeBundleImageTargets.length} fichiers PNG seront téléchargés séparément.
-                  </p>
-                ) : null}
-              </details>
+              <ActionDeclarationExportPresetSummary isCompactViewport={isCompactViewport} activeBundle={activeBundle} imageTargetCount={activeBundleImageTargets.length} />
 
               <ActionDeclarationExportPickerSharing
                 disabled={qaPreview}

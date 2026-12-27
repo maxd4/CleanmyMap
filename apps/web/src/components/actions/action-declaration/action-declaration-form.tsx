@@ -6,11 +6,9 @@ import { ActionPollutionScoreReferencesProvider } from "../map/scores/action-pol
 import { QaPreviewProvider } from "./qa-preview-context";
 
 export function ActionDeclarationForm(props: ActionDeclarationFormProps) {
-  return (
-    <QaPreviewProvider value={Boolean(props.qaPreview)}>
-      <ActionPollutionScoreReferencesProvider enabled={!props.qaPreview}>
-        <ActionDeclarationFormBody {...props} />
-      </ActionPollutionScoreReferencesProvider>
-    </QaPreviewProvider>
-  );
+  return <QaPreviewProvider value={Boolean(props.qaPreview)}>
+    <ActionPollutionScoreReferencesProvider enabled={!props.qaPreview}>
+      <ActionDeclarationFormBody {...props} />
+    </ActionPollutionScoreReferencesProvider>
+  </QaPreviewProvider>;
 }
