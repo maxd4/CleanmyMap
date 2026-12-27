@@ -40,17 +40,42 @@ export function applyPreparationContextToForm(
     : normalizeClockTime(context.departureTime);
   return {
     ...form,
-    ...(context.initialMapHint ? {
-      locationLabel: form.locationLabel.trim() || context.locationLabel,
-      departureLocationLabel: form.departureLocationLabel.trim() || context.locationLabel,
-      ...( !form.latitude.trim() && !form.longitude.trim() && context.latitude.trim() && context.longitude.trim()
-        ? { latitude: context.latitude, longitude: context.longitude }
-        : {}),
-    } : {}),
-    actionDate: form.actionDate.trim() || selection?.actionDate || context.actionDate,
-    departureTime: departureTime && !form.departureTime.trim()
-      ? departureTime
-      : form.departureTime,
+    ...preparationLocationFields(form, context),
+    ...preparationScheduleFields(form, context, departureTime),
+    ...preparationMaterialFields(form, context),
+  };
+}
+
+function preparationLocationFields(
+  form: FormState,
+  context: ActionPreparationContext,
+): Partial<FormState> {
+  if (!context.initialMapHint) return {};
+  return {
+    locationLabel: form.locationLabel.trim() || context.locationLabel,
+    departureLocationLabel: form.departureLocationLabel.trim() || context.locationLabel,
+    ...(!form.latitude.trim() && !form.longitude.trim() && context.latitude.trim() && context.longitude.trim()
+      ? { latitude: context.latitude, longitude: context.longitude }
+      : {}),
+  };
+}
+
+function preparationScheduleFields(
+  form: FormState,
+  context: ActionPreparationContext,
+  departureTime: string | null,
+): Pick<FormState, "actionDate" | "departureTime"> {
+  return {
+    actionDate: form.actionDate.trim() || context.confirmedSelection?.actionDate || context.actionDate,
+    departureTime: departureTime && !form.departureTime.trim() ? departureTime : form.departureTime,
+  };
+}
+
+function preparationMaterialFields(
+  form: FormState,
+  context: ActionPreparationContext,
+): Pick<FormState, "preparationChecklist" | "suggestedMaterials" | "materialsProvided" | "recommendedMaterials" | "equipmentInventory" | "refreshmentsProvided"> {
+  return {
     preparationChecklist: form.preparationChecklist.some((item) => item.checked)
       ? form.preparationChecklist
       : context.preparationChecklist ?? form.preparationChecklist,

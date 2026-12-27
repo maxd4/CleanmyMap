@@ -131,70 +131,104 @@ export function useActionDeclarationForm({
   initialRecordType = "action",
   qaPreview = false,
 }: UseActionDeclarationFormProps) {
-  const [declarationMode] = useState<"complete">("complete");
-  const validationInvalidationRef = useRef<() => void>(() => undefined);
-  const invalidateValidation = () => validationInvalidationRef.current();
-  const lifecycle = useActionDeclarationFormLifecycle({
-    defaultActorName,
+  const formState = useActionDeclarationBaseState({
     actorNameOptions,
-    userId: userMetadata.userId,
+    defaultActorName,
+    userMetadata,
     initialActionId,
-    qaPreview,
     initialRecordType,
-    onBusinessDataChange: invalidateValidation,
+    qaPreview,
   });
-  const {
-    form,
-    setForm,
-    setPersistedDrawing,
-    setPersistedDrawingSource,
-    setManualInvitationStatuses,
-    setConfirmedParticipantAccounts,
-    setManualDrawingState,
-    setManualDrawingSource,
-    setGpxError,
-    resolvedDefaultActorName,
-    markFormIdentityChange,
-  } = lifecycle;
-  const isCleanPlaceMode = form.recordType === "clean_place";
-  const media = useActionDeclarationFormMedia({ onPhotoMutation: invalidateValidation });
-
-  const geometry = resolveFormGeometry(lifecycle);
-  const execution = useActionDeclarationFormExecutionState({
-    lifecycle,
-    media,
-    geometry,
-    declarationMode,
+  const submissionState = useActionDeclarationSubmissionState({
+    formState,
     isAuthenticated,
-    initialActionId,
     linkedEventId,
     userMetadata,
-    isCleanPlaceMode,
-    onBusinessDataChange: invalidateValidation,
+    initialActionId,
+    initialRecordType,
     qaPreview,
   });
-  useSubmissionValidationInvalidation(validationInvalidationRef, execution);
-
-  const resetForm = buildResetForm({
-    setForm,
-    resolvedDefaultActorName,
-    initialRecordType,
-    setManualDrawingState,
-    setManualDrawingSource,
-    setPersistedDrawing,
-    setPersistedDrawingSource,
-    setManualInvitationStatuses,
-    setConfirmedParticipantAccounts,
-    setGpxError,
-    clearPhotos: media.clearPhotos,
-    resetSubmission: execution.submission.resetSubmission,
-    onFormIdentityChange: markFormIdentityChange,
+  const result = buildActionDeclarationFormResult({
+    lifecycle: formState.lifecycle,
+    media: formState.media,
+    geometry: formState.geometry,
+    execution: submissionState.execution,
+    isCleanPlaceMode: submissionState.isCleanPlaceMode,
+    resetForm: submissionState.resetForm,
   });
-  const result = buildActionDeclarationFormResult({ lifecycle, media, geometry, execution, isCleanPlaceMode, resetForm });
   if (!qaPreview) return result;
   return {
     ...result,
     handleConfirmSubmit: async () => undefined,
     retryActionMediaUploads: async () => undefined,
   };
+}
+
+type ActionDeclarationBaseState = {
+  lifecycle: ReturnType<typeof useActionDeclarationFormLifecycle>;
+  media: ReturnType<typeof useActionDeclarationFormMedia>;
+  geometry: ReturnType<typeof resolveActionDeclarationGeometryState>;
+  validationInvalidationRef: React.MutableRefObject<() => void>;
+  invalidateValidation: () => void;
+};
+
+function useActionDeclarationBaseState(props: Omit<UseActionDeclarationFormProps, "isAuthenticated" | "linkedEventId"> & { initialActionId: string | null; initialRecordType: "action"; qaPreview: boolean }): ActionDeclarationBaseState {
+  const validationInvalidationRef = useRef<() => void>(() => undefined);
+  const invalidateValidation = () => validationInvalidationRef.current();
+  const lifecycle = useActionDeclarationFormLifecycle({
+    defaultActorName: props.defaultActorName,
+    actorNameOptions: props.actorNameOptions,
+    userId: props.userMetadata.userId,
+    initialActionId: props.initialActionId,
+    qaPreview: props.qaPreview,
+    initialRecordType: props.initialRecordType,
+    onBusinessDataChange: invalidateValidation,
+  });
+  const media = useActionDeclarationFormMedia({ onPhotoMutation: invalidateValidation });
+  const geometry = resolveFormGeometry(lifecycle);
+  return { lifecycle, media, geometry, validationInvalidationRef, invalidateValidation };
+}
+
+function useActionDeclarationSubmissionState(params: {
+  formState: ActionDeclarationBaseState;
+  isAuthenticated: boolean;
+  linkedEventId?: string;
+  userMetadata: ActionDeclarationUserMetadata;
+  initialActionId: string | null;
+  initialRecordType: "action";
+  qaPreview: boolean;
+}) {
+  const [declarationMode] = useState<"complete">("complete");
+  const { lifecycle, media, geometry } = params.formState;
+  const isCleanPlaceMode = lifecycle.form.recordType === "clean_place";
+  const execution = useActionDeclarationFormExecutionState({
+    lifecycle,
+    media,
+    geometry,
+    declarationMode,
+    isAuthenticated: params.isAuthenticated,
+    initialActionId: params.initialActionId,
+    linkedEventId: params.linkedEventId,
+    userMetadata: params.userMetadata,
+    isCleanPlaceMode,
+    onBusinessDataChange: params.formState.invalidateValidation,
+    qaPreview: params.qaPreview,
+  });
+  useSubmissionValidationInvalidation(params.formState.validationInvalidationRef, execution);
+  const resetForm = buildResetForm({
+    setForm: lifecycle.setForm,
+    resolvedDefaultActorName: lifecycle.resolvedDefaultActorName,
+    initialRecordType: params.initialRecordType,
+    setManualDrawingState: lifecycle.setManualDrawingState,
+    setManualDrawingSource: lifecycle.setManualDrawingSource,
+    setPersistedDrawing: lifecycle.setPersistedDrawing,
+    setPersistedDrawingSource: lifecycle.setPersistedDrawingSource,
+    setManualInvitationStatuses: lifecycle.setManualInvitationStatuses,
+    setConfirmedParticipantAccounts: lifecycle.setConfirmedParticipantAccounts,
+    setGpxError: lifecycle.setGpxError,
+    clearPhotos: media.clearPhotos,
+    resetSubmission: execution.submission.resetSubmission,
+    onFormIdentityChange: lifecycle.markFormIdentityChange,
+  });
+  return { execution, resetForm, isCleanPlaceMode };
 }

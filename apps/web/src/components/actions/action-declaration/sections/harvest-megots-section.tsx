@@ -1,6 +1,7 @@
 "use client";
 
 import { CollectionPrivatePrice } from "../ui/collection-private-price";
+import type { ReactNode } from "react";
 
 
 import type { CollectionDraft } from "../collection-draft";
@@ -104,6 +105,86 @@ const MEGOTS_CONDITIONS: Array<{ value: ActionMegotsCondition; label: string; Ic
   { value: "humide", label: "Humide", Icon: Droplets },
   { value: "mouille", label: "Mouillé", Icon: Droplets },
 ];
+
+type ScalarMeasurementsProps = Pick<HarvestMegotsSectionProps,
+  "hidePrimaryMeasurements" | "megotsLots" | "cigaretteButtsCount" | "wasteMegotsKg" |
+  "cigaretteButtsVolumeLiters" | "cigaretteButtsCountProvenance" | "cigaretteButtsMassProvenance" |
+  "cigaretteButtsVolumeProvenance" | "cigaretteButtsInputSource" | "onMegotsCountChange" |
+  "onMegotsWeightChange" | "onMegotsVolumeChange">;
+
+function HarvestMegotsScalarMeasurements(props: ScalarMeasurementsProps) {
+  const { hidePrimaryMeasurements, megotsLots, cigaretteButtsCount, wasteMegotsKg,
+    cigaretteButtsVolumeLiters, cigaretteButtsCountProvenance, cigaretteButtsMassProvenance,
+    cigaretteButtsVolumeProvenance, cigaretteButtsInputSource, onMegotsCountChange,
+    onMegotsWeightChange, onMegotsVolumeChange } = props;
+  const readOnly = hidePrimaryMeasurements || megotsLots !== null;
+  if (hidePrimaryMeasurements && megotsLots === null) {
+    return <MegotsScalarInput id="harvest-megots-volume" label="Volume" value={cigaretteButtsVolumeLiters}
+      unit="L" provenance={cigaretteButtsVolumeProvenance} isSource={cigaretteButtsInputSource === "volume_l"}
+      min={0} max={ACTION_MEASUREMENT_MAX_KG} step={0.01} inputMode="decimal" onChange={onMegotsVolumeChange} readOnly />;
+  }
+  return <div className="min-w-0 space-y-2">
+    <MegotsScalarInput id="harvest-megots-count" label="Nombre" value={cigaretteButtsCount} unit="mégots"
+      provenance={cigaretteButtsCountProvenance} isSource={cigaretteButtsInputSource === "count"}
+      min={0} max={MAX_CIGARETTE_BUTTS_COUNT} step={1} inputMode="numeric" onChange={onMegotsCountChange} readOnly={readOnly} />
+    <MegotsScalarInput id="harvest-megots-kg" label="Masse" value={wasteMegotsKg} unit="kg"
+      provenance={cigaretteButtsMassProvenance} isSource={cigaretteButtsInputSource === "mass" || cigaretteButtsInputSource === "mass_kg"}
+      min={0} max={ACTION_MEASUREMENT_MAX_KG} step={0.01} inputMode="decimal" onChange={onMegotsWeightChange} readOnly={readOnly} />
+    <MegotsScalarInput id="harvest-megots-volume" label="Volume" value={cigaretteButtsVolumeLiters} unit="L"
+      provenance={cigaretteButtsVolumeProvenance} isSource={cigaretteButtsInputSource === "volume_l"}
+      min={0} max={ACTION_MEASUREMENT_MAX_KG} step={0.01} inputMode="decimal" onChange={onMegotsVolumeChange} readOnly={readOnly} />
+  </div>;
+}
+
+function HarvestMegotsLots({ lots, onAdd, onUpdate, onRemove, onMove, counted, estimated, measuredMassKg, estimatedMassKg }: {
+  lots: CigaretteButtsLotDraft[];
+  onAdd?: () => void;
+  onUpdate?: HarvestMegotsSectionProps["onUpdateMegotsLot"];
+  onRemove?: HarvestMegotsSectionProps["onRemoveMegotsLot"];
+  onMove?: HarvestMegotsSectionProps["onMoveMegotsLot"];
+  counted: number;
+  estimated: number;
+  measuredMassKg: number;
+  estimatedMassKg: number;
+}) {
+  return <div className="space-y-3" data-testid="megots-lots-editor">
+    <p className="text-xs font-semibold text-slate-600">Une mesure source par lot</p>
+    {lots.map((lot, index) => <MegotsLotEditor key={lot.id} draft={lot} index={index} total={lots.length} onUpdate={onUpdate} onRemove={onRemove} onMove={onMove} />)}
+    <button type="button" onClick={onAdd} className="w-full rounded-xl border border-dashed border-orange-300 bg-orange-50/50 px-4 py-3 text-sm font-bold text-orange-800 transition hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">Ajouter un lot</button>
+    <div className="rounded-xl border border-orange-100 bg-orange-50/50 px-3 py-2 text-xs text-orange-900">
+      <span className="font-bold">Total des lots</span>
+      <span className="ml-3">{formatCount(counted)} comptés · {formatCount(estimated)} estimés · {formatKg(measuredMassKg)} kg mesurés · {formatKg(estimatedMassKg)} kg estimés</span>
+    </div>
+  </div>;
+}
+
+type HarvestMegotsComparisonProps = Pick<HarvestMegotsSectionProps,
+  "megotsCount" | "megotsCurrentPerVolunteer" | "megotsBenchmarkPerVolunteer" |
+  "megotsBenchmarkSourceCount" | "megotsReferenceStatus" | "megotsOperationalUnits" |
+  "megotsReferenceUnitLabel" | "megotsReferenceLabel" | "megotsDeltaPercent">;
+
+function HarvestMegotsComparison({ scalarMeasurements, ...props }: HarvestMegotsComparisonProps & { scalarMeasurements: ReactNode }) {
+  const { megotsCount, megotsCurrentPerVolunteer, megotsBenchmarkPerVolunteer,
+    megotsBenchmarkSourceCount, megotsReferenceStatus, megotsOperationalUnits,
+    megotsReferenceUnitLabel, megotsReferenceLabel, megotsDeltaPercent } = props;
+  const comparisonLabel = megotsReferenceLabel === "Moyenne contextuelle pondérée"
+    ? "moyenne contextuelle pondérée"
+    : "moyenne";
+  return <div className="min-w-0 space-y-3">
+    <DropletGauge value={megotsCount} currentPerVolunteer={megotsCurrentPerVolunteer}
+      benchmarkPerVolunteer={megotsBenchmarkPerVolunteer} benchmarkSourceCount={megotsBenchmarkSourceCount}
+      referenceStatus={megotsReferenceStatus} currentTotal={megotsCount}
+      currentUnitDenominator={megotsOperationalUnits} referenceUnitLabel={megotsReferenceUnitLabel}
+      referenceLabel={megotsReferenceLabel} />
+    <div className="min-w-0 space-y-2">
+      {scalarMeasurements}
+      <HarvestComparisonTrend currentPerVolunteer={megotsCurrentPerVolunteer}
+        benchmarkPerVolunteer={megotsBenchmarkPerVolunteer ?? null} deltaPercent={megotsDeltaPercent ?? null}
+        benchmarkSourceCount={megotsBenchmarkSourceCount ?? 0} testId="butts-comparison-trend"
+        unitLabel={`par ${megotsReferenceUnitLabel}`} comparisonLabel={comparisonLabel} />
+    </div>
+  </div>;
+}
 
 export function MegotsConditionSelector({
   value,
@@ -286,69 +367,11 @@ export function HarvestMegotsSection({
   conditionError,
   hidePrimaryMeasurements = false,
 }: HarvestMegotsSectionProps) {
-  const scalarFieldsReadOnly = hidePrimaryMeasurements || megotsLots !== null;
-
-  const scalarMeasurements = !hidePrimaryMeasurements || megotsLots !== null ? (
-            <div className="min-w-0 space-y-2">
-              <MegotsScalarInput
-                id="harvest-megots-count"
-                label="Nombre"
-                value={cigaretteButtsCount}
-                unit="mégots"
-                provenance={cigaretteButtsCountProvenance}
-                isSource={cigaretteButtsInputSource === "count"}
-                min={0}
-                max={MAX_CIGARETTE_BUTTS_COUNT}
-                step={1}
-                inputMode="numeric"
-                onChange={onMegotsCountChange}
-                readOnly={scalarFieldsReadOnly}
-              />
-              <MegotsScalarInput
-                id="harvest-megots-kg"
-                label="Masse"
-                value={wasteMegotsKg}
-                unit="kg"
-                provenance={cigaretteButtsMassProvenance}
-                isSource={cigaretteButtsInputSource === "mass" || cigaretteButtsInputSource === "mass_kg"}
-                min={0}
-                max={ACTION_MEASUREMENT_MAX_KG}
-                step={0.01}
-                inputMode="decimal"
-                onChange={onMegotsWeightChange}
-                readOnly={scalarFieldsReadOnly}
-              />
-              <MegotsScalarInput
-                id="harvest-megots-volume"
-                label="Volume"
-                value={cigaretteButtsVolumeLiters}
-                unit="L"
-                provenance={cigaretteButtsVolumeProvenance}
-                isSource={cigaretteButtsInputSource === "volume_l"}
-                min={0}
-                max={ACTION_MEASUREMENT_MAX_KG}
-                step={0.01}
-                inputMode="decimal"
-                onChange={onMegotsVolumeChange}
-                readOnly={scalarFieldsReadOnly}
-              />
-            </div>
-          ) : (
-            <MegotsScalarInput
-              id="harvest-megots-volume"
-              label="Volume"
-              value={cigaretteButtsVolumeLiters}
-              unit="L"
-              provenance={cigaretteButtsVolumeProvenance}
-              isSource={cigaretteButtsInputSource === "volume_l"}
-              min={0}
-              max={ACTION_MEASUREMENT_MAX_KG}
-              step={0.01}
-              inputMode="decimal"
-              onChange={onMegotsVolumeChange}
-              readOnly
-            />
-          );
+  const scalarMeasurements = <HarvestMegotsScalarMeasurements hidePrimaryMeasurements={hidePrimaryMeasurements} megotsLots={megotsLots}
+    cigaretteButtsCount={cigaretteButtsCount} wasteMegotsKg={wasteMegotsKg} cigaretteButtsVolumeLiters={cigaretteButtsVolumeLiters}
+    cigaretteButtsCountProvenance={cigaretteButtsCountProvenance} cigaretteButtsMassProvenance={cigaretteButtsMassProvenance}
+    cigaretteButtsVolumeProvenance={cigaretteButtsVolumeProvenance} cigaretteButtsInputSource={cigaretteButtsInputSource}
+    onMegotsCountChange={onMegotsCountChange} onMegotsWeightChange={onMegotsWeightChange} onMegotsVolumeChange={onMegotsVolumeChange} />;
 
   return (
     <section className="flex h-full min-w-0 flex-col space-y-4 rounded-3xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/30 p-4 shadow-[0_12px_32px_-24px_rgba(37,99,235,0.55)] sm:p-5">
@@ -363,48 +386,18 @@ export function HarvestMegotsSection({
           <button type="button" onClick={onAddMegotsLot} className="w-full rounded-xl border border-dashed border-orange-300 bg-orange-50/50 px-4 py-3 text-sm font-bold text-orange-800 transition hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">Ajouter un lot</button>
         </>
       ) : (
-        <div className="space-y-3" data-testid="megots-lots-editor">
-          <p className="text-xs font-semibold text-slate-600">Une mesure source par lot</p>
-          {megotsLots.map((lot, index) => <MegotsLotEditor key={lot.id} draft={lot} index={index} total={megotsLots.length} onUpdate={onUpdateMegotsLot} onRemove={onRemoveMegotsLot} onMove={onMoveMegotsLot} />)}
-          <button type="button" onClick={onAddMegotsLot} className="w-full rounded-xl border border-dashed border-orange-300 bg-orange-50/50 px-4 py-3 text-sm font-bold text-orange-800 transition hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">Ajouter un lot</button>
-          <div className="rounded-xl border border-orange-100 bg-orange-50/50 px-3 py-2 text-xs text-orange-900">
-            <span className="font-bold">Total des lots</span>
-            <span className="ml-3">{formatCount(megotsCounted)} comptés · {formatCount(megotsEstimated)} estimés · {formatKg(megotsMeasuredMassKg)} kg mesurés · {formatKg(megotsEstimatedMassKg)} kg estimés</span>
-          </div>
-        </div>
+        <HarvestMegotsLots lots={megotsLots} onAdd={onAddMegotsLot} onUpdate={onUpdateMegotsLot} onRemove={onRemoveMegotsLot} onMove={onMoveMegotsLot} counted={megotsCounted} estimated={megotsEstimated} measuredMassKg={megotsMeasuredMassKg} estimatedMassKg={megotsEstimatedMassKg} />
       )}
       {collectionDraft?.privatePrice && <CollectionPrivatePrice value={collectionDraft.privatePrice}
         onChange={privatePrice => onCollectionDraftChange?.({ ...collectionDraft, privatePrice: { ...privatePrice, changed: true } })} />}
       {collectionDraft && <CollectionRoutingEditor label="Orientation des mégots" value={collectionDraft.buttsRouting}
         onChange={buttsRouting => onCollectionDraftChange?.({ ...collectionDraft, buttsRouting })} />}
       </div>
-      <div className="min-w-0 space-y-3">
-        <DropletGauge
-          value={megotsCount}
-          currentPerVolunteer={megotsCurrentPerVolunteer}
-          benchmarkPerVolunteer={megotsBenchmarkPerVolunteer}
-          benchmarkSourceCount={megotsBenchmarkSourceCount}
-          referenceStatus={megotsReferenceStatus}
-          currentTotal={megotsCount}
-          currentUnitDenominator={megotsOperationalUnits}
-          referenceUnitLabel={megotsReferenceUnitLabel}
-          referenceLabel={megotsReferenceLabel}
-        />
-        <div className="min-w-0 space-y-2">
-          {megotsLots !== null && scalarMeasurements}
-          <HarvestComparisonTrend
-            currentPerVolunteer={megotsCurrentPerVolunteer}
-            benchmarkPerVolunteer={megotsBenchmarkPerVolunteer}
-            deltaPercent={megotsDeltaPercent ?? null}
-            benchmarkSourceCount={megotsBenchmarkSourceCount ?? 0}
-            testId="butts-comparison-trend"
-            unitLabel={`par ${megotsReferenceUnitLabel}`}
-            comparisonLabel={megotsReferenceLabel === "Moyenne contextuelle pondérée"
-              ? "moyenne contextuelle pondérée"
-              : "moyenne"}
-          />
-        </div>
-      </div>
+      <HarvestMegotsComparison megotsCount={megotsCount} megotsCurrentPerVolunteer={megotsCurrentPerVolunteer}
+        megotsBenchmarkPerVolunteer={megotsBenchmarkPerVolunteer} megotsBenchmarkSourceCount={megotsBenchmarkSourceCount}
+        megotsReferenceStatus={megotsReferenceStatus} megotsOperationalUnits={megotsOperationalUnits}
+        megotsReferenceUnitLabel={megotsReferenceUnitLabel} megotsReferenceLabel={megotsReferenceLabel}
+        megotsDeltaPercent={megotsDeltaPercent} scalarMeasurements={megotsLots !== null ? scalarMeasurements : null} />
       </div>
     </section>
   );

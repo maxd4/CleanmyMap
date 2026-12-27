@@ -16,6 +16,47 @@ function explicitCoordinate(latitude: string, longitude: string): RouteRecommend
   return { latitude: lat, longitude: lon, source: "gps" };
 }
 
+function resolveValidGroupCount(form: FormState, volunteers: number, validVolunteers: boolean): number | undefined {
+  const groupCount = form.organizationalRelations?.expectedTeamCount ?? form.operationalRoute?.plannerGroupCount;
+  return validVolunteers && groupCount && groupCount <= 12 && groupCount <= volunteers ? groupCount : undefined;
+}
+
+function resolveScheduleOptions(form: FormState) {
+  const start = normalizeClockTime(form.departureTime);
+  const end = normalizeClockTime(form.eventEndTime);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(form.actionDate) ? form.actionDate : null;
+  return {
+    scheduledStartAt: date && start ? `${date}T${start}` : undefined,
+    scheduledEndAt: date && start && end && end > start ? `${date}T${end}` : undefined,
+  };
+}
+
+function pruneInheritedPlannerOptions(
+  form: FormState,
+  origin: RouteRecommendationOrigin | undefined,
+  arrival: RouteRecommendationOrigin | undefined,
+  routeTopology: "open" | "loop",
+  schedule: ReturnType<typeof resolveScheduleOptions>,
+  groupCount: number | undefined,
+): Partial<RouteOptions> {
+  const inherited = { ...form.routePlannerOptions };
+  if (!origin) delete inherited.startLocation;
+  if (routeTopology !== "open" || !arrival) delete inherited.arrival;
+  if (!schedule.scheduledStartAt) delete inherited.scheduledStartAt;
+  if (!schedule.scheduledEndAt) delete inherited.scheduledEndAt;
+  if (form.organizationalRelations?.expectedTeamCount !== undefined) {
+    if (groupCount) inherited.groupCount = groupCount;
+    else delete inherited.groupCount;
+  }
+  return inherited;
+}
+
+function resolvePickupPreference(form: FormState): "cigarette_butts" | "balanced" | undefined {
+  if (form.plannedObjective === "collecte_mégots") return "cigarette_butts";
+  if (form.plannedObjective === "action_mixte") return "balanced";
+  return undefined;
+}
+
 /** Prefill from the form, without treating its service duration as travel time. */
 export function buildFormPlannerOptions(form: FormState): Partial<RouteOptions> {
   const origin = explicitCoordinate(form.latitude, form.longitude);
@@ -24,35 +65,22 @@ export function buildFormPlannerOptions(form: FormState): Partial<RouteOptions> 
     : undefined;
   const volunteers = Number(form.volunteersCount);
   const validVolunteers = Number.isInteger(volunteers) && volunteers >= 1 && volunteers <= 100;
-  const groupCount = form.organizationalRelations?.expectedTeamCount ?? form.operationalRoute?.plannerGroupCount;
-  const start = normalizeClockTime(form.departureTime);
-  const end = normalizeClockTime(form.eventEndTime);
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(form.actionDate) ? form.actionDate : null;
+  const groupCount = resolveValidGroupCount(form, volunteers, validVolunteers);
+  const schedule = resolveScheduleOptions(form);
   const routeTopology = form.routeTopology === "point_to_point" ? "open" : "loop";
-  const inheritedOptions = { ...form.routePlannerOptions };
-  if (!origin) delete inheritedOptions.startLocation;
-  if (routeTopology !== "open" || !arrival) delete inheritedOptions.arrival;
-  if (!date || !start) delete inheritedOptions.scheduledStartAt;
-  if (!date || !start || !end || end <= start) delete inheritedOptions.scheduledEndAt;
-  if (form.organizationalRelations?.expectedTeamCount !== undefined) {
-    if (validVolunteers && groupCount && groupCount <= 12 && groupCount <= volunteers) {
-      inheritedOptions.groupCount = groupCount;
-    } else {
-      delete inheritedOptions.groupCount;
-    }
-  }
+  const inheritedOptions = pruneInheritedPlannerOptions(form, origin, arrival, routeTopology, schedule, groupCount);
+  const pickupPreference = resolvePickupPreference(form);
   return {
     ...inheritedOptions,
     routeTopology,
     ...(origin ? { startLocation: { mode: "precise", label: form.departureLocationLabel.trim() || form.locationLabel.trim() || "Coordonnées du formulaire", origin } } : {}),
     ...(routeTopology === "open" && arrival ? { arrival } : {}),
     ...(validVolunteers ? { volunteers } : {}),
-    ...(validVolunteers && groupCount && groupCount <= 12 && groupCount <= volunteers ? { groupCount } : {}),
-    ...(date && start ? { scheduledStartAt: `${date}T${start}` } : {}),
+    ...(groupCount ? { groupCount } : {}),
+    ...(schedule.scheduledStartAt ? { scheduledStartAt: schedule.scheduledStartAt } : {}),
     // Without an explicit next-day date, an earlier end must not be reinterpreted.
-    ...(date && start && end && end > start ? { scheduledEndAt: `${date}T${end}` } : {}),
-    ...(form.plannedObjective === "collecte_mégots" ? { pickupPreference: "cigarette_butts" as const }
-      : form.plannedObjective === "action_mixte" ? { pickupPreference: "balanced" as const } : {}),
+    ...(schedule.scheduledEndAt ? { scheduledEndAt: schedule.scheduledEndAt } : {}),
+    ...(pickupPreference ? { pickupPreference } : {}),
   };
 }
 
@@ -63,6 +91,63 @@ function coordinateLabel(coordinate: [number, number]): string {
 function sameCoordinate(coordinate: [number, number], latitude: string, longitude: string): boolean {
   const current = explicitCoordinate(latitude, longitude);
   return current !== undefined && current.latitude === coordinate[0] && current.longitude === coordinate[1];
+}
+
+function hasValidPlannerProof(handoff: PlannerActionHandoff, now: number): boolean {
+  return isRoutePlannerProofShape(handoff.plannerProof)
+    && Number.isFinite(now)
+    && Date.parse(handoff.plannerProof.expiresAt) > now
+    && handoff.plannerProof.expiresAt === handoff.expiresAt;
+}
+
+function hasValidRouteGeometry(handoff: PlannerActionHandoff): boolean {
+  return isOperationalRoute(handoff.operationalRoute)
+    && handoff.operationalRoute.routes.length > 0
+    && handoff.operationalRoute.routes.every(({ geometry }) => geometry.coordinates.length >= 2);
+}
+
+function matchesCanonicalPlannerContext(
+  form: FormState,
+  handoff: PlannerActionHandoff,
+): boolean {
+  if (!isRouteCalibrationContext(handoff.routeCalibrationContext)
+    || !handoff.routeCalibrationContext.plannerSnapshot
+    || !operationalRouteMatchesPlannerSnapshot(handoff.operationalRoute, handoff.routeCalibrationContext.plannerSnapshot)) {
+    return false;
+  }
+  const expectedTeams = form.organizationalRelations?.expectedTeamCount;
+  if (expectedTeams && handoff.operationalRoute.plannerGroupCount !== expectedTeams) return false;
+  const prepared = handoff.preparationData;
+  if (form.actionDate.trim() && prepared?.actionDate !== form.actionDate) return false;
+  if (form.departureTime.trim() && normalizeClockTime(prepared?.departureTime) !== normalizeClockTime(form.departureTime)) return false;
+  return !form.volunteersCount.trim() || prepared?.volunteersExpected === Number(form.volunteersCount);
+}
+
+function hasCompatiblePreparationContext(form: FormState, handoff: PlannerActionHandoff, actionId: string | null, now: number): boolean {
+  return form.recordType === "action"
+    && (handoff.actionId ?? null) === actionId
+    && hasValidRouteGeometry(handoff)
+    && hasValidPlannerProof(handoff, now)
+    && matchesCanonicalPlannerContext(form, handoff);
+}
+
+function resolveRouteAttachmentCoordinates(
+  form: FormState,
+  route: PlannerActionHandoff["operationalRoute"],
+) {
+  const departure = route.zones.departure.coordinate;
+  const arrival = route.zones.arrival.coordinate;
+  const midpoint = route.zones.midpoint.coordinate;
+  const isOpenRoute = route.routeTopology === "open";
+  if (!departure || (isOpenRoute && !arrival)) return null;
+  const departureLabel = sameCoordinate(departure, form.latitude, form.longitude) && form.departureLocationLabel.trim()
+    ? form.departureLocationLabel
+    : route.zones.departure.label?.trim() || coordinateLabel(departure);
+  const arrivalLabel = isOpenRoute && arrival
+    ? (form.arrivalCoordinates && form.arrivalCoordinates.latitude === arrival[0] && form.arrivalCoordinates.longitude === arrival[1] && form.arrivalLocationLabel.trim()
+        ? form.arrivalLocationLabel : route.zones.arrival.label?.trim() || coordinateLabel(arrival))
+    : "";
+  return { departure, arrival, midpoint, isOpenRoute, departureLabel, arrivalLabel };
 }
 
 /**
@@ -76,37 +161,14 @@ export function buildPlannerAttachmentUpdates(
   actionId: string | null,
   now = Date.now(),
 ): Partial<FormState> | null {
-  if (form.recordType !== "action" || (handoff.actionId ?? null) !== actionId) return null;
+  if (!hasCompatiblePreparationContext(form, handoff, actionId, now)) return null;
   const { operationalRoute: route, plannerProof, routeCalibrationContext: calibration } = handoff;
-  if (!isOperationalRoute(route) || !route.routes.length || route.routes.some(({ geometry }) => geometry.coordinates.length < 2)) return null;
-  if (!isRoutePlannerProofShape(plannerProof) || !Number.isFinite(now) || Date.parse(plannerProof.expiresAt) <= now || plannerProof.expiresAt !== handoff.expiresAt) return null;
-  if (!isRouteCalibrationContext(calibration) || !calibration.plannerSnapshot) return null;
-  if (!operationalRouteMatchesPlannerSnapshot(route, calibration.plannerSnapshot)) return null;
-
-  const expectedTeams = form.organizationalRelations?.expectedTeamCount;
-  if (expectedTeams && route.plannerGroupCount !== expectedTeams) return null;
-  const prepared = handoff.preparationData;
-  const plannedDate = prepared?.actionDate;
-  const plannedDeparture = prepared?.departureTime;
-  const plannedVolunteers = prepared?.volunteersExpected;
+  const { actionDate: plannedDate, departureTime: plannedDeparture, volunteersExpected: plannedVolunteers } = handoff.preparationData ?? {};
   // Core action context remains canonical. A conflicting plan must be recalculated
   // from that context, not erase an organizer's dates or volunteer composition.
-  if (form.actionDate.trim() && plannedDate !== form.actionDate) return null;
-  if (form.departureTime.trim() && normalizeClockTime(plannedDeparture) !== normalizeClockTime(form.departureTime)) return null;
-  if (form.volunteersCount.trim() && plannedVolunteers !== Number(form.volunteersCount)) return null;
-
-  const departure = route.zones.departure.coordinate;
-  const arrival = route.zones.arrival.coordinate;
-  const midpoint = route.zones.midpoint.coordinate;
-  const open = route.routeTopology === "open";
-  if (!departure || (open && !arrival)) return null;
-  const departureLabel = sameCoordinate(departure, form.latitude, form.longitude) && form.departureLocationLabel.trim()
-    ? form.departureLocationLabel
-    : route.zones.departure.label?.trim() || coordinateLabel(departure);
-  const arrivalLabel = open && arrival
-    ? (form.arrivalCoordinates && form.arrivalCoordinates.latitude === arrival[0] && form.arrivalCoordinates.longitude === arrival[1] && form.arrivalLocationLabel.trim()
-        ? form.arrivalLocationLabel : route.zones.arrival.label?.trim() || coordinateLabel(arrival))
-    : "";
+  const coordinates = resolveRouteAttachmentCoordinates(form, route);
+  if (!coordinates) return null;
+  const { departure, arrival, midpoint, isOpenRoute: open, departureLabel, arrivalLabel } = coordinates;
   return {
     operationalRoute: route,
     routeCalibrationContext: calibration,
@@ -124,7 +186,7 @@ export function buildPlannerAttachmentUpdates(
     midRouteCoordinates: midpoint ? { latitude: midpoint[0], longitude: midpoint[1] } : null,
     ...(!form.actionDate.trim() && plannedDate ? { actionDate: plannedDate } : {}),
     ...(!form.departureTime.trim() && plannedDeparture ? { departureTime: plannedDeparture } : {}),
-    ...(!form.meetingTime.trim() && prepared?.meetingTime ? { meetingTime: prepared.meetingTime } : {}),
+    ...(!form.meetingTime.trim() && handoff.preparationData?.meetingTime ? { meetingTime: handoff.preparationData.meetingTime } : {}),
     ...(!form.volunteersCount.trim() && plannedVolunteers !== undefined ? { volunteersCount: String(plannedVolunteers) } : {}),
   };
 }

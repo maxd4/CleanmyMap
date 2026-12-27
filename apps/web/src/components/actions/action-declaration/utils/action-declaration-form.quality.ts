@@ -19,6 +19,22 @@ type ComputeActionDataQualityParams = {
  visionEstimate?: ActionVisionEstimate | null;
 };
 
+function hasExplicitWasteDetails(form: FormState): boolean {
+ return form.notes.trim().length > 10 ||
+  form.wasteRecyclablesKg.trim().length > 0 ||
+  form.wasteGlassKg.trim().length > 0 ||
+  form.wasteHouseholdKg.trim().length > 0 ||
+  form.wasteOtherKg.trim().length > 0 ||
+  Object.values(form.wasteCharacterizationKg).some((value) => value.trim().length > 0) ||
+  form.wasteUnusualObjects.trim().length > 0 ||
+  form.wasteSpecialHandlingWaste.trim().length > 0 ||
+  // Old draft fields remain readable but are not serialized by new writes.
+  form.wastePlastiqueKg.trim().length > 0 ||
+  form.wasteVerreKg.trim().length > 0 ||
+  form.wasteMetalKg.trim().length > 0 ||
+  form.wasteMixteKg.trim().length > 0;
+}
+
 export function computeActionDataQuality({
  declarationMode,
  form,
@@ -50,22 +66,7 @@ export function computeActionDataQuality({
  );
  }
 
- const hasExplicitDetails =
- form.notes.trim().length > 10 ||
- form.wasteRecyclablesKg.trim().length > 0 ||
- form.wasteGlassKg.trim().length > 0 ||
- form.wasteHouseholdKg.trim().length > 0 ||
- form.wasteOtherKg.trim().length > 0 ||
- Object.values(form.wasteCharacterizationKg).some((value) => value.trim().length > 0) ||
- form.wasteUnusualObjects.trim().length > 0 ||
- form.wasteSpecialHandlingWaste.trim().length > 0 ||
- // Old draft fields remain readable but are not serialized by new writes.
- form.wastePlastiqueKg.trim().length > 0 ||
- form.wasteVerreKg.trim().length > 0 ||
- form.wasteMetalKg.trim().length > 0 ||
- form.wasteMixteKg.trim().length > 0;
-
- if (!hasExplicitDetails && declarationMode ==="complete") {
+ if (!hasExplicitWasteDetails(form) && declarationMode ==="complete") {
  warnings.push(
  isCleanPlaceMode
  ? "Une note courte aide à contextualiser le lieu propre."
