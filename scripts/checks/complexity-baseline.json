@@ -1879,15 +1879,6 @@
     {
       "metric": "complexity",
       "path": "apps/web/src/lib/route/route-trace.ts",
-      "line": 366,
-      "category": "métier/domain pur",
-      "ceiling": 18,
-      "status": "LEGACY",
-      "functionIdentity": "named:selectionForStop#1"
-    },
-    {
-      "metric": "complexity",
-      "path": "apps/web/src/lib/route/route-trace.ts",
       "line": 427,
       "category": "métier/domain pur",
       "ceiling": 40,
@@ -4674,15 +4665,6 @@
       "ceiling": 176,
       "status": "LEGACY",
       "functionIdentity": "named:planRoute#1"
-    },
-    {
-      "metric": "functionLength",
-      "path": "apps/web/src/lib/route/route-trace.ts",
-      "line": 281,
-      "category": "métier/domain pur",
-      "ceiling": 78,
-      "status": "LEGACY",
-      "functionIdentity": "named:buildSegments#1"
     },
     {
       "metric": "functionLength",
