@@ -535,7 +535,7 @@ test("refuses the real publication path when a candidate commit has no attestati
         verifyAuthorization: async () => ({ login: "publisher" }),
         acquireFinalizationLock: () => ({ token: "unattested-candidate", nested: false, release() {} }),
       }),
-      /PUBLISH_ATTRIBUTION_MISSING/,
+      /PUBLISH_ATTRIBUTION_MISSING:.*Local chain origin\/main\.\.main .*no fully attested prefix.*Do not fabricate a retroactive attestation.*recover:unpublished-chain.*--dry-run/s,
     );
 
     assert.equal(execFileSync("git", ["--git-dir", remote, "rev-parse", "refs/heads/main"], { encoding: "utf8" }).trim(), publishedBase);

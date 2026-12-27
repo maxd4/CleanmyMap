@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ] || [ ! -r "$1" ]; then
+  printf '%s\n' 'Commit refusé : le fichier de message Git est absent ou illisible.' >&2
+  exit 1
+fi
+
+trailer_count=0
+invalid_trailer=0
+carriage_return=$(printf '\r')
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    *"$carriage_return") line=${line%"$carriage_return"} ;;
+  esac
+  case "$line" in
+    CleanMyMap-Attribution-Intent:*)
+      trailer_count=$((trailer_count + 1))
+      case "$line" in
+        'CleanMyMap-Attribution-Intent: '????????-????-????-????-????????????)
+          value=${line#'CleanMyMap-Attribution-Intent: '}
+          case "$value" in *[!0123456789abcdefABCDEF-]*) invalid_trailer=1 ;; esac
+          ;;
+        *) invalid_trailer=1 ;;
+      esac
+      ;;
+  esac
+done < "$1"
+
+if [ "$trailer_count" -eq 1 ] && [ "$invalid_trailer" -eq 0 ]; then
+  exit 0
+fi
+
+printf '%s\n' 'Commit refusé : un unique trailer CleanMyMap-Attribution-Intent au format UUID est requis.' \
+  'Utilisez npm run publish:main pour le flux de publication avec attribution.' >&2
+exit 1

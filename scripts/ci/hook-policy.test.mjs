@@ -60,6 +60,19 @@ test("pre-commit and pre-push delegate ordinary and patch whitespace checks to t
   assert.match(selector, /:\(literal\)\$\{relativePath\}/);
 });
 
+test("commit-msg requires one attribution trailer and runs no heavyweight checks", async () => {
+  const hook = await readRepoFile(".githooks/commit-msg");
+  const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
+
+  assert.match(hook, /^#!\/bin\/sh/);
+  assert.match(hook, /CleanMyMap-Attribution-Intent/);
+  assert.doesNotMatch(hook, /^\s*(?:awk|sed|grep|node|npm|npx)\s/m);
+  assert.doesNotMatch(hook, /^\s*(?:npm|node|npx|eslint|vitest)\b/m);
+  assert.doesNotMatch(hook, /check-complexity-policy|check-top-heavy-files|run-targeted-web-coverage/);
+  assert.match(publisher, /CleanMyMap-Attribution-Intent: \$\{intent\.intentId\}/);
+  assert.match(publisher, /CleanMyMap-Attribution-Intent: \$\{intent\.intentId\}/g);
+});
+
 test("each publication lot commits and pushes when complementary proof is unavailable", async () => {
   const root = await readRepoFile("AGENTS.md");
   const detailedGovernance = await readRepoFile("documentation/operations/agent-governance-procedures.md");
@@ -99,6 +112,7 @@ test("each publication lot commits and pushes when complementary proof is unavai
   assert.match(documentationRules, /ni promu en/);
   assert.match(documentationRules, /`CURRENT`/);
   assert.match(executionGuide, /changements\s+étrangers\s+staged, unstaged ou untracked restent intacts/i);
+  assert.match(publicationRules, /Ne jamais exécuter `git commit` directement/);
   assert.match(publicationRules, /Chaque\s+lot fonctionnel terminé et conforme est commité et poussé immédiatement/);
   assert.match(canonicalGovernance, /validation non impérative `BLOCKED`, `PENDING` ou `NOT_RUN`/);
   assert.match(canonicalGovernance, /Plan ou difficulté ne suspend pas l'implémentation; blocage doit être concret et non résoluble/);

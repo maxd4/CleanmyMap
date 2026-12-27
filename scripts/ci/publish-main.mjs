@@ -991,7 +991,7 @@ function selectLatestAttestedPrefix({ repositoryRoot, remoteSha, candidateSha, r
     const firstParent = runGitCommand(["rev-list", "--first-parent", "--reverse", `${remoteSha}..${candidateSha}`]);
     if (firstParent.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot enumerate first-parent publication prefixes.");
     const prefixes = firstParent.stdout.split(/\r?\n/).map((sha) => sha.trim()).filter(Boolean);
-    for (const prefixSha of prefixes.reverse()) {
+    for (const prefixSha of [...prefixes].reverse()) {
       try {
         verifyAttributions({ repositoryRoot, remoteSha, candidateSha: prefixSha, runGitCommand });
         log(`An unattested descendant blocks ${candidateSha}; selecting the latest attested prefix ${prefixSha} and preserving later commits locally.`);
@@ -1000,7 +1000,8 @@ function selectLatestAttestedPrefix({ repositoryRoot, remoteSha, candidateSha, r
         if (!isAttributionRejection(prefixError)) throw prefixError;
       }
     }
-    throw error;
+    const chain = prefixes.length > 0 ? prefixes.join(" -> ") : `${remoteSha}..${candidateSha}`;
+    throw new Error(`${error instanceof Error ? error.message : String(error)} Local chain origin/main..main (${remoteSha}..${candidateSha}; ${chain}) has no fully attested prefix. Do not fabricate a retroactive attestation. Preserve local changes and use npm run recover:unpublished-chain -- --manifest=<json> --dry-run only when an original intent is verifiable; if dry-run refuses, stop and request owner resolution.`);
   }
 }
 
