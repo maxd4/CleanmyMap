@@ -328,6 +328,14 @@ function buildHydratedDescriptionFields(
     plannedObjective: preparationData.plannedObjective ?? form.plannedObjective,
     placeType: preparationData.placeType ?? form.placeType,
     estimatedDifficulty: preparationData.estimatedDifficulty ?? form.estimatedDifficulty,
+    ...buildHydratedAccessibilityFields(form, preparationData),
+    ...buildHydratedMaterialFields(form, preparationData),
+    ...buildHydratedCoordinationFields(form, preparationData),
+  };
+}
+
+function buildHydratedAccessibilityFields(form: FormState, preparationData: ActionPreparationData) {
+  return {
     accessibility: preparationData.accessibility ?? form.accessibility,
     accessibilityStatus:
       normalizeAccessibilityStatus(preparationData.accessibilityStatus) ?? form.accessibilityStatus,
@@ -346,6 +354,11 @@ function buildHydratedDescriptionFields(
     })),
     formalitiesContext: preparationData.formalitiesContext ?? form.formalitiesContext,
     formalitiesSupportNeeds: preparationData.formalitiesSupportNeeds ?? [],
+  };
+}
+
+function buildHydratedMaterialFields(form: FormState, preparationData: ActionPreparationData) {
+  return {
     safetyInstructions:
       stripHistoricalDerivedGuidance(
         preparationData.safetyInstructions,
@@ -364,6 +377,11 @@ function buildHydratedDescriptionFields(
     equipmentNeeds: normalizeActionEquipmentNeeds(preparationData.equipmentNeeds) ?? form.equipmentNeeds,
     refreshmentsProvided:
       normalizeRefreshmentsProvided(preparationData.refreshmentsProvided) ?? form.refreshmentsProvided,
+  };
+}
+
+function buildHydratedCoordinationFields(form: FormState, preparationData: ActionPreparationData) {
+  return {
     participantMessage: preparationData.participantMessage ?? form.participantMessage,
     logisticsNotes: preparationData.logisticsNotes ?? form.logisticsNotes,
     preparationChecklist:
