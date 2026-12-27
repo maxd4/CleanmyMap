@@ -516,6 +516,39 @@ test("profile, empty, absent and oversized quality reports retain honest export 
   assert.equal(omitted.sha256, hash(profileBytes));
 });
 
+test("targeted quality:scope exports include a verified projection while global exports without one remain rejected", (t) => {
+  const directory = fixture(t);
+  const args = ["complexity-top-heavy", "--files=apps/web/src/components/actions/action-day-guidance-cards.tsx"];
+  const identity = auditExportIdentity("audit:quality", args);
+  const report = write(directory, "artifacts/quality/complexity-top-heavy--targeted--report.json", JSON.stringify({
+    findings: [{ id: "targeted-finding", file: "apps/web/src/components/actions/action-day-guidance-cards.tsx", sources: ["complexity"] }],
+    producers: [{ id: "complexity", measurementStatus: "MEASURED", policyStatus: "PASS" },
+      { id: "top-heavy", measurementStatus: "MEASURED", policyStatus: "PASS" }],
+    executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE",
+  }));
+  const targeted = exportAuditArchive({ root: directory, identity, command: "audit:quality", args, files: [report],
+    candidate: null, startedAt: "now", durationMs: 1, exitCode: 0 });
+  const targetedBytes = fs.readFileSync(targeted.path);
+  const targetedManifest = verifyAuditArchive(targetedBytes);
+  const targetedEntries = readQualityIndexZipEntries(targetedBytes);
+  assert.equal(targetedManifest.identity, identity);
+  assert.deepEqual(targetedManifest.projection, { findingCount: 1, findingsAvailable: true });
+  for (const name of ["summary.json", "summary.md", "findings.json", "findings.csv", "producers.json",
+    "triage-summary.md", "actionable-findings.json", "specialized-controls.json"]) {
+    assert.ok(targetedEntries.has(`audit-export/${name}`), name);
+  }
+
+  const global = publish(directory, { identity: "quality-all", args: ["all"], files: [report] });
+  const globalEntries = readQualityIndexZipEntries(fs.readFileSync(global.path));
+  const globalManifest = JSON.parse(globalEntries.get("manifest.json").toString("utf8"));
+  delete globalManifest.projection;
+  const missingProjection = createQualityIndexZip([...globalEntries].map(([name, data]) => ({
+    name,
+    data: name === "manifest.json" ? Buffer.from(JSON.stringify(globalManifest)) : data,
+  })));
+  assert.throws(() => verifyAuditArchive(missingProjection), /AUDIT_EXPORT_PROJECTION_MISSING/);
+});
+
 test("ui-density native quality findings remain available in the canonical export", (t) => {
   const directory = fixture(t);
   const profile = write(directory, "artifacts/quality/profile-ui-density--run--report.json", JSON.stringify({
