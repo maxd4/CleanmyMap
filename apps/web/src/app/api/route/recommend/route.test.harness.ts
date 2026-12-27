@@ -118,6 +118,13 @@ vi.mock("@/lib/route/route-event-pressure-loader", () => ({
 vi.mock("@/lib/route/route-event-centered-loader", () => ({
   loadRouteEventCenteredAnchor: loadRouteEventCenteredAnchorMock,
 }));
+vi.mock("@/lib/route/route-recent-cleaning-cooldown-loader", () => ({
+  loadRouteRecentCleaningCooldownHistory: vi.fn(async () => ({
+    routes: [],
+    sourceStatus: "available",
+    sourceRouteCount: 0,
+  })),
+}));
 vi.mock("@/lib/geo/paris-pressure-loader", () => ({
   loadParisPressureSnapshot: loadParisPressureSnapshotMock,
 }));

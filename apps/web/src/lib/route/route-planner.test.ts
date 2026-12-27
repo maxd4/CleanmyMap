@@ -403,6 +403,9 @@ describe("route planner V1", () => {
     expect(tie.stops[0]?.candidate.family).toBe("observed");
   });
 
+});
+
+describe("route planner V1 — budgets de déplacement", () => {
   it("can change the first stop when the origin changes", () => {
     const candidates = [
       candidate("near-origin-a", 0.01, 0, 50),

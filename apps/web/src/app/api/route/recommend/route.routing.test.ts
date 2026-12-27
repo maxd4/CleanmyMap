@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouteRecommendationResponse } from "@/lib/route/route-response-contract";
 import type { RouteGeometry } from "@/lib/route/route-contract";
 import {
+  ROUTE_RECENT_CLEANING_COOLDOWN_DAYS,
+  ROUTE_RECENT_CLEANING_COOLDOWN_VERSION,
+  ROUTE_RECENT_CLEANING_MATCH_RADIUS_METERS,
+  ROUTE_RECENT_CLEANING_PRIORITY_MULTIPLIER,
+  type RouteRecentCleaningCooldownDecision,
+} from "@/lib/route/route-recent-cleaning-cooldown";
+import {
   applyOriginRouteGeometryLegsMock,
   buildPredictedRouteCandidatesMock,
   buildRoutePlannerCandidatePoolMock,
@@ -25,6 +32,28 @@ import {
   trackRouteRecommendationUseMock,
 } from "./route.test.harness";
 import { ROUTE_TERRITORIAL_GUIDED_VERSION } from "@/lib/route/route-planning-mode";
+
+function expectedNoRouteCooldown(candidateId: string): RouteRecentCleaningCooldownDecision & { candidateId: string } {
+  return {
+    candidateId,
+    ruleVersion: ROUTE_RECENT_CLEANING_COOLDOWN_VERSION,
+    cooldownDays: ROUTE_RECENT_CLEANING_COOLDOWN_DAYS,
+    matchRadiusMeters: ROUTE_RECENT_CLEANING_MATCH_RADIUS_METERS,
+    priorityMultiplier: ROUTE_RECENT_CLEANING_PRIORITY_MULTIPLIER,
+    sourceStatus: "available",
+    outcome: "no_matching_completed_route",
+    actionDate: null,
+    observedAt: null,
+    matchDistanceMeters: null,
+  };
+}
+
+function expectedCandidateWithoutCooldownMatch<T extends { id: string }>(candidateValue: T) {
+  return {
+    ...candidateValue,
+    recentCleaningCooldown: expectedNoRouteCooldown(candidateValue.id),
+  };
+}
 
 async function readRouteResponse(response: Response): Promise<RouteRecommendationResponse> {
   const raw: unknown = await response.json();
@@ -299,7 +328,7 @@ describe("POST /api/route/recommend — routage réseau et budget", () => {
     const [plannerCall] = planRouteMock.mock.calls.at(-1) ?? [];
     if (!plannerCall) throw new Error("Le planner n'a reçu aucun appel.");
     expect(plannerCall.origin).toEqual(explicitOrigin);
-    expect(plannerCall.candidates).toEqual([candidate]);
+    expect(plannerCall.candidates).toEqual([expectedCandidateWithoutCooldownMatch(candidate)]);
     expect(plannerCall.travelBudgetMinutes).toBe(42);
     expect(plannerCall.maxStops).toBe(1);
     expect(plannerCall.priorityVsTravel).toBe(25);
@@ -678,7 +707,7 @@ describe("POST /api/route/recommend — routage réseau et budget", () => {
 
     expect(fallbackRoutePrefixWithinBudgetMock).toHaveBeenCalledWith(
       expect.objectContaining({ latitude: 48.9, longitude: 2.4 }),
-      plannedStops.map(({ candidate: plannedCandidate }) => plannedCandidate),
+      plannedStops.map(({ candidate: plannedCandidate }) => expectedCandidateWithoutCooldownMatch(plannedCandidate)),
       60,
       expect.any(Function),
     );

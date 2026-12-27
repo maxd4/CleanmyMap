@@ -76,9 +76,15 @@ vi.mock("@/lib/actions/participation/organizer-sync", () => ({
   syncActionOrganizers: syncActionOrganizersMock,
 }));
 
-vi.mock("@/lib/actions/metadata", () => ({
-  extractActionMetadataFromNotes: extractActionMetadataFromNotesMock,
-}));
+vi.mock("@/lib/actions/metadata", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/actions/metadata")>(
+    "@/lib/actions/metadata",
+  );
+  return {
+    ...actual,
+    extractActionMetadataFromNotes: extractActionMetadataFromNotesMock,
+  };
+});
 
 vi.mock("@/lib/actions/moderation-audit", () => ({
   appendActionModerationAudit: appendActionModerationAuditMock,
