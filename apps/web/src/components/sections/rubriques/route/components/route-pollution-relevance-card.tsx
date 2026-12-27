@@ -49,6 +49,56 @@ function warningTone(warning: RoutePollutionRelevanceWarning): string {
   return "border-emerald-300/25 bg-emerald-400/10 text-emerald-50";
 }
 
+function RouteGroupRelevanceList({ assessment, fr }: {
+  assessment: RoutePollutionRelevanceAssessment;
+  fr: boolean;
+}) {
+  if (assessment.groups.length <= 1) return null;
+
+  return <div className="mt-3 border-t border-current/15 pt-3">
+    <p className="text-xs font-black uppercase tracking-[0.14em] text-current/75">{fr ? "Par groupe" : "By group"}</p>
+    <ul className="mt-2 grid gap-2 sm:grid-cols-2" aria-label={fr ? "Pertinence théorique par groupe" : "Theoretical relevance by group"}>
+      {assessment.groups.map((group) => <li
+        key={group.groupIndex}
+        role={group.warning !== "none" ? "status" : undefined}
+        aria-live={group.warning !== "none" ? "polite" : undefined}
+        className="rounded-xl border border-current/15 bg-black/10 px-3 py-2 text-xs font-semibold"
+      >
+        <span className="font-black">{fr ? `Groupe ${group.groupIndex}` : `Group ${group.groupIndex}`}</span>
+        <span className="ml-2">{scoreLabel(group.score, group.warning !== "unavailable", fr)}</span>
+        {group.warning === "unavailable" && group.score !== null ? <span className="mt-1 block text-current/65">{auditScoreLabel(group.score, fr)}</span> : null}
+        {group.warning !== "none" ? <span className="mt-1 block font-black">{warningLabel(group.warning, fr)}</span> : null}
+      </li>)}
+    </ul>
+  </div>;
+}
+
+function NearestRouteSearchSummary({ search, fr }: { search: RouteNearestRelevantSearch; fr: boolean }) {
+  return <div className="mt-4 border-t border-current/15 pt-3 text-xs font-semibold leading-relaxed" data-route-nearest-relevant-search={search.status}>
+    <p className="font-black">
+      {search.status === "found"
+        ? (fr ? "Itinéraire pertinent trouvé" : "Relevant route found")
+        : (fr ? "Recherche alternative non suffisante" : "Alternative search was not sufficient")}
+    </p>
+    <p className="mt-1">
+      {fr ? "Score avant / après : " : "Score before / after: "}
+      {search.scoreBefore ?? "—"} / {search.scoreAfter ?? "—"}
+      {search.accessDistanceKm !== null
+        ? ` · ${search.accessDistanceKm.toFixed(2)} km d’accès piéton · ${search.accessDurationMinutes ?? "—"} min d’accès`
+        : " · distance d’accès indisponible"}
+    </p>
+    {search.rendezvous ? <p className="mt-1">
+      {fr ? "Nouveau rendez-vous : " : "New meeting point: "}
+      {search.rendezvous.latitude.toFixed(5)}, {search.rendezvous.longitude.toFixed(5)}
+      {search.routingStatus === "fallback" ? " · routage estimé" : " · réseau piéton"}
+    </p> : null}
+    {search.bestAttempt ? <p className="mt-1 text-current/75">
+      {fr ? "Meilleur résultat identifié : " : "Best identified result: "}
+      {search.bestAttempt.score ?? "—"} / 100 · {fr ? "insuffisant" : "insufficient"}
+    </p> : null}
+  </div>;
+}
+
 export function RoutePollutionRelevanceCard({
   assessment,
   fr,
@@ -116,21 +166,7 @@ export function RoutePollutionRelevanceCard({
           : "This score expresses a relative theoretical potential, not a measurement of current pollution."}
       </p>
       {warning ? <p role="status" aria-live="polite" className="mt-3 text-sm font-black" data-route-pollution-warning-message>{warning}</p> : null}
-      {assessment.groups.length > 1 ? (
-        <div className="mt-3 border-t border-current/15 pt-3">
-          <p className="text-xs font-black uppercase tracking-[0.14em] text-current/75">{fr ? "Par groupe" : "By group"}</p>
-          <ul className="mt-2 grid gap-2 sm:grid-cols-2" aria-label={fr ? "Pertinence théorique par groupe" : "Theoretical relevance by group"}>
-            {assessment.groups.map((group) => (
-              <li key={group.groupIndex} role={group.warning !== "none" ? "status" : undefined} aria-live={group.warning !== "none" ? "polite" : undefined} className="rounded-xl border border-current/15 bg-black/10 px-3 py-2 text-xs font-semibold">
-                <span className="font-black">{fr ? `Groupe ${group.groupIndex}` : `Group ${group.groupIndex}`}</span>
-                <span className="ml-2">{scoreLabel(group.score, group.warning !== "unavailable", fr)}</span>
-                {group.warning === "unavailable" && group.score !== null ? <span className="mt-1 block text-current/65">{auditScoreLabel(group.score, fr)}</span> : null}
-                {group.warning !== "none" ? <span className="mt-1 block font-black">{warningLabel(group.warning, fr)}</span> : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <RouteGroupRelevanceList assessment={assessment} fr={fr} />
       {showAlternative ? (
         <CmmButton
           type="button"
@@ -142,35 +178,7 @@ export function RoutePollutionRelevanceCard({
           {fr ? "Trouver l’itinéraire pertinent le plus proche" : "Find the nearest relevant route"}
         </CmmButton>
       ) : null}
-      {nearestRelevantSearch ? (
-        <div className="mt-4 border-t border-current/15 pt-3 text-xs font-semibold leading-relaxed" data-route-nearest-relevant-search={nearestRelevantSearch.status}>
-          <p className="font-black">
-            {nearestRelevantSearch.status === "found"
-              ? (fr ? "Itinéraire pertinent trouvé" : "Relevant route found")
-              : (fr ? "Recherche alternative non suffisante" : "Alternative search was not sufficient")}
-          </p>
-          <p className="mt-1">
-            {fr ? "Score avant / après : " : "Score before / after: "}
-            {nearestRelevantSearch.scoreBefore ?? "—"} / {nearestRelevantSearch.scoreAfter ?? "—"}
-            {nearestRelevantSearch.accessDistanceKm !== null
-              ? ` · ${nearestRelevantSearch.accessDistanceKm.toFixed(2)} km d’accès piéton · ${nearestRelevantSearch.accessDurationMinutes ?? "—"} min d’accès`
-              : " · distance d’accès indisponible"}
-          </p>
-          {nearestRelevantSearch.rendezvous ? (
-            <p className="mt-1">
-              {fr ? "Nouveau rendez-vous : " : "New meeting point: "}
-              {nearestRelevantSearch.rendezvous.latitude.toFixed(5)}, {nearestRelevantSearch.rendezvous.longitude.toFixed(5)}
-              {nearestRelevantSearch.routingStatus === "fallback" ? " · routage estimé" : " · réseau piéton"}
-            </p>
-          ) : null}
-          {nearestRelevantSearch.bestAttempt ? (
-            <p className="mt-1 text-current/75">
-              {fr ? "Meilleur résultat identifié : " : "Best identified result: "}
-              {nearestRelevantSearch.bestAttempt.score ?? "—"} / 100 · {fr ? "insuffisant" : "insufficient"}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      {nearestRelevantSearch ? <NearestRouteSearchSummary search={nearestRelevantSearch} fr={fr} /> : null}
     </section>
   );
 }

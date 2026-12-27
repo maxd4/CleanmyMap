@@ -9,24 +9,13 @@ import {
 } from "./route-explanation.model";
 import { PredictionEvidence } from "./route-explanation-prediction";
 
-function AdditionalityDetail({
-  selection,
-}: {
-  selection: RouteTraceSelectedStop;
-}) {
+function additionalityLabels(selection: RouteTraceSelectedStop): string[] {
   const additionality = selection.additionality;
-  const surfaceNames = additionality
-    ? additionality.municipalCleaning.surfaceComplexity.available
-      ? ["micro-espace complexe"]
-      : []
-    : [];
-  const documentedCoverage = additionality?.municipalCleaning.documentedCoverage;
+  const coverage = additionality?.municipalCleaning.documentedCoverage;
   const frequency = additionality?.municipalCleaning.documentedFrequency;
-  const hasKnownCoverage = documentedCoverage?.available || frequency?.normalized !== null;
-  const finalPlannerContribution = selection.finalPlannerContribution == null
-    ? selection.combinedScore == null ? null : selection.combinedScore * 100
-    : selection.finalPlannerContribution;
-  const labels = [
+  const hasKnownCoverage = coverage?.available || frequency?.normalized !== null;
+
+  return [
     selection.volunteerAdditionality != null && selection.volunteerAdditionality >= 60
       ? "Forte valeur bénévole"
       : null,
@@ -34,12 +23,28 @@ function AdditionalityDetail({
     (additionality.municipalCleaning.mechanizedAccessibility.normalized ?? 1) <= 0.3
       ? "Nettoyage mécanisé probablement difficile"
       : null,
-    surfaceNames.length > 0 ? "Micro-espace susceptible d'accumuler des déchets" : null,
-    documentedCoverage?.available && (documentedCoverage.normalized ?? 0) >= 0.75
+    additionality?.municipalCleaning.surfaceComplexity.available
+      ? "Micro-espace susceptible d'accumuler des déchets"
+      : null,
+    coverage?.available && (coverage.normalized ?? 0) >= 0.75
       ? "Zone municipale fortement entretenue : priorité réduite"
       : null,
     !hasKnownCoverage ? "Couverture de nettoyage inconnue" : null,
   ].filter((label): label is string => label !== null);
+}
+
+function AdditionalityDetail({
+  selection,
+}: {
+  selection: RouteTraceSelectedStop;
+}) {
+  const additionality = selection.additionality;
+  const documentedCoverage = additionality?.municipalCleaning.documentedCoverage;
+  const frequency = additionality?.municipalCleaning.documentedFrequency;
+  const finalPlannerContribution = selection.finalPlannerContribution == null
+    ? selection.combinedScore == null ? null : selection.combinedScore * 100
+    : selection.finalPlannerContribution;
+  const labels = additionalityLabels(selection);
   return (
     <section className="mt-3 rounded-xl border border-fuchsia-300/20 bg-fuchsia-500/10 p-3 text-xs text-fuchsia-50" data-route-additionality-details>
       <p className="font-black text-white">Valeur complémentaire de l’action bénévole</p>

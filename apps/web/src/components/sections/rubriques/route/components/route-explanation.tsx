@@ -16,49 +16,35 @@ import {
   routeMetricMeasurementLabel,
   routeMetricProvenanceLabel,
   stopLabel,
+  type RouteExplanationData,
   type RouteExplanationProps,
 } from "./route-explanation.model";
 import { PredictionSummary } from "./route-explanation-prediction";
 import { MetricValue, SelectionDetail } from "./route-explanation-stop";
 
-export function RouteExplanation({ data, fr }: RouteExplanationProps) {
-  const trace = data.trace;
-  const serviceMinutes = data.serviceMinutesEstimate ?? null;
-  const operationalTotalMinutes = data.totalMinutesEstimate ?? null;
-  const originLabel = getRouteOriginLabel(data.origin.source, fr);
-  const providerLabel = trace.routing.provider === "none"
-    ? "aucun fournisseur externe"
-    : trace.routing.provider;
-  const profileLabel = trace.routing.profile ?? "non disponible";
-  const isLoop = (data.routeTopology ?? (data.isLoop ? "loop" : "open")) === "loop";
-  const arrivalLabel = data.arrival?.source === "planner"
-    ? (fr ? "Déterminée par le planner" : "Determined by the planner")
-    : data.arrival
-      ? (fr ? "Fournie explicitement" : "Provided explicitly")
-      : (fr ? "Non disponible" : "Unavailable");
-  const openArrivalSummary = data.arrival?.source === "planner"
-    ? "arrivée choisie selon le parcours et le budget."
-    : data.arrival
-      ? "arrivée fournie explicitement."
-      : "arrivée non disponible.";
-  const exclusions = Object.entries(trace.candidates.excludedByReason) as Array<
-    [RouteTraceExclusionReason, number]
-  >;
-  const displayedSelections = getDisplayedRouteSelections(trace);
-  const metricProvenance = getRouteMetricProvenance(data);
-  const metricMeasurementLabel = routeMetricMeasurementLabel(metricProvenance);
-  const metricIsNetworkMeasured = metricProvenance === "network";
-  const displayedSelectionGroups = getDisplayedRouteSelectionGroups(displayedSelections);
+type RouteExplanationDisplayProps = {
+  data: RouteExplanationData;
+  fr: boolean;
+  originLabel: string;
+  providerLabel: string;
+  profileLabel: string;
+  isLoop: boolean;
+  displayedSelections: ReturnType<typeof getDisplayedRouteSelections>;
+  displayedSelectionGroups: ReturnType<typeof getDisplayedRouteSelectionGroups>;
+  exclusions: Array<[RouteTraceExclusionReason, number]>;
+  metricProvenance: ReturnType<typeof getRouteMetricProvenance>;
+  metricMeasurementLabel: string;
+  metricIsNetworkMeasured: boolean;
+  serviceMinutes: number | null;
+  operationalTotalMinutes: number | null;
+  arrivalLabel: string;
+  openArrivalSummary: string;
+};
 
+function RouteSummarySection(displayProps: RouteExplanationDisplayProps) {
+  const { data, fr, originLabel, providerLabel, profileLabel, isLoop, displayedSelections, metricProvenance, metricMeasurementLabel, metricIsNetworkMeasured, serviceMinutes, operationalTotalMinutes, arrivalLabel, openArrivalSummary } = displayProps;
+  const trace = data.trace;
   return (
-    <CmmDisclosure
-      summary={fr ? "Comprendre cet itinéraire" : "Understand this route"}
-      tone="sky"
-      size="lg"
-      id="route-explanation"
-      className="border border-sky-300/20 bg-slate-950/40"
-    >
-      <div className="space-y-4">
         <section aria-labelledby="route-explanation-summary">
           <h3 id="route-explanation-summary" className="text-base font-black text-white">
             {fr ? "Vue synthétique" : "Summary"}
@@ -158,6 +144,15 @@ export function RouteExplanation({ data, fr }: RouteExplanationProps) {
           {trace.prediction ? (
             <PredictionSummary prediction={trace.prediction} />
           ) : null}
+          <RoutePreferenceTrace data={data} fr={fr} />
+          <RouteMultiRouteSummary data={data} fr={fr} isLoop={isLoop} />
+        </section>
+  );
+}
+
+function RoutePreferenceTrace({ data, fr }: Pick<RouteExplanationDisplayProps, "data" | "fr">) {
+  const trace = data.trace;
+  return (
           <section
             className="mt-3 rounded-xl border border-amber-300/20 bg-amber-500/10 p-4 text-sm text-amber-50"
             aria-labelledby="route-preference-trace"
@@ -208,6 +203,13 @@ export function RouteExplanation({ data, fr }: RouteExplanationProps) {
                 : "Safety, distance, and usefulness remain part of the calculation. Observed reports are not reweighted: their observed scoring remains unchanged."}
             </p>
           </section>
+  );
+}
+
+function RouteMultiRouteSummary({ data, fr, isLoop }: Pick<RouteExplanationDisplayProps, "data" | "fr" | "isLoop">) {
+  const trace = data.trace;
+  return (
+    <>
           {trace.multiRoute ? (
             <section className="mt-4 rounded-2xl border border-indigo-300/20 bg-indigo-500/10 p-4" aria-label={fr ? "Explicabilité multi-groupes" : "Multi-group explainability"}>
               <h3 className="font-black text-white">
@@ -239,8 +241,14 @@ export function RouteExplanation({ data, fr }: RouteExplanationProps) {
               </ul>
             </section>
           ) : null}
-        </section>
+    </>
+  );
+}
 
+function RouteSelectionReasoning(displayProps: RouteExplanationDisplayProps) {
+  const { data, fr, originLabel, displayedSelections, displayedSelectionGroups, exclusions } = displayProps;
+  const trace = data.trace;
+  return (
         <CmmDisclosure summary={fr ? "Pourquoi ces points ?" : "Why these points?"} tone="emerald" size="md">
           <div className="space-y-4">
             <p className="text-sm leading-relaxed text-slate-300">
@@ -289,7 +297,13 @@ export function RouteExplanation({ data, fr }: RouteExplanationProps) {
             </div>
           </div>
         </CmmDisclosure>
+  );
+}
 
+function RouteCalculationDetails(displayProps: RouteExplanationDisplayProps) {
+  const { data, fr, originLabel, isLoop, displayedSelections } = displayProps;
+  const trace = data.trace;
+  return (
         <CmmDisclosure summary={fr ? "Détail du calcul" : "Calculation detail"} tone="indigo" size="md">
           <div className="space-y-4">
             <p className="text-xs text-slate-400">
@@ -319,7 +333,13 @@ export function RouteExplanation({ data, fr }: RouteExplanationProps) {
             ) : null}
           </div>
         </CmmDisclosure>
+  );
+}
 
+function RouteTravelDetails(displayProps: RouteExplanationDisplayProps) {
+  const { data, fr, originLabel, providerLabel, profileLabel } = displayProps;
+  const trace = data.trace;
+  return (
         <CmmDisclosure summary={fr ? "Détail du trajet" : "Route detail"} tone="slate" size="md">
           <div className="space-y-4">
             <p className="text-xs text-slate-400">
@@ -368,6 +388,57 @@ export function RouteExplanation({ data, fr }: RouteExplanationProps) {
             )}
           </div>
         </CmmDisclosure>
+  );
+}
+
+export function RouteExplanation({ data, fr }: RouteExplanationProps) {
+  const trace = data.trace;
+  const serviceMinutes = data.serviceMinutesEstimate ?? null;
+  const operationalTotalMinutes = data.totalMinutesEstimate ?? null;
+  const originLabel = getRouteOriginLabel(data.origin.source, fr);
+  const providerLabel = trace.routing.provider === "none"
+    ? "aucun fournisseur externe"
+    : trace.routing.provider;
+  const profileLabel = trace.routing.profile ?? "non disponible";
+  const isLoop = (data.routeTopology ?? (data.isLoop ? "loop" : "open")) === "loop";
+  const arrivalLabel = data.arrival?.source === "planner"
+    ? (fr ? "Déterminée par le planner" : "Determined by the planner")
+    : data.arrival
+      ? (fr ? "Fournie explicitement" : "Provided explicitly")
+      : (fr ? "Non disponible" : "Unavailable");
+  const openArrivalSummary = data.arrival?.source === "planner"
+    ? "arrivée choisie selon le parcours et le budget."
+    : data.arrival
+      ? "arrivée fournie explicitement."
+      : "arrivée non disponible.";
+  const exclusions = Object.entries(trace.candidates.excludedByReason) as Array<
+    [RouteTraceExclusionReason, number]
+  >;
+  const displayedSelections = getDisplayedRouteSelections(trace);
+  const metricProvenance = getRouteMetricProvenance(data);
+  const metricMeasurementLabel = routeMetricMeasurementLabel(metricProvenance);
+  const metricIsNetworkMeasured = metricProvenance === "network";
+  const displayedSelectionGroups = getDisplayedRouteSelectionGroups(displayedSelections);
+
+  const displayProps: RouteExplanationDisplayProps = { data, fr, originLabel, providerLabel, profileLabel, isLoop, displayedSelections, displayedSelectionGroups, exclusions, metricProvenance, metricMeasurementLabel, metricIsNetworkMeasured, serviceMinutes, operationalTotalMinutes, arrivalLabel, openArrivalSummary };
+
+  return (
+    <CmmDisclosure
+      summary={fr ? "Comprendre cet itinéraire" : "Understand this route"}
+      tone="sky"
+      size="lg"
+      id="route-explanation"
+      className="border border-sky-300/20 bg-slate-950/40"
+    >
+      <div className="space-y-4">
+        <RouteSummarySection {...displayProps} />
+
+        <RouteSelectionReasoning {...displayProps} />
+
+        <RouteCalculationDetails {...displayProps} />
+
+        <RouteTravelDetails {...displayProps} />
+
       </div>
     </CmmDisclosure>
   );

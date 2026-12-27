@@ -16,23 +16,9 @@ interface RouteOptionsFormProps {
   guided?: boolean;
 }
 
-export function RouteOptionsForm({
-  options,
-  setOptions,
-  fr,
-  guided = false,
-}: RouteOptionsFormProps) {
+function RouteTopologyAndVolunteers({ options, setOptions, fr, guided = false }: RouteOptionsFormProps) {
   return (
-    <CmmCard as="section" tone="emerald" variant="outlined" size="sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="cmm-text-caption font-black uppercase tracking-[0.2em] text-emerald-800">
-            {fr ? "Paramètres du circuit" : "Route settings"}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+    <>
         <fieldset
           className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 sm:col-span-2"
           aria-label={fr ? "Type d'itinéraire" : "Route type"}
@@ -86,7 +72,13 @@ export function RouteOptionsForm({
           />
           {guided ? <span className="text-xs font-medium text-emerald-900/70">{fr ? "Effectif piloté par les groupes guidés." : "Staffing is controlled by the guided groups."}</span> : null}
         </label>
+    </>
+  );
+}
 
+function RouteOrganizationOptions({ options, setOptions, fr, guided = false }: RouteOptionsFormProps) {
+  return (
+    <>
         {!guided ? <fieldset
           className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 sm:col-span-2"
           aria-label={fr ? "Organisation du groupe" : "Group organization"}
@@ -161,7 +153,12 @@ export function RouteOptionsForm({
             </label>
           ) : null}
         </fieldset> : null}
+    </>
+  );
+}
 
+function RoutePickupPreferenceOptions({ options, setOptions, fr }: RouteOptionsFormProps) {
+  return (
         <fieldset
           className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 sm:col-span-2"
           aria-label={fr ? "Préférence de collecte" : "Pickup preference"}
@@ -227,7 +224,12 @@ export function RouteOptionsForm({
             })}
           </div>
         </fieldset>
+  );
+}
 
+function RouteTimeAndWeatherOptions({ options, setOptions, fr, guided = false }: RouteOptionsFormProps) {
+  return (
+    <>
         <label className="flex flex-col gap-1.5 text-sm font-semibold text-emerald-950">
           {fr ? "Pondération priorité / déplacement" : "Priority / travel weighting"}
           <input
@@ -321,6 +323,31 @@ export function RouteOptionsForm({
             className={buildInputClass()}
           />
         </label>
+    </>
+  );
+}
+
+export function RouteOptionsForm({
+  options,
+  setOptions,
+  fr,
+  guided = false,
+}: RouteOptionsFormProps) {
+  return (
+    <CmmCard as="section" tone="emerald" variant="outlined" size="sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="cmm-text-caption font-black uppercase tracking-[0.2em] text-emerald-800">
+            {fr ? "Paramètres du circuit" : "Route settings"}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <RouteTopologyAndVolunteers options={options} setOptions={setOptions} fr={fr} guided={guided} />
+        <RouteOrganizationOptions options={options} setOptions={setOptions} fr={fr} guided={guided} />
+        <RoutePickupPreferenceOptions options={options} setOptions={setOptions} fr={fr} guided={guided} />
+        <RouteTimeAndWeatherOptions options={options} setOptions={setOptions} fr={fr} guided={guided} />
       </div>
     </CmmCard>
   );
