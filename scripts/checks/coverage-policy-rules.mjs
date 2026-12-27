@@ -449,5 +449,3 @@ export const COVERAGE_SCOPES = Object.freeze({
     riskPolicyFingerprint: null,
   }),
 });
-
-\n

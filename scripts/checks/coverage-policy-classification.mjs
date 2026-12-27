@@ -392,5 +392,3 @@ export function evaluateCandidateFileCoverage(summary, candidateFiles, { scope =
   const hasToleratedFiles = assessments.some(({ status }) => status === "PASS_WITH_TOLERANCE");
   return { status: failures.length ? "FAIL" : hasToleratedFiles ? "PASS_WITH_TOLERANCE" : "PASS", scope, files: selected, assessments, failures };
 }
-
-\n

@@ -344,5 +344,3 @@ export function measureChangedLineCoverage({
     return { status: "NOT_MEASURED", reason: "MEASUREMENT_FAILED", message: error instanceof Error ? error.message : String(error), files: [], lines: null, provenance };
   }
 }
-
-\n

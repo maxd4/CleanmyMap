@@ -141,5 +141,3 @@ export function getDefaultCoveragePaths(repositoryRoot = path.resolve(path.dirna
     baseline: path.join(repositoryRoot, "scripts", "checks", scope === "mobile" ? "coverage-mobile-baseline.json" : "coverage-baseline.json"),
   };
 }
-
-\n

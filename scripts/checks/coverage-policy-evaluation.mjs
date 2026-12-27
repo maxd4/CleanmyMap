@@ -125,5 +125,3 @@ export function evaluateCoveragePolicy(current, { scope = "web", policy = COVERA
         : "NOT_MEASURED";
   return { status, scope, failures, observations, assessments, diagnostics: [] };
 }
-
-\n
