@@ -145,6 +145,70 @@ function ActionsMapTableFooter({
   );
 }
 
+type ActionsMapTableContentProps = {
+  orderedItems: ActionMapItem[];
+  visibleItems: ActionMapItem[];
+  compact: boolean;
+  hasData: boolean;
+  isVisible: boolean;
+  isSelectionPinned: boolean;
+  hasMore: boolean;
+  dataLoading: boolean;
+  dataUnavailable: boolean;
+  selectedActionId: string | null;
+  selectedRowRef: React.RefObject<HTMLTableRowElement | null>;
+  references: Parameters<typeof classifyPollutionColor>[1];
+  scoreScope: PollutionScoreScope;
+  displayMode: CurrentPlaceStateMode;
+  onSelectAction?: (actionId: string) => void;
+  onOpen: () => void;
+  onShowMore: () => void;
+  onHide: () => void;
+};
+
+function ActionsMapTableContent(props: ActionsMapTableContentProps) {
+  if (!props.hasData) {
+    return (
+      <p role="status" className="cmm-text-small text-[var(--text-secondary)]">
+        {props.dataUnavailable ? "Journal indisponible." : props.dataLoading ? "Chargement du journal…" : "Aucun élément dans cette vue."}
+      </p>
+    );
+  }
+
+  if (!props.isVisible) return <HiddenActionsJournal onOpen={props.onOpen} />;
+
+  return (
+    <>
+      <div className={props.compact ? "cmm-data-table-wrap max-h-[30rem] overflow-auto" : "cmm-data-table-wrap"}>
+        <table className="cmm-data-table cmm-text-small" data-density={props.compact ? "compact" : undefined}>
+          <caption className="sr-only">Journal des actions filtrées. Utilise le bouton d&apos;action de chaque ligne pour ouvrir la carte sur cette action.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Lieu</th>
+              <th scope="col">Contexte</th>
+              <th scope="col">Type</th>
+              <th scope="col">Tracé</th>
+              <th scope="col">Lecture</th>
+              <th scope="col" className="cmm-data-table__end">Impact / Qualité</th>
+              <th scope="col" className="cmm-data-table__end">Action</th>
+            </tr>
+          </thead>
+          <ActionsMapTableBody items={props.visibleItems} selectedActionId={props.selectedActionId} selectedRowRef={props.selectedRowRef} references={props.references} scoreScope={props.scoreScope} displayMode={props.displayMode} onSelectAction={props.onSelectAction} />
+        </table>
+      </div>
+      <ActionsMapTableFooter
+        visibleCount={props.visibleItems.length}
+        totalCount={props.orderedItems.length}
+        hasMore={props.hasMore}
+        isSelectionPinned={props.isSelectionPinned}
+        onShowMore={props.onShowMore}
+        onHide={props.onHide}
+      />
+    </>
+  );
+}
+
 export function ActionsMapTable({
   items,
   compact = false,
@@ -210,35 +274,26 @@ export function ActionsMapTable({
           {headerAction}
         </div>
       </div>
-      {!hasData ? (
-        <p role="status" className="cmm-text-small text-[var(--text-secondary)]">
-          {dataUnavailable ? "Journal indisponible." : dataLoading ? "Chargement du journal…" : "Aucun élément dans cette vue."}
-        </p>
-      ) : null}
- {hasData && !isVisible ? <HiddenActionsJournal onOpen={() => { setIsManuallyVisible(true); setVisibleCount(ACTIONS_BATCH_SIZE); }} /> : null}
-
-{hasData && isVisible ? (
- <div className={compact ?"cmm-data-table-wrap max-h-[30rem] overflow-auto" :"cmm-data-table-wrap"}>
- <table className="cmm-data-table cmm-text-small" data-density={compact ? "compact" : undefined}>
- <caption className="sr-only">Journal des actions filtrées. Utilise le bouton d&apos;action de chaque ligne pour ouvrir la carte sur cette action.</caption>
- <thead>
- <tr>
- <th scope="col">Date</th>
- <th scope="col">Lieu</th>
- <th scope="col">Contexte</th>
- <th scope="col">Type</th>
- <th scope="col">Tracé</th>
- <th scope="col">Lecture</th>
- <th scope="col" className="cmm-data-table__end">Impact / Qualité</th>
- <th scope="col" className="cmm-data-table__end">Action</th>
- </tr>
- </thead>
- <ActionsMapTableBody items={visibleItems} selectedActionId={selectedActionId} selectedRowRef={selectedRowRef} references={references} scoreScope={scoreScope} displayMode={displayMode} onSelectAction={onSelectAction} />
- </table>
- </div>
- ) : null}
-
-  {hasData && isVisible ? <ActionsMapTableFooter visibleCount={visibleItems.length} totalCount={orderedItems.length} hasMore={hasMore} isSelectionPinned={isSelectionPinned} onShowMore={() => setVisibleCount((current) => Math.min(current + ACTIONS_BATCH_SIZE, orderedItems.length))} onHide={() => { setIsManuallyVisible(false); setVisibleCount(ACTIONS_BATCH_SIZE); }} /> : null}
+      <ActionsMapTableContent
+        orderedItems={orderedItems}
+        visibleItems={visibleItems}
+        compact={compact}
+        hasData={hasData}
+        isVisible={isVisible}
+        isSelectionPinned={isSelectionPinned}
+        hasMore={hasMore}
+        dataLoading={dataLoading}
+        dataUnavailable={dataUnavailable}
+        selectedActionId={selectedActionId}
+        selectedRowRef={selectedRowRef}
+        references={references}
+        scoreScope={scoreScope}
+        displayMode={displayMode}
+        onSelectAction={onSelectAction}
+        onOpen={() => { setIsManuallyVisible(true); setVisibleCount(ACTIONS_BATCH_SIZE); }}
+        onShowMore={() => setVisibleCount((current) => Math.min(current + ACTIONS_BATCH_SIZE, orderedItems.length))}
+        onHide={() => { setIsManuallyVisible(false); setVisibleCount(ACTIONS_BATCH_SIZE); }}
+      />
  </CmmCard>
  );
 }

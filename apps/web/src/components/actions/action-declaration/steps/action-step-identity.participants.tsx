@@ -149,10 +149,11 @@ function FinalParticipantCountInputs({
     childrenCount: form.childrenCount.trim() === "" ? null : Number(form.childrenCount),
     retiredCount: form.retiredCount.trim() === "" ? null : Number(form.retiredCount),
   }) : null;
-  const fields = [
-    ["action-retired-count", "Retraités", "retiredCount"],
-    ["action-children-count", "Enfants", "childrenCount"],
-  ] as const;
+  const contextSuggestion = suggestPreActionContext({
+    volunteersCount,
+    childrenCount: form.childrenCount.trim() === "" ? null : Number(form.childrenCount),
+    retiredCount: form.retiredCount.trim() === "" ? null : Number(form.retiredCount),
+  });
 
   return (
     <fieldset className="min-w-0 space-y-3">
@@ -173,49 +174,18 @@ function FinalParticipantCountInputs({
           value={form.volunteersCount}
           onChange={(event) => {
             setInteractionState({ formIdentityKey, hasInteracted: true });
-            const nextTotal = event.target.value;
-            updateField("volunteersCount", nextTotal);
-            const mayFollowTotal = form.collectorsCountProvenance === "participant_total_default" ||
-              (form.collectorsCountProvenance === null && form.collectorsCount.trim() === "");
-            if (mayFollowTotal) {
-              const parsedTotal = nextTotal.trim() === "" ? null : Number(nextTotal);
-              if (parsedTotal !== null && Number.isInteger(parsedTotal) && parsedTotal >= 1 && parsedTotal <= 500) {
-                updateField("collectorsCount", nextTotal);
-                updateField("collectorsCountProvenance", "participant_total_default");
-              } else if (nextTotal.trim() === "") {
-                updateField("collectorsCount", "");
-                updateField("collectorsCountProvenance", null);
-              }
-            }
+            updateFinalParticipantTotal(form, event.target.value, updateField);
           }}
         />
         <span id="action-volunteers-count-help" className="block text-xs text-emerald-950">Les catégories sont facultatives si vous ne connaissez pas la répartition.</span>
       </label>
       <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-2">
-        {fields.map(([id, label, key]) => (
-          <div key={id} className="contents">
-            <label htmlFor={id} className="min-w-0">
-              <span className="sr-only">{label}</span>
-              <input
-                id={id}
-                type="number"
-                min="0"
-                max="500"
-                step="1"
-                inputMode="numeric"
-                placeholder={label}
-                aria-invalid={Boolean(compositionMessage)}
-                aria-describedby={compositionMessage ? "action-volunteer-composition-error" : undefined}
-                className={`${compactInputCls} min-w-0 bg-[#EAF7F0] placeholder:text-emerald-950`}
-                value={form[key]}
-                onChange={(event) => {
-                  setInteractionState({ formIdentityKey, hasInteracted: true });
-                  updateField(key, event.target.value);
-                }}
-              />
-            </label>
-          </div>
-        ))}
+        <FinalParticipantCategoryFields
+          form={form}
+          updateField={updateField}
+          errorMessage={compositionMessage}
+          onInteract={() => setInteractionState({ formIdentityKey, hasInteracted: true })}
+        />
       </div>
       {compositionMessage ? (
         <p id="action-volunteer-composition-error" className="text-xs font-medium text-rose-700" role="alert">
@@ -225,63 +195,122 @@ function FinalParticipantCountInputs({
       <p className="text-xs text-emerald-950">
         Adultes : {adultCount === null ? "non calculés (renseignez enfants et retraités)" : adultCount}
       </p>
-      <label htmlFor="action-collectors-count" className="block space-y-1.5">
-        <span className="block text-sm font-semibold text-emerald-950">Personnes ayant réellement ramassé</span>
-        <input
-          id="action-collectors-count"
-          type="number"
-          min="0"
-          max={volunteersCount ?? 500}
-          step="1"
-          inputMode="numeric"
-          placeholder="À renseigner si connu"
-          aria-invalid={Boolean(collectorMessage)}
-          aria-describedby={collectorMessage ? "action-collectors-count-error" : "action-collectors-count-help"}
-          className={compactInputCls}
-          value={displayedCollectorsCount}
-          onChange={(event) => {
-            updateField("collectorsCount", event.target.value);
-            updateField("collectorsCountProvenance", event.target.value.trim() === "" ? "user_unknown" : "user_confirmed");
-          }}
-        />
-        {followsParticipantTotal ? (
-          <span className="block text-xs text-emerald-950" role="status">Proposition à vérifier : tous les présents ont ramassé.</span>
-        ) : null}
-        {form.collectorsCountProvenance === "historical_default_accepted" ? (
-          <span className="block text-xs text-emerald-950" role="status">Total historique accepté comme nombre de ramasseurs.</span>
-        ) : null}
-        {form.collectorsCountProvenance === "user_confirmed" ? (
-          <span className="block text-xs text-emerald-950" role="status">Valeur confirmée.</span>
-        ) : null}
-        {form.collectorsCountProvenance === "user_confirmed" || form.collectorsCountProvenance === "user_unknown" || form.collectorsCountProvenance === "historical_unknown" ? (
-          <button
-            type="button"
-            className="min-h-11 text-sm font-semibold text-emerald-800 underline underline-offset-2"
-            onClick={() => {
-              updateField("collectorsCount", volunteersCount === null ? "" : String(volunteersCount));
-              updateField("collectorsCountProvenance", volunteersCount === null ? null : form.collectorsCountProvenance === "historical_unknown" ? "historical_default_accepted" : "participant_total_default");
-            }}
-            disabled={volunteersCount === null}
-          >{form.collectorsCountProvenance === "historical_unknown" ? "Utiliser le total historique" : "Rétablir le total prérempli"}</button>
-        ) : null}
-        <span id="action-collectors-count-help" className="block text-xs text-emerald-950">
-          Comptez les personnes qui ont ramassé, quel que soit leur âge ou besoin d’accompagnement. Laissez vide si inconnu. Exemple : 20 personnes présentes, 12 ramasseurs.
-        </span>
-        {collectorMessage ? (
-          <span id="action-collectors-count-error" className="block text-xs font-medium text-rose-700" role="alert">{collectorMessage}</span>
-        ) : null}
-      </label>
+      <FinalCollectorCountField
+        form={form}
+        volunteersCount={volunteersCount}
+        displayedCount={displayedCollectorsCount}
+        followsParticipantTotal={followsParticipantTotal}
+        collectorMessage={collectorMessage}
+        updateField={updateField}
+      />
       <ParticipantContextControl
         form={form}
         updateField={updateField}
         inputClassName={compactInputCls}
-        contextSuggestion={suggestPreActionContext({
-          volunteersCount,
-          childrenCount: form.childrenCount.trim() === "" ? null : Number(form.childrenCount),
-          retiredCount: form.retiredCount.trim() === "" ? null : Number(form.retiredCount),
-        })}
+        contextSuggestion={contextSuggestion}
       />
     </fieldset>
+  );
+}
+
+function updateFinalParticipantTotal(form: FormState, nextTotal: string, updateField: UpdateField) {
+  updateField("volunteersCount", nextTotal);
+  if (!mayFollowParticipantTotal(form)) return;
+  const parsedTotal = parseCount(nextTotal);
+  if (parsedTotal !== null && parsedTotal >= 1 && parsedTotal <= 500) {
+    updateField("collectorsCount", nextTotal);
+    updateField("collectorsCountProvenance", "participant_total_default");
+    return;
+  }
+  if (nextTotal.trim() === "") {
+    updateField("collectorsCount", "");
+    updateField("collectorsCountProvenance", null);
+  }
+}
+
+function mayFollowParticipantTotal(form: FormState) {
+  return form.collectorsCountProvenance === "participant_total_default" ||
+    (form.collectorsCountProvenance === null && form.collectorsCount.trim() === "");
+}
+
+function parseCount(value: string) {
+  if (value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? parsed : null;
+}
+
+function FinalParticipantCategoryFields({
+  form,
+  updateField,
+  errorMessage,
+  onInteract,
+}: {
+  form: FormState;
+  updateField: UpdateField;
+  errorMessage: string | null;
+  onInteract: () => void;
+}) {
+  const fields = [
+    ["action-retired-count", "Retraités", "retiredCount"],
+    ["action-children-count", "Enfants", "childrenCount"],
+  ] as const;
+  return fields.map(([id, label, key]) => (
+    <div key={id} className="contents">
+      <label htmlFor={id} className="min-w-0">
+        <span className="sr-only">{label}</span>
+        <input
+          id={id}
+          type="number"
+          min="0"
+          max="500"
+          step="1"
+          inputMode="numeric"
+          placeholder={label}
+          aria-invalid={Boolean(errorMessage)}
+          aria-describedby={errorMessage ? "action-volunteer-composition-error" : undefined}
+          className={`${compactInputCls} min-w-0 bg-[#EAF7F0] placeholder:text-emerald-950`}
+          value={form[key]}
+          onChange={(event) => { onInteract(); updateField(key, event.target.value); }}
+        />
+      </label>
+    </div>
+  ));
+}
+
+function FinalCollectorCountField({
+  form,
+  volunteersCount,
+  displayedCount,
+  followsParticipantTotal,
+  collectorMessage,
+  updateField,
+}: {
+  form: FormState;
+  volunteersCount: number | null;
+  displayedCount: string;
+  followsParticipantTotal: boolean;
+  collectorMessage: string | null;
+  updateField: UpdateField;
+}) {
+  const mayRestoreTotal = ["user_confirmed", "user_unknown", "historical_unknown"].includes(form.collectorsCountProvenance ?? "");
+  const isHistoricalUnknown = form.collectorsCountProvenance === "historical_unknown";
+  return (
+    <label htmlFor="action-collectors-count" className="block space-y-1.5">
+      <span className="block text-sm font-semibold text-emerald-950">Personnes ayant réellement ramassé</span>
+      <input id="action-collectors-count" type="number" min="0" max={volunteersCount ?? 500} step="1" inputMode="numeric" placeholder="À renseigner si connu" aria-invalid={Boolean(collectorMessage)} aria-describedby={collectorMessage ? "action-collectors-count-error" : "action-collectors-count-help"} className={compactInputCls} value={displayedCount} onChange={(event) => {
+        updateField("collectorsCount", event.target.value);
+        updateField("collectorsCountProvenance", event.target.value.trim() === "" ? "user_unknown" : "user_confirmed");
+      }} />
+      {followsParticipantTotal ? <span className="block text-xs text-emerald-950" role="status">Proposition à vérifier : tous les présents ont ramassé.</span> : null}
+      {form.collectorsCountProvenance === "historical_default_accepted" ? <span className="block text-xs text-emerald-950" role="status">Total historique accepté comme nombre de ramasseurs.</span> : null}
+      {form.collectorsCountProvenance === "user_confirmed" ? <span className="block text-xs text-emerald-950" role="status">Valeur confirmée.</span> : null}
+      {mayRestoreTotal ? <button type="button" className="min-h-11 text-sm font-semibold text-emerald-800 underline underline-offset-2" onClick={() => {
+        updateField("collectorsCount", volunteersCount === null ? "" : String(volunteersCount));
+        updateField("collectorsCountProvenance", volunteersCount === null ? null : isHistoricalUnknown ? "historical_default_accepted" : "participant_total_default");
+      }} disabled={volunteersCount === null}>{isHistoricalUnknown ? "Utiliser le total historique" : "Rétablir le total prérempli"}</button> : null}
+      <span id="action-collectors-count-help" className="block text-xs text-emerald-950">Comptez les personnes qui ont ramassé, quel que soit leur âge ou besoin d’accompagnement. Laissez vide si inconnu. Exemple : 20 personnes présentes, 12 ramasseurs.</span>
+      {collectorMessage ? <span id="action-collectors-count-error" className="block text-xs font-medium text-rose-700" role="alert">{collectorMessage}</span> : null}
+    </label>
   );
 }
 
