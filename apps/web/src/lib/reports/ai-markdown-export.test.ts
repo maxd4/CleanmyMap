@@ -392,6 +392,27 @@ describe("buildReportAiPackage", () => {
     expect(files["template/reference.pdf"]).toEqual(new Uint8Array(await readFile(`${process.cwd()}/public/report-reference-templates/pdf/${expectedPdf}`)));
   });
 
+  it("embeds valid, distinct monochrome and colorful PDF binaries", async () => {
+    const variants = await Promise.all([
+      ["monochrome", "single-action-monochrome.v1.pdf"],
+      ["colorful", "single-action-colorful.v1.pdf"],
+    ].map(async ([style, fileName]) => {
+      const result = await buildReportAiPackage(input(), { mode: "default", style: style as "monochrome" | "colorful", locale: "fr" });
+      expect(result.kind).toBe("zip");
+      if (result.kind !== "zip") throw new Error("Expected a ZIP report package.");
+      const pdf = unzipSync(result.bytes)["template/reference.pdf"];
+      if (!pdf) throw new Error("The ZIP is missing its reference PDF.");
+      expect(new TextDecoder().decode(pdf.subarray(0, 8))).toBe("%PDF-1.4");
+      expect(pdf.byteLength).toBeGreaterThanOrEqual(129_000);
+      expect(pdf.byteLength).toBeLessThanOrEqual(155_000);
+      const documented = await readFile(`${process.cwd()}/../../documentation/features/reports/reference-templates/pdf/${fileName}`);
+      expect(pdf).toEqual(new Uint8Array(documented));
+      return pdf;
+    }));
+
+    expect(variants[0]).not.toEqual(variants[1]);
+  }, 15_000);
+
   it("keeps omitted waste category coverage unavailable instead of treating it as zero", () => {
     const report = {
       totals: { actions: 0, kg: 0, butts: 0, volunteers: 0 },

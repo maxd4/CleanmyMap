@@ -162,16 +162,23 @@ test("post-commit recovery filters many intents before one patch diff and propag
     fs.writeFileSync(path.join(intentsDir, `${id}.json`), JSON.stringify({ ...intent, intentId: id, treeSha: String(index).padStart(40, "0"), files: [`irrelevant-${index}.md`] }));
   }
   let binaryDiffs = 0;
+  const binaryDiffCommands = [];
   const runGitCommand = (args) => {
-    if (args[0] === "diff" && args.includes("--binary")) binaryDiffs += 1;
+    if (args[0] === "diff" && args.includes("--binary")) {
+      binaryDiffs += 1;
+      binaryDiffCommands.push(args);
+    }
     try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }), stderr: "" }; }
     catch (error) { return { status: error.status ?? 1, stdout: error.stdout?.toString() ?? "", stderr: error.stderr?.toString() ?? "" }; }
   };
   assert.equal(recoverPostCommitAttribution({ repositoryRoot: root, runGitCommand }), candidateSha);
   assert.equal(binaryDiffs, 1);
+  assert.ok(binaryDiffCommands.every((args) => args.includes("--no-textconv")));
   binaryDiffs = 0;
+  binaryDiffCommands.length = 0;
   assert.equal(verifyPublishedCommitAttributions({ repositoryRoot: root, remoteSha: parentSha, candidateSha, runGitCommand })[0].attested, true);
   assert.equal(binaryDiffs, 1);
+  assert.ok(binaryDiffCommands.every((args) => args.includes("--no-textconv")));
 
   const failingRunner = (args) => args[0] === "diff" && args.includes("--binary")
     ? { status: 1, stdout: "", stderr: "simulated Git failure" }

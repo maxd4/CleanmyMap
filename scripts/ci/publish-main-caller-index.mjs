@@ -140,7 +140,7 @@ export function preserveCallerIndexBeforeRecovery({ repositoryRoot = process.cwd
     || indexStatBefore.ino !== indexStatAfter.ino || indexBytes.length !== indexStatAfter.size) {
     throw new Error("DEPLOY_PUBLICATION_RECOVERY_INDEX_CHANGED: shared index changed while taking its preservation snapshot.");
   }
-  const stagedPatch = Buffer.from(runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", ...candidateFiles], { env: callerEnv }).stdout, "utf8");
+  const stagedPatch = Buffer.from(runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", "--no-textconv", candidate.baseSha, "--", ...candidateFiles], { env: callerEnv }).stdout, "utf8");
   const worktreeRecovery = candidateFiles.map((file) => readWorktreeRecoveryEntry(repositoryRoot, file));
   const worktreeFingerprintAfter = candidateFingerprint(repositoryRoot, candidateFiles);
   if (worktreeFingerprintBefore !== worktreeFingerprintAfter) throw new Error("DEPLOY_PUBLICATION_RECOVERY_WORKTREE_CHANGED");
@@ -289,7 +289,7 @@ export function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, cal
     const isolatedIndexEnv = { ...candidate.callerIndexEnv, GIT_INDEX_FILE: temporaryIndexPath };
     const filesToSynchronize = sortedUnique([...candidate.candidateFiles, ...staleNoopPaths]);
     for (const file of filesToSynchronize) {
-      const stagedPatch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", file], { env: isolatedIndexEnv }).stdout;
+      const stagedPatch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", "--no-textconv", candidate.baseSha, "--", file], { env: isolatedIndexEnv }).stdout;
       if (staleNoopPaths.has(file)) {
         const status = gitTextAt(repositoryRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=no", "--", file], { env: candidate.callerIndexEnv });
         const matchesBase = runGitAt(repositoryRoot, ["diff", "--quiet", candidate.baseSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
@@ -349,7 +349,7 @@ export function preflightCallerIndexSynchronization(repositoryRoot, candidate, p
     const staleNoopPaths = findStaleNoopCallerIndexPaths(repositoryRoot, candidate, candidate.candidateTreeSha);
     for (const file of candidate.candidateFiles) {
       if (staleNoopPaths.has(file)) continue;
-      const patch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", file], { env: callerEnv }).stdout;
+      const patch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", "--no-textconv", candidate.baseSha, "--", file], { env: callerEnv }).stdout;
       if (patch && !reconciledPaths.has(file)) {
         try { runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: index.env, input: patch }); }
         catch (error) { throw callerIndexConflict(candidate, file, error, phase); }

@@ -69,7 +69,7 @@ function finalizeCommitAttributionInternal({ repositoryRoot = process.cwd(), com
 
 function commitPatchHash({ repositoryRoot, parentSha, treeSha, runGitCommand = null }) {
   if (runGitCommand) {
-    const patch = runGitCommand(["diff", "--binary", "--full-index", parentSha, treeSha, "--"]);
+    const patch = runGitCommand(["diff", "--binary", "--full-index", "--no-textconv", parentSha, treeSha, "--"]);
     if (patch.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot fingerprint the candidate patch.");
     return createHash("sha256").update(patch.stdout).digest("hex");
   }
@@ -78,7 +78,7 @@ function commitPatchHash({ repositoryRoot, parentSha, treeSha, runGitCommand = n
   let descriptor;
   try {
     descriptor = fs.openSync(patchPath, "wx+", 0o600);
-    const result = spawnSync(gitExecutable(), ["diff", "--binary", "--full-index", parentSha, treeSha, "--"], {
+    const result = spawnSync(gitExecutable(), ["diff", "--binary", "--full-index", "--no-textconv", parentSha, treeSha, "--"], {
       cwd: repositoryRoot,
       stdio: ["ignore", descriptor, "pipe"],
       windowsHide: true,

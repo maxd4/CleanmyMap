@@ -65,8 +65,8 @@ function listPaths(root, args) { return gitBytes(root, args).toString("utf8").sp
 function snapshotState(root, snapshotDir, indexPath, payloads) {
   const indexBytes = fs.readFileSync(indexPath);
   writePayload(snapshotDir, "state/index", indexBytes, payloads);
-  writePayload(snapshotDir, "state/staged.patch", gitBytes(root, ["diff", "--cached", "--binary", "--full-index", "HEAD", "--"]), payloads);
-  writePayload(snapshotDir, "state/worktree.patch", gitBytes(root, ["diff", "--binary", "--full-index", "HEAD", "--"]), payloads);
+  writePayload(snapshotDir, "state/staged.patch", gitBytes(root, ["diff", "--cached", "--binary", "--full-index", "--no-textconv", "HEAD", "--"]), payloads);
+  writePayload(snapshotDir, "state/worktree.patch", gitBytes(root, ["diff", "--binary", "--full-index", "--no-textconv", "HEAD", "--"]), payloads);
   const paths = [...new Set([
     ...listPaths(root, ["diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD", "--"]),
     ...listPaths(root, ["ls-files", "--modified", "--deleted", "--others", "--exclude-standard", "-z"]),
@@ -129,18 +129,18 @@ function originalIntent(root, sha, suppliedId, originalParent, originalTree) {
       const actualFiles = git(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", originalParent, originalTree]).split(/\r?\n/).filter(Boolean).sort();
       if (JSON.stringify(actualFiles) !== JSON.stringify([...intent.files].sort())) continue;
       if (!replayPatch) {
-        replayPatch = gitBytes(root, ["diff", "--binary", "--full-index", originalParent, originalTree, "--"]);
+        replayPatch = gitBytes(root, ["diff", "--binary", "--full-index", "--no-textconv", originalParent, originalTree, "--"]);
         replayPatchSha256 = sha256(replayPatch);
       }
       if (intent.patchSha256 !== replayPatchSha256) continue;
       matches.push({ intent, mode: "EXACT_PARENT_TREE", replayPatch });
     } else if (ids.includes(intent.intentId)) {
-      const intentPatch = gitBytes(root, ["diff", "--binary", "--full-index", intent.parentSha, intent.treeSha, "--"]);
+      const intentPatch = gitBytes(root, ["diff", "--binary", "--full-index", "--no-textconv", intent.parentSha, intent.treeSha, "--"]);
       const actualFiles = git(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", originalParent, originalTree]).split(/\r?\n/).filter(Boolean).sort();
       const baseCheck = run(root, ["merge-base", "--is-ancestor", intent.parentSha, originalParent], { allowFailure: true });
       if (!(baseCheck instanceof Error) && sha256(intentPatch) === intent.patchSha256 && JSON.stringify(actualFiles) === JSON.stringify([...intent.files].sort())) {
         const replayPatch = intent.treeSha === originalTree
-          ? gitBytes(root, ["diff", "--binary", "--full-index", originalParent, originalTree, "--"])
+          ? gitBytes(root, ["diff", "--binary", "--full-index", "--no-textconv", originalParent, originalTree, "--"])
           : replayIntentMatchesTree(root, originalParent, originalTree, intentPatch) ? intentPatch : null;
         if (replayPatch) matches.push({ intent, mode: intent.treeSha === originalTree ? "ANCESTOR_INTENT_TREE_MATCHES_COMMIT" : "ANCESTOR_INTENT_PATCH_REPLAYS_EXACTLY", replayPatch, intentPatch });
       }
@@ -230,7 +230,7 @@ export function recoverUnpublishedChain({ repositoryRoot = process.cwd(), baseSh
       const attribution = inspectHistoricalAttribution(repositoryRoot, spec.sha, info, proven);
       const intentFile = path.join(registry, "intents", `${intent.intentId}.json`); const intentBytes = fs.readFileSync(intentFile);
       const intentPath = `provenance/intents/${intent.intentId}.json`; writePayload(temporary, intentPath, intentBytes, payloads); intentEntries.push({ id: intent.intentId, path: intentPath, sha256: sha256(intentBytes) });
-      const intentPatch = proven.intentPatch ?? gitBytes(repositoryRoot, ["diff", "--binary", "--full-index", intent.parentSha, intent.treeSha, "--"]);
+      const intentPatch = proven.intentPatch ?? gitBytes(repositoryRoot, ["diff", "--binary", "--full-index", "--no-textconv", intent.parentSha, intent.treeSha, "--"]);
       const intentPatchPath = `provenance/intent-patches/${spec.sha}.patch`; writePayload(temporary, intentPatchPath, intentPatch, payloads);
       for (const attestationFile of attribution.files) { const bytes = fs.readFileSync(attestationFile); const relative = `provenance/attestations/${path.basename(attestationFile)}`; writePayload(temporary, relative, bytes, payloads); intentEntries.push({ commit: spec.sha, path: relative, sha256: sha256(bytes), classification: attribution.classification }); }
       const patch = proven.replayPatch; const patchPath = `patches/${spec.sha}.patch`; writePayload(temporary, patchPath, patch, payloads);
