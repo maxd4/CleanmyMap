@@ -1,5 +1,5 @@
 import * as support from "./reception-gate.test-support.mjs";
-const { assert, createHash, fs, os, path, test, runWithExecutionEvidence, evaluateReception, runReceptionCheck, repositoryRoot, initializeReceptionRepository, metric, fullMetrics } = support;
+const { assert, createHash, fs, os, path, test, runWithExecutionEvidence, evaluateReception, runReceptionCheck, initializeReceptionRepository, metric, fullMetrics } = support;
 
 test("check-reception rejects tampered coverage metrics, incomplete JSCPD_SCOPED_RUN, worktree exceptions, metric-scope escalation, declarative scenarios, and Python AST failures", () => {
   const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-reception-residual-"));
@@ -159,7 +159,7 @@ test("check-reception rejects tampered coverage metrics, incomplete JSCPD_SCOPED
     git(["commit", "-m", "broken python test"]);
     const brokenPyRes = runReceptionCheck({
       repositoryRoot: tmpRepo,
-      argv: [`--base-ref=${headSha}`, `--report=${reportPath}`],
+      argv: [`--base-ref=${headSha}`, `--report=${reportPath}`, "--full"],
     });
     assert.equal(brokenPyRes.result.verdict, "PARTIEL");
     assert.ok(brokenPyRes.result.blockingReasons.includes("IDENTICAL_TESTS_NOT_MEASURED"));

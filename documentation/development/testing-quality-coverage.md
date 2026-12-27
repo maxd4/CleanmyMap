@@ -334,6 +334,19 @@ comportements.
 Le contrôle `npm run check:reception` (`scripts/checks/check-reception.mjs` et
 `scripts/checks/reception-gate.mjs`) vérifie automatiquement :
 
+- le profil de réception : `development` par défaut, sélectionnable par
+  `--profile=development`; `full` est sélectionnable par
+  `--profile=full`, `--full` ou `--strict` (qui retourne aussi un code non nul
+  si le verdict n'est pas `TERMINÉ`) ;
+- en profil `development`, l'identité du candidat, l'attribution et l'intégralité
+  du périmètre Git, les preuves comportementales applicables, l'intégration,
+  les scénarios discriminants et les autorisations restent obligatoires. Les
+  preuves globales V8 et duplication absentes sont explicitement
+  `NOT_REQUIRED_IN_DEV`; une preuve fournie mais périmée ou invalide reste
+  signalée et bloquante. Ce statut ne vaut jamais `PASS` ni `MEASURED` ;
+- en profil `full`, les mesures V8 par fichier et les preuves de duplication
+  attestées restent exigées avec les contrôles ci-dessous.
+
 - les fichiers sous cible (refusant une couverture insuffisante malgré une
   progression, sans compensation par moyenne globale) ;
 - les fichiers instrumentables omis par rapport au diff candidat ;

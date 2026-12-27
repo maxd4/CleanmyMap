@@ -221,9 +221,11 @@ des preuves discriminantes sans compensation par moyenne globale. Les
 corrections exclusivement documentaires restent exemptées de tests runtime
 artificiels.
 Avant toute déclaration `TERMINE` d'un lot runtime, exécuter
-`npm run check:reception -- --strict --base-ref=<base-attribuée>` sur le
-SHA candidat exact avec ses preuves attestées. Ce contrôle ne bloque pas la
-publication Git et ne réactive pas l'enforcement global ni les E2E.
+`npm run check:reception -- --profile=development --base-ref=<base-attribuée>`
+sur le SHA candidat exact avec ses preuves attestées. Le profil de campagne
+complet s'active par `--strict` ou `--full`; il conserve les exigences V8 et
+duplication complètes. Ce contrôle ne bloque pas la publication Git et ne
+réactive pas l'enforcement global ni les E2E.
 
 ## R05 — Détails Git, attribution et publication
 

@@ -1,5 +1,5 @@
 import * as support from "./reception-gate.test-support.mjs";
-const { assert, createHash, execFileSync, initializeTemporaryRepository, writeTemporaryRepositoryFile, fs, os, path, test, runWithExecutionEvidence, prepareCommitAttributionIntent, finalizeCommitAttribution, COVERAGE_ENFORCEMENT_POLICY, COVERAGE_ENFORCEMENT_SUSPENDED, NODE_PYTHON_RISK_FAMILIES, classifyCoverageFile, evaluateCandidateFileCoverage, getApplicableCoverageMetrics, evaluateReception, inferRuntimeScope, isInstrumentableRuntimeFile, validateReceptionException, provenEmptyMetrics, readSummaryMetricsByFile, readVerifiedScopedRunOccurrences, runReceptionCheck, DUPLICATION_TOOL_VERSION, repositoryRoot, SHA_A, SHA_B, metric, fullMetrics, PASS_SCENARIO, evaluateTrustedReception } = support;
+const { assert, createHash, execFileSync, initializeTemporaryRepository, writeTemporaryRepositoryFile, fs, os, path, test, runWithExecutionEvidence, prepareCommitAttributionIntent, finalizeCommitAttribution, COVERAGE_ENFORCEMENT_POLICY, COVERAGE_ENFORCEMENT_SUSPENDED, NODE_PYTHON_RISK_FAMILIES, classifyCoverageFile, evaluateCandidateFileCoverage, getApplicableCoverageMetrics, evaluateReception, inferRuntimeScope, isInstrumentableRuntimeFile, validateReceptionException, provenEmptyMetrics, readSummaryMetricsByFile, readVerifiedScopedRunOccurrences, runReceptionCheck, DUPLICATION_TOOL_VERSION, repositoryRoot, SHA_A, SHA_B, metric, fullMetrics, PASS_SCENARIO, evaluateTrustedReception, installReceptionCliFixture } = support;
 
 test("owner exception validation checks scope, identity and external registry", () => {
   const approval = { file: "scripts/checks/a.mjs", reason: "documented limitation",
@@ -41,6 +41,55 @@ test("a proven empty metric is reported as not applicable and critical targets r
     verifyCoverageArtifact: () => ({ metrics: under }),
   });
   assert.ok(criticalResult.filesUnderTarget.some((item) => item.metric === "statements"));
+});
+
+test("development profile accepts missing global V8 and duplication proof but preserves applicable gates", () => {
+  const file = "scripts/design/action-form.mjs";
+  const scenario = PASS_SCENARIO("action-form", SHA_A);
+  const perimeter = { verified: true, baseSha: SHA_B, candidateSha: SHA_A, changedFiles: [file], expectedFiles: [file] };
+  const input = {
+    profile: "development", candidateSha: SHA_A, expectedCandidateSha: SHA_A, baseRef: SHA_B,
+    expectedFiles: [file], files: [], scenarios: [scenario], integrationProofs: [scenario],
+    discriminatingProof: { ...scenario, verified: true, baseline: { status: "FAIL" } },
+    verifyPerimeter: () => perimeter, verifyExecutionArtifact: () => true,
+    verifyBehavioralScope: () => true, verifyIntegrationArtifact: () => true,
+    verifyDiscriminatingArtifact: () => true,
+  };
+  const result = evaluateReception(input);
+  assert.equal(result.verdict, "TERMINÉ");
+  assert.equal(result.receptionProfile, "development");
+  assert.equal(result.coverageStatus, "NOT_REQUIRED_IN_DEV");
+  assert.equal(result.duplication.status, "NOT_REQUIRED_IN_DEV");
+  assert.equal(result.blockingReasons.includes("OMITTED_FILES"), false);
+
+  const omitted = evaluateReception({ ...input, expectedFiles: [] });
+  assert.equal(omitted.verdict, "PARTIEL");
+  assert.ok(omitted.blockingReasons.includes("ATTRIBUTED_PERIMETER_MISMATCH"));
+  const missingBehavior = evaluateReception({ ...input, scenarios: [] });
+  assert.equal(missingBehavior.verdict, "PARTIEL");
+  assert.ok(missingBehavior.blockingReasons.includes("UNVALIDATED_CRITICAL_SCENARIOS"));
+  const unauthorized = evaluateReception({ ...input, exceptions: [{ file, reason: "inconnue" }] });
+  assert.equal(unauthorized.verdict, "PARTIEL");
+  assert.ok(unauthorized.blockingReasons.includes("UNAUTHORIZED_EXCEPTIONS"));
+
+  const full = evaluateReception({ ...input, profile: "full" });
+  assert.equal(full.verdict, "PARTIEL");
+  assert.ok(full.blockingReasons.includes("OMITTED_FILES"));
+  assert.equal(full.coverageStatus, "NOT_MEASURED");
+  assert.equal(full.duplication.status, "NOT_MEASURED");
+});
+
+test("development profile keeps stale coverage and duplication evidence blocking", () => {
+  const file = "scripts/design/action-form.mjs";
+  const stale = evaluateReception({
+    profile: "development", candidateSha: SHA_A, expectedCandidateSha: SHA_A, baseRef: SHA_B,
+    expectedFiles: [file], files: [{ path: file, scope: "node", proofSha: SHA_B, proofStatus: "STALE", after: fullMetrics(100) }],
+    duplication: { proofSha: SHA_B, proofStatus: "STALE" },
+    verifyPerimeter: () => ({ verified: true, baseSha: SHA_B, candidateSha: SHA_A, changedFiles: [file], expectedFiles: [file] }),
+  });
+  assert.equal(stale.verdict, "PARTIEL");
+  assert.ok(stale.blockingReasons.includes("STALE_PROOF"));
+  assert.equal(stale.coverageStatus, "STALE");
 });
 
 test("scoped duplication requires complete matching execution and report hashes", () => {
@@ -207,6 +256,48 @@ test("strict CLI receives an attributed fix only with related executed tests and
     assert.deepEqual(runReceptionCheck(options).result.coverageProvenance, [{
       file, verifiedCandidateSha: candidate, attestedCandidateSha: base, source: "PUBLICATION_PROOF",
     }]);
+    const developmentOptions = {
+      ...options,
+      argv: [`--base-ref=${base}`, `--report=${report}`, "--json"],
+      validateCovProof: () => { throw new Error("Coverage publication proof is missing for the targeted profile."); },
+      validateDupProof: () => { throw new Error(`Duplication publication proof is missing for ${candidate}.`); },
+    };
+    const development = runReceptionCheck(developmentOptions);
+    assert.equal(development.profile, "development");
+    assert.equal(development.result.verdict, "TERMINÉ", JSON.stringify(development.result.blockingReasons));
+    assert.equal(development.result.coverageStatus, "NOT_REQUIRED_IN_DEV");
+    assert.equal(development.result.duplication.status, "NOT_REQUIRED_IN_DEV");
+    const full = runReceptionCheck({ ...developmentOptions, argv: [...developmentOptions.argv, "--strict"] });
+    assert.equal(full.profile, "full");
+    assert.equal(full.result.verdict, "PARTIEL");
+    assert.equal(runReceptionCheck({ ...developmentOptions, argv: [...developmentOptions.argv, "--full"] }).result.verdict, "PARTIEL");
+    assert.equal(runReceptionCheck({ ...developmentOptions, argv: [...developmentOptions.argv, "--profile=full"] }).result.verdict, "PARTIEL");
+    assert.throws(() => runReceptionCheck({ ...developmentOptions, argv: [...developmentOptions.argv, "--profile=invalid"] }), /Unsupported reception profile/);
+    const coverageArtifactPath = path.join(root, "artifacts/coverage-publication", candidate, "node", "coverage-publication-proof.json");
+    fs.mkdirSync(path.dirname(coverageArtifactPath), { recursive: true });
+    fs.writeFileSync(coverageArtifactPath, JSON.stringify({ candidateSha: SHA_B }));
+    const staleCoverage = runReceptionCheck({
+      ...developmentOptions,
+      validateCovProof: () => { throw new Error("Coverage proof candidate mismatch: stale candidate SHA."); },
+    });
+    assert.equal(staleCoverage.result.verdict, "PARTIEL");
+    assert.equal(staleCoverage.result.coverageStatus, "STALE");
+    assert.ok(staleCoverage.result.blockingReasons.includes("STALE_PROOF"));
+    const staleDuplication = runReceptionCheck({
+      ...developmentOptions,
+      validateDupProof: () => { throw new Error("Duplication publication proof is stale or invalid for the candidate."); },
+    });
+    assert.equal(staleDuplication.result.verdict, "PARTIEL");
+    assert.equal(staleDuplication.result.duplication.status, "STALE");
+    assert.ok(staleDuplication.result.blockingReasons.includes("STALE_PROOF"));
+    fs.rmSync(path.join(root, "artifacts/coverage-publication"), { recursive: true, force: true });
+
+    const cliPath = installReceptionCliFixture(root);
+    const cliArgs = [cliPath, `--base-ref=${base}`, `--report=${path.relative(root, report)}`, "--json"];
+    const devCli = execFileSync(process.execPath, cliArgs, { cwd: root, encoding: "utf8" });
+    assert.equal(JSON.parse(devCli).receptionProfile, "development");
+    assert.equal(JSON.parse(devCli).coverageStatus, "NOT_REQUIRED_IN_DEV");
+    assert.throws(() => execFileSync(process.execPath, [...cliArgs, "--strict"], { cwd: root, encoding: "utf8" }), (error) => error.status === 1);
     const ambiguousArgv = [process.execPath, "--test", ...testFile.split(" ")];
     assert.equal(ambiguousArgv.join(" "), argv.join(" "));
     writeReport({ ...pass, verified: true, baseline: { ...baseline, argv: ambiguousArgv } });

@@ -16,6 +16,7 @@ import {
 } from "./coverage-policy.mjs";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { PYTHON_AST_MINIMUM_VERSION, resolvePythonRuntime } from "../ci/python-executable.mjs";
+import { coverageStatus, duplicationStatus, omittedCoverageFiles, profileRequirements } from "./reception-profile.mjs";
 
 const FULL_SHA_RE = /^[0-9a-f]{40}$/i;
 
@@ -461,6 +462,9 @@ function hasExecutionEvidence(record, { expectedCandidateSha = null, verifyArtif
 }
 
 export function evaluateReception({
+  profile = "full",
+  coverageEvidenceStatus = null,
+  duplicationEvidenceStatus = null,
   candidateSha = null,
   expectedCandidateSha = null,
   baseRef = null,
@@ -675,19 +679,11 @@ export function evaluateReception({
     });
   }
 
-  const omittedFiles = [];
-  if (validPerimeter) {
-    const instrumentableExpected = [...new Set(attributedFiles.map((f) => toPosix(f)).filter((f) => isInstrumentableRuntimeFile(f)))]
-      .sort((a, b) => a.localeCompare(b, "en"));
-    for (const expectedFile of instrumentableExpected) {
-      if (!fileMap.has(expectedFile)) {
-        omittedFiles.push(expectedFile);
-      }
-    }
-  }
-
+  const omittedFiles = omittedCoverageFiles(profile, validPerimeter, attributedFiles, fileMap, isInstrumentableRuntimeFile);
+  const requireFullMetrics = profile === "full";
+  const { criticalByOwner, hasRuntimeFiles } = profileRequirements(profile, validPerimeter,
+    attributedFiles, fileResults, isInstrumentableRuntimeFile, inferRuntimeScope, classifyCoverageFile);
   const unvalidatedCriticalScenarios = [...(criticalScenariosPending ?? [])];
-  const hasRuntimeFiles = fileResults.length > 0 || omittedFiles.length > 0;
   const scenarioList = Array.isArray(scenarios) ? scenarios : [];
   const evidenceOpts = { expectedCandidateSha: expectedCandidateSha ?? candidateSha, verifyArtifact: verifyExecutionArtifact };
   const executedScenarios = scenarioList.filter((s) => hasExecutionEvidence(s, evidenceOpts));
@@ -710,8 +706,6 @@ export function evaluateReception({
     && typeof verifyDiscriminatingArtifact === "function"
     && verifyDiscriminatingArtifact(discriminatingProof, baseRef, candidateSha) === true,
   );
-  const criticalByOwner = fileResults.some((file) =>
-    ["security", "security-authz-integrity", "ci-migrations-publication", "api-persistence", "business-api-persistence"].includes(file.domain));
   for (const proof of Array.isArray(integrationProofs) ? integrationProofs : []) {
     if (!hasExecutionEvidence(proof, evidenceOpts) || typeof verifyIntegrationArtifact !== "function"
       || !verifyIntegrationArtifact(proof, expectedCandidateSha)) unvalidatedCriticalScenarios.push("INTEGRATION_PROOF_UNVERIFIED");
@@ -731,7 +725,7 @@ export function evaluateReception({
     : hasRuntimeFiles;
 
   const blockingReasons = [...perimeterFailures];
-  if (hasRuntimeFiles && (typeof verifyDuplicationArtifact !== "function" || !verifyDuplicationArtifact(duplication, candidateSha))) {
+  if (requireFullMetrics && hasRuntimeFiles && (typeof verifyDuplicationArtifact !== "function" || !verifyDuplicationArtifact(duplication, candidateSha))) {
     blockingReasons.push("DUPLICATION_ARTIFACT_UNVERIFIED");
   }
   if (staleProofs.length > 0) blockingReasons.push("STALE_PROOF");
@@ -747,7 +741,7 @@ export function evaluateReception({
     blockingReasons.push("MANIPULATED_METRICS_OR_POLICY");
     duplicationFindings.push({ code: "MANIPULATED_METRICS_OR_POLICY", reason: "Artificial threshold, exclusion, or baseline overrides are forbidden." });
   }
-  if (effectiveDuplicationRequired && !hasDuplicationPayload) {
+  if (requireFullMetrics && effectiveDuplicationRequired && !hasDuplicationPayload) {
     blockingReasons.push("DUPLICATION_NOT_MEASURED");
     duplicationFindings.push({ code: "DUPLICATION_NOT_MEASURED", reason: "Attested duplication report is required for reception." });
   } else if (hasDuplicationPayload) {
@@ -840,6 +834,7 @@ export function evaluateReception({
   const isReceived = uniqueBlockingReasons.length === 0;
 
   return {
+    receptionProfile: profile,
     verdict: isReceived ? "TERMINÉ" : "PARTIEL",
     receptionStatus: isReceived ? "RECEPTIONNE" : "PARTIEL",
     candidateSha: candidateSha ?? null,
@@ -854,8 +849,9 @@ export function evaluateReception({
     unvalidatedCriticalScenarios,
     authorizedExceptions,
     unauthorizedExceptions,
+    coverageStatus: coverageStatus(profile, coverageEvidenceStatus, staleProofs, fileResults, missingMetrics, omittedFiles),
     duplication: {
-      status: !hasDuplicationPayload ? (effectiveDuplicationRequired ? "NOT_MEASURED" : "NOT_PROVIDED") : duplicationFindings.length > 0 ? "FAIL" : "PASS",
+      status: duplicationStatus(profile, duplicationEvidenceStatus, hasDuplicationPayload, effectiveDuplicationRequired, duplicationFindings),
       findings: duplicationFindings,
       improvementTargets: DUPLICATION_IMPROVEMENT_TARGETS,
       historicalOutOfScopeIgnored: true,
@@ -866,7 +862,7 @@ export function evaluateReception({
     publicationPolicy: {
       coverageEnforcementSuspended: COVERAGE_ENFORCEMENT_SUSPENDED,
       gitPublicationBlockedByCoverage: false,
-      note: "Git publication (commit / npm run publish:main) remains unblocked by numeric coverage thresholds during COVERAGE_ENFORCEMENT_SUSPENDED=true; reception requires all targets and proofs.",
+      note: "Coverage never blocks Git publication; reception requires applicable proofs.",
     },
   };
 }

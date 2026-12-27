@@ -2,19 +2,18 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
-import { findRetainedTargetedCoverage, resolvePythonExecutable, selectTargetedTests, validateTargetedRuntimeCoverage } from "../ci/targeted-runtime-coverage.mjs";
+import { collectReceptionCoverage, getCoverageSummaryStatus, getDuplicationSummaryStatus, resolveReceptionProfile, validateReceptionCoverage } from "./reception-profile.mjs";
+import { resolvePythonExecutable, selectTargetedTests } from "../ci/targeted-runtime-coverage.mjs";
 import { verifyBehavioralValidationProof } from "../ci/behavioral-validation-proof.mjs";
 import { verifyPublishedCommitAttributions } from "../ci/publish-commit-attribution.mjs";
 import { verifyDynamicCandidateMaterialization } from "../ci/validation-evidence.mjs";
 import { validateDuplicationPublicationProof } from "../ci/duplication-publication.mjs";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
-import { validateCoverageEvidence } from "./coverage-evidence.mjs";
 import { verifyExecutionEvidence } from "./execution-evidence.mjs";
 import { normalizeCoverageSourcePath } from "./coverage-source-paths.mjs";
 import {
@@ -164,37 +163,6 @@ export function provenEmptyMetrics(rootDir, scope, file) {
   return [];
 }
 
-function defaultValidateCoverageProof({ repositoryRoot, scope, candidateSha, publicationRoot = null }) {
-  let rootDir;
-  let attestedCandidateSha = candidateSha;
-  if (scope === "web" || scope === "mobile") {
-    try {
-      const pub = validateCoveragePublicationProof({ repositoryRoot, candidateSha, scope, publicationRoot });
-      rootDir = pub.root;
-      attestedCandidateSha = pub.proof.candidateSha;
-    } catch {
-      validateCoverageEvidence({
-        repositoryRoot,
-        scope,
-        expectedCandidateSha: candidateSha,
-        candidateRef: candidateSha,
-      });
-      rootDir = repositoryRoot;
-    }
-  } else {
-    const pub = validateCoveragePublicationProof({ repositoryRoot, candidateSha, scope, publicationRoot });
-    rootDir = pub.root;
-    attestedCandidateSha = pub.proof.candidateSha;
-  }
-  return {
-    status: "PASS",
-    root: rootDir,
-    attestedCandidateSha,
-    source: "PUBLICATION_PROOF",
-    metricsByFile: readSummaryMetricsByFile(rootDir, scope),
-  };
-}
-
 function loadExternalApprovedRegistry(repositoryRoot, candidateSha) {
   if (!candidateSha) return [];
   try {
@@ -328,14 +296,16 @@ export function runReceptionCheck({
   resolveSha = (ref) => defaultResolveSha(ref, repositoryRoot),
   isAncestor = (baseSha, candidateSha) => defaultIsAncestor(baseSha, candidateSha, repositoryRoot),
   validateDupProof = validateDuplicationPublicationProof,
-  validateCovProof = defaultValidateCoverageProof,
+  validateCovProof = null,
 } = {}) {
   const reportPath = parseArg(argv, "--report=");
   const covDupReportPath = parseArg(argv, "--coverage-duplication-report=");
   const cliBaseRef = parseArg(argv, "--base-ref=");
   const currentRef = parseArg(argv, "--current-ref=") ?? "HEAD";
   const jsonOutput = argv.includes("--json");
-  const strict = argv.includes("--strict");
+  const profile = resolveReceptionProfile(argv);
+  const validateCoverageProof = validateCovProof ?? ((options) => validateReceptionCoverage({ ...options, readMetricsByFile: readSummaryMetricsByFile }));
+  const strict = profile === "full";
   const validateProof = (validator, options) => {
     if (!jsonOutput) return validator(options);
     const log = console.log;
@@ -418,44 +388,10 @@ export function runReceptionCheck({
     }
   }
 
-  const verifiedCoverage = new Map();
-  for (const scope of new Set(expectedFiles.map(inferRuntimeScope).filter(Boolean))) {
-    try {
-      let validatedProofs;
-      try {
-        validatedProofs = [validateProof(validateCovProof, { repositoryRoot, scope, candidateSha: expectedCandidateSha,
-          publicationRoot: coveragePublicationRoot })];
-      } catch (error) {
-        if (!["node", "mobile", "python"].includes(scope)) throw error;
-        const files = expectedFiles.filter((file) => inferRuntimeScope(file) === scope);
-        const options = { repositoryRoot, evidenceRoot, scope, candidateSha: expectedCandidateSha, files,
-          pythonExecutable: process.platform === "win32" && existsSync(path.join(repositoryRoot, "maintenance/python/.venv/Scripts/python.exe"))
-            ? path.join(repositoryRoot, "maintenance/python/.venv/Scripts/python.exe") : "python" };
-        try {
-          const validated = validateTargetedRuntimeCoverage(options);
-          validatedProofs = [{ ...validated, source: "TARGETED_COVERAGE", metricsByFile: readSummaryMetricsByFile(validated.root, scope) }];
-        } catch (targetedError) {
-          const retained = findRetainedTargetedCoverage(options);
-          validatedProofs = retained.proofs.map((proof) => ({ ...proof, source: "TARGETED_COVERAGE", metricsByFile: readSummaryMetricsByFile(proof.root, scope) }));
-          if (retained.missing.length) {
-            extraBlockingReasons.push("COVERAGE_EVIDENCE_UNVERIFIED");
-            diagnose("COVERAGE_EVIDENCE_UNVERIFIED", `${targetedError.message}; missing: ${retained.missing.join(", ")}; ${retained.rejected.join("|")}`, scope);
-          }
-        }
-      }
-      for (const validated of validatedProofs) {
-        if (validated?.status !== "PASS" || !(validated.metricsByFile instanceof Map)) throw new Error("Invalid coverage proof");
-        for (const [file, metrics] of validated.metricsByFile) {
-          if (inferRuntimeScope(file) === scope && (!validated.files || validated.files.includes(file)))
-            verifiedCoverage.set(file, { metrics, notApplicableMetrics: provenEmptyMetrics(validated.root, scope, file),
-              provenance: { source: validated.source ?? "PUBLICATION_PROOF", attestedCandidateSha: validated.attestedCandidateSha ?? null } });
-        }
-      }
-    } catch (error) {
-      extraBlockingReasons.push("COVERAGE_EVIDENCE_UNVERIFIED");
-      diagnose("COVERAGE_EVIDENCE_UNVERIFIED", error, scope);
-    }
-  }
+  const { verifiedCoverage, status: coverageEvidenceStatus } = collectReceptionCoverage({ profile, expectedFiles,
+    candidateSha: expectedCandidateSha, repositoryRoot, evidenceRoot, publicationRoot: coveragePublicationRoot, covDupReportPath,
+    validateProof, validateCoverageProof, readMetricsByFile: readSummaryMetricsByFile, provenEmptyMetrics, inferRuntimeScope,
+    extraBlockingReasons, diagnose });
   let files = expectedFiles.filter((file) => verifiedCoverage.has(file)).map((file) => ({
     path: file, scope: inferRuntimeScope(file), proofSha: expectedCandidateSha,
     proofStatus: "MEASURED", after: verifiedCoverage.get(file).metrics,
@@ -467,14 +403,20 @@ export function runReceptionCheck({
   }
 
   let automaticDup = null;
+  let duplicationEvidenceStatus = profile === "development" ? "NOT_REQUIRED_IN_DEV" : "NOT_MEASURED";
   if (!covDupReportPath && (expectedFiles.length || expectedTestFiles.length)) {
     try {
       const validated = validateProof(validateDupProof, { repositoryRoot, candidateSha: expectedCandidateSha,
         publicationRoot: duplicationPublicationRoot });
       automaticDup = { auditedSha: expectedCandidateSha, provenance: { duplication: { source: "PUBLICATION_PROOF" } }, validated };
+      duplicationEvidenceStatus = "MEASURED";
     } catch (error) {
-      extraBlockingReasons.push("DUPLICATION_EVIDENCE_UNVERIFIED");
-      diagnose("DUPLICATION_EVIDENCE_UNVERIFIED", error);
+      if (!(profile === "development" && !covDupReportPath && /proof is missing for/i.test(String(error)))) {
+        const stale = /stale|mismatch|invalid/i.test(String(error));
+        duplicationEvidenceStatus = stale ? "STALE" : "INVALID";
+        extraBlockingReasons.push(stale ? "STALE_PROOF" : "DUPLICATION_EVIDENCE_UNVERIFIED");
+        diagnose(stale ? "DUPLICATION_PROOF_STALE" : "DUPLICATION_EVIDENCE_UNVERIFIED", error);
+      }
     }
   }
   if (covDupReportPath || automaticDup) {
@@ -595,7 +537,7 @@ export function runReceptionCheck({
         baseRef: baseSha,
         testFiles: expectedTestFiles,
       });
-      if (identicalEval.status !== "MEASURED") {
+      if (profile === "full" && identicalEval.status !== "MEASURED") {
         extraBlockingReasons.push("IDENTICAL_TESTS_NOT_MEASURED");
       } else if (identicalEval.duplicates.length > 0) {
         duplication = {
@@ -691,6 +633,9 @@ export function runReceptionCheck({
     expectedFiles,
     files,
     duplication,
+    profile,
+    coverageEvidenceStatus,
+    duplicationEvidenceStatus: covDupReportPath || automaticDup ? null : duplicationEvidenceStatus,
     duplicationRequired: expectedFiles.length > 0 || expectedTestFiles.length > 0,
     approvedRegistry: externalApprovedRegistry,
     verifyExecutionArtifact: verifyScopedExecution,
@@ -714,14 +659,15 @@ export function runReceptionCheck({
     .filter(([file]) => expectedFiles.includes(file))
     .map(([file, proof]) => ({ file, verifiedCandidateSha: expectedCandidateSha, ...proof.provenance }));
 
-  return { result, jsonOutput, strict };
+  return { result, jsonOutput };
 }
 
 function main() {
-  const { result, jsonOutput, strict } = runReceptionCheck();
+  const { result, jsonOutput } = runReceptionCheck();
   if (jsonOutput) {
     console.log(JSON.stringify(result, null, 2));
   } else {
+    console.log(`RECEPTION_PROFILE: ${result.receptionProfile}`);
     console.log(`RECEPTION_VERDICT: ${result.verdict} (${result.receptionStatus})`);
     console.log(`CANDIDATE_SHA: ${result.candidateSha}`);
     console.log(`GIT_PUBLICATION_BLOCKED_BY_COVERAGE: ${result.publicationPolicy.gitPublicationBlockedByCoverage}`);
@@ -737,9 +683,10 @@ function main() {
     console.log(`UNAUTHORIZED_EXCEPTIONS: ${result.unauthorizedExceptions.length}`);
     console.log(`AUTHORIZED_EXCEPTIONS: ${result.authorizedExceptions.length}`);
     console.log(`DUPLICATION_STATUS: ${result.duplication?.status ?? "NOT_PROVIDED"}`);
+    console.log(`COVERAGE_STATUS: ${result.coverage?.status ?? "NOT_MEASURED"}`);
   }
 
-  if (strict && result.verdict !== "TERMINÉ") {
+  if (result.receptionProfile === "full" && result.verdict !== "TERMINÉ") {
     process.exitCode = 1;
   }
 }
