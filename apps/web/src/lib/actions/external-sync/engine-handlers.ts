@@ -73,18 +73,11 @@ export async function handleLinkedActionUpdate(params: {
 }): Promise<ExternalActionSyncOutcome> {
   const {
     store,
-    subscription,
     event,
-    identityHash,
     actionId,
-    appliedSnapshot,
     appliedContentHash,
-    incomingSnapshot,
     incomingContentHash,
     hasPendingProposal,
-    mode,
-    actorUserId,
-    now,
   } = params;
 
   const action = await store.getActionById(actionId);
@@ -99,74 +92,7 @@ export async function handleLinkedActionUpdate(params: {
   }
 
   if (event.externalStatus === "cancelled") {
-    if (action.status === "cancelled" || action.status === "rejected") {
-      return {
-        status: "suppressed",
-        source: event.source,
-        externalId: event.externalId,
-        actionId,
-      };
-    }
-    if (action.action_phase === "pre_action") {
-      const notesUpdated = await store.updatePreActionFields(
-        actionId,
-        action.updated_at,
-        { notes: setActionGroupJoinEnabledInNotes(action.notes, false) },
-        {
-          organizerDirectoryId: subscription.organizerDirectoryId,
-          sourceId: event.source,
-          externalEventId: event.externalId,
-          allowPublishedNotesOnly: true,
-        },
-      );
-      if (notesUpdated === "mandate_revoked") {
-        return {
-          status: "mandate_revoked",
-          source: event.source,
-          reason: "mandate_revoked",
-        };
-      }
-      if (notesUpdated === "suppressed" || notesUpdated === "terminal_state") {
-        return {
-          status: "suppressed",
-          source: event.source,
-          externalId: event.externalId,
-          actionId,
-        };
-      }
-      if (notesUpdated !== true) {
-        return {
-          status: "error",
-          source: event.source,
-          externalId: event.externalId,
-          actionId,
-          reason:
-            notesUpdated === "conflict"
-              ? "cancellation_registration_close_conflict"
-              : "cancellation_registration_close_failed",
-        };
-      }
-    }
-    const proposalId = await store.upsertProposal({
-      organizerDirectoryId: subscription.organizerDirectoryId,
-      sourceId: event.source,
-      externalEventId: event.externalId,
-      identityHash,
-      actionId,
-      proposalKind: "cancellation_review",
-      externalEvent: incomingSnapshot,
-      candidateActionIds: [actionId],
-      conflictFields: [],
-      contentHash: incomingContentHash,
-    });
-    return {
-      status: "needs_review",
-      source: event.source,
-      externalId: event.externalId,
-      actionId,
-      proposalId,
-      reason: "external_cancellation",
-    };
+    return handleExternalCancellation(params, action);
   }
 
   // Never modify measurements or completed/in-progress bilan actions.
@@ -192,106 +118,26 @@ export async function handleLinkedActionUpdate(params: {
   }
 
   if (appliedContentHash && appliedContentHash === incomingContentHash) {
-    if (
-      mode === "admin_sync_now" &&
-      !action.published_at &&
-      isExternalActionPublishAdmissible(event, now)
-    ) {
-      const mandateCheck = await store.verifyWriteMandate(
-        subscription.organizerDirectoryId,
-        event.source,
-        actionId,
-      );
-      if (!mandateCheck.ok) {
-        return {
-          status: "mandate_revoked",
-          source: event.source,
-          reason: mandateCheck.reason,
-        };
-      }
-      const pub = await store.publishPreAction(
-        actionId,
-        actorUserId ?? subscription.ownerUserId,
-        action.updated_at,
-        {
-          organizerDirectoryId: subscription.organizerDirectoryId,
-          sourceId: event.source,
-          externalEventId: event.externalId,
-        },
-      );
-      return mapPublishOutcome(pub, event, actionId, false);
-    }
-    return {
-      status: "unchanged",
-      source: event.source,
-      externalId: event.externalId,
-      actionId,
-    };
+    return handleMatchingSnapshot(params, action);
   }
 
   // Published pre_action requires human review on significant changes rather than silent overwrite.
   if (action.published_at) {
-    const merge = computeExternalActionFieldMerge({
-      source: event.source,
-      incoming: event,
-      previousSnapshot: appliedSnapshot,
-      currentAction: action,
-    });
-    if (merge.hasChanges || merge.conflicts.length > 0) {
-      const proposalId = await store.upsertProposal({
-        organizerDirectoryId: subscription.organizerDirectoryId,
-        sourceId: event.source,
-        externalEventId: event.externalId,
-        identityHash,
-        actionId,
-        proposalKind: "field_conflict",
-        externalEvent: incomingSnapshot,
-        candidateActionIds: [actionId],
-        conflictFields: merge.conflicts,
-        contentHash: incomingContentHash,
-      });
-      return {
-        status: "needs_review",
-        source: event.source,
-        externalId: event.externalId,
-        actionId,
-        proposalId,
-        reason: "published_action_change_review",
-      };
-    }
-    const appliedStatus = await store.markReferenceApplied({
-      sourceId: event.source,
-      externalEventId: event.externalId,
-      appliedSnapshot: incomingSnapshot,
-      appliedContentHash: incomingContentHash,
-      appliedRevision: event.sourceRevision ?? null,
-      expectedActionUpdatedAt: action.updated_at,
-    });
-    if (appliedStatus !== "applied") {
-      if (appliedStatus === "suppressed") {
-        return { status: "suppressed", source: event.source, externalId: event.externalId, actionId };
-      }
-      if (appliedStatus === "stale_revision" || appliedStatus === "conflict") {
-        return { status: "needs_review", source: event.source, externalId: event.externalId, actionId, reason: appliedStatus };
-      }
-      return { status: "mandate_revoked", source: event.source, reason: appliedStatus };
-    }
-    return {
-      status: "unchanged",
-      source: event.source,
-      externalId: event.externalId,
-      actionId,
-    };
+    return handlePublishedActionChanges(params, action);
   }
 
-  const merge = computeExternalActionFieldMerge({
-    source: event.source,
-    incoming: event,
-    previousSnapshot: appliedSnapshot,
-    currentAction: action,
-  });
+  return handleUnpublishedActionChanges(params, action);
+}
 
-  let referenceAppliedWithActionUpdate = false;
+type LinkedActionUpdateParams = Parameters<typeof handleLinkedActionUpdate>[0];
+type LinkedAction = NonNullable<Awaited<ReturnType<ExternalActionSyncStore["getActionById"]>>>;
+
+async function applyIncomingActionFields(
+  params: LinkedActionUpdateParams,
+  action: LinkedAction,
+  merge: ReturnType<typeof computeExternalActionFieldMerge>,
+): Promise<ExternalActionSyncOutcome | boolean> {
+  const { store, subscription, event, identityHash, actionId, incomingSnapshot, incomingContentHash } = params;
   if (merge.hasChanges) {
     const mandateCheck = await store.verifyWriteMandate(
       subscription.organizerDirectoryId,
@@ -368,9 +214,29 @@ export async function handleLinkedActionUpdate(params: {
         reason: "concurrent_local_edit",
       };
     }
-    referenceAppliedWithActionUpdate = merge.conflicts.length === 0;
+    return merge.conflicts.length === 0;
   }
 
+  return false;
+}
+
+async function handleUnpublishedActionChanges(
+  params: LinkedActionUpdateParams,
+  action: LinkedAction,
+): Promise<ExternalActionSyncOutcome> {
+  const { store, subscription, event, identityHash, actionId, appliedSnapshot, incomingSnapshot, incomingContentHash, mode, actorUserId, now } = params;
+  const merge = computeExternalActionFieldMerge({
+    source: event.source,
+    incoming: event,
+    previousSnapshot: appliedSnapshot,
+    currentAction: action,
+  });
+
+  const fieldUpdate = merge.hasChanges
+    ? await applyIncomingActionFields(params, action, merge)
+    : false;
+  if (typeof fieldUpdate !== "boolean") return fieldUpdate;
+  const referenceAppliedWithActionUpdate = fieldUpdate;
   if (merge.conflicts.length > 0) {
     const proposalId = await store.upsertProposal({
       organizerDirectoryId: subscription.organizerDirectoryId,
@@ -452,4 +318,150 @@ export async function handleLinkedActionUpdate(params: {
     externalId: event.externalId,
     actionId,
   };
+}
+
+async function handleExternalCancellation(
+  params: LinkedActionUpdateParams,
+  action: LinkedAction,
+): Promise<ExternalActionSyncOutcome> {
+  const { store, subscription, event, identityHash, actionId, incomingSnapshot, incomingContentHash } = params;
+  if (action.status === "cancelled" || action.status === "rejected") {
+    return { status: "suppressed", source: event.source, externalId: event.externalId, actionId };
+  }
+  if (action.action_phase === "pre_action") {
+    const notesUpdated = await store.updatePreActionFields(
+      actionId,
+      action.updated_at,
+      { notes: setActionGroupJoinEnabledInNotes(action.notes, false) },
+      {
+        organizerDirectoryId: subscription.organizerDirectoryId,
+        sourceId: event.source,
+        externalEventId: event.externalId,
+        allowPublishedNotesOnly: true,
+      },
+    );
+    if (notesUpdated === "mandate_revoked") {
+      return { status: "mandate_revoked", source: event.source, reason: "mandate_revoked" };
+    }
+    if (notesUpdated === "suppressed" || notesUpdated === "terminal_state") {
+      return { status: "suppressed", source: event.source, externalId: event.externalId, actionId };
+    }
+    if (notesUpdated !== true) {
+      return {
+        status: "error",
+        source: event.source,
+        externalId: event.externalId,
+        actionId,
+        reason: notesUpdated === "conflict"
+          ? "cancellation_registration_close_conflict"
+          : "cancellation_registration_close_failed",
+      };
+    }
+  }
+  const proposalId = await store.upsertProposal({
+    organizerDirectoryId: subscription.organizerDirectoryId,
+    sourceId: event.source,
+    externalEventId: event.externalId,
+    identityHash,
+    actionId,
+    proposalKind: "cancellation_review",
+    externalEvent: incomingSnapshot,
+    candidateActionIds: [actionId],
+    conflictFields: [],
+    contentHash: incomingContentHash,
+  });
+  return {
+    status: "needs_review",
+    source: event.source,
+    externalId: event.externalId,
+    actionId,
+    proposalId,
+    reason: "external_cancellation",
+  };
+}
+
+async function handleMatchingSnapshot(
+  params: LinkedActionUpdateParams,
+  action: LinkedAction,
+): Promise<ExternalActionSyncOutcome> {
+  const { store, subscription, event, actionId, mode, actorUserId, now } = params;
+  if (
+    mode === "admin_sync_now" &&
+    !action.published_at &&
+    isExternalActionPublishAdmissible(event, now)
+  ) {
+    const mandateCheck = await store.verifyWriteMandate(
+      subscription.organizerDirectoryId,
+      event.source,
+      actionId,
+    );
+    if (!mandateCheck.ok) {
+      return { status: "mandate_revoked", source: event.source, reason: mandateCheck.reason };
+    }
+    const pub = await store.publishPreAction(
+      actionId,
+      actorUserId ?? subscription.ownerUserId,
+      action.updated_at,
+      {
+        organizerDirectoryId: subscription.organizerDirectoryId,
+        sourceId: event.source,
+        externalEventId: event.externalId,
+      },
+    );
+    return mapPublishOutcome(pub, event, actionId, false);
+  }
+  return { status: "unchanged", source: event.source, externalId: event.externalId, actionId };
+}
+
+async function handlePublishedActionChanges(
+  params: LinkedActionUpdateParams,
+  action: LinkedAction,
+): Promise<ExternalActionSyncOutcome> {
+  const { store, subscription, event, identityHash, actionId, appliedSnapshot, incomingSnapshot, incomingContentHash } = params;
+  const merge = computeExternalActionFieldMerge({
+    source: event.source,
+    incoming: event,
+    previousSnapshot: appliedSnapshot,
+    currentAction: action,
+  });
+  if (merge.hasChanges || merge.conflicts.length > 0) {
+    const proposalId = await store.upsertProposal({
+      organizerDirectoryId: subscription.organizerDirectoryId,
+      sourceId: event.source,
+      externalEventId: event.externalId,
+      identityHash,
+      actionId,
+      proposalKind: "field_conflict",
+      externalEvent: incomingSnapshot,
+      candidateActionIds: [actionId],
+      conflictFields: merge.conflicts,
+      contentHash: incomingContentHash,
+    });
+    return {
+      status: "needs_review",
+      source: event.source,
+      externalId: event.externalId,
+      actionId,
+      proposalId,
+      reason: "published_action_change_review",
+    };
+  }
+  const appliedStatus = await store.markReferenceApplied({
+    sourceId: event.source,
+    externalEventId: event.externalId,
+    appliedSnapshot: incomingSnapshot,
+    appliedContentHash: incomingContentHash,
+    appliedRevision: event.sourceRevision ?? null,
+    expectedActionUpdatedAt: action.updated_at,
+  });
+  if (appliedStatus !== "applied") {
+    if (appliedStatus === "suppressed") {
+      return { status: "suppressed", source: event.source, externalId: event.externalId, actionId };
+    }
+    if (appliedStatus === "stale_revision" || appliedStatus === "conflict") {
+      return { status: "needs_review", source: event.source, externalId: event.externalId, actionId, reason: appliedStatus };
+    }
+    return { status: "mandate_revoked", source: event.source, reason: appliedStatus };
+  }
+  return { status: "unchanged", source: event.source, externalId: event.externalId, actionId };
 }
