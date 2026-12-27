@@ -143,12 +143,15 @@ const fixtureModel = {
   },
 } as unknown as Parameters<typeof buildPdfData>[0]["model"];
 
-function buildPdfDataWithModules(modules: ModuleState) {
+function buildPdfDataWithModules(
+  modules: ModuleState,
+  detailLevel: Parameters<typeof buildPdfData>[0]["detailLevel"] = "default",
+) {
   return buildPdfData({
     reportTitle: "Rapport d'impact - Paris - Par défaut",
     scopeLabel: "Paris",
     period: "full_history",
-    detailLevel: "default",
+    detailLevel,
     modules,
     surfaceProxy: 42,
     model: fixtureModel,
@@ -255,6 +258,15 @@ describe("reports web document shared helpers", () => {
   });
 
   it("keeps exhaustive supplements independent from module activation", () => {
+    const exhaustiveDataOnly = buildPdfDataWithModules({
+      dataAndCartography: true,
+      transparencyAndMethods: false,
+      rawData: false,
+      detailedFiles: false,
+    }, "exhaustif");
+    expect(exhaustiveDataOnly.chapters.map((chapter) => chapter.id)).toContain("tendance-mensuelle-detaillee");
+    expect(exhaustiveDataOnly.chapters.map((chapter) => chapter.id)).not.toContain("communaute-mobilisation");
+
     const exhaustiveRawOnly = buildPdfData({
       reportTitle: "Rapport d'impact - Paris - Exhaustif",
       scopeLabel: "Paris",
@@ -271,10 +283,12 @@ describe("reports web document shared helpers", () => {
     });
     const rawOnlyChapterIds = exhaustiveRawOnly.chapters.map((chapter) => chapter.id);
 
-    expect(rawOnlyChapterIds).toContain("tendance-mensuelle-detaillee");
+    expect(rawOnlyChapterIds).not.toContain("tendance-mensuelle-detaillee");
     expect(rawOnlyChapterIds).not.toContain("details-spatiaux");
     expect(rawOnlyChapterIds).not.toContain("sources-et-limites");
     expect(rawOnlyChapterIds).not.toContain("actions-mises-en-avant");
+    expect(exhaustiveRawOnly.rows).toEqual([]);
+    expect(exhaustiveRawOnly.columns).toEqual([]);
 
     const conciseRawOnly = buildPdfData({
       reportTitle: "Rapport d'impact - Paris - Concis",
@@ -397,14 +411,7 @@ describe("reports web document shared helpers", () => {
     expect(pdf.chapters.find((chapter) => chapter.id === "gouvernance-transparence")?.lines).toEqual(
       expect.arrayContaining(["Modération: 2 approuvés / indisponible.", "Délai moyen: Indisponible jours."]),
     );
-    expect(pdf.chapters.find((chapter) => chapter.id === "calendrier-previsionnel")?.rows).toEqual([
-      {
-        Sprint: "S1",
-        Période: "2024-02-29 → 2024-03-01",
-        Objectif: "Vérifier les proxys",
-        Responsable: "Équipe terrain",
-      },
-    ]);
+    expect(pdf.chapters.map((chapter) => chapter.id)).not.toContain("calendrier-previsionnel");
   });
 
   it("supports a custom combination with the same selection contract used by the PDF summary", () => {
@@ -429,8 +436,9 @@ describe("reports web document shared helpers", () => {
     expect(chapterIds).not.toContain("gouvernance-transparence");
     expect(chapterIds).not.toContain("glossaire-simplifie");
     expect(chapterIds).not.toContain("annexes");
-    expect(pdf.rows).toEqual(fixtureModel.exportRows);
-    expect(pdf.summary).toContain("Modules optionnels inclus: Données & cartographie, Données brutes.");
+    expect(pdf.rows).toEqual([]);
+    expect(pdf.columns).toEqual([]);
+    expect(pdf.summary).toContain("Modules optionnels inclus: Données & cartographie, Participation et mobilisation.");
   });
 
   it("keeps the shareable hierarchy factual and does not expose participant names", () => {
@@ -618,8 +626,8 @@ describe("reports web document shared helpers", () => {
     expect(rendered[1]).toContain("Résumé contrôlé.");
     expect(rendered[0]).toContain("@page { size: A4 portrait;");
     expect(rendered[1]).toContain("@page { size: A4 portrait;");
-    expect(rendered[0]).toContain("Données visibles");
-    expect(rendered[1]).toContain("Données visibles");
+    expect(rendered[0]).not.toContain("Données visibles");
+    expect(rendered[1]).not.toContain("Données visibles");
     expect(rendered[0]).toContain("Paris");
     expect(rendered[1]).toContain("Paris");
   });
@@ -692,7 +700,8 @@ describe("reports web document shared helpers", () => {
     });
 
     expect(pdf.title).toBe("Rapport d'impact - Paris - Exhaustif");
-    expect(pdf.rows).toEqual([{ Date: "2026-06-01", Masse_Kg: 4.5 }]);
+    expect(pdf.rows).toEqual([]);
+    expect(pdf.columns).toEqual([]);
     expect(pdf.chapters[0]?.lines).toContain(
       "Période: Historique complet · Exhaustif.",
     );

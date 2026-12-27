@@ -74,7 +74,7 @@ export const REPORT_MODULE_DEFINITIONS = [
     id: "dataAndCartography",
     label: "Données & cartographie",
     description: "Carte, zones traitées et mesures géographiques.",
-    chapterIds: ["cartographie-impact", "contexte-local"],
+    chapterIds: ["cartographie-impact", "contexte-local", "tendance-mensuelle-detaillee"],
   },
   {
     id: "transparencyAndMethods",
@@ -88,9 +88,9 @@ export const REPORT_MODULE_DEFINITIONS = [
   },
   {
     id: "rawData",
-    label: "Données brutes",
-    description: "Listes détaillées et données brutes disponibles.",
-    chapterIds: ["communaute-mobilisation", "calendrier-previsionnel"],
+    label: "Participation et mobilisation",
+    description: "Repères agrégés sur la participation et la mobilisation disponibles.",
+    chapterIds: ["communaute-mobilisation"],
   },
   {
     id: "detailedFiles",
@@ -127,7 +127,6 @@ const REPORT_CHAPTER_ORDER = [
   "details-spatiaux",
   "tendance-mensuelle-detaillee",
   "actions-mises-en-avant",
-  "calendrier-previsionnel",
   "glossaire-simplifie",
   "annexes",
 ] as const;
@@ -466,23 +465,6 @@ export function buildPdfData(params: ReportPdfDataOptions) {
       ],
     },
     {
-      id: "calendrier-previsionnel",
-      title: "Calendrier prévisionnel",
-      subtitle: "Prochaines actions et échéances recommandées",
-      rows: report.calendar.map(([sprint, periode, objectif, responsable]) => ({
-        Sprint: sprint,
-        Période: periode,
-        Objectif: objectif,
-        Responsable: responsable,
-      })),
-      columns: [
-        { key: "Sprint", label: "Sprint" },
-        { key: "Période", label: "Période" },
-        { key: "Objectif", label: "Objectif" },
-        { key: "Responsable", label: "Responsable" },
-      ],
-    },
-    {
       id: "glossaire-simplifie",
       title: "Glossaire simplifié",
       subtitle: "Définitions clés et méthodes de calcul",
@@ -550,10 +532,7 @@ export function buildPdfData(params: ReportPdfDataOptions) {
       requiredDetailLevelLabel: undefined,
     }))
     .filter((chapter) => visibleChapterIds.has(chapter.id))
-    .filter((chapter) => {
-      if (chapter.id !== "annexes" && chapter.id !== "calendrier-previsionnel") return true;
-      return Boolean(allChapters.find((candidate) => candidate.id === chapter.id)?.rows?.length);
-    });
+    .filter((chapter) => chapter.id !== "annexes" || Boolean(allChapters.find((candidate) => candidate.id === chapter.id)?.rows?.length));
 
   return {
     title: reportTitle,
@@ -586,27 +565,8 @@ export function buildPdfData(params: ReportPdfDataOptions) {
       { label: "Événements communauté", value: totalEvents },
     ]),
     chapters,
-    rows: detailLevel === "concis" ? [] : modules.rawData ? model.exportRows : [],
-    columns: detailLevel === "concis" ? [] : modules.rawData
-      ? [
-          { key: "Date", label: "Date" },
-          { key: "Lieu", label: "Lieu" },
-          { key: "Compte", label: "Compte" },
-          { key: "Association", label: "Association" },
-          { key: "Masse_Kg", label: "Masse déclarée historique (kg)" },
-          { key: "Masse_Kg_Declaree", label: "Masse déclarée (kg)" },
-          { key: "Masse_Kg_Impact", label: "Masse impact (kg)" },
-          { key: "Origine_Masse", label: "Origine masse" },
-          { key: "Megots", label: "Mégots" },
-          { key: "Bénévoles", label: "Bénévoles" },
-          { key: "CO2e_Proxy_Kg", label: "CO2e proxy (kg)" },
-          { key: "Eau_Proxy_L", label: "Eau proxy (L)" },
-          { key: "Economie_Voirie_Proxy_EUR", label: "Économie voirie proxy (€)" },
-          { key: "Durée_Min", label: "Durée (min)" },
-          { key: "Type", label: "Type" },
-          { key: "Source", label: "Source" },
-        ]
-      : [],
+    rows: [],
+    columns: [],
     generatedAt: params.generatedAt ?? report.generatedAt,
     ...(periodRange ? { periodRange } : {}),
     provenance: params.provenance,

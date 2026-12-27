@@ -304,7 +304,7 @@ describe("ReportsWebDocumentPreparation", () => {
     const exportOptions = latestExportOptions();
     expect(exportOptions).toEqual(expect.objectContaining({ periode: "six_months" }));
     expect(exportOptions.data.summary).toContain(
-      "Modules optionnels inclus: Données & cartographie, Données brutes.",
+      "Modules optionnels inclus: Données & cartographie, Participation et mobilisation.",
     );
   });
 

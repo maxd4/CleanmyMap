@@ -134,7 +134,7 @@ describe("form labels reported by Sonar S6853", () => {
     const moduleInputs = Array.from(document.querySelectorAll<HTMLInputElement>("input[type=checkbox]"));
     expect(new Set(moduleInputs.map((input) => input.id)).size).toBe(moduleInputs.length);
     expectNamedControl(document, "#reports-web-document-module-dataAndCartography", "Données & cartographie");
-    const rawData = expectNamedControl(document, "#reports-web-document-module-rawData", "Données brutes").control as HTMLInputElement;
+    const rawData = expectNamedControl(document, "#reports-web-document-module-rawData", "Participation et mobilisation").control as HTMLInputElement;
     labelFor(document, rawData)?.click();
     expect(rawData.checked).toBe(true);
     rawData.focus();

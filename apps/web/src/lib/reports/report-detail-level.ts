@@ -143,7 +143,7 @@ export function buildExhaustiveSupplementalChapters(
 
   if (modules.dataAndCartography) chapters.push(buildSpatialDetailChapter(report));
   if (modules.transparencyAndMethods) chapters.push(buildMethodDetailChapter(report));
-  if (modules.rawData) chapters.push(buildMonthlyDetailChapter(report));
+  if (modules.dataAndCartography) chapters.push(buildMonthlyDetailChapter(report));
   if (modules.detailedFiles) chapters.push(buildHighlightedActionsChapter(report));
 
   return chapters;
