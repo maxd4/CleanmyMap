@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useOrganizerSuggestions } from "./organizer-combobox-suggestions";
 import { normalizeOrganizerName } from "@/lib/actions/organizer-directory-registry";
 import type { OrganizerReferenceStatus } from "@/lib/actions/organizer-type";
+import { OrganizerComboboxField, type OrganizerComboboxFieldProps } from "./organizer-combobox-field";
 
 type OrganizerComboboxProps = {
   id: string;
@@ -313,6 +314,45 @@ export function OrganizerCombobox({
   );
 }
 
+type OrganizerComboboxViewProps = Omit<OrganizerComboboxFieldProps, "inputRef"> & {
+  id: string;
+  listboxId: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  addNameInputRef: RefObject<HTMLInputElement | null>;
+  organizerType: OrganizerType | "";
+  organizerId: string | null;
+  value: string;
+  required: boolean;
+  invalid: boolean;
+  describedBy?: string;
+  spontaneous: boolean;
+  open: boolean;
+  activeOptionId?: string;
+  activeIndex: number;
+  suggestions: OrganizerDirectorySuggestion[];
+  addOptionVisible: boolean;
+  isAddFormOpen: boolean;
+  newOrganizerName: string;
+  addState: "idle" | "pending" | "success" | "error";
+  addError: string | null;
+  addFeedback: string | null;
+  onValueChange: (name: string) => void;
+  onFocus: () => void;
+  onBlur: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  onOpenAddForm: () => void;
+  onDeclareValue: () => void;
+  onSelectSuggestion: (suggestion: OrganizerDirectorySuggestion) => void;
+  onNewOrganizerNameChange: (name: string) => void;
+  onSubmitNewOrganizer: () => void;
+  onCancelAddForm: () => void;
+  compact: boolean;
+  label?: string;
+  description?: string;
+  appearance?: "default" | "neutral";
+  organizerReferenceStatus?: OrganizerReferenceStatus | null;
+};
+
 function OrganizerComboboxView({
   id,
   listboxId,
@@ -350,73 +390,11 @@ function OrganizerComboboxView({
   description,
   appearance = "default",
   organizerReferenceStatus,
-}: {
-  id: string;
-  listboxId: string;
-  inputRef: RefObject<HTMLInputElement | null>;
-  addNameInputRef: RefObject<HTMLInputElement | null>;
-  organizerType: OrganizerType | "";
-  organizerId: string | null;
-  value: string;
-  required: boolean;
-  invalid: boolean;
-  describedBy?: string;
-  spontaneous: boolean;
-  open: boolean;
-  activeOptionId?: string;
-  activeIndex: number;
-  suggestions: OrganizerDirectorySuggestion[];
-  addOptionVisible: boolean;
-  isAddFormOpen: boolean;
-  newOrganizerName: string;
-  addState: "idle" | "pending" | "success" | "error";
-  addError: string | null;
-  addFeedback: string | null;
-  onValueChange: (name: string) => void;
-  onFocus: () => void;
-  onBlur: () => void;
-  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
-  onOpenAddForm: () => void;
-  onDeclareValue: () => void;
-  onSelectSuggestion: (suggestion: OrganizerDirectorySuggestion) => void;
-  onNewOrganizerNameChange: (name: string) => void;
-  onSubmitNewOrganizer: () => void;
-  onCancelAddForm: () => void;
-  compact: boolean;
-  label?: string;
-  description?: string;
-  appearance?: "default" | "neutral";
-  organizerReferenceStatus?: OrganizerReferenceStatus | null;
-}) {
+}: OrganizerComboboxViewProps) {
   const declareOptionVisible = Boolean(value.trim()) && !suggestions.some((suggestion) => normalizeOrganizerName(suggestion.name) === normalizeOrganizerName(value));
   return (
     <div className="relative space-y-1.5">
-      <label htmlFor={id} className={compact ? "sr-only" : "block text-xs font-semibold text-emerald-900/75"}>
-        {label ?? "Organisateur"}{required ? appearance === "neutral" ? <span className="cmm-field-required"> (requis)</span> : <span aria-hidden="true"> *</span> : null}
-      </label>
-      <input
-        ref={inputRef}
-        id={id}
-        role="combobox"
-        aria-autocomplete="list"
-        aria-controls={listboxId}
-        aria-expanded={open}
-        aria-activedescendant={activeOptionId}
-        aria-invalid={invalid}
-        aria-describedby={describedBy}
-        required={required}
-        disabled={!organizerType}
-        value={value}
-        placeholder={compact
-          ? (!organizerType ? "ORGANISATEUR · Choisissez d’abord un type" : spontaneous ? "ORGANISATEUR · Nom ou pseudo du référent" : "ORGANISATEUR · Rechercher ou saisir une structure")
-          : (!organizerType ? "Choisissez d’abord un type" : spontaneous ? "Nom ou pseudo du référent" : "Rechercher ou saisir une structure")}
-        onChange={(event) => onValueChange(event.target.value)}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        onKeyDown={onKeyDown}
-        className={cn("min-h-11 w-full rounded-xl border px-3 text-sm font-medium outline-none transition placeholder:opacity-100 focus:ring-2", appearance === "neutral" ? "bg-white text-slate-950 placeholder:text-slate-500 focus:border-emerald-600 focus:ring-emerald-500/20" : "bg-[#F3FBF6] text-emerald-950 placeholder:text-emerald-950 focus:border-emerald-400 focus:ring-emerald-500/15", invalid ? "border-rose-400 ring-2 ring-rose-400/20" : appearance === "neutral" ? "border-slate-300" : "border-emerald-200/70")}
-      />
-      {value.trim() ? <p role="status" className="text-xs text-emerald-900">{organizerId || organizerReferenceStatus === "referenced" ? "Référencé · structure de l’annuaire" : organizerReferenceStatus === "declared_unreferenced" ? "Déclaré, non référencé · conservé avec cette action" : "Saisie en cours · choisissez une suggestion ou confirmez la valeur déclarée."}</p> : null}
+      <OrganizerComboboxField {...{ id, listboxId, inputRef, organizerType, organizerId, value, required, invalid, describedBy, spontaneous, open, activeOptionId, onValueChange, onFocus, onBlur, onKeyDown, compact, label, appearance, organizerReferenceStatus }} />
       {open && !spontaneous ? (
         <OrganizerSuggestionsMenu
           listboxId={listboxId}
