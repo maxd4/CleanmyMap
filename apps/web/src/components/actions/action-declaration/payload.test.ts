@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  mergeOrganizerAccountSelection,
   parseOrganizerAccounts,
-  preservePersistedOrganizerPrimary,
-  preserveSpontaneousOrganizerName,
 } from "./payload";
 import { buildActionPayload, buildBaseForm } from "./payload.test-fixtures";
 

@@ -63,6 +63,13 @@ export type IndividualImpactMeasurement = IndividualImpactFields & {
   cigaretteButtsRecalculationStatus: CigaretteButtsRecalculationStatus | null;
 };
 
+export function hasPositiveIndividualMeasurement(
+  measurement: IndividualImpactMeasurement | null,
+): boolean {
+  return hasPositiveMetricMeasurement(measurement, "waste") ||
+    hasPositiveMetricMeasurement(measurement, "butts");
+}
+
 export type IndividualImpactMeasurementInput = {
   wasteKg?: number | null;
   wasteCondition?: WasteMoistureCondition | null;

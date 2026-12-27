@@ -16,6 +16,13 @@ import {
   buildRouteOperationalContext,
   buildRouteProofContext,
 } from "./route.response.builders";
+import {
+  completeSourceHealth,
+  emptyRecentCleaningAudit,
+  emptyRecentCleaningHistory,
+  recentCleaningAsOf,
+  routeGeometry,
+} from "./route.response.test-fixtures";
 
 const resolveRouteDataLayersMock = vi.hoisted(() => vi.fn<typeof resolveRouteDataLayers>());
 const applyOriginRouteGeometryLegsMock = vi.hoisted(() => vi.fn<typeof applyOriginRouteGeometryLegs>());
@@ -53,28 +60,6 @@ vi.mock("@/lib/route/route-planner", () => ({
 }));
 
 const origin = { latitude: 48.85, longitude: 2.35, source: "browser" as const };
-const completeSourceHealth = {
-  partial: false,
-  failedSources: [],
-  availableSources: ["spots"],
-  warnings: [],
-};
-
-function routeGeometry(mode: "network" | "fallback" = "network") {
-  return {
-    isLoop: true,
-    origin: [48.85, 2.35] as [number, number],
-    returnLeg: { fromStopIndex: 1, toStopIndex: 2, distanceKm: 0.8, estimatedMinutes: 4 },
-    coordinates: [],
-    distanceKm: mode === "network" ? 2 : 1,
-    durationMinutes: mode === "network" ? 12 : 8,
-    legs: [],
-    provider: mode === "network" ? "fossgis-osrm" : "none",
-    profile: mode === "network" ? "foot" : null,
-    mode,
-    estimated: mode === "fallback",
-  };
-}
 
 function predictionSummary(
   status: "available" | "partial" | "unavailable" = "unavailable",
@@ -240,6 +225,8 @@ function responseInput(overrides: Record<string, unknown> = {}) {
       dataStatus: "empty",
       isTruncated: false,
       sourceHealth: completeSourceHealth,
+      recentCleaningCooldownHistory: emptyRecentCleaningHistory,
+      recentCleaningAsOf,
     },
     planning: {
       plannedStops: [],
@@ -250,6 +237,7 @@ function responseInput(overrides: Record<string, unknown> = {}) {
       eventCenteredContext: null,
       budgetPrefixApplied: false,
       groupPartition: groupPartition(),
+      recentCleaningCooldown: emptyRecentCleaningAudit,
     },
     maxStops: 3,
     travelBudgetMinutes: 60,

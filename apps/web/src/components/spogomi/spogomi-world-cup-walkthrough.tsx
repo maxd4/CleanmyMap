@@ -10,7 +10,7 @@ import type {
 
 const steps = [
   "Cadrage & règlement",
-  "Inscriptions (commandes)",
+  "Commandes de places",
   "Équipes & arbitres",
   "Collecte & pesées",
   "Classement & pénalités",

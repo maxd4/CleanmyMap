@@ -213,8 +213,7 @@ describe("action popup presentation", () => {
         geometryReality: "real",
         observedAt: "08/04/2026",
         wasteKg: 5,
-        wasteMassKnown: true,
-        wasteMeasurementMethod: "estimation_visuelle",
+        wasteMeasurement: { massKnown: true, method: "estimation_visuelle" },
         butts: 42,
         actionProjection: {
           historicalScore: 42,

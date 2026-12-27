@@ -18,19 +18,19 @@ function normalizedText(renderer: ReturnType<typeof create>) {
 
 describe("Spogomi World Cup guided demo", () => {
   it("walks through all six fixture-backed stages without mixing in Casual teams", () => {
-    let renderer: ReturnType<typeof create> | null = null;
+    const renderers: ReturnType<typeof create>[] = [];
     const projection = getSpogomiCachanDemoClosureProjection();
     act(() => {
-      renderer = create(
+      renderers.push(create(
         <SpogomiWorldCupWalkthrough projection={projection} />,
-      );
+      ));
     });
-    if (!renderer) throw new Error("Walkthrough renderer was not created.");
-    const activeRenderer = renderer;
+    const activeRenderer = renderers[0];
+    if (!activeRenderer) throw new Error("Walkthrough renderer was not created.");
 
     const stageNames = [
       "Cadrage & règlement",
-      "Inscriptions (commandes)",
+      "Commandes de places",
       "Équipes & arbitres",
       "Collecte & pesées",
       "Classement & pénalités",

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { applyRouteRecentCleaningCooldown } from "./route-recent-cleaning-cooldown";
+import {
+  applyRouteRecentCleaningCooldown,
+  type RouteRecentCleaningRoute,
+} from "./route-recent-cleaning-cooldown";
 
-const route = { actionDate: "2026-12-17", segments: [[[48.8566, 2.3522], [48.8566, 2.3622]]] } as const;
+const route: RouteRecentCleaningRoute = {
+  actionDate: "2026-12-17",
+  segments: [[[48.8566, 2.3522], [48.8566, 2.3622]]],
+};
 const candidate = (id: string, longitude: number, family: "observed" | "predicted" = "predicted", observedAt?: string) => ({
   id,
   latitude: 48.8566,
