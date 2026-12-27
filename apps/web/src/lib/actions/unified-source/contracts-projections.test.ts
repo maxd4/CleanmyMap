@@ -60,6 +60,25 @@ describe("unified source contract projections", () => {
     expect(result.dataQuality).toMatchObject({ status: expect.any(String) });
   });
 
+  it.each([
+    { name: "complete coordinates at the supported bounds", latitude: 90, longitude: 180, state: "valid", status: "ok", anomaly: null },
+    { name: "both coordinates absent", latitude: undefined, longitude: undefined, state: "missing", status: "warning", anomaly: "missing_coordinates" },
+    { name: "one coordinate absent", latitude: 48.85, longitude: undefined, state: "partial", status: "blocking", anomaly: "partial_coordinates" },
+    { name: "coordinates outside their supported bounds", latitude: 90.01, longitude: 2.35, state: "invalid", status: "blocking", anomaly: "invalid_coordinates" },
+  ] as const)("keeps $name distinct through the canonical import normalizer", ({ latitude, longitude, state, status, anomaly }) => {
+    const result = normalizeExternalActionImport({
+      type: "action",
+      source: "admin_import",
+      location: { label: "Parc", latitude, longitude },
+      dates: { observedAt: "2026-11-26" },
+      metadata: { wasteKg: 4.5, cigaretteButts: 12, volunteersCount: 3, durationMinutes: 60 },
+    });
+
+    expect(result.dataQuality.geolocation.state).toBe(state);
+    expect(result.dataQuality.status).toBe(status);
+    expect(result.dataQuality.anomalies.map((item) => item.code)).toEqual(anomaly ? [anomaly] : []);
+  });
+
   it("preserves spot categories and geometry while mapping validated and cleaned place semantics", () => {
     const spot = toCanonicalSpotContract(buildSpot());
     expect(spot.type).toBe("spot");
