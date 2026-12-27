@@ -18,13 +18,15 @@ function normalizedText(renderer: ReturnType<typeof create>) {
 
 describe("Spogomi World Cup guided demo", () => {
   it("walks through all six fixture-backed stages without mixing in Casual teams", () => {
-    let renderer: ReturnType<typeof create>;
+    let renderer: ReturnType<typeof create> | null = null;
     const projection = getSpogomiCachanDemoClosureProjection();
     act(() => {
       renderer = create(
         <SpogomiWorldCupWalkthrough projection={projection} />,
       );
     });
+    if (!renderer) throw new Error("Walkthrough renderer was not created.");
+    const activeRenderer = renderer;
 
     const stageNames = [
       "Cadrage & règlement",
@@ -44,10 +46,10 @@ describe("Spogomi World Cup guided demo", () => {
     ];
 
     for (let index = 0; index < stageNames.length; index += 1) {
-      const buttons = renderer!.root.findAllByType("button");
+      const buttons = activeRenderer.root.findAllByType("button");
       act(() => buttons[index].props.onClick());
 
-      const rendered = normalizedText(renderer!);
+      const rendered = normalizedText(activeRenderer);
       expect(rendered).toContain(stageNames[index]);
       expect(rendered).toContain(stageContent[index]);
       expect(rendered).toContain("Démonstration / non officiel");
@@ -76,7 +78,7 @@ describe("Spogomi World Cup guided demo", () => {
       }
     }
 
-    const finalMarkup = normalizedText(renderer!);
+    const finalMarkup = normalizedText(activeRenderer);
     expect(finalMarkup).not.toContain("PLACE-");
   });
 });

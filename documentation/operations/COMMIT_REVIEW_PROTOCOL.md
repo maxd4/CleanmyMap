@@ -98,11 +98,11 @@ et de frontière de confiance applicables.
 
 ### 3. Autonomie, concurrence et proportionnalité
 
-Un worktree sale, des changements étrangers, des commits concurrents, une
-branche canonique avancée ou un bilan ancien sont des états normaux. Les
-inventorier, préserver leur contenu et leur staging, puis poursuivre en lecture
-seule. Ne jamais écraser, restaurer, re-stager, attribuer ou modifier un hunk
-étranger. Ne pas attendre la propreté ou la stabilisation globale du dépôt.
+Worktree sale, changements étrangers, commits concurrents, branche avancée et
+bilan ancien sont normaux : les inventorier, préserver contenu et staging, puis
+poursuivre en lecture seule. Ne jamais écraser, restaurer, re-stager, attribuer
+ou modifier un hunk étranger. Ne pas attendre la propreté ou la stabilisation
+globale du dépôt.
 L'identité de son auteur n'est pas un préalable. Les changements non suivis
 sont inventoriés lorsqu'ils appartiennent au scope observé ou constituent une
 preuve pertinente ; ne pas les intégrer au périmètre commité sans attribution.
@@ -128,10 +128,9 @@ l'obstacle et la preuve manquante, sans prétendre que le reste est complet.
 
 ### 4. Trois passages obligatoires et indépendants
 
-Effectuer et tracer séparément les passages suivants. Une seule lecture peut
-servir à plusieurs passages si le contenu exact et l'analyse requise sont
-réellement communs, mais les résultats de chaque passage doivent être vérifiés
-indépendamment. Aucun passage ne remplace les deux autres.
+Effectuer et tracer séparément ces passages. Une lecture peut servir à plusieurs
+si contenu exact et analyse coïncident ; vérifier chaque résultat
+indépendamment. Aucun passage ne remplace un autre.
 
 #### 4.1 Revue individuelle de chaque commit
 
@@ -224,11 +223,10 @@ Adapter l'outil au format, sans supprimer l'obligation d'examen :
   parseur adapté et borné. Ne jamais traiter le nom d'archive ou son empreinte
   seule comme examen du contenu quand celui-ci porte une décision.
 
-La traçabilité de complétude est interne à la revue : tenir un inventaire de
-commits et chemins, les versions et lectures accomplies, le résultat de chaque
-passage, les preuves utilisées et les limites. Il n'est pas nécessaire de créer
-un fichier de registre ou un rapport permanent. Ne jamais annoncer une lecture
-exhaustive ou un passage terminé si cette trace ne le justifie pas.
+Tracer en interne commits et chemins, versions lues, résultats de chaque
+passage, preuves et limites. Aucun registre ou rapport permanent n'est requis.
+Ne jamais qualifier une lecture d'exhaustive ou un passage de terminé sans
+trace suffisante.
 
 ### 6. Audit transversal, architecture et responsabilités
 

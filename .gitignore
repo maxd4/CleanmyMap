@@ -13,6 +13,7 @@ env/
 !**/.env.local.example
 .python-version
 .coverage
+/maintenance/python/.coverage.sonar
 coverage.xml
 **/coverage/
 htmlcov/
