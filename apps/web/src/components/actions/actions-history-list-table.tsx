@@ -27,6 +27,68 @@ export type ActionsHistoryListTableProps = {
   onReload?: () => void;
 };
 
+type HistoryRowsProps = Pick<ActionsHistoryListTableProps,
+  "filteredItems" | "qualityById" | "selectedId" | "currentUserId" | "isAdminLikeUser" |
+  "groupJoinActionId" | "onSelectItem" | "onToggleGroupJoin">;
+
+function ActionsHistoryLoadingState() {
+  return <div className="space-y-3" role="status" aria-live="polite" aria-busy="true" aria-label="Chargement de l’historique des actions">
+    <div className="hidden gap-4 border-b border-slate-200 px-2 pb-3 md:flex">
+      <CmmSkeleton className="h-4 w-20" /><CmmSkeleton className="h-4 w-48 flex-1" />
+      <CmmSkeleton className="h-4 w-24" /><CmmSkeleton className="h-4 w-20" />
+    </div>
+    {Array.from({ length: 5 }, (_, index) => <div key={index} className="flex items-center gap-4 border-b border-slate-100 px-2 py-2.5">
+      <CmmSkeleton className="h-4 w-20" /><CmmSkeleton className="h-4 w-48 flex-1" />
+      <CmmSkeleton className="h-5 w-16 rounded-full" /><CmmSkeleton className="h-5 w-20 rounded-full" />
+    </div>)}
+  </div>;
+}
+
+function ActionsHistoryErrorState({ error, onReload }: Pick<ActionsHistoryListTableProps, "error" | "onReload">) {
+  return <CmmFeedback tone="error" action={onReload ? <CmmButton type="button" size="sm" tone="secondary" onClick={onReload}>Réessayer</CmmButton> : undefined}>
+    {error instanceof Error ? error.message : "Impossible de charger l'historique des actions. Veuillez vérifier votre connexion ou rafraîchir la page."}
+  </CmmFeedback>;
+}
+
+function ActionsHistoryRows({ filteredItems, qualityById, selectedId, currentUserId, isAdminLikeUser, groupJoinActionId, onSelectItem, onToggleGroupJoin }: HistoryRowsProps) {
+  return <>
+    <div className="space-y-3 md:hidden">
+      {filteredItems.map((item) => <ActionsHistoryListMobileCard key={item.id} item={item} quality={qualityById.get(item.id)}
+        isSelected={selectedId === item.id} currentUserId={currentUserId} isAdminLikeUser={isAdminLikeUser}
+        groupJoinActionId={groupJoinActionId} onSelectItem={onSelectItem} onToggleGroupJoin={onToggleGroupJoin} />)}
+    </div>
+    <div className="hidden md:block"><div className="cmm-data-table-wrap">
+      <table className="cmm-data-table" data-density="compact">
+        <thead><tr className="border-b border-slate-200 cmm-text-muted">
+          <th scope="col" className="font-medium">Date</th><th scope="col" className="font-medium">Lieu &amp; acteur</th>
+          <th scope="col" className="font-medium">Mesures</th><th scope="col" className="font-medium">Statut</th>
+          <th scope="col" className="font-medium">Qualité</th><th scope="col" className="font-medium">Actions</th>
+        </tr></thead>
+        <tbody>{filteredItems.map((item) => <ActionsHistoryListTableRow key={item.id} item={item} quality={qualityById.get(item.id)}
+          isSelected={selectedId === item.id} currentUserId={currentUserId} isAdminLikeUser={isAdminLikeUser}
+          groupJoinActionId={groupJoinActionId} onSelectItem={onSelectItem} onToggleGroupJoin={onToggleGroupJoin} />)}</tbody>
+      </table>
+    </div></div>
+  </>;
+}
+
+function ActionsHistoryEmptyState({ hasActiveFilters, onResetFilters }: Pick<ActionsHistoryListTableProps, "hasActiveFilters" | "onResetFilters">) {
+  return <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[color:var(--border-default)] p-8 text-center">
+    <p className="cmm-text-small font-semibold cmm-text-primary">Aucun enregistrement trouvé</p>
+    <p className="max-w-sm cmm-text-caption cmm-text-secondary">Aucune action ne correspond à ces critères. Modifiez les filtres ou déclarez une nouvelle action terrain.</p>
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      {hasActiveFilters && onResetFilters ? <CmmButton type="button" tone="secondary" size="sm" onClick={onResetFilters}>Réinitialiser les filtres</CmmButton> : null}
+      <CmmButton href="/actions/new" tone="primary" size="sm">Déclarer une action</CmmButton>
+    </div>
+  </div>;
+}
+
+function ActionsHistoryLoadMore({ isValidating, onLoadMore }: Pick<ActionsHistoryListTableProps, "isValidating" | "onLoadMore">) {
+  return <div className="flex justify-center"><CmmButton type="button" onClick={onLoadMore} loading={isValidating} tone="secondary" size="sm">
+    {isValidating ? "Actualisation…" : "Afficher 25 de plus"}
+  </CmmButton></div>;
+}
+
 export function ActionsHistoryListTable({
   filteredItems,
   qualityById,
@@ -45,141 +107,12 @@ export function ActionsHistoryListTable({
   onResetFilters,
   onReload,
 }: ActionsHistoryListTableProps) {
-  if (isLoading) {
-    return (
-      <div
-        className="space-y-3"
-        role="status"
-        aria-live="polite"
-        aria-busy="true"
-        aria-label="Chargement de l’historique des actions"
-      >
-        <div className="hidden gap-4 border-b border-slate-200 px-2 pb-3 md:flex">
-          <CmmSkeleton className="h-4 w-20" />
-          <CmmSkeleton className="h-4 w-48 flex-1" />
-          <CmmSkeleton className="h-4 w-24" />
-          <CmmSkeleton className="h-4 w-20" />
-        </div>
-        {Array.from({ length: 5 }, (_, index) => (
-          <div
-            key={index}
-            className="flex items-center gap-4 border-b border-slate-100 px-2 py-2.5"
-          >
-            <CmmSkeleton className="h-4 w-20" />
-            <CmmSkeleton className="h-4 w-48 flex-1" />
-            <CmmSkeleton className="h-5 w-16 rounded-full" />
-            <CmmSkeleton className="h-5 w-20 rounded-full" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <CmmFeedback
-        tone="error"
-        action={
-          onReload ? (
-            <CmmButton type="button" size="sm" tone="secondary" onClick={onReload}>
-              Réessayer
-            </CmmButton>
-          ) : undefined
-        }
-      >
-        {error instanceof Error
-          ? error.message
-          : "Impossible de charger l'historique des actions. Veuillez vérifier votre connexion ou rafraîchir la page."}
-      </CmmFeedback>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {filteredItems.length > 0 ? (
-        <>
-          {/* Vue mobile dédiée (< md) */}
-          <div className="space-y-3 md:hidden">
-            {filteredItems.map((item) => (
-              <ActionsHistoryListMobileCard
-                key={item.id}
-                item={item}
-                quality={qualityById.get(item.id)}
-                isSelected={selectedId === item.id}
-                currentUserId={currentUserId}
-                isAdminLikeUser={isAdminLikeUser}
-                groupJoinActionId={groupJoinActionId}
-                onSelectItem={onSelectItem}
-                onToggleGroupJoin={onToggleGroupJoin}
-              />
-            ))}
-          </div>
-
-          {/* Tableau desktop optimisé (>= md) */}
-          <div className="hidden md:block">
-            <div className="cmm-data-table-wrap">
-              <table className="cmm-data-table" data-density="compact">
-                <thead>
-                  <tr className="border-b border-slate-200 cmm-text-muted">
-                    <th scope="col" className="font-medium">Date</th>
-                    <th scope="col" className="font-medium">Lieu &amp; acteur</th>
-                    <th scope="col" className="font-medium">Mesures</th>
-                    <th scope="col" className="font-medium">Statut</th>
-                    <th scope="col" className="font-medium">Qualité</th>
-                    <th scope="col" className="font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredItems.map((item) => (
-                    <ActionsHistoryListTableRow
-                      key={item.id}
-                      item={item}
-                      quality={qualityById.get(item.id)}
-                      isSelected={selectedId === item.id}
-                      currentUserId={currentUserId}
-                      isAdminLikeUser={isAdminLikeUser}
-                      groupJoinActionId={groupJoinActionId}
-                      onSelectItem={onSelectItem}
-                      onToggleGroupJoin={onToggleGroupJoin}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[color:var(--border-default)] p-8 text-center">
-          <p className="cmm-text-small font-semibold cmm-text-primary">Aucun enregistrement trouvé</p>
-          <p className="max-w-sm cmm-text-caption cmm-text-secondary">
-            Aucune action ne correspond à ces critères. Modifiez les filtres ou déclarez une nouvelle action terrain.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {hasActiveFilters && onResetFilters ? (
-              <CmmButton type="button" tone="secondary" size="sm" onClick={onResetFilters}>
-                Réinitialiser les filtres
-              </CmmButton>
-            ) : null}
-            <CmmButton href="/actions/new" tone="primary" size="sm">
-              Déclarer une action
-            </CmmButton>
-          </div>
-        </div>
-      )}
-
-      {filteredItems.length >= limit ? (
-        <div className="flex justify-center">
-          <CmmButton
-            type="button"
-            onClick={onLoadMore}
-            loading={isValidating}
-            tone="secondary"
-            size="sm"
-          >
-            {isValidating ? "Actualisation…" : "Afficher 25 de plus"}
-          </CmmButton>
-        </div>
-      ) : null}
-    </div>
-  );
+  if (isLoading) return <ActionsHistoryLoadingState />;
+  if (error) return <ActionsHistoryErrorState error={error} onReload={onReload} />;
+  return <div className="space-y-4">
+    {filteredItems.length > 0
+      ? <ActionsHistoryRows filteredItems={filteredItems} qualityById={qualityById} selectedId={selectedId} currentUserId={currentUserId} isAdminLikeUser={isAdminLikeUser} groupJoinActionId={groupJoinActionId} onSelectItem={onSelectItem} onToggleGroupJoin={onToggleGroupJoin} />
+      : <ActionsHistoryEmptyState hasActiveFilters={hasActiveFilters} onResetFilters={onResetFilters} />}
+    {filteredItems.length >= limit ? <ActionsHistoryLoadMore isValidating={isValidating} onLoadMore={onLoadMore} /> : null}
+  </div>;
 }

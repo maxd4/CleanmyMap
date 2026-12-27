@@ -74,6 +74,94 @@ export function isSingleActionReportEligible(item: ActionHistorySelectedItem): b
     item.contract.metadata.actionPhase === "post_action_complete";
 }
 
+function ActionHistoryQualityEvidence({ selectedItem, summary, actionId }: {
+  selectedItem: ActionHistorySelectedItem;
+  summary: ReturnType<typeof auditActionData>;
+  actionId: string | null;
+}) {
+  const metadata = selectedItem.contract?.metadata;
+  const observedAt = selectedItem.contract?.dates?.observedAt ?? selectedItem.observed_at ?? selectedItem.action_date;
+  const wasteKg = metadata?.wasteKg ?? selectedItem.waste_kg;
+  const butts = metadata?.cigaretteButts ?? selectedItem.cigarette_butts;
+  const volunteers = metadata?.volunteersCount ?? selectedItem.volunteers_count;
+  return <ActionDataQualityPanel summary={summary} correctionActionId={actionId} fields={[
+    { label: "Date observée", value: observedAt ?? "Absente" },
+    { label: "Déchets", value: wasteKg != null ? `${wasteKg} kg` : "Absents", provenance: metadata?.wasteMeasurementMethod ?? summary.provenance.measures },
+    { label: "Mégots", value: butts != null ? String(butts) : "Absents" },
+    { label: "Présences déclarées", value: volunteers != null ? String(volunteers) : "Absentes" },
+  ]} />;
+}
+
+function ActionHistoryOperationalContext({ selectedOperational }: { selectedOperational: NonNullable<SelectedOperationalContext> }) {
+  return <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+    <p className="cmm-text-caption font-semibold uppercase tracking-wide cmm-text-muted">Contexte métier</p>
+    <div className="mt-2 flex flex-wrap gap-2">
+      <span className="rounded-full bg-emerald-50 px-2 py-0.5 cmm-text-caption font-semibold text-emerald-800">{selectedOperational.placeTypeLabel}</span>
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 cmm-text-caption font-semibold cmm-text-secondary">{selectedOperational.routeStyleLabel}</span>
+      <span className="rounded-full bg-sky-50 px-2 py-0.5 cmm-text-caption font-semibold text-sky-800">{selectedOperational.volunteersCount === null ? "Participants non renseignés" : `${selectedOperational.volunteersCount} bénévoles`}</span>
+      <span className="rounded-full bg-indigo-50 px-2 py-0.5 cmm-text-caption font-semibold text-indigo-800">{selectedOperational.durationMinutes} min</span>
+      <span className="rounded-full bg-amber-50 px-2 py-0.5 cmm-text-caption font-semibold text-amber-800">{selectedOperational.engagementHours === null ? "Engagement non calculable" : `${selectedOperational.engagementHours} h-personnes`}</span>
+    </div>
+    {selectedOperational.routeAdjustmentMessage ? <p className="mt-2 cmm-text-caption cmm-text-secondary">Ajustement trajet: {selectedOperational.routeAdjustmentMessage}</p> : null}
+  </div>;
+}
+
+function resolveHistoryObservationAndLocation(selectedItem: ActionHistorySelectedItem) {
+  return {
+    observedAt: selectedItem.contract?.dates?.observedAt ?? selectedItem.observed_at ?? selectedItem.action_date,
+    locationLabel: selectedItem.contract?.location?.label ?? selectedItem.location_label,
+    latitude: selectedItem.contract?.location?.latitude ?? selectedItem.latitude,
+    longitude: selectedItem.contract?.location?.longitude ?? selectedItem.longitude,
+  };
+}
+
+function resolveHistoryMeasurementAudit(selectedItem: ActionHistorySelectedItem) {
+  const metadata = selectedItem.contract?.metadata;
+  return {
+    wasteKg: metadata?.wasteKg ?? selectedItem.waste_kg,
+    cigaretteButts: metadata?.cigaretteButts ?? selectedItem.cigarette_butts,
+    volunteersCount: metadata?.volunteersCount ?? selectedItem.volunteers_count,
+    durationMinutes: metadata?.durationMinutes ?? selectedItem.duration_minutes,
+    wasteMeasurementMethod: metadata?.wasteMeasurementMethod,
+    visionEstimate: metadata?.visionEstimate,
+  };
+}
+
+function resolveHistoryGeometryAudit(selectedItem: ActionHistorySelectedItem) {
+  return {
+    geometrySource: selectedItem.contract?.geometry?.geometrySource ?? selectedItem.geometry_source,
+    geometryConfidence: selectedItem.contract?.geometry?.confidence ?? selectedItem.geometry_confidence,
+    hasGeometry: Boolean(selectedItem.contract?.geometry?.coordinates?.length || selectedItem.geometry_geojson || selectedItem.manual_drawing),
+  };
+}
+
+function buildActionHistoryAudit(selectedItem: ActionHistorySelectedItem) {
+  return auditActionData({
+    status: selectedItem.status,
+    ...resolveHistoryObservationAndLocation(selectedItem),
+    ...resolveHistoryMeasurementAudit(selectedItem),
+    ...resolveHistoryGeometryAudit(selectedItem),
+  });
+}
+
+function ActionHistoryScoreSummary({ selectedItem, selectedQuality, selectedLostPoints, correctiveAction }: {
+  selectedItem: ActionHistorySelectedItem;
+  selectedQuality: ActionQualityResult;
+  selectedLostPoints: number;
+  correctiveAction: string | null;
+}) {
+  const placeType = selectedItem.contract?.metadata.placeType;
+  return <>
+    <p className="cmm-text-caption font-semibold uppercase tracking-wide cmm-text-muted">Detail score qualite</p>
+    <p className="mt-1 cmm-text-small cmm-text-secondary">
+      <span className="font-semibold">{selectedQuality.grade} ({formatScorePercent(selectedQuality.score)})</span>{" "}- points perdus: {selectedLostPoints}
+      {placeType ? <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 cmm-text-caption cmm-text-secondary">Type: {getPlaceTypeLabel(placeType)}</span> : null}
+    </p>
+    <p className="mt-1 cmm-text-caption cmm-text-secondary">Facteurs: {" "}{selectedQuality.flags.length > 0 ? selectedQuality.flags.join(",") : "Aucun facteur critique."}</p>
+    <p className="mt-1 cmm-text-caption cmm-text-secondary">Piste de correction : {correctiveAction} La date observée est une trace historique ; ne la modifiez pas pour améliorer le diagnostic.</p>
+  </>;
+}
+
 export function ActionHistoryQualitySection({
   selectedItem,
   selectedQuality,
@@ -89,57 +177,13 @@ export function ActionHistoryQualitySection({
   correctiveAction: string | null;
   canCorrect: boolean;
 }) {
-  const audit = auditActionData({
-    status: selectedItem.status,
-    observedAt: selectedItem.contract?.dates?.observedAt ?? selectedItem.observed_at ?? selectedItem.action_date,
-    locationLabel: selectedItem.contract?.location?.label ?? selectedItem.location_label,
-    latitude: selectedItem.contract?.location?.latitude ?? selectedItem.latitude,
-    longitude: selectedItem.contract?.location?.longitude ?? selectedItem.longitude,
-    wasteKg: selectedItem.contract?.metadata.wasteKg ?? selectedItem.waste_kg,
-    cigaretteButts: selectedItem.contract?.metadata.cigaretteButts ?? selectedItem.cigarette_butts,
-    volunteersCount: selectedItem.contract?.metadata.volunteersCount ?? selectedItem.volunteers_count,
-    durationMinutes: selectedItem.contract?.metadata.durationMinutes ?? selectedItem.duration_minutes,
-    wasteMeasurementMethod: selectedItem.contract?.metadata.wasteMeasurementMethod,
-    visionEstimate: selectedItem.contract?.metadata.visionEstimate,
-    geometrySource: selectedItem.contract?.geometry?.geometrySource ?? selectedItem.geometry_source,
-    geometryConfidence: selectedItem.contract?.geometry?.confidence ?? selectedItem.geometry_confidence,
-    hasGeometry: Boolean(selectedItem.contract?.geometry?.coordinates?.length || selectedItem.geometry_geojson || selectedItem.manual_drawing),
-  });
+  const audit = buildActionHistoryAudit(selectedItem);
   const actionId = canCorrect ? selectedItem.id : null;
   return (
     <>
-      <p className="cmm-text-caption font-semibold uppercase tracking-wide cmm-text-muted">Detail score qualite</p>
-      <p className="mt-1 cmm-text-small cmm-text-secondary">
-        <span className="font-semibold">{selectedQuality.grade} ({formatScorePercent(selectedQuality.score)})</span>{" "}- points perdus: {selectedLostPoints}
-        {selectedItem.contract?.metadata.placeType && <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 cmm-text-caption cmm-text-secondary">Type: {getPlaceTypeLabel(selectedItem.contract.metadata.placeType)}</span>}
-      </p>
-      <p className="mt-1 cmm-text-caption cmm-text-secondary">Facteurs: {" "}{selectedQuality.flags.length > 0 ? selectedQuality.flags.join(",") : "Aucun facteur critique."}</p>
-      <p className="mt-1 cmm-text-caption cmm-text-secondary">Piste de correction : {correctiveAction} La date observée est une trace historique ; ne la modifiez pas pour améliorer le diagnostic.</p>
-      <div className="mt-3">
-        <ActionDataQualityPanel
-          summary={audit}
-          correctionActionId={actionId}
-          fields={[
-            { label: "Date observée", value: selectedItem.contract?.dates?.observedAt ?? selectedItem.observed_at ?? selectedItem.action_date ?? "Absente" },
-            { label: "Déchets", value: selectedItem.contract?.metadata.wasteKg != null || selectedItem.waste_kg != null ? `${selectedItem.contract?.metadata.wasteKg ?? selectedItem.waste_kg} kg` : "Absents", provenance: selectedItem.contract?.metadata.wasteMeasurementMethod ?? audit.provenance.measures },
-            { label: "Mégots", value: selectedItem.contract?.metadata.cigaretteButts != null || selectedItem.cigarette_butts != null ? String(selectedItem.contract?.metadata.cigaretteButts ?? selectedItem.cigarette_butts) : "Absents" },
-            { label: "Présences déclarées", value: selectedItem.contract?.metadata.volunteersCount != null || selectedItem.volunteers_count != null ? String(selectedItem.contract?.metadata.volunteersCount ?? selectedItem.volunteers_count) : "Absentes" },
-          ]}
-        />
-      </div>
-      {selectedOperational ? (
-        <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-          <p className="cmm-text-caption font-semibold uppercase tracking-wide cmm-text-muted">Contexte métier</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 cmm-text-caption font-semibold text-emerald-800">{selectedOperational.placeTypeLabel}</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 cmm-text-caption font-semibold cmm-text-secondary">{selectedOperational.routeStyleLabel}</span>
-            <span className="rounded-full bg-sky-50 px-2 py-0.5 cmm-text-caption font-semibold text-sky-800">{selectedOperational.volunteersCount === null ? "Participants non renseignés" : `${selectedOperational.volunteersCount} bénévoles`}</span>
-            <span className="rounded-full bg-indigo-50 px-2 py-0.5 cmm-text-caption font-semibold text-indigo-800">{selectedOperational.durationMinutes} min</span>
-            <span className="rounded-full bg-amber-50 px-2 py-0.5 cmm-text-caption font-semibold text-amber-800">{selectedOperational.engagementHours === null ? "Engagement non calculable" : `${selectedOperational.engagementHours} h-personnes`}</span>
-          </div>
-          {selectedOperational.routeAdjustmentMessage ? <p className="mt-2 cmm-text-caption cmm-text-secondary">Ajustement trajet: {selectedOperational.routeAdjustmentMessage}</p> : null}
-        </div>
-      ) : null}
+      <ActionHistoryScoreSummary selectedItem={selectedItem} selectedQuality={selectedQuality} selectedLostPoints={selectedLostPoints} correctiveAction={correctiveAction} />
+      <div className="mt-3"><ActionHistoryQualityEvidence selectedItem={selectedItem} summary={audit} actionId={actionId} /></div>
+      {selectedOperational ? <ActionHistoryOperationalContext selectedOperational={selectedOperational} /> : null}
       {isSignalementRecordType(selectedItem.contract?.type) ? <div className="mt-3"><SignalementMediaProofs signalementId={selectedItem.id} variant="panel" /></div> : null}
     </>
   );
