@@ -62,6 +62,13 @@ describe("experimental micro-location snapshot freshness contract", () => {
     expect(isParisExperimentalMicroLocationSnapshot({ ...snapshot, sources: [{ ...snapshot.sources[0], refreshedAt: new Date(now + 1).toISOString() }, ...snapshot.sources.slice(1)] }, now)).toBe(false);
   });
 
+  it.each(["https://", "http://example.com", "https://%"])("rejects an invalid HTTPS source URL: %s", (url) => {
+    expect(isParisExperimentalMicroLocationSnapshot({
+      ...snapshot,
+      sources: snapshot.sources.map((source, index) => index === 0 ? { ...source, url } : source),
+    }, now)).toBe(false);
+  });
+
   it("requires unique composite identities, valid source availability, and bounded GeoJSON", () => {
     expect(isParisExperimentalMicroLocationSnapshot({ ...snapshot, records: [...snapshot.records, snapshot.records[0]] }, now)).toBe(false);
     const sameIdAcrossFamilies = { source: "events", id: "1", label: "Événement", category: null, geometry: { type: "Point", coordinates: [2.35, 48.85] }, temporal: { state: "date_unknown", startsAt: null, endsAt: null, occurrences: null }, attributes: {}, rankingContribution: "inactive" };
@@ -76,6 +83,21 @@ describe("experimental micro-location snapshot freshness contract", () => {
     const market = { source: "markets", id: "market-1", label: "Marché", category: null, geometry: { type: "Polygon", coordinates: [[[2.35, 48.85], [2.36, 48.85], [2.36, 48.86], [2.35, 48.85]]] }, temporal: { state: "unknown", weekdays: { lundi: null, mardi: null, mercredi: null, jeudi: null, vendredi: null, samedi: null, dimanche: null }, hours: { weekdayStart: null, weekdayEnd: null, saturdayStart: null, saturdayEnd: null, sundayStart: null, sundayEnd: null }, exceptions: "unknown" }, attributes: {}, rankingContribution: "inactive" };
     expect(isParisExperimentalMicroLocationSnapshot({ ...snapshot, records: [event, market] }, now)).toBe(true);
     expect(isParisExperimentalMicroLocationSnapshot({ ...snapshot, records: [{ ...event, temporal: { ...event.temporal, startsAt: "not-a-date" } }] }, now)).toBe(false);
+    expect(isParisExperimentalMicroLocationSnapshot({ ...snapshot, records: [{ ...event, temporal: {
+      state: "current", startsAt: "2026-12-13T10:00:00.000Z", endsAt: "2026-12-13T10:00:00.000Z", occurrences: null,
+    } }] }, now)).toBe(true);
+    expect(isParisExperimentalMicroLocationSnapshot({ ...snapshot, records: [{ ...event, temporal: {
+      state: "current", startsAt: "2026-12-13T10:00:00.000Z", endsAt: "2026-12-13T11:00:00.000Z", occurrences: null,
+    } }] }, now)).toBe(true);
+    expect(isParisExperimentalMicroLocationSnapshot({ ...snapshot, records: [{ ...event, temporal: {
+      state: "date_unknown", startsAt: null, endsAt: "2026-12-13T11:00:00.000Z", occurrences: null,
+    } }] }, now)).toBe(true);
+    expect(isParisExperimentalMicroLocationSnapshot({ ...snapshot, records: [{ ...event, temporal: {
+      state: "recurrence_unknown", startsAt: "2026-12-13T10:00:00.000Z", endsAt: null, occurrences: null,
+    } }] }, now)).toBe(true);
+    expect(isParisExperimentalMicroLocationSnapshot({ ...snapshot, records: [{ ...event, temporal: {
+      state: "current", startsAt: "2026-12-13T11:00:00.000Z", endsAt: "2026-12-13T10:00:00.000Z", occurrences: null,
+    } }] }, now)).toBe(false);
     expect(isParisExperimentalMicroLocationSnapshot({ ...snapshot, records: [{ ...market, temporal: { ...market.temporal, hours: { ...market.temporal.hours, weekdayStart: "25:00" } } }] }, now)).toBe(false);
   });
 

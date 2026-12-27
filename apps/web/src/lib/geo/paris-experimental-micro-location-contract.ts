@@ -92,6 +92,10 @@ function isCalendarTime(value: unknown): value is string | null {
   return value === undefined || value === null || (typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value));
 }
 
+function hasOrderedEventBounds(startsAt: number | null, endsAt: number | null): boolean {
+  return startsAt === null || endsAt === null || endsAt >= startsAt;
+}
+
 function hasValidTemporalContract(source: SourceFamily, temporal: unknown): boolean {
   if (source === "velib" || source === "greenSpaces") return temporal === null;
   if (!isObject(temporal)) return false;
@@ -99,7 +103,8 @@ function hasValidTemporalContract(source: SourceFamily, temporal: unknown): bool
     if (!["past", "future", "current", "recurrence_unknown", "date_unknown"].includes(String(temporal.state))) return false;
     const startsAt = temporal.startsAt === null ? null : timestamp(temporal.startsAt);
     const endsAt = temporal.endsAt === null ? null : timestamp(temporal.endsAt);
-    return (temporal.startsAt === null || startsAt !== null) &&
+    return hasOrderedEventBounds(startsAt, endsAt) &&
+      (temporal.startsAt === null || startsAt !== null) &&
       (temporal.endsAt === null || endsAt !== null) &&
       (temporal.occurrences === null || typeof temporal.occurrences === "string");
   }
@@ -117,8 +122,18 @@ function hasSourceIdentityMetadata(value: Record<string, unknown>): boolean {
   return SOURCE_FAMILIES.includes(value.family as SourceFamily) &&
     typeof value.publisher === "string" && value.publisher.trim().length > 0 &&
     typeof value.dataset === "string" && value.dataset.trim().length > 0 &&
-    typeof value.url === "string" && value.url.startsWith("https://") &&
+    isValidHttpsUrl(value.url) &&
     typeof value.license === "string" && value.license.trim().length > 0;
+}
+
+function isValidHttpsUrl(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && parsed.hostname.trim().length > 0;
+  } catch {
+    return false;
+  }
 }
 
 function hasValidDatasetVersion(value: unknown): boolean {
