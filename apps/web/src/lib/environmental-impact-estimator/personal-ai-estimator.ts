@@ -21,6 +21,7 @@ import { resolveModelContext } from "./personal-ai-model-context";
 import { validatePersonalAiInput } from "./personal-ai-estimator.validation";
 import type { AiEnergyEvidence } from "./ai-cleanwalk-science";
 import { calculateQualifiedEnergyImpacts } from "./ai-qualified-energy-impacts";
+import { buildPersonalAiMethodologyTrace, resolveNonCalculableModalities, resolveOverallPersonalAiQuality, resolvePersonalAiFormulaTrace } from "./personal-ai-estimator-output";
 
 export { type EnergyScenario, type PersonalAiFootprintInput, type PersonalAiFootprintEstimate } from "./personal-ai-estimator.types";
 import type { EnergyScenario, AccountingRegion, PersonalAiFootprintInput, PersonalAiFootprintEstimate, AiFootprintScientificTrace, ModalityEstimate, PersonalAiEducationalComparisonAmounts } from "./personal-ai-estimator.types";
@@ -638,76 +639,20 @@ export function estimatePersonalAiFootprint(
     computeTextImpacts(input, modelRecord, architectureScenario, pue, region, scenario, executionEnv, notes);
   const { imageModality, audioModality, videoModality } = buildNonTextModalities(input);
 
-  const nonCalculableDeclaredModalities: MultimodalCategory[] = [];
-  if ((input.imageUsage?.imageCount ?? 0) > 0) nonCalculableDeclaredModalities.push("image");
-  if ((input.audioUsage?.durationMinutes ?? 0) > 0 || (input.audioUsage?.requestCount ?? 0) > 0) {
-    nonCalculableDeclaredModalities.push("audio");
-  }
-  if ((input.videoUsage?.durationSeconds ?? 0) > 0 || (input.videoUsage?.generationCount ?? 0) > 0) {
-    nonCalculableDeclaredModalities.push("video");
-  }
-
+  const nonCalculableDeclaredModalities = resolveNonCalculableModalities(input);
   const modalityCoverage = resolvePersonalAiModalityCoverage(totals, nonCalculableDeclaredModalities);
 
   if (nonCalculableDeclaredModalities.length > 0) {
     notes.push(`Couverture partielle : les totaux physiques (physicalTotals) ne couvrent que la modalité texte ; les modalités multimodales déclarées (${nonCalculableDeclaredModalities.join(", ")}) restent non calculables (NA) faute de méthode physique sourcée.`);
   }
 
-  const overallQuality: EnvironmentalDataQualityDiagnostic =
-    nonCalculableDeclaredModalities.length > 0
-      ? "NOT_CALCULABLE"
-      : evaluateDataQualityDiagnostic({
-          hasDirectMeasurement: textDiagnostic === "MEASURED",
-          hasDeclaredInput: textDiagnostic === "DECLARED",
-          hasDocumentedModel: textDiagnostic === "DOCUMENTED_MODEL",
-          isScenarioOrRegionalProxy: textDiagnostic === "PROXY_SCENARIO",
-          isMissingOrUnmeasured: textDiagnostic === "NOT_CALCULABLE",
-        });
+  const overallQuality = resolveOverallPersonalAiQuality(nonCalculableDeclaredModalities, textDiagnostic);
 
   const marketBasedDisclosure = resolveMarketBasedDisclosure(input, totals.facilityEnergyKwh, notes);
 
-  let formulaTrace: string;
-  if (input.energyMeasurement || input.localPower) {
-    formulaTrace = input.localPower
-      ? "E_local,murale = P_moyenne × durée ; E_incrémentale = max(0, P_charge − P_idle) × durée"
-      : input.energyMeasurement?.boundary === "FACILITY"
-        ? "E_site mesurée directement ; aucun PUE supplémentaire"
-        : input.energyMeasurement?.boundary === "LOCAL_WALL"
-          ? "E_locale,prise = énergie mesurée à la prise ; part incrémentale inconnue sans puissance à vide"
-          : "E_site = E_IT mesurée × PUE";
-  } else if (typeof input.measuredEnergyKwh === "number" && executionEnv === "local_device") {
-    formulaTrace = "NA (mesure locale historique sans frontière énergétique qualifiée)";
-  } else if (typeof input.measuredEnergyKwh === "number") {
-    formulaTrace = "E_total = E_IT_mesurée × PUE ; GWP = E_total × f_grid";
-  } else if (usedOfficialEcologitsFormula) {
-    formulaTrace = "E_GPU = N_output × ((alpha × exp(beta × batch) × P_active + gamma) / 1000) × N_GPU ; E_IT = E_server + E_GPU ; E_total = E_IT × PUE ; GWP = E_total × f_grid + Embodied_GWP";
-  } else if (totals.itEnergyKwh !== null) {
-    formulaTrace = "E_total = (Tokens / 1M) × f_scenario × PUE ; GWP = E_total × f_grid ; LCA = GWP × 1,30";
-  } else {
-    formulaTrace = "NA (données physiques ou ventilation requises absentes : aucune extrapolation appliquée)";
-  }
+  const formulaTrace = resolvePersonalAiFormulaTrace(input, executionEnv, usedOfficialEcologitsFormula, totals);
 
-  const methodologyTrace = {
-    formula: formulaTrace,
-    sources: [
-      `EcoLogits ${ECOLOGITS_METADATA.version} (Data For Good / GenAI Impact — packages/ecologits.js/src/impacts/llm.ts)`,
-      "EPA eGRID / EIA 2024",
-      "RTE Bilan électrique 2024 (émissions directes de production)",
-      "LBNL 2024 United States Data Center Energy Usage Report",
-      "CleanMyMap Rapport impact_IA (Annexe B)",
-    ],
-    date: "2026-05",
-    version: "personal-ai-estimator-2026.11-v4",
-    limitations: [
-      `Les équations EcoLogits ${ECOLOGITS_METADATA.version} exigent des paramètres actifs/totaux publiés et un volume explicite de tokens générés (outputTokens > 0) ; à défaut, l'estimateur bascule sur un scénario générique ou NA sans substituer inputTokens à outputTokens.`,
-      "La conformité EcoLogits exige une donnée textuelle explicitement qualifiée PER_REQUEST pour une seule requête ; tout agrégat non ventilé reste PROXY_SCENARIO ou NA.",
-      "La mesure historique measuredEnergyKwh avec local_device n'a pas de frontière connue et n'est attribuée ni à l'IT, ni au site d'un datacenter, ni à LOCAL_WALL.",
-      "Les frontières énergétiques IT_FULL, FACILITY et LOCAL_WALL sont distinctes; le facteur PUE n'est appliqué qu'à une mesure IT cloud avec une valeur de PUE disponible.",
-      "L'eau totale (totalWaterLiters) n'est renseignée que lorsque l'eau directe sur site et l'eau indirecte réseau sont toutes deux calculables.",
-      "Les facteurs physiques image, audio et vidéo restent NA faute de méthode sourcée reproductible.",
-      "Le facteur électrique US n'est jamais propagé à une région inconnue ou non américaine.",
-    ],
-  };
+  const methodologyTrace = buildPersonalAiMethodologyTrace(formulaTrace);
 
   const antiDoubleCountingCompliance = evaluateAntiDoubleCountingCompliance({
     input,
