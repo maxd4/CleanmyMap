@@ -57,10 +57,8 @@ export function findMatchingCandidateActions(
   candidates: CandidateActionRow[],
   options: { truncated?: boolean } = {},
 ): MatchResult {
-  const sameOrgAndDate = candidates.filter(
-    (candidate) =>
-      candidate.organizer_id === organizerDirectoryId &&
-      candidate.action_date === event.actionDate,
+  const sameOrgAndDate = candidates.filter((candidate) =>
+    candidate.organizer_id === organizerDirectoryId && candidate.action_date === event.actionDate,
   );
   if (sameOrgAndDate.length === 0) {
     return options.truncated ? { kind: "ambiguous", candidateIds: [] } : { kind: "none" };
@@ -71,43 +69,62 @@ export function findMatchingCandidateActions(
     return { kind: "ambiguous", candidateIds: sameOrgAndDate.map((c) => c.id) };
   }
 
+  const assessment = assessCandidateMatches(event, sameOrgAndDate);
+  return resolveCandidateMatch(assessment, options.truncated === true);
+}
+
+type CandidateMatchAssessment = {
+  corroborated: CandidateActionRow[];
+  plausible: CandidateActionRow[];
+};
+
+function assessCandidateMatches(
+  event: ExternalActionEvent,
+  candidates: CandidateActionRow[],
+): CandidateMatchAssessment {
   const eventRoute = normalizeText(event.routeReference ?? "");
   const crossRefs = new Set(event.crossReferences ?? []);
-
-  const corroborated: CandidateActionRow[] = [];
-  const plausible: CandidateActionRow[] = [];
-
-  for (const candidate of sameOrgAndDate) {
-    const prep = candidate.preparation_data ?? {};
-    const candidateStartTime = readPrepString(prep, "meetingTime") ?? readPrepString(prep, "startTime");
-    const candidateRoute = normalizeText(readPrepString(prep, "zoneCiblePrevue") ?? readPrepString(prep, "routeReference"));
-    const candidateSourceUrl = readPrepString(prep, "externalSourceUrl");
-
-    // Candidate local start time must be known and match exactly; unknown time requires human review.
-    const sameTime = Boolean(candidateStartTime && candidateStartTime === event.startTime);
-    const sameLocation = locationsCompatible(event, candidate);
-
-    if (sameTime && sameLocation) {
-      const hasRouteMatch = Boolean(eventRoute && candidateRoute && eventRoute === candidateRoute);
-      const hasCrossRefMatch = Boolean(candidateSourceUrl && crossRefs.has(candidateSourceUrl));
-      if (hasRouteMatch || hasCrossRefMatch) {
-        corroborated.push(candidate);
-      } else {
-        plausible.push(candidate);
-      }
-    } else if (!candidateStartTime || candidateStartTime === event.startTime || sameLocation) {
-      plausible.push(candidate);
-    }
+  const assessment: CandidateMatchAssessment = { corroborated: [], plausible: [] };
+  for (const candidate of candidates) {
+    assessCandidateMatch(event, candidate, eventRoute, crossRefs, assessment);
   }
+  return assessment;
+}
 
-  if (corroborated.length === 1 && plausible.length === 0 && !options.truncated) {
-    return { kind: "unambiguous", action: corroborated[0] };
+function assessCandidateMatch(
+  event: ExternalActionEvent,
+  candidate: CandidateActionRow,
+  eventRoute: string,
+  crossRefs: Set<string>,
+  assessment: CandidateMatchAssessment,
+): void {
+  const prep = candidate.preparation_data ?? {};
+  const candidateStartTime = readPrepString(prep, "meetingTime") ?? readPrepString(prep, "startTime");
+  const candidateRoute = normalizeText(readPrepString(prep, "zoneCiblePrevue") ?? readPrepString(prep, "routeReference"));
+  const candidateSourceUrl = readPrepString(prep, "externalSourceUrl");
+  const sameTime = Boolean(candidateStartTime && candidateStartTime === event.startTime);
+  const sameLocation = locationsCompatible(event, candidate);
+
+  if (sameTime && sameLocation) {
+    const corroborated = Boolean(eventRoute && candidateRoute && eventRoute === candidateRoute)
+      || Boolean(candidateSourceUrl && crossRefs.has(candidateSourceUrl));
+    (corroborated ? assessment.corroborated : assessment.plausible).push(candidate);
+    return;
   }
-  const allAmbiguous = [...corroborated, ...plausible];
-  if (allAmbiguous.length > 0 || options.truncated) {
-    return { kind: "ambiguous", candidateIds: allAmbiguous.map((c) => c.id) };
+  if (!candidateStartTime || candidateStartTime === event.startTime || sameLocation) {
+    assessment.plausible.push(candidate);
   }
-  return { kind: "none" };
+}
+
+function resolveCandidateMatch(
+  assessment: CandidateMatchAssessment,
+  truncated: boolean,
+): MatchResult {
+  if (assessment.corroborated.length === 1 && assessment.plausible.length === 0 && !truncated) {
+    return { kind: "unambiguous", action: assessment.corroborated[0] };
+  }
+  const candidateIds = [...assessment.corroborated, ...assessment.plausible].map(({ id }) => id);
+  return candidateIds.length > 0 || truncated ? { kind: "ambiguous", candidateIds } : { kind: "none" };
 }
 
 export function buildCanonicalLocationLabel(event: ExternalActionEvent): string {
@@ -160,9 +177,8 @@ export function computeExternalActionFieldMerge(params: {
   conflicts: ExternalActionFieldConflict[];
   hasChanges: boolean;
 } {
-  const { source, incoming, previousSnapshot, currentAction, hasPreferredJagisLink } = params;
+  const { source, previousSnapshot, currentAction, hasPreferredJagisLink } = params;
   const prep = { ...(currentAction.preparation_data ?? {}) };
-  const prev = previousSnapshot ?? {};
   const conflicts: ExternalActionFieldConflict[] = [];
   const actionUpdates: Partial<{
     action_date: string;
@@ -172,15 +188,38 @@ export function computeExternalActionFieldMerge(params: {
   let prepChanged = false;
 
   const isSecondaryMer = source === "fondation_de_la_mer" && Boolean(hasPreferredJagisLink);
+  const checkField = createFieldConflictChecker({ source, conflicts });
+  mergeScheduleAndLocationFields({ params, previousSnapshot, checkField, actionUpdates, isSecondaryMer });
+  prepChanged = mergePreparationFields({ params, previousSnapshot, checkField, prep, isSecondaryMer });
+  if (prepChanged) actionUpdates.preparation_data = prep;
 
-  const checkField = (
+  return {
+    actionUpdates,
+    conflicts,
+    hasChanges:
+      actionUpdates.action_date !== undefined ||
+      actionUpdates.location_label !== undefined ||
+      prepChanged,
+  };
+}
+
+type FieldConflictChecker = (
     field: ExternalActionFieldConflict["field"],
     currentVal: string | null,
     prevVal: string | null,
     nextVal: string | null,
     apply: (val: string) => void,
-    skipOverwriteIfSecondary = false,
-  ) => {
+    skipOverwriteIfSecondary?: boolean,
+  ) => void;
+
+function createFieldConflictChecker({
+  source,
+  conflicts,
+}: {
+  source: ExternalActionSourceId;
+  conflicts: ExternalActionFieldConflict[];
+}): FieldConflictChecker {
+  return (field, currentVal, prevVal, nextVal, apply, skipOverwriteIfSecondary = false) => {
     if (!nextVal || currentVal === nextVal) return;
     if (skipOverwriteIfSecondary && currentVal) return;
 
@@ -200,7 +239,23 @@ export function computeExternalActionFieldMerge(params: {
 
     apply(nextVal);
   };
+}
 
+function mergeScheduleAndLocationFields({
+  params,
+  previousSnapshot,
+  checkField,
+  actionUpdates,
+  isSecondaryMer,
+}: {
+  params: Parameters<typeof computeExternalActionFieldMerge>[0];
+  previousSnapshot: Record<string, unknown> | null;
+  checkField: FieldConflictChecker;
+  actionUpdates: Partial<{ action_date: string; location_label: string; preparation_data: Record<string, unknown> }>;
+  isSecondaryMer: boolean;
+}): void {
+  const { currentAction, incoming } = params;
+  const prev = previousSnapshot ?? {};
   checkField(
     "actionDate",
     currentAction.action_date,
@@ -211,7 +266,6 @@ export function computeExternalActionFieldMerge(params: {
     },
     isSecondaryMer,
   );
-
   checkField(
     "locationLabel",
     currentAction.location_label,
@@ -222,7 +276,24 @@ export function computeExternalActionFieldMerge(params: {
     },
     isSecondaryMer,
   );
+}
 
+function mergePreparationFields({
+  params,
+  previousSnapshot,
+  checkField,
+  prep,
+  isSecondaryMer,
+}: {
+  params: Parameters<typeof computeExternalActionFieldMerge>[0];
+  previousSnapshot: Record<string, unknown> | null;
+  checkField: FieldConflictChecker;
+  prep: Record<string, unknown>;
+  isSecondaryMer: boolean;
+}): boolean {
+  const { incoming } = params;
+  const prev = previousSnapshot ?? {};
+  let prepChanged = false;
   checkField(
     "actionTitle",
     readPrepString(prep, "actionTitle"),
@@ -233,7 +304,6 @@ export function computeExternalActionFieldMerge(params: {
       prepChanged = true;
     },
   );
-
   checkField(
     "startTime",
     readPrepString(prep, "meetingTime") ?? readPrepString(prep, "startTime"),
@@ -245,17 +315,5 @@ export function computeExternalActionFieldMerge(params: {
     },
     isSecondaryMer,
   );
-
-  if (prepChanged) {
-    actionUpdates.preparation_data = prep;
-  }
-
-  return {
-    actionUpdates,
-    conflicts,
-    hasChanges:
-      actionUpdates.action_date !== undefined ||
-      actionUpdates.location_label !== undefined ||
-      prepChanged,
-  };
+  return prepChanged;
 }

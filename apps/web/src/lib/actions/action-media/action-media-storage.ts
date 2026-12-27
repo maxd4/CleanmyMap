@@ -60,22 +60,57 @@ export async function verifyActionRouteReferenceObject(
   try {
     const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
     if (bytes.byteLength !== params.sizeBytes) return "invalid";
-    const ascii = (start: number, end: number) => String.fromCharCode(...bytes.slice(start, end));
-    const detectedMime = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? "image/jpeg"
-      : bytes.length >= 8 && bytes[0] === 0x89 && ascii(1, 4) === "PNG" && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a ? "image/png"
-        : bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP" ? "image/webp"
-          : null;
-    if (detectedMime !== params.mimeType) return "invalid";
-
-    const { default: sharp } = await import("sharp");
-    const image = await sharp(Buffer.from(bytes), { limitInputPixels: 100_000_000, failOn: "error" }).metadata();
-    const decodedMime = image.format === "jpeg" ? "image/jpeg" : image.format === "png" ? "image/png" : image.format === "webp" ? "image/webp" : null;
-    return decodedMime === params.mimeType
-      && (params.width == null || image.width === params.width)
-      && (params.height == null || image.height === params.height)
-      ? "valid"
-      : "invalid";
+    if (detectImageMime(bytes) !== params.mimeType) return "invalid";
+    return await verifyDecodedImage(bytes, params);
   } catch {
     return "invalid";
   }
+}
+
+function detectImageMime(bytes: Uint8Array): string | null {
+  if (isJpeg(bytes)) return "image/jpeg";
+  if (isPng(bytes)) return "image/png";
+  if (isWebp(bytes)) return "image/webp";
+  return null;
+}
+
+function isJpeg(bytes: Uint8Array): boolean {
+  return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
+function isPng(bytes: Uint8Array): boolean {
+  return bytes.length >= 8
+    && bytes[0] === 0x89
+    && asciiSlice(bytes, 1, 4) === "PNG"
+    && bytes[4] === 0x0d
+    && bytes[5] === 0x0a
+    && bytes[6] === 0x1a
+    && bytes[7] === 0x0a;
+}
+
+function isWebp(bytes: Uint8Array): boolean {
+  return bytes.length >= 12 && asciiSlice(bytes, 0, 4) === "RIFF" && asciiSlice(bytes, 8, 12) === "WEBP";
+}
+
+function asciiSlice(bytes: Uint8Array, start: number, end: number): string {
+  return String.fromCharCode(...bytes.slice(start, end));
+}
+
+async function verifyDecodedImage(
+  bytes: Uint8Array,
+  params: { mimeType: string; width?: number | null; height?: number | null },
+): Promise<MediaStorageVerification> {
+  const { default: sharp } = await import("sharp");
+  const image = await sharp(Buffer.from(bytes), { limitInputPixels: 100_000_000, failOn: "error" }).metadata();
+  const decodedMime = decodedImageMime(image.format);
+  const widthMatches = params.width == null || image.width === params.width;
+  const heightMatches = params.height == null || image.height === params.height;
+  return decodedMime === params.mimeType && widthMatches && heightMatches ? "valid" : "invalid";
+}
+
+function decodedImageMime(format: string | undefined): string | null {
+  if (format === "jpeg") return "image/jpeg";
+  if (format === "png") return "image/png";
+  if (format === "webp") return "image/webp";
+  return null;
 }

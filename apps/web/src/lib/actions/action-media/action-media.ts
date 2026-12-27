@@ -1,7 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { canEditActionForm, canManageAction, type ActionPermissionIdentity } from "@/lib/actions/permissions";
-import { loadActionFormEditorIds } from "@/lib/actions/action-form-editors";
-import { loadCanonicalActionOrganizerIdsForAction } from "@/lib/actions/participation/organizers";
+import type { ActionPermissionIdentity } from "@/lib/actions/permissions";
 import {
   ACTION_MEDIA_ALLOWED_MIME_TYPES,
   ACTION_MEDIA_BUCKET,
@@ -18,6 +16,8 @@ import { removeActionMediaObjectIfPresent, verifyActionMediaStorageObject, verif
 import { isMissingMediaStorageObjectError } from "../media/media-storage-verification";
 import { mapCommonMediaRecord } from "../media/media-record-mapper";
 import { validateMediaUploadInput } from "../media/media-upload-validation";
+import { assertActionAccess } from "./action-media-access";
+import { ActionMediaError, storageError } from "./action-media-errors";
 import {
   markActionMediaFailedIfCurrent,
   markActionMediaReady,
@@ -28,6 +28,8 @@ import {
 } from "./action-media-transitions";
 
 export type { ActionMediaReadyResult } from "./action-media-transitions";
+export { ActionMediaError } from "./action-media-errors";
+export { removeActionRouteReference } from "./action-media-route-reference-removal";
 
 export type ActionMediaUploadIntent = {
   mediaId: string;
@@ -36,33 +38,6 @@ export type ActionMediaUploadIntent = {
   token: string;
   uploadState: "pending";
 };
-
-type ActionMediaParent = {
-  id: string;
-  created_by_clerk_id: string;
-  action_phase: "pre_action" | "post_action_complete" | null;
-  status: string;
-};
-
-export class ActionMediaError extends Error {
-  constructor(
-    message: string,
-    public readonly code:
-      | "validation"
-      | "unauthorized"
-      | "forbidden"
-      | "not_found"
-      | "not_admissible"
-      | "limit_reached"
-      | "conflict"
-      | "storage_missing"
-      | "storage_invalid"
-      | "storage_error",
-  ) {
-    super(message);
-    this.name = "ActionMediaError";
-  }
-}
 
 export function validateActionMediaInput(input: {
   originalName: string;
@@ -106,63 +81,6 @@ function toRecord(row: ActionMediaRow): ActionMediaRecord {
     actionId: row.action_id,
     purpose: row.purpose ?? "report_photo",
   };
-}
-
-async function getAction(
-  supabase: SupabaseClient,
-  actionId: string,
-): Promise<ActionMediaParent> {
-  const result = await supabase
-    .from("actions")
-    .select("id, created_by_clerk_id, action_phase, status")
-    .eq("id", actionId)
-    .maybeSingle();
-  if (result.error) {
-    throw new ActionMediaError("L'action ne peut pas être vérifiée.", "storage_error");
-  }
-  if (!result.data) {
-    throw new ActionMediaError("Action introuvable.", "not_found");
-  }
-  return result.data as ActionMediaParent;
-}
-
-async function assertActionAccess(params: {
-  supabase: SupabaseClient;
-  actionId: string;
-  userId: string;
-  identity: ActionPermissionIdentity | null;
-  purpose?: ActionMediaPurpose;
-}): Promise<ActionMediaParent> {
-  const action = await getAction(params.supabase, params.actionId);
-  const organizerIds = await loadCanonicalActionOrganizerIdsForAction(
-    params.supabase,
-    params.actionId,
-  );
-  const target = {
-      createdByClerkId: action.created_by_clerk_id,
-      actionPhase: action.action_phase ?? undefined,
-  };
-  const identity = params.identity ?? { userId: params.userId, role: null, activeRole: null };
-  const allowed = params.purpose === "route_reference"
-    ? canEditActionForm(identity, target, organizerIds, await loadActionFormEditorIds(params.supabase, params.actionId))
-    : canManageAction(identity, target, organizerIds);
-  if (!allowed) {
-    throw new ActionMediaError("Accès refusé.", "forbidden");
-  }
-  if (action.status === "cancelled" || action.status === "rejected") {
-    throw new ActionMediaError("Cette action ne peut plus recevoir de média.", "not_admissible");
-  }
-  if (params.purpose !== "route_reference" && action.action_phase !== "post_action_complete") {
-    throw new ActionMediaError(
-      "Les photos de bilan ne sont pas admissibles dans l'état actuel de l'action.",
-      "not_admissible",
-    );
-  }
-  return action;
-}
-
-function storageError(message: string): ActionMediaError {
-  return new ActionMediaError(message, "storage_error");
 }
 
 async function verifyStoredActionMediaObject(
@@ -502,64 +420,4 @@ export async function listActionMedia(
     items.push({ ...row, signedUrl: signed.data.signedUrl });
   }
   return items;
-}
-
-export async function removeActionRouteReference(
-  supabase: SupabaseClient,
-  params: { actionId: string; mediaId: string; userId: string; identity: ActionPermissionIdentity | null },
-): Promise<void> {
-  await assertActionAccess({ supabase, ...params, purpose: "route_reference" });
-  const result = await supabase.from("action_media").select("*")
-    .eq("id", params.mediaId).eq("action_id", params.actionId)
-    .eq("purpose", "route_reference").maybeSingle();
-  if (result.error) throw storageError("La référence d’itinéraire ne peut pas être vérifiée.");
-  if (!result.data) throw new ActionMediaError("Référence introuvable.", "not_found");
-  const row = result.data as ActionMediaRow;
-  if (row.upload_state === "failed" && !isRemovedRouteReference(row)) {
-    throw new ActionMediaError("Cette référence n’est pas supprimable dans son état actuel.", "conflict");
-  }
-  if (row.upload_state !== "failed") {
-    let tombstoneQuery = supabase.from("action_media")
-      .update({ upload_state: "failed", failure_reason: "user_removed_pending_cleanup" })
-      .eq("id", row.id).eq("action_id", params.actionId).eq("purpose", "route_reference")
-      .eq("upload_state", row.upload_state);
-    tombstoneQuery = row.failure_reason == null
-      ? tombstoneQuery.is("failure_reason", null)
-      : tombstoneQuery.eq("failure_reason", row.failure_reason);
-    const tombstone = await tombstoneQuery.select("id").maybeSingle();
-    if (tombstone.error) throw storageError("La suppression de la référence n’a pas pu être enregistrée.");
-    if (!tombstone.data) {
-      const latest = await supabase.from("action_media").select("upload_state, failure_reason")
-        .eq("id", row.id).eq("action_id", params.actionId).eq("purpose", "route_reference").maybeSingle();
-      if (latest.error) throw storageError("L’état de suppression ne peut pas être vérifié.");
-      if (latest.data?.upload_state === "failed" && latest.data.failure_reason === "user_removed") return;
-      if (latest.data?.upload_state !== "failed" || latest.data.failure_reason !== "user_removed_pending_cleanup") {
-        throw new ActionMediaError("La référence a changé pendant sa suppression. Réessayez.", "conflict");
-      }
-    }
-  }
-
-  try {
-    await removeActionMediaObjectIfPresent(supabase, row.storage_path);
-  } catch (error) {
-    if (row.failure_reason === "user_removed") {
-      const retryable = await supabase.from("action_media").update({ failure_reason: "user_removed_pending_cleanup" })
-        .eq("id", row.id).eq("action_id", params.actionId).eq("purpose", "route_reference")
-        .eq("upload_state", "failed").eq("failure_reason", "user_removed").select("id").maybeSingle();
-      if (retryable.error) throw storageError("La référence reste désactivée, mais son nettoyage Storage est à réessayer.");
-    }
-    const detail = error instanceof Error ? error.message : "unknown storage failure";
-    throw storageError(`La référence est désactivée, mais son nettoyage du stockage a échoué. Réessayez. (${detail})`);
-  }
-  const completed = await supabase.from("action_media").update({ failure_reason: "user_removed" })
-    .eq("id", row.id).eq("action_id", params.actionId).eq("purpose", "route_reference")
-    .eq("upload_state", "failed").eq("failure_reason", "user_removed_pending_cleanup").select("id").maybeSingle();
-  if (completed.error) throw storageError("L’image est supprimée du stockage, mais le nettoyage reste à confirmer. Réessayez.");
-  if (!completed.data) {
-    const latest = await supabase.from("action_media").select("upload_state, failure_reason")
-      .eq("id", row.id).eq("action_id", params.actionId).eq("purpose", "route_reference").maybeSingle();
-    if (latest.error || latest.data?.upload_state !== "failed" || latest.data.failure_reason !== "user_removed") {
-      throw storageError("L’image a été supprimée du stockage, mais le nettoyage reste à confirmer. Réessayez.");
-    }
-  }
 }
