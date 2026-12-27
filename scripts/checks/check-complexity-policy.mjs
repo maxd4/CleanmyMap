@@ -265,7 +265,10 @@ export function evaluateMetrics({ metrics, baseline, changedRanges, changedHunks
         },
       );
       if (result.status === "FAIL") failures.push({ ...metric, reason: result.reason, ceiling: entry.ceiling });
-      if (result.status === "IMPROVEMENT") improvements.push({ ...metric, ceiling: entry.ceiling });
+      if (result.status === "REVIEW") reviews.push({ ...metric, reason: result.reason });
+      if (result.status === "IMPROVEMENT" || (result.status === "PASS" && metric.value < entry.ceiling)) {
+        improvements.push({ ...metric, ceiling: entry.ceiling });
+      }
       continue;
     }
     if (!changed) continue;
@@ -456,8 +459,8 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
         staleKeys: result.stale.map((entry) => baselineKey(entry.metric, entry.path, entry.functionIdentity)),
       },
     });
-    console.log(`Complexity policy: ${report.metrics.length} function metrics measured.`);
-    if (result.reviews.length > 0) console.log(`REVIEW_REQUIRED: ${result.reviews.length} review signals.`);
+    console.log(`Complexity policy: ${report.metrics.length} function metrics measured; FAIL=${result.failures.length}, REVIEW=${result.reviews.length}, improvements=${result.improvements.length}.`);
+    if (result.reviews.length > 0) console.log(`REVIEW_REQUIRED: ${result.reviews.length} non-blocking review signals.`);
     if (result.improvements.length > 0) console.log(`IMPROVEMENT_AVAILABLE: ${result.improvements.length} lower measurements; update the baseline explicitly to acquire them.`);
     if (result.stale.length > 0) {
       console.error(`BASELINE_STALE: ${result.stale.length} entries no longer match measured functions.`);

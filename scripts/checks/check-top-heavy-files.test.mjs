@@ -73,7 +73,7 @@ function withFixture(options, callback) {
 test.after(() => fs.rmSync(fixtureParent, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 
 test("un fichier REVIEW historique inchangé passe", () => {
-  const source = makeContent(501);
+  const source = makeContent(601);
   withFixture({ source, baseline: { version: 3, allowed: [], review: [reviewEntry(source)] } }, (root) => {
     const result = runChecker(root, ["--enforce"]);
     assert.equal(result.status, 0, result.output);
@@ -87,7 +87,7 @@ test("la proximité ne contient que les fichiers encore sous REVIEW", () => {
     source: makeContent(450),
     extraFiles: {
       "apps/web/src/seventy-percent.ts": makeContent(350),
-      "apps/web/src/already-review.ts": makeContent(501),
+      "apps/web/src/already-review.ts": makeContent(601),
       "apps/web/src/already-hard.ts": makeContent(1001),
     },
   }, (root) => {
@@ -119,9 +119,9 @@ test("la surveillance préventive runtime/test ne crée aucun dépassement enfor
 });
 
 test("un fichier REVIEW qui grossit au-delà de son plafond échoue", () => {
-  const baselineSource = makeContent(501);
+  const baselineSource = makeContent(601);
   withFixture({
-    source: makeContent(502),
+    source: makeContent(602),
     baseline: { version: 3, allowed: [], review: [reviewEntry(baselineSource)] },
   }, (root) => {
     const result = runChecker(root, ["--enforce"]);
@@ -131,7 +131,7 @@ test("un fichier REVIEW qui grossit au-delà de son plafond échoue", () => {
 });
 
 test("un nouveau fichier qui franchit REVIEW échoue", () => {
-  withFixture({ source: makeContent(1), extraFiles: { "apps/web/src/new.ts": makeContent(501) } }, (root) => {
+  withFixture({ source: makeContent(1), extraFiles: { "apps/web/src/new.ts": makeContent(601) } }, (root) => {
     const result = runChecker(root, ["--enforce"]);
     assert.equal(result.status, 1, result.output);
     assert.match(result.output, /Nouveaux dépassements REVIEW/);
@@ -140,7 +140,7 @@ test("un nouveau fichier qui franchit REVIEW échoue", () => {
 
 test("une amélioration REVIEW acquise est reconnue", () => {
   const source = makeContent(400);
-  const historicalSource = makeContent(501);
+  const historicalSource = makeContent(601);
   withFixture({
     source,
     baseline: { version: 3, allowed: [], review: [reviewEntry(historicalSource)] },
@@ -163,7 +163,7 @@ test("une amélioration REVIEW acquise est reconnue", () => {
 test("un retour au-dessus de REVIEW après amélioration échoue", () => {
   const baselineSource = makeContent(400);
   withFixture({
-    source: makeContent(501),
+    source: makeContent(601),
     baseline: { version: 3, allowed: [], review: [reviewEntry(baselineSource, { status: "IMPROVED" })] },
   }, (root) => {
     const result = runChecker(root, ["--enforce"]);
@@ -339,7 +339,7 @@ test("une baseline v1 exige une migration explicite", () => {
 });
 
 test("une baseline v2 historique est lue avec le KIND classifié", () => {
-  const source = makeContent(501);
+  const source = makeContent(601);
   withFixture({
     source,
     baseline: {
@@ -349,7 +349,7 @@ test("une baseline v2 historique est lue avec le KIND classifié", () => {
         path: "apps/web/src/fixture.ts",
         status: "REVIEW",
         reviewedRef: "fixture-review-ref",
-        maxLines: 501,
+        maxLines: 601,
         maxBytes: Buffer.byteLength(source),
       }],
     },
@@ -369,7 +369,7 @@ test("une baseline malformée échoue explicitement", () => {
 });
 
 test("un scan --ref ne lit ni le worktree ni un fichier untracked", () => {
-  const source = makeContent(501);
+  const source = makeContent(601);
   withFixture({ source, baseline: { version: 3, allowed: [], review: [reviewEntry(source)] } }, (root) => {
     writeFile(root, "apps/web/src/fixture.ts", makeContent(1001));
     writeFile(root, "apps/web/src/untracked.ts", makeContent(1001));

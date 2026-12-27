@@ -24,23 +24,38 @@ import {
   FUNCTION_IDENTITY_SCHEME,
   FUNCTION_IDENTITY_SCHEME_VERSION,
   validateBaselineShape,
+  COMPLEXITY_POLICY_FINGERPRINT,
 } from "./complexity-policy.mjs";
 import { assertBaselineFresh, evaluateMetrics, isComplexitySourcePath, parseChangedDiffText, resolveChangedFrom } from "./check-complexity-policy.mjs";
 import { classifyFileKind as classifyTopHeavyFileKind } from "./top-heavy-measurement.mjs";
 
-test("complexity target blocks new code at 15 for domain and 20 for runtime", () => {
-  assert.equal(getComplexityTarget("complexity", "métier/domain pur"), 15);
-  assert.equal(getComplexityTarget("complexity", "runtime/services/orchestration"), 20);
-  assert.equal(evaluateNewMetric("complexity", "métier/domain pur", 15).status, "PASS");
-  assert.equal(evaluateNewMetric("complexity", "métier/domain pur", 16).status, "FAIL");
-  assert.equal(evaluateNewMetric("complexity", "runtime/services/orchestration", 20).status, "PASS");
-  assert.equal(evaluateNewMetric("complexity", "runtime/services/orchestration", 21).status, "FAIL");
-});
-
-test("complexity target blocks React above 20 while historical ceilings remain separate", () => {
-  assert.equal(evaluateNewMetric("complexity", "React/JSX", 20).status, "PASS");
-  assert.equal(evaluateNewMetric("complexity", "React/JSX", 21).status, "FAIL");
-  assert.equal(evaluateBaselinedMetric("complexity", "React/JSX", 25, 25, false).status, "PASS");
+test("complexity and function-length targets distinguish PASS, REVIEW, and blocking boundaries", () => {
+  const categories = [
+    ["complexity", "métier/domain pur", 15, 20],
+    ["complexity", "runtime/services/orchestration", 20, 25],
+    ["complexity", "hooks", 20, 25],
+    ["complexity", "React/JSX", 20, 25],
+    ["complexity", "routes API", 20, 25],
+    ["functionLength", "métier/domain pur", 60, 100],
+    ["functionLength", "runtime/services/orchestration", 100, 150],
+    ["functionLength", "hooks", 120, 200],
+    ["functionLength", "React/JSX", 150, 250],
+    ["functionLength", "routes API", 100, 150],
+  ];
+  for (const [metric, category, target, blockAbove] of categories) {
+    assert.equal(getComplexityTarget(metric, category), target);
+    assert.equal(evaluateNewMetric(metric, category, target - 1).status, "PASS");
+    assert.equal(evaluateNewMetric(metric, category, target).status, "PASS");
+    assert.equal(evaluateNewMetric(metric, category, target + 1).status, "REVIEW");
+    assert.equal(evaluateNewMetric(metric, category, blockAbove).status, "REVIEW");
+    assert.equal(evaluateNewMetric(metric, category, blockAbove + 1).status, "FAIL");
+    assert.equal(evaluateBaselinedMetric(metric, category, target - 1, blockAbove + 5, false).status, "PASS");
+    assert.equal(evaluateBaselinedMetric(metric, category, target, blockAbove + 5, false).status, "PASS");
+    assert.equal(evaluateBaselinedMetric(metric, category, target + 1, blockAbove + 5, false).status, "REVIEW");
+    assert.equal(evaluateBaselinedMetric(metric, category, blockAbove, blockAbove + 5, false).status, "REVIEW");
+    assert.equal(evaluateBaselinedMetric(metric, category, blockAbove + 1, blockAbove + 5, false).status, "FAIL");
+    assert.equal(evaluateBaselinedMetric(metric, category, target + 1, target, false).reason, "legacy ceiling increased");
+  }
 });
 
 test("parser exception requires justification and never exceeds 30", () => {
@@ -57,15 +72,9 @@ test("legacy ceiling is stable, blocks growth, and exposes improvement", () => {
   assert.equal(compareLegacyValue(31, acquireImprovement({ ceiling: 37 }, 28).ceiling).status, "FAIL");
 });
 
-test("function-length targets block new code while legacy ceilings remain intact", () => {
-  assert.equal(evaluateNewMetric("functionLength", "métier/domain pur", 60).status, "PASS");
-  assert.equal(evaluateNewMetric("functionLength", "métier/domain pur", 61).status, "FAIL");
-  assert.equal(evaluateNewMetric("functionLength", "runtime/services/orchestration", 100).status, "PASS");
-  assert.equal(evaluateNewMetric("functionLength", "runtime/services/orchestration", 101).status, "FAIL");
-  assert.equal(evaluateNewMetric("functionLength", "hooks", 120).status, "PASS");
-  assert.equal(evaluateNewMetric("functionLength", "hooks", 121).status, "FAIL");
-  assert.equal(evaluateNewMetric("functionLength", "React/JSX", 150).status, "PASS");
-  assert.equal(evaluateNewMetric("functionLength", "React/JSX", 151).status, "FAIL");
+test("the complexity baseline fingerprint follows policy v4 without changing entries", () => {
+  const baseline = JSON.parse(fs.readFileSync("scripts/checks/complexity-baseline.json", "utf8"));
+  assert.equal(baseline.policyFingerprint, COMPLEXITY_POLICY_FINGERPRINT);
 });
 
 test("categories without a declared target use the legacy ceiling instead of treating null as zero", () => {
@@ -110,6 +119,7 @@ function legacyFixture(value, { changedRanges = new Map(), changedHunks = new Ma
 test("A: legacy 23 untouched remains within its historical ceiling", () => {
   const result = legacyFixture(23);
   assert.equal(result.failures.length, 0);
+  assert.equal(result.reviews.length, 1);
 });
 
 test("B: legacy 23 with a light correction remains within its historical ceiling", () => {
@@ -118,6 +128,7 @@ test("B: legacy 23 with a light correction remains within its historical ceiling
     changedHunks: changedBodyHunks(),
   });
   assert.equal(result.failures.length, 0);
+  assert.equal(result.reviews.length, 1);
 });
 
 test("C: a light correction that raises legacy 23 to 24 fails the historical ceiling", () => {
@@ -129,13 +140,13 @@ test("C: a light correction that raises legacy 23 to 24 fails the historical cei
   assert.match(result.failures[0].reason, /legacy ceiling/);
 });
 
-test("D: a substantial rewrite that remains at legacy 23 fails the React target 20", () => {
+test("D: a substantial rewrite between target and blockAbove is non-blocking REVIEW", () => {
   const result = legacyFixture(23, {
     changedRanges: new Map([["apps/web/src/fixture.ts", [{ start: 8, end: 11 }]]]),
     changedHunks: changedBodyHunks({ newStart: 8, newCount: 4, added: 6, deleted: 4 }),
   });
-  assert.equal(result.failures.length, 1);
-  assert.match(result.failures[0].reason, /substantially modified/);
+  assert.equal(result.failures.length, 0);
+  assert.equal(result.reviews.length, 1);
 });
 
 test("E: a substantial rewrite that descends to target 20 passes", () => {
@@ -144,6 +155,7 @@ test("E: a substantial rewrite that descends to target 20 passes", () => {
     changedHunks: changedBodyHunks({ newStart: 8, newCount: 4, added: 6, deleted: 4 }),
   });
   assert.equal(result.failures.length, 0);
+  assert.equal(result.improvements.length, 1);
 });
 
 test("F: a substantial middle-body modification is detected", () => {
@@ -152,7 +164,8 @@ test("F: a substantial middle-body modification is detected", () => {
     changedHunks: changedBodyHunks({ newStart: 8, newCount: 4, added: 4 }),
   });
   assert.equal(isSubstantiallyChanged({ changedLines: 4, functionStartLine: 1, functionEndLine: 20 }), true);
-  assert.equal(result.failures.length, 1);
+  assert.equal(result.failures.length, 0);
+  assert.equal(result.reviews.length, 1);
 });
 
 test("G: an important deletion in the body is counted and detected", () => {
@@ -170,7 +183,8 @@ test("G: an important deletion in the body is counted and detected", () => {
   assert.equal(parsed.hunks.get("apps/web/src/fixture.ts")[0].added, 0);
   assert.equal(parsed.hunks.get("apps/web/src/fixture.ts")[0].deleted, 5);
   const result = legacyFixture(23, { changedRanges: parsed.ranges, changedHunks: parsed.hunks });
-  assert.equal(result.failures.length, 1);
+  assert.equal(result.failures.length, 0);
+  assert.equal(result.reviews.length, 1);
 });
 
 function diffForFiles(...files) {
@@ -324,13 +338,14 @@ test("style-only comparison remains order-independent with an explicit string co
   assert.equal(parsed.hunks.get("apps/web/src/fixture.ts")[0].styleOnly, true);
 });
 
-test("H: a new React function above target still fails", () => {
+test("H: a new React function above target and within blockAbove is REVIEW", () => {
   const result = evaluateMetrics({
     metrics: [measuredMetric(21, "named:newFunction#1")],
     baseline: { entries: [] },
     changedRanges: changedBodyRange(),
   });
-  assert.equal(result.failures.length, 1);
+  assert.equal(result.failures.length, 0);
+  assert.equal(result.reviews.length, 1);
 });
 
 test("body-only changed line intersects the full AST function range", () => {
@@ -498,10 +513,10 @@ test("the runner evaluates selected TypeScript against an ancestor baseline", (t
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
   const moduleUrl = pathToFileURL(path.resolve("scripts/checks/check-complexity-policy.mjs")).href;
   const runner = path.join(root, "runner.mjs");
-  fs.writeFileSync(runner, `import { runComplexityPolicy } from ${JSON.stringify(moduleUrl)};
+fs.writeFileSync(runner, `import { runComplexityPolicy } from ${JSON.stringify(moduleUrl)};
 const result = await runComplexityPolicy({ selectedFiles: ["${file}", "scripts/outside.ts"] });
 console.log(JSON.stringify({ status: result.status, files: result.sourceFiles, failures: result.result.failures,
-  stale: result.result.stale, diagnostics: result.diagnostics, metrics: result.metrics.length }));`);
+  reviews: result.result.reviews, stale: result.result.stale, diagnostics: result.diagnostics, metrics: result.metrics.length }));`);
   const run = () => spawnSync(process.execPath, [runner], { cwd: root, env, encoding: "utf8" });
   const cli = () => spawnSync(process.execPath, [
     path.resolve("scripts/checks/check-complexity-policy.mjs"),
@@ -518,6 +533,19 @@ console.log(JSON.stringify({ status: result.status, files: result.sourceFiles, f
   const passedCli = cli();
   assert.equal(passedCli.status, 0, passedCli.stderr);
   assert.match(passedCli.stdout, /PASS: new-code thresholds/);
+  const reviewConditions = Array.from({ length: 20 }, (_, index) => `if (value === ${index}) return ${index};`).join("\n");
+  fs.writeFileSync(path.join(root, file), `export function example(value: number) {\n${reviewConditions}\nreturn -1;\n}\n`);
+  git("add", file);
+  const review = run();
+  assert.equal(review.status, 0, review.stderr);
+  const reviewed = JSON.parse(review.stdout);
+  assert.equal(reviewed.status, "PASS");
+  assert.equal(reviewed.failures.length, 0);
+  assert.ok(reviewed.reviews.some((entry) => entry.metric === "complexity" && entry.path === file));
+  const reviewCli = cli();
+  assert.equal(reviewCli.status, 0, reviewCli.stderr);
+  assert.match(reviewCli.stdout, /REVIEW_REQUIRED: \d+ non-blocking review signals/);
+  assert.match(reviewCli.stdout, /PASS: new-code thresholds/);
   const conditions = Array.from({ length: 25 }, (_, index) => `if (value === ${index}) return ${index};`).join("\n");
   fs.writeFileSync(path.join(root, file), `export function example(value: number) {\n${conditions}\nreturn -1;\n}\n`);
   const failure = run();

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import ts from "typescript";
 
-const COMPLEXITY_POLICY_VERSION = 3;
+const COMPLEXITY_POLICY_VERSION = 4;
 
 const COMPLEXITY_THRESHOLDS = Object.freeze({
   "métier/domain pur": Object.freeze({ target: 15, blockAbove: 20 }),
@@ -30,7 +30,7 @@ export function getComplexityTarget(metric, category) {
   return thresholds.target ?? thresholds.reviewAbove ?? null;
 }
 
-const COMPLEXITY_POLICY_FINGERPRINT = createHash("sha256")
+export const COMPLEXITY_POLICY_FINGERPRINT = createHash("sha256")
   .update(JSON.stringify({
     version: COMPLEXITY_POLICY_VERSION,
     complexity: COMPLEXITY_THRESHOLDS,
@@ -202,7 +202,8 @@ export function evaluateNewMetric(metric, category, value, { parserJustified = f
     return { status: value > thresholds.reviewAbove ? "REVIEW" : "PASS", metric, category, value, limit: thresholds.maximum };
   }
 
-  if (value > thresholds.target) return { status: "FAIL", reason: "new or materially modified code exceeds target", metric, category, value, limit: thresholds.target };
+  if (value > thresholds.blockAbove) return { status: "FAIL", reason: "new code exceeds blocking threshold", metric, category, value, limit: thresholds.blockAbove };
+  if (value > thresholds.target) return { status: "REVIEW", reason: "new code exceeds target but remains within blocking threshold", metric, category, value, limit: thresholds.blockAbove };
   return { status: "PASS", metric, category, value, limit: thresholds.target };
 }
 
@@ -224,28 +225,35 @@ export function evaluateBaselinedMetric(
   changed,
   { changedLines = 0, functionStartLine = 1, functionEndLine = functionStartLine } = {},
 ) {
-  const target = getComplexityTarget(metric, category);
-  const substantiallyChanged = isSubstantiallyChanged({
-    changedLines,
-    functionStartLine,
-    functionEndLine,
-  });
-  const targetApplies = changed
-    && target !== null
-    && target !== undefined
-    && value > target
-    && (ceiling <= target || substantiallyChanged);
-  if (targetApplies) {
-    return {
-      status: "FAIL",
-      reason: substantiallyChanged
-        ? "substantially modified code exceeds target"
-        : "changed code exceeds target",
-      current: value,
-      ceiling: target,
-    };
+  if (value > ceiling) return { status: "FAIL", reason: "legacy ceiling increased", current: value, ceiling };
+  const thresholds = metric === "complexity"
+    ? COMPLEXITY_THRESHOLDS[category]
+    : FUNCTION_LENGTH_THRESHOLDS[category];
+  if (!thresholds) return compareLegacyValue(value, ceiling);
+
+  if (metric === "complexity" && category === "parser/adaptateur exceptionnel") {
+    const substantiallyChanged = isSubstantiallyChanged({
+      changedLines,
+      functionStartLine,
+      functionEndLine,
+    });
+    const targetApplies = changed
+      && value > thresholds.reviewAbove
+      && (ceiling <= thresholds.reviewAbove || substantiallyChanged);
+    if (targetApplies) {
+      return {
+        status: "FAIL",
+        reason: substantiallyChanged ? "substantially modified code exceeds target" : "changed code exceeds target",
+        current: value,
+        ceiling: thresholds.reviewAbove,
+      };
+    }
+    return compareLegacyValue(value, ceiling);
   }
-  return compareLegacyValue(value, ceiling);
+
+  if (value > thresholds.blockAbove) return { status: "FAIL", reason: "blocking threshold exceeded", current: value, ceiling: thresholds.blockAbove };
+  if (value > thresholds.target) return { status: "REVIEW", reason: "above target but below blocking threshold", current: value, ceiling: thresholds.blockAbove };
+  return { status: "PASS", current: value, ceiling };
 }
 
 export function compareLegacyValue(current, ceiling) {

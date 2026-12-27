@@ -16,9 +16,9 @@ function row(kind, lines, bytes, generated = false) {
 }
 
 test("la politique expose les seuils REVIEW/HARD propres à chaque KIND", () => {
-  assert.deepEqual(FILE_KIND_POLICY.runtime.review, { lines: 500, bytes: 40 * 1024 });
-  assert.deepEqual(FILE_KIND_POLICY.runtime.hard, { lines: 1000, bytes: 50 * 1024 });
-  assert.deepEqual(FILE_KIND_POLICY.test.review, { lines: 1000, bytes: 50 * 1024 });
+  assert.deepEqual(FILE_KIND_POLICY.runtime.review, { lines: 600, bytes: 45 * 1024 });
+  assert.deepEqual(FILE_KIND_POLICY.runtime.hard, { lines: 1000, bytes: 60 * 1024 });
+  assert.deepEqual(FILE_KIND_POLICY.test.review, { lines: 1200, bytes: 65 * 1024 });
   assert.deepEqual(FILE_KIND_POLICY.test.hard, { lines: 1500, bytes: 80 * 1024 });
   assert.deepEqual(FILE_KIND_POLICY["data/config"].review, { lines: 800, bytes: 50 * 1024 });
   assert.deepEqual(FILE_KIND_POLICY["data/config"].hard, { lines: 1500, bytes: 80 * 1024 });
@@ -36,9 +36,11 @@ test("la classification couvre Web et mobile sans déduire un monolithe de la ta
   assert.equal(isRegenerableGeneratedFile("apps/mobile/generated/manual.ts", "export const value = 1;\n"), false);
 });
 
-test("un test sous son seuil KIND n'est pas assimilé à un monolithe runtime", () => {
-  assert.equal(isAboveReview(row("test", 1000, 50 * 1024)), false);
-  assert.equal(isAboveReview(row("test", 1001, 50 * 1024)), true);
+test("les tests restent sous REVIEW jusqu'à leurs seuils exacts", () => {
+  assert.equal(isAboveReview(row("test", 1200, 65 * 1024)), false);
+  assert.equal(isAboveReview(row("test", 1201, 65 * 1024)), true);
+  assert.equal(isAboveReview(row("test", 500, 65 * 1024)), false);
+  assert.equal(isAboveReview(row("test", 500, 65 * 1024 + 1)), true);
   assert.equal(isAboveHard(row("test", 1500, 80 * 1024)), false);
   assert.equal(isAboveHard(row("test", 1501, 80 * 1024)), true);
 });
@@ -54,21 +56,41 @@ test("generated n'est exclu que lorsque sa régénérabilité est prouvée", () 
   assert.equal(isAboveHard(unverified), true);
 });
 
+test("runtime REVIEW et HARD respectent les bornes lignes et octets", () => {
+  assert.equal(isAboveReview(row("runtime", 599, 10_000)), false);
+  assert.equal(isAboveReview(row("runtime", 600, 10_000)), false);
+  assert.equal(isAboveReview(row("runtime", 601, 10_000)), true);
+  assert.equal(isAboveReview(row("runtime", 200, 45 * 1024)), false);
+  assert.equal(isAboveReview(row("runtime", 200, 45 * 1024 + 1)), true);
+  assert.equal(isAboveHard(row("runtime", 1000, 10_000)), false);
+  assert.equal(isAboveHard(row("runtime", 1001, 10_000)), true);
+  assert.equal(isAboveHard(row("runtime", 200, 60 * 1024)), false);
+  assert.equal(isAboveHard(row("runtime", 200, 60 * 1024 + 1)), true);
+});
+
+test("test REVIEW respecte séparément les bornes lignes et octets", () => {
+  assert.equal(isAboveReview(row("test", 1199, 10_000)), false);
+  assert.equal(isAboveReview(row("test", 1200, 10_000)), false);
+  assert.equal(isAboveReview(row("test", 1201, 10_000)), true);
+  assert.equal(isAboveReview(row("test", 500, 65 * 1024)), false);
+  assert.equal(isAboveReview(row("test", 500, 65 * 1024 + 1)), true);
+});
+
 test("la surveillance runtime est informative aux bornes 300 et avant REVIEW", () => {
   assert.equal(isInPreventiveZone(row("runtime", 299, 10_000)), false);
   assert.equal(isInPreventiveZone(row("runtime", 300, 10_000)), true);
-  assert.equal(isInPreventiveZone(row("runtime", 499, 10_000)), true);
-  assert.equal(isInPreventiveZone(row("runtime", 500, 10_000)), true);
-  assert.equal(isInPreventiveZone(row("runtime", 501, 10_000)), false);
-  assert.deepEqual(getDistanceToReview(row("runtime", 300, 10_000)), { lines: 200, bytes: 40 * 1024 - 10_000 });
+  assert.equal(isInPreventiveZone(row("runtime", 599, 10_000)), true);
+  assert.equal(isInPreventiveZone(row("runtime", 600, 10_000)), true);
+  assert.equal(isInPreventiveZone(row("runtime", 601, 10_000)), false);
+  assert.deepEqual(getDistanceToReview(row("runtime", 300, 10_000)), { lines: 300, bytes: 45 * 1024 - 10_000 });
 });
 
 test("la surveillance des tests est informative aux bornes 600 et avant REVIEW", () => {
   assert.equal(isInPreventiveZone(row("test", 599, 10_000)), false);
   assert.equal(isInPreventiveZone(row("test", 600, 10_000)), true);
-  assert.equal(isInPreventiveZone(row("test", 999, 10_000)), true);
-  assert.equal(isInPreventiveZone(row("test", 1000, 10_000)), true);
-  assert.equal(isInPreventiveZone(row("test", 1001, 10_000)), false);
+  assert.equal(isInPreventiveZone(row("test", 1199, 10_000)), true);
+  assert.equal(isInPreventiveZone(row("test", 1200, 10_000)), true);
+  assert.equal(isInPreventiveZone(row("test", 1201, 10_000)), false);
 });
 
 test("data/config reste surveillé qualitativement sans seuil numérique préventif", () => {
@@ -78,8 +100,8 @@ test("data/config reste surveillé qualitativement sans seuil numérique préven
 });
 
 test("les seuils REVIEW/HARD en octets restent indépendants du niveau préventif", () => {
-  const runtimeReviewByBytes = row("runtime", 200, 40 * 1024 + 1);
-  const runtimeHardByBytes = row("runtime", 200, 50 * 1024 + 1);
+  const runtimeReviewByBytes = row("runtime", 200, 45 * 1024 + 1);
+  const runtimeHardByBytes = row("runtime", 200, 60 * 1024 + 1);
   assert.equal(isInPreventiveZone(runtimeReviewByBytes), false);
   assert.equal(isAboveReview(runtimeReviewByBytes), true);
   assert.equal(isAboveHard(runtimeHardByBytes), true);

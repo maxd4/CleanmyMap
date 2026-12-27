@@ -323,8 +323,8 @@ Les contrôles déterminent deux seuils par KIND via `classifyFileKind()` :
 
 | KIND | REVIEW | HARD |
 | --- | --- | --- |
-| runtime | `>500` lignes ou `>40 KiB` | `>1000` lignes ou `>50 KiB` |
-| test | `>1000` lignes ou `>50 KiB` | `>1500` lignes ou `>80 KiB` |
+| runtime | `>600` lignes ou `>45 KiB` | `>1000` lignes ou `>60 KiB` |
+| test | `>1200` lignes ou `>65 KiB` | `>1500` lignes ou `>80 KiB` |
 | data/config | `>800` lignes ou `>50 KiB` | `>1500` lignes ou `>80 KiB` |
 | generated | informatif si réellement régénérable | informatif si réellement régénérable |
 

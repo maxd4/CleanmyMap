@@ -7,8 +7,8 @@ function preventiveThreshold(lines) {
 }
 
 const RUNTIME_PREVENTIVE = preventiveThreshold(300);
-const RUNTIME_REVIEW = threshold(500, 40 * 1024);
-const RUNTIME_HARD = threshold(1000, 50 * 1024);
+const RUNTIME_REVIEW = threshold(600, 45 * 1024);
+const RUNTIME_HARD = threshold(1000, 60 * 1024);
 const TEST_PREVENTIVE = preventiveThreshold(600);
 
 export const FILE_KIND_POLICY = Object.freeze({
@@ -20,7 +20,7 @@ export const FILE_KIND_POLICY = Object.freeze({
   }),
   test: Object.freeze({
     preventive: TEST_PREVENTIVE,
-    review: threshold(1000, 50 * 1024),
+    review: threshold(1200, 65 * 1024),
     hard: threshold(1500, 80 * 1024),
     radarSection: "tests",
   }),

@@ -70,8 +70,8 @@ La source spécialisée est
 - Traiter une cible principale à la fois.
 - Conserver props, exports, routes et contrats publics sauf décision distincte.
 - Les seuils sont déterminés par `classifyFileKind()` : runtime REVIEW
-  `>500` lignes ou `>40 KiB`, HARD `>1000` lignes ou `>50 KiB` ; test REVIEW
-  `>1000` lignes ou `>50 KiB`, HARD `>1500` lignes ou `>80 KiB` ; data/config
+  `>600` lignes ou `>45 KiB`, HARD `>1000` lignes ou `>60 KiB` ; test REVIEW
+  `>1200` lignes ou `>65 KiB`, HARD `>1500` lignes ou `>80 KiB` ; data/config
   REVIEW `>800` lignes ou `>50 KiB`, HARD `>1500` lignes ou `>80 KiB`.
   `generated` reste informatif et n'est exclu que si sa régénérabilité est
   prouvée.
