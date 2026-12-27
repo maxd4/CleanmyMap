@@ -2,6 +2,7 @@ import type { RouteGeometry, RouteGeometryLeg, RouteTopology } from "./route-con
 import { PLANNER_WALKING_SPEED_KM_PER_HOUR } from "../actions/route-target-distance.ts";
 import { settleMultiSourcePedestrianDistances } from "./pedestrian-network-access-settlement";
 import { indexPedestrianGraph, resolvePedestrianSourceGroups } from "./pedestrian-network-access-resolution";
+import { appendDirectedPedestrianEdges } from "./pedestrian-network-import-edges";
 
 export const PEDESTRIAN_NETWORK_IMPORTER_VERSION = "pedestrian-network-v3" as const;
 export const PEDESTRIAN_NETWORK_KEY = "paris-pantheon-jardin-des-plantes" as const;
@@ -297,122 +298,9 @@ export function buildPedestrianNetwork(input: {
 
   const ways = [...input.ways].sort((left, right) => left.id.localeCompare(right.id));
   for (const way of ways) {
-    const highway = normalizedTag(way.tags, "highway");
-    if (!highway || !SUPPORTED_HIGHWAYS.has(highway)) {
-      rejectedWays += 1;
-      diagnostics.push(diagnostic({
-        entityType: "way",
-        osmWayId: way.id,
-        segmentIndex: null,
-        reasonCode: "unsupported_highway",
-        message: "Type de voie non retenu par le profil piéton du pilote.",
-        metadata: { highway },
-      }));
-      continue;
-    }
-
-    const access = classifyPedestrianAccess(way.tags);
-    if (access.status !== "allowed") {
-      rejectedWays += 1;
-      diagnostics.push(diagnostic({
-        entityType: "way",
-        osmWayId: way.id,
-        segmentIndex: null,
-        reasonCode: access.status === "forbidden" ? "access_forbidden" : "access_unknown",
-        message: access.status === "forbidden"
-          ? "Accès piéton explicitement interdit ou privé."
-          : "Accès piéton non démontré ; la voie n'est pas déclarée sûre.",
-        metadata: { highway, accessReason: access.reason, tags: way.tags },
-      }));
-      continue;
-    }
-
-    const direction = resolvePedestrianDirection(way.tags);
-    if (way.nodes.length < 2) {
-      rejectedWays += 1;
-      diagnostics.push(diagnostic({
-        entityType: "way",
-        osmWayId: way.id,
-        segmentIndex: null,
-        reasonCode: "missing_geometry",
-        message: "La voie ne contient pas deux nœuds géométriques.",
-      }));
-      continue;
-    }
-
-    let wayAccepted = false;
-    for (let segmentIndex = 0; segmentIndex < way.nodes.length - 1; segmentIndex += 1) {
-      const first = way.nodes[segmentIndex];
-      const second = way.nodes[segmentIndex + 1];
-      if (!first || !second || !finiteCoordinate([first.latitude, first.longitude]) || !finiteCoordinate([second.latitude, second.longitude])) {
-        rejectedSegments += 1;
-        diagnostics.push(diagnostic({
-          entityType: "segment",
-          osmWayId: way.id,
-          segmentIndex,
-          reasonCode: "missing_node",
-          message: "Nœud OSM absent ou coordonnées invalides.",
-        }));
-        continue;
-      }
-      const firstPoint: Coordinate = [first.latitude, first.longitude];
-      const secondPoint: Coordinate = [second.latitude, second.longitude];
-      if (!insideBounds(firstPoint, input.bounds) || !insideBounds(secondPoint, input.bounds)) {
-        rejectedSegments += 1;
-        diagnostics.push(diagnostic({
-          entityType: "segment",
-          osmWayId: way.id,
-          segmentIndex,
-          reasonCode: "missing_geometry",
-          message: "Segment hors de l'emprise bornée du pilote.",
-        }));
-        continue;
-      }
-      const lengthM = haversineMeters(firstPoint, secondPoint);
-      if (lengthM <= EPSILON_METERS) {
-        rejectedSegments += 1;
-        diagnostics.push(diagnostic({
-          entityType: "segment",
-          osmWayId: way.id,
-          segmentIndex,
-          reasonCode: "zero_length_segment",
-          message: "Segment géométrique de longueur nulle ignoré.",
-        }));
-        continue;
-      }
-
-      const directions: Array<Exclude<PedestrianDirection, "bidirectional">> = direction === "bidirectional"
-        ? ["forward", "reverse"]
-        : [direction];
-      for (const edgeDirection of directions) {
-        const isReverse = edgeDirection === "reverse";
-        const from = isReverse ? second : first;
-        const to = isReverse ? first : second;
-        const edgeKey = `${way.id}:${segmentIndex}:${edgeDirection}`;
-        edges.push({
-          edgeKey,
-          osmWayId: way.id,
-          segmentIndex,
-          direction: edgeDirection,
-          fromNodeId: from.id,
-          toNodeId: to.id,
-          highway,
-          name: way.tags.name?.trim() || null,
-          accessStatus: "allowed",
-          lengthM,
-          coordinates: isReverse
-            ? [[second.latitude, second.longitude], [first.latitude, first.longitude]]
-            : [[first.latitude, first.longitude], [second.latitude, second.longitude]],
-          tags: { ...way.tags },
-        });
-        connections.push({ fromNodeId: from.id, toNodeId: to.id, edgeKey });
-        for (const node of [from, to]) {
-          if (!nodes.has(node.id)) nodes.set(node.id, { ...node, componentId: null });
-        }
-      }
-      wayAccepted = true;
-    }
-    if (!wayAccepted) rejectedWays += 1;
+    const outcome = addPedestrianWay(way, input.bounds, { nodes, edges, connections, diagnostics });
+    rejectedWays += outcome.rejectedWays;
+    rejectedSegments += outcome.rejectedSegments;
   }
 
   edges.sort((left, right) => left.edgeKey.localeCompare(right.edgeKey));
@@ -444,6 +332,121 @@ export function buildPedestrianNetwork(input: {
       intersectionNodes: componentStats.intersectionNodes,
     },
   };
+}
+
+type PedestrianNetworkBuilder = {
+  nodes: Map<string, PedestrianNetworkNode>;
+  edges: PedestrianNetworkEdge[];
+  connections: PedestrianNetworkConnection[];
+  diagnostics: PedestrianNetworkDiagnostic[];
+};
+
+function addPedestrianWay(
+  way: OsmWayInput,
+  bounds: PedestrianNetworkBounds,
+  builder: PedestrianNetworkBuilder,
+): { rejectedWays: number; rejectedSegments: number } {
+  const highway = normalizedTag(way.tags, "highway");
+  if (!highway || !SUPPORTED_HIGHWAYS.has(highway)) {
+    return rejectPedestrianWay(way, "unsupported_highway", highway, builder);
+  }
+  const access = classifyPedestrianAccess(way.tags);
+  if (access.status !== "allowed") {
+    const reason = access.status === "forbidden" ? "access_forbidden" : "access_unknown";
+    return rejectPedestrianWay(way, reason, highway, builder, access.reason);
+  }
+  if (way.nodes.length < 2) {
+    return rejectPedestrianWay(way, "missing_geometry", highway, builder);
+  }
+  const direction = resolvePedestrianDirection(way.tags);
+  let acceptedSegments = 0;
+  let rejectedSegments = 0;
+  for (let segmentIndex = 0; segmentIndex < way.nodes.length - 1; segmentIndex += 1) {
+    if (addPedestrianSegment(way, segmentIndex, highway, direction, bounds, builder)) acceptedSegments += 1;
+    else rejectedSegments += 1;
+  }
+  return { rejectedWays: acceptedSegments === 0 ? 1 : 0, rejectedSegments };
+}
+
+function rejectPedestrianWay(
+  way: OsmWayInput,
+  reasonCode: "unsupported_highway" | "access_forbidden" | "access_unknown" | "missing_geometry",
+  highway: string | null,
+  builder: PedestrianNetworkBuilder,
+  accessReason?: string,
+): { rejectedWays: number; rejectedSegments: number } {
+  const messages = {
+    unsupported_highway: "Type de voie non retenu par le profil piéton du pilote.",
+    access_forbidden: "Accès piéton explicitement interdit ou privé.",
+    access_unknown: "Accès piéton non démontré ; la voie n'est pas déclarée sûre.",
+    missing_geometry: "La voie ne contient pas deux nœuds géométriques.",
+  } as const;
+  builder.diagnostics.push(diagnostic({
+    entityType: "way",
+    osmWayId: way.id,
+    segmentIndex: null,
+    reasonCode,
+    message: messages[reasonCode],
+    ...(reasonCode === "missing_geometry"
+      ? {}
+      : { metadata: { highway, ...(accessReason === undefined ? {} : { accessReason, tags: way.tags }) } }),
+  }));
+  return { rejectedWays: 1, rejectedSegments: 0 };
+}
+
+function addPedestrianSegment(
+  way: OsmWayInput,
+  segmentIndex: number,
+  highway: string,
+  direction: PedestrianDirection,
+  bounds: PedestrianNetworkBounds,
+  builder: PedestrianNetworkBuilder,
+): boolean {
+  const resolved = resolvePedestrianSegment(way, segmentIndex, bounds);
+  if (!resolved.ok) {
+    const messages = {
+      missing_node: "Nœud OSM absent ou coordonnées invalides.",
+      missing_geometry: "Segment hors de l'emprise bornée du pilote.",
+      zero_length_segment: "Segment géométrique de longueur nulle ignoré.",
+    } as const;
+    builder.diagnostics.push(diagnostic({
+      entityType: "segment",
+      osmWayId: way.id,
+      segmentIndex,
+      reasonCode: resolved.reasonCode,
+      message: messages[resolved.reasonCode],
+    }));
+    return false;
+  }
+  appendDirectedPedestrianEdges({ way, segmentIndex, highway, direction, builder, ...resolved });
+  return true;
+}
+
+type ResolvedPedestrianSegment = {
+  ok: true;
+  first: OsmNodeInput;
+  second: OsmNodeInput;
+  firstPoint: Coordinate;
+  secondPoint: Coordinate;
+  lengthM: number;
+};
+
+function resolvePedestrianSegment(
+  way: OsmWayInput,
+  segmentIndex: number,
+  bounds: PedestrianNetworkBounds,
+): ResolvedPedestrianSegment | { ok: false; reasonCode: "missing_node" | "missing_geometry" | "zero_length_segment" } {
+  const first = way.nodes[segmentIndex];
+  const second = way.nodes[segmentIndex + 1];
+  if (!first || !second) return { ok: false, reasonCode: "missing_node" };
+  const firstPoint: Coordinate = [first.latitude, first.longitude];
+  const secondPoint: Coordinate = [second.latitude, second.longitude];
+  if (!finiteCoordinate(firstPoint) || !finiteCoordinate(secondPoint)) return { ok: false, reasonCode: "missing_node" };
+  if (!insideBounds(firstPoint, bounds) || !insideBounds(secondPoint, bounds)) return { ok: false, reasonCode: "missing_geometry" };
+  const lengthM = haversineMeters(firstPoint, secondPoint);
+  return lengthM <= EPSILON_METERS
+    ? { ok: false, reasonCode: "zero_length_segment" }
+    : { ok: true, first, second, firstPoint, secondPoint, lengthM };
 }
 
 export function resolvePedestrianNetworkPoint(
