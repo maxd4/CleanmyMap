@@ -190,6 +190,108 @@ function FormalityGroups({ formalities, progressById, isSaving, readOnly, onTran
   </CmmCard>)}</div>;
 }
 
+function FormalitiesQualificationSummary({ summary, actionEmailData, qualification, support }: {
+  summary: ReturnType<typeof summaryFor>;
+  actionEmailData?: FormalitiesEmailActionData;
+  qualification: ActionFormalitiesQualification;
+  support?: ReturnType<typeof resolveParisFormalitiesSupport>;
+}) {
+  return <CmmCard as="section" tone="emerald" variant="outlined" size="sm" data-testid="action-formalities-summary">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-black text-emerald-950">Formalités et accompagnement</h3><CmmPill tone={summary.tone} size="sm">{summary.label}</CmmPill></div>
+      <p className="text-sm leading-5 text-emerald-950/80">{summary.explanation}</p>
+      <ActionFormalitiesPrintSheet summary={summary.label} actionData={actionEmailData} qualification={qualification} contacts={support?.divisions ?? []} support={support} />
+    </div>
+  </CmmCard>;
+}
+
+function RequiredFormalitiesSection({ qualification, progressById, isSaving, readOnly, onTransition }: {
+  qualification: ActionFormalitiesQualification;
+  progressById: Map<string, ActionFormalitiesWorkflowState["progress"][number]>;
+  isSaving: boolean;
+  readOnly: boolean;
+  onTransition: (formalityId: string, kind: TransitionKind) => void;
+}) {
+  const required = qualification.formalities.filter((formality) => formality.requirementStatus === "required");
+  if (required.length === 0) return null;
+  return <section aria-labelledby="required-formalities-title" className="space-y-2">
+    <h3 id="required-formalities-title" className="text-base font-bold text-emerald-950">Obligations et démarches requises</h3>
+    <FormalityGroups formalities={required} progressById={progressById} isSaving={isSaving} readOnly={readOnly} onTransition={onTransition} />
+  </section>;
+}
+
+function CleanwalkSupportNeeds({
+  isCleanwalk,
+  needs,
+  updateNeeds,
+  isParisMunicipalCleanwalk,
+  contactFormality,
+  actionEmailData,
+  selectedArrondissements,
+  updateSelectedArrondissements,
+  support,
+  resolvedContactAreaMode,
+  qualification,
+}: {
+  isCleanwalk: boolean;
+  needs: readonly SupportNeed[];
+  updateNeeds: (next: SupportNeed[]) => void;
+  isParisMunicipalCleanwalk: boolean;
+  contactFormality?: Formality;
+  actionEmailData?: FormalitiesEmailActionData;
+  selectedArrondissements: number[];
+  updateSelectedArrondissements: (values: number[]) => void;
+  support?: ReturnType<typeof resolveParisFormalitiesSupport>;
+  resolvedContactAreaMode: NonNullable<FormalitiesEmailActionData["contactAreaMode"]>;
+  qualification: ActionFormalitiesQualification;
+}) {
+  if (!isCleanwalk) return null;
+  return <>
+    <fieldset className="space-y-2 rounded-xl border border-emerald-200 p-3">
+      <legend className="font-semibold">De quoi avez-vous besoin ? (facultatif)</legend>
+      {SUPPORT_NEEDS.map((item) => <label key={item.id} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm text-slate-900 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-emerald-700">
+        <input className="size-4 accent-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" type="checkbox" checked={needs.includes(item.id)} onChange={(event) => updateNeeds(event.target.checked ? [...needs, item.id] : needs.filter((need) => need !== item.id))} />
+        {item.label}
+      </label>)}
+    </fieldset>
+    {isParisMunicipalCleanwalk && contactFormality && needs.some((need) => MUNICIPAL_CLEANING_NEEDS.includes(need) || need === "association" || need === "communication")
+      ? <ActionFormalitiesParisContactPanel actionData={actionEmailData} contactFormality={contactFormality} selectedArrondissements={selectedArrondissements} onArrondissementsChange={updateSelectedArrondissements} support={support} needs={needs} />
+      : null}
+    {!isParisMunicipalCleanwalk ? resolveLocalSupport(qualification.territory, resolvedContactAreaMode, needs).map((channel) => <section key={channel.id} className="space-y-2 rounded-xl border p-3 text-sm">
+      <h4 className="font-semibold">{channel.label}</h4>
+      <p>{channel.guidance}</p>
+      <a className="underline" href={channel.url} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">Démarche officielle</a>
+      {channel.email ? <p><a className="underline" href={"mailto:" + channel.email}>{channel.email}</a></p> : null}
+      <p className="text-xs">Source vérifiée le {channel.verifiedOn}.</p>
+    </section>) : null}
+    {needs.length ? <div className="space-y-1 text-sm">
+      <p>Pour les besoins sans canal local documenté, vérifier l’interlocuteur compétent. Aucun soutien ni prise en charge n’est présumé.</p>
+      {resolvedContactAreaMode !== "single_location" ? <p>Vérifier tous les territoires traversés : le point de départ ne suffit pas.</p> : null}
+      <a href="https://lannuaire.service-public.gouv.fr/" target="_blank" rel="noopener noreferrer" className="underline" aria-describedby="cmm-new-tab-hint">Consulter l’annuaire officiel des services publics</a>
+    </div> : null}
+  </>;
+}
+
+function OtherFormalitiesDisclosure({ qualification, progressById, isSaving, readOnly, onTransition, actionId, needs }: {
+  qualification: ActionFormalitiesQualification;
+  progressById: Map<string, ActionFormalitiesWorkflowState["progress"][number]>;
+  isSaving: boolean;
+  readOnly: boolean;
+  onTransition: (formalityId: string, kind: TransitionKind) => void;
+  actionId?: string | null;
+  needs: readonly SupportNeed[];
+}) {
+  const otherFormalities = qualification.formalities.filter((formality) => formality.requirementStatus !== "required");
+  return <CmmDisclosure summary="Autres démarches et interlocuteurs du territoire" tone="slate" size="sm">
+    <div className="space-y-3">
+      {otherFormalities.length > 0
+        ? <FormalityGroups formalities={otherFormalities} progressById={progressById} isSaving={isSaving} readOnly={readOnly} onTransition={onTransition} />
+        : <p className="text-sm">Aucune autre démarche qualifiée.</p>}
+      <ActionFormalitiesMetropolitanContacts key={actionId ?? "draft"} actionId={actionId} needs={needs} />
+    </div>
+  </CmmDisclosure>;
+}
+
 export function ActionFormalitiesQualificationView({
   qualification,
   workflow,
@@ -255,33 +357,10 @@ export function ActionFormalitiesQualificationView({
 
   return (
     <div className="space-y-3" data-testid="action-formalities-qualification">
-      <CmmCard as="section" tone="emerald" variant="outlined" size="sm" data-testid="action-formalities-summary">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-black text-emerald-950">Formalités et accompagnement</h3><CmmPill tone={summary.tone} size="sm">{summary.label}</CmmPill></div>
-          <p className="text-sm leading-5 text-emerald-950/80">{summary.explanation}</p>
-          <ActionFormalitiesPrintSheet summary={summary.label} actionData={actionEmailData} qualification={qualification} contacts={support?.divisions ?? []} support={support} />
-        </div>
-      </CmmCard>
-      {qualification.formalities.some(formality => formality.requirementStatus === "required") ? <section aria-labelledby="required-formalities-title" className="space-y-2"><h3 id="required-formalities-title" className="text-base font-bold text-emerald-950">Obligations et démarches requises</h3><FormalityGroups formalities={qualification.formalities.filter(formality => formality.requirementStatus === "required")} progressById={progressById} isSaving={isSaving} readOnly={readOnly} onTransition={onTransition} /></section> : null}
-      {facts?.isCleanwalk ? <>
-        <fieldset className="space-y-2 rounded-xl border border-emerald-200 p-3">
-          <legend className="font-semibold">De quoi avez-vous besoin ? (facultatif)</legend>
-          {SUPPORT_NEEDS.map(item => <label key={item.id} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm text-slate-900 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-emerald-700"><input className="size-4 accent-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" type="checkbox" checked={needs.includes(item.id)} onChange={event => updateNeeds(event.target.checked ? [...needs, item.id] : needs.filter(need => need !== item.id))} />{item.label}</label>)}
-        </fieldset>
-        {isParisMunicipalCleanwalk && contactFormality && needs.some(need => MUNICIPAL_CLEANING_NEEDS.includes(need) || need === "association" || need === "communication") ? <ActionFormalitiesParisContactPanel actionData={actionEmailData} contactFormality={contactFormality} selectedArrondissements={selectedArrondissements} onArrondissementsChange={updateSelectedArrondissements} support={support} needs={needs} /> : null}
-        {!isParisMunicipalCleanwalk ? resolveLocalSupport(qualification.territory, resolvedContactAreaMode, needs).map(channel => <section key={channel.id} className="space-y-2 rounded-xl border p-3 text-sm"><h4 className="font-semibold">{channel.label}</h4><p>{channel.guidance}</p><a className="underline" href={channel.url} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">Démarche officielle</a>{channel.email ? <p><a className="underline" href={`mailto:${channel.email}`}>{channel.email}</a></p> : null}<p className="text-xs">Source vérifiée le {channel.verifiedOn}.</p></section>) : null}
-        {needs.length ? <div className="space-y-1 text-sm">
-          <p>Pour les besoins sans canal local documenté, vérifier l’interlocuteur compétent. Aucun soutien ni prise en charge n’est présumé.</p>
-          {resolvedContactAreaMode !== "single_location" ? <p>Vérifier tous les territoires traversés : le point de départ ne suffit pas.</p> : null}
-          <a href="https://lannuaire.service-public.gouv.fr/" target="_blank" rel="noopener noreferrer" className="underline" aria-describedby="cmm-new-tab-hint">Consulter l’annuaire officiel des services publics</a>
-        </div> : null}
-      </> : null}
-      <CmmDisclosure summary="Autres démarches et interlocuteurs du territoire" tone="slate" size="sm">
-        <div className="space-y-3">
-          {qualification.formalities.some(formality => formality.requirementStatus !== "required") ? <FormalityGroups formalities={qualification.formalities.filter(formality => formality.requirementStatus !== "required")} progressById={progressById} isSaving={isSaving} readOnly={readOnly} onTransition={onTransition} /> : <p className="text-sm">Aucune autre démarche qualifiée.</p>}
-          <ActionFormalitiesMetropolitanContacts key={actionId ?? "draft"} actionId={actionId} needs={needs} />
-        </div>
-      </CmmDisclosure>
+      <FormalitiesQualificationSummary summary={summary} actionEmailData={actionEmailData} qualification={qualification} support={support} />
+      <RequiredFormalitiesSection qualification={qualification} progressById={progressById} isSaving={isSaving} readOnly={readOnly} onTransition={onTransition} />
+      <CleanwalkSupportNeeds isCleanwalk={Boolean(facts?.isCleanwalk)} needs={needs} updateNeeds={updateNeeds} isParisMunicipalCleanwalk={isParisMunicipalCleanwalk} contactFormality={contactFormality} actionEmailData={actionEmailData} selectedArrondissements={selectedArrondissements} updateSelectedArrondissements={updateSelectedArrondissements} support={support} resolvedContactAreaMode={resolvedContactAreaMode} qualification={qualification} />
+      <OtherFormalitiesDisclosure qualification={qualification} progressById={progressById} isSaving={isSaving} readOnly={readOnly} onTransition={onTransition} actionId={actionId} needs={needs} />
     </div>
   );
 }
