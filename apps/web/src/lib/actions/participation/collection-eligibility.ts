@@ -47,9 +47,14 @@ export function hasAnyEligibilityMeasurementConflict<T>(
   version: CollectionEligibilityVersion | null,
   requireCollectedMeasurements: boolean,
 ): boolean {
-  return participants.some((participant) => hasEligibilityMeasurementConflict(
-    eligibilityOf(participant), hasPositiveMetricMeasurement(participant), version, requireCollectedMeasurements,
-  ));
+  return participants.some((participant) => {
+    const eligibility = eligibilityOf(participant);
+    const hasPositiveMeasurement = hasPositiveMetricMeasurement(participant);
+    return version === "metric-eligibility-v1"
+      ? hasEligibilityMeasurementConflict(eligibility, hasPositiveMeasurement, version, requireCollectedMeasurements)
+      : (version !== null || requireCollectedMeasurements) && hasPositiveMeasurement &&
+        (eligibility === "no" || (requireCollectedMeasurements && eligibility !== "yes"));
+  });
 }
 
 export function exceedsCollectorCount<T>(

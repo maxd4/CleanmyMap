@@ -423,12 +423,11 @@ function allocateMetric(
   const measuredById = new Map(measured.map((item) => [item.participantId, item.value] as const));
   const collectorCountMismatch = eligibilityVersion !== "metric-eligibility-v1" && restrictQuotesToCollectors &&
     exceedsCollectorCount(participants, (participant) => participant.collectionStatus === "collected", collectorsCount);
-  const statusMeasurementMismatch = hasAnyEligibilityMeasurementConflict(
-    participants, eligibilityOf,
-    (participant) => hasPositiveMetricMeasurement(participant.measurement, metric),
-    restrictQuotesToCollectors ? eligibilityVersion ?? "collectors-v1" : eligibilityVersion ?? null,
-    requireCollectedMeasurements,
-  );
+  const statusMeasurementMismatch = (eligibilityVersion === "metric-eligibility-v1" || restrictQuotesToCollectors) &&
+    hasAnyEligibilityMeasurementConflict(participants, eligibilityOf, (participant) => eligibilityVersion === "metric-eligibility-v1"
+      ? hasPositiveMetricMeasurement(participant.measurement, metric)
+      : hasPositiveMetricMeasurement(participant.measurement, "waste") || hasPositiveMetricMeasurement(participant.measurement, "butts"),
+    eligibilityVersion, requireCollectedMeasurements);
   const inconsistent = (total !== null && exactTotal > total) || collectorCountMismatch || statusMeasurementMismatch;
   const quoteEligible = restrictQuotesToCollectors
     ? selectQuoteEligible(participants, eligibilityOf, eligibilityVersion ?? "collectors-v1", collectorsCount)

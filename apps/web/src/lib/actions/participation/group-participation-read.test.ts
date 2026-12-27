@@ -103,10 +103,11 @@ describe("strict collection snapshot", () => {
     const balance = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true, collectionBalance: true });
     for (const id of ["user-1", "user-2"]) {
       expect(balance.attributions.get(id)).toMatchObject({ wasteKg: null, wasteKind: "unavailable",
-        cigaretteButts: 2, cigaretteButtsKind: "quote_part", wasteInconsistent: true,
-        cigaretteButtsInconsistent: false });
+        cigaretteButts: null, cigaretteButtsKind: "unavailable", wasteInconsistent: true,
+        cigaretteButtsInconsistent: true });
     }
-    expect(balance.attributions.get("private-user")).toMatchObject({ wasteKg: 2, wasteKind: "individual" });
+    expect(balance.attributions.get("private-user")).toMatchObject({ wasteKg: 2, wasteKind: "individual",
+      wasteInconsistent: true, cigaretteButtsKind: "unavailable", cigaretteButtsInconsistent: true });
     const legacy = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true });
     expect(legacy.attributions.get("user-1")).toMatchObject({ wasteKind: "quote_part" });
     expect(legacy.attributions.get("private-user")).toMatchObject({ wasteKg: 2, wasteKind: "individual" });
@@ -151,10 +152,52 @@ describe("strict collection snapshot", () => {
         { ...confirmedParticipant, user_id: "user-2", collection_status: "not_collected", individual_cigarette_butts_count: 2 },
       ], count: 2, error: null } });
     const balance = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true, collectionBalance: true });
-    expect(balance.attributions.get("user-1")).toMatchObject({ wasteKind: "quote_part", wasteInconsistent: false,
+    expect(balance.attributions.get("user-1")).toMatchObject({ wasteKg: null, wasteKind: "unavailable", wasteInconsistent: true,
       cigaretteButtsKind: "unavailable", cigaretteButtsInconsistent: true });
     expect(balance.attributions.get("user-2")).toMatchObject({ cigaretteButtsKind: "individual", cigaretteButts: 2,
-      cigaretteButtsInconsistent: true });
+      wasteInconsistent: true, cigaretteButtsInconsistent: true });
+  });
+
+  it("isolates a butt contradiction from waste quotes for metric-eligibility-v1", async () => {
+    const supabase = createSupabaseMock({
+      participantResult: { data: [
+        { ...confirmedParticipant, collection_status: "not_collected",
+          collection_eligibility_by_metric: { waste: "yes", butts: "no" }, individual_cigarette_butts_count: 2 },
+        { ...confirmedParticipant, user_id: "user-2", collection_status: "collected",
+          collection_eligibility_by_metric: { waste: "yes", butts: "yes" } },
+      ], count: 2, error: null },
+    });
+
+    const result = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true });
+    expect(result.attributions.get("user-1")).toMatchObject({
+      wasteKg: 5, wasteKind: "quote_part", wasteInconsistent: false,
+      cigaretteButts: 2, cigaretteButtsKind: "individual", cigaretteButtsInconsistent: true,
+    });
+    expect(result.attributions.get("user-2")).toMatchObject({
+      wasteKg: 5, wasteKind: "quote_part", wasteInconsistent: false,
+      cigaretteButts: null, cigaretteButtsKind: "unavailable", cigaretteButtsInconsistent: true,
+    });
+  });
+
+  it("keeps butt quotes independent from a waste contradiction for metric-eligibility-v1", async () => {
+    const supabase = createSupabaseMock({
+      participantResult: { data: [
+        { ...confirmedParticipant, collection_status: "collected",
+          collection_eligibility_by_metric: { waste: "yes", butts: "yes" } },
+        { ...confirmedParticipant, user_id: "private-user", collection_status: "not_collected",
+          collection_eligibility_by_metric: { waste: "no", butts: "yes" }, individual_waste_kg: 2 },
+      ], count: 2, error: null },
+    });
+
+    const result = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true });
+    expect(result.attributions.get("user-1")).toMatchObject({
+      wasteKg: null, wasteKind: "unavailable", wasteInconsistent: true,
+      cigaretteButts: 2, cigaretteButtsKind: "quote_part", cigaretteButtsInconsistent: false,
+    });
+    expect(result.attributions.get("private-user")).toMatchObject({
+      wasteKg: 2, wasteKind: "individual", wasteInconsistent: true,
+      cigaretteButts: 2, cigaretteButtsKind: "quote_part", cigaretteButtsInconsistent: false,
+    });
   });
 
   it("rejects an unverified participant count before exposing attribution totals", async () => {

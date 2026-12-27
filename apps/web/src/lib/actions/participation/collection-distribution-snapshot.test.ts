@@ -2,8 +2,41 @@ import { describe, expect, it } from "vitest";
 import { CollectionDistributionError, parseCollectionDistribution } from "./collection-distribution-snapshot";
 
 const participantId = "11111111-1111-4111-8111-111111111111";
+const wasteEligibleParticipantId = "33333333-3333-4333-8333-333333333333";
 const organizationId = "22222222-2222-4222-8222-222222222222";
-function snapshot() {
+type SnapshotInput = {
+  revision: string;
+  action: {
+    waste_kg: number | null;
+    cigarette_butts: number | null;
+    collectors_count: number | null;
+    notes: string | null;
+    collection_eligibility_version?: "metric-eligibility-v1";
+  };
+  participants: Array<{
+    id: string;
+    user_id: string;
+    participation_status: string;
+    collection_status?: "collected" | "not_collected" | null;
+    collection_eligibility_by_metric?: { waste: "yes" | "no" | "unknown"; butts: "yes" | "no" | "unknown" };
+    individual_waste_kg?: number;
+    individual_cigarette_butts_count?: number;
+  }>;
+  structures: Array<{ key: string; entryId: string; organizationId: string | null }>;
+  decisions: Array<{
+    participant_id: string;
+    revision: number;
+    decision: "collective" | "personal" | "organization";
+    organization_id: string | null;
+    contribution_origin: "internal" | "external" | null;
+    actor?: string;
+    created_at?: string;
+  }>;
+  options: Array<{ id: string; name: string | null }>;
+  organizationRole: "organizer" | "coorganizer" | null;
+};
+
+function snapshot(): SnapshotInput {
   return {
     revision: "a".repeat(32),
     action: { waste_kg: 12, cigarette_butts: 9, collectors_count: 1, notes: null },
@@ -58,12 +91,7 @@ describe("collection distribution snapshot", () => {
   });
 
   it("reads the explicit metric eligibility version without rewriting unknown legacy rows", () => {
-    const input = structuredClone(snapshot()) as unknown as {
-      action: { collection_eligibility_version?: "metric-eligibility-v1"; waste_kg: number | null;
-        cigarette_butts: number | null; collectors_count: number | null; notes: string | null };
-      participants: Array<Record<string, unknown>>;
-      decisions: unknown[];
-    };
+    const input = structuredClone(snapshot());
     input.action.collection_eligibility_version = "metric-eligibility-v1";
     input.action.waste_kg = 10;
     input.action.cigarette_butts = 8;
@@ -71,7 +99,7 @@ describe("collection distribution snapshot", () => {
     input.participants = [
       { id: participantId, user_id: "measured", participation_status: "confirmed", collection_status: null,
         collection_eligibility_by_metric: { waste: "unknown", butts: "unknown" }, individual_waste_kg: 4 },
-      { id: "33333333-3333-4333-8333-333333333333", user_id: "waste", participation_status: "confirmed", collection_status: null,
+      { id: wasteEligibleParticipantId, user_id: "waste", participation_status: "confirmed", collection_status: null,
         collection_eligibility_by_metric: { waste: "yes", butts: "no" } },
     ];
     input.decisions = [];
@@ -82,7 +110,9 @@ describe("collection distribution snapshot", () => {
     expect(view.source.participants[0]?.collectionEligibility).toEqual({ waste: "unknown", butts: "unknown" });
     expect(view.projection.wasteKg.historical.get(participantId)).toBe(4);
     expect(view.projection.butts.historical.has(participantId)).toBe(false);
-    expect(view.projection.wasteKg.historical.has("waste")).toBe(false);
+    expect(view.projection.wasteKg.historical.get(wasteEligibleParticipantId)).toBeUndefined();
+    expect(view.projection.wasteKg.historical.has(wasteEligibleParticipantId)).toBe(false);
+    expect(view.projection.butts.historical.has(wasteEligibleParticipantId)).toBe(false);
   });
 
   it("rejects duplicate confirmed identities while allowing unrelated pending registrations", () => {

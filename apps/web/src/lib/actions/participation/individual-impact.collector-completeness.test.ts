@@ -5,16 +5,22 @@ function attendee(
   id: string,
   collectionStatus?: "collected" | "not_collected" | null,
   measurement: ReturnType<typeof toIndividualImpactMeasurement> = null,
+  collectionEligibility?: { waste: "yes" | "no" | "unknown"; butts: "yes" | "no" | "unknown" },
 ) {
-  return { id, participationStatus: "confirmed", collectionStatus, measurement };
+  return { id, participationStatus: "confirmed", collectionStatus, collectionEligibility, measurement };
 }
 
-function allocate(collectorsCount: number | null, participants: ReturnType<typeof attendee>[]) {
+function allocate(
+  collectorsCount: number | null,
+  participants: ReturnType<typeof attendee>[],
+  collectionAttributionVersion: "collectors-v1" | "metric-eligibility-v1" = "collectors-v1",
+  totalCigaretteButts: number | null = null,
+) {
   return allocateActionParticipantImpact({
     totalWasteKg: 100,
-    totalCigaretteButts: null,
+    totalCigaretteButts,
     collectorsCount,
-    collectionAttributionVersion: "collectors-v1",
+    collectionAttributionVersion,
     participants,
   });
 }
@@ -54,7 +60,7 @@ describe("collectors-v1 completeness", () => {
     expect(result.get("overcount")).toMatchObject({ wasteKg: null, wasteKind: "unavailable", wasteInconsistent: true });
   });
 
-  it("does not let a cigarette contradiction poison the waste metric", () => {
+  it("keeps collectors-v1 contradictions global across both metrics", () => {
     const buttsOnly = toIndividualImpactMeasurement({ individual_cigarette_butts_count: 4 });
     const result = allocate(1, [
       attendee("contradictory", "not_collected", buttsOnly),
@@ -67,8 +73,40 @@ describe("collectors-v1 completeness", () => {
       cigaretteButtsInconsistent: true,
       wasteKg: null,
       wasteKind: "unavailable",
-      wasteInconsistent: false,
+      wasteInconsistent: true,
     });
-    expect(result.get("identified")).toMatchObject({ wasteKg: 100, wasteKind: "quote_part", wasteInconsistent: false });
+    expect(result.get("identified")).toMatchObject({
+      wasteKg: null,
+      wasteKind: "unavailable",
+      wasteInconsistent: true,
+      cigaretteButts: null,
+      cigaretteButtsKind: "unavailable",
+      cigaretteButtsInconsistent: true,
+    });
+  });
+
+  it("isolates contradictions by metric in metric-eligibility-v1", () => {
+    const buttsOnly = toIndividualImpactMeasurement({ individual_cigarette_butts_count: 4 });
+    const result = allocate(null, [
+      attendee("contradictory", "not_collected", buttsOnly, { waste: "yes", butts: "no" }),
+      attendee("identified", "collected", null, { waste: "yes", butts: "yes" }),
+    ], "metric-eligibility-v1", 8);
+
+    expect(result.get("contradictory")).toMatchObject({
+      wasteKg: 50,
+      wasteKind: "quote_part",
+      wasteInconsistent: false,
+      cigaretteButts: 4,
+      cigaretteButtsKind: "individual",
+      cigaretteButtsInconsistent: true,
+    });
+    expect(result.get("identified")).toMatchObject({
+      wasteKg: 50,
+      wasteKind: "quote_part",
+      wasteInconsistent: false,
+      cigaretteButts: null,
+      cigaretteButtsKind: "unavailable",
+      cigaretteButtsInconsistent: true,
+    });
   });
 });
