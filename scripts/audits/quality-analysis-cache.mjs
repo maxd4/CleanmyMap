@@ -18,14 +18,11 @@ export function qualityInputIdentity(root, kind, ref = "HEAD") {
     const hash = createHash("sha256").update(JSON.stringify([1, kind, ref, tree, process.version, process.platform,
       process.arch, digest(JSON.stringify(Object.entries(process.env).filter(([name]) => /^(?:PATH|NODE_OPTIONS|NODE_ENV|NODE_PATH|CI|KNIP_.*|TS_.*)$/i.test(name)).sort(([a], [b]) => a.localeCompare(b))))]));
     const add = (name, absolute) => {
-      const stat = fs.lstatSync(absolute);
-      if (stat.isSymbolicLink()) throw new Error("Unverified symlink");
-      if (!stat.isFile()) throw new Error("Unsupported input");
       const noFollow = fs.constants.O_NOFOLLOW ?? 0;
       const fd = fs.openSync(absolute, fs.constants.O_RDONLY | noFollow);
       try {
         const opened = fs.fstatSync(fd);
-        if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino) throw new Error("Input changed while opening");
+        if (!opened.isFile()) throw new Error("Unsupported input");
         hash.update(JSON.stringify([name, opened.mode, opened.size]));
         const buffer = Buffer.allocUnsafe(128 * 1024);
         let count;
@@ -37,8 +34,11 @@ export function qualityInputIdentity(root, kind, ref = "HEAD") {
       // The graph reads Git source; its implementation and configuration are live.
       if (kind === "import-graph" && !file.startsWith("scripts/") && !/^(package|tsconfig|.*lock)/.test(file)) continue;
       const absolute = path.join(root, file);
-      if (!fs.existsSync(absolute)) hash.update(JSON.stringify([file, "MISSING"]));
-      else add(file, absolute);
+      try { add(file, absolute); }
+      catch (error) {
+        if (error?.code !== "ENOENT") throw error;
+        hash.update(JSON.stringify([file, "MISSING"]));
+      }
     }
     const dependencies = path.join(root, "node_modules");
     let bytes = 0;

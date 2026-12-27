@@ -54,7 +54,7 @@ test("classifies confirmed axe WCAG 2.2 AA violations as accessibility anomalies
 });
 
 test("keeps distinct axe rule identities in compact signatures and merges exact reappearances", (t) => {
-  const { root, sha, diagnostic } = fixture(t);
+  const { root, diagnostic } = fixture(t);
   const axeFailure = (axeRules) => buildCompactPlaywrightDiagnostic({
     status: "failed",
     stats: { expected: 1, unexpected: 1, skipped: 0, flaky: 0 },

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { createReadStream } from "node:fs";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { open, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createClient } from "@supabase/supabase-js";
@@ -234,17 +233,20 @@ function sha256(value) {
 }
 
 async function hashArchive(path) {
-  const before = await stat(path);
-  if (!before.isFile() || before.size <= 0 || before.size > MAX_ARCHIVE_FILE_BYTES) {
-    throw new Error(`Archive OSM absente, vide ou supérieure à la borne (${MAX_ARCHIVE_FILE_BYTES} octets): ${basename(path)}.`);
-  }
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
-  const after = await stat(path);
-  if (before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ino !== after.ino) {
-    throw new Error(`Archive OSM modifiée pendant le calcul de son empreinte: ${basename(path)}.`);
-  }
-  return { bytes: before.size, sha256: hash.digest("hex") };
+  const handle = await open(path, "r");
+  try {
+    const before = await handle.stat();
+    if (!before.isFile() || before.size <= 0 || before.size > MAX_ARCHIVE_FILE_BYTES) {
+      throw new Error(`Archive OSM absente, vide ou supérieure à la borne (${MAX_ARCHIVE_FILE_BYTES} octets): ${basename(path)}.`);
+    }
+    const hash = createHash("sha256");
+    for await (const chunk of handle.createReadStream({ autoClose: false })) hash.update(chunk);
+    const after = await handle.stat();
+    if (before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ino !== after.ino) {
+      throw new Error(`Archive OSM modifiée pendant le calcul de son empreinte: ${basename(path)}.`);
+    }
+    return { bytes: before.size, sha256: hash.digest("hex") };
+  } finally { await handle.close(); }
 }
 
 export async function sourceFromXml(args) {
@@ -269,17 +271,21 @@ export async function sourceFromXml(args) {
     const archive = await hashArchive(archivePath);
     totalArchiveBytes += archive.bytes;
     if (totalArchiveBytes > MAX_ARCHIVE_TOTAL_BYTES) throw new Error("Taille cumulée des archives OSM supérieure à la borne d’import.");
-    const inputBefore = await stat(path);
-    if (!inputBefore.isFile() || inputBefore.size <= 0 || inputBefore.size > MAX_SOURCE_FILE_BYTES) {
-      throw new Error(`Snapshot XML absent, vide ou supérieur à la borne (${MAX_SOURCE_FILE_BYTES} octets): ${basename(path)}.`);
-    }
-    totalBytes += inputBefore.size;
-    if (totalBytes > MAX_SOURCE_TOTAL_BYTES) throw new Error("Taille des snapshots OSM supérieure à la borne d’import.");
-    const bytes = await readFile(path);
-    const inputAfter = await stat(path);
-    if (inputBefore.size !== inputAfter.size || inputBefore.mtimeMs !== inputAfter.mtimeMs || inputBefore.ino !== inputAfter.ino || bytes.byteLength !== inputBefore.size) {
-      throw new Error(`Snapshot XML modifié pendant sa lecture: ${basename(path)}.`);
-    }
+    const input = await open(path, "r");
+    let bytes;
+    try {
+      const inputBefore = await input.stat();
+      if (!inputBefore.isFile() || inputBefore.size <= 0 || inputBefore.size > MAX_SOURCE_FILE_BYTES) {
+        throw new Error(`Snapshot XML absent, vide ou supérieur à la borne (${MAX_SOURCE_FILE_BYTES} octets): ${basename(path)}.`);
+      }
+      totalBytes += inputBefore.size;
+      if (totalBytes > MAX_SOURCE_TOTAL_BYTES) throw new Error("Taille des snapshots OSM supérieure à la borne d’import.");
+      bytes = await input.readFile();
+      const inputAfter = await input.stat();
+      if (inputBefore.size !== inputAfter.size || inputBefore.mtimeMs !== inputAfter.mtimeMs || inputBefore.ino !== inputAfter.ino || bytes.byteLength !== inputBefore.size) {
+        throw new Error(`Snapshot XML modifié pendant sa lecture: ${basename(path)}.`);
+      }
+    } finally { await input.close(); }
     const xml = bytes.toString("utf8");
     if (!/^\s*(?:<\?xml[^>]*>\s*)?<osm\b/.test(xml) || !/<\/osm>\s*$/.test(xml)) {
       throw new Error(`Snapshot XML OSM incomplet ou invalide: ${basename(path)}.`);
@@ -331,9 +337,13 @@ export async function sourceFromXml(args) {
 }
 
 async function readSourceDocument(path) {
-  const fileStat = await stat(path);
-  if (fileStat.size > MAX_SOURCE_TOTAL_BYTES) throw new Error("Document source piéton supérieur à la borne d’import.");
-  const document = JSON.parse(await readFile(path, "utf8"));
+  const handle = await open(path, "r");
+  let document;
+  try {
+    const fileStat = await handle.stat();
+    if (!fileStat.isFile() || fileStat.size > MAX_SOURCE_TOTAL_BYTES) throw new Error("Document source piéton supérieur à la borne d’import.");
+    document = JSON.parse(await handle.readFile("utf8"));
+  } finally { await handle.close(); }
   if (!document || ![1, 2].includes(document.schemaVersion) || !Array.isArray(document.ways)) {
     throw new Error("Document source piéton invalide.");
   }

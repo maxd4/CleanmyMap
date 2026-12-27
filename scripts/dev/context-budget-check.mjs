@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { sessionMemoryStatus } from "./update-session-memory.mjs";
@@ -94,26 +94,38 @@ export function checkContentBudgets(root = ROOT) {
   const results = RULES.map((rule) => checkRule(rule, root));
   const skillRoot = join(root, ".agents", "skills");
   let totalSkillBytes = 0;
-  if (existsSync(skillRoot)) {
-    for (const entry of readdirSync(skillRoot, { withFileTypes: true }).filter((item) => item.isDirectory())) {
+  let skillEntries;
+  try { skillEntries = readdirSync(skillRoot, { withFileTypes: true }); }
+  catch (error) { if (error?.code === "ENOENT") skillEntries = []; else throw error; }
+  for (const entry of skillEntries.filter((item) => item.isDirectory())) {
       const relativePath = `.agents/skills/${entry.name}/SKILL.md`;
       const absolutePath = join(root, relativePath);
-      if (!existsSync(absolutePath)) continue;
-      const metadata = lstatSync(absolutePath);
-      if (!metadata.isFile() || metadata.isSymbolicLink()) {
-        results.push({ path: relativePath, bytes: metadata.size, maxBytes: MAX_SKILL_BYTES, ok: false, message: `not a regular skill file (${metadata.size}/${MAX_SKILL_BYTES} bytes)` });
-        continue;
+      let descriptor;
+      try { descriptor = openSync(absolutePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)); }
+      catch (error) {
+        if (error?.code === "ENOENT") continue;
+        if (error?.code === "ELOOP") {
+          results.push({ path: relativePath, bytes: 0, maxBytes: MAX_SKILL_BYTES, ok: false, message: `not a regular skill file (0/${MAX_SKILL_BYTES} bytes)` });
+          continue;
+        }
+        throw error;
       }
-      const measured = measureContent(readFileSync(absolutePath, "utf8"));
-      totalSkillBytes += measured.bytes;
-      results.push({
-        path: relativePath,
-        ...measured,
-        maxBytes: MAX_SKILL_BYTES,
-        ok: measured.bytes <= MAX_SKILL_BYTES,
-        message: measured.bytes <= MAX_SKILL_BYTES ? `ok (${measured.bytes}/${MAX_SKILL_BYTES} bytes)` : `over budget (${measured.bytes}/${MAX_SKILL_BYTES} bytes)`,
-      });
-    }
+      try {
+        const metadata = fstatSync(descriptor);
+        if (!metadata.isFile()) {
+          results.push({ path: relativePath, bytes: metadata.size, maxBytes: MAX_SKILL_BYTES, ok: false, message: `not a regular skill file (${metadata.size}/${MAX_SKILL_BYTES} bytes)` });
+          continue;
+        }
+        const measured = measureContent(readFileSync(descriptor, "utf8"));
+        totalSkillBytes += measured.bytes;
+        results.push({
+          path: relativePath,
+          ...measured,
+          maxBytes: MAX_SKILL_BYTES,
+          ok: measured.bytes <= MAX_SKILL_BYTES,
+          message: measured.bytes <= MAX_SKILL_BYTES ? `ok (${measured.bytes}/${MAX_SKILL_BYTES} bytes)` : `over budget (${measured.bytes}/${MAX_SKILL_BYTES} bytes)`,
+        });
+      } finally { closeSync(descriptor); }
   }
   results.push({
     path: ".agents/skills/*/SKILL.md (total)",

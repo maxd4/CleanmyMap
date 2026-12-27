@@ -64,6 +64,18 @@ function createValidFixture() {
   return root;
 }
 
+function markdownHeadingSlug(heading) {
+  let inTag = false;
+  let base = "";
+  for (const character of heading.toLocaleLowerCase("fr-FR")) {
+    if (character === "<") { inTag = true; continue; }
+    if (inTag) { if (character === ">") inTag = false; continue; }
+    if (/[\p{L}\p{N}_-]/u.test(character)) base += character;
+    else if (/\s/u.test(character)) base += "-";
+  }
+  return base;
+}
+
 function runCheck(script, cwd) {
   try {
     return { status: 0, output: execFileSync(process.execPath, [script], { cwd, encoding: "utf8" }) };
@@ -543,12 +555,7 @@ describe("AGENTS hierarchy governance", () => {
       const usedSlugs = new Map();
       const slugs = new Set();
       for (const [, heading] of target.matchAll(/^#{1,6}\s+(.+?)\s*#*\s*$/gm)) {
-        const base = heading
-          .toLocaleLowerCase("fr-FR")
-          .replace(/<[^>]*>/g, "")
-          .replace(/[`*_~]/g, "")
-          .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-          .replace(/\s/g, "-");
+        const base = markdownHeadingSlug(heading);
         const occurrence = usedSlugs.get(base) ?? 0;
         usedSlugs.set(base, occurrence + 1);
         slugs.add(occurrence === 0 ? base : `${base}-${occurrence}`);
@@ -556,5 +563,10 @@ describe("AGENTS hierarchy governance", () => {
       assert.ok(slugs.has(decodeURIComponent(fragment)), `${sourcePath}: broken anchor ${rawTarget} in ${resolved}`);
     }
     assert.ok(links.length > 0, `${sourcePath}: expected to inspect relative Markdown links`);
+  });
+
+  it("preserves Markdown anchor whitespace and removes markup from heading slugs", () => {
+    assert.equal(markdownHeadingSlug("A   heading <script> with   spaces"), "a---heading--with---spaces");
+    assert.equal(markdownHeadingSlug("<em>Heading</em> & details"), "heading--details");
   });
 });
