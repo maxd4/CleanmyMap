@@ -248,7 +248,40 @@ export function MonthlyImpactHistoryChart({
         </div>
       </div>
 
-      <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <MonthlyImpactHistoryBody
+        points={points} hasAnyData={hasAnyData} hasPollutionData={hasPollutionData}
+        width={width} height={height} padding={padding}
+        chartHeight={chartHeight} maxValue={maxValue}
+        pollutionPoints={pollutionPoints} aiPoints={aiPoints}
+        pollutionSegments={pollutionSegments} aiSegments={aiSegments}
+        axisTicks={axisTicks} latestPoint={latestPoint} totalAiKgValue={totalAiKgValue}
+      />
+    </figure>
+  );
+}
+
+function MonthlyImpactHistoryBody({
+  points, hasAnyData, hasPollutionData, width, height, padding,
+  chartHeight, maxValue, pollutionPoints, aiPoints, pollutionSegments,
+  aiSegments, axisTicks, latestPoint, totalAiKgValue,
+}: {
+  points: MonthlyPoint[];
+  hasAnyData: boolean;
+  hasPollutionData: boolean;
+  width: number;
+  height: number;
+  padding: { top: number; right: number; bottom: number; left: number };
+  chartHeight: number;
+  maxValue: number;
+  pollutionPoints: Array<Point | null>;
+  aiPoints: Array<Point | null>;
+  pollutionSegments: Point[][];
+  aiSegments: Point[][];
+  axisTicks: MonthlyPoint[];
+  latestPoint: MonthlyPoint | null;
+  totalAiKgValue: number | null;
+}) {
+  return (      <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="overflow-hidden rounded-[2.25rem] border border-slate-200 bg-[#fff9fa]">
           {hasAnyData ? (
             <svg
@@ -463,6 +496,5 @@ className="fill-slate-500 cmm-text-caption font-black uppercase tracking-[0.18em
           </div>
         </aside>
       </div>
-    </figure>
   );
 }

@@ -59,8 +59,6 @@ function KpiMethodBlock({
   results: PublicLandingActionAggregation | null;
 }) {
   const Icon = KPI_ICONS[method.key];
-  const terrainResults = results?.impactTerrain ?? null;
-
   return (
     <article
       id={`indicateur-impact-${method.key}`}
@@ -94,135 +92,7 @@ function KpiMethodBlock({
           </p>
         </div>
 
-        {method.key === "volunteers" && (
-          <div className="space-y-4 rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
-            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
-              {isFrench ? "Participants et répartition des actions" : "Participants and action distribution"}
-            </h4>
-            {results ? (
-              <p className="text-sm text-slate-800">
-                <span className="mr-2 cmm-text-small">{isFrench ? "participants déclarés" : "reported participants"}</span>
-                <strong>{results.participantsTotal.toLocaleString("fr-FR")}</strong>
-              </p>
-            ) : (
-              <p className="text-xs leading-relaxed cmm-text-small">
-                {isFrench ? "Le résultat public n’est pas disponible dans cette génération de la page." : "The public result is unavailable in this page generation."}
-              </p>
-            )}
-            <ImpactTerrain2026ParticipantsPieChart
-              distribution={results?.actionDistribution ?? []}
-                participantsTotal={results?.participantsTotal ?? null}
-              isFrench={isFrench}
-            />
-          </div>
-        )}
-
-        {method.key === "wasteKg" && (
-          <div className="rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
-            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
-              {isFrench ? "Résultat public chargé" : "Loaded public result"}
-            </h4>
-            {terrainResults ? (
-              <div className="mt-3 grid gap-3 text-sm text-slate-800 sm:grid-cols-3">
-                <p>
-                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">kg</span>
-                  <strong>{terrainResults.wasteKg.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}</strong>
-                </p>
-                <p>
-                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "équivalence" : "equivalent"}</span>
-                  <strong>{terrainResults.wasteBagsEquivalent.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} {isFrench ? "sacs de 50 L" : "50 L bags"}</strong>
-                </p>
-                <p>
-                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "équivalence" : "equivalent"}</span>
-                  <strong>{terrainResults.wasteMechanicalBicyclesEquivalent.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} {isFrench ? "Vélib' mécaniques" : "mechanical Vélib'"}</strong>
-                </p>
-              </div>
-            ) : (
-              <p className="mt-2 text-xs leading-relaxed cmm-text-small">
-                {isFrench
-                  ? "Le résultat public n’est pas disponible dans cette génération de la page ; les formules restent documentées ci-dessous."
-                  : "The public result is unavailable in this page generation; the formulas remain documented below."}
-              </p>
-            )}
-          </div>
-        )}
-
-        {method.key === "butts" && (
-          <div className="space-y-4 rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
-            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
-              {isFrench ? "Résultats publics et qualification" : "Public results and qualification"}
-            </h4>
-            {terrainResults ? (
-              <div className="grid gap-3 text-sm text-slate-800 sm:grid-cols-3">
-                <p>
-                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "mégots déclarés" : "reported butts"}</span>
-                  <strong>{terrainResults.buttsTotal.toLocaleString("fr-FR")}</strong>
-                </p>
-                <p>
-                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "masse estimée" : "estimated mass"}</span>
-                  <strong>
-                    {terrainResults.estimatedButtsWeightKg === null
-                      ? isFrench
-                        ? "non calculable (état absent)"
-                        : "not calculable (missing condition)"
-                      : `${terrainResults.estimatedButtsWeightKg.toLocaleString("fr-FR", { maximumFractionDigits: 3 })} kg`}
-                  </strong>
-                </p>
-                <p>
-                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "distance pédagogique" : "pedagogical distance"}</span>
-                  <strong>{terrainResults.buttsDistanceMeters.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} m</strong>
-                </p>
-              </div>
-            ) : null}
-            <ImpactTerrain2026ButtsPieChart results={terrainResults} isFrench={isFrench} />
-          </div>
-        )}
-
-        {method.key === "co2" && (
-          <div className="rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
-            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
-              {isFrench ? "Résultat proxy et conversions" : "Proxy result and conversions"}
-            </h4>
-            {terrainResults ? (
-              <div className="mt-3 grid gap-3 text-sm text-slate-800 sm:grid-cols-2">
-                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">CO₂e</span><strong>{terrainResults.co2eKg.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg</strong></p>
-                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "km voiture" : "car km"}</span><strong>{terrainResults.co2CarKilometers.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}</strong></p>
-                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "part Paris–Moscou voiture" : "Paris–Moscow car-trip share"}</span><strong>{terrainResults.co2ParisMoscowCarTrips.toLocaleString("fr-FR", { maximumFractionDigits: 4 })}</strong></p>
-                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "part de vol Paris–New York" : "Paris–New York flight share"}</span><strong>{terrainResults.co2ParisNewYorkFlightShares.toLocaleString("fr-FR", { maximumFractionDigits: 4 })}</strong></p>
-              </div>
-            ) : null}
-          </div>
-        )}
-
-        {method.key === "water" && (
-          <div className="rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
-            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
-              {isFrench ? "Résultat proxy et conversions" : "Proxy result and conversions"}
-            </h4>
-            {terrainResults ? (
-              <div className="mt-3 grid gap-3 text-sm text-slate-800 sm:grid-cols-3">
-                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "litres potentiels" : "potential liters"}</span><strong>{terrainResults.waterLiters.toLocaleString("fr-FR", { maximumFractionDigits: 0 })} L</strong></p>
-                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "piscines olympiques" : "Olympic pools"}</span><strong>{terrainResults.waterOlympicPools.toLocaleString("fr-FR", { maximumFractionDigits: 4 })}</strong></p>
-                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "années de consommation" : "consumption years"}</span><strong>{terrainResults.waterFrenchPersonYears.toLocaleString("fr-FR", { maximumFractionDigits: 4 })}</strong></p>
-              </div>
-            ) : null}
-          </div>
-        )}
-
-        {method.key === "euro" && (
-          <div className="rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
-            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
-              {isFrench ? "Deux estimations et fourchette" : "Two estimates and range"}
-            </h4>
-            {results?.streetCleaningSavings ? (
-              <div className="mt-3 grid gap-3 text-sm text-slate-800 sm:grid-cols-2">
-                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "estimation par la masse" : "waste-mass estimate"}</span><strong>{results.streetCleaningSavings.massEstimateEuros.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €</strong></p>
-                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "estimation par le temps" : "action-time estimate"}</span><strong>{results.streetCleaningSavings.timeEstimateEuros.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €</strong></p>
-                <p className="sm:col-span-2"><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "fourchette" : "range"}</span><strong>{results.streetCleaningSavings.lowerBoundEuros.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}–{results.streetCleaningSavings.upperBoundEuros.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €</strong></p>
-              </div>
-            ) : null}
-          </div>
-        )}
+        <MethodRuntimeResults method={method} isFrench={isFrench} results={results} />
 
         <div>
           <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
@@ -371,5 +241,167 @@ export function ImpactTerrain2026MethodologySection({
         ))}
       </div>
     </section>
+  );
+}
+
+
+type MethodRuntimeResultProps = {
+  isFrench: boolean;
+  results: PublicLandingActionAggregation | null;
+  terrainResults: NonNullable<PublicLandingActionAggregation["impactTerrain"]> | null;
+};
+
+const METHOD_RUNTIME_RESULTS: Record<ImpactTerrain2026KpiMethod["key"], import("react").ComponentType<MethodRuntimeResultProps>> = {
+  volunteers: VolunteerResultPanel,
+  wasteKg: WasteResultPanel,
+  butts: ButtsResultPanel,
+  co2: Co2ResultPanel,
+  water: WaterResultPanel,
+  euro: SavingsResultPanel,
+};
+
+function MethodRuntimeResults({ method, isFrench, results }: { method: ImpactTerrain2026KpiMethod; isFrench: boolean; results: PublicLandingActionAggregation | null }) {
+  const ResultPanel = METHOD_RUNTIME_RESULTS[method.key];
+  return <ResultPanel isFrench={isFrench} results={results} terrainResults={results?.impactTerrain ?? null} />;
+}
+function VolunteerResultPanel({ isFrench, results }: MethodRuntimeResultProps) {
+  return (
+<div className="space-y-4 rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
+            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
+              {isFrench ? "Participants et répartition des actions" : "Participants and action distribution"}
+            </h4>
+            {results ? (
+              <p className="text-sm text-slate-800">
+                <span className="mr-2 cmm-text-small">{isFrench ? "participants déclarés" : "reported participants"}</span>
+                <strong>{results.participantsTotal.toLocaleString("fr-FR")}</strong>
+              </p>
+            ) : (
+              <p className="text-xs leading-relaxed cmm-text-small">
+                {isFrench ? "Le résultat public n’est pas disponible dans cette génération de la page." : "The public result is unavailable in this page generation."}
+              </p>
+            )}
+            <ImpactTerrain2026ParticipantsPieChart
+              distribution={results?.actionDistribution ?? []}
+                participantsTotal={results?.participantsTotal ?? null}
+              isFrench={isFrench}
+            />
+          </div>
+  );
+}
+
+function WasteResultPanel({ isFrench, terrainResults }: MethodRuntimeResultProps) {
+  return (
+<div className="rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
+            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
+              {isFrench ? "Résultat public chargé" : "Loaded public result"}
+            </h4>
+            {terrainResults ? (
+              <div className="mt-3 grid gap-3 text-sm text-slate-800 sm:grid-cols-3">
+                <p>
+                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">kg</span>
+                  <strong>{terrainResults.wasteKg.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}</strong>
+                </p>
+                <p>
+                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "équivalence" : "equivalent"}</span>
+                  <strong>{terrainResults.wasteBagsEquivalent.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} {isFrench ? "sacs de 50 L" : "50 L bags"}</strong>
+                </p>
+                <p>
+                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "équivalence" : "equivalent"}</span>
+                  <strong>{terrainResults.wasteMechanicalBicyclesEquivalent.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} {isFrench ? "Vélib' mécaniques" : "mechanical Vélib'"}</strong>
+                </p>
+              </div>
+            ) : (
+              <p className="mt-2 text-xs leading-relaxed cmm-text-small">
+                {isFrench
+                  ? "Le résultat public n’est pas disponible dans cette génération de la page ; les formules restent documentées ci-dessous."
+                  : "The public result is unavailable in this page generation; the formulas remain documented below."}
+              </p>
+            )}
+          </div>
+  );
+}
+
+function ButtsResultPanel({ isFrench, terrainResults }: MethodRuntimeResultProps) {
+  return (
+<div className="space-y-4 rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
+            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
+              {isFrench ? "Résultats publics et qualification" : "Public results and qualification"}
+            </h4>
+            {terrainResults ? (
+              <div className="grid gap-3 text-sm text-slate-800 sm:grid-cols-3">
+                <p>
+                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "mégots déclarés" : "reported butts"}</span>
+                  <strong>{terrainResults.buttsTotal.toLocaleString("fr-FR")}</strong>
+                </p>
+                <p>
+                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "masse estimée" : "estimated mass"}</span>
+                  <strong>
+                    {terrainResults.estimatedButtsWeightKg === null
+                      ? isFrench
+                        ? "non calculable (état absent)"
+                        : "not calculable (missing condition)"
+                      : `${terrainResults.estimatedButtsWeightKg.toLocaleString("fr-FR", { maximumFractionDigits: 3 })} kg`}
+                  </strong>
+                </p>
+                <p>
+                  <span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "distance pédagogique" : "pedagogical distance"}</span>
+                  <strong>{terrainResults.buttsDistanceMeters.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} m</strong>
+                </p>
+              </div>
+            ) : null}
+            <ImpactTerrain2026ButtsPieChart results={terrainResults} isFrench={isFrench} />
+          </div>
+  );
+}
+
+function Co2ResultPanel({ isFrench, terrainResults }: MethodRuntimeResultProps) {
+  return (
+<div className="rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
+            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
+              {isFrench ? "Résultat proxy et conversions" : "Proxy result and conversions"}
+            </h4>
+            {terrainResults ? (
+              <div className="mt-3 grid gap-3 text-sm text-slate-800 sm:grid-cols-2">
+                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">CO₂e</span><strong>{terrainResults.co2eKg.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg</strong></p>
+                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "km voiture" : "car km"}</span><strong>{terrainResults.co2CarKilometers.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}</strong></p>
+                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "part Paris–Moscou voiture" : "Paris–Moscow car-trip share"}</span><strong>{terrainResults.co2ParisMoscowCarTrips.toLocaleString("fr-FR", { maximumFractionDigits: 4 })}</strong></p>
+                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "part de vol Paris–New York" : "Paris–New York flight share"}</span><strong>{terrainResults.co2ParisNewYorkFlightShares.toLocaleString("fr-FR", { maximumFractionDigits: 4 })}</strong></p>
+              </div>
+            ) : null}
+          </div>
+  );
+}
+
+function WaterResultPanel({ isFrench, terrainResults }: MethodRuntimeResultProps) {
+  return (
+<div className="rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
+            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
+              {isFrench ? "Résultat proxy et conversions" : "Proxy result and conversions"}
+            </h4>
+            {terrainResults ? (
+              <div className="mt-3 grid gap-3 text-sm text-slate-800 sm:grid-cols-3">
+                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "litres potentiels" : "potential liters"}</span><strong>{terrainResults.waterLiters.toLocaleString("fr-FR", { maximumFractionDigits: 0 })} L</strong></p>
+                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "piscines olympiques" : "Olympic pools"}</span><strong>{terrainResults.waterOlympicPools.toLocaleString("fr-FR", { maximumFractionDigits: 4 })}</strong></p>
+                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "années de consommation" : "consumption years"}</span><strong>{terrainResults.waterFrenchPersonYears.toLocaleString("fr-FR", { maximumFractionDigits: 4 })}</strong></p>
+              </div>
+            ) : null}
+          </div>
+  );
+}
+
+function SavingsResultPanel({ isFrench, results }: MethodRuntimeResultProps) {
+  return (
+<div className="rounded-2xl border border-rose-100 bg-rose-50/55 p-4">
+            <h4 className="cmm-text-caption font-black uppercase tracking-[0.2em] text-rose-700">
+              {isFrench ? "Deux estimations et fourchette" : "Two estimates and range"}
+            </h4>
+            {results?.streetCleaningSavings ? (
+              <div className="mt-3 grid gap-3 text-sm text-slate-800 sm:grid-cols-2">
+                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "estimation par la masse" : "waste-mass estimate"}</span><strong>{results.streetCleaningSavings.massEstimateEuros.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €</strong></p>
+                <p><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "estimation par le temps" : "action-time estimate"}</span><strong>{results.streetCleaningSavings.timeEstimateEuros.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €</strong></p>
+                <p className="sm:col-span-2"><span className="block cmm-text-caption uppercase tracking-[0.15em] cmm-text-small">{isFrench ? "fourchette" : "range"}</span><strong>{results.streetCleaningSavings.lowerBoundEuros.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}–{results.streetCleaningSavings.upperBoundEuros.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €</strong></p>
+              </div>
+            ) : null}
+          </div>
   );
 }

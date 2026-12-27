@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import type {
   JoinableActionHistoryItem,
   JoinableActionItem,
@@ -35,6 +35,119 @@ type LeaveActionResponse = {
   participationUpdatedAt: string | null;
   participantsCount: number;
 };
+
+function leaveNotice(
+  response: LeaveActionResponse,
+  french: boolean,
+  wasPending: boolean,
+  wasConfirmed: boolean,
+) {
+  if (response.alreadyCancelled) {
+    return french ? "Votre inscription était déjà annulée." : "Your registration was already cancelled.";
+  }
+  if (wasPending) {
+    return french ? "Votre demande d'inscription a été annulée." : "Your request has been cancelled.";
+  }
+  if (wasConfirmed) {
+    return french ? "Votre inscription a été annulée." : "Your registration was cancelled.";
+  }
+  return french ? "L'inscription a été annulée." : "The registration has been cancelled.";
+}
+
+function updateCancelledHistoryItem(
+  currentItem: JoinableActionItem | JoinableActionHistoryItem,
+  response: LeaveActionResponse,
+  nextPendingRequestsCount: number,
+) {
+  return {
+    ...currentItem,
+    joined: false,
+    awaitingApproval: false,
+    joinedAt: response.joinedAt,
+    participationStatus: response.participationStatus,
+    participationSource: response.participationSource,
+    participationUpdatedAt: response.participationUpdatedAt,
+    participantsCount: response.participantsCount,
+    pendingRequestsCount: nextPendingRequestsCount,
+    groupJoinEnabled: currentItem.groupJoinEnabled,
+  };
+}
+
+async function runLeaveSubmission({
+  actionId,
+  currentItem,
+  organizationId,
+  fr,
+  setLeavingId,
+  setNotice,
+  setItems,
+  setHistoryItems,
+  onQueueMutation,
+}: {
+  actionId: string;
+  currentItem: JoinableActionItem | JoinableActionHistoryItem | null;
+  organizationId?: string;
+  fr: boolean;
+  setLeavingId: (id: string | null) => void;
+  setNotice: (notice: string | null) => void;
+  setItems: Dispatch<SetStateAction<JoinableActionItem[]>>;
+  setHistoryItems: Dispatch<SetStateAction<JoinableActionHistoryItem[]>>;
+  onQueueMutation?: (actionId: string) => void;
+}) {
+  setLeavingId(actionId);
+  setNotice(null);
+  try {
+    const response = await fetch(`/api/actions/${encodeURIComponent(actionId)}/group-join`, {
+      method: "DELETE",
+      ...(organizationId
+        ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId }) }
+        : {}),
+    });
+    const payload = (await response.json()) as LeaveActionResponse | { error?: string };
+    if (!response.ok) {
+      const message =
+        typeof payload === "object" && payload && "error" in payload && payload.error
+          ? payload.error
+          : fr
+            ? "L'inscription n'a pas pu être annulée."
+            : "The registration could not be cancelled.";
+      setNotice(message);
+      return;
+    }
+
+    const cancelled = payload as LeaveActionResponse;
+    const wasPending = Boolean(currentItem?.awaitingApproval);
+    const wasConfirmed = Boolean(currentItem?.joined);
+    const nextPendingRequestsCount = Math.max(
+      0,
+      (currentItem?.pendingRequestsCount ?? 0) - (wasPending ? 1 : 0),
+    );
+    setItems((previous) => previous.map((item) => item.id === actionId
+      ? {
+          ...item,
+          joined: false,
+          awaitingApproval: false,
+          joinedAt: cancelled.joinedAt,
+          participationStatus: cancelled.participationStatus,
+          participationSource: cancelled.participationSource,
+          participationUpdatedAt: cancelled.participationUpdatedAt,
+          participantsCount: cancelled.participantsCount,
+          pendingRequestsCount: Math.max(0, item.pendingRequestsCount - (wasPending ? 1 : 0)),
+        }
+      : item));
+
+    if (currentItem) {
+      setHistoryItems((previous) => [
+        updateCancelledHistoryItem(currentItem, cancelled, nextPendingRequestsCount),
+        ...previous.filter((item) => item.id !== actionId),
+      ]);
+    }
+    setNotice(leaveNotice(cancelled, fr, wasPending, wasConfirmed));
+    onQueueMutation?.(actionId);
+  } finally {
+    setLeavingId(null);
+  }
+}
 
 export function useJoinFormSectionActions({
   fr,
@@ -209,90 +322,17 @@ export function useJoinFormSectionActions({
   async function submitLeave(actionId: string) {
     const currentItem = items.find((item) => item.id === actionId)
       ?? historyItems.find((item) => item.id === actionId) ?? null;
-    setLeavingId(actionId);
-    setNotice(null);
-
-    try {
-      const response = await fetch(`/api/actions/${encodeURIComponent(actionId)}/group-join`, {
-        method: "DELETE",
-        ...(organizationId ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId }) } : {}),
-      });
-
-      const payload = (await response.json()) as LeaveActionResponse | { error?: string };
-
-      if (!response.ok) {
-        const message =
-          typeof payload === "object" && payload && "error" in payload && payload.error
-            ? payload.error
-            : fr
-              ? "L'inscription n'a pas pu être annulée."
-              : "The registration could not be cancelled.";
-        setNotice(message);
-        return;
-      }
-
-      const cancelled = payload as LeaveActionResponse;
-      const wasPending = Boolean(currentItem?.awaitingApproval);
-      const wasConfirmed = Boolean(currentItem?.joined);
-      const nextPendingRequestsCount = Math.max(0, (currentItem?.pendingRequestsCount ?? 0) - (wasPending ? 1 : 0));
-
-      setItems((previous) =>
-        previous.map((item) =>
-          item.id === actionId
-            ? {
-                ...item,
-                joined: false,
-                awaitingApproval: false,
-                joinedAt: cancelled.joinedAt,
-                participationStatus: cancelled.participationStatus,
-                participationSource: cancelled.participationSource,
-                participationUpdatedAt: cancelled.participationUpdatedAt,
-                participantsCount: cancelled.participantsCount,
-                pendingRequestsCount: Math.max(0, item.pendingRequestsCount - (wasPending ? 1 : 0)),
-              }
-            : item,
-        ),
-      );
-
-      if (currentItem) {
-        setHistoryItems((previous) => [
-          {
-            ...currentItem,
-            joined: false,
-            awaitingApproval: false,
-            joinedAt: cancelled.joinedAt,
-            participationStatus: cancelled.participationStatus,
-            participationSource: cancelled.participationSource,
-            participationUpdatedAt: cancelled.participationUpdatedAt,
-            participantsCount: cancelled.participantsCount,
-            pendingRequestsCount: nextPendingRequestsCount,
-            groupJoinEnabled: currentItem.groupJoinEnabled,
-          },
-          ...previous.filter((item) => item.id !== actionId),
-        ]);
-      }
-
-      setNotice(
-        cancelled.alreadyCancelled
-          ? fr
-            ? "Votre inscription était déjà annulée."
-            : "Your registration was already cancelled."
-          : wasPending
-            ? fr
-              ? "Votre demande d'inscription a été annulée."
-              : "Your request has been cancelled."
-            : wasConfirmed
-              ? fr
-              ? "Votre inscription a été annulée."
-                : "Your registration was cancelled."
-              : fr
-                ? "L'inscription a été annulée."
-                : "The registration has been cancelled.",
-      );
-      onQueueMutation?.(actionId);
-    } finally {
-      setLeavingId(null);
-    }
+    await runLeaveSubmission({
+      actionId,
+      currentItem,
+      organizationId,
+      fr,
+      setLeavingId,
+      setNotice,
+      setItems,
+      setHistoryItems,
+      onQueueMutation,
+    });
   }
 
   function requestJoin(actionId: string) {

@@ -62,78 +62,11 @@ export function PromotionRequestForm({ currentRole, onSubmitted }: PromotionRequ
   );
 
   async function submitRequest() {
-    if (!acquire()) {
-      setError(
-        toAppError(new Error("Un envoi est déjà en cours. Réessayez dans un instant."), {
-          kind: "validation",
-          message: "Un envoi est déjà en cours. Réessayez dans un instant.",
-        }),
-      );
-      return;
-    }
-
-    setSubmitState("submitting");
-    setError(null);
-
-    try {
-      const response = await fetch("/api/community/promotion-requests", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          requestedRole,
-          motivation: motivation.trim(),
-          honeypot,
-          submittedAt: formStartedAt ?? Date.now(),
-        }),
-      });
-
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as
-          | { error?: string; kind?: string; message?: string }
-          | null;
-        throw toAppError(
-          new Error(body?.message ?? body?.error ?? "Impossible d'envoyer la demande."),
-          {
-            kind:
-              body?.kind === "validation"
-                ? "validation"
-                : body?.kind === "permission"
-                  ? "permission"
-                  : "server",
-            message: body?.message ?? body?.error ?? "Impossible d'envoyer la demande.",
-          },
-        );
-      }
-
-      setSubmitState("success");
-      setMotivation("");
-      setMotivationTouched(false);
-      setSubmitAttempted(false);
-      setError(null);
-      await onSubmitted?.();
-    } catch (error) {
-      const appError = isAppError(error)
-        ? error
-        : toAppError(error, {
-            kind: "server",
-            message: fr
-              ? "Une erreur inattendue est survenue. Réessayez."
-              : "An unexpected error occurred. Please try again.",
-          });
-      if (appError.kind === "network") {
-        notifyNetworkToast({
-          message: appError.message || defaultMessageForKind("network"),
-          onRetry: () => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ submitRequest().catch(() => undefined); },
-          onRefresh: () => window.location.reload(),
-        });
-        setSubmitState("idle");
-        return;
-      }
-      setSubmitState("error");
-      setError(appError);
-    } finally {
-      release();
-    }
+    await runPromotionRequestSubmission({
+      requestedRole, motivation, honeypot, formStartedAt, fr, acquire, release,
+      onSubmitted, retry: submitRequest, setSubmitState, setError, setMotivation,
+      setMotivationTouched, setSubmitAttempted,
+    });
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -146,39 +79,58 @@ export function PromotionRequestForm({ currentRole, onSubmitted }: PromotionRequ
   }
 
   if (options.length === 0) {
-    return (
-      <motion.section 
-        initial={{ opacity: 1, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-[2.5rem] border border-amber-500/20 bg-amber-500/5 backdrop-blur-3xl p-8"
-      >
-        <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none">
-           <ShieldCheck size={80} className="text-amber-400" />
-        </div>
-        <div className="relative z-10 space-y-4">
-          <div className="flex items-center gap-3">
-             <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
-                <ShieldCheck size={18} />
-             </div>
-             <p className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-400">
-               {fr ? "Privilèges Système" : "System Privileges"}
-             </p>
-          </div>
-          <h2 className="text-xl font-black text-white tracking-tight">
-            {fr
-              ? "Vous avez déjà un niveau de supervision élevé."
-              : "You already have a high supervision level."}
-          </h2>
-          <p className="text-sm font-bold text-slate-400 leading-relaxed max-w-md">
-            {fr
-              ? "Le formulaire de promotion est réservé aux profils de terrain et de coordination nécessitant des droits étendus."
-              : "The promotion form is reserved for field and coordination profiles requiring extended rights."}
-          </p>
-        </div>
-      </motion.section>
-    );
+    return <NoPromotionRequestAvailable fr={fr} />;
   }
 
+  return (
+    <PromotionRequestFormView
+      fr={fr}
+      options={options}
+      requestedRole={requestedRole}
+      setRequestedRole={setRequestedRole}
+      motivation={motivation}
+      setMotivation={setMotivation}
+      setMotivationTouched={setMotivationTouched}
+      honeypot={honeypot}
+      setHoneypot={setHoneypot}
+      motivationError={motivationError}
+      canSubmit={canSubmit}
+      submitState={submitState}
+      error={error}
+      setError={setError}
+      submitRequest={submitRequest}
+      handleSubmit={handleSubmit}
+    />
+  );
+}
+
+
+type PromotionRequestFormViewProps = {
+  fr: boolean;
+  options: Array<{ requestedRole: PromotionRequestTargetRole; label: string }>;
+  requestedRole: "elu" | "admin";
+  setRequestedRole: (role: "elu" | "admin") => void;
+  motivation: string;
+  setMotivation: (value: string) => void;
+  setMotivationTouched: (touched: boolean) => void;
+  honeypot: string;
+  setHoneypot: (value: string) => void;
+  motivationError: string | null;
+  canSubmit: boolean;
+  submitState: SubmitState;
+  error: AppError | null;
+  setError: (value: AppError | null) => void;
+  submitRequest: () => Promise<void>;
+  handleSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+};
+
+function PromotionRequestFormView(props: PromotionRequestFormViewProps) {
+  const {
+    fr, options, requestedRole, setRequestedRole, motivation, setMotivation,
+    setMotivationTouched,
+    honeypot, setHoneypot, motivationError, canSubmit, submitState, error,
+    setError, submitRequest, handleSubmit,
+  } = props;
   return (
     <motion.section 
       initial={{ opacity: 1, scale: 0.98 }}
@@ -379,4 +331,121 @@ export function PromotionRequestForm({ currentRole, onSubmitted }: PromotionRequ
       </div>
     </motion.section>
   );
+}
+
+function NoPromotionRequestAvailable({ fr }: { fr: boolean }) {
+  return (
+    <motion.section
+      initial={{ opacity: 1, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="relative overflow-hidden rounded-[2.5rem] border border-amber-500/20 bg-amber-500/5 backdrop-blur-3xl p-8"
+    >
+      <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none"><ShieldCheck size={80} className="text-amber-400" /></div>
+      <div className="relative z-10 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400"><ShieldCheck size={18} /></div>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-400">{fr ? "Privilèges Système" : "System Privileges"}</p>
+        </div>
+        <h2 className="text-xl font-black text-white tracking-tight">
+          {fr ? "Vous avez déjà un niveau de supervision élevé." : "You already have a high supervision level."}
+        </h2>
+        <p className="text-sm font-bold text-slate-400 leading-relaxed max-w-md">
+          {fr ? "Le formulaire de promotion est réservé aux profils de terrain et de coordination nécessitant des droits étendus." : "The promotion form is reserved for field and coordination profiles requiring extended rights."}
+        </p>
+      </div>
+    </motion.section>
+  );
+}
+
+async function runPromotionRequestSubmission({
+  requestedRole, motivation, honeypot, formStartedAt, fr, acquire, release,
+  onSubmitted, retry, setSubmitState, setError, setMotivation, setMotivationTouched,
+  setSubmitAttempted,
+}: {
+  requestedRole: PromotionRequestTargetRole;
+  motivation: string;
+  honeypot: string;
+  formStartedAt: number;
+  fr: boolean;
+  acquire: () => boolean;
+  release: () => void;
+  onSubmitted?: () => void | Promise<void>;
+  retry: () => Promise<void>;
+  setSubmitState: (state: SubmitState) => void;
+  setError: (error: AppError | null) => void;
+  setMotivation: (value: string) => void;
+  setMotivationTouched: (value: boolean) => void;
+  setSubmitAttempted: (value: boolean) => void;
+}) {
+  if (!acquire()) {
+    setError(toAppError(new Error("Un envoi est déjà en cours. Réessayez dans un instant."), {
+      kind: "validation",
+      message: "Un envoi est déjà en cours. Réessayez dans un instant.",
+    }));
+    return;
+  }
+
+  setSubmitState("submitting");
+  setError(null);
+  try {
+    const response = await fetch("/api/community/promotion-requests", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ requestedRole, motivation: motivation.trim(), honeypot, submittedAt: formStartedAt ?? Date.now() }),
+    });
+    if (!response.ok) {
+      const body = await readPromotionRequestError(response);
+      throw toAppError(new Error(body?.message ?? body?.error ?? "Impossible d'envoyer la demande."), {
+        kind: promotionRequestErrorKind(body?.kind),
+        message: body?.message ?? body?.error ?? "Impossible d'envoyer la demande.",
+      });
+    }
+    setSubmitState("success");
+    setMotivation("");
+    setMotivationTouched(false);
+    setSubmitAttempted(false);
+    setError(null);
+    await onSubmitted?.();
+  } catch (error) {
+    handlePromotionRequestFailure(error, { fr, retry, setSubmitState, setError });
+  } finally {
+    release();
+  }
+}
+
+async function readPromotionRequestError(response: Response) {
+  return (await response.json().catch(() => null)) as { error?: string; kind?: string; message?: string } | null;
+}
+
+function promotionRequestErrorKind(kind: string | undefined): "validation" | "permission" | "server" {
+  if (kind === "validation") return "validation";
+  if (kind === "permission") return "permission";
+  return "server";
+}
+
+function handlePromotionRequestFailure(error: unknown, {
+  fr, retry, setSubmitState, setError,
+}: {
+  fr: boolean;
+  retry: () => Promise<void>;
+  setSubmitState: (state: SubmitState) => void;
+  setError: (error: AppError | null) => void;
+}) {
+  const appError = isAppError(error)
+    ? error
+    : toAppError(error, {
+        kind: "server",
+        message: fr ? "Une erreur inattendue est survenue. Réessayez." : "An unexpected error occurred. Please try again.",
+      });
+  if (appError.kind === "network") {
+    notifyNetworkToast({
+      message: appError.message || defaultMessageForKind("network"),
+      onRetry: () => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ retry().catch(() => undefined); },
+      onRefresh: () => window.location.reload(),
+    });
+    setSubmitState("idle");
+    return;
+  }
+  setSubmitState("error");
+  setError(appError);
 }
