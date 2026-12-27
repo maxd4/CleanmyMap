@@ -43,94 +43,89 @@ type ActionsMapCanvasProps = {
   onResetFilters?: () => void;
 };
 
-export function ActionsMapCanvas({
-  items,
-  selectedActionId = null,
-  onSelectAction,
-  onClearSelection,
-  frameSelectedActionId = null,
-  fullViewport = false,
-  compact = false,
-  presentation = "default",
-  className,
-  tone = "sky",
-  onViewportChange,
-  onViewportInteraction,
-  initialViewport = null,
-  viewportRequest = null,
-  viewportRequestKey = 0,
-  recenterViewport = null,
-  sourceItems = items,
-  sourceCompleteness = "partial",
-  scoreScope: controlledScoreScope,
-  onScoreScopeChange,
-  displayMode: controlledDisplayMode,
-  onDisplayModeChange,
-  filters,
-  onZoneQueryChange,
-  onDateScopeChange,
-  onCategoryToggle,
-  onContextFilterChange,
-  onResetFilters,
-}: ActionsMapCanvasProps) {
-  const isEmerald = tone === "emerald";
-  const { isHomepagePreview, isMinimalPreview, mapCenter, mapZoom, logicalRecenterViewport, visibleLayers, predictiveHeatmapMode, setPredictiveHeatmapMode, plasticOriginsData, basemapMode, setBasemapMode, activePanel, setActivePanel, scoreScope, displayMode, handleDisplayModeChange, handleScoreScopeChange, categoryCounts, currentPlaceStateViews, toggleLayer, mainItems, trashSpotterItems, selectedItem } = useActionsMapCanvasState({ items, selectedActionId, compact, presentation, initialViewport, recenterViewport, sourceItems, sourceCompleteness, controlledScoreScope, onScoreScopeChange, controlledDisplayMode, onDisplayModeChange });
-  const { mapShellClasses, mapCanvasClass, layerButtonClasses } = resolveActionsMapCanvasTheme(isEmerald);
-  return (
-    <ActionsMapCanvasView
-      isHomepagePreview={isHomepagePreview}
-      isMinimalPreview={isMinimalPreview}
-      mapCenter={mapCenter}
-      mapZoom={mapZoom}
-      fullViewport={fullViewport}
-      mapShellClasses={mapShellClasses}
-      mapCanvasClass={mapCanvasClass}
-      className={className}
-      activePanel={activePanel}
-      setActivePanel={setActivePanel}
-      controls={{
-        filters,
-        onZoneQueryChange,
-        onDateScopeChange,
-        onCategoryToggle,
-        onContextFilterChange,
-        onResetFilters,
-        categoryCounts,
-        scoreScope,
-        onScoreScopeChange: handleScoreScopeChange,
-        displayMode,
-        onDisplayModeChange: handleDisplayModeChange,
-        visibleLayers,
-        toggleLayer,
-        layerButtonClasses,
-        basemapMode,
-        setBasemapMode,
-        plasticOriginsData,
-        predictiveHeatmapMode,
-        setPredictiveHeatmapMode,
-      }}
-      logicalRecenterViewport={logicalRecenterViewport}
-      tone={tone}
-      viewportRequest={viewportRequest}
-      viewportRequestKey={viewportRequestKey}
-      onViewportChange={onViewportChange}
-      onViewportInteraction={onViewportInteraction}
-      basemapMode={basemapMode}
-      mainItems={mainItems}
-      trashSpotterItems={trashSpotterItems}
-      visibleLayers={visibleLayers}
-      selectedActionId={selectedActionId}
-      onSelectAction={onSelectAction}
-      currentPlaceStateViews={currentPlaceStateViews}
-      selectedItem={selectedItem}
-      onClearSelection={onClearSelection}
-      frameSelectedActionId={frameSelectedActionId}
-      displayMode={displayMode}
-      scoreScope={scoreScope}
-      isEmerald={isEmerald}
-      plasticOriginsData={plasticOriginsData}
-      predictiveHeatmapMode={predictiveHeatmapMode}
-      setPredictiveHeatmapMode={setPredictiveHeatmapMode}
-    />
-  );
+type ActionsMapCanvasState = ReturnType<typeof useActionsMapCanvasState>;
+type ActionsMapCanvasTheme = ReturnType<typeof resolveActionsMapCanvasTheme>;
+
+export function ActionsMapCanvas(props: ActionsMapCanvasProps) {
+  const tone = props.tone ?? "sky";
+  const state = useActionsMapCanvasState({
+    items: props.items,
+    selectedActionId: props.selectedActionId ?? null,
+    compact: props.compact ?? false,
+    presentation: props.presentation ?? "default",
+    initialViewport: props.initialViewport ?? null,
+    recenterViewport: props.recenterViewport ?? null,
+    sourceItems: props.sourceItems ?? props.items,
+    sourceCompleteness: props.sourceCompleteness ?? "partial",
+    controlledScoreScope: props.scoreScope,
+    onScoreScopeChange: props.onScoreScopeChange,
+    controlledDisplayMode: props.displayMode,
+    onDisplayModeChange: props.onDisplayModeChange,
+  });
+  const theme = resolveActionsMapCanvasTheme(tone === "emerald");
+  return <ActionsMapCanvasComposition props={props} state={state} theme={theme} tone={tone} />;
+}
+
+function ActionsMapCanvasComposition({ props, state, theme, tone }: {
+  props: ActionsMapCanvasProps;
+  state: ActionsMapCanvasState;
+  theme: ActionsMapCanvasTheme;
+  tone: "sky" | "emerald";
+}) {
+  const { isHomepagePreview, isMinimalPreview, mapCenter, mapZoom, logicalRecenterViewport, visibleLayers, predictiveHeatmapMode, setPredictiveHeatmapMode, plasticOriginsData, basemapMode, setBasemapMode, activePanel, setActivePanel, scoreScope, displayMode, handleDisplayModeChange, handleScoreScopeChange, categoryCounts, currentPlaceStateViews, toggleLayer, mainItems, trashSpotterItems, selectedItem } = state;
+  return <ActionsMapCanvasView
+    isHomepagePreview={isHomepagePreview}
+    isMinimalPreview={isMinimalPreview}
+    mapCenter={mapCenter}
+    mapZoom={mapZoom}
+    fullViewport={props.fullViewport ?? false}
+    mapShellClasses={theme.mapShellClasses}
+    mapCanvasClass={theme.mapCanvasClass}
+    className={props.className}
+    activePanel={activePanel}
+    setActivePanel={setActivePanel}
+    controls={{
+      filters: props.filters,
+      onZoneQueryChange: props.onZoneQueryChange,
+      onDateScopeChange: props.onDateScopeChange,
+      onCategoryToggle: props.onCategoryToggle,
+      onContextFilterChange: props.onContextFilterChange,
+      onResetFilters: props.onResetFilters,
+      categoryCounts,
+      scoreScope,
+      onScoreScopeChange: handleScoreScopeChange,
+      displayMode,
+      onDisplayModeChange: handleDisplayModeChange,
+      visibleLayers,
+      toggleLayer,
+      layerButtonClasses: theme.layerButtonClasses,
+      basemapMode,
+      setBasemapMode,
+      plasticOriginsData,
+      predictiveHeatmapMode,
+      setPredictiveHeatmapMode,
+    }}
+    logicalRecenterViewport={logicalRecenterViewport}
+    tone={tone}
+    viewportRequest={props.viewportRequest ?? null}
+    viewportRequestKey={props.viewportRequestKey ?? 0}
+    onViewportChange={props.onViewportChange}
+    onViewportInteraction={props.onViewportInteraction}
+    basemapMode={basemapMode}
+    mainItems={mainItems}
+    trashSpotterItems={trashSpotterItems}
+    visibleLayers={visibleLayers}
+    selectedActionId={props.selectedActionId ?? null}
+    onSelectAction={props.onSelectAction}
+    currentPlaceStateViews={currentPlaceStateViews}
+    selectedItem={selectedItem}
+    onClearSelection={props.onClearSelection}
+    frameSelectedActionId={props.frameSelectedActionId ?? null}
+    displayMode={displayMode}
+    scoreScope={scoreScope}
+    isEmerald={tone === "emerald"}
+    plasticOriginsData={plasticOriginsData}
+    predictiveHeatmapMode={predictiveHeatmapMode}
+    setPredictiveHeatmapMode={setPredictiveHeatmapMode}
+  />;
 }
