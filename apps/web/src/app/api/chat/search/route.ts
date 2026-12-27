@@ -351,19 +351,22 @@ async function executeChatSearch({
   }
 }
 
+function resolveChatSearchRequest(request: Request): SearchRequest | { response: NextResponse } {
+  const search = parseSearchRequest(request);
+  if ("response" in search) return search;
+  if (search.channelType === "community" && search.topicId === "spogomi") {
+    return { response: NextResponse.json({ error: "Le salon global SPOGOMI a été remplacé par les salons de chaque événement." }, { status: 404 }) };
+  }
+  return search;
+}
+
 export async function GET(request: Request) {
   const { userId } = await auth();
   if (!userId) return unauthorizedJsonResponse();
-
   const identity = await getCurrentUserIdentity();
   if (!identity) return unauthorizedJsonResponse();
-
-  const search = parseSearchRequest(request);
+  const search = resolveChatSearchRequest(request);
   if ("response" in search) return search.response;
-  if (search.channelType === "community" && search.topicId === "spogomi") {
-    return NextResponse.json({ error: "Le salon global SPOGOMI a été remplacé par les salons de chaque événement." }, { status: 404 });
-  }
-
   const supabase = await getSupabaseClerkRlsClient();
   if (!supabase) {
     return NextResponse.json(
@@ -375,6 +378,5 @@ export async function GET(request: Request) {
     );
   }
   const serviceSupabase = getSupabaseServerClient(true);
-
   return executeChatSearch({ search, supabase, serviceSupabase, userId, identity });
 }

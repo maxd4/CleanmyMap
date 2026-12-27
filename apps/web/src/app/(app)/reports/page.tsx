@@ -9,6 +9,7 @@ import {
 } from "./page-orchestration";
 
 type ReportsPageProps = { searchParams: Promise<ReportsPageSearchParams> };
+type ReportsPageContext = Awaited<ReturnType<typeof loadReportsPageContext>>;
 
 export const metadata: Metadata = buildPageMetadata("/reports", {
   title: "Rapports d'impact",
@@ -16,8 +17,7 @@ export const metadata: Metadata = buildPageMetadata("/reports", {
   robots: { index: true, follow: true },
 });
 
-export default async function ReportsPage({ searchParams }: ReportsPageProps) {
-  const [context, resolvedSearchParams] = await Promise.all([loadReportsPageContext(), searchParams]);
+function renderReportsPage(context: ReportsPageContext, resolvedSearchParams: ReportsPageSearchParams) {
   const activeTab = resolveReportsTab(resolvedSearchParams.tab);
   const section = resolvedSearchParams.section ?? (resolvedSearchParams.tab === "files" ? "files" : resolvedSearchParams.tab === "library" ? "library" : undefined);
   if (!context.userId) return renderReportsAnonymousTab(activeTab, context.clerkReachable, section, context.locale, resolvedSearchParams.files, resolvedSearchParams.library);
@@ -36,4 +36,9 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     role: context.role,
     identity: context.identity,
   });
+}
+
+export default async function ReportsPage({ searchParams }: ReportsPageProps) {
+  const [context, resolvedSearchParams] = await Promise.all([loadReportsPageContext(), searchParams]);
+  return renderReportsPage(context, resolvedSearchParams);
 }

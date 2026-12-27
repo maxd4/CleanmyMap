@@ -46,6 +46,19 @@ type ChatScopedQuery = {
   limit: (count: number) => ChatQueryResult<ChatMessageRow>;
 };
 type ChatQueryFactory = () => ChatScopedQuery;
+type ChatRequester = {
+  userId: string;
+  identity: NonNullable<Awaited<ReturnType<typeof getCurrentUserIdentity>>>;
+};
+type ParsedChatGetRequest = Extract<ReturnType<typeof parseChatGetRequest>, { ok: true }>['data'];
+type ChatPageValidation = {
+  topicId: string | null;
+  topicIds: ReturnType<typeof getChatTopicIdsFromValidation>;
+} | { response: Response };
+type ChatPageClients = {
+  supabase: NonNullable<Awaited<ReturnType<typeof getSupabaseClerkRlsClient>>>;
+  serviceSupabase: ReturnType<typeof getSupabaseServerClient>;
+};
 
 function buildTerritoryScopeQueryFactories({
   createMessageQuery,
@@ -324,7 +337,7 @@ function parseChatGetRequest(
 }
 
 async function resolveChatIdentity(): Promise<
-  { userId: string; identity: NonNullable<Awaited<ReturnType<typeof getCurrentUserIdentity>>> } | Response
+  ChatRequester | Response
 > {
   const { userId } = await auth();
   if (!userId) return unauthorizedJsonResponse();
@@ -409,43 +422,27 @@ async function executeChatPage({
   }
 }
 
-export async function GET(request: Request) {
-  const requester = await resolveChatIdentity();
-  if (requester instanceof Response) return requester;
-  const { userId, identity } = requester;
-
-  const parsedRequest = parseChatGetRequest(request);
-  if (!parsedRequest.ok) return parsedRequest.response;
-  const {
-    channelType,
-    recipientId,
-    requestedTopicId,
-    requestedArrondissement,
-    requestedZoneName,
-    requestedMessageId,
-    requestedActionId,
-    beforeCursor,
-  } = parsedRequest.data;
+async function validateChatPageRequest(data: ParsedChatGetRequest): Promise<ChatPageValidation> {
+  const { channelType, requestedTopicId, recipientId, requestedActionId } = data;
   if (channelType === "community" && requestedTopicId === "spogomi") {
-    return NextResponse.json({ error: "Le salon global SPOGOMI a été remplacé par les salons de chaque événement." }, { status: 404 });
+    return { response: NextResponse.json({ error: "Le salon global SPOGOMI a été remplacé par les salons de chaque événement." }, { status: 404 }) };
   }
   const topicValidation = validateTopicRequestForChannel(channelType, requestedTopicId);
-  const topicId = topicValidation.topicId;
-  const topicIds = getChatTopicIdsFromValidation(topicValidation);
-
   if (channelType === "dm" && recipientId) {
     try {
       if (!(await isVerifiedNonE2EClerkUserId(recipientId))) {
-        return NextResponse.json({ error: "Conversation indisponible" }, { status: 404 });
+        return { response: NextResponse.json({ error: "Conversation indisponible" }, { status: 404 }) };
       }
     } catch {
-      return NextResponse.json({ error: "Connexion sécurisée indisponible" }, { status: 503 });
+      return { response: NextResponse.json({ error: "Connexion sécurisée indisponible" }, { status: 503 }) };
     }
   }
-
   const actionChannelError = validateActionChannelParams(channelType, requestedActionId);
-  if (actionChannelError) return actionChannelError;
+  if (actionChannelError) return { response: actionChannelError };
+  return { topicId: topicValidation.topicId, topicIds: getChatTopicIdsFromValidation(topicValidation) };
+}
 
+async function resolveChatPageClients(): Promise<ChatPageClients | Response> {
   const supabase = await getSupabaseClerkRlsClient();
   if (!supabase) {
     return NextResponse.json(
@@ -456,9 +453,22 @@ export async function GET(request: Request) {
       { status: 503 },
     );
   }
-  const serviceSupabase = getSupabaseServerClient(true);
+  return { supabase, serviceSupabase: getSupabaseServerClient(true) };
+}
 
-  const accessContext = await loadChatAccessContext(serviceSupabase, userId, {
+export async function GET(request: Request) {
+  const requester = await resolveChatIdentity();
+  if (requester instanceof Response) return requester;
+  const { userId, identity } = requester;
+  const parsedRequest = parseChatGetRequest(request);
+  if (!parsedRequest.ok) return parsedRequest.response;
+  const validation = await validateChatPageRequest(parsedRequest.data);
+  if ("response" in validation) return validation.response;
+  const clients = await resolveChatPageClients();
+  if (clients instanceof Response) return clients;
+  const { channelType, recipientId, requestedMessageId, requestedActionId, requestedArrondissement, requestedZoneName, beforeCursor } = parsedRequest.data;
+
+  const accessContext = await loadChatAccessContext(clients.serviceSupabase, userId, {
     requestedZoneName,
     requestedArrondissement,
     channelType,
@@ -472,5 +482,5 @@ export async function GET(request: Request) {
     hasValidZone,
   } = accessContext;
 
-  return executeChatPage({ supabase, serviceSupabase, userId, channelType, topicId, topicIds, recipientId, requestedMessageId, requestedActionId, beforeCursor, hasExplicitTerritoryContext, hasValidZone, zoneContext, zoneName, activeRole: identity.activeRole });
+  return executeChatPage({ ...clients, userId, channelType, topicId: validation.topicId, topicIds: validation.topicIds, recipientId, requestedMessageId, requestedActionId, beforeCursor, hasExplicitTerritoryContext, hasValidZone, zoneContext, zoneName, activeRole: identity.activeRole });
 }

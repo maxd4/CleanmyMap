@@ -14,9 +14,9 @@ export const metadata: Metadata = buildPageMetadata("/learn/comprendre", {
 // The editorial guide is public, stable and contains no user-scoped server data.
 export const revalidate = 86400;
 
-export default function LearnVulgarisationPage() {
-  const publishedPolicies = getPublishedEnvironmentalPolicies(ENVIRONMENTAL_POLICY_REGISTRY);
-  const presidentialArchive = getPublicPresidentialArchive();
+const publishedPolicies = getPublishedEnvironmentalPolicies(ENVIRONMENTAL_POLICY_REGISTRY);
+const presidentialArchive = getPublicPresidentialArchive();
 
+export default function LearnVulgarisationPage() {
   return <LearnComprendrePageContent publishedPolicies={publishedPolicies} presidentialArchive={presidentialArchive} />;
 }
