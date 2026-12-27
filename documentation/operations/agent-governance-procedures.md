@@ -488,33 +488,38 @@ peut être publié indépendamment si cela ne requiert ni réécriture ni inclus
 d'un commit non conforme. Les fichiers dirty étrangers non repris ne bloquent
 pas une publication indépendante.
 
-L'unique exception de récupération d'une chaîne locale non publiable est
-`npm run recover:unpublished-chain -- --manifest=<json>`, selon
-`scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md` et son implémentation testée. Elle ne
-s'applique qu'à des commits strictement non publiés, linéaires au-dessus d'un
-`origin/main` fraîchement vérifié, quand l'attribution originale est invalide,
-manquante ou liée à un parent historique qui diffère du parent Git réel. Elle
-est couverte par l'autorisation permanente du propriétaire : toute demande
-d'implémentation ou de publication autorise la récupération contrôlée nécessaire
-à sa réalisation. Aucune confirmation supplémentaire n'est demandée lorsque le
-manifeste stable et le `--dry-run` prouvent le rejeu exact. Avant toute mutation,
-établir et consigner le manifeste et le plan `--dry-run`, incluant la base, le
-`HEAD`, les commits et leur preuve d'attribution; cette présentation ne suspend
-pas le travail. Cette autorisation ne crée ni ne remplace la preuve d'attribution
-originale. En cas d'évolution concurrente ou d'échec transitoire, réobserver les
-refs, l'index et le worktree, reconstruire le candidat depuis l'état réconcilié,
-réexécuter le dry-run et poursuivre tant qu'une tentative sûre reste possible;
-ne pas clôturer partiellement sur le seul premier échec. Le mécanisme doit préserver
-les commits et objets originaux sous ref dédiée ainsi qu'un backup vérifié des
-intentions, attestations, patches binaires, index brut, staging et fichiers
-dirty/untracked. Il reconstruit uniquement les deltas démontrés, prépare une
-nouvelle intention authentique liée au parent reconstruit avant chaque nouveau
-commit, conserve les attestations originales sans les valider ni les réutiliser,
-et vérifie l'équivalence du tree final et l'empreinte de l'état partagé avant
-une mise à jour CAS de `main`. Aucun objet ni ref distante n'est réécrit; après
-récupération, seul `npm run publish:main` peut publier le préfixe vérifié en
-fast-forward. En cas d'ambiguïté, conflit ou preuve insuffisante, ne pas muter
-`main`; garder le backup et isoler la chaîne bloquée.
+Comme unique développeur, l'agent est autorisé par défaut et sans confirmation
+à reconstruire toute chaîne locale non publiée `origin/main..HEAD`, y compris un
+commit sans intent précommit et ses descendants. Les commits d'origine et leur
+provenance restent archivés, jamais attestés rétroactivement. Appliquer les
+quatre étapes suivantes :
+
+1. Après `git fetch origin main`, relever base, `HEAD`, chaîne first-parent et
+   état index/worktree. Créer puis vérifier `refs/cleanmymap/recovery/<id>` vers
+   l'ancien `HEAD`; sauvegarder index brut, patches binaires et octets, modes et
+   liens de toutes les entrées staged, unstaged et untracked.
+2. Inventorier et vérifier chaque delta dans l'ordre. Si un intent source manque,
+   prouver depuis les objets locaux le parent, l'arbre, les chemins et le hash du
+   patch exact; une preuve insuffisante ou un conflit impose de garder le backup
+   et de résoudre le contenu, sans fabriquer d'attestation. Préserver les hunks
+   dirty étrangers. Un `D` indexé avec un `??` homonyme ne peut être retiré de
+   l'index que si octets et mode du fichier sur disque sont identiques à `HEAD`
+   et si cela bloque la récupération; rétablir alors l'entrée exacte de `HEAD`.
+3. Rejouer les deltas démontrés dans l'ordre depuis la base distante, sur index
+   isolé. Avant chaque nouveau commit, préparer un intent lié au nouveau parent,
+   arbre, chemins et preuves; créer et publier chaque commit par
+   `npm run publish:main`. Conserver toute la chaîne d'origine sous la ref dédiée.
+4. Rafraîchir `origin/main`, vérifier la plage d'attribution, la parité du tree,
+   l'index/worktree préservés et la CI des SHA publiés. Supprimer la ref temporaire
+   seulement après parité confirmée. Ne jamais réécrire ni forcer `origin/main`.
+
+`npm run recover:unpublished-chain -- --manifest=<json>` et son `--dry-run`
+restent le chemin canonique quand les preuves qu'il accepte suffisent. Pour une
+source sans intent, les objets Git locaux prouvent le patch; cette preuve ne
+remplace pas l'intent neuf préalable exigé sur chaque commit reconstruit. Après
+un échec transitoire ou une avance concurrente, réobserver refs, index et
+worktree, actualiser le manifeste et reprendre le rejeu sûr sans attendre une
+confirmation propriétaire.
 
 Préserver intégralement les fichiers et hunks dirty étrangers, leur staging et
 les fichiers non suivis; leur présence seule ne bloque jamais un push

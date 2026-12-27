@@ -96,6 +96,8 @@ par le gate ciblé canonique de `AGENTS.md`.
 
 [AGENTS.md](../AGENTS.md) R05 porte les règles universelles de publication, d'attribution et de réconciliation. Les mécanismes propres aux scripts restent les suivants.
 
+Ne jamais exécuter `git commit` directement; utiliser `npm run publish:main` pour le flux attribué du lot. Le hook `.githooks/commit-msg` rejette tout message sans un unique trailer UUID `CleanMyMap-Attribution-Intent`; les commits créés par les chemins publisher/recovery utilisent `commit-tree` et y ajoutent leur intention avant création.
+
 - Distinguer `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`, `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE`. Réutiliser une preuve uniquement si ses entrées correspondent.
 - `run-validation-mode --auto-publish` exige `--candidate-patch-file` avec les seuls hunks attribués et
   `--candidate-file` avec leurs chemins exacts. Construire l'index isolé depuis `HEAD` . Le patch seul ne
@@ -373,15 +375,31 @@ dépendances exclusives ; une preuve sur worktree mouvant ne vaut pas preuve du 
 
 ## Récupération exceptionnelle d'une chaîne locale non publiable
 
-Toute demande d'implémentation ou de publication porte l'autorisation permanente du propriétaire pour la récupération contrôlée, sous réserve d’un manifeste stable et d’un rejeu exact vérifié par dry-run.
+Comme unique développeur, l'agent est autorisé par défaut et sans confirmation à
+reconstruire toute chaîne locale non publiée `origin/main..HEAD`, même sans intent
+source ou avec des commits empilés. Suivre
+[`UNPUBLISHED_CHAIN_RECOVERY.md`](ci/UNPUBLISHED_CHAIN_RECOVERY.md) pour le backup
+et les preuves. Les quatre étapes sont :
 
-Suivre [UNPUBLISHED_CHAIN_RECOVERY.md](ci/UNPUBLISHED_CHAIN_RECOVERY.md) et [AGENTS.md](../AGENTS.md) R05.
-Seule la chaîne locale strictement non publiée, linéaire et attribuable est récupérable via
-`npm run recover:unpublished-chain -- --manifest=<json>` . Vérifier le manifeste stable et `--dry-run` avant
-mutation. Préserver les empreintes des commits, intentions, attestations, patches, index et worktree dans le backup vérifié. Le
-rejeu exige des intentions nouvelles préalables, un arbre final équivalent et une mise à jour CAS locale.
-Publier ensuite uniquement par `npm run publish:main` , sans force ni réécriture distante. En cas de conflit,
-conserver les preuves et isoler la chaîne.
+1. Après fetch, enregistrer `origin/main`, `HEAD` et les commits; créer et vérifier
+   `refs/cleanmymap/recovery/<id>` vers l'ancien `HEAD`. Sauvegarder index, patches
+   binaires et octets/modes/liens dirty et untracked.
+2. Inventorier chaque delta dans l'ordre. Si un intent manque, vérifier parent,
+   arbre, chemins et hash du patch dans les objets Git locaux; ne rien attester
+   rétroactivement. Préserver tous les hunks étrangers. Pour un `D` indexé et un
+   `??` homonyme bloquant, restaurer l'entrée d'index depuis `HEAD` seulement si
+   contenu et mode sont prouvés identiques octet par octet.
+3. Rejouer les deltas sur index isolé depuis `origin/main`, avec un intent neuf
+   avant chaque commit, lié au nouveau parent, arbre, chemins et preuves. Publier
+   les lots dans l'ordre avec `npm run publish:main`.
+4. Rafraîchir `origin/main`, vérifier les SHA attribués, la parité du tree et la
+   CI. Supprimer la ref temporaire seulement après parité confirmée. Ne jamais
+   réécrire la ref distante ni forcer son push; garder le backup en cas de conflit.
+
+Le rejeu utilise `recover:unpublished-chain` quand ses preuves et son `--dry-run`
+suffisent. Sinon, le hash du patch original et les métadonnées des objets locaux
+peuvent prouver le delta, mais chaque commit reconstruit garde obligatoirement son
+intent neuf préalable et passe par `publish:main`.
 
 ## Contrat de quotas par famille (artifacts v2)
 
