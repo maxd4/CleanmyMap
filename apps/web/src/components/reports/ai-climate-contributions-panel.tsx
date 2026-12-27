@@ -1,18 +1,41 @@
 import { calculateClimateContributions, CLOUD_ALTERNATIVES, CLIMATE_ACTIONS, CONTRIBUTION_REVIEWED_ON, type ContributionEstimate } from "@/lib/environmental-impact-estimator/ai-climate-contributions";
 
-export function AiClimateContributionsPanel({ estimate, isFrench = true }: { estimate: ContributionEstimate; isFrench?: boolean }) {
-  const result = calculateClimateContributions(estimate);
-  if (!result) return null;
-  const fr = isFrench;
-  const locale = fr ? "fr" : "en";
-  const number = (n: number | null, unit: string) => n === null ? "NA" : `${new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumSignificantDigits: 4 }).format(n)} ${unit}`;
-  const money = (n: number | null, currency: string) => n === null ? "NA" : new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { style: "currency", currency, maximumFractionDigits: 4 }).format(n);
-  const columns = [
+function offerKindLabel(kind: string, fr: boolean): string {
+  if (kind === "REMOVAL") return fr ? "Retrait" : "Removal";
+  if (kind === "AVOIDANCE") return fr ? "Contribution / évitement" : "Contribution / avoidance";
+  return fr ? "Projet" : "Project";
+}
+
+type ClimateResult = NonNullable<ReturnType<typeof calculateClimateContributions>>;
+
+function buildContributionColumns(result: ClimateResult, fr: boolean) {
+  return [
     { key: "current", label: fr ? "Opérationnel estimé" : "Estimated operational" },
     { key: "fr", label: "France (simulation)" },
     { key: "us", label: fr ? "USA (simulation)" : "US (simulation)" },
     ...(result.targets.partial === null ? [] : [{ key: "partial" as const, label: fr ? "ACV partielle estimée" : "Estimated partial LCA" }]),
   ] as const;
+}
+
+function formatContributionNumber(value: number | null, unit: string, fr: boolean): string {
+  if (value === null) return "NA";
+  const formatted = new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumSignificantDigits: 4 }).format(value);
+  return `${formatted} ${unit}`;
+}
+
+function formatContributionMoney(value: number | null, currency: string, fr: boolean): string {
+  if (value === null) return "NA";
+  return new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { style: "currency", currency, maximumFractionDigits: 4 }).format(value);
+}
+
+export function AiClimateContributionsPanel({ estimate, isFrench = true }: { estimate: ContributionEstimate; isFrench?: boolean }) {
+  const result = calculateClimateContributions(estimate);
+  if (!result) return null;
+  const fr = isFrench;
+  const locale = fr ? "fr" : "en";
+  const number = (value: number | null, unit: string) => formatContributionNumber(value, unit, fr);
+  const money = (value: number | null, currency: string) => formatContributionMoney(value, currency, fr);
+  const columns = buildContributionColumns(result, fr);
   const max = Math.max(result.targets.us ?? 0, result.targets.fr ?? 0);
   return <section className="mt-5 space-y-4 rounded-xl border border-slate-200 bg-white p-4" aria-label={fr ? "Réduire son empreinte et contribuer au climat" : "Reduce your footprint and contribute to climate action"}>
     <h3 className="text-lg font-bold text-slate-950">{fr ? "Réduire son empreinte et contribuer au climat" : "Reduce your footprint and contribute to climate action"}</h3>
@@ -27,7 +50,7 @@ export function AiClimateContributionsPanel({ estimate, isFrench = true }: { est
     <h4 className="font-bold">{fr ? "Coûts indicatifs et actions alternatives" : "Indicative costs and alternative actions"}</h4>
     <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="sr-only">{fr ? "Contributions climatiques par scénario" : "Climate contributions by scenario"}</caption><thead><tr><th scope="col">{"Option"}</th>{columns.map(col => <th className="p-2" key={col.key} scope="col">{col.label}</th>)}</tr></thead><tbody>
       <tr className="border-t"><th scope="row">{fr ? "CO₂e de référence" : "Reference CO₂e"}</th>{columns.map(col => <td className="p-2" key={col.key}>{number(result.targets[col.key], "kg")}</td>)}</tr>
-      {result.costs.map(offer => <tr key={offer.id} className="border-t"><th scope="row" className="py-2 font-medium"><a className="underline" href={offer.url} target="_blank" rel="noopener noreferrer" aria-label={`${offer.name} (${fr ? "ouvre dans un nouvel onglet" : "opens in a new tab"})`} aria-describedby="cmm-new-tab-hint">{offer.name}</a><span className="block text-xs font-normal">{offer.perTonne === null ? (fr ? "Sur devis" : "Quote required") : `${offer.perTonne} ${offer.currency}/t`} · {offer.kind === "REMOVAL" ? (fr ? "Retrait" : "Removal") : offer.kind === "AVOIDANCE" ? (fr ? "Contribution / évitement" : "Contribution / avoidance") : (fr ? "Projet" : "Project")} · <a className="underline" href={offer.source} target="_blank" rel="noopener noreferrer" aria-label={fr ? "Source (ouvre dans un nouvel onglet)" : "Source (opens in a new tab)"} aria-describedby="cmm-new-tab-hint">{"source"}</a><br />{offer.note[locale]}</span></th>{columns.map(col => <td key={col.key} className="p-2">{offer.perTonne === null ? (fr ? "Sur devis" : "Quote") : money(offer.amounts[col.key], offer.currency)}</td>)}</tr>)}
+      {result.costs.map(offer => <tr key={offer.id} className="border-t"><th scope="row" className="py-2 font-medium"><a className="underline" href={offer.url} target="_blank" rel="noopener noreferrer" aria-label={`${offer.name} (${fr ? "ouvre dans un nouvel onglet" : "opens in a new tab"})`} aria-describedby="cmm-new-tab-hint">{offer.name}</a><span className="block text-xs font-normal">{offer.perTonne === null ? (fr ? "Sur devis" : "Quote required") : `${offer.perTonne} ${offer.currency}/t`} · {offerKindLabel(offer.kind, fr)} · <a className="underline" href={offer.source} target="_blank" rel="noopener noreferrer" aria-label={fr ? "Source (ouvre dans un nouvel onglet)" : "Source (opens in a new tab)"} aria-describedby="cmm-new-tab-hint">{"source"}</a><br />{offer.note[locale]}</span></th>{columns.map(col => <td key={col.key} className="p-2">{offer.perTonne === null ? (fr ? "Sur devis" : "Quote") : money(offer.amounts[col.key], offer.currency)}</td>)}</tr>)}
       <tr className="border-t"><th scope="row">{fr ? "Distance automobile indicative évitable (proxy ADEME historique)" : "Illustrative avoidable car distance (historical ADEME proxy)"}</th>{columns.map(col => <td key={col.key} className="p-2">{number(result.carKm[col.key], "km")}</td>)}</tr>
     </tbody></table></div>
     <p className="text-xs text-slate-600">{fr ? "Prix consultés le" : "Prices checked on"} {CONTRIBUTION_REVIEWED_ON}. {fr ? "Calcul au prorata, pas un devis ni une preuve de retrait; vérifier minimum, taxes, méthode, délai et retrait unique du crédit. Les euros et dollars restent distincts. L’ACV partielle actuelle est affichée séparément; la référence France ne recalcule pas l’incorporé. Émissions évitées et retraits ne sont pas interchangeables." : "Pro-rata estimates, not quotes or proof of removal; check minimum, taxes, method, delivery and unique credit retirement. EUR and USD are not converted. Current partial LCA is separate; France does not recalculate embodied carbon. Avoidance and removal are not interchangeable."}</p>
