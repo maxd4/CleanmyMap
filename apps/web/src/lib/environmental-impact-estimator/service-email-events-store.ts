@@ -17,6 +17,17 @@ export type ServiceEmailEventStatus =
   | "missing_config"
   | "error";
 
+export type EmailQuotaReservation = {
+  idempotencyKey: string;
+  recipientCount: number;
+};
+
+export type EmailQuotaReservationResult =
+  | { status: "reserved" }
+  | { status: "already_confirmed"; messageId: string | null }
+  | { status: "in_progress" }
+  | { status: "quota_exceeded"; remaining: number };
+
 export type ServiceEmailEvent = {
   at: string;
   provider: "resend" | "mock";
@@ -25,6 +36,7 @@ export type ServiceEmailEvent = {
   subject: string;
   status: ServiceEmailEventStatus;
   messageId: string | null;
+  idempotencyKey?: string;
   meta?: Record<string, unknown>;
 };
 
@@ -131,6 +143,7 @@ export async function appendServiceEmailEvent(event: ServiceEmailEvent): Promise
         subject: event.subject,
         status: event.status,
         message_id: event.messageId,
+        idempotency_key: event.idempotencyKey ?? null,
         meta: event.meta ?? {},
       });
       if (!result.error) {
@@ -194,4 +207,54 @@ export async function countServiceEmailRecipientsForActorSince(params: {
       filterServiceEmailEventsForActorSince(records, filterParams)
         .reduce((total, entry) => total + (Number.isFinite(entry.recipientCount) ? entry.recipientCount : 0), 0),
   );
+}
+
+export async function reserveServiceEmailRecipients(params: {
+  actorUserId: string;
+  reservation: EmailQuotaReservation;
+  limit: number;
+}): Promise<EmailQuotaReservationResult> {
+  if (!canUseSupabaseServerPersistence()) {
+    throw new Error("Atomic email quota reservations require Supabase persistence.");
+  }
+  const { data, error } = await getSupabaseServerClient(true).rpc(
+    "reserve_service_email_recipients",
+    {
+      p_actor_user_id: params.actorUserId,
+      p_idempotency_key: params.reservation.idempotencyKey,
+      p_recipient_count: params.reservation.recipientCount,
+      p_daily_limit: params.limit,
+    },
+  );
+  if (error) throw new Error("Atomic email quota reservation failed.");
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || typeof row !== "object") throw new Error("Invalid email quota reservation response.");
+  const result = row as Record<string, unknown>;
+  if (result.status === "reserved") return { status: "reserved" };
+  if (result.status === "already_confirmed") {
+    return { status: "already_confirmed", messageId: typeof result.message_id === "string" ? result.message_id : null };
+  }
+  if (result.status === "in_progress") return { status: "in_progress" };
+  if (result.status === "quota_exceeded") {
+    return { status: "quota_exceeded", remaining: Number(result.remaining ?? 0) };
+  }
+  throw new Error("Unknown email quota reservation response.");
+}
+
+export async function finishServiceEmailReservation(params: {
+  actorUserId: string;
+  idempotencyKey: string;
+  status: "confirmed" | "rejected" | "uncertain";
+  messageId?: string | null;
+}): Promise<void> {
+  if (!canUseSupabaseServerPersistence()) {
+    throw new Error("Email quota reconciliation requires Supabase persistence.");
+  }
+  const { error } = await getSupabaseServerClient(true).rpc("finish_service_email_reservation", {
+    p_actor_user_id: params.actorUserId,
+    p_idempotency_key: params.idempotencyKey,
+    p_status: params.status,
+    p_message_id: params.messageId ?? null,
+  });
+  if (error) throw new Error("Email quota reservation reconciliation failed.");
 }

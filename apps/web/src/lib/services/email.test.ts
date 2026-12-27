@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const appendServiceEmailEventMock = vi.hoisted(() => vi.fn());
 const countServiceEmailRecipientsForActorSinceMock = vi.hoisted(() => vi.fn());
+const reserveServiceEmailRecipientsMock = vi.hoisted(() => vi.fn());
+const finishServiceEmailReservationMock = vi.hoisted(() => vi.fn());
 const getResendClientMock = vi.hoisted(() => vi.fn());
 const resolveEmailFromMock = vi.hoisted(() => vi.fn());
 const resolveEmailReplyToMock = vi.hoisted(() => vi.fn());
@@ -11,6 +13,8 @@ const logWarningMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/environmental-impact-estimator/service-email-events-store", () => ({
   appendServiceEmailEvent: appendServiceEmailEventMock,
   countServiceEmailRecipientsForActorSince: countServiceEmailRecipientsForActorSinceMock,
+  reserveServiceEmailRecipients: reserveServiceEmailRecipientsMock,
+  finishServiceEmailReservation: finishServiceEmailReservationMock,
 }));
 
 vi.mock("@/lib/email-config", () => ({
@@ -32,6 +36,8 @@ describe("email service", () => {
     vi.resetModules();
     vi.clearAllMocks();
     countServiceEmailRecipientsForActorSinceMock.mockResolvedValue(0);
+    reserveServiceEmailRecipientsMock.mockResolvedValue({ status: "reserved" });
+    finishServiceEmailReservationMock.mockResolvedValue(undefined);
     resolveEmailFromMock.mockReturnValue("CleanMyMap <noreply@cleanmymap.fr>");
     resolveEmailReplyToMock.mockReturnValue("contact@cleanmymap.fr");
     getResendClientMock.mockReturnValue({
@@ -42,7 +48,7 @@ describe("email service", () => {
   });
 
   it("blocks an actor after two sent emails in the daily window", async () => {
-    countServiceEmailRecipientsForActorSinceMock.mockResolvedValue(2);
+    reserveServiceEmailRecipientsMock.mockResolvedValue({ status: "quota_exceeded", remaining: 0 });
 
     const { sendEmail, isEmailQuotaExceededError } = await import("./email");
     expect.hasAssertions();
@@ -65,11 +71,13 @@ describe("email service", () => {
       });
     }
 
-    expect(getResendClientMock).not.toHaveBeenCalled();
+    expect(getResendClientMock.mock.results.some((result) => result.value?.emails?.send?.mock?.calls?.length > 0)).toBe(false);
     expect(appendServiceEmailEventMock).not.toHaveBeenCalled();
-    expect(countServiceEmailRecipientsForActorSinceMock).toHaveBeenCalledWith(
-      expect.objectContaining({ actorUserId: "user_123", statuses: ["sent"] }),
-    );
+    expect(reserveServiceEmailRecipientsMock).toHaveBeenCalledWith(expect.objectContaining({
+      actorUserId: "user_123",
+      reservation: expect.objectContaining({ recipientCount: 1 }),
+      limit: 2,
+    }));
   });
 
   it("records a sent email event when resend succeeds", async () => {
@@ -99,7 +107,7 @@ describe("email service", () => {
       subject: "Hello",
       html: "<p>Bonjour</p>",
       replyTo: "contact@cleanmymap.fr",
-    });
+    }, { idempotencyKey: expect.any(String) });
     expect(appendServiceEmailEventMock).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: "resend",
@@ -114,13 +122,18 @@ describe("email service", () => {
     expect(appendServiceEmailEventMock.mock.calls[0][0]).toMatchObject({
       at: expect.any(String),
     });
-    expect(countServiceEmailRecipientsForActorSinceMock).toHaveBeenCalledWith(
-      expect.objectContaining({ actorUserId: "user_123", statuses: ["sent"] }),
-    );
+    expect(reserveServiceEmailRecipientsMock).toHaveBeenCalledWith(expect.objectContaining({
+      reservation: expect.objectContaining({ recipientCount: 2 }),
+    }));
+    expect(finishServiceEmailReservationMock).toHaveBeenCalledWith(expect.objectContaining({
+      actorUserId: "user_123",
+      status: "confirmed",
+      messageId: "email_123",
+    }));
   });
 
   it("skips the actor quota only for an explicitly exempt transactional email", async () => {
-    countServiceEmailRecipientsForActorSinceMock.mockResolvedValue(2);
+    reserveServiceEmailRecipientsMock.mockResolvedValue({ status: "quota_exceeded", remaining: 0 });
     const sendMock = vi.fn().mockResolvedValue({
       data: { id: "email_transactional_123" },
       error: null,
@@ -139,7 +152,7 @@ describe("email service", () => {
       }),
     ).resolves.toEqual({ id: "email_transactional_123", status: "sent" });
 
-    expect(countServiceEmailRecipientsForActorSinceMock).not.toHaveBeenCalled();
+    expect(reserveServiceEmailRecipientsMock).not.toHaveBeenCalled();
     expect(appendServiceEmailEventMock).toHaveBeenCalledWith(
       expect.objectContaining({
         actorUserId: "user_123",
@@ -241,15 +254,86 @@ describe("email service", () => {
     const { sendEmail } = await import("./email");
 
     await expect(sendEmail({
+      actorUserId: "user_123",
       to: "recipient@example.com",
       subject: "Recorded best effort",
       html: "<p>Test</p>",
     })).resolves.toEqual({ id: "email_123", status: "sent" });
+    expect(finishServiceEmailReservationMock).toHaveBeenCalledWith(expect.objectContaining({
+      actorUserId: "user_123",
+      status: "confirmed",
+      messageId: "email_123",
+    }));
     expect(logWarningMock).toHaveBeenCalledWith(
       "EmailService",
       "Failed to record email event",
       expect.objectContaining({ reason: "event store unavailable" }),
     );
+  });
+
+  it("reserves all recipients before concurrent sends and rejects the over-limit reservation", async () => {
+    let reservations = 0;
+    reserveServiceEmailRecipientsMock.mockImplementation(async ({ reservation }) => {
+      reservations += reservation.recipientCount;
+      return reservations <= 2 ? { status: "reserved" } : { status: "quota_exceeded", remaining: 0 };
+    });
+    const sendMock = vi.fn().mockResolvedValue({ data: { id: "email_123" }, error: null });
+    getResendClientMock.mockReturnValue({ emails: { send: sendMock } });
+    const { sendEmail } = await import("./email");
+    const request = (to: string | string[]) => sendEmail({ actorUserId: "user_123", to, subject: "Concurrent", html: "<p>x</p>" });
+    const results = await Promise.allSettled([request(["a@example.com", "b@example.com"]), request("c@example.com")]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
+    expect(sendMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks a lost provider response uncertain and keeps the reservation", async () => {
+    const networkFailure = new Error("connection reset after request");
+    getResendClientMock.mockReturnValue({ emails: { send: vi.fn().mockRejectedValue(networkFailure) } });
+    const { sendEmail } = await import("./email");
+    await expect(sendEmail({ actorUserId: "user_123", idempotencyKey: "stable-attempt", to: "a@example.com", subject: "Lost response", html: "<p>x</p>" }))
+      .rejects.toBe(networkFailure);
+    expect(finishServiceEmailReservationMock).toHaveBeenCalledWith(expect.objectContaining({
+      idempotencyKey: "stable-attempt",
+      status: "uncertain",
+    }));
+  });
+
+  it("releases a reservation after an explicit provider refusal", async () => {
+    const refusal = { statusCode: 422, message: "invalid recipient" };
+    getResendClientMock.mockReturnValue({ emails: { send: vi.fn().mockResolvedValue({ data: null, error: refusal }) } });
+    const { sendEmail } = await import("./email");
+    await expect(sendEmail({ actorUserId: "user_123", to: "a@example.com", subject: "Refused", html: "<p>x</p>" }))
+      .rejects.toBe(refusal);
+    expect(finishServiceEmailReservationMock).toHaveBeenCalledWith(expect.objectContaining({ status: "rejected" }));
+  });
+
+  it("retries an uncertain delivery using the same Resend idempotency key", async () => {
+    const sendMock = vi.fn()
+      .mockRejectedValueOnce(new Error("connection reset after request"))
+      .mockResolvedValueOnce({ data: { id: "email_reconciled" }, error: null });
+    getResendClientMock.mockReturnValue({ emails: { send: sendMock } });
+    const { sendEmail } = await import("./email");
+    const payload = { actorUserId: "user_123", idempotencyKey: "stable-attempt", to: "a@example.com", subject: "Retry", html: "<p>x</p>" };
+    await expect(sendEmail(payload)).rejects.toThrow("connection reset");
+    await expect(sendEmail(payload)).resolves.toEqual({ id: "email_reconciled", status: "sent" });
+    expect(sendMock.mock.calls[0][1]).toEqual({ idempotencyKey: "stable-attempt" });
+    expect(sendMock.mock.calls[1][1]).toEqual({ idempotencyKey: "stable-attempt" });
+    expect(finishServiceEmailReservationMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      idempotencyKey: "stable-attempt",
+      status: "confirmed",
+      messageId: "email_reconciled",
+    }));
+  });
+
+  it("replays a confirmed idempotency key without sending again", async () => {
+    reserveServiceEmailRecipientsMock.mockResolvedValue({ status: "already_confirmed", messageId: "email_existing" });
+    const sendMock = vi.fn();
+    getResendClientMock.mockReturnValue({ emails: { send: sendMock } });
+    const { sendEmail } = await import("./email");
+    await expect(sendEmail({ actorUserId: "user_123", idempotencyKey: "stable-attempt", to: "a@example.com", subject: "Replay", html: "<p>x</p>" }))
+      .resolves.toEqual({ id: "email_existing", status: "sent" });
+    expect(sendMock).not.toHaveBeenCalled();
   });
 
   it("redacts string and hostile provider diagnostics while preserving the original rejection", async () => {

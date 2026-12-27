@@ -3,6 +3,8 @@ import { resolveEmailFrom, resolveEmailReplyTo } from "@/lib/email-config";
 import {
   appendServiceEmailEvent,
   countServiceEmailRecipientsForActorSince,
+  finishServiceEmailReservation,
+  reserveServiceEmailRecipients,
 } from "@/lib/environmental-impact-estimator/service-email-events-store";
 import { logFailure, logWarning } from "@/lib/logging/failure-log";
 
@@ -32,6 +34,8 @@ export type EmailPayload = {
   replyTo?: string;
   actorUserId?: string | null;
   quotaPolicy?: "actor_daily" | "none";
+  /** Reuse the same key when retrying the same logical delivery. */
+  idempotencyKey?: string;
   meta?: Record<string, unknown>;
 };
 
@@ -91,6 +95,57 @@ export function isEmailQuotaExceededError(error: unknown): error is EmailQuotaEx
   return error instanceof EmailQuotaExceededError;
 }
 
+async function reserveQuotaForDelivery(params: {
+  actorUserId: string | null;
+  quotaPolicy: EmailPayload["quotaPolicy"];
+  idempotencyKey: string;
+  recipientCount: number;
+}): Promise<{ reserved: boolean; replayedId?: string | null }> {
+  if (!params.actorUserId || params.quotaPolicy === "none") return { reserved: false };
+  const reservation = await reserveServiceEmailRecipients({
+    actorUserId: params.actorUserId,
+    reservation: { idempotencyKey: params.idempotencyKey, recipientCount: params.recipientCount },
+    limit: SERVICE_EMAIL_DAILY_LIMIT,
+  });
+  if (reservation.status === "quota_exceeded") {
+    throw new EmailQuotaExceededError({
+      actorUserId: params.actorUserId,
+      limit: SERVICE_EMAIL_DAILY_LIMIT,
+      remaining: reservation.remaining,
+    });
+  }
+  if (reservation.status === "in_progress") {
+    throw new Error("Email delivery with this idempotency key is still unresolved.");
+  }
+  if (reservation.status === "already_confirmed") {
+    return { reserved: false, replayedId: reservation.messageId };
+  }
+  return { reserved: true };
+}
+
+async function reconcileReservation(params: {
+  actorUserId: string | null;
+  idempotencyKey: string;
+  status: "confirmed" | "rejected" | "uncertain";
+  messageId?: string | null;
+}) {
+  if (!params.actorUserId) return;
+  try {
+    await finishServiceEmailReservation({
+      actorUserId: params.actorUserId,
+      idempotencyKey: params.idempotencyKey,
+      status: params.status,
+      messageId: params.messageId,
+    });
+  } catch (error) {
+    logWarning("EmailService", "Failed to reconcile email quota reservation", {
+      actorUserId: params.actorUserId,
+      status: params.status,
+      reason: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 export async function ensureEmailQuotaAvailable(
   actorUserId: string,
   requiredCount = 1,
@@ -118,6 +173,7 @@ async function recordEmailEvent(params: {
   subject: string;
   status: "sent" | "mocked" | "missing_config" | "error";
   messageId: string | null;
+  idempotencyKey?: string;
   meta?: Record<string, unknown>;
 }) {
   try {
@@ -129,6 +185,7 @@ async function recordEmailEvent(params: {
       subject: params.subject,
       status: params.status,
       messageId: params.messageId,
+      idempotencyKey: params.idempotencyKey,
       meta: params.meta,
     });
   } catch (error) {
@@ -184,6 +241,7 @@ async function sendRealEmail(params: {
   html: string;
   from: string;
   replyTo: string | undefined;
+  idempotencyKey: string;
   meta?: Record<string, unknown>;
 }) {
   const resend = getResendClient();
@@ -205,7 +263,7 @@ async function sendRealEmail(params: {
     subject: params.subject,
     html: params.html,
     replyTo: params.replyTo,
-  });
+  }, { idempotencyKey: params.idempotencyKey });
 
   if (error) {
     throw error;
@@ -218,6 +276,7 @@ async function sendRealEmail(params: {
     subject: params.subject,
     status: "sent",
     messageId: data?.id ?? null,
+    idempotencyKey: params.idempotencyKey,
     meta: params.meta,
   });
 
@@ -234,10 +293,6 @@ export async function sendEmail(payload: EmailPayload) {
   const actorUserId = payload.actorUserId?.trim() || null;
   const recipientCount = getRecipientCount(payload.to);
 
-  if (actorUserId && payload.quotaPolicy !== "none") {
-    await ensureEmailQuotaAvailable(actorUserId);
-  }
-
   if (!from) {
     return sendMockEmail({
       actorUserId,
@@ -250,8 +305,32 @@ export async function sendEmail(payload: EmailPayload) {
     });
   }
 
+  const resend = getResendClient();
+  if (!resend) {
+    return sendMockEmail({
+      actorUserId,
+      recipientCount,
+      subject: payload.subject,
+      meta: payload.meta,
+      from,
+      replyTo,
+      reason: "missing_resend",
+    });
+  }
+
+  const idempotencyKey = payload.idempotencyKey?.trim() || crypto.randomUUID();
+  const reservation = await reserveQuotaForDelivery({
+    actorUserId,
+    quotaPolicy: payload.quotaPolicy,
+    idempotencyKey,
+    recipientCount,
+  });
+  if (reservation.replayedId !== undefined) {
+    return { id: reservation.replayedId ?? undefined, status: "sent" as const };
+  }
+
   try {
-    return await sendRealEmail({
+    const result = await sendRealEmail({
       actorUserId,
       recipientCount,
       to: payload.to,
@@ -259,8 +338,11 @@ export async function sendEmail(payload: EmailPayload) {
       html: payload.html,
       from: from!,
       replyTo,
+      idempotencyKey,
       meta: payload.meta,
     });
+    if (reservation.reserved) await reconcileReservation({ actorUserId, idempotencyKey, status: "confirmed", messageId: result.id ?? null });
+    return result;
   } catch (error) {
     const errorDiagnostic = describeProviderError(error);
     logFailure("EmailService", "Send failed", undefined, {
@@ -273,11 +355,21 @@ export async function sendEmail(payload: EmailPayload) {
       subject: payload.subject,
       status: "error",
       messageId: null,
+      idempotencyKey,
       meta: {
         ...(payload.meta ?? {}),
         error: errorDiagnostic,
       },
     });
+    if (reservation.reserved) {
+      await reconcileReservation({ actorUserId, idempotencyKey, status: isDefiniteProviderRefusal(error) ? "rejected" : "uncertain" });
+    }
     throw error;
   }
+}
+
+function isDefiniteProviderRefusal(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const status = readProviderErrorField(error, "statusCode") ?? readProviderErrorField(error, "status");
+  return typeof status === "number" && status >= 400 && status < 500;
 }

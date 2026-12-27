@@ -253,6 +253,16 @@ est désactivé, et l'interception refuse toute requête sauf les ressources
 ni interprétées comme des instructions de template. Les changements à ces
 contrôles sont couverts par des tests du renderer avec transport simulé.
 
+Le service d'email réserve atomiquement le quota journalier par acteur et par
+nombre réel de destinataires avant l'appel Resend. Une réservation confirmée
+ou incertaine continue à compter ; un refus explicite du fournisseur la libère.
+Une réponse réseau perdue garde l'état incertain et peut être reprise pendant
+24 heures avec la même clé, transmise à Resend comme clé d'idempotence. Une
+tentative encore active ou plus ancienne n'est pas renvoyée automatiquement.
+L'échec d'écriture du journal d'événements ne change pas le résultat fournisseur
+et ne permet pas de rejouer un envoi confirmé. Les notifications transactionnelles
+explicitement déclarées hors quota gardent leur politique distincte.
+
 ## Gouvernance des coordonnees professionnelles publiques et RGPD
 
 - **Publication autorisee** : adresses generiques officielles (administrations, services publics, associations, entreprises), coordonnees fonctionnelles publiques necessaires aux fonctionnalites (Annuaire, organigramme institutionnel, contacts DPE, REQ, partenaires) et liens vers les sources institutionnelles officielles.
