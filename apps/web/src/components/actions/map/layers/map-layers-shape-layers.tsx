@@ -2,12 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMap } from "react-leaflet";
-import type { ActionDataContract } from "@/lib/actions/contracts/contract-model";
-import {
-  groupActionsByCorridor,
-} from "@/lib/actions/pollution/corridor-history";
 import { useActionPollutionScoreReferences } from "../scores/action-pollution-score-references-context";
 import type { ActionPointLayerProps, ShapeBasemapMode } from "./map-layers.shared";
+import { buildShapeLayerData } from "./map-layers-shape-data";
 import {
   ShapeLayerItem,
   type ActionShapeLayerRef,
@@ -46,16 +43,6 @@ function useShapeLayerFocus(
     bringShapeToFront(layerRefs, hoveredActionId);
     bringShapeToFront(layerRefs, selectedActionId);
   }, [hoveredActionId, selectedActionId, layerRefs]);
-}
-
-function buildShapeLayerData(items: ActionPointLayerProps["items"]) {
-  const actionItemsById = new Map(
-    items.filter((item) => item.contract).map((item) => [item.id, item] as const),
-  );
-  const corridorHistories = groupActionsByCorridor(
-    items.filter((item) => item.contract).map((item) => item.contract as unknown as ActionDataContract),
-  );
-  return { actionItemsById, corridorHistories };
 }
 
 export function ShapeLayers({
