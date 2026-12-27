@@ -31,3 +31,10 @@ export function buildActionUpdateCurrent(overrides: Partial<ActionRow> = {}): Ac
     ...overrides,
   };
 }
+
+export function buildActionUpdateCurrentWithPreparation(
+  preparationData: ActionRow["preparation_data"],
+  overrides: Partial<ActionRow> = {},
+): ActionRow {
+  return buildActionUpdateCurrent({ preparation_data: preparationData, ...overrides });
+}
