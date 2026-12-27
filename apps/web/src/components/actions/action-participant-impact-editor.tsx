@@ -73,29 +73,32 @@ function formatNumber(value: number | null, fr: boolean, maximumFractionDigits =
   return value === null ? "NA" : value.toLocaleString(fr ? "fr-FR" : "en-US", { maximumFractionDigits });
 }
 
-function parseDraft(draft: Draft, fr: boolean) {
-  const wasteKg = draft.wasteKg.trim() === "" ? null : Number(draft.wasteKg);
-  if (draft.buttsLots !== null) {
-    const lots: CigaretteButtsLotInput[] = [];
-    for (const lot of draft.buttsLots) {
-      const value = lot.value.trim() === "" ? null : Number(lot.value);
-      if (value === null || !Number.isFinite(value) || value < 0 || (lot.source === "count" && !Number.isInteger(value))) {
-        return { error: fr ? "Chaque lot doit avoir une valeur valide." : "Each lot must have a valid value." };
-      }
-      lots.push({ id: lot.id, source: lot.source, value, condition: lot.condition });
+function parseLotsDraft(draft: Draft, fr: boolean, wasteKg: number | null) {
+  const sourceLots = draft.buttsLots ?? [];
+  const lots: CigaretteButtsLotInput[] = [];
+  for (const lot of sourceLots) {
+    const value = lot.value.trim() === "" ? null : Number(lot.value);
+    if (value === null || !Number.isFinite(value) || value < 0 || (lot.source === "count" && !Number.isInteger(value))) {
+      return { error: fr ? "Chaque lot doit avoir une valeur valide." : "Each lot must have a valid value." };
     }
-    if (draft.buttsLots.length === 0 && (draft.buttsCount.trim() !== "" || draft.buttsMassKg.trim() !== "")) {
-      return { error: fr ? "L’ancienne mesure est ambiguë : choisissez explicitement la source du lot." : "The legacy measurement is ambiguous: explicitly choose the lot source." };
-    }
-    const hasWaste = wasteKg !== null;
-    if ((hasWaste && !Number.isFinite(wasteKg)) || (draft.buttsLots.length > 0 && aggregateCigaretteButtsLots(lots).lots.length !== lots.length)) {
-      return { error: fr ? "Les mesures doivent être numériques et les identifiants de lots distincts." : "Measurements must be numeric and lot identifiers must be distinct." };
-    }
-    if (!hasWaste && lots.length === 0) {
-      return { error: fr ? "Renseignez au moins une mesure, ou repassez en quote-part automatique." : "Enter at least one measurement, or switch back to automatic share." };
-    }
-    return { wasteKg, buttsLots: lots, buttsCount: null, buttsMassKg: null, hasWaste, hasButts: lots.length > 0 };
+    lots.push({ id: lot.id, source: lot.source, value, condition: lot.condition });
   }
+  if (sourceLots.length === 0 && (draft.buttsCount.trim() !== "" || draft.buttsMassKg.trim() !== "")) {
+    return { error: fr ? "L’ancienne mesure est ambiguë : choisissez explicitement la source du lot." : "The legacy measurement is ambiguous: explicitly choose the lot source." };
+  }
+  const hasWaste = wasteKg !== null;
+  const invalidWaste = hasWaste && !Number.isFinite(wasteKg);
+  const duplicateLots = lots.length > 0 && aggregateCigaretteButtsLots(lots).lots.length !== lots.length;
+  if (invalidWaste || duplicateLots) {
+    return { error: fr ? "Les mesures doivent être numériques et les identifiants de lots distincts." : "Measurements must be numeric and lot identifiers must be distinct." };
+  }
+  if (!hasWaste && lots.length === 0) {
+    return { error: fr ? "Renseignez au moins une mesure, ou repassez en quote-part automatique." : "Enter at least one measurement, or switch back to automatic share." };
+  }
+  return { wasteKg, buttsLots: lots, buttsCount: null, buttsMassKg: null, hasWaste, hasButts: lots.length > 0 };
+}
+
+function parseLegacyDraft(draft: Draft, fr: boolean, wasteKg: number | null) {
   const buttsCount = draft.buttsCount.trim() === "" ? null : Number(draft.buttsCount);
   const buttsMassKg = draft.buttsMassKg.trim() === "" ? null : Number(draft.buttsMassKg);
   const hasWaste = wasteKg !== null;
@@ -107,6 +110,13 @@ function parseDraft(draft: Draft, fr: boolean) {
     return { error: fr ? "Renseignez au moins une mesure, ou repassez en quote-part automatique." : "Enter at least one measurement, or switch back to automatic share." };
   }
   return { wasteKg, buttsCount, buttsMassKg, buttsLots: null, hasWaste, hasButts };
+}
+
+function parseDraft(draft: Draft, fr: boolean) {
+  const wasteKg = draft.wasteKg.trim() === "" ? null : Number(draft.wasteKg);
+  return draft.buttsLots !== null
+    ? parseLotsDraft(draft, fr, wasteKg)
+    : parseLegacyDraft(draft, fr, wasteKg);
 }
 
 async function persistImpactMeasurement(
