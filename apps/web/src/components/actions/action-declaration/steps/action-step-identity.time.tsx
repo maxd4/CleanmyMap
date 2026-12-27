@@ -15,7 +15,7 @@ type UpdateField = <K extends keyof FormState>(
   value: FormState[K],
 ) => void;
 
-function ReadOnlyTimezone({ value, compact = false }: { value: string; compact?: boolean }) {
+function TimezoneField({ value, onChange, compact = false }: { value: string; onChange: (value: string) => void; compact?: boolean }) {
   return (
     <fieldset className="min-w-0 space-y-1">
       <legend className="text-xs font-semibold text-emerald-950">Options avancées</legend>
@@ -27,7 +27,7 @@ function ReadOnlyTimezone({ value, compact = false }: { value: string; compact?:
           autoComplete="off"
           aria-label="Fuseau horaire de l’action"
           value={value}
-          readOnly
+          onChange={(event) => onChange(event.target.value)}
           placeholder="Europe/Paris"
           className={compact ? compactInputCls : inputCls}
         />
@@ -89,7 +89,7 @@ export function ActionTimeSection({
             />
           </label>
         </div>
-        <ReadOnlyTimezone value={form.actionTimezone} compact />
+        <TimezoneField value={form.actionTimezone} onChange={(value) => updateField("actionTimezone", value)} compact />
         <TimeStatus event={event} organization={organization} compact />
       </div>
     );
@@ -122,7 +122,7 @@ export function ActionTimeSection({
         </Field>
       </div>
       <div className="mt-3 max-w-xl">
-        <ReadOnlyTimezone value={form.actionTimezone} />
+        <TimezoneField value={form.actionTimezone} onChange={(value) => updateField("actionTimezone", value)} />
       </div>
       <TimeStatus event={event} organization={organization} />
     </div>

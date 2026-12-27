@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FormState } from "./model";
 import { createInitialFormState } from "./payload";
 import { ActionDurationSlider, ScheduleFields } from "./before/planned-action-schedule-fields";
@@ -211,19 +211,22 @@ describe("action duration declaration behavior", () => {
     expect(explicitZeroMarkup).toContain("Organisation : 60 min");
   });
 
-  it("keeps the existing timezone value visible as a read-only advanced option", () => {
+  it("keeps the timezone editable as an advanced option in both layouts", () => {
     const form = createInitialFormState("Test", "action");
     form.actionTimezone = "Europe/Paris";
     for (const variant of ["time", "full"] as const) {
+      const updateField = vi.fn();
       let renderer!: ReactTestRenderer;
       act(() => {
-        renderer = create(<ActionTimeSection form={form} updateField={() => undefined} variant={variant} />);
+        renderer = create(<ActionTimeSection form={form} updateField={updateField} variant={variant} />);
       });
       const timezone = findControl(renderer, "action-timezone");
       expect(timezone.props.value).toBe("Europe/Paris");
-      expect(timezone.props.readOnly).toBe(true);
-      expect(timezone.props.onChange).toBeUndefined();
-      expect(renderToStaticMarkup(<ActionTimeSection form={form} updateField={() => undefined} variant={variant} />)).toContain("Options avancées");
+      expect(timezone.props.readOnly).not.toBe(true);
+      expect(typeof timezone.props.onChange).toBe("function");
+      expect(renderToStaticMarkup(<ActionTimeSection form={form} updateField={updateField} variant={variant} />)).toContain("Options avancées");
+      act(() => timezone.props.onChange({ target: { value: "America/Martinique" } }));
+      expect(updateField).toHaveBeenCalledWith("actionTimezone", "America/Martinique");
       act(() => renderer.unmount());
     }
   });
