@@ -116,57 +116,66 @@ export function useActionPopupScores({
   const scopedActionScore = scoreScope === "department"
     ? departmentActionScore
     : globalActionScore;
-  const isAction = mapItemType(item) === "action";
   const scoreLoading = hasPollution && isLoading && !references;
-  const isDepartmentScoreUnavailable =
-    mapItemType(item) === "action" &&
-    scoreScope === "department" &&
-    scopedActionScore?.score === null &&
-    !scoreLoading;
-  const isGlobalScoreUnavailable =
-    mapItemType(item) === "action" &&
-    scoreScope === "global" &&
-    scopedActionScore?.score === null &&
-    !scoreLoading;
-  const isScoreUnavailable = isDepartmentScoreUnavailable || isGlobalScoreUnavailable;
-
-  const score = isScoreUnavailable || scoreLoading
-    ? 0
-    : scopedActionScore?.score ?? (isAction ? 0 : pollutionScores.severityScore) ?? 0;
-  const wasteScore = isScoreUnavailable || scoreLoading
-    ? 0
-    : scopedActionScore?.wasteScore ?? (isAction ? 0 : pollutionScores.wasteScore) ?? 0;
-  const buttsScore = isScoreUnavailable || scoreLoading
-    ? 0
-    : scopedActionScore?.buttsScore ?? (isAction ? 0 : pollutionScores.buttsScore) ?? 0;
-  const scoreReading = getScoreReading(score);
-
-  const scoreSourceLabel = !hasPollution
-    ? "Aucun calcul nécessaire"
-    : scoreLoading
-      ? "Chargement de la référence globale"
-      : isScoreUnavailable
-        ? scoreScope === "department"
-          ? "Score départemental indisponible"
-          : "Score global indisponible"
-        : error
-          ? "Référence locale"
-          : "Référence terrain";
+  const isAction = mapItemType(item) === "action";
+  const isScoreUnavailable = isAction && scopedActionScore?.score === null && !scoreLoading;
+  const scoreValues = resolvePopupScoreValues({
+    isAction,
+    isScoreUnavailable,
+    scoreLoading,
+    scopedActionScore,
+    pollutionScores,
+  });
 
   return {
-    score,
-    historicalScore: isScoreUnavailable
-      ? null
-      : scoreScope === "department"
-        ? null
-      : scopedActionScore?.historicalScore ?? (isAction ? null : pollutionScores.severityScore),
-    wasteScore,
-    buttsScore,
-    scoreReading,
+    ...scoreValues,
+    historicalScore: resolveHistoricalScore({ isScoreUnavailable, scoreScope, scopedActionScore, isAction, pollutionScores }),
+    scoreReading: getScoreReading(scoreValues.score),
     scoreLoading,
-    scoreSourceLabel,
+    scoreSourceLabel: resolveScoreSourceLabel({ hasPollution, scoreLoading, isScoreUnavailable, scoreScope, error }),
     scoreUnavailable: isScoreUnavailable,
     globalScore: globalActionScore,
     departmentScore: departmentActionScore,
   };
+}
+
+type PopupScoreValuesInput = {
+  isAction: boolean;
+  isScoreUnavailable: boolean;
+  scoreLoading: boolean;
+  scopedActionScore: ScopedActionPollutionScore | null;
+  pollutionScores: ReturnType<typeof computePollutionScores>;
+};
+
+function resolvePopupScoreValues(input: PopupScoreValuesInput) {
+  const hiddenScore = input.isScoreUnavailable || input.scoreLoading;
+  return {
+    score: hiddenScore ? 0 : input.scopedActionScore?.score ?? (input.isAction ? 0 : input.pollutionScores.severityScore) ?? 0,
+    wasteScore: hiddenScore ? 0 : input.scopedActionScore?.wasteScore ?? (input.isAction ? 0 : input.pollutionScores.wasteScore) ?? 0,
+    buttsScore: hiddenScore ? 0 : input.scopedActionScore?.buttsScore ?? (input.isAction ? 0 : input.pollutionScores.buttsScore) ?? 0,
+  };
+}
+
+function resolveHistoricalScore({ isScoreUnavailable, scoreScope, scopedActionScore, isAction, pollutionScores }: {
+  isScoreUnavailable: boolean;
+  scoreScope: PollutionScoreScope;
+  scopedActionScore: ScopedActionPollutionScore | null;
+  isAction: boolean;
+  pollutionScores: ReturnType<typeof computePollutionScores>;
+}) {
+  if (isScoreUnavailable || scoreScope === "department") return null;
+  return scopedActionScore?.historicalScore ?? (isAction ? null : pollutionScores.severityScore);
+}
+
+function resolveScoreSourceLabel({ hasPollution, scoreLoading, isScoreUnavailable, scoreScope, error }: {
+  hasPollution: boolean;
+  scoreLoading: boolean;
+  isScoreUnavailable: boolean;
+  scoreScope: PollutionScoreScope;
+  error: unknown;
+}) {
+  if (!hasPollution) return "Aucun calcul nécessaire";
+  if (scoreLoading) return "Chargement de la référence globale";
+  if (isScoreUnavailable) return scoreScope === "department" ? "Score départemental indisponible" : "Score global indisponible";
+  return error ? "Référence locale" : "Référence terrain";
 }
