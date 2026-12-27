@@ -244,6 +244,24 @@ La séparation s’applique aussi aux distances utilisées pour admettre une zon
 prédite : distance au corridor, détour estimé et résultat réseau sont des
 informations différentes et sont conservés dans leurs champs respectifs.
 
+### Repères logistiques de fin de parcours
+
+Les repères d’évacuation des sacs sont une projection informative distincte
+des arrêts scientifiques, passages planifiés et géométries routées. Le résolveur
+pur `route-evacuation-reference` retient uniquement les références dont la
+source atteste explicitement la remise autorisée de sacs issus d’une collecte,
+dans un rayon maximal de 1 500 m autour de l’arrivée, puis les trie par distance.
+Un point d’apport volontaire, une déchèterie ou un signalement de propreté ne
+prouve pas à lui seul cette autorisation.
+
+Les snapshots versionnés actuellement présents pour Paris décrivent des
+infrastructures de tri/collecte par flux, des déchèteries ou des signalements,
+sans attester un exutoire autorisé pour les sacs de cleanwalk. Le résultat Web
+reste donc `unavailable` et l’interface invite à confirmer l’exutoire avant le
+départ. Aucune couverture d’évacuation des sacs n’est actuellement attestée ;
+aucun appel fournisseur n’est déclenché et aucun repère n’est ajouté au tracé,
+aux `stops` ou aux `plannedWaypoints`.
+
 ### Charge de nettoyage estimée, sans durée calibrée
 
 Le contrat versionné `route-cleanup-workload-v1` expose une charge vectorielle

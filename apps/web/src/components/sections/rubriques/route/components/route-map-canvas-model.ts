@@ -3,6 +3,7 @@ import type { RouteRecommendationOrigin, RouteResponseOrigin, RouteResponse, Rou
 import type { RouteGuidedCoordinate, RouteTerritorialGuidedGroup } from "@/lib/route/route-planning-mode";
 import type { MeetingPointProjection, RouteGroupRoute } from "@/lib/route/route-response-contract";
 import type { RouteRiskHeatmap, RouteRiskHeatmapCategory } from "@/lib/route/route-risk-heatmap-contract";
+import type { RouteEvacuationResolution } from "@/lib/route/route-evacuation-reference";
 
 const EMPTY_CENTER: [number, number] = [48.8566, 2.3522];
 
@@ -50,6 +51,7 @@ export type RouteMapProps = {
   guidedActiveGroupIndex?: number | null;
   onSelectGuidedPoint?: (coordinate: RouteGuidedCoordinate) => void;
   riskHeatmap?: RouteRiskHeatmap;
+  evacuationReferences?: RouteEvacuationResolution;
   riskHeatmapCategory?: RouteRiskHeatmapCategory;
   onRiskHeatmapCategoryChange?: (category: RouteRiskHeatmapCategory) => void;
   comparison?: {
@@ -93,15 +95,17 @@ function guidedGroupsForSelection(
   });
 }
 
-function coordinatesForMap(props: Pick<RouteMapProps, "stops" | "routeGeometry" | "origin" | "startZone" | "comparison"> & {
+function coordinatesForMap(props: Pick<RouteMapProps, "stops" | "routeGeometry" | "origin" | "startZone" | "comparison" | "evacuationReferences"> & {
   groupRoutes: RouteGroupRoute[];
   visibleGroupRoutes: RouteGroupRoute[];
   renderedGuidedGroups: RouteTerritorialGuidedGroup[];
 }): [number, number][] {
-  const { stops, routeGeometry, origin, startZone, comparison, groupRoutes, visibleGroupRoutes, renderedGuidedGroups } = props;
+  const { stops, routeGeometry, origin, startZone, comparison, evacuationReferences, groupRoutes, visibleGroupRoutes, renderedGuidedGroups } = props;
+  const evacuationCoordinates = evacuationReferences?.references.map(({ latitude, longitude }) => [latitude, longitude] as [number, number]) ?? [];
   if (groupRoutes.length === 0) {
     return [
       ...buildRouteMapCoordinates(stops, routeGeometry, origin),
+      ...evacuationCoordinates,
       ...(startZone ? [[startZone.center.latitude, startZone.center.longitude] as [number, number]] : []),
       ...(comparison ? [
         [comparison.current.origin.latitude, comparison.current.origin.longitude] as [number, number],
@@ -123,6 +127,7 @@ function coordinatesForMap(props: Pick<RouteMapProps, "stops" | "routeGeometry" 
       ...geometry.coordinates,
       ...groupStops.map((stop) => [stop.latitude, stop.longitude] as [number, number]),
     ]),
+    ...evacuationCoordinates,
     ...(comparison ? [
       [comparison.current.origin.latitude, comparison.current.origin.longitude] as [number, number],
       [comparison.alternative.origin.latitude, comparison.alternative.origin.longitude] as [number, number],

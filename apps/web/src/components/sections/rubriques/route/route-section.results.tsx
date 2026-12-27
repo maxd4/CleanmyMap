@@ -10,6 +10,8 @@ import type {
   RouteGroupRoute,
 } from "@/lib/route/route-response-contract";
 import type { RouteRiskHeatmapCategory } from "@/lib/route/route-risk-heatmap-contract";
+import { resolveRouteEvacuationReferences } from "@/lib/route/route-evacuation-reference";
+import type { RouteEvacuationResolution } from "@/lib/route/route-evacuation-reference";
 import {
   getRouteGroupPatternLabel,
   getRouteGroupVisualStyle,
@@ -19,6 +21,7 @@ import { formatBusinessDurationRangeMinutes } from "@/lib/actions/time-contract"
 import { EMPTY_ROUTE_GEOMETRY } from "./route-section.model";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { RouteAlternativeComparison } from "./components/route-alternative-comparison";
+import { RouteEvacuationNotice } from "./components/route-evacuation-notice";
 
 const RouteMap = dynamic(
   () => import("./components/route-map").then((module) => module.RouteMap),
@@ -86,8 +89,10 @@ function RouteResultSummary({
   actionDurationLabel,
   operationalTotalLabel,
   onCreateAction,
+  evacuationReferences,
 }: RouteResultDisplayProps & {
   data: RouteResponse;
+  evacuationReferences: RouteEvacuationResolution;
 }) {
   const isLoop = (data.routeTopology ?? (data.isLoop ? "loop" : "open")) === "loop";
   return (
@@ -114,6 +119,7 @@ function RouteResultSummary({
                 : (fr ? `Trajet ouvert de ${totalKm.toFixed(2)} km` : `${totalKm.toFixed(2)} km open route`)}
           </p>
           {groupRoutes.length <= 1 ? <MeetingPointDetails meetingPoint={data.meetingPoint} fr={fr} /> : null}
+          <RouteEvacuationNotice resolution={evacuationReferences} fr={fr} />
         </div>
         {onCreateAction ? (
           <div className="shrink-0 lg:min-w-48">
@@ -246,15 +252,20 @@ export function RouteResults({
   visibleStops: RouteStop[];
   visibleGeometry: RouteGeometry;
 }) {
+  const arrivalCoordinates = visibleGeometry.coordinates.at(-1);
+  const evacuationReferences = resolveRouteEvacuationReferences(
+    arrivalCoordinates ? { latitude: arrivalCoordinates[0], longitude: arrivalCoordinates[1] } : null,
+    [],
+  );
   return <>
-    {!hasRoute && (originMode === "map" || startZone) ? <RouteMap stops={[]} routeGeometry={EMPTY_ROUTE_GEOMETRY} origin={mapOrigin} onSelectOrigin={originMode === "map" ? setMapOrigin : undefined} onClearOrigin={originMode === "map" ? clearMapOrigin : undefined} startZone={startZone} onSelectZoneCenter={startZone ? onSelectZoneCenter : undefined} riskHeatmap={data?.riskHeatmap} riskHeatmapCategory={riskHeatmapCategory} onRiskHeatmapCategoryChange={setRiskHeatmapCategory} fr={fr} /> : null}
+    {!hasRoute && (originMode === "map" || startZone) ? <RouteMap stops={[]} routeGeometry={EMPTY_ROUTE_GEOMETRY} origin={mapOrigin} onSelectOrigin={originMode === "map" ? setMapOrigin : undefined} onClearOrigin={originMode === "map" ? clearMapOrigin : undefined} startZone={startZone} onSelectZoneCenter={startZone ? onSelectZoneCenter : undefined} riskHeatmap={data?.riskHeatmap} riskHeatmapCategory={riskHeatmapCategory} onRiskHeatmapCategoryChange={setRiskHeatmapCategory} evacuationReferences={evacuationReferences} fr={fr} /> : null}
     {data?.weatherContext ? <RouteWeatherSummary context={data.weatherContext} fr={fr} /> : null}
     <AnimatePresence mode="wait">
       {hasRoute && data ? <motion.div initial={{ opacity: 1, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
         {(alternativeData || isAlternativeLoading || alternativeError) && onAcceptAlternative && onKeepCurrentRoute ? <RouteAlternativeComparison current={data} alternative={alternativeData} isLoading={isAlternativeLoading} error={alternativeError} onAccept={onAcceptAlternative} onKeep={onKeepCurrentRoute} /> : null}
-        <RouteResultSummary data={data} fr={fr} groupRoutes={groupRoutes} totalKm={totalKm} totalMinutes={totalMinutes} serviceMinutes={serviceMinutes} operationalTotalMinutes={operationalTotalMinutes} actionDurationLabel={actionDurationLabel} operationalTotalLabel={operationalTotalLabel} eventBudgetMinutes={eventBudgetMinutes} actionBudgetMinutes={actionBudgetMinutes} organizationMarginMinutes={organizationMarginMinutes} onCreateAction={onCreateAction} onFindNearestRelevantRoute={onFindNearestRelevantRoute} nearestRelevantSearch={nearestRelevantSearch ?? data.nearestRelevantSearch} />
+        <RouteResultSummary data={data} fr={fr} groupRoutes={groupRoutes} totalKm={totalKm} totalMinutes={totalMinutes} serviceMinutes={serviceMinutes} operationalTotalMinutes={operationalTotalMinutes} actionDurationLabel={actionDurationLabel} operationalTotalLabel={operationalTotalLabel} eventBudgetMinutes={eventBudgetMinutes} actionBudgetMinutes={actionBudgetMinutes} organizationMarginMinutes={organizationMarginMinutes} onCreateAction={onCreateAction} onFindNearestRelevantRoute={onFindNearestRelevantRoute} nearestRelevantSearch={nearestRelevantSearch ?? data.nearestRelevantSearch} evacuationReferences={evacuationReferences} />
         <RouteGroupSelection data={data} fr={fr} groupRoutes={groupRoutes} selectedGroupIndex={selectedGroupIndex} setSelectedGroupIndex={setSelectedGroupIndex} multiRouteDisplayMode={multiRouteDisplayMode} setMultiRouteDisplayMode={setMultiRouteDisplayMode} />
-        <RouteMap stops={visibleStops} routeGeometry={visibleGeometry} meetingPoint={data.meetingPoint} groupRoutes={groupRoutes} selectedGroupIndex={selectedGroupIndex} representationMode={multiRouteDisplayMode} origin={data.origin} onSelectOrigin={originMode === "map" ? setMapOrigin : undefined} onClearOrigin={originMode === "map" ? clearMapOrigin : undefined} startZone={startZone} onSelectZoneCenter={startZone ? onSelectZoneCenter : undefined} selectedStopId={selectedStopId} onSelectStop={setSelectedStopId} riskHeatmap={data.riskHeatmap} riskHeatmapCategory={riskHeatmapCategory} onRiskHeatmapCategoryChange={setRiskHeatmapCategory} comparison={comparisonData ? { current: data, alternative: comparisonData } : undefined} fr={fr} />
+        <RouteMap stops={visibleStops} routeGeometry={visibleGeometry} meetingPoint={data.meetingPoint} groupRoutes={groupRoutes} selectedGroupIndex={selectedGroupIndex} representationMode={multiRouteDisplayMode} origin={data.origin} onSelectOrigin={originMode === "map" ? setMapOrigin : undefined} onClearOrigin={originMode === "map" ? clearMapOrigin : undefined} startZone={startZone} onSelectZoneCenter={startZone ? onSelectZoneCenter : undefined} selectedStopId={selectedStopId} onSelectStop={setSelectedStopId} riskHeatmap={data.riskHeatmap} riskHeatmapCategory={riskHeatmapCategory} onRiskHeatmapCategoryChange={setRiskHeatmapCategory} evacuationReferences={evacuationReferences} comparison={comparisonData ? { current: data, alternative: comparisonData } : undefined} fr={fr} />
         <RoutePdfExport data={data} displayMode={multiRouteDisplayMode} onUsePatterns={() => setMultiRouteDisplayMode("patterns")} />
         <RouteList hasRoute={hasRoute} picks={visibleStops} fr={fr} selectedStopId={selectedStopId} onSelectStop={setSelectedStopId} />
       </motion.div> : null}

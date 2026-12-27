@@ -11,6 +11,7 @@ export { buildRouteMapCoordinates, resolveRouteMapCanvasProps, uniqueRouteMapCoo
 export type { RouteMapProps, RouteMapRenderProps, RouteMapViewportBounds } from "./route-map-canvas-model";
 import type { RouteMapRenderProps } from "./route-map-canvas-model";
 import { RouteMapLayers } from "./route-map-canvas-layers";
+import { RouteEvacuationNotice } from "./route-evacuation-notice";
 
 function RouteMapModeLabel({ groupRoutes, visibleGroupRoutes, routeGeometry, fr }: { groupRoutes: RouteGroupRoute[]; visibleGroupRoutes: RouteGroupRoute[]; routeGeometry: RouteGeometry; fr: boolean }) {
   return <div className="absolute left-4 top-4 z-[1000] rounded-full border border-white/15 bg-slate-950/80 px-3 py-2 cmm-text-caption font-black uppercase tracking-[0.18em] text-white backdrop-blur-xl">
@@ -47,6 +48,7 @@ export function RouteMapCanvas({
   onSelectGuidedPoint,
   fr,
   riskHeatmap,
+  evacuationReferences,
   riskHeatmapCategory,
   onRiskHeatmapCategoryChange,
   comparison,
@@ -110,6 +112,7 @@ export function RouteMapCanvas({
           onSelectGuidedPoint={onSelectGuidedPoint}
           fr={fr}
           riskHeatmap={riskHeatmapVisible ? riskHeatmap : undefined}
+          evacuationReferences={evacuationReferences}
           riskHeatmapCategory={riskHeatmapCategory}
           onRiskHeatmapCategoryChange={onRiskHeatmapCategoryChange}
           comparison={comparison}
@@ -128,6 +131,9 @@ export function RouteMapCanvas({
           fr={fr}
         />
       ) : null}
+      {evacuationReferences ? <div className="absolute bottom-4 left-4 z-[1000] max-w-[min(26rem,calc(100%-2rem))]">
+        <RouteEvacuationNotice resolution={evacuationReferences} fr={fr} compact />
+      </div> : null}
       <RouteMapProviderNotice routeGeometry={routeGeometry} />
     </section>
   );

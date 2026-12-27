@@ -9,7 +9,8 @@ vi.mock("react-leaflet", () => {
   const passthrough = ({ children }: { children?: React.ReactNode }) =>
     React.createElement("div", null, children);
   return {
-    CircleMarker: passthrough,
+    CircleMarker: ({ children, center, pathOptions }: { children?: React.ReactNode; center?: [number, number]; pathOptions?: { fillColor?: string } }) =>
+      React.createElement("div", { "data-testid": pathOptions?.fillColor === "#7dd3fc" ? "route-evacuation-reference" : "route-circle-marker", "data-position": center?.join(",") }, children),
     Circle: passthrough,
     MapContainer: passthrough,
     Marker: ({
@@ -67,6 +68,7 @@ vi.mock("leaflet", () => ({
 
 import {
   buildRouteMapCoordinates,
+  resolveRouteMapCanvasProps,
   routeMapBoundsFromCoordinates,
   RouteMap,
   selectVisibleHeatmapSegments,
@@ -325,6 +327,42 @@ describe("RouteMap", () => {
     expect(markup).toContain('data-color="#60a5fa"');
     expect(markup).not.toContain('data-color="#34d399"');
     expect(markup).not.toContain('data-color="#fbbf24"');
+  });
+
+  it("keeps evacuation references separate from the routed line and stop markers", () => {
+    const evacuationReferences = {
+      status: "available" as const,
+      reason: "available" as const,
+      radiusMeters: 1_500,
+      references: [{
+        id: "authorized-1",
+        label: "Point de remise validé",
+        latitude: 48.871,
+        longitude: 2.371,
+        distanceMeters: 120,
+        provenance: { label: "Convention municipale", url: "https://example.test/source", updatedAt: "2026-12-01" },
+      }],
+    };
+    const markup = renderToStaticMarkup(React.createElement(RouteMap, {
+      stops,
+      routeGeometry: networkGeometry,
+      evacuationReferences,
+      fr: true,
+    }));
+
+    expect(markup).toContain('data-testid="route-evacuation-reference"');
+    expect(markup).toContain("Point de remise validé");
+    expect(markup).toContain('data-testid="route-line" data-points="4"');
+    expect(markup.match(/data-testid="route-stop"/g)).toHaveLength(2);
+    const mapProps = resolveRouteMapCanvasProps({ stops, routeGeometry: networkGeometry, evacuationReferences, fr: true });
+    expect(mapProps.stops).toBe(stops);
+    expect(mapProps.routeGeometry).toBe(networkGeometry);
+    expect(mapProps.routeCoordinates).toEqual(networkGeometry.coordinates);
+    expect(mapProps.routeGeometry.distanceKm).toBe(1.4);
+    expect(mapProps.routeGeometry.durationMinutes).toBe(12);
+    expect(networkGeometry.coordinates).toEqual([
+      [48.87, 2.37], [48.855, 2.355], [48.86, 2.36], [48.87, 2.37],
+    ]);
   });
 
   it("renders guided sectors and ordered waypoints separately from observations", () => {

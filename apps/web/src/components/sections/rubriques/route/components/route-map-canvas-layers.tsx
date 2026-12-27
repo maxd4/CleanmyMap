@@ -120,6 +120,26 @@ function RouteMapAnchors({ groupRoutes, visibleGroupRoutes, stops, selectedStopI
   );
 }
 
+function RouteEvacuationMarkers({ resolution, fr }: { resolution: RouteMapRenderProps["evacuationReferences"]; fr: boolean }) {
+  if (!resolution || resolution.status !== "available") return null;
+  return <>
+    {resolution.references.map((reference) => <CircleMarker
+      key={`route-evacuation-${reference.id}`}
+      center={[reference.latitude, reference.longitude]}
+      radius={8}
+      pathOptions={{ color: "#075985", fillColor: "#7dd3fc", fillOpacity: 0.95, weight: 3 }}
+    >
+      <Tooltip direction="top">{reference.label} · {Math.round(reference.distanceMeters)} m</Tooltip>
+      <Popup>
+        <strong>{reference.label}</strong>
+        <br />{Math.round(reference.distanceMeters)} m {fr ? "de l’arrivée" : "from arrival"}
+        <br />{reference.provenance.label}
+        <br />{fr ? "Repère informatif hors tracé" : "Informational reference outside the route"}
+      </Popup>
+    </CircleMarker>)}
+  </>;
+}
+
 function RouteMapOrigin({ origin, fr, onClearOrigin }: Pick<RouteMapRenderProps, "origin" | "fr" | "onClearOrigin">) {
   if (!origin) return null;
   const label = origin.source === "map"
@@ -197,6 +217,7 @@ export function RouteMapLayers({
   riskHeatmap,
   riskHeatmapCategory,
   comparison,
+  evacuationReferences,
   visibleGroupRoutes,
   mapCoordinates,
   routeCoordinates,
@@ -214,6 +235,7 @@ export function RouteMapLayers({
       {onSelectZoneCenter ? <RouteZoneCenterPicker onSelectZoneCenter={onSelectZoneCenter} /> : null}
       {onSelectGuidedPoint ? <RouteGuidedPointPicker onSelectGuidedPoint={onSelectGuidedPoint} /> : null}
       <RouteMapOrigin origin={origin} fr={fr} onClearOrigin={onClearOrigin} />
+      <RouteEvacuationMarkers resolution={evacuationReferences} fr={fr} />
       {startZone ? <Circle center={[startZone.center.latitude, startZone.center.longitude]} radius={startZone.radiusKm * 1000} pathOptions={{ color: "#38bdf8", fillColor: "#38bdf8", fillOpacity: 0.08, weight: 2, dashArray: "8 6" }} /> : null}
       {guidedGroups.map((group, index) => {
         const groupIndex = index + 1;

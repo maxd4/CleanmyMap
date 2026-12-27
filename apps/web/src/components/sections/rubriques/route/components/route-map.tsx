@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import type { RouteRiskHeatmap } from "@/lib/route/route-risk-heatmap-contract";
 import { RouteMapCanvas, resolveRouteMapCanvasProps, type RouteMapProps } from "./route-map-canvas";
-export { buildRouteMapCoordinates, uniqueRouteMapCoordinates } from "./route-map-canvas";
+export { buildRouteMapCoordinates, resolveRouteMapCanvasProps, uniqueRouteMapCoordinates } from "./route-map-canvas";
 
 
 export type RouteMapViewportBounds = { south: number; west: number; north: number; east: number };
