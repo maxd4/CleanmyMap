@@ -72,38 +72,31 @@ qui reste une source `PLAN / TARGET`, et non dans le contrat runtime courant.
 
 ### Personnalisation future de `ACTIVE_ROLE=scientifique`
 
-Question produit :
+**Décision produit :** conserver `ACTIVE_ROLE=scientifique` comme parcours UX
+de navigation et de présentation des surfaces existantes. L’accès prioritaire
+à Rapports, Open Data et Méthodologie, les thèmes PDF `impact` / `scientific`
+et les exports JSON/CSV restent soumis aux contrats propres à ces surfaces ;
+le choix du parcours ne crée aucun droit d’accès supplémentaire. Cet arbitrage
+retient l’option UX sans privilège pour le scientifique ; l’arbitrage global
+reste ouvert pour le parcours entreprise.
 
-```txt
-Que doit apporter concrètement ACTIVE_ROLE=scientifique
-au-delà d’une navigation orientée analyse ?
-```
-
-Axes d’étude pour l’expérience utilisateur :
-
-- accueil orienté analyse plutôt que terrain ;
-- accès prioritaire à Rapports, Open Data et Méthodologie ;
-- visualisations scientifiques plus détaillées ;
-- indicateurs de qualité des données ;
-- provenance, incertitudes, couverture et limites méthodologiques ;
-- comparaison temporelle et territoriale ;
-- exports adaptés à l’analyse ;
-- accès facilité aux protocoles et métadonnées.
-
-Une permission ne pourra être envisagée qu’après avoir défini la donnée
-concernée, la finalité, le niveau d’agrégation, la minimisation,
-l’anonymisation ou pseudonymisation nécessaire, le scope, la justification
-métier et le contrôle serveur. Des capacités telles que :
+Aucune permission serveur, capability `EffectiveAccess` ou privilège
+scientifique global n’est ajouté. Les capacités potentielles suivantes restent
+`PLAN / TARGET` et ne sont pas activées :
 
 ```txt
 analytics.view_sanitized
 analytics.export_sanitized
 ```
 
-restent donc des hypothèses à arbitrer, sans activation automatique pour le
-rôle scientifique. Par défaut, ce rôle ne doit pas recevoir d’accès aux
-emails, identifiants Clerk bruts, messages privés, coordonnées personnelles
-inutiles, fonctions de modération ou modifications des contributions d’autrui.
+Une future proposition de capacité devra définir un cas d’usage précis, la
+donnée admissible, la finalité, le niveau d’agrégation, le scope et toute
+relation canonique requise, contrôlés côté serveur. Elle devra justifier la
+minimisation et analyser le risque de réidentification. Par défaut, aucun accès
+aux emails, identifiants Clerk bruts, messages privés, localisations
+personnelles inutiles, fonctions de modération ou mutations des contributions
+d’autrui n’est accordé. Avant toute activation, les tests devront couvrir les
+refus, le scope et la projection des données.
 
 ### Personnalisation future de `ACTIVE_ROLE=entreprise`
 
