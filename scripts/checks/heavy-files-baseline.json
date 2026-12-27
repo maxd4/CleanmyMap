@@ -65,15 +65,6 @@
       "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
     },
     {
-      "path": "scripts/design/generate-design-system-board.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1097,
-      "maxBytes": 38599,
-      "decision": "DEFERRED_SPLIT",
-      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
-    },
-    {
       "path": "scripts/reports/quality-file-index.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
