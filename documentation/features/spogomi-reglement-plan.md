@@ -190,22 +190,24 @@ Excel idempotent avec conflits ; périmètre sans GPX ; éligibilité World Cup
 distincte de `casual` ; mineur et consentement ; liaison de compte indépendante
 des conditions sportives.
 
-## 18. Points encore à confirmer auprès de SPOGOMI France
+## 18. Grille décisionnelle à confirmer auprès de SPOGOMI France
 
-- Règlement complet applicable à chaque mode, catégories, coefficients, unités, arrondis, pénalités, départages et conditions de disqualification.
-- Exemple **anonymisé** et schéma réel du classeur des inscriptions ; qualité des identifiants externes et champs optionnels.
-- Paramètres de composition Casual, critères d'éligibilité World Cup, modalités de vérification de présence, rôle effectif des arbitres.
-- Identité juridique exacte de la structure, comptes des représentants habilités et conditions de délégation.
-- Circuit de validation des résultats et des données environnementales ; corrections après proclamation.
-- Modalités de publication des équipes, consentements, mineurs, durée de conservation des inscrits et gestion des demandes RGPD.
-- Règlement et durée applicables à chaque édition, y compris le format des phases,
-  la tolérance de retard et les effets des avertissements.
-- Exemple **anonymisé** et schéma réel du classeur de pesée, en plus du classeur
-  des inscriptions ; qualité des identifiants et règles de résolution des conflits.
-- Format du périmètre officiel et existence éventuelle d'un GPX ou de traces
-  GPS, sans assimiler ces objets.
-- Conditions World Cup 2027 effectivement applicables aux événements français,
-  notamment mineurs, représentation, remplacements et consentements.
-- Dénomination juridique, rôle et habilitations de l'organisateur français.
+Cette grille sert à recueillir les décisions de l'organisation ; elle ne fixe
+aucune règle d'édition. Les impacts d'écran indiquent les surfaces CleanMyMap
+concernées si la décision est confirmée, sans affirmer qu'un paramètre ou une
+preuve partenaire existe déjà. Toutes les lignes restent **À CONFIRMER**.
+
+| Sujet | Décision attendue | Impact dans CleanMyMap (paramètre ou écran concerné) | Preuve / format attendu | Statut |
+| --- | --- | --- | --- | --- |
+| Règlement et catégories par division | Fournir le règlement applicable à `casual` et à `world_cup` : catégories, unités, coefficients, arrondis, départages et critères d'éligibilité, en indiquant explicitement les différences entre divisions. | Règlement versionné par division, catégories et paramètres de calcul dans `/spogomi/[eventSlug]/espace?section=settings`. | Règlement écrit identifié par édition, avec source, version ou date d'effet, et tableau des catégories et valeurs applicables. | **À CONFIRMER** |
+| Phases, durées et retards | Confirmer le format des phases, leurs heures ou durées, le fuseau, la tolérance de retard et le traitement attendu lorsqu'une équipe dépasse cette tolérance. | Horaires et phases de l'édition dans `/spogomi/[eventSlug]/espace?section=operations`. | Calendrier opérationnel écrit par édition et mode, avec durée, heure limite, fuseau, seuil de retard et responsable de validation. | **À CONFIRMER** |
+| Avertissements, pénalités et disqualification | Confirmer les infractions concernées, le nombre ou seuil d'avertissements, les pénalités chiffrées lorsqu'elles existent, les motifs de disqualification et le circuit de révision ou d'annulation. | Décisions et motifs dans `/spogomi/[eventSlug]/espace?section=arbitration` ; conséquences sportives et bilan physique dans `/spogomi/[eventSlug]/espace?section=results` et `?section=bilan`. | Barème d'arbitrage écrit, versionné et rattaché à l'édition, avec exemples de décision, d'effet sportif et de correction. | **À CONFIRMER** |
+| Import des inscriptions | Fournir le schéma du fichier d'inscriptions : colonnes obligatoires ou facultatives, identifiant externe stable, doublons, valeurs absentes et résolution des conflits. | Aperçu et confirmation de l'import, équipes et affectation des membres dans `/spogomi/[eventSlug]/espace?section=teams`. | Classeur ou CSV représentatif **anonymisé**, dictionnaire des colonnes et règles de rapprochement, doublon et correction. | **À CONFIRMER** |
+| Import des pesées et mesures | Fournir le schéma du classeur de pesée et préciser les catégories, unités, mesures de masse ou de comptage, identifiants d'équipe, conflits et corrections attendues. | Saisie, aperçu et import des mesures de terrain dans `/spogomi/[eventSlug]/espace?section=operations` ; vérification du bilan dans `/spogomi/[eventSlug]/espace?section=bilan`. | Classeur représentatif **anonymisé** et consignes de mapping des colonnes, avec unités et cas de doublon ou de valeur manquante. | **À CONFIRMER** |
+| Conditions World Cup 2027, mineurs et remplacements | Confirmer les conditions qui s'appliqueront réellement aux événements français : âge, consentement et accompagnement des mineurs, représentation, remplacements et éventuelles restrictions d'équipe. Séparer ces décisions des règles `casual`. | Éligibilité, composition et vérifications d'équipe dans `/spogomi/[eventSlug]/espace?section=teams` ; éventuels contrôles de présence dans `/spogomi/[eventSlug]/espace?section=attendance`. | Confirmation écrite de l'organisateur World Cup pour 2027, indiquant les règles applicables en France et les preuves minimales à vérifier. | **À CONFIRMER** |
+| Identité juridique et comptes habilités | Confirmer la personne morale organisatrice, le rôle d'ARTEMA et des partenaires, l'autorité responsable des données, les représentants habilités et les délégations permises. | Rattachement de l'organisateur à l'édition et habilitations événementielles ; surfaces de gestion sous `/spogomi/[eventSlug]/espace?section=settings`. | Dénomination légale et rôle documentés, plus une matrice écrite des comptes, pouvoirs de décision et délégations autorisés. | **À CONFIRMER** |
+| Périmètre officiel, GPX et traces | Confirmer le périmètre de collecte faisant foi et si un GPX officiel ou des traces réellement parcourues seront fournis et conservés ; préciser leur provenance sans les confondre. | Carte et parcours de référence dans `/spogomi/[eventSlug]/espace?section=settings` et rendu public de l'édition `/spogomi/[eventSlug]`. | Référence cartographique ou fichier **officiel** transmis pour l'édition, avec source, version et qualification séparée du périmètre, du GPX et des traces. | **À CONFIRMER** |
+| Validation, correction et publication des résultats | Définir qui valide les résultats sportifs et le bilan environnemental, l'ordre de certification, les corrections après proclamation, leur traçabilité et la personne autorisée à publier. | Arbitrage dans `/spogomi/[eventSlug]/espace?section=arbitration`, visibilité et publication dans `/spogomi/[eventSlug]/espace?section=results`, consolidation dans `/spogomi/[eventSlug]/espace?section=bilan`. | Procédure écrite de validation et de correction, rôles habilités, modèle de trace et règle de publication après correction. | **À CONFIRMER** |
+| RGPD, consentements et conservation | Confirmer finalités, base légale, responsable de traitement, données nécessaires, consentements, publication de noms d'équipe ou d'individus, durées de conservation par catégorie et traitement des demandes de droits. | Import et gestion des participants dans `/spogomi/[eventSlug]/espace?section=teams`, présences dans `/spogomi/[eventSlug]/espace?section=attendance` et publication dans `/spogomi/[eventSlug]` ; tout nouveau champ ou flux reste à décider après validation. | Politique approuvée et tableau de conservation par catégorie de données, avec règles de minimisation, accès, suppression et gestion des demandes. | **À CONFIRMER** |
 
 Ces incertitudes ne bloquent pas les contrats généraux, mais **interdisent** de figer un barème « officiel », un effectif observé non attesté ou une conversion physique non justifiée.

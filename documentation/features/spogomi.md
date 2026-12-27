@@ -520,7 +520,7 @@ rectification et suppression passent par le contact RGPD existant.
 - [Accès, identités et surfaces](./spogomi-acces-surfaces.md)
 - [Préparation et imports](./spogomi-preparation-imports.md)
 - [Certification et consolidation](./spogomi-certification-consolidation.md)
-- [Règlement externe et questions ouvertes](./spogomi-reglement-plan.md)
+- [Règlement externe et grille de décisions à confirmer pour la préparation 2027](./spogomi-reglement-plan.md)
 - [Gamification et publications](./spogomi-gamification-publication.md)
 - [Cockpit et exploitation](./spogomi-exploitation.md)
 
