@@ -168,83 +168,141 @@ function GeometryMethodFieldset({
   );
 }
 
-export function ActionLocationInputs({
-  form,
-  updateField,
-  updateFields,
-  recordType,
-  gpsStatus,
-  gpsMessage,
-  onAutofillGps,
-  countryCode,
-  manualDrawingSource,
-  routePreviewSource,
-  gpxImport,
-  mode = "all",
-}: ActionLocationInputProps) {
-  const isCleanPlaceMode = recordType === "clean_place";
-  const compact = mode === "details";
-  const departureInput = (
+function PrimaryDepartureAddress({ form, updateFields, countryCode, pointToPoint }: Pick<ActionLocationInputProps, "form" | "updateFields" | "countryCode"> & { pointToPoint: boolean }) {
+  const label = pointToPoint ? "Départ" : "Départ et arrivée";
+  const placeholder = pointToPoint ? "DÉPART · Ex. Rue de Rivoli, Paris" : "DÉPART ET ARRIVÉE · Ex. Rue de Rivoli, Paris";
+  return (
     <ActionAddressAutocomplete
       id="departure"
       icon={MapPin}
-      label={isCleanPlaceMode ? "Adresse du lieu" : "Départ"}
-      placeholder={isCleanPlaceMode ? "Ex : Square des Batignolles" : "Ex : Rue de Rivoli, Paris"}
+      label={label}
+      placeholder={placeholder}
       value={form.departureLocationLabel}
       coordinates={coordinatesFromForm(form.latitude, form.longitude)}
       countryCode={countryCode}
-      onChange={(value, coordinates) => {
-        updateFields({
-          departureLocationLabel: value,
-          latitude: coordinates ? String(coordinates.latitude) : "",
-          longitude: coordinates ? String(coordinates.longitude) : "",
-        });
-      }}
-      helperText={isCleanPlaceMode ? "Adresse exacte du lieu" : "Adresse exacte du départ"}
+      onChange={(value, coordinates) => updateFields({
+        departureLocationLabel: value,
+        latitude: coordinates ? String(coordinates.latitude) : "",
+        longitude: coordinates ? String(coordinates.longitude) : "",
+      })}
+      helperText={pointToPoint ? "Adresse exacte du départ" : "Adresse exacte du départ et de l’arrivée"}
+      hideLabel
     />
   );
+}
+
+function PrimaryArrivalAddress({ form, updateFields, countryCode }: Pick<ActionLocationInputProps, "form" | "updateFields" | "countryCode">) {
+  return (
+    <ActionAddressAutocomplete
+          id="arrival"
+          icon={Navigation}
+          label="Arrivée"
+          placeholder="ARRIVÉE · Ex. Place de la République, Paris"
+          value={form.arrivalLocationLabel}
+          coordinates={form.arrivalCoordinates}
+          countryCode={countryCode}
+          onChange={(value, coordinates) => updateFields({ arrivalLocationLabel: value, arrivalCoordinates: coordinates ?? null })}
+          helperText="Adresse exacte de l’arrivée"
+          hideLabel
+    />
+  );
+}
+
+function PrimaryActionLocationInputs({ form, updateField, updateFields, countryCode }: Pick<ActionLocationInputProps, "form" | "updateField" | "updateFields" | "countryCode">) {
+  const pointToPoint = form.routeTopology === "point_to_point";
+  return (
+    <div className="grid min-w-0 gap-3 rounded-2xl border border-emerald-200/70 bg-white p-3 shadow-sm sm:p-4 xl:grid-cols-[minmax(11rem,0.35fr)_minmax(0,1fr)]">
+      <RouteTopologyFieldset form={form} updateField={updateField} minimal />
+      <div className={cn("grid min-w-0 gap-2", pointToPoint ? "sm:grid-cols-2" : "grid-cols-1")}>
+        <PrimaryDepartureAddress form={form} updateFields={updateFields} countryCode={countryCode} pointToPoint={pointToPoint} />
+        {pointToPoint ? <PrimaryArrivalAddress form={form} updateFields={updateFields} countryCode={countryCode} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function ActionLocationAddressFields({ form, updateField, updateFields, countryCode, compact, isCleanPlaceMode, mode, departureInput, manualDrawingSource, routePreviewSource, gpxImport }: {
+  form: ActionLocationInputProps["form"];
+  updateField: ActionLocationInputProps["updateField"];
+  updateFields: ActionLocationInputProps["updateFields"];
+  countryCode: ActionLocationInputProps["countryCode"];
+  compact: boolean;
+  isCleanPlaceMode: boolean;
+  mode: NonNullable<ActionLocationInputProps["mode"]>;
+  departureInput: React.ReactNode;
+  manualDrawingSource: ActionLocationInputProps["manualDrawingSource"];
+  routePreviewSource: ActionLocationInputProps["routePreviewSource"];
+  gpxImport: ActionLocationInputProps["gpxImport"];
+}) {
+  return <>
+    <div className={cn("grid grid-cols-1 sm:grid-cols-2", compact ? "mt-2 gap-2" : "mt-4 gap-3")}>
+      {mode !== "details" ? departureInput : null}
+      <ActionAddressAutocomplete id="midpoint" icon={MapPin} label="Mi-parcours" placeholder="Zone intermédiaire (optionnel)" value={form.midRouteLocationLabel ?? ""} coordinates={form.midRouteCoordinates} countryCode={countryCode} onChange={(value, coordinates) => updateFields({ midRouteLocationLabel: value, midRouteCoordinates: coordinates ?? null })} optional helperText="Zone intermédiaire de l'action" />
+      {isCleanPlaceMode || (mode !== "details" && form.routeTopology === "point_to_point") ? <ActionAddressAutocomplete
+        id="arrival"
+        icon={Navigation}
+        label={isCleanPlaceMode ? "Complément" : "Arrivée"}
+        placeholder={isCleanPlaceMode ? "Précision (optionnel)" : "Ex : Place de la République"}
+        value={form.arrivalLocationLabel}
+        coordinates={form.arrivalCoordinates}
+        countryCode={countryCode}
+        onChange={(value, coordinates) => updateFields({ arrivalLocationLabel: value, arrivalCoordinates: coordinates ?? null })}
+        optional={isCleanPlaceMode}
+        helperText={isCleanPlaceMode ? "Complément géographique exact" : "Adresse exacte de l’arrivée"}
+      /> : null}
+    </div>
+    {!isCleanPlaceMode && mode !== "details" ? <RouteTopologyFieldset form={form} updateField={updateField} compact={compact} /> : null}
+    {!isCleanPlaceMode ? <GeometryMethodFieldset form={form} updateField={updateField} manualDrawingSource={manualDrawingSource} routePreviewSource={routePreviewSource} gpxImport={gpxImport} compact={compact} /> : null}
+  </>;
+}
+
+function ActionLocationPlanningControls({ form, updateField, gpsStatus, gpsMessage, onAutofillGps, compact, isCleanPlaceMode }: Pick<ActionLocationInputProps, "form" | "updateField" | "gpsStatus" | "gpsMessage" | "onAutofillGps"> & {
+  compact: boolean;
+  isCleanPlaceMode: boolean;
+}) {
+  return <>
+    <div className={cn("grid grid-cols-1 sm:grid-cols-2", compact ? "mt-3 gap-2" : "mt-4 gap-3")}>
+      <GpsButton gpsStatus={gpsStatus} gpsMessage={gpsMessage} onAutofillGps={onAutofillGps} compact={compact} />
+      {!isCleanPlaceMode ? <div className={cn("flex items-center justify-between gap-3 rounded-xl border border-emerald-200/70 bg-[#ECF8EF]", compact ? "px-3 py-2" : "px-4 py-3")}>
+        <div>
+          <p className="text-xs font-medium text-emerald-700">Topologie sélectionnée</p>
+          <p className="mt-0.5 text-sm font-semibold text-emerald-900">{form.routeTopology === "point_to_point" ? "Départ → arrivée" : "Boucle · retour au départ"}</p>
+        </div>
+        <span className="rounded-full bg-white/80 px-3 py-1 cmm-text-caption font-black uppercase tracking-[0.16em] text-emerald-700">Actif</span>
+      </div> : null}
+    </div>
+    {!isCleanPlaceMode ? <div className={cn("rounded-xl border border-sky-200/80 bg-white", compact ? "mt-3 px-3 py-2.5" : "mt-4 px-4 py-3")}>
+      <label htmlFor="route-target-distance" className="block text-sm font-semibold text-sky-950">Distance cible du parcours (km)</label>
+      <input id="route-target-distance" type="number" min="0" max="100" step="0.1" inputMode="decimal" value={form.routeTargetDistanceKm} onChange={(event) => updateField("routeTargetDistanceKm", event.target.value)} className="mt-2 w-full rounded-lg border border-sky-200 bg-white px-3 py-2 text-sm text-sky-950 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 sm:max-w-xs" />
+      <p className="mt-1 text-xs leading-5 text-sky-950">Cible de planification, pas distance parcourue.</p>
+    </div> : null}
+  </>;
+}
+
+export function ActionLocationInputs({
+  form, updateField, updateFields, recordType, gpsStatus, gpsMessage, onAutofillGps, countryCode,
+  manualDrawingSource, routePreviewSource, gpxImport, mode = "all",
+}: ActionLocationInputProps) {
+  const isCleanPlaceMode = recordType === "clean_place";
+  const compact = mode === "details";
+  const departureInput = <ActionAddressAutocomplete
+    id="departure"
+    icon={MapPin}
+    label={isCleanPlaceMode ? "Adresse du lieu" : "Départ"}
+    placeholder={isCleanPlaceMode ? "Ex : Square des Batignolles" : "Ex : Rue de Rivoli, Paris"}
+    value={form.departureLocationLabel}
+    coordinates={coordinatesFromForm(form.latitude, form.longitude)}
+    countryCode={countryCode}
+    onChange={(value, coordinates) => updateFields({
+      departureLocationLabel: value,
+      latitude: coordinates ? String(coordinates.latitude) : "",
+      longitude: coordinates ? String(coordinates.longitude) : "",
+    })}
+    helperText={isCleanPlaceMode ? "Adresse exacte du lieu" : "Adresse exacte du départ"}
+  />;
 
   if (mode === "primary") {
-    const pointToPoint = form.routeTopology === "point_to_point";
-    return (
-      <div className="grid min-w-0 gap-3 rounded-2xl border border-emerald-200/70 bg-white p-3 shadow-sm sm:p-4 xl:grid-cols-[minmax(11rem,0.35fr)_minmax(0,1fr)]">
-        <RouteTopologyFieldset form={form} updateField={updateField} minimal />
-        <div className={cn("grid min-w-0 gap-2", pointToPoint ? "sm:grid-cols-2" : "grid-cols-1")}>
-          <ActionAddressAutocomplete
-            id="departure"
-            icon={MapPin}
-            label={pointToPoint ? "Départ" : "Départ et arrivée"}
-            placeholder={pointToPoint ? "DÉPART · Ex. Rue de Rivoli, Paris" : "DÉPART ET ARRIVÉE · Ex. Rue de Rivoli, Paris"}
-            value={form.departureLocationLabel}
-            coordinates={coordinatesFromForm(form.latitude, form.longitude)}
-            countryCode={countryCode}
-            onChange={(value, coordinates) => {
-              updateFields({
-                departureLocationLabel: value,
-                latitude: coordinates ? String(coordinates.latitude) : "",
-                longitude: coordinates ? String(coordinates.longitude) : "",
-              });
-            }}
-            helperText={pointToPoint ? "Adresse exacte du départ" : "Adresse exacte du départ et de l’arrivée"}
-            hideLabel
-          />
-          {pointToPoint ? (
-            <ActionAddressAutocomplete
-              id="arrival"
-              icon={Navigation}
-              label="Arrivée"
-              placeholder="ARRIVÉE · Ex. Place de la République, Paris"
-              value={form.arrivalLocationLabel}
-              coordinates={form.arrivalCoordinates}
-              countryCode={countryCode}
-              onChange={(value, coordinates) => updateFields({ arrivalLocationLabel: value, arrivalCoordinates: coordinates ?? null })}
-              helperText="Adresse exacte de l’arrivée"
-              hideLabel
-            />
-          ) : null}
-        </div>
-      </div>
-    );
+    return <PrimaryActionLocationInputs form={form} updateField={updateField} updateFields={updateFields} countryCode={countryCode} />;
   }
 
   return (
@@ -252,88 +310,9 @@ export function ActionLocationInputs({
       <SectionTitle color="bg-sky-500" compact={compact}>
         {isCleanPlaceMode ? "Géolocalisation du lieu" : "Localisation de collecte"}
       </SectionTitle>
-
       <p className={cn("text-xs leading-5 text-emerald-950", compact ? "-mt-1" : "-mt-2")}>Adresse ou position GPS.</p>
-
-      <div className={cn("grid grid-cols-1 sm:grid-cols-2", compact ? "mt-2 gap-2" : "mt-4 gap-3")}>
-        {mode !== "details" ? departureInput : null}
-        <ActionAddressAutocomplete
-          id="midpoint"
-          icon={MapPin}
-          label="Mi-parcours"
-          placeholder="Zone intermédiaire (optionnel)"
-          value={form.midRouteLocationLabel ?? ""}
-          coordinates={form.midRouteCoordinates}
-          countryCode={countryCode}
-          onChange={(value, coordinates) => {
-            updateFields({
-              midRouteLocationLabel: value,
-              midRouteCoordinates: coordinates ?? null,
-            });
-          }}
-          optional
-          helperText="Zone intermédiaire de l'action"
-        />
-        {(isCleanPlaceMode || (mode !== "details" && form.routeTopology === "point_to_point")) ? (
-          <ActionAddressAutocomplete
-            id="arrival"
-            icon={Navigation}
-            label={isCleanPlaceMode ? "Complément" : "Arrivée"}
-            placeholder={isCleanPlaceMode ? "Précision (optionnel)" : "Ex : Place de la République"}
-            value={form.arrivalLocationLabel}
-            coordinates={form.arrivalCoordinates}
-            countryCode={countryCode}
-            onChange={(value, coordinates) => {
-              updateFields({
-                arrivalLocationLabel: value,
-                arrivalCoordinates: coordinates ?? null,
-              });
-            }}
-            optional={isCleanPlaceMode}
-            helperText={isCleanPlaceMode ? "Complément géographique exact" : "Adresse exacte de l’arrivée"}
-          />
-        ) : null}
-      </div>
-
-      {!isCleanPlaceMode && mode !== "details" ? <RouteTopologyFieldset form={form} updateField={updateField} compact={compact} /> : null}
-      {!isCleanPlaceMode ? <GeometryMethodFieldset form={form} updateField={updateField} manualDrawingSource={manualDrawingSource} routePreviewSource={routePreviewSource} gpxImport={gpxImport} compact={compact} /> : null}
-
-      <div className={cn("grid grid-cols-1 sm:grid-cols-2", compact ? "mt-3 gap-2" : "mt-4 gap-3")}>
-        <GpsButton gpsStatus={gpsStatus} gpsMessage={gpsMessage} onAutofillGps={onAutofillGps} compact={compact} />
-        {!isCleanPlaceMode ? (
-          <div className={cn("flex items-center justify-between gap-3 rounded-xl border border-emerald-200/70 bg-[#ECF8EF]", compact ? "px-3 py-2" : "px-4 py-3")}>
-            <div>
-              <p className="text-xs font-medium text-emerald-700">Topologie sélectionnée</p>
-              <p className="mt-0.5 text-sm font-semibold text-emerald-900">
-                {form.routeTopology === "point_to_point" ? "Départ → arrivée" : "Boucle · retour au départ"}
-              </p>
-            </div>
-            <span className="rounded-full bg-white/80 px-3 py-1 cmm-text-caption font-black uppercase tracking-[0.16em] text-emerald-700">
-              Actif
-            </span>
-          </div>
-        ) : null}
-      </div>
-
-      {!isCleanPlaceMode ? (
-        <div className={cn("rounded-xl border border-sky-200/80 bg-white", compact ? "mt-3 px-3 py-2.5" : "mt-4 px-4 py-3")}>
-          <label htmlFor="route-target-distance" className="block text-sm font-semibold text-sky-950">
-            Distance cible du parcours (km)
-          </label>
-          <input
-            id="route-target-distance"
-            type="number"
-            min="0"
-            max="100"
-            step="0.1"
-            inputMode="decimal"
-            value={form.routeTargetDistanceKm}
-            onChange={(event) => updateField("routeTargetDistanceKm", event.target.value)}
-            className="mt-2 w-full rounded-lg border border-sky-200 bg-white px-3 py-2 text-sm text-sky-950 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 sm:max-w-xs"
-          />
-          <p className="mt-1 text-xs leading-5 text-sky-950">Cible de planification, pas distance parcourue.</p>
-        </div>
-      ) : null}
+      <ActionLocationAddressFields form={form} updateField={updateField} updateFields={updateFields} countryCode={countryCode} compact={compact} isCleanPlaceMode={isCleanPlaceMode} mode={mode} departureInput={departureInput} manualDrawingSource={manualDrawingSource} routePreviewSource={routePreviewSource} gpxImport={gpxImport} />
+      <ActionLocationPlanningControls form={form} updateField={updateField} gpsStatus={gpsStatus} gpsMessage={gpsMessage} onAutofillGps={onAutofillGps} compact={compact} isCleanPlaceMode={isCleanPlaceMode} />
     </div>
   );
 }
