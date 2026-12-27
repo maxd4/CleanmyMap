@@ -12,23 +12,24 @@ import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import type { ActionCreationActionBarConfig } from "./action-creation-action-bar";
 import { buildFormalitiesEmailActionDataFromForm } from "@/lib/actions/formalities/email-draft";
 
-export function ActionCreationShell({
-  initialPanel,
-  initialSection = "definir",
-  initialSubsection,
-  initialTab = "before",
-  initialSpace = "prepare",
-  tabSearchParams,
-  initialMapLocation,
-  localDevAuth = INACTIVE_LOCAL_DEV_AUTH,
-  sectionsEnabled = true,
-  territoryPreference,
-  navigationMode,
-  onActionCreated,
-  ...formProps
-}: ActionCreationShellProps) {
+function useActionCreationShellViewModel(props: ActionCreationShellProps) {
   const { locale } = useSitePreferences();
   const fr = locale === "fr";
+  const {
+    initialPanel,
+    initialSection = "definir",
+    initialSubsection,
+    initialTab = "before",
+    initialSpace = "prepare",
+    tabSearchParams,
+    initialMapLocation,
+    localDevAuth = INACTIVE_LOCAL_DEV_AUTH,
+    sectionsEnabled = true,
+    territoryPreference,
+    navigationMode,
+    onActionCreated,
+    ...formProps
+  } = props;
   const initialActionId = formProps.initialActionId ?? null;
   const controllerInitialSpace = navigationMode === "embedded" && initialTab === "after" && initialActionId ? "bilan" : initialSpace;
   const controller = useActionCreationShellController({
@@ -43,7 +44,26 @@ export function ActionCreationShell({
     navigationMode,
     onActionCreated,
   });
-  return <ActionCreationShellView key={controller.draftResetVersion} controller={controller} fr={fr} formProps={formProps} initialPanel={initialPanel} initialSubsection={initialSubsection} initialTab={initialTab} initialSpace={controller.initialSpace} navigationMode={navigationMode ?? "route"} localDevAuth={localDevAuth} territoryPreference={territoryPreference} />;
+  return { controller, fr, formProps, initialPanel, initialSubsection, initialTab, localDevAuth, navigationMode, territoryPreference };
+}
+
+export function ActionCreationShell(props: ActionCreationShellProps) {
+  const viewModel = useActionCreationShellViewModel(props);
+  return (
+    <ActionCreationShellView
+      key={viewModel.controller.draftResetVersion}
+      controller={viewModel.controller}
+      fr={viewModel.fr}
+      formProps={viewModel.formProps}
+      initialPanel={viewModel.initialPanel}
+      initialSubsection={viewModel.initialSubsection}
+      initialTab={viewModel.initialTab}
+      initialSpace={viewModel.controller.initialSpace}
+      navigationMode={viewModel.navigationMode ?? "route"}
+      localDevAuth={viewModel.localDevAuth}
+      territoryPreference={viewModel.territoryPreference}
+    />
+  );
 }
 type ActionCreationShellController = ReturnType<typeof useActionCreationShellController>;
 
