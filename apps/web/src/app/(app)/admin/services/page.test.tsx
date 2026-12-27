@@ -1,11 +1,13 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { report as governanceReportPayload } from "@/lib/governance/governance-monthly-report.fixtures";
+import type { GovernanceMonthlyReportRecord } from "@/lib/governance/governance-monthly-report-store";
 
 const mocks = vi.hoisted(() => ({
   userId: null as string | null,
   activeRole: "benevole",
-  listGovernanceMonthlyReports: vi.fn(async () => []),
+  listGovernanceMonthlyReports: vi.fn(async (): Promise<GovernanceMonthlyReportRecord[]> => []),
   loadVisionTrainingMetrics: vi.fn(async () => null),
 }));
 
@@ -87,4 +89,25 @@ describe("AdminServicesPage authorization before privileged reads", () => {
       expect(mocks.loadVisionTrainingMetrics).toHaveBeenCalledOnce();
     },
   );
+
+  it("renders the latest governance report and its monthly PDF link", async () => {
+    mocks.userId = "user-admin";
+    mocks.activeRole = "admin";
+    mocks.listGovernanceMonthlyReports.mockResolvedValueOnce([{
+      id: "report-2026-05",
+      reportKey: "2026-05",
+      reportMonth: "2026-05-01",
+      generatedAt: "2026-05-20T12:00:00.000Z",
+      version: "1",
+      title: "Rapport mensuel",
+      payload: governanceReportPayload,
+    }]);
+
+    const markup = renderToStaticMarkup(await AdminServicesPage());
+
+    expect(markup).toContain("Archive mai 2026");
+    expect(markup).toContain("Télécharger le PDF");
+    expect(markup).toContain('href="/api/reports/governance-monthly?month=2026-05-01"');
+    expect(markup).toContain("Stockage total");
+  });
 });

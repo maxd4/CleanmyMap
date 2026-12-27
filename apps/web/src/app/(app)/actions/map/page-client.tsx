@@ -74,9 +74,7 @@ function useActionsMapPageData({ filters, requestedActionId, mapViewport, isInit
   return { mapFeedData, mapFeedDataForView, selectedActionLoad, knownSelectedAction, filteredMapItems, visibleCount, loadedCount };
 }
 
-function ActionsMapPageContent({
-  impactMetrics,
-}: ActionsMapPageClientProps) {
+function useActionsMapPageModel() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -121,6 +119,97 @@ function ActionsMapPageContent({
       : displayMode === "observed"
         ? "Mode observation actif."
         : "Mode projection actif.";
+
+  return {
+    requestedActionId,
+    filters,
+    scoreScope,
+    setScoreScope,
+    displayMode,
+    setDisplayMode,
+    mapViewport,
+    viewportRequest,
+    viewportRequestKey,
+    recenterViewport,
+    isInitialViewportResolved,
+    initialViewportError,
+    retryInitialViewport,
+    handleViewportChange,
+    mapExportTargetRef,
+    hasManualViewportInteraction,
+    handleMapViewportInteraction,
+    handleSelectAction,
+    handleDateScopeChange,
+    handleZoneQueryChange,
+    handleContextFilterChange,
+    handlePloggingOnlyChange,
+    handleCategoryToggle,
+    handleResetFilters,
+    clearSelection,
+    mapFeedDataForView,
+    selectedActionLoad,
+    knownSelectedAction,
+    filteredMapItems,
+    visibleCount,
+    loadedCount,
+    isViewUnavailable,
+    isViewLoading,
+    modeStatusLabel,
+  };
+}
+
+type ActionsMapPageModel = ReturnType<typeof useActionsMapPageModel>;
+
+function ActionsMapPageContent({ impactMetrics }: ActionsMapPageClientProps) {
+  const model = useActionsMapPageModel();
+  return <ActionsMapPageView impactMetrics={impactMetrics} model={model} />;
+}
+
+function ActionsMapPageView({
+  impactMetrics,
+  model,
+}: {
+  impactMetrics: PublicImpactMetric[];
+  model: ActionsMapPageModel;
+}) {
+  const {
+    requestedActionId,
+    filters,
+    scoreScope,
+    setScoreScope,
+    displayMode,
+    setDisplayMode,
+    mapViewport,
+    viewportRequest,
+    viewportRequestKey,
+    recenterViewport,
+    isInitialViewportResolved,
+    initialViewportError,
+    retryInitialViewport,
+    handleViewportChange,
+    mapExportTargetRef,
+    hasManualViewportInteraction,
+    handleMapViewportInteraction,
+    handleSelectAction,
+    handleDateScopeChange,
+    handleZoneQueryChange,
+    handleContextFilterChange,
+    handlePloggingOnlyChange,
+    handleCategoryToggle,
+    handleResetFilters,
+    clearSelection,
+    mapFeedDataForView,
+    selectedActionLoad,
+    knownSelectedAction,
+    filteredMapItems,
+    visibleCount,
+    loadedCount,
+    isViewUnavailable,
+    isViewLoading,
+    modeStatusLabel,
+  } = model;
+  const selectedActionId = requestedActionId;
+  const { zoneQuery } = filters;
 
   return (
     <div className="pb-12 text-[var(--text-primary)] sm:pb-16">

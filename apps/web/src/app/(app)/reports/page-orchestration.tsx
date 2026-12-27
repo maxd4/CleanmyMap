@@ -49,6 +49,22 @@ type ReportsPageContext = {
   identity: Awaited<ReturnType<typeof getCurrentUserIdentity>> | null;
 };
 
+type ReportsAuthenticatedTabParams = {
+  tab: "generation" | "analysis" | "empreinte-ia" | "quotas";
+  section?: string;
+  files?: string;
+  library?: string;
+  detail: boolean;
+  actionId?: string;
+  resumeId?: string;
+  userId: string;
+  accountCompletion: ReportsPageContext["accountCompletion"];
+  clerkReachable: boolean;
+  locale: Locale;
+  role: ReportsPageContext["role"];
+  identity: ReportsPageContext["identity"];
+};
+
 export async function loadReportsPageContext(): Promise<ReportsPageContext> {
   const [{ userId, clerkReachable }, locale] = await Promise.all([getSafeAuthSession(), getServerLocale()]);
   const accountCompletion = userId
@@ -81,40 +97,25 @@ export async function renderReportsAnonymousTab(tab: "generation" | "analysis" |
   return <ReportsPageV2Layout activeTab="analysis" locale={locale} analysisContent={buildReportsPublicSummaryContent(publicSummary)} />;
 }
 
-export async function renderReportsAuthenticatedTab(params: {
-  tab: "generation" | "analysis" | "empreinte-ia" | "quotas";
-  section?: string;
-  files?: string;
-  library?: string;
-  detail: boolean;
-  actionId?: string;
-  resumeId?: string;
-  userId: string;
-  accountCompletion: ReportsPageContext["accountCompletion"];
-  clerkReachable: boolean;
-  locale: Locale;
-  role: ReportsPageContext["role"];
-  identity: ReportsPageContext["identity"];
-}) {
-  if (params.tab === "generation") {
-    const generationContext = await resolveReportsGenerationContext({ requestedActionId: params.actionId?.trim() || null, resumeId: params.resumeId?.trim() || null, userId: params.userId });
-    const reportRole = params.identity?.userId === params.userId ? params.identity.role : "benevole";
-    const { generationData, resumeContext, dailyExportAvailability, reportQuota } = await loadReportsGenerationPage({ userId: params.userId, role: reportRole, context: generationContext });
-    const activeSingleAction = resumeContext.config?.scope?.kind === "single_action" ? resumeContext.singleAction : generationContext.singleAction;
-    const generationContent = buildReportsGenerationContent({ generationData, dailyExportAvailability, reportQuota, reportRole, locale: params.locale, singleAction: activeSingleAction, singleActionError: generationContext.singleActionError, resumeConfig: resumeContext.config, resumeStatus: resumeContext.status as ReportsResumeStatus });
-    const filesOpen = params.files === "1" || params.section === "files";
-    const libraryOpen = params.library === "1" || params.section === "library";
-    const filesContent = filesOpen ? await loadReportsFilesPage(params.userId).then((result) => <ReportsFiles initialPage={result.page} initialAvailability={result.availability} />) : null;
-    const libraryContent = libraryOpen ? await loadReportsLibraryPage().then((result) => <ReportsLibrary initialPage={result.page} initialAvailability={result.availability} />) : null;
-    const preserved = new URLSearchParams();
-    if (params.actionId) preserved.set("actionId", params.actionId);
-    if (params.resumeId) preserved.set("resumeId", params.resumeId);
-    if (params.detail) preserved.set("detail", "1");
-    const sectionHref = (files: boolean, open: boolean) => { const query = new URLSearchParams({ tab: "generation" }); if (files ? open : filesOpen) query.set("files", "1"); if (files ? libraryOpen : open) query.set("library", "1"); preserved.forEach((value, key) => query.set(key, value)); return `?${query.toString()}`; };
-    return <ReportsPageV2Layout activeTab="generation" locale={params.locale} preservedParams={{ actionId: params.actionId, resumeId: params.resumeId, detail: params.detail }} generationContent={<AccountCompletionGate state={params.accountCompletion}>{generationContent}</AccountCompletionGate>} filesSection={<details open={filesOpen} className="rounded-xl border p-4"><summary className="cursor-pointer text-lg font-bold"><a href={sectionHref(true, !filesOpen)} aria-expanded={filesOpen}>{params.locale === "fr" ? "Mes fichiers" : "My files"}</a></summary>{filesOpen ? <AccountCompletionGate state={params.accountCompletion}>{filesContent}</AccountCompletionGate> : null}</details>} librarySection={<details open={libraryOpen} className="rounded-xl border p-4"><summary className="cursor-pointer text-lg font-bold"><a href={sectionHref(false, !libraryOpen)} aria-expanded={libraryOpen}>{params.locale === "fr" ? "Tous les fichiers" : "All files"}</a></summary>{libraryContent}</details>} />;
-  }
-  if (params.tab === "empreinte-ia") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} aiFootprintContent={<PersonalAiFootprintContent locale={params.locale} />} />;
-  if (params.tab === "quotas") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} quotasContent={<ReportsServiceQuotas data={await loadReportsQuotaProjection()} isFrench={params.locale === "fr"} />} />;
+async function renderAuthenticatedGenerationTab(params: ReportsAuthenticatedTabParams) {
+  const generationContext = await resolveReportsGenerationContext({ requestedActionId: params.actionId?.trim() || null, resumeId: params.resumeId?.trim() || null, userId: params.userId });
+  const reportRole = params.identity?.userId === params.userId ? params.identity.role : "benevole";
+  const { generationData, resumeContext, dailyExportAvailability, reportQuota } = await loadReportsGenerationPage({ userId: params.userId, role: reportRole, context: generationContext });
+  const activeSingleAction = resumeContext.config?.scope?.kind === "single_action" ? resumeContext.singleAction : generationContext.singleAction;
+  const generationContent = buildReportsGenerationContent({ generationData, dailyExportAvailability, reportQuota, reportRole, locale: params.locale, singleAction: activeSingleAction, singleActionError: generationContext.singleActionError, resumeConfig: resumeContext.config, resumeStatus: resumeContext.status as ReportsResumeStatus });
+  const filesOpen = params.files === "1" || params.section === "files";
+  const libraryOpen = params.library === "1" || params.section === "library";
+  const filesContent = filesOpen ? await loadReportsFilesPage(params.userId).then((result) => <ReportsFiles initialPage={result.page} initialAvailability={result.availability} />) : null;
+  const libraryContent = libraryOpen ? await loadReportsLibraryPage().then((result) => <ReportsLibrary initialPage={result.page} initialAvailability={result.availability} />) : null;
+  const preserved = new URLSearchParams();
+  if (params.actionId) preserved.set("actionId", params.actionId);
+  if (params.resumeId) preserved.set("resumeId", params.resumeId);
+  if (params.detail) preserved.set("detail", "1");
+  const sectionHref = (files: boolean, open: boolean) => { const query = new URLSearchParams({ tab: "generation" }); if (files ? open : filesOpen) query.set("files", "1"); if (files ? libraryOpen : open) query.set("library", "1"); preserved.forEach((value, key) => query.set(key, value)); return `?${query.toString()}`; };
+  return <ReportsPageV2Layout activeTab="generation" locale={params.locale} preservedParams={{ actionId: params.actionId, resumeId: params.resumeId, detail: params.detail }} generationContent={<AccountCompletionGate state={params.accountCompletion}>{generationContent}</AccountCompletionGate>} filesSection={<details open={filesOpen} className="rounded-xl border p-4"><summary className="cursor-pointer text-lg font-bold"><a href={sectionHref(true, !filesOpen)} aria-expanded={filesOpen}>{params.locale === "fr" ? "Mes fichiers" : "My files"}</a></summary>{filesOpen ? <AccountCompletionGate state={params.accountCompletion}>{filesContent}</AccountCompletionGate> : null}</details>} librarySection={<details open={libraryOpen} className="rounded-xl border p-4"><summary className="cursor-pointer text-lg font-bold"><a href={sectionHref(false, !libraryOpen)} aria-expanded={libraryOpen}>{params.locale === "fr" ? "Tous les fichiers" : "All files"}</a></summary>{libraryContent}</details>} />;
+}
+
+async function renderAuthenticatedAnalysisTab(params: ReportsAuthenticatedTabParams) {
   if (!params.detail) {
     const publicSummary = await loadReportsPublicSummaryPage();
     return <AccountCompletionGate state={params.accountCompletion}><ReportsPageV2Layout activeTab="analysis" locale={params.locale} analysisContent={buildReportsPublicSummaryContent(publicSummary, true)} /></AccountCompletionGate>;
@@ -129,4 +130,11 @@ export async function renderReportsAuthenticatedTab(params: {
     ? buildReportsAnalysisUnavailableContent()
     : buildReportsAnalysisContent({ locale: params.locale, roleLabel, primaryAction: getProfilePrimaryAction(profile), secondaryAction: getProfileSecondaryAction(profile), summaryKpis: buildReportsSummaryKpis(analysisResult.data.overview), overview: analysisResult.data.overview, communityEventsAvailability: analysisResult.data.communityEventsAvailability, report: analysisResult.data.report, monthlyData: analysisResult.data.monthlyData, dailyExportAvailability });
   return <AccountCompletionGate state={params.accountCompletion}><ReportsPageV2Layout activeTab="analysis" locale={params.locale} analysisContent={analysisContent} /></AccountCompletionGate>;
+}
+
+export async function renderReportsAuthenticatedTab(params: ReportsAuthenticatedTabParams) {
+  if (params.tab === "generation") return renderAuthenticatedGenerationTab(params);
+  if (params.tab === "empreinte-ia") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} aiFootprintContent={<PersonalAiFootprintContent locale={params.locale} />} />;
+  if (params.tab === "quotas") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} quotasContent={<ReportsServiceQuotas data={await loadReportsQuotaProjection()} isFrench={params.locale === "fr"} />} />;
+  return renderAuthenticatedAnalysisTab(params);
 }
