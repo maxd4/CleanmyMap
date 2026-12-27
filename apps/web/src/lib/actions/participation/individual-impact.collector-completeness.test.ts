@@ -54,7 +54,7 @@ describe("collectors-v1 completeness", () => {
     expect(result.get("overcount")).toMatchObject({ wasteKg: null, wasteKind: "unavailable", wasteInconsistent: true });
   });
 
-  it("does not issue a waste quote when the contradiction is an exact cigarette measure", () => {
+  it("does not let a cigarette contradiction poison the waste metric", () => {
     const buttsOnly = toIndividualImpactMeasurement({ individual_cigarette_butts_count: 4 });
     const result = allocate(1, [
       attendee("contradictory", "not_collected", buttsOnly),
@@ -67,8 +67,8 @@ describe("collectors-v1 completeness", () => {
       cigaretteButtsInconsistent: true,
       wasteKg: null,
       wasteKind: "unavailable",
-      wasteInconsistent: true,
+      wasteInconsistent: false,
     });
-    expect(result.get("identified")).toMatchObject({ wasteKg: null, wasteKind: "unavailable" });
+    expect(result.get("identified")).toMatchObject({ wasteKg: 100, wasteKind: "quote_part", wasteInconsistent: false });
   });
 });

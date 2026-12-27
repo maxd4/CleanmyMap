@@ -3,11 +3,16 @@ import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
 import { buildParticipantImpactKey } from "./group-participation-impact-read";
 import { projectCollectionDistribution, type DistributionSource } from "./collection-distribution";
 import { projectCollectionMassDistribution } from "./collection-mass-distribution";
+import type { CollectionEligibilityByMetric } from "./collection-eligibility";
 
 const nullableNumber = z.number().finite().nonnegative().nullable();
 const participant = z.object({
   id: z.string().uuid(), user_id: z.string(), participation_status: z.string(),
   collection_status: z.enum(["collected", "not_collected"]).nullable().optional(),
+  collection_eligibility_by_metric: z.object({
+    waste: z.enum(["yes", "no", "unknown"]),
+    butts: z.enum(["yes", "no", "unknown"]),
+  }).nullable().optional(),
   individual_waste_kg: z.union([z.number(), z.string()]).nullable().optional(),
   individual_waste_condition: z.string().nullable().optional(),
   individual_waste_measurement_method: z.string().nullable().optional(),
@@ -24,7 +29,8 @@ const participant = z.object({
 const snapshot = z.object({
   revision: z.string().regex(/^[a-f0-9]{32}$/),
   action: z.object({ waste_kg: nullableNumber, cigarette_butts: nullableNumber,
-    collectors_count: nullableNumber, notes: z.string().nullable() }).passthrough(),
+    collectors_count: nullableNumber, notes: z.string().nullable(),
+    collection_eligibility_version: z.literal("metric-eligibility-v1").optional() }).passthrough(),
   participants: z.array(participant).max(1000),
   structures: z.array(z.object({ key: z.string().uuid(), entryId: z.string(), organizationId: z.string().uuid().nullable() })),
   decisions: z.array(z.object({ participant_id: z.string().uuid(), revision: z.number().int().positive(),
@@ -48,12 +54,15 @@ export function parseCollectionDistribution(data: unknown, actionId: string) {
   const source: DistributionSource = {
     wasteKg: parsed.action.waste_kg, butts: parsed.action.cigarette_butts,
     collectorsCount: parsed.action.collectors_count,
-    attributionVersion: extractActionMetadataFromNotes(parsed.action.notes).collectionAttributionVersion ?? null,
+    attributionVersion: parsed.action.collection_eligibility_version ??
+      extractActionMetadataFromNotes(parsed.action.notes).collectionAttributionVersion ?? null,
     structures: parsed.structures,
     participants: parsed.participants.map(p => {
       const d = decisions.get(p.id);
       return { id: p.id, user_id: p.user_id, participation_status: p.participation_status,
-        collection_status: p.collection_status ?? null, measurement: p,
+        collection_status: p.collection_status ?? null,
+        collectionEligibility: (p.collection_eligibility_by_metric ?? null) as CollectionEligibilityByMetric | null,
+        measurement: p,
         decision: d?.decision ?? null, organizationId: d?.organization_id ?? null, revision: d?.revision ?? 0,
         decisionActor: d?.actor ?? null, decisionAt: d?.created_at ?? null, origin: d?.contribution_origin ?? null };
     }),

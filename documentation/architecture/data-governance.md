@@ -1041,6 +1041,12 @@ individuel associé à une présence confirmée est porté par
 = inconnu). Ces faits ne remplacent pas la présence confirmée ni la source de
 progression ludique. Les contributions historiques sans version
 `collectors-v1` gardent leur projection antérieure.
+Le domaine de projection prend également en charge le contrat explicite
+`metric-eligibility-v1`, avec un état `yes`, `no` ou `unknown` indépendant pour
+les déchets et les mégots. Un état absent ou `unknown` ne devient jamais `yes`;
+une mesure personnelle ne prouve que sa propre métrique. Les lignes persistées
+actuelles restent au contrat partagé `collection_status` et sont lues selon
+leur version historique.
 Pour les nouvelles saisies, le total présent préremplit le décompte des
 ramasseurs par hypothèse visible et le suit jusqu'à une modification manuelle.
 La provenance est conservée dans `[cmm-meta]` :
@@ -1056,3 +1062,7 @@ typée sans adulte ni unités opérationnelles dérivés. Voir aussi
 [`SCIENTIFIC_PROTOCOL.md`](../product/SCIENTIFIC_PROTOCOL.md) pour le contrat
 de calcul et [`methodologie-carte-actions.md`](../product/methodologie-carte-actions.md)
 pour son interprétation produit.
+
+La persistance des révisions durables et les droits de claim ou de choix d'un
+bénéficiaire restent `PLAN` (R6/R10). C1 ne crée ni bénéficiaire ni historique
+de révision et n'en dépend pas.

@@ -103,7 +103,8 @@ describe("strict collection snapshot", () => {
     const balance = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true, collectionBalance: true });
     for (const id of ["user-1", "user-2"]) {
       expect(balance.attributions.get(id)).toMatchObject({ wasteKg: null, wasteKind: "unavailable",
-        cigaretteButts: null, cigaretteButtsKind: "unavailable", wasteInconsistent: true });
+        cigaretteButts: 2, cigaretteButtsKind: "quote_part", wasteInconsistent: true,
+        cigaretteButtsInconsistent: false });
     }
     expect(balance.attributions.get("private-user")).toMatchObject({ wasteKg: 2, wasteKind: "individual" });
     const legacy = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true });
@@ -150,7 +151,7 @@ describe("strict collection snapshot", () => {
         { ...confirmedParticipant, user_id: "user-2", collection_status: "not_collected", individual_cigarette_butts_count: 2 },
       ], count: 2, error: null } });
     const balance = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true, collectionBalance: true });
-    expect(balance.attributions.get("user-1")).toMatchObject({ wasteKind: "unavailable", wasteInconsistent: true,
+    expect(balance.attributions.get("user-1")).toMatchObject({ wasteKind: "quote_part", wasteInconsistent: false,
       cigaretteButtsKind: "unavailable", cigaretteButtsInconsistent: true });
     expect(balance.attributions.get("user-2")).toMatchObject({ cigaretteButtsKind: "individual", cigaretteButts: 2,
       cigaretteButtsInconsistent: true });

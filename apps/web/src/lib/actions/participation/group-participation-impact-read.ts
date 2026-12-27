@@ -14,12 +14,14 @@ import {
   type IndividualImpactReadOptions,
   type ActionParticipantImpactAttribution,
 } from "./individual-impact";
+import type { CollectionEligibilityByMetric } from "./collection-eligibility";
 
 type ParticipantImpactRow = {
   id: string;
   updatedAt: string | null;
   participationStatus: string;
   collectionStatus: "collected" | "not_collected" | null;
+  collectionEligibility: CollectionEligibilityByMetric | null;
   measurement: ReturnType<typeof toIndividualImpactMeasurement>;
 };
 
@@ -49,6 +51,14 @@ function hasExactParticipantCount(
   return typeof count === "number" && Number.isInteger(count) && count >= 0 && count === dataLength;
 }
 
+function parseCollectionEligibility(value: unknown): CollectionEligibilityByMetric | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const valid = (state: unknown): state is CollectionEligibilityByMetric["waste"] =>
+    state === "yes" || state === "no" || state === "unknown";
+  return valid(record.waste) && valid(record.butts) ? { waste: record.waste, butts: record.butts } : null;
+}
+
 function groupParticipantImpactRows(
   data: unknown,
   options: IndividualImpactReadOptions = {},
@@ -67,6 +77,7 @@ function groupParticipantImpactRows(
       updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
       participationStatus: String(row.participation_status ?? "confirmed"),
       collectionStatus: row.collection_status === "collected" || row.collection_status === "not_collected" ? row.collection_status : null,
+      collectionEligibility: parseCollectionEligibility(row.collection_eligibility_by_metric),
       measurement: toIndividualImpactMeasurement(row, options),
     });
     rowsByActionId.set(actionId, rows);
@@ -90,9 +101,17 @@ function allocateParticipantImpactRows(
       collectorsCount: collectionBalance
         ? confirmedCollectorCount(action?.collectors_count, metadata.collectorsCountProvenance)
         : action?.collectors_count ?? null,
-      participants: rowsByActionId.get(actionId) ?? [],
       // The balance requires collector identification even for unversioned Actions.
-      collectionAttributionVersion: collectionBalance ? "collectors-v1" : metadata.collectionAttributionVersion,
+      collectionAttributionVersion: collectionBalance ? "collectors-v1"
+        : (rowsByActionId.get(actionId) ?? []).some((row) => row.collectionEligibility)
+          ? "metric-eligibility-v1" : metadata.collectionAttributionVersion,
+      participants: (rowsByActionId.get(actionId) ?? []).map((row) => ({
+        id: row.id,
+        participationStatus: row.participationStatus,
+        collectionStatus: row.collectionStatus,
+        collectionEligibility: row.collectionEligibility,
+        measurement: row.measurement,
+      })),
       requireCollectedMeasurements: collectionBalance,
     }));
   }

@@ -6,6 +6,16 @@ import {
 } from "@/lib/impact/impact-terrain-2026";
 import type { ActionMegotsCondition } from "@/lib/actions/types";
 import {
+  hasAnyEligibilityMeasurementConflict,
+  exceedsCollectorCount,
+  resolveCollectionMetricEligibility,
+  selectQuoteEligible,
+  type CollectionEligibilityVersion,
+  type CollectionMetric,
+} from "./collection-eligibility";
+import { buildMetricAllocations, hasPositiveMetricMeasurement, readMeasuredImpactValues, type AllocationKind,
+  type ConfirmedParticipant, type MetricAllocation } from "./individual-impact-participant";
+import {
   aggregateCigaretteButtsLots,
   type CigaretteButtsLotInput,
   type CigaretteButtsLotResult,
@@ -380,8 +390,6 @@ function recalculateLegacyDerivedButts(
   return stored;
 }
 
-type AllocationKind = "individual" | "quote_part" | "unavailable";
-
 export type ActionParticipantImpactAttribution = {
   wasteKg: number | null;
   wasteKind: AllocationKind;
@@ -397,21 +405,6 @@ export type ActionParticipantImpactAttribution = {
   cigaretteButtsMohsEligible: boolean;
 };
 
-type ConfirmedParticipant = {
-  id: string;
-  participationStatus: string;
-  collectionStatus?: "collected" | "not_collected" | null;
-  measurement: IndividualImpactMeasurement | null;
-};
-
-export function hasPositiveIndividualMeasurement(measurement: IndividualImpactMeasurement | null): boolean {
-  return Boolean(measurement && (
-    (measurement.wasteKg ?? 0) > 0 ||
-    (measurement.cigaretteButtsCount ?? 0) > 0 ||
-    (measurement.cigaretteButtsMassKg ?? 0) > 0
-  ));
-}
-
 function allocateMetric(
   total: number | null,
   participants: ConfirmedParticipant[],
@@ -419,52 +412,34 @@ function allocateMetric(
   restrictQuotesToCollectors: boolean,
   collectorsCount: number | null,
   requireCollectedMeasurements: boolean,
-): Map<string, { value: number | null; kind: AllocationKind; exactTotal: number; remaining: number | null; inconsistent: boolean }> {
-  const measured = participants.flatMap((participant) => {
-    const value = participant.measurement ? read(participant.measurement) : null;
-    return value === null ? [] : [{ participantId: participant.id, value }];
-  });
+  eligibilityVersion: CollectionEligibilityVersion | null,
+  metric: CollectionMetric,
+): Map<string, MetricAllocation> {
+  const eligibilityOf = (participant: ConfirmedParticipant) => resolveCollectionMetricEligibility(
+    eligibilityVersion, participant.collectionEligibility, participant.collectionStatus, metric,
+  );
+  const measured = readMeasuredImpactValues(participants, read);
   const exactTotal = measured.reduce((sum, item) => sum + item.value, 0);
   const measuredById = new Map(measured.map((item) => [item.participantId, item.value] as const));
-  const collectorCountMismatch = restrictQuotesToCollectors &&
-    collectorsCount !== null &&
-    participants.filter((participant) => participant.collectionStatus === "collected").length > collectorsCount;
-  const statusMeasurementMismatch = restrictQuotesToCollectors && participants.some((participant) =>
-    (participant.collectionStatus === "not_collected" ||
-      (requireCollectedMeasurements && participant.collectionStatus !== "collected")) &&
-    hasPositiveIndividualMeasurement(participant.measurement),
+  const collectorCountMismatch = eligibilityVersion !== "metric-eligibility-v1" && restrictQuotesToCollectors &&
+    exceedsCollectorCount(participants, (participant) => participant.collectionStatus === "collected", collectorsCount);
+  const statusMeasurementMismatch = hasAnyEligibilityMeasurementConflict(
+    participants, eligibilityOf,
+    (participant) => hasPositiveMetricMeasurement(participant.measurement, metric),
+    restrictQuotesToCollectors ? eligibilityVersion ?? "collectors-v1" : eligibilityVersion ?? null,
+    requireCollectedMeasurements,
   );
   const inconsistent = (total !== null && exactTotal > total) || collectorCountMismatch || statusMeasurementMismatch;
-  const identifiedCollectorCount = participants.filter((participant) => participant.collectionStatus === "collected").length;
-  const collectorIdentificationComplete = restrictQuotesToCollectors &&
-    collectorsCount !== null && collectorsCount > 0 &&
-    identifiedCollectorCount === collectorsCount;
   const quoteEligible = restrictQuotesToCollectors
-    ? collectorIdentificationComplete
-      ? participants.filter((participant) => participant.collectionStatus === "collected")
-      : []
-    : participants;
+    ? selectQuoteEligible(participants, eligibilityOf, eligibilityVersion ?? "collectors-v1", collectorsCount)
+    : selectQuoteEligible(participants, eligibilityOf, eligibilityVersion, collectorsCount);
   const quoteEligibleIds = new Set(quoteEligible.map((participant) => participant.id));
   const missingCount = quoteEligible.filter((participant) => !measuredById.has(participant.id)).length;
   const remaining = total === null || inconsistent ? null : Math.max(0, total - exactTotal);
   const quotePart = !inconsistent && total !== null && measured.length === 0 && quoteEligible.length > 0
     ? total / quoteEligible.length
     : null;
-  const result = new Map<string, { value: number | null; kind: AllocationKind; exactTotal: number; remaining: number | null; inconsistent: boolean }>();
-
-  for (const participant of participants) {
-    if (measuredById.has(participant.id)) {
-      result.set(participant.id, { value: measuredById.get(participant.id) ?? null, kind: "individual", exactTotal, remaining, inconsistent });
-      continue;
-    }
-    if (!quoteEligibleIds.has(participant.id)) {
-      result.set(participant.id, { value: null, kind: "unavailable", exactTotal, remaining, inconsistent });
-      continue;
-    }
-    const value = quotePart ?? (remaining !== null && missingCount > 0 ? remaining / missingCount : null);
-    result.set(participant.id, { value, kind: value === null ? "unavailable" : "quote_part", exactTotal, remaining, inconsistent });
-  }
-  return result;
+  return buildMetricAllocations(participants, measuredById, quoteEligibleIds, exactTotal, remaining, inconsistent, quotePart, missingCount);
 }
 
 function buildParticipantAttribution(
@@ -565,7 +540,7 @@ export function allocateActionParticipantImpact(params: {
   totalCigaretteButts: number | null;
   collectorsCount?: number | null;
   participants: ConfirmedParticipant[];
-  collectionAttributionVersion?: "collectors-v1" | null;
+  collectionAttributionVersion?: CollectionEligibilityVersion | null;
   requireCollectedMeasurements?: boolean;
 }): Map<string, ActionParticipantImpactAttribution> {
   const participants = params.participants.filter(
@@ -575,17 +550,21 @@ export function allocateActionParticipantImpact(params: {
     finiteNonNegative(params.totalWasteKg),
     participants,
     (measurement) => measurement.wasteKg,
-    params.collectionAttributionVersion === "collectors-v1",
+    params.collectionAttributionVersion !== null && params.collectionAttributionVersion !== undefined,
     params.collectorsCount ?? null,
     params.requireCollectedMeasurements === true,
+    params.collectionAttributionVersion ?? null,
+    "waste",
   );
   const butts = allocateMetric(
     normalizeNullableInteger(params.totalCigaretteButts),
     participants,
     (measurement) => measurement.comparableButtsCount,
-    params.collectionAttributionVersion === "collectors-v1",
+    params.collectionAttributionVersion !== null && params.collectionAttributionVersion !== undefined,
     params.collectorsCount ?? null,
     params.requireCollectedMeasurements === true,
+    params.collectionAttributionVersion ?? null,
+    "butts",
   );
 
   return new Map(participants.map((participant) => [

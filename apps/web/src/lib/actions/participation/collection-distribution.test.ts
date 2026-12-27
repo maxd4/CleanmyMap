@@ -99,6 +99,51 @@ describe("collection distribution", () => {
     expect(result.wasteKg.organizations.get("org:A")?.effective).toBe(50);
   });
 
+  it("allocates each metric only to participants explicitly eligible for that metric", () => {
+    const result = projectCollectionDistribution(source({
+      attributionVersion: "metric-eligibility-v1",
+      wasteKg: 12,
+      butts: 9,
+      collectorsCount: null,
+      participants: [
+        person("waste-only", { collection_status: null, collectionEligibility: { waste: "yes", butts: "no" } }),
+        person("butts-only", { collection_status: null, collectionEligibility: { waste: "no", butts: "yes" } }),
+      ],
+    }));
+
+    expect(result.wasteKg.historical.get("waste-only")).toBe(12);
+    expect(result.wasteKg.historical.has("butts-only")).toBe(false);
+    expect(result.butts.historical.get("butts-only")).toBe(9);
+    expect(result.butts.historical.has("waste-only")).toBe(false);
+  });
+
+  it("preserves a waste measure while leaving unknown butt eligibility unproven", () => {
+    const result = projectCollectionDistribution(source({
+      attributionVersion: "metric-eligibility-v1",
+      wasteKg: 10,
+      butts: 8,
+      collectorsCount: null,
+      participants: [person("measured", {
+        collection_status: null,
+        collectionEligibility: { waste: "unknown", butts: "unknown" },
+        measurement: { individual_waste_kg: 3 },
+      })],
+    }));
+
+    expect(result.wasteKg.historical.get("measured")).toBe(3);
+    expect(result.butts.historical.has("measured")).toBe(false);
+    expect([...result.butts.organizations.values()].reduce((sum, item) => sum + item.effective, 0)).toBe(8);
+  });
+
+  it("does not allocate either metric to explicit non-collectors", () => {
+    const result = projectCollectionDistribution(source({
+      attributionVersion: "metric-eligibility-v1",
+      participants: [person("non", { collection_status: null, collectionEligibility: { waste: "no", butts: "no" } })],
+    }));
+    expect(result.wasteKg.historical.size).toBe(0);
+    expect(result.butts.historical.size).toBe(0);
+  });
+
   it("conserves wasteKg and butts across deduplicated structures preserving organizationId", () => {
     const result = projectCollectionDistribution({
       wasteKg: 100,

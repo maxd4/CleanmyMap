@@ -57,6 +57,34 @@ describe("collection distribution snapshot", () => {
     expect(view.projection.butts.organizations.get("org:" + organizationId)?.effective).toBe(9);
   });
 
+  it("reads the explicit metric eligibility version without rewriting unknown legacy rows", () => {
+    const input = structuredClone(snapshot()) as unknown as {
+      action: { collection_eligibility_version?: "metric-eligibility-v1"; waste_kg: number | null;
+        cigarette_butts: number | null; collectors_count: number | null; notes: string | null };
+      participants: Array<Record<string, unknown>>;
+      decisions: unknown[];
+    };
+    input.action.collection_eligibility_version = "metric-eligibility-v1";
+    input.action.waste_kg = 10;
+    input.action.cigarette_butts = 8;
+    input.action.collectors_count = null;
+    input.participants = [
+      { id: participantId, user_id: "measured", participation_status: "confirmed", collection_status: null,
+        collection_eligibility_by_metric: { waste: "unknown", butts: "unknown" }, individual_waste_kg: 4 },
+      { id: "33333333-3333-4333-8333-333333333333", user_id: "waste", participation_status: "confirmed", collection_status: null,
+        collection_eligibility_by_metric: { waste: "yes", butts: "no" } },
+    ];
+    input.decisions = [];
+
+    const view = parseCollectionDistribution(input, "action");
+    expect(view.source.attributionVersion).toBe("metric-eligibility-v1");
+    expect(view.source.participants[0]?.collection_status).toBeNull();
+    expect(view.source.participants[0]?.collectionEligibility).toEqual({ waste: "unknown", butts: "unknown" });
+    expect(view.projection.wasteKg.historical.get(participantId)).toBe(4);
+    expect(view.projection.butts.historical.has(participantId)).toBe(false);
+    expect(view.projection.wasteKg.historical.has("waste")).toBe(false);
+  });
+
   it("rejects duplicate confirmed identities while allowing unrelated pending registrations", () => {
     const input = snapshot();
     input.participants.push({ ...input.participants[0], id: organizationId, participation_status: "pending" });
