@@ -69,6 +69,40 @@ function ActionTitleField({ form, updateField }: Pick<IdentityProps, "form" | "u
   );
 }
 
+function getParticipantsSummary(form: FormState): string {
+  if (form.recordType !== "action") return "Non applicable";
+  const count = deriveVolunteerCountFromForm({
+    adultCount: form.adultCount,
+    retiredCount: form.retiredCount,
+    childrenCount: form.childrenCount,
+  });
+  if (count !== null) return String(count);
+  if ([form.adultCount, form.retiredCount, form.childrenCount].some((value) => value.trim() !== "")) {
+    return "Effectif à compléter";
+  }
+  return form.volunteersCount || "Effectif à renseigner";
+}
+
+function parseOptionalMeasurement(raw: string): number | null {
+  const value = raw.trim();
+  if (!value) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+function hasReviewMeasurement(form: FormState): boolean {
+  return [form.wasteKg, form.wasteMegotsKg, form.cigaretteButtsCount, form.cigaretteButtsVolumeLiters]
+    .some((value) => value.trim().length > 0);
+}
+
+function getMegotsSourceValues(form: FormState): string[] {
+  return [
+    form.cigaretteButtsCount.trim() ? "nombre " + form.cigaretteButtsCount : null,
+    form.wasteMegotsKg.trim() ? "masse " + form.wasteMegotsKg + " kg" : null,
+    form.cigaretteButtsVolumeLiters.trim() ? "volume " + form.cigaretteButtsVolumeLiters + " L" : null,
+  ].filter((value): value is string => value !== null);
+}
+
 function ActionDeclarationReviewSummary({
   form,
   visionEstimate,
@@ -90,21 +124,7 @@ function ActionDeclarationReviewSummary({
     retiredCount: form.retiredCount,
     childrenCount: form.childrenCount,
   });
-  const hasCategoryInput = [form.adultCount, form.retiredCount, form.childrenCount]
-    .some((value) => value.trim() !== "");
-  const participantsSummary = form.recordType !== "action"
-    ? "Non applicable"
-    : derivedVolunteersCount !== null
-      ? String(derivedVolunteersCount)
-      : hasCategoryInput
-        ? "Effectif à compléter"
-        : form.volunteersCount || "Effectif à renseigner";
-  const parseOptionalMeasurement = (raw: string): number | null => {
-    const value = raw.trim();
-    if (!value) return null;
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : Number.NaN;
-  };
+  const participantsSummary = getParticipantsSummary(form);
   const audit = auditActionData({
     status: null,
     observedAt: form.actionDate || null,
@@ -118,13 +138,8 @@ function ActionDeclarationReviewSummary({
     wasteMeasurementMethod: form.wasteMeasurementMethod || null,
     visionEstimate,
   });
-  const hasAnyMeasurement = [form.wasteKg, form.wasteMegotsKg, form.cigaretteButtsCount, form.cigaretteButtsVolumeLiters]
-    .some((value) => value.trim().length > 0);
-  const megotsSourceValues = [
-    form.cigaretteButtsCount.trim() ? `nombre ${form.cigaretteButtsCount}` : null,
-    form.wasteMegotsKg.trim() ? `masse ${form.wasteMegotsKg} kg` : null,
-    form.cigaretteButtsVolumeLiters.trim() ? `volume ${form.cigaretteButtsVolumeLiters} L` : null,
-  ].filter((value): value is string => value !== null);
+  const hasAnyMeasurement = hasReviewMeasurement(form);
+  const megotsSourceValues = getMegotsSourceValues(form);
 
   return (
     <div className="space-y-4">
