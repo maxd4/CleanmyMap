@@ -197,12 +197,13 @@ création d'action et les snapshots/proofs via le résumé prédictif. Les route
 historiques sans ce champ restent valides. La géométrie planifiée est donc
 conservée séparément de toute géométrie de trajet réellement observé.
 
-L'export PDF conserve les groupes, leurs métriques et leurs passages distincts,
-et ajoute la provenance de la projection lorsqu'elle existe. Les récapitulatifs
-distinguent les cibles prédites, les observations validées et les passages
-planifiés, globalement et par groupe ; une cible sans provenance reste
-explicitement qualifiée. Il rappelle que le risque est théorique et que les
-observations terrain sont une famille différente.
+L'export PDF de terrain conserve la topologie, les groupes, leurs distances et
+durées, les motifs de ligne et les étapes ordonnées avec leurs coordonnées et
+liens GPS. Il ne présente pas les scores, la provenance des cibles, les
+tradeoffs, les versions de projection ou de modèle, ni les réserves internes
+du planner. La projection et les preuves restent disponibles dans les contrats
+et les surfaces d'analyse qui les possèdent ; elles ne sont pas nécessaires
+pour organiser la cleanwalk à partir de la feuille de route.
 
 Le résumé prédictif distingue les compteurs et identifiants :
 

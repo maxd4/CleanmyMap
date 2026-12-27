@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { RouteResponse } from "@/lib/route/route-response-contract";
-import { createDefaultRouteTerritorialGuidedMode } from "@/lib/route/route-planning-mode";
 import { buildRoutePdfHtml, countRoutePdfStops } from "./route-pdf-export";
 
 const stop = (
@@ -108,6 +107,13 @@ function buildFixture(groupCount = 1): RouteResponse {
       returnMinutes: 6,
       budgetRemainingMinutes: 42,
     },
+    meetingPoint: {
+      coordinates: [48.8566, 2.3522],
+      cumulativeDistanceKm: 0,
+      progress: 0,
+      estimatedDurationMinutes: 0,
+      provenance: "manual_midpoint",
+    },
     withinBudget: true,
     serviceMinutesEstimate: null,
     totalMinutesEstimate: null,
@@ -146,230 +152,115 @@ function buildFixture(groupCount = 1): RouteResponse {
     partition: {} as RouteResponse["partition"],
   };
 }
-
 describe("route PDF export", () => {
-  it("formate les scores avec le pourcentage canonique", () => {
+  it("preserves the stop-count helper contract without printing its analysis", () => {
     const data = buildFixture();
-    const routeStop = data.groupRoutes[0]!.stops[0]!;
-    data.groupRoutes[0]!.stops[0] = { ...routeStop, score: 82.5 };
+    const counts = countRoutePdfStops(data.groupRoutes[0]!);
     const html = buildRoutePdfHtml(data, "colors", data.generatedAt);
 
-    expect(html).toContain("score 82,5 %");
-    expect(html).toContain("score 82,0 %");
-    expect(html).not.toMatch(/score 82(?:\s|·)/);
+    expect(counts).toMatchObject({ predictedTargets: 0, validatedObservations: 0, plannedPassages: 0 });
+    expect(html).not.toContain("cibles prédites");
+    expect(html).not.toContain("observations validées");
   });
 
-  it("exporte un trajet ouvert sans refermer la géométrie ni marquer D/A", () => {
-    const loop = buildFixture();
-    const openGeometry = {
-      ...loop.routeGeometry,
-      isLoop: false as const,
-      returnLeg: null,
-      coordinates: loop.routeGeometry.coordinates.slice(0, -1),
-    };
-    const openData: RouteResponse = {
-      ...loop,
-      isLoop: false,
-      routeTopology: "open",
-      arrival: { latitude: 48.858, longitude: 2.354, source: "planner" },
-      routeGeometry: openGeometry,
-      groupRoutes: loop.groupRoutes.map((route) => ({ ...route, routeGeometry: { ...route.routeGeometry, isLoop: false, returnLeg: null, coordinates: route.routeGeometry.coordinates.slice(0, -1) } })),
-    };
-    const html = buildRoutePdfHtml(openData, "colors", openData.generatedAt);
-    expect(html).toContain("trajet ouvert");
+  it("creates a concise loop sheet with meetup, route totals and exact GPS steps", () => {
+    const html = buildRoutePdfHtml(buildFixture(), "colors", "2026-09-08T10:30:00.000Z");
+
+    expect(html).toContain("Itinéraire CleanMyMap");
+    expect(html).toContain("Vue générale — 1 boucle");
+    expect(html).toContain("Point de rendez-vous");
+    expect(html).toContain("6 · <strong>Groupes :</strong> 1");
+    expect(html).toContain("2,4 km");
+    expect(html).toContain("18 min");
+    expect(html).toContain("Zone a");
+    expect(html).toContain("48.85700, 2.35300");
+    expect(html).toContain("0,8 km · 6 min");
+    expect(html).toContain("Ouvrir GPS (nouvel onglet)");
+    expect(html.indexOf("1. Zone a")).toBeLessThan(html.indexOf("2. Zone b"));
+    expect(html).toContain('size: A4 landscape');
+  });
+
+  it("keeps an open route open in the map and its title", () => {
+    const data = buildFixture();
+    data.isLoop = false;
+    data.routeTopology = "open";
+    data.arrival = { latitude: 48.858, longitude: 2.354, source: "planner" };
+    data.routeGeometry = { ...data.routeGeometry, isLoop: false, returnLeg: null, coordinates: data.routeGeometry.coordinates.slice(0, -1) };
+
+    const html = buildRoutePdfHtml(data, "colors", data.generatedAt);
+
+    expect(html).toContain("Vue générale — 1 trajet ouvert");
     expect(html).toContain(">D<");
     expect(html).not.toContain(">D/A<");
   });
 
-  it("exporte l’audit guidé ouvert sans interpréter loopVerified comme une fermeture manquée", () => {
-    const loop = buildFixture(2);
-    const openData: RouteResponse = {
-      ...loop,
-      isLoop: false,
-      routeTopology: "open",
-      arrival: { latitude: 48.858, longitude: 2.354, source: "address" },
-      groupRoutes: loop.groupRoutes.map((route) => ({
-        ...route,
-        plannedSector: { center: { latitude: 48.8566, longitude: 2.3522 }, radiusKm: 1 },
-        guidedRouting: {
-          availability: "network",
-          loopVerified: false,
-          originVerified: true,
-          waypointOrderVerified: true,
-          waypointIds: [],
-          sectorDeviationKm: null,
-          sectorWithinBounds: false,
-          sectorStatus: "unknown",
-          warning: null,
-          budget: { totalMinutes: 90, organizationMarginMinutes: 15, minimumCollectionMinutes: 45, travelMaxMinutes: 30, travelMinutes: 20, collectionMinutesAvailable: 55, withinBudget: true },
-        },
-      })),
-    };
-
-    const html = buildRoutePdfHtml(openData, "colors", openData.generatedAt);
-
-    expect(html).toContain("trajet ouvert");
-    expect(html).toContain("arrivée fournie explicitement");
-    expect(html).not.toContain("boucle non vérifiée");
-  });
-
-  it("échappe les valeurs injectées dans les attributs et le texte HTML", () => {
-    const unsafe = "\"&<>'";
-    const data = buildFixture();
-    const routeStop = data.groupRoutes[0]!.stops[0]!;
-    data.groupRoutes[0]!.stops[0] = {
-      ...routeStop,
-      id: unsafe,
-      label: unsafe,
-      priorityReason: unsafe,
-    };
-    const html = buildRoutePdfHtml(data, "colors", data.generatedAt);
-    const escaped = "&quot;&amp;&lt;&gt;&#39;";
-
-    expect(html).toContain(`data-route-stop="${escaped}"`);
-    expect(html).toContain(`<strong>${escaped}</strong>`);
-    expect(html).toContain(`<span>Source non précisée · ${escaped} · score`);
-    expect(html).not.toContain(unsafe);
-  });
-
-  it("renders a reproducible single closed loop without planner calls", () => {
-    const data = buildFixture();
-    const first = buildRoutePdfHtml(data, "colors", data.generatedAt);
-    const second = buildRoutePdfHtml(data, "colors", data.generatedAt);
-
-    expect(first).toBe(second);
-    expect(first).toContain("Itinéraire CleanMyMap");
-    expect(first).toContain("Point de rendez-vous");
-    expect(first).toContain("Départ / arrivée");
-    expect(first).toContain("Durée d’action");
-    expect(first).toContain("Non disponible : calibration absente");
-    expect(first).toContain('size: A4 landscape');
-    expect(first).toContain(
-      '.route-pdf-map-shell, .route-pdf-legend, .route-pdf-metrics { break-inside: avoid; page-break-inside: avoid; }',
-    );
-    expect(first).toContain('data-route-stop="a"');
-    expect(first).toContain('data-route-stop="b"');
-    expect(first).not.toContain("Vue générale — 3 groupes");
-  });
-
-  it("renders an overview and one isolated printable sheet per group", () => {
-    const html = buildRoutePdfHtml(buildFixture(3), "patterns", "2026-09-08T10:30:00.000Z");
-
-    expect(html).toContain("Vue générale — 3 groupes");
-    expect(html.match(/Fiche terrain/g)).toHaveLength(3);
-    expect(html).toContain("Groupe 1 — 2 bénévoles");
-    expect(html).toContain("Groupe 2 — 2 bénévoles");
-    expect(html).toContain("Groupe 3 — 2 bénévoles");
-    expect(html).toContain('stroke-dasharray="12 8"');
-    expect(html).toContain('stroke-dasharray="3 7"');
-    expect(html).toContain("Trait pointillés");
-    expect(html).toContain("Aucune couche prédictive");
-  });
-
-  it("sépare les passages guidés des observations dans la vue et les fiches de groupe", () => {
-    const data = buildFixture(2);
-    const planningMode = createDefaultRouteTerritorialGuidedMode(10, 2);
-    data.planningMode = planningMode;
-    data.guidedBudget = planningMode.budget;
-    data.volunteers = 10;
-    data.groupCount = 2;
-    data.groupRoutes = data.groupRoutes.slice(0, 2).map((route, index) => ({
-      ...route,
-      label: `Secteur ${index + 1}`,
-      plannedSector: planningMode.groups[index]!.sector,
-      plannedWaypoints: [{ ...planningMode.groups[index]!.waypoints[0]!, order: 0 }],
-      guidedRouting: {
-        availability: "network",
-        loopVerified: true,
-        originVerified: true,
-        waypointOrderVerified: true,
-        waypointIds: [planningMode.groups[index]!.waypoints[0]!.id],
-        sectorDeviationKm: null,
-        sectorWithinBounds: false,
-        sectorStatus: "unknown",
-        warning: null,
-        budget: {
-          ...planningMode.budget,
-          travelMinutes: 18,
-          collectionMinutesAvailable: 57,
-          withinBudget: true,
-        },
-      },
-    }));
-    data.groupRoutes[0]!.stops[0] = { ...data.groupRoutes[0]!.stops[0]!, evidence: { family: "observed" } as never };
-    data.groupRoutes[1]!.stops[0] = { ...data.groupRoutes[1]!.stops[0]!, evidence: { family: "predicted" } as never };
-
-    const html = buildRoutePdfHtml(data, "colors", data.generatedAt);
-
-    expect(html).toContain("Vue générale — 2 groupes");
-    expect(html.match(/Fiche terrain/g)).toHaveLength(2);
-    expect(html).toContain("Secteur 1");
-    expect(html).toContain("Secteur 2");
-    expect(html).toContain("Passages planifiés (ordre)");
-    expect(html).toContain("aucune observation associée");
-    expect(html).toContain("Observation");
-    expect(html).toContain("Cible prédite");
-    expect(html).toContain('data-route-planned-waypoint="group-1-waypoint-1"');
-    expect(html).toContain("réseau piéton");
-    expect(html).toContain("secteur inconnu (géométrie finale non vérifiable)");
-    expect(html).toContain("45 min réservées");
-  });
-
-  it("compte séparément les cibles prédites, observations validées et passages planifiés", () => {
-    const data = buildFixture(2);
-    data.groupRoutes[0]!.stops[0] = { ...data.groupRoutes[0]!.stops[0]!, evidence: { family: "predicted" } as never };
-    data.groupRoutes[1]!.stops[0] = { ...data.groupRoutes[1]!.stops[0]!, evidence: { family: "observed" } as never };
-    data.groupRoutes[0]!.plannedWaypoints = [{ id: "planned", label: "Point", latitude: 48.86, longitude: 2.36, order: 0 }];
-
-    expect(countRoutePdfStops(data.groupRoutes[0]!)).toMatchObject({
-      predictedTargets: 1,
-      validatedObservations: 0,
-      plannedPassages: 1,
-    });
-    const html = buildRoutePdfHtml(data, "colors", data.generatedAt);
-    expect(html).toContain("1 cible prédite · 1 observation validée");
-    expect(html).toContain("1 passage planifié");
-    expect(html).not.toContain("2 observations ·");
-  });
-
-  it("exporte la provenance du risque théorique sans le présenter comme une observation", () => {
-    const data = buildFixture();
+  it("keeps multi-group motif legends and steps while omitting internal analysis", () => {
+    const data = buildFixture(3);
+    data.tradeoffs = ["DO_NOT_RENDER_TRADEOFF"];
     data.plannerRiskContext = {
       schemaVersion: "route-planner-risk-context-v1",
       riskFocus: "all",
       source: "materialized_pedestrian_risk_projection",
-      modelVersion: "paris-pressure-risk-v3-urban-morphology",
-      projectionKey: "paris-pantheon-jardin-des-plantes",
-      projectionVersionId: "projection-1",
-      networkVersionId: "network-1",
+      modelVersion: "DO_NOT_RENDER_MODEL_NAME",
+      projectionKey: "DO_NOT_RENDER_PROJECTION_KEY",
+      projectionVersionId: "DO_NOT_RENDER_PROJECTION_VERSION",
+      networkVersionId: "network-v1",
       predictionStatus: "available",
-      consideredSegments: 12,
-      selectedSegments: 4,
+      consideredSegments: 3,
+      selectedSegments: 2,
       generatedAt: data.generatedAt,
     };
-    data.prediction.selected = 4;
-    data.observedEnrichment = {
-      source: "validated_trash_spotter_spots",
-      predictedCandidatesRetained: 4,
-      considered: 1,
-      accepted: 1,
-      rejected: 0,
-      rejectedByReason: {},
-      acceptedCandidateIds: ["observed-1"],
-      evaluations: [],
-      totalDetourDistanceKm: 0.1,
-      totalDetourMinutes: 3,
-      routeBudgetMinutes: 60,
-      routeDurationBeforeMinutes: 18,
-      routeDurationAfterMinutes: 21,
-      observedDoesNotReplacePrediction: true,
+    Object.assign(data, { pollutionRelevance: { certainty: "DO_NOT_RENDER_CERTAINTY" } });
+
+    const html = buildRoutePdfHtml(data, "patterns", data.generatedAt);
+
+    expect(html).toContain("Vue générale — 3 groupes");
+    expect(html).toContain("Groupe 1 — 2 bénévoles");
+    expect(html).toContain("Groupe 2 — 2 bénévoles");
+    expect(html).toContain("Groupe 3 — 2 bénévoles");
+    expect(html).toContain("2,4 km");
+    expect(html).toContain("18 min");
+    expect(html).toContain("Trait pointillés");
+    expect(html).toContain('stroke-dasharray="12 8"');
+    expect(html).toContain('stroke-dasharray="3 7"');
+    expect(html).toContain("Zone g1");
+    expect(html).toContain("48.85800, 2.35400");
+    expect(html).not.toContain("DO_NOT_RENDER_TRADEOFF");
+    expect(html).not.toContain("DO_NOT_RENDER_MODEL");
+    expect(html).not.toContain("DO_NOT_RENDER_PROJECTION");
+    expect(html).not.toContain("DO_NOT_RENDER_CERTAINTY");
+    expect(html).not.toContain("Risques théoriques retenus");
+    expect(html.match(/Fiche terrain/g)).toHaveLength(3);
+    expect(html).toContain("break-after: page");
+  });
+
+  it("escapes stop identifiers and labels without exporting priority reasons", () => {
+    const unsafe = "\"&<>'";
+    const data = buildFixture();
+    data.groupRoutes[0]!.stops[0] = {
+      ...data.groupRoutes[0]!.stops[0]!,
+      id: unsafe,
+      label: unsafe,
+      priorityReason: "DO_NOT_RENDER_PRIORITY_REASON",
     };
 
     const html = buildRoutePdfHtml(data, "colors", data.generatedAt);
 
-    expect(html).toContain("Risques théoriques retenus");
-    expect(html).toContain("projection-1");
-    expect(html).toContain("signalements observés ajoutés");
-    expect(html).toContain("elles ne mesurent pas une pollution observée");
+    expect(html).toContain('data-route-stop="&quot;&amp;&lt;&gt;&#39;"');
+    expect(html).toContain(`<strong>1. &quot;&amp;&lt;&gt;&#39;</strong>`);
+    expect(html).not.toContain("DO_NOT_RENDER_PRIORITY_REASON");
+    expect(html).not.toContain(unsafe);
+  });
+
+  it("returns a clear non-printable document when there are no steps", () => {
+    const data = buildFixture();
+    data.stops = [];
+    data.groupRoutes = data.groupRoutes.map((route) => ({ ...route, stops: [] }));
+
+    const html = buildRoutePdfHtml(data, "patterns", data.generatedAt);
+
+    expect(html).toContain("Aucune étape disponible à exporter.");
+    expect(html).not.toContain("<svg");
+    expect(html).not.toContain("window.print()");
   });
 });
