@@ -1,0 +1,31 @@
+import type { ChatChannelType } from "@/lib/chat/channels";
+import type { ChatUser } from "./chat-types";
+import type { ChatTopicId } from "@/lib/chat/topics";
+import type { ChatRelatedEvent, CommunityAnnouncementTemplateKey } from "@/lib/chat/announcements";
+import type { ChatShellNavigationState } from "./chat-navigation";
+
+export type ChatShellProps = {
+  initialChannelType?: ChatChannelType;
+  initialArrondissement?: number | null;
+  initialZoneName?: string | null;
+  initialRecipient?: ChatUser | null;
+  initialFeedbackId?: string | null;
+  initialMessageId?: string | null;
+  initialActionId?: string | null;
+  initialTopicId?: ChatTopicId | null;
+  initialComposerMode?: "message" | "announcement" | "poll";
+  initialAnnouncementTemplate?: CommunityAnnouncementTemplateKey | null;
+  initialEventId?: string | null;
+  initialContactRequestId?: string | null;
+  initialBuddyRequestId?: string | null;
+  initialRelatedEvent?: ChatRelatedEvent | null;
+  announcementEventRequested?: boolean;
+  announcementEventLoading?: boolean;
+  announcementEventError?: Error | null;
+  initialMessage?: string;
+  tone?: "light" | "dark";
+  fullHeight?: boolean;
+  messagerieMode?: boolean;
+  navigationState?: ChatShellNavigationState | null;
+  onNavigationChange?: (state: ChatShellNavigationState) => void;
+};
