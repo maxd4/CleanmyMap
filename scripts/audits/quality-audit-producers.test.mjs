@@ -169,7 +169,7 @@ test("identical-test historical debt reaches consolidation with a Git reference"
 
 test("selectors normalize paths, scopes and references and reject invalid input", () => {
   const options = parseQualitySelectors(["code", "--scope=node", "--files=./scripts\\sample.mjs,scripts/sample.mjs,", "--file=scripts/sample.test.mjs", "--base-ref=main", "--measure", "--strict", "--json"], "code");
-  assert.deepEqual(options, { scope: "node", files: ["scripts/sample.mjs", "scripts/sample.test.mjs"], baseRef: "main", changed: true, measure: true, strict: true, json: true, explicitFiles: true });
+  assert.deepEqual(options, { scope: "node", files: ["scripts/sample.mjs", "scripts/sample.test.mjs"], baseRef: "main", changed: true, measure: true, strict: true, json: true, fast: false, explicitFiles: true });
   assert.equal(parseQualitySelectors([], "changed").changed, true);
   for (const arg of ["--scope=bad", "--file=../secret", "--file=/absolute", "--file=C:\\absolute", "--base-ref=", "--unknown"]) {
     assert.throws(() => parseQualitySelectors([arg], "all"));
