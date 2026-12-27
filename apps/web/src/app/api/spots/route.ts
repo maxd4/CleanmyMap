@@ -24,20 +24,47 @@ type PublicSpotStatus = (typeof PUBLIC_SPOT_STATUSES)[number];
 
 type PublicSpotRow = {
  created_at: string;
+ observed_at: string | null;
  label: string;
  spot_type: string | null;
  latitude: number | null;
  longitude: number | null;
+ derived_geometry_kind: "point" | "polygon" | null;
+ derived_geometry_geojson: string | null;
+ geometry_confidence: number | null;
+ geometry_source: "manual" | "reference" | null;
  status: string | null;
 };
 
 const createSpotSchema = z.object({
   type: z.enum(["clean_place","spot"]).default("spot"),
   label: z.string().trim().min(2).max(255),
-  latitude: z.number().min(-90).max(90),
-  longitude: z.number().min(-180).max(180),
+  latitude: z.number().finite().min(-90).max(90).optional(),
+  longitude: z.number().finite().min(-180).max(180).optional(),
   notes: z.string().trim().max(2000).optional(),
  wasteCategories: z.array(wasteCategorySlugSchema).max(20).optional(),
+  observedAt: z.string().date().optional(),
+  geometry: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("polygon"), coordinates: z.array(z.tuple([
+      z.number().finite().min(-90).max(90),
+      z.number().finite().min(-180).max(180),
+    ])).min(3).max(400) }).strict(),
+    z.object({ kind: z.literal("reference") }).strict(),
+  ]).optional(),
+}).strict().superRefine((value, context) => {
+  if (value.type === "spot") {
+    if (value.latitude === undefined) context.addIssue({ code: z.ZodIssueCode.custom, path: ["latitude"], message: "La latitude est requise." });
+    if (value.longitude === undefined) context.addIssue({ code: z.ZodIssueCode.custom, path: ["longitude"], message: "La longitude est requise." });
+    if (value.observedAt || value.geometry) context.addIssue({ code: z.ZodIssueCode.custom, path: ["type"], message: "Ces champs sont réservés aux lieux propres." });
+  } else if ((value.latitude === undefined) !== (value.longitude === undefined)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["latitude"], message: "Le point observé doit contenir latitude et longitude." });
+  } else if (value.geometry?.kind === "polygon" || value.geometry?.kind === "reference") {
+    if (value.latitude !== undefined || value.longitude !== undefined) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["geometry"], message: "Un contour de zone ne peut pas être combiné avec un point observé." });
+    }
+  } else if (value.latitude === undefined || value.longitude === undefined) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["geometry"], message: "Indiquez un point observé ou un contour de zone." });
+  }
 });
 
 function parseStatusParam(rawValues: string[]):
@@ -69,10 +96,15 @@ function isPublicSpotRow(
 function toPublicSpotDto(row: PublicSpotRow & { status: PublicSpotStatus }) {
  return {
   created_at: row.created_at,
+  observed_at: row.observed_at,
   label: row.label,
   spot_type: row.spot_type,
   latitude: row.latitude,
   longitude: row.longitude,
+  geometry_kind: row.derived_geometry_kind,
+  geometry_geojson: row.derived_geometry_geojson,
+  geometry_confidence: row.geometry_confidence,
+  geometry_source: row.geometry_source,
   status: row.status,
  };
 }
@@ -81,7 +113,7 @@ async function loadPublicSpots(limit: number, status: PublicSpotStatus | null) {
  const supabase = getSupabaseServerClient(true);
  let query = supabase
   .from("trash_spotter_spots")
-  .select("created_at, label, spot_type, latitude, longitude, status")
+  .select("created_at, observed_at, label, spot_type, latitude, longitude, derived_geometry_kind, derived_geometry_geojson, geometry_confidence, geometry_source, status")
   .order("created_at", { ascending: false })
   .limit(limit);
 
@@ -150,6 +182,10 @@ export async function POST(request: Request) {
 
  const parsed = await parseJsonBodyWithValidation(request, createSpotSchema);
  if (!parsed.ok) return parsed.response;
+ const idempotencyKey = request.headers.get("Idempotency-Key")?.trim() || undefined;
+ if (idempotencyKey && (idempotencyKey.length < 16 || idempotencyKey.length > 160)) {
+  return validationErrorResponse({ idempotencyKey: ["La clé de reprise doit contenir entre 16 et 160 caractères."] });
+ }
 
  try {
  const supabase = getSupabaseServerClient(true);
@@ -163,6 +199,9 @@ export async function POST(request: Request) {
    longitude: parsed.data.longitude,
    notes: parsed.data.notes,
    wasteCategories: parsed.data.wasteCategories,
+   observedAt: parsed.data.observedAt,
+   geometry: parsed.data.geometry,
+   creationRequestId: parsed.data.type === "clean_place" ? idempotencyKey : undefined,
    actorName,
    consentGranted: hasAnalyticsConsentCookie(request.headers.get("cookie")),
  });

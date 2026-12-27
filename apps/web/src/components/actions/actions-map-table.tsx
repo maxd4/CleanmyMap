@@ -18,7 +18,8 @@ import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-scor
 import type { CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
 import { ACTION_CONTEXT_PRESENTATIONS } from "@/lib/actions/action-context";
 
-function formatDate(value: string): string {
+function formatDate(value: string | null): string {
+ if (!value) return "Date inconnue";
  const parsed = new Date(value);
  if (Number.isNaN(parsed.getTime())) {
  return value;
@@ -76,7 +77,7 @@ function ActionsMapTableRow({
   const contextPresentation = ACTION_CONTEXT_PRESENTATIONS[item.contract?.metadata.actionContext ?? "unknown"];
   return (
     <tr key={item.id} ref={selectedActionId === item.id ? selectedRowRef : null} className={["text-slate-700 transition-colors", selectedActionId === item.id ? "bg-sky-100 ring-1 ring-inset ring-sky-300/22" : "hover:bg-sky-100/70"].join(" ")}>
-            <td className="cmm-data-table__nowrap">{formatDate(mapItemObservedAt(item))}</td>
+      <td className="cmm-data-table__nowrap">{formatDate(mapItemObservedAt(item))}</td>
             <td className="font-medium">{mapItemLocationLabel(item)}</td>
             <td><span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 cmm-text-caption font-bold text-slate-700" aria-label={`Contexte ${contextPresentation.label}`}>{contextPresentation.glyph}<span>{contextPresentation.label}</span></span></td>
             <td><span className="rounded-full bg-slate-100 px-2 py-0.5 cmm-text-caption font-bold uppercase tracking-wide text-slate-700">{mapItemType(item) === "clean_place" ? "lieu" : mapItemType(item) === "spot" ? "spot" : "action"}</span></td>
@@ -229,8 +230,8 @@ export function ActionsMapTable({
  const orderedItems = useMemo(
  () =>
  [...items].sort((left, right) =>
- new Date(mapItemObservedAt(right)).getTime() -
- new Date(mapItemObservedAt(left)).getTime(),
+ new Date(mapItemObservedAt(right) ?? "").getTime() -
+ new Date(mapItemObservedAt(left) ?? "").getTime(),
  ),
  [items],
  );

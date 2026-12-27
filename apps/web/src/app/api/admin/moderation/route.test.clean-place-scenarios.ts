@@ -142,6 +142,10 @@ function registerCleanPlaceAuditScenario({
           previousValue: {
             status: "new",
             spotType: "spot",
+            observedAt: null,
+            geometryKind: null,
+            geometrySource: null,
+            geometryConfidence: null,
             labelChanged: true,
             coordinatesChanged: true,
             notesChanged: true,
@@ -149,6 +153,10 @@ function registerCleanPlaceAuditScenario({
           newValue: {
             status: "validated",
             spotType: "spot",
+            observedAt: null,
+            geometryKind: null,
+            geometrySource: null,
+            geometryConfidence: null,
             labelChanged: true,
             coordinatesChanged: true,
             notesChanged: true,

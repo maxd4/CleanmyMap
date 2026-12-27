@@ -1,7 +1,7 @@
 import type { ActionMapItem, ActionRecordType, ActionStatus } from "@/lib/actions/types";
 import { toNullableFiniteNumber } from "@/lib/data/number-normalization";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
-import { mapItemCoordinates } from "../contracts/contract-mappers";
+import { mapItemCoordinates, mapItemDrawing } from "../contracts/contract-mappers";
 
 export type ActionTypeFilter = ActionRecordType | "all" | ActionRecordType[];
 
@@ -90,8 +90,17 @@ export function filterMapItemsByViewport(
   if (!viewport) return items;
   return items.filter((item) => {
     const { latitude, longitude } = mapItemCoordinates(item);
-    return latitude !== null && longitude !== null &&
+    if (latitude !== null && longitude !== null &&
       latitude >= viewport.bounds.south && latitude <= viewport.bounds.north &&
-      longitude >= viewport.bounds.west && longitude <= viewport.bounds.east;
+      longitude >= viewport.bounds.west && longitude <= viewport.bounds.east) return true;
+    const drawing = mapItemDrawing(item);
+    if (!drawing) return false;
+    const points = drawing.coordinates;
+    const minLatitude = Math.min(...points.map(([lat]) => lat));
+    const maxLatitude = Math.max(...points.map(([lat]) => lat));
+    const minLongitude = Math.min(...points.map(([, lon]) => lon));
+    const maxLongitude = Math.max(...points.map(([, lon]) => lon));
+    return maxLatitude >= viewport.bounds.south && minLatitude <= viewport.bounds.north &&
+      maxLongitude >= viewport.bounds.west && minLongitude <= viewport.bounds.east;
   });
 }

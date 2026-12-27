@@ -100,7 +100,14 @@ describe("signalement moderation capability", () => {
   });
 
   it("updates canonical status timestamps without a legacy waste_type", async () => {
-    const { supabase, updateCalls } = makeSupabase([canonicalRow()]);
+    const { supabase, updateCalls } = makeSupabase([canonicalRow({
+      spot_type: "clean_place",
+      observed_at: "2026-08-20",
+      derived_geometry_kind: "polygon",
+      derived_geometry_geojson: "{\"type\":\"Polygon\"}",
+      geometry_confidence: 0.72,
+      geometry_source: "reference",
+    })]);
 
     const validated = await moderateSignalement(supabase as never, {
       id: "canonical-1",
@@ -118,6 +125,12 @@ describe("signalement moderation capability", () => {
     expect(updateCalls[0]?.updates.validated_at).toEqual(expect.any(String));
     expect(updateCalls[0]?.updates).not.toHaveProperty("waste_type");
     expect(updateCalls[0]?.updates).toHaveProperty("spot_type", "clean_place");
+    expect(validated.signalement).toMatchObject({
+      observed_at: "2026-08-20",
+      derived_geometry_kind: "polygon",
+      geometry_source: "reference",
+      geometry_confidence: 0.72,
+    });
 
     const cleaned = await moderateSignalement(supabase as never, {
       id: "canonical-1",

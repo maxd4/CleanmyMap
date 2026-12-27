@@ -144,10 +144,15 @@ export type MobileActionDraftPayload = {
 export type MobileSignalement = {
   id: string
   created_at: string
+  observed_at: string | null
   label: string
   spot_type: 'spot' | 'clean_place'
   latitude: number | null
   longitude: number | null
+  geometry_kind: 'point' | 'polygon' | null
+  geometry_geojson: string | null
+  geometry_confidence: number | null
+  geometry_source: 'manual' | 'reference' | null
   status: 'new' | 'validated' | 'cleaned'
   notes: string | null
 }
@@ -352,14 +357,19 @@ export async function respondMobileActionFieldRoleTransfer(actionId: string, pro
 export async function createMobileSignalement(payload: {
   type: 'spot' | 'clean_place'
   label: string
-  latitude: number
-  longitude: number
+  latitude?: number
+  longitude?: number
   notes?: string
   wasteCategories?: string[]
+  observedAt?: string
+  geometry?: { kind: 'polygon'; coordinates: [number, number][] } | { kind: 'reference' }
+  creationRequestId?: string
 }) {
+  const { creationRequestId, ...body } = payload
   return mobileRequest<{ status: string; source: string; item: MobileSignalement }>('/api/spots', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    ...(creationRequestId ? { headers: { 'Idempotency-Key': creationRequestId } } : {}),
+    body: JSON.stringify(body),
   })
 }
 
@@ -367,11 +377,16 @@ export async function loadMyMobileSignalements() {
   return mobileRequest<{ status: string; items: Array<{
     id: string
     createdAt: string
+    observedAt: string | null
     type: 'spot' | 'clean_place'
     label: string
     status: 'new' | 'validated' | 'cleaned'
     latitude: number | null
     longitude: number | null
+    geometryKind: 'point' | 'polygon' | null
+    geometryGeoJson: string | null
+    geometryConfidence: number | null
+    geometrySource: 'manual' | 'reference' | null
     validatedAt: string | null
     cleanedAt: string | null
   }> }>('/api/signalements/me?limit=100')

@@ -40,7 +40,7 @@ export type ActionsMapFeedRow = {
   created_at: string;
   updated_at: string | null;
   status: string;
-  observed_at: string;
+  observed_at: string | null;
   action_timezone?: string | null;
   event_start_at?: string | null;
   event_start_time?: string | null;
@@ -151,7 +151,8 @@ function toActionContractFromMapFeedRow(row: ActionsMapFeedRow): ActionDataContr
     source: row.source,
     sourceStatus: row.status,
     createdByClerkId: null,
-    observedAt: row.observed_at,
+    observedAt: row.observed_at ?? row.created_at.slice(0, 10),
+    ...(type === "clean_place" ? { observationDate: row.observed_at } : {}),
     actionTimezone: row.action_timezone ?? "Europe/Paris",
     eventStartAt: row.event_start_at ?? null,
     eventEndAt: null,

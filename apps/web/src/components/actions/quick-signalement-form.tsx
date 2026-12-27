@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect, type Dispatch, type SetStateAction } from "react";
+import { useState, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { Camera, MapPin, CheckCircle, AlertTriangle, Loader2, ArrowRight } from "lucide-react";
-import { createAction } from "@/lib/actions/http";
 import {
   createSignalementEvidenceUploadItem,
   uploadSignalementEvidence,
@@ -13,6 +12,7 @@ import { useSubmissionLock } from "@/hooks/use-submission-lock";
 import { DASHBOARD_ROUTE } from "@/lib/accueil-pilotage-routes";
 import { canRequestGeolocation } from "@/lib/browser/geolocation";
 import { logFailure } from "@/lib/logging/failure-log";
+import { createAction } from "@/lib/actions/http";
 import type { WasteCategorySlug } from "@/lib/waste";
 import { WasteCategorySelector, WasteFieldSummary } from "@/components/waste/waste-category-selector";
 import {
@@ -23,6 +23,7 @@ import {
   parseQuickSignalementDraft,
   serializeQuickSignalementDraft,
 } from "@/lib/actions/signalement/quick-signalement-draft";
+import { CleanPlaceObservationFields, type CleanPlaceGeometryMode } from "./clean-place-observation-fields";
 
 const PENDING_DRAFT_STORAGE_KEY = "cmm:signalement:pending-draft:v1";
 
@@ -40,12 +41,16 @@ function useQuickSignalementLocation({
   setSelectedCategories,
   setLocation,
   setLocStatus,
+  setGeometryMode,
+  setObservedAt,
 }: {
   initialLocation: { lat: number; lng: number } | null;
   setRecordType: Dispatch<SetStateAction<QuickSignalementRecordType>>;
   setSelectedCategories: Dispatch<SetStateAction<WasteCategorySlug[]>>;
   setLocation: Dispatch<SetStateAction<{ lat: number; lng: number } | null>>;
   setLocStatus: Dispatch<SetStateAction<"idle" | "locating" | "success" | "error">>;
+  setGeometryMode: Dispatch<SetStateAction<CleanPlaceGeometryMode>>;
+  setObservedAt: Dispatch<SetStateAction<string>>;
 }) {
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -55,6 +60,8 @@ function useQuickSignalementLocation({
           const draft = parseQuickSignalementDraft(rawDraft);
           if (draft?.recordType) setRecordType(draft.recordType);
           if (draft?.selectedCategories) setSelectedCategories(draft.selectedCategories);
+          if (draft?.cleanPlaceGeometryMode) setGeometryMode(draft.cleanPlaceGeometryMode);
+          if (draft?.observedAt) setObservedAt(draft.observedAt);
           if (draft) {
             window.sessionStorage.setItem(PENDING_DRAFT_STORAGE_KEY, serializeQuickSignalementDraft(draft));
           } else {
@@ -84,7 +91,7 @@ function useQuickSignalementLocation({
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialLocation, setLocation, setLocStatus, setRecordType, setSelectedCategories]);
+  }, [initialLocation, setLocation, setLocStatus, setRecordType, setSelectedCategories, setGeometryMode, setObservedAt]);
 }
 
 function QuickSignalementSuccessState({ submittedRecordType, onReset }: { submittedRecordType: QuickSignalementRecordType; onReset: () => void }) {
@@ -150,7 +157,7 @@ function QuickSignalementLocationAndCategories({ isCleanPlace, locStatus, setRec
   </>;
 }
 
-function QuickSignalementSubmissionControls({ isCleanPlace, photos, setPhotos, error, authRequired, signInHref, signUpHref, isSubmitting, isPreparingPhotos, location, selectedCategories, handleSubmit, locStatus }: {
+function QuickSignalementSubmissionControls({ isCleanPlace, photos, setPhotos, error, authRequired, signInHref, signUpHref, isSubmitting, isPreparingPhotos, handleSubmit, locStatus, canSubmit }: {
   isCleanPlace: boolean;
   photos: SignalementEvidenceUploadItem[];
   setPhotos: (value: SignalementEvidenceUploadItem[]) => void;
@@ -160,10 +167,9 @@ function QuickSignalementSubmissionControls({ isCleanPlace, photos, setPhotos, e
   signUpHref?: string;
   isSubmitting: boolean;
   isPreparingPhotos: boolean;
-  location: { lat: number; lng: number } | null;
-  selectedCategories: WasteCategorySlug[];
   handleSubmit: () => void;
   locStatus: "idle" | "locating" | "success" | "error";
+  canSubmit: boolean;
 }) {
   return <>
     <div className="space-y-6">
@@ -173,7 +179,7 @@ function QuickSignalementSubmissionControls({ isCleanPlace, photos, setPhotos, e
     <div className="pt-8 space-y-6">
       {error ? <div className="p-5 rounded-2xl bg-rose-400/10 border border-rose-400/20 text-rose-400 text-xs font-bold text-center animate-shake">{error}</div> : null}
       {authRequired ? <div className="flex flex-wrap justify-center gap-3 rounded-2xl border border-amber-300/30 bg-amber-400/10 p-4 text-center">{signInHref ? <Link href={signInHref} className="rounded-xl bg-emerald-300 px-4 py-2 text-xs font-black uppercase tracking-[0.12em] text-slate-950">Se connecter et reprendre</Link> : null}{signUpHref ? <Link href={signUpHref} className="rounded-xl border border-emerald-200/40 px-4 py-2 text-xs font-black uppercase tracking-[0.12em] text-emerald-100">Créer un compte</Link> : null}</div> : null}
-      <button onClick={handleSubmit} disabled={(!isCleanPlace && selectedCategories.length === 0) || !location || isSubmitting || isPreparingPhotos} className="group relative w-full overflow-hidden rounded-[2.5rem] bg-emerald-500 p-8 text-black transition-all hover:bg-emerald-400 disabled:opacity-20 disabled:grayscale shadow-2xl shadow-emerald-500/20"><div className="relative z-10 flex items-center justify-center gap-4">{isSubmitting || isPreparingPhotos ? <><Loader2 className="animate-spin" size={20} /><span className="text-xs font-black uppercase tracking-[0.3em]">{isPreparingPhotos ? "Préparation des photos..." : "Transmission..."}</span></> : <><span className="text-xs font-black uppercase tracking-[0.3em]">{isCleanPlace ? "Signaler le lieu propre" : "Signaler la pollution"}</span><ArrowRight size={18} className="transition-transform group-hover:translate-x-2" /></>}</div></button>
+      <button onClick={handleSubmit} disabled={!canSubmit || isSubmitting || isPreparingPhotos} className="group relative w-full overflow-hidden rounded-[2.5rem] bg-emerald-500 p-8 text-black transition-all hover:bg-emerald-400 disabled:opacity-20 disabled:grayscale shadow-2xl shadow-emerald-500/20"><div className="relative z-10 flex items-center justify-center gap-4">{isSubmitting || isPreparingPhotos ? <><Loader2 className="animate-spin" size={20} /><span className="text-xs font-black uppercase tracking-[0.3em]">{isPreparingPhotos ? "Préparation des photos..." : "Transmission..."}</span></> : <><span className="text-xs font-black uppercase tracking-[0.3em]">{isCleanPlace ? "Signaler le lieu propre" : "Signaler la pollution"}</span><ArrowRight size={18} className="transition-transform group-hover:translate-x-2" /></>}</div></button>
       {locStatus !== "success" && !isSubmitting && !isPreparingPhotos ? <p className="text-center text-xs font-black text-rose-400/60 uppercase tracking-[0.3em] animate-pulse">Acquisition du signal GPS requise...</p> : null}
     </div>
   </>;
@@ -183,6 +189,11 @@ type QuickSignalementSubmissionParams = {
   isCleanPlace: boolean;
   selectedCategories: WasteCategorySlug[];
   location: { lat: number; lng: number } | null;
+  cleanPlaceLabel: string;
+  cleanPlaceNotes: string;
+  observedAt: string;
+  geometryMode: CleanPlaceGeometryMode;
+  drawing: import("@/lib/actions/types").ActionDrawing | null;
   isAuthenticated: boolean;
   recordType: QuickSignalementRecordType;
   photos: SignalementEvidenceUploadItem[];
@@ -198,16 +209,82 @@ type QuickSignalementSubmissionParams = {
   setPendingPhotoUploads: Dispatch<SetStateAction<SignalementEvidenceUploadItem[]>>;
   setIsPartialSuccess: Dispatch<SetStateAction<boolean>>;
   setIsSuccess: Dispatch<SetStateAction<boolean>>;
+  idempotency: MutableRefObject<{ fingerprint: string; key: string } | null>;
 };
 
+function isQuickSignalementValid(params: QuickSignalementSubmissionParams): boolean {
+  const needsPoint = !params.isCleanPlace || params.geometryMode === "point";
+  return (params.isCleanPlace || params.selectedCategories.length > 0)
+    && (!needsPoint || Boolean(params.location))
+    && (!params.isCleanPlace || Boolean(params.cleanPlaceLabel.trim()))
+    && (params.geometryMode !== "declared_area" || params.drawing?.kind === "polygon");
+}
+
+function savePendingQuickSignalementDraft(params: QuickSignalementSubmissionParams): void {
+  try {
+    window.sessionStorage.setItem(PENDING_DRAFT_STORAGE_KEY, serializeQuickSignalementDraft({
+      recordType: params.recordType,
+      selectedCategories: params.selectedCategories,
+      ...(params.isCleanPlace ? { cleanPlaceGeometryMode: params.geometryMode, ...(params.observedAt ? { observedAt: params.observedAt } : {}) } : {}),
+    }));
+  } catch {
+    // Local resume data is optional; the authentication CTA remains usable.
+  }
+}
+
+function buildQuickSignalementRequest(params: QuickSignalementSubmissionParams) {
+  const spotPayload = !params.isCleanPlace && params.location
+    ? buildQuickSignalementPayload({ recordType: "spot", categories: params.selectedCategories, location: params.location, actionDate: new Date().toISOString().slice(0, 10) })
+    : null;
+  const body = params.isCleanPlace
+    ? {
+        type: "clean_place",
+        label: params.cleanPlaceLabel.trim(),
+        ...(params.geometryMode === "point" && params.location ? { latitude: params.location.lat, longitude: params.location.lng } : {}),
+        ...(params.cleanPlaceNotes.trim() ? { notes: params.cleanPlaceNotes.trim() } : {}),
+        ...(params.observedAt ? { observedAt: params.observedAt } : {}),
+        ...(params.geometryMode === "declared_area" && params.drawing?.kind === "polygon" ? { geometry: { kind: "polygon" as const, coordinates: params.drawing.coordinates } } : {}),
+        ...(params.geometryMode === "reference_area" ? { geometry: { kind: "reference" as const } } : {}),
+      }
+    : {
+        type: "spot",
+        label: spotPayload?.locationLabel ?? "Signalement",
+        latitude: params.location!.lat,
+        longitude: params.location!.lng,
+        notes: spotPayload?.notes,
+        wasteCategories: params.selectedCategories,
+      };
+  return { body, spotPayload };
+}
+
+async function createQuickSignalementRecord(
+  params: QuickSignalementSubmissionParams,
+  body: Record<string, unknown>,
+  spotPayload: ReturnType<typeof buildQuickSignalementPayload> | null,
+): Promise<string> {
+  if (!params.isCleanPlace) return (await createAction(spotPayload!)).id;
+  const bodyFingerprint = JSON.stringify(body);
+  const previousKey = params.idempotency.current;
+  const idempotencyKey = previousKey?.fingerprint === bodyFingerprint ? previousKey.key : createSignalementRequestKey();
+  params.idempotency.current = { fingerprint: bodyFingerprint, key: idempotencyKey };
+  const response = await fetch("/api/spots", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => null) as { item?: { id?: string }; error?: string } | null;
+  if (!response.ok || !result?.item?.id) throw new Error(result?.error ?? "Le signalement n'a pas été confirmé par le serveur.");
+  return result.item.id;
+}
+
 async function executeQuickSignalementSubmission(params: QuickSignalementSubmissionParams): Promise<void> {
-  if ((!params.isCleanPlace && params.selectedCategories.length === 0) || !params.location) return;
+  if (!isQuickSignalementValid(params)) {
+    params.setError("Renseignez le lieu et un point ou un contour valide.");
+    return;
+  }
   if (!params.isAuthenticated) {
-    try {
-      window.sessionStorage.setItem(PENDING_DRAFT_STORAGE_KEY, serializeQuickSignalementDraft({ recordType: params.recordType, selectedCategories: params.selectedCategories }));
-    } catch {
-      // Local resume data is optional; the authentication CTA remains usable.
-    }
+    savePendingQuickSignalementDraft(params);
     params.setAuthRequired(true);
     params.setError("Connectez-vous pour transmettre cette observation. Vos choix préparés restent sur cet appareil.");
     return;
@@ -219,8 +296,10 @@ async function executeQuickSignalementSubmission(params: QuickSignalementSubmiss
   params.setIsSubmitting(true);
   params.setError(null);
   try {
-    const created = await createAction(buildQuickSignalementPayload({ recordType: params.recordType, categories: params.selectedCategories, location: params.location, actionDate: new Date().toISOString().split("T")[0] }));
-    params.setSubmittedSignalementId(created.id);
+    const { body, spotPayload } = buildQuickSignalementRequest(params);
+    const createdId = await createQuickSignalementRecord(params, body, spotPayload);
+    params.idempotency.current = null;
+    params.setSubmittedSignalementId(createdId);
     try {
       window.sessionStorage.removeItem(PENDING_DRAFT_STORAGE_KEY);
     } catch {
@@ -230,7 +309,7 @@ async function executeQuickSignalementSubmission(params: QuickSignalementSubmiss
     params.onSignalementCreated?.();
     if (params.photos.length > 0) {
       params.setIsPreparingPhotos(true);
-      const uploadResult = await uploadSignalementEvidence(created.id, params.photos);
+      const uploadResult = await uploadSignalementEvidence(createdId, params.photos);
       if (uploadResult.failed.length > 0) {
         params.setPendingPhotoUploads(uploadResult.failed.map((failure) => failure.item));
         params.setIsPartialSuccess(true);
@@ -243,12 +322,36 @@ async function executeQuickSignalementSubmission(params: QuickSignalementSubmiss
     }
   } catch (err) {
     logFailure("QuickSignalement", "Submission failed", err, { selectedCategories: params.selectedCategories, hasLocation: Boolean(params.location) });
-    params.setError("Transmission échouée. Vérifiez votre GPS et réessayez.");
+    params.setError(params.isCleanPlace
+      ? "Transmission échouée. Vérifiez le lieu et la géométrie puis réessayez."
+      : "Transmission échouée. Vérifiez votre GPS et réessayez.");
   } finally {
     params.setIsPreparingPhotos(false);
     params.setIsSubmitting(false);
     params.release();
   }
+}
+
+function createSignalementRequestKey(): string {
+  const randomUUID = globalThis.crypto?.randomUUID;
+  return typeof randomUUID === "function"
+    ? randomUUID.call(globalThis.crypto)
+    : `signalement-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 18)}`;
+}
+
+function resetQuickSignalementForm(params: {
+  setIsSuccess: (value: boolean) => void; setIsPartialSuccess: (value: boolean) => void;
+  setRecordType: (value: QuickSignalementRecordType) => void; setSelectedCategories: (value: WasteCategorySlug[]) => void;
+  setPhotos: (value: SignalementEvidenceUploadItem[]) => void; setPendingPhotoUploads: (value: SignalementEvidenceUploadItem[]) => void;
+  setSubmittedSignalementId: (value: string | null) => void; setCleanPlaceLabel: (value: string) => void;
+  setCleanPlaceNotes: (value: string) => void; setObservedAt: (value: string) => void;
+  setGeometryMode: (value: CleanPlaceGeometryMode) => void; setDrawing: (value: import("@/lib/actions/types").ActionDrawing | null) => void;
+  idempotency: MutableRefObject<{ fingerprint: string; key: string } | null>;
+}): void {
+  params.setIsSuccess(false); params.setIsPartialSuccess(false); params.setRecordType("spot");
+  params.setSelectedCategories([]); params.setPhotos([]); params.setPendingPhotoUploads([]);
+  params.setSubmittedSignalementId(null); params.setCleanPlaceLabel(""); params.setCleanPlaceNotes("");
+  params.setObservedAt(""); params.setGeometryMode("point"); params.setDrawing(null); params.idempotency.current = null;
 }
 
 export function TrashSpotterObservationForm({
@@ -260,6 +363,12 @@ export function TrashSpotterObservationForm({
 }: TrashSpotterObservationFormProps) {
   const [recordType, setRecordType] = useState<QuickSignalementRecordType>("spot");
   const [selectedCategories, setSelectedCategories] = useState<WasteCategorySlug[]>([]);
+  const [cleanPlaceLabel, setCleanPlaceLabel] = useState("");
+  const [cleanPlaceNotes, setCleanPlaceNotes] = useState("");
+  const [observedAt, setObservedAt] = useState("");
+  const [geometryMode, setGeometryMode] = useState<CleanPlaceGeometryMode>("point");
+  const [drawing, setDrawing] = useState<import("@/lib/actions/types").ActionDrawing | null>(null);
+  const idempotency = useRef<{ fingerprint: string; key: string } | null>(null);
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(initialLocation);
   const [locStatus, setLocStatus] = useState<"idle" | "locating" | "success" | "error">(
     initialLocation ? "success" : "idle",
@@ -277,7 +386,7 @@ export function TrashSpotterObservationForm({
   const { acquire, release } = useSubmissionLock();
   const isCleanPlace = recordType === "clean_place";
 
-  useQuickSignalementLocation({ initialLocation, setRecordType, setSelectedCategories, setLocation, setLocStatus });
+  useQuickSignalementLocation({ initialLocation, setRecordType, setSelectedCategories, setLocation, setLocStatus, setGeometryMode, setObservedAt });
 
   const handleSubmit = () => {
     void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ executeQuickSignalementSubmission({
@@ -299,6 +408,12 @@ export function TrashSpotterObservationForm({
       setPendingPhotoUploads,
       setIsPartialSuccess,
       setIsSuccess,
+      cleanPlaceLabel,
+      cleanPlaceNotes,
+      observedAt,
+      geometryMode,
+      drawing,
+      idempotency,
     });
   };
 
@@ -329,47 +444,63 @@ export function TrashSpotterObservationForm({
   };
 
   if (isSuccess) {
-    return <QuickSignalementSuccessState submittedRecordType={submittedRecordType} onReset={() => {
-      setIsSuccess(false);
-      setIsPartialSuccess(false);
-      setRecordType("spot");
-      setSelectedCategories([]);
-      setPhotos([]);
-      setPendingPhotoUploads([]);
-      setSubmittedSignalementId(null);
-    }} />;
+    return <QuickSignalementSuccessState submittedRecordType={submittedRecordType} onReset={() => resetQuickSignalementForm({ setIsSuccess, setIsPartialSuccess, setRecordType, setSelectedCategories, setPhotos, setPendingPhotoUploads, setSubmittedSignalementId, setCleanPlaceLabel, setCleanPlaceNotes, setObservedAt, setGeometryMode, setDrawing, idempotency })} />;
   }
 
   if (isPartialSuccess) {
     return <QuickSignalementPartialState retryPhotoUploads={retryPhotoUploads} isPreparingPhotos={isPreparingPhotos} error={error} />;
   }
 
-   return (
-     <div className="space-y-12">
-        <QuickSignalementLocationAndCategories
-          isCleanPlace={isCleanPlace}
-          locStatus={locStatus}
-          setRecordType={setRecordType}
-          setError={setError}
-          selectedCategories={selectedCategories}
-          setSelectedCategories={setSelectedCategories}
-        />
+  return <QuickSignalementFormFields
+    isCleanPlace={isCleanPlace} locStatus={locStatus} setRecordType={setRecordType}
+    setError={setError} selectedCategories={selectedCategories} setSelectedCategories={setSelectedCategories}
+    cleanPlaceLabel={cleanPlaceLabel} setCleanPlaceLabel={setCleanPlaceLabel}
+    cleanPlaceNotes={cleanPlaceNotes} setCleanPlaceNotes={setCleanPlaceNotes}
+    observedAt={observedAt} setObservedAt={setObservedAt} geometryMode={geometryMode} setGeometryMode={setGeometryMode}
+    drawing={drawing} setDrawing={setDrawing} setLocation={setLocation} setLocStatus={setLocStatus}
+    photos={photos} setPhotos={setPhotos} error={error} authRequired={authRequired}
+    signInHref={signInHref} signUpHref={signUpHref} isSubmitting={isSubmitting}
+    isPreparingPhotos={isPreparingPhotos} handleSubmit={handleSubmit} location={location}
+  />;
+}
 
-        <QuickSignalementSubmissionControls
-          isCleanPlace={isCleanPlace}
-          photos={photos}
-          setPhotos={(nextPhotos) => { setPhotos(nextPhotos); setError(null); }}
-          error={error}
-          authRequired={authRequired}
-          signInHref={signInHref}
-          signUpHref={signUpHref}
-          isSubmitting={isSubmitting}
-          isPreparingPhotos={isPreparingPhotos}
-          location={location}
-          selectedCategories={selectedCategories}
-          handleSubmit={handleSubmit}
-          locStatus={locStatus}
-        />
-    </div>
-  );
+type QuickSignalementFormFieldsProps = {
+  isCleanPlace: boolean; locStatus: "idle" | "locating" | "success" | "error";
+  setRecordType: Dispatch<SetStateAction<QuickSignalementRecordType>>; setError: Dispatch<SetStateAction<string | null>>;
+  selectedCategories: WasteCategorySlug[]; setSelectedCategories: Dispatch<SetStateAction<WasteCategorySlug[]>>;
+  cleanPlaceLabel: string; setCleanPlaceLabel: Dispatch<SetStateAction<string>>; cleanPlaceNotes: string;
+  setCleanPlaceNotes: Dispatch<SetStateAction<string>>; observedAt: string; setObservedAt: Dispatch<SetStateAction<string>>;
+  geometryMode: CleanPlaceGeometryMode; setGeometryMode: Dispatch<SetStateAction<CleanPlaceGeometryMode>>;
+  drawing: import("@/lib/actions/types").ActionDrawing | null;
+  setDrawing: Dispatch<SetStateAction<import("@/lib/actions/types").ActionDrawing | null>>;
+  setLocation: Dispatch<SetStateAction<{ lat: number; lng: number } | null>>;
+  setLocStatus: Dispatch<SetStateAction<"idle" | "locating" | "success" | "error">>;
+  photos: SignalementEvidenceUploadItem[]; setPhotos: Dispatch<SetStateAction<SignalementEvidenceUploadItem[]>>;
+  error: string | null; authRequired: boolean; signInHref?: string; signUpHref?: string;
+  isSubmitting: boolean; isPreparingPhotos: boolean; handleSubmit: () => void;
+  location: { lat: number; lng: number } | null;
+};
+
+function QuickSignalementFormFields(props: QuickSignalementFormFieldsProps) {
+  const canSubmit = props.isCleanPlace
+    ? props.cleanPlaceLabel.trim().length >= 2 && (props.geometryMode !== "declared_area" || props.drawing?.kind === "polygon") && (props.geometryMode !== "point" || Boolean(props.location))
+    : Boolean(props.location) && props.selectedCategories.length > 0;
+  return <div className="space-y-12">
+    <QuickSignalementLocationAndCategories isCleanPlace={props.isCleanPlace} locStatus={props.locStatus} setRecordType={props.setRecordType} setError={props.setError} selectedCategories={props.selectedCategories} setSelectedCategories={props.setSelectedCategories} />
+    {props.isCleanPlace ? <CleanPlaceObservationFields
+      label={props.cleanPlaceLabel} onLabelChange={props.setCleanPlaceLabel}
+      notes={props.cleanPlaceNotes} onNotesChange={props.setCleanPlaceNotes}
+      observedAt={props.observedAt} onObservedAtChange={props.setObservedAt}
+      geometryMode={props.geometryMode} onGeometryModeChange={(mode) => { props.setGeometryMode(mode); props.setDrawing(null); props.setError(null); }}
+      drawing={props.drawing} onDrawingChange={props.setDrawing} location={props.location}
+      onPointSelected={(coordinate) => { props.setLocation({ lat: coordinate[0], lng: coordinate[1] }); props.setLocStatus("success"); props.setError(null); }}
+    /> : null}
+    <QuickSignalementSubmissionControls
+      isCleanPlace={props.isCleanPlace} photos={props.photos}
+      setPhotos={(nextPhotos) => { props.setPhotos(nextPhotos); props.setError(null); }}
+      error={props.error} authRequired={props.authRequired} signInHref={props.signInHref} signUpHref={props.signUpHref}
+      isSubmitting={props.isSubmitting} isPreparingPhotos={props.isPreparingPhotos} handleSubmit={props.handleSubmit}
+      locStatus={props.locStatus} canSubmit={canSubmit}
+    />
+  </div>;
 }

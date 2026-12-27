@@ -130,6 +130,10 @@ export function canonicalTargetUserId(value: unknown): string | undefined {
 export type CleanPlaceAuditSnapshot = {
   status: string;
   spotType: string | null;
+  observedAt: string | null;
+  geometryKind: string | null;
+  geometrySource: string | null;
+  geometryConfidence: number | null;
   labelChanged: boolean;
   coordinatesChanged: boolean;
   notesChanged: boolean;
@@ -139,6 +143,10 @@ export function toCleanPlaceAuditSnapshot(
   signalement: {
     status?: string | null;
     spot_type?: string | null;
+    observed_at?: string | null;
+    derived_geometry_kind?: string | null;
+    geometry_source?: string | null;
+    geometry_confidence?: number | null;
     label?: string | null;
     latitude?: number | null;
     longitude?: number | null;
@@ -147,6 +155,10 @@ export function toCleanPlaceAuditSnapshot(
   comparison: {
     status?: string | null;
     spot_type?: string | null;
+    observed_at?: string | null;
+    derived_geometry_kind?: string | null;
+    geometry_source?: string | null;
+    geometry_confidence?: number | null;
     label?: string | null;
     latitude?: number | null;
     longitude?: number | null;
@@ -156,6 +168,10 @@ export function toCleanPlaceAuditSnapshot(
   return {
     status: signalement?.status ?? "unknown",
     spotType: signalement?.spot_type ?? null,
+    observedAt: signalement?.observed_at ?? null,
+    geometryKind: signalement?.derived_geometry_kind ?? null,
+    geometrySource: signalement?.geometry_source ?? null,
+    geometryConfidence: signalement?.geometry_confidence ?? null,
     labelChanged: Boolean(
       signalement && comparison && signalement.label !== comparison.label,
     ),

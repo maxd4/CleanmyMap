@@ -40,6 +40,7 @@ export type UnifiedSourceHealth = {
 export type TrashSpotterSpotRow = {
   id: string;
   created_at: string;
+  observed_at?: string | null;
   created_by_clerk_id?: string | null;
   label: string;
   spot_type: string | null;

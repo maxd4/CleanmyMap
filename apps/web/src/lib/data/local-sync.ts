@@ -179,6 +179,11 @@ function fromModeratedSignalement(
       latitude: row.latitude,
       longitude: row.longitude,
     },
+    eventDate: row.observed_at,
+    geometryKind: row.derived_geometry_kind,
+    geometryGeoJson: row.derived_geometry_geojson,
+    geometryConfidence: row.geometry_confidence,
+    geometrySource: row.geometry_source,
     map: toDisplayableMap(row.latitude, row.longitude),
     trace: {
       externalId: row.id,

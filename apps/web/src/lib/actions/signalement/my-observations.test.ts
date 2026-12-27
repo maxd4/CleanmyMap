@@ -5,6 +5,7 @@ import {
   MY_OBSERVATIONS_DEFAULT_LIMIT,
   MY_OBSERVATIONS_MAX_LIMIT,
 } from "./my-observations";
+import { isMyObservation } from "./my-observations-contract";
 
 function makeQuery(rows: unknown[]) {
   const query = {
@@ -54,6 +55,26 @@ const rows = [
 ];
 
 describe("my observations owner read", () => {
+  it("keeps observation date optional and geometry provenance explicit", () => {
+    expect(isMyObservation({
+      id: "clean-geometry", createdAt: "2026-08-25T10:00:00Z", observedAt: null,
+      type: "clean_place", label: "Parc", status: "new", latitude: null, longitude: null,
+      geometryKind: "polygon", geometryGeoJson: '{"type":"Polygon"}', geometryConfidence: 0.72,
+      geometrySource: "reference", validatedAt: null, cleanedAt: null,
+    })).toBe(true);
+    expect(isMyObservation({
+      id: "legacy-point", createdAt: "2026-08-25T10:00:00Z", observedAt: null,
+      type: "clean_place", label: "Rue", status: "new", latitude: 48.8, longitude: 2.3,
+      geometryKind: null, geometryGeoJson: null, geometryConfidence: null, geometrySource: null,
+      validatedAt: null, cleanedAt: null,
+    })).toBe(true);
+    expect(isMyObservation({
+      id: "invalid-source", createdAt: "2026-08-25T10:00:00Z", observedAt: null,
+      type: "clean_place", label: "Parc", status: "new", latitude: null, longitude: null,
+      geometryKind: "polygon", geometryGeoJson: '{"type":"Polygon"}', geometryConfidence: 0.72,
+      geometrySource: "unknown", validatedAt: null, cleanedAt: null,
+    })).toBe(false);
+  });
   it("bounds the default and requested limits", () => {
     expect(clampMyObservationsLimit(undefined)).toBe(MY_OBSERVATIONS_DEFAULT_LIMIT);
     expect(clampMyObservationsLimit(999)).toBe(MY_OBSERVATIONS_MAX_LIMIT);
@@ -77,22 +98,32 @@ describe("my observations owner read", () => {
       {
         id: "spot-1",
         createdAt: "2026-08-26T10:00:00Z",
+        observedAt: null,
         type: "spot",
         label: "Quai de Seine",
         status: "new",
         latitude: 48.85,
         longitude: 2.35,
+        geometryKind: null,
+        geometryGeoJson: null,
+        geometryConfidence: null,
+        geometrySource: null,
         validatedAt: null,
         cleanedAt: null,
       },
       {
         id: "clean-1",
         createdAt: "2026-08-25T10:00:00Z",
+        observedAt: null,
         type: "clean_place",
         label: "Place propre",
         status: "cleaned",
         latitude: 48.86,
         longitude: 2.36,
+        geometryKind: null,
+        geometryGeoJson: null,
+        geometryConfidence: null,
+        geometrySource: null,
         validatedAt: "2026-08-25T11:00:00Z",
         cleanedAt: "2026-08-26T09:00:00Z",
       },

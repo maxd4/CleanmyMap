@@ -45,6 +45,7 @@ vi.mock('../features/signalements/signalement-media-service', () => ({
   pickSignalementPhotos: state.pickSignalementPhotos,
   uploadSignalementPhotos: state.uploadSignalementPhotos,
 }))
+vi.mock('../shared/ui/geometry-preview-map', () => ({ GeometryPreviewMap: ({ onMapPress }: { onMapPress?: (coordinate: { latitude: number; longitude: number }) => void }) => React.createElement('GeometryPreviewMap', { onMapPress }) }))
 
 import { SignalementScreen } from '../features/signalements/signalement'
 
@@ -108,7 +109,7 @@ describe('mobile signalement runtime', () => {
     const submit = findButton(renderer, 'Transmettre le signalement')
     await act(async () => { await callTestHandler(submit, 'onPress'); await settle() })
     expect(state.createMobileSignalement).not.toHaveBeenCalled()
-    expect(renderer.root.findAll((node) => textContent(node).includes('Indiquez un lieu et une position valide'))).not.toHaveLength(0)
+    expect(renderer.root.findAll((node) => textContent(node).includes('Indiquez le lieu et un point valide ou un contour de zone'))).not.toHaveLength(0)
 
     state.permission = 'denied'
     const locate = findButton(renderer, 'Utiliser ma position actuelle')
@@ -132,7 +133,7 @@ describe('mobile signalement runtime', () => {
         await settle()
       })
       expect(state.createMobileSignalement, `${latitudeValue}/${longitudeValue}`).not.toHaveBeenCalled()
-      expect(textContent(renderer.root)).toContain('Indiquez un lieu et une position valide')
+      expect(textContent(renderer.root)).toContain('Indiquez le lieu et un point valide ou un contour de zone')
       renderer.unmount()
       state.createMobileSignalement.mockClear()
     }
@@ -202,7 +203,7 @@ describe('mobile signalement runtime', () => {
     expect(textContent(renderer.root)).toContain('observations indisponibles')
 
     await act(async () => { await callTestHandler(findButton(renderer, 'Transmettre le signalement'), 'onPress'); await settle() })
-    expect(textContent(renderer.root)).toContain('Indiquez un lieu et une position valide')
+    expect(textContent(renderer.root)).toContain('Indiquez le lieu et un point valide ou un contour de zone')
     expect(textContent(renderer.root)).toContain('observations indisponibles')
   })
 
@@ -254,7 +255,7 @@ describe('mobile signalement runtime', () => {
 
   it('creates a spot with categories and reports partial photo upload without claiming all evidence succeeded', async () => {
     state.pickSignalementPhotos.mockResolvedValue([{ uri: 'file:///photo.jpg', fileName: 'photo.jpg', mimeType: 'image/jpeg', fileSize: 120, width: 100, height: 80 }])
-    state.uploadSignalementPhotos.mockResolvedValue({ uploadedCount: 1, failed: [{ photo: { uri: 'file:///second.jpg' }, message: 'échec upload' }] })
+    state.uploadSignalementPhotos.mockResolvedValueOnce({ uploadedCount: 1, failed: [{ photo: { uri: 'file:///second.jpg' }, message: 'échec upload' }] }).mockResolvedValueOnce({ uploadedCount: 1, failed: [] })
     const { renderer } = await renderScreen()
     const label = renderer.root.findByProps({ accessibilityLabel: 'Lieu ou repère' })
     const latitude = renderer.root.findByProps({ accessibilityLabel: 'Latitude' })
@@ -272,6 +273,10 @@ describe('mobile signalement runtime', () => {
     expect(state.createMobileSignalement).toHaveBeenCalledWith({ type: 'spot', label: 'Parc central', latitude: 48.8566, longitude: 2.3522, notes: undefined, wasteCategories: ['plastic'] })
     expect(state.uploadSignalementPhotos).toHaveBeenCalledWith('spot-1', expect.any(Array))
     expect(renderer.root.findAll((node) => textContent(node).includes('1 photo(s) transmise(s), 1 à reprendre'))).not.toHaveLength(0)
+    await act(async () => { await callTestHandler(findButton(renderer, 'Reprendre les preuves photo'), 'onPress'); await settle() })
+    expect(state.createMobileSignalement).toHaveBeenCalledTimes(1)
+    expect(state.uploadSignalementPhotos).toHaveBeenCalledTimes(2)
+    expect(textContent(renderer.root)).toContain('1 preuve(s) photo confirmée(s).')
   })
 
   it('submits a clean-place observation without spot categories and accepts GPS coordinates', async () => {
@@ -280,7 +285,35 @@ describe('mobile signalement runtime', () => {
     await act(async () => { await callTestHandler(findButton(renderer, 'Utiliser ma position actuelle'), 'onPress'); await settle() })
     await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Lieu ou repère' }), 'onChangeText', 'Quai nettoyé') })
     await act(async () => { await callTestHandler(findButton(renderer, 'Transmettre le signalement'), 'onPress'); await settle() })
-    expect(state.createMobileSignalement).toHaveBeenCalledWith({ type: 'clean_place', label: 'Quai nettoyé', latitude: 48.8566, longitude: 2.3522, notes: undefined, wasteCategories: undefined })
+    expect(state.createMobileSignalement).toHaveBeenCalledWith(expect.objectContaining({ type: 'clean_place', label: 'Quai nettoyé', latitude: 48.8566, longitude: 2.3522, creationRequestId: expect.any(String) }))
+  })
+
+  it('submits a drawn clean-place zone without adding point coordinates', async () => {
+    const { renderer } = await renderScreen()
+    await act(async () => {
+      callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Lieu ou repère' }), 'onChangeText', 'Jardin partagé')
+      await callTestHandler(findButton(renderer, 'Lieu propre'), 'onPress')
+    })
+    await act(async () => { await callTestHandler(findButton(renderer, 'Zone déclarée'), 'onPress') })
+    const map = renderer.root.findByType('GeometryPreviewMap' as unknown as React.ElementType)
+    await act(async () => {
+      map.props.onMapPress({ latitude: 48.85, longitude: 2.35 })
+      map.props.onMapPress({ latitude: 48.86, longitude: 2.35 })
+      map.props.onMapPress({ latitude: 48.86, longitude: 2.36 })
+      await settle()
+    })
+    await act(async () => {
+      await callTestHandler(findButton(renderer, 'Transmettre le signalement'), 'onPress')
+      await settle()
+    })
+    expect(state.createMobileSignalement).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'clean_place',
+      label: 'Jardin partagé',
+      geometry: { kind: 'polygon', coordinates: [[48.85, 2.35], [48.86, 2.35], [48.86, 2.36]] },
+      creationRequestId: expect.any(String),
+    }))
+    expect(state.createMobileSignalement.mock.calls[0]?.[0]).not.toHaveProperty('latitude')
+    expect(state.createMobileSignalement.mock.calls[0]?.[0]).not.toHaveProperty('longitude')
   })
 
   it('supports photo selection retry, evidence reading and session expiration', async () => {

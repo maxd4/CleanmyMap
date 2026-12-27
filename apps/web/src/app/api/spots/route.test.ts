@@ -45,22 +45,32 @@ describe("GET /api/spots", () => {
       {
         id: "internal-spot-id",
         created_at: "2026-10-20T12:00:00Z",
+        observed_at: "2026-10-18",
         created_by_clerk_id: "other-user",
         label: "Parc public",
         spot_type: "spot",
         latitude: 48.8566,
         longitude: 2.3522,
+        derived_geometry_kind: "point",
+        derived_geometry_geojson: "{\"type\":\"Point\",\"coordinates\":[2.3522,48.8566]}",
+        geometry_confidence: null,
+        geometry_source: "manual",
         status: "validated",
         notes: "private moderation note",
       },
       {
         id: "unpublished-spot-id",
         created_at: "2026-10-21T12:00:00Z",
+        observed_at: null,
         created_by_clerk_id: "other-user",
         label: "Observation non validée",
         spot_type: "spot",
         latitude: 48.8567,
         longitude: 2.3523,
+        derived_geometry_kind: "point",
+        derived_geometry_geojson: null,
+        geometry_confidence: null,
+        geometry_source: "manual",
         status: "new",
         notes: "private pending note",
       },
@@ -75,14 +85,19 @@ describe("GET /api/spots", () => {
       count: 1,
       items: [{
         created_at: "2026-10-20T12:00:00Z",
+        observed_at: "2026-10-18",
         label: "Parc public",
         spot_type: "spot",
         latitude: 48.8566,
         longitude: 2.3522,
+        geometry_kind: "point",
+        geometry_geojson: "{\"type\":\"Point\",\"coordinates\":[2.3522,48.8566]}",
+        geometry_confidence: null,
+        geometry_source: "manual",
         status: "validated",
       }],
     });
-    expect(query.select).toHaveBeenCalledWith("created_at, label, spot_type, latitude, longitude, status");
+    expect(query.select).toHaveBeenCalledWith("created_at, observed_at, label, spot_type, latitude, longitude, derived_geometry_kind, derived_geometry_geojson, geometry_confidence, geometry_source, status");
     expect(query.in).toHaveBeenCalledWith("status", ["validated", "cleaned"]);
     expect(query.eq).not.toHaveBeenCalled();
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
@@ -182,6 +197,31 @@ describe("POST /api/spots", () => {
         consentGranted: true,
       },
     );
+  });
+
+  it("accepts a clean-place area without inventing point coordinates and forwards retry identity", async () => {
+    const { POST } = await import("./route");
+    const response = await POST(new Request("http://localhost/api/spots", {
+      method: "POST",
+      headers: { "Idempotency-Key": "clean-place-request-1234" },
+      body: JSON.stringify({
+        type: "clean_place",
+        label: "Jardin partagé",
+        observedAt: "2026-10-12",
+        geometry: { kind: "polygon", coordinates: [[48.85, 2.35], [48.86, 2.35], [48.86, 2.36]] },
+      }),
+    }));
+
+    expect(response.status).toBe(201);
+    expect(createSignalementMock).toHaveBeenCalledWith({}, expect.objectContaining({
+      userId: "user-test-1",
+      type: "clean_place",
+      latitude: undefined,
+      longitude: undefined,
+      observedAt: "2026-10-12",
+      geometry: { kind: "polygon", coordinates: [[48.85, 2.35], [48.86, 2.35], [48.86, 2.36]] },
+      creationRequestId: "clean-place-request-1234",
+    }));
   });
 
   it("uses the same boundary for a valid mobile Clerk bearer", async () => {

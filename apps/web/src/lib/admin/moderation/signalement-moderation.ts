@@ -7,10 +7,15 @@ export type SignalementModerationStatus = "new" | "validated" | "cleaned";
 export type ModeratableSignalement = {
   id: string;
   created_at: string;
+  observed_at: string | null;
   created_by_clerk_id: string | null;
   label: string;
   latitude: number | null;
   longitude: number | null;
+  derived_geometry_kind: "point" | "polygon" | null;
+  derived_geometry_geojson: string | null;
+  geometry_confidence: number | null;
+  geometry_source: "manual" | "reference" | null;
   status: SignalementModerationStatus;
   notes: string | null;
   sourceTable: "trash_spotter_spots";
@@ -31,7 +36,7 @@ type ModerationListParams = {
 };
 
 const CANONICAL_SELECT =
-  "id, created_at, created_by_clerk_id, label, spot_type, latitude, longitude, status, notes, validated_at, cleaned_at";
+  "id, created_at, observed_at, created_by_clerk_id, label, spot_type, latitude, longitude, derived_geometry_kind, derived_geometry_geojson, geometry_confidence, geometry_source, status, notes, validated_at, cleaned_at";
 
 function isModerationStatus(value: unknown): value is SignalementModerationStatus {
   return value === "new" || value === "validated" || value === "cleaned";
@@ -41,6 +46,7 @@ function toCanonicalSignalement(row: Record<string, unknown>): ModeratableSignal
   return {
     id: String(row.id),
     created_at: String(row.created_at),
+    observed_at: typeof row.observed_at === "string" ? row.observed_at : null,
     created_by_clerk_id:
       typeof row.created_by_clerk_id === "string"
         ? row.created_by_clerk_id
@@ -48,6 +54,10 @@ function toCanonicalSignalement(row: Record<string, unknown>): ModeratableSignal
     label: String(row.label),
     latitude: typeof row.latitude === "number" ? row.latitude : null,
     longitude: typeof row.longitude === "number" ? row.longitude : null,
+    derived_geometry_kind: row.derived_geometry_kind === "point" || row.derived_geometry_kind === "polygon" ? row.derived_geometry_kind : null,
+    derived_geometry_geojson: typeof row.derived_geometry_geojson === "string" ? row.derived_geometry_geojson : null,
+    geometry_confidence: typeof row.geometry_confidence === "number" ? row.geometry_confidence : null,
+    geometry_source: row.geometry_source === "manual" || row.geometry_source === "reference" ? row.geometry_source : null,
     status: isModerationStatus(row.status) ? row.status : "new",
     notes: typeof row.notes === "string" ? row.notes : null,
     sourceTable: "trash_spotter_spots",

@@ -36,6 +36,23 @@ describe("unified source contract projections", () => {
     expect(mapActionStatusToSpotStatuses("rejected")).toEqual([]);
   });
 
+  it("keeps clean-place observation time distinct and preserves reference geometry", () => {
+    const contract = toCanonicalSpotContract(buildSpot({
+      spot_type: "clean_place",
+      latitude: null,
+      longitude: null,
+      observed_at: null,
+      derived_geometry_kind: "polygon",
+      derived_geometry_geojson: JSON.stringify({ type: "Polygon", coordinates: [[[2.35, 48.85], [2.36, 48.85], [2.36, 48.86], [2.35, 48.85]]] }),
+      geometry_source: "reference",
+      geometry_confidence: 0.72,
+    }));
+
+    expect(contract.dates.observationDate).toBeNull();
+    expect(contract.geometry).toMatchObject({ kind: "polygon", geometrySource: "reference", confidence: 0.72 });
+    expect(contract.location).toMatchObject({ latitude: null, longitude: null });
+  });
+
   it("normalizes external import values and returns data quality from the declared measurements", () => {
     const imported: ActionContractCreatePayload = {
       type: "action",

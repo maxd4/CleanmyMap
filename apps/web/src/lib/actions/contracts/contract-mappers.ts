@@ -32,9 +32,12 @@ type ContractMetadataWithObservedScore = {
 };
 
 export function buildActionLocationAndMeasuresFields(contract: ActionDataContract) {
+  const observedDate = contract.type === "clean_place"
+    ? contract.dates.observationDate ?? ""
+    : contract.dates.observedAt;
   return {
     id: contract.id,
-    action_date: contract.dates.observedAt,
+    action_date: observedDate,
     location_label: contract.location.label,
     latitude: contract.location.latitude,
     longitude: contract.location.longitude,
@@ -162,6 +165,9 @@ export function toActionListItem(
     contract,
     pollutionScoreReferences,
   );
+  const observedDate = contract.type === "clean_place"
+    ? contract.dates.observationDate ?? ""
+    : contract.dates.observedAt;
 
   return {
     id: contract.id,
@@ -172,7 +178,7 @@ export function toActionListItem(
     action_context: contract.metadata.actionContext,
     action_context_source: contract.metadata.actionContextSource,
     school_context_confirmed: contract.metadata.schoolContextConfirmed,
-    action_date: contract.dates.observedAt,
+    action_date: observedDate,
     location_label: contract.location.label,
     latitude: contract.location.latitude,
     longitude: contract.location.longitude,
@@ -192,7 +198,7 @@ export function toActionListItem(
     source_status: contract.sourceStatus ?? contract.status,
     created_by_clerk_id: contract.createdByClerkId ?? null,
     notes_plain: contract.metadata.notesPlain,
-    observed_at: contract.dates.observedAt,
+    observed_at: observedDate,
     geometry_kind: contract.geometry.kind,
     geometry_geojson: contract.geometry.geojson,
     geometry_confidence: contract.geometry.confidence,
@@ -265,7 +271,10 @@ export function mapItemCoordinates(item: ActionMapItem): {
   };
 }
 
-export function mapItemObservedAt(item: ActionMapItem): string {
+export function mapItemObservedAt(item: ActionMapItem): string | null {
+  if (item.contract?.type === "clean_place") {
+    return (item.contract.dates as { observationDate?: string | null }).observationDate ?? null;
+  }
   return item.contract?.dates.observedAt ?? item.action_date;
 }
 

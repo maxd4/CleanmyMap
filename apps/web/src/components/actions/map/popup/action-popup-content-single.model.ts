@@ -80,7 +80,7 @@ function buildSingleActionPopupIdentity(item: ActionMapItem) {
     isAction,
     actionTitle: isAction ? resolveActionTitle(item) : mapItemLocationLabel(item),
     locationLabel: mapItemLocationLabel(item),
-    observedAt: formatObservedDate(contract?.dates.observedAt ?? mapItemObservedAt(item)),
+    observedAt: formatObservedDate(mapItemObservedAt(item)),
     statusLabel: formatStatusLabel(contract?.status ?? item.status),
     recordTypeLabel: formatRecordType(item),
     quality: item.quality_grade ? `Qualité ${item.quality_grade}` : null,
@@ -185,7 +185,7 @@ export function buildSingleActionPopupProjection({
 
   return presentActionPollutionProjection(
     historicalScore ?? 0,
-    mapItemObservedAt(item),
+    mapItemObservedAt(item) ?? item.contract?.dates.observedAt ?? "",
     new Date(),
     {
       postActionScore: mapItemPostActionPollutionScore(item),

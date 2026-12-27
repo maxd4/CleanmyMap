@@ -42,4 +42,13 @@ describe('geometry preview native component wiring', () => {
     expect(polygon.props.holes).toEqual([geometry.rings[1]])
     expect(polygon.props.coordinates).toEqual(geometry.rings[0])
   })
+
+  it('passes a selected map coordinate back to the clean-place form', () => {
+    const onMapPress = vi.fn()
+    let renderer!: TestRenderer.ReactTestRenderer
+    act(() => { renderer = TestRenderer.create(<GeometryPreviewMap geometry={null} label="Choisir un point" onMapPress={onMapPress} />) })
+    const map = renderer.root.findByType('MapView' as unknown as React.ElementType)
+    act(() => { map.props.onPress({ nativeEvent: { coordinate: { latitude: 48.85, longitude: 2.35 } } }) })
+    expect(onMapPress).toHaveBeenCalledWith({ latitude: 48.85, longitude: 2.35 })
+  })
 })

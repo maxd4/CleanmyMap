@@ -84,7 +84,7 @@ export function buildSelectedActionCardModel(
     durationLabel: `${operational.durationMinutes} min`,
     impactLabel: item.impact_level ?? "Indisponible",
     qualityLabel: item.quality_grade ?? "Non évalué",
-    dateLabel: formatObservedDate(contract?.dates.observedAt ?? mapItemObservedAt(item), { month: "long" }),
+    dateLabel: formatObservedDate(mapItemObservedAt(item), { month: "long" }),
     sourceLabel: formatActionSourceLabel(
       contract?.source ?? item.source ?? "n/a",
       "fr",

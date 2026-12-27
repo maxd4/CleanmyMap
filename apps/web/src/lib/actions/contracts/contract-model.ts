@@ -47,6 +47,7 @@ type ActionDataGeometry = {
 
 type ActionDataDates = {
   observedAt: string;
+  observationDate?: string | null;
   createdAt: string | null;
   importedAt: string | null;
   validatedAt: string | null;
@@ -124,6 +125,7 @@ export type BuildActionContractParams = {
   publishedAt?: string | null;
   moderationVisibility?: "visible" | "hidden" | null;
   observedAt: string;
+  observationDate?: string | null;
   createdAt?: string | null;
   importedAt?: string | null;
   validatedAt?: string | null;
@@ -198,6 +200,12 @@ function normalizeObservedDate(raw: string): string {
   return parsed.toISOString().slice(0, 10);
 }
 
+function normalizeOptionalObservationDate(raw: string | null | undefined): string | null {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const parsed = new Date(`${raw}T00:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== raw ? null : raw;
+}
+
 function normalizeCoordinate(
   value: number | null | undefined,
 ): number | null {
@@ -231,6 +239,7 @@ function buildPersistedActionGeometry(params: BuildActionContractParams): Persis
 function buildActionDates(params: BuildActionContractParams): ActionDataDates {
   return {
     observedAt: normalizeObservedDate(params.observedAt),
+    ...(params.observationDate !== undefined ? { observationDate: normalizeOptionalObservationDate(params.observationDate) } : {}),
     createdAt: params.createdAt ?? null,
     importedAt: params.importedAt ?? null,
     validatedAt: params.validatedAt ?? null,

@@ -230,6 +230,7 @@ function toSpotContractFromRow(row: TrashSpotterSpotRow): ActionDataContract {
     sourceStatus: row.status,
     createdByClerkId: row.created_by_clerk_id,
     observedAt: row.created_at,
+    observationDate: row.observed_at ?? null,
     createdAt: row.created_at,
     locationLabel: row.label,
     latitude: row.latitude,

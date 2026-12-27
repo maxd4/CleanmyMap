@@ -20,7 +20,8 @@ interface ActionStoriesCarouselProps {
   compact?: boolean;
 }
 
-function formatStoryDate(value: string): string {
+function formatStoryDate(value: string | null): string {
+    if (!value) return "Date inconnue";
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
     return value;

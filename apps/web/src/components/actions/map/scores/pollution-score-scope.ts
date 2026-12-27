@@ -113,7 +113,7 @@ function resolveGlobalActionScore(
       ? observedScore
       : presentActionPollutionProjection(
           historicalScore,
-          mapItemObservedAt(item),
+          mapItemObservedAt(item) ?? item.contract?.dates.observedAt ?? "",
           now,
           { postActionScore: mapItemPostActionPollutionScore(item) },
         ).projectedPollutionScore);

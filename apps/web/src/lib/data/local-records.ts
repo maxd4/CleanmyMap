@@ -56,6 +56,10 @@ export type LocalDataRecord = {
   description?: string | null;
   location: LocalGeo;
   eventDate?: string | null;
+  geometryKind?: "point" | "polyline" | "polygon" | null;
+  geometryGeoJson?: string | null;
+  geometryConfidence?: number | null;
+  geometrySource?: "manual" | "reference" | "routed" | "estimated_route" | "estimated_area" | "fallback_point" | null;
   metrics?: LocalMetrics;
   map: LocalMapMeta;
   trace?: LocalTrace;

@@ -13,10 +13,14 @@ export function resolveCreatedAt(item: ActionMapItem): string {
 }
 
 export function resolveObservedAt(item: ActionMapItem): string {
-  return mapItemObservedAt(item);
+  return mapItemObservedAt(item) ?? "";
 }
 
 export function buildManualDrawingGeoJson(item: ActionMapItem): string | null {
+  const persistedGeometry = item.contract?.geometry;
+  if (persistedGeometry && (persistedGeometry.kind === "polyline" || persistedGeometry.kind === "polygon")) {
+    return toGeoJsonString({ kind: persistedGeometry.kind, coordinates: persistedGeometry.coordinates });
+  }
   const manualDrawing = item.contract?.metadata.manualDrawing ?? item.manual_drawing ?? null;
   return toGeoJsonString(manualDrawing);
 }

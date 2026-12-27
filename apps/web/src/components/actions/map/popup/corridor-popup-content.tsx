@@ -45,8 +45,8 @@ export function CorridorPopupContent({
   );
   const activeItem = corridorItems[activeTab] ?? corridorItems[0];
   const latestItem = corridorItems.reduce((latest, item) =>
-    new Date(mapItemObservedAt(item)).getTime() >
-    new Date(mapItemObservedAt(latest)).getTime()
+    (mapItemObservedAt(item) ? Date.parse(mapItemObservedAt(item)!) : Number.NEGATIVE_INFINITY) >
+    (mapItemObservedAt(latest) ? Date.parse(mapItemObservedAt(latest)!) : Number.NEGATIVE_INFINITY)
       ? item
       : latest,
   corridorItems[0]);

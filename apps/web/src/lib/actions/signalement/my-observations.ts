@@ -9,16 +9,21 @@ export const MY_OBSERVATIONS_DEFAULT_LIMIT = 20;
 export const MY_OBSERVATIONS_MAX_LIMIT = 50;
 
 const MY_OBSERVATIONS_SELECT =
-  "id, created_at, spot_type, label, status, latitude, longitude, validated_at, cleaned_at";
+  "id, created_at, observed_at, spot_type, label, status, latitude, longitude, derived_geometry_kind, derived_geometry_geojson, geometry_confidence, geometry_source, validated_at, cleaned_at";
 
 type MyObservationRow = {
   id: string;
   created_at: string;
+  observed_at: string | null;
   spot_type: MyObservation["type"];
   label: string;
   status: MyObservation["status"];
   latitude: number | null;
   longitude: number | null;
+  derived_geometry_kind: "point" | "polygon" | null;
+  derived_geometry_geojson: string | null;
+  geometry_confidence: number | null;
+  geometry_source: "manual" | "reference" | null;
   validated_at: string | null;
   cleaned_at: string | null;
 };
@@ -34,13 +39,18 @@ function toMyObservation(row: MyObservationRow): MyObservation {
   return {
     id: row.id,
     createdAt: row.created_at,
+    observedAt: row.observed_at ?? null,
     type: row.spot_type,
     label: row.label,
     status: row.status,
     latitude: row.latitude,
     longitude: row.longitude,
-    validatedAt: row.validated_at,
-    cleanedAt: row.cleaned_at,
+    geometryKind: row.derived_geometry_kind ?? null,
+    geometryGeoJson: row.derived_geometry_geojson ?? null,
+    geometryConfidence: row.geometry_confidence ?? null,
+    geometrySource: row.geometry_source ?? null,
+    validatedAt: row.validated_at ?? null,
+    cleanedAt: row.cleaned_at ?? null,
   };
 }
 

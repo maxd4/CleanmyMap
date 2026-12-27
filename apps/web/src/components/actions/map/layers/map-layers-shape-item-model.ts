@@ -117,7 +117,7 @@ function resolveActionTooltipReading({
     ...projectionFields,
     displayMode: isGlobal ? displayMode : undefined,
     ...display,
-    displayedDate: currentPlaceState?.date ?? mapItemObservedAt(item),
+    displayedDate: currentPlaceState?.date ?? mapItemObservedAt(item) ?? undefined,
     globalScore: globalActionScore.historicalScore,
     globalWasteScore: globalActionScore.wasteScore,
     globalButtsScore: globalActionScore.buttsScore,
@@ -166,8 +166,9 @@ export function resolveShapeLayerScoreModel(input: ScoreModelInput) {
   const departmentActionScore = isActionMapItem(item)
     ? resolveActionPollutionScore(item, references, { scope: "department" })
     : null;
-  const actionProjection = isActionMapItem(item) && scoreScope === "global" && globalActionScore?.historicalScore != null
-    ? presentActionPollutionProjection(globalActionScore.historicalScore, mapItemObservedAt(item), now, {
+  const observedAt = mapItemObservedAt(item);
+  const actionProjection = isActionMapItem(item) && observedAt && scoreScope === "global" && globalActionScore?.historicalScore != null
+    ? presentActionPollutionProjection(globalActionScore.historicalScore, observedAt, now, {
         postActionScore: mapItemPostActionPollutionScore(item),
         geometryConfidence: geometry.confidence,
         sourceCompleteness: "partial",

@@ -131,6 +131,37 @@ describe("createSignalement", () => {
     expect(insertMock.mock.calls[0]?.[0]?.notes).not.toContain("cmm-waste");
   });
 
+  it("persists a declared clean-place area and its optional observation date", async () => {
+    const singleMock = vi.fn().mockResolvedValue({ data: { id: "clean-area-1" }, error: null });
+    const selectMock = vi.fn().mockReturnValue({ single: singleMock });
+    const insertMock = vi.fn().mockReturnValue({ select: selectMock });
+    const supabase = { from: vi.fn(() => ({ insert: insertMock })) };
+    const { createSignalement } = await import("./create-signalement");
+
+    await createSignalement(supabase as never, {
+      userId: "user-1",
+      type: "clean_place",
+      label: "Jardin partagé",
+      geometry: { kind: "polygon", coordinates: [[48.85, 2.35], [48.86, 2.35], [48.86, 2.36]] },
+      observedAt: "2026-10-12",
+      creationRequestId: "clean-place-request-1234",
+      actorName: "Test User",
+      consentGranted: false,
+    });
+
+    expect(insertMock).toHaveBeenCalledWith(expect.objectContaining({
+      spot_type: "clean_place",
+      latitude: null,
+      longitude: null,
+      observed_at: "2026-10-12",
+      derived_geometry_kind: "polygon",
+      geometry_source: "manual",
+      geometry_confidence: 1,
+      creation_request_id: "clean-place-request-1234",
+      derived_geometry_geojson: JSON.stringify({ type: "Polygon", coordinates: [[[2.35, 48.85], [2.35, 48.86], [2.36, 48.86], [2.35, 48.85]]] }),
+    }));
+  });
+
   it("requires coordinates for every Trash Spotter observation", async () => {
     const { createSignalement, SignalementCreationValidationError } = await import(
       "./create-signalement"

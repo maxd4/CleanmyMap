@@ -1,14 +1,13 @@
 "use client";
-
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import L, { type LeafletEvent } from "leaflet";
 import"leaflet-draw";
 import { CircleMarker, MapContainer, TileLayer, useMap } from"react-leaflet";
+import { PointSelectionController } from "./action-drawing-map-point-selection";
 import { applyMapControlAccessibilityLabels, MapControlAccessibilityLabels } from "./action-drawing-map-accessibility";
 import "leaflet/dist/leaflet.css";
 import "leaflet-draw/dist/leaflet.draw.css";
 import type { ActionDrawing, ActionGeometrySource } from"@/lib/actions/types";
-
 import { normalizeActionDrawing } from "@/lib/actions/geometry/geometry-core";
 import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 import { resolveDrawnGeometry } from "./action-drawing-map.geometry";
@@ -24,12 +23,9 @@ import {
   TERRITORY_CENTER,
   buildTerritoryLeafletBounds,
 } from "@/lib/geo/territory";
-
 const FRANCE_TERRITORY_LAT_LNG_BOUNDS = L.latLngBounds(buildTerritoryLeafletBounds());
 const MOBILE_MEDIA_QUERY = "(max-width: 768px)";
-
 type DrawingLayer = L.Polyline | L.Polygon;
-
 function subscribeToMediaQuery(
  query: string,
  onStoreChange: () => void,
@@ -37,15 +33,12 @@ function subscribeToMediaQuery(
  if (typeof window ==="undefined") {
  return () => undefined;
  }
-
  const mediaQuery = window.matchMedia(query);
  mediaQuery.addEventListener("change", onStoreChange);
-
  return () => {
  mediaQuery.removeEventListener("change", onStoreChange);
  };
 }
-
 function useMediaQuery(query: string): boolean {
  return useSyncExternalStore(
   (onStoreChange) => subscribeToMediaQuery(query, onStoreChange),
@@ -58,14 +51,12 @@ function useMediaQuery(query: string): boolean {
   () => false,
  );
 }
-
 function asCoordinates(latLngs: L.LatLng[]): [number, number][] {
  return latLngs.map((point) => [
  Number(point.lat.toFixed(6)),
  Number(point.lng.toFixed(6)),
  ]);
 }
-
  function extractDrawing(layer: DrawingLayer): ActionDrawing {
  if (layer instanceof L.Polygon) {
  const rings = layer.getLatLngs() as L.LatLng[][];
@@ -77,7 +68,6 @@ function asCoordinates(latLngs: L.LatLng[]): [number, number][] {
  const latLngs = layer.getLatLngs() as L.LatLng[];
  return { kind:"polyline", coordinates: asCoordinates(latLngs) };
 }
-
 type DrawingControllerSetupParams = {
  map: L.Map;
  layerGroup: L.FeatureGroup;
@@ -86,7 +76,6 @@ type DrawingControllerSetupParams = {
  onChange: (drawing: ActionDrawing | null, geometrySource?: ActionGeometrySource | null) => void;
  onUndoAvailable: (state: ActionDrawingUndoState | null) => void;
 };
-
 function createDrawControl(layerGroup: L.FeatureGroup, drawingDisabled: boolean): L.Control | null {
  if (drawingDisabled) return null;
  return new L.Control.Draw({
@@ -99,7 +88,6 @@ function createDrawControl(layerGroup: L.FeatureGroup, drawingDisabled: boolean)
   edit: { featureGroup: layerGroup, remove: true, edit: { selectedPathOptions: { opacity: 0.6 } } },
  });
 }
-
 function createUndoControl(
  layerGroup: L.FeatureGroup,
  currentDrawingRef: DrawingControllerSetupParams["currentDrawingRef"],
@@ -136,7 +124,6 @@ function createUndoControl(
   },
  }))();
 }
-
 function emitNormalizedDrawing(
  layer: DrawingLayer,
  operation: "modified" | "replaced",
@@ -163,14 +150,12 @@ function emitNormalizedDrawing(
  params.onUndoAvailable(createActionDrawingUndoState(previousDrawing, resolved, operation));
  params.onChange(resolved.drawing, resolved.source);
 }
-
 function clearDrawing(params: DrawingControllerSetupParams): void {
  const previousDrawing = params.currentDrawingRef.current;
  params.currentDrawingRef.current = null;
  params.onUndoAvailable(createActionDrawingUndoState(previousDrawing, null, "removed"));
  params.onChange(null);
 }
-
 function setupDrawingController(params: DrawingControllerSetupParams): () => void {
  const { map, layerGroup, drawingDisabled } = params;
  const drawControl = createDrawControl(layerGroup, drawingDisabled);
@@ -203,7 +188,6 @@ function setupDrawingController(params: DrawingControllerSetupParams): () => voi
   map.removeLayer(layerGroup);
  };
 }
-
 function DrawingController({
  value,
   drawingSource,
@@ -229,11 +213,9 @@ function DrawingController({
   createActionDrawingSnapshot(normalizeActionDrawing(value), drawingSource),
  );
  const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
-
  useEffect(() => {
   currentDrawingRef.current = createActionDrawingSnapshot(normalizeActionDrawing(value), drawingSource);
  }, [drawingSource, value]);
-
  useEffect(() => {
   const previewLayerGroup = previewLayerGroupRef.current ?? new L.LayerGroup();
   if (!previewLayerGroupRef.current) {
@@ -252,7 +234,6 @@ function DrawingController({
   }
   return () => { previewLayerGroup.clearLayers(); };
  }, [map, previewDrawings]);
-
 useEffect(() => {
   const layerGroup = new L.FeatureGroup();
   layerGroupRef.current = layerGroup;
@@ -273,7 +254,6 @@ useEffect(() => {
    layerGroupRef.current = null;
   };
  }, [drawingSource, map, onChange, onUndoAvailable, readOnly, isMobile]);
-
  useEffect(() => {
  const layerGroup = layerGroupRef.current;
  if (!layerGroup) {
@@ -284,7 +264,6 @@ useEffect(() => {
  if (!normalizedValue) {
  return;
  }
-
  const latLngs = normalizedValue.coordinates.map(([lat, lng]) => L.latLng(lat, lng));
  const layer =
  normalizedValue.kind ==="polygon"
@@ -300,10 +279,8 @@ useEffect(() => {
  });
  layerGroup.addLayer(layer);
  }, [value]);
-
  return null;
 }
-
 function FitDrawingViewport({
  drawing,
  previewDrawings,
@@ -315,7 +292,6 @@ function FitDrawingViewport({
 }) {
  const map = useMap();
  const geometryKey = JSON.stringify({ drawing, previewDrawings, locationCoordinates });
-
  useEffect(() => {
   const geometry = JSON.parse(geometryKey) as {
    drawing: ActionDrawing | null;
@@ -338,10 +314,8 @@ function FitDrawingViewport({
    animate: false,
   });
  }, [geometryKey, map]);
-
  return null;
 }
-
 type ActionDrawingMapProps = {
  value?: ActionDrawing | null;
  onChange?: (
@@ -360,8 +334,9 @@ type ActionDrawingMapProps = {
  interactiveGestures?: boolean;
  onUndoAvailable?: (state: ActionDrawingUndoState | null) => void;
  suppressExternalTiles?: boolean;
+ pointSelectionEnabled?: boolean;
+ onPointSelected?: (coordinate: [number, number]) => void;
 };
-
 export function ActionDrawingMap({
  value,
  onChange,
@@ -374,6 +349,8 @@ export function ActionDrawingMap({
  interactiveGestures = true,
   onUndoAvailable,
  suppressExternalTiles = false,
+ pointSelectionEnabled = false,
+ onPointSelected,
 }: ActionDrawingMapProps) {
  const mapStyle = useMemo(() => ({ height:"400px", width:"100%" }), []);
  const [undoState, setUndoState] = useState<ActionDrawingUndoState | null>(null);
@@ -426,14 +403,11 @@ export function ActionDrawingMap({
   handleChange(undoState.previous.drawing, undoState.previous.source);
   clearInternalUndo();
  }, [clearInternalUndo, handleChange, isUndoStateAdmissible, undoState]);
-
  const visibleUndoState = isUndoStateAdmissible ? undoState : null;
-
  const effectiveReadOnly = readOnly || isMobile;
-
  return (
  <div className="relative overflow-hidden rounded-xl border border-slate-200">
- {isMobile && (
+ {isMobile && !pointSelectionEnabled && (
  <div className="pointer-events-none absolute left-2 top-2 z-[1000] max-w-[calc(100%-1rem)] rounded-lg border border-amber-300 bg-amber-100 px-3 py-2 cmm-text-caption font-medium text-amber-800 shadow-sm">
  Le dessin manuel est disponible sur ordinateur. Vous pouvez consulter votre tracé ici.
  </div>
@@ -453,6 +427,7 @@ export function ActionDrawingMap({
  style={mapStyle}
  >
  <MapControlAccessibilityLabels />
+ <PointSelectionController enabled={pointSelectionEnabled} onSelect={onPointSelected} />
  <FitDrawingViewport drawing={currentValue} previewDrawings={previewDrawings} locationCoordinates={locationCoordinates} />
  {locationCoordinates ? <CircleMarker center={locationCoordinates} radius={7} pathOptions={{ color: "#047857", fillColor: "#10b981", fillOpacity: 0.85, weight: 2 }} /> : null}
  {/* Couche de base avec noms de rues */}

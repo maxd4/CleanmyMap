@@ -45,4 +45,22 @@ describe("filterMapItemsByViewport", () => {
 
     expect(filterMapItemsByViewport(items, viewport).map(({ id }) => id)).toEqual(["inside"]);
   });
+
+  it("keeps a declared zone without point coordinates when its extent overlaps the viewport", () => {
+    const area = item("area", null, null);
+    area.contract = {
+      type: "clean_place",
+      location: { latitude: null, longitude: null },
+      geometry: {
+        kind: "polygon",
+        coordinates: [[47.9, 2.8], [48.2, 2.8], [48.2, 3.2], [47.9, 3.2]],
+        geojson: "{}",
+        confidence: 1,
+        geometrySource: "manual",
+        origin: "persisted",
+      },
+    } as NonNullable<ActionMapItem["contract"]>;
+
+    expect(filterMapItemsByViewport([area], viewport).map(({ id }) => id)).toEqual(["area"]);
+  });
 });

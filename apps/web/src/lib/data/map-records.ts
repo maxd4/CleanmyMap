@@ -48,6 +48,10 @@ function parseRecordMetric(value: number | null | undefined): number {
 type LocalStoreRecord = {
     id: string;
     eventDate?: string | null;
+    geometryKind?: "point" | "polyline" | "polygon" | null;
+    geometryGeoJson?: string | null;
+    geometryConfidence?: number | null;
+    geometrySource?: "manual" | "reference" | "routed" | "estimated_route" | "estimated_area" | "fallback_point" | null;
     location: {
       label: string;
       latitude?: number | null;
@@ -87,11 +91,16 @@ function buildLocalContractInput(
     status: mapLocalStatusToActionStatus(record.status),
     source: record.source,
     observedAt: parseIsoDateOrToday(record.eventDate),
+    ...(record.recordType === "clean_place" ? { observationDate: record.eventDate ?? null } : {}),
     importedAt: record.trace?.importedAt ?? null,
     validatedAt: record.trace?.validatedAt ?? null,
     locationLabel: record.location.label,
     latitude,
     longitude,
+    derivedGeometryKind: record.geometryKind,
+    derivedGeometryGeoJson: record.geometryGeoJson,
+    geometryConfidence: record.geometryConfidence,
+    geometrySource: record.geometrySource,
     departmentCode: null,
     departmentName: null,
     wasteKg: parseRecordMetric(record.metrics?.wasteKg),

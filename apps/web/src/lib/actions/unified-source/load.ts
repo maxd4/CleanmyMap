@@ -26,7 +26,7 @@ function buildCanonicalSpotsQuery(
   let query = supabase
     .from("trash_spotter_spots")
     .select(
-      "id, created_at, created_by_clerk_id, label, spot_type, latitude, longitude, derived_geometry_kind, derived_geometry_geojson, geometry_confidence, geometry_source, status, notes",
+      "id, created_at, observed_at, created_by_clerk_id, label, spot_type, latitude, longitude, derived_geometry_kind, derived_geometry_geojson, geometry_confidence, geometry_source, status, notes",
     )
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
