@@ -18,6 +18,69 @@ export type ActionCreationActionBarConfig = {
   signUpHref?: string;
 };
 
+function ActionCreationNavigationButtons({ config, fr, submissionPending }: {
+  config: ActionCreationActionBarConfig;
+  fr: boolean;
+  submissionPending: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap justify-end gap-2">
+      {config.isFinalStep && !config.isAuthenticated ? <>
+        {config.signInHref ? <CmmButton href={config.signInHref} tone="primary" variant="pill" size="sm">{fr ? "Se connecter et reprendre" : "Sign in and resume"}</CmmButton> : null}
+        {config.signUpHref ? <CmmButton href={config.signUpHref} tone="secondary" variant="pill" size="sm">{fr ? "Créer un compte" : "Create an account"}</CmmButton> : null}
+      </> : null}
+      {!config.singlePage ? <CmmButton type="button" tone="tertiary" variant="pill" size="sm" disabled={config.previousDisabled || submissionPending} onClick={config.onPrevious}>
+        <ArrowLeft size={14} aria-hidden="true" />
+        {fr ? "Précédent" : "Previous"}
+      </CmmButton> : null}
+      {config.isFinalStep ? (
+        <CmmButton type="submit" tone="primary" variant="pill" size="sm" disabled={submissionPending}>
+          {submissionPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowRight size={14} aria-hidden="true" />}
+          {submissionPending ? fr ? "Enregistrement…" : "Saving…" : fr ? "Enregistrer le brouillon" : "Save draft"}
+        </CmmButton>
+      ) : (
+        <CmmButton type="button" tone="primary" variant="pill" size="sm" disabled={submissionPending || !config.onNext} onClick={config.onNext}>
+          {fr ? "Suivant" : "Next"} <ArrowRight size={14} aria-hidden="true" />
+        </CmmButton>
+      )}
+    </div>
+  );
+}
+
+function ActionCreationDiscardDialog({ open, canDiscard, hasServerAction, error, fr, onClose, onConfirm }: {
+  open: boolean;
+  canDiscard: boolean;
+  hasServerAction: boolean;
+  error: string | null;
+  fr: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <CmmDialog open={open && canDiscard} ariaLabelledBy="action-creation-discard-title" ariaDescribedBy="action-creation-discard-description" onClose={onClose} size="sm" panelClassName="border border-rose-200 bg-white p-5 shadow-2xl">
+      <div className="space-y-4">
+        <div>
+          <h2 id="action-creation-discard-title" className="text-lg font-black text-slate-950">
+            {hasServerAction ? (fr ? "Abandonner les modifications locales ?" : "Discard local changes?") : (fr ? "Supprimer le brouillon local ?" : "Delete the local draft?")}
+          </h2>
+          <p id="action-creation-discard-description" className="mt-2 cmm-text-body leading-6 text-slate-800">
+            {hasServerAction
+              ? (fr ? "Seules les modifications conservées dans ce navigateur seront abandonnées. L’action enregistrée sur le serveur et son identifiant seront conservés." : "Only changes stored in this browser will be discarded. The server action and its identifier will be preserved.")
+              : (fr ? "Le brouillon de ce navigateur sera supprimé et le formulaire réinitialisé. Aucune action ne sera créée ni publiée." : "This browser’s draft will be deleted and the form reset. No action will be created or published.")}
+          </p>
+        </div>
+        {error ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900">{error}</p> : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          <CmmButton type="button" tone="tertiary" variant="pill" size="sm" onClick={onClose}>{fr ? "Annuler" : "Cancel"}</CmmButton>
+          <CmmButton type="button" tone="destructive" variant="pill" size="sm" onClick={onConfirm}>
+            {hasServerAction ? (fr ? "Abandonner mes modifications" : "Discard my changes") : (fr ? "Supprimer le brouillon" : "Delete draft")}
+          </CmmButton>
+        </div>
+      </div>
+    </CmmDialog>
+  );
+}
+
 export function ActionCreationActionBar({
   config,
   submissionPending = false,
@@ -67,64 +130,18 @@ export function ActionCreationActionBar({
           <Trash2 size={14} aria-hidden="true" />
           {discardLabel}
         </CmmButton> : null}
-        <div className="flex flex-wrap justify-end gap-2">
-          {config.isFinalStep && !config.isAuthenticated ? <>
-            {config.signInHref ? <CmmButton href={config.signInHref} tone="primary" variant="pill" size="sm">{fr ? "Se connecter et reprendre" : "Sign in and resume"}</CmmButton> : null}
-            {config.signUpHref ? <CmmButton href={config.signUpHref} tone="secondary" variant="pill" size="sm">{fr ? "Créer un compte" : "Create an account"}</CmmButton> : null}
-          </> : null}
-          {!config.singlePage ? <CmmButton
-            type="button"
-            tone="tertiary"
-            variant="pill"
-            size="sm"
-            disabled={config.previousDisabled || submissionPending}
-            onClick={config.onPrevious}
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            {fr ? "Précédent" : "Previous"}
-          </CmmButton> : null}
-          {config.isFinalStep ? (
-            <CmmButton type="submit" tone="primary" variant="pill" size="sm" disabled={submissionPending}>
-              {submissionPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowRight size={14} aria-hidden="true" />}
-              {submissionPending ? fr ? "Enregistrement…" : "Saving…" : fr ? "Enregistrer le brouillon" : "Save draft"}
-            </CmmButton>
-          ) : (
-            <CmmButton type="button" tone="primary" variant="pill" size="sm" disabled={submissionPending || !config.onNext} onClick={config.onNext}>
-              {fr ? "Suivant" : "Next"}
-              <ArrowRight size={14} aria-hidden="true" />
-            </CmmButton>
-          )}
-        </div>
+        <ActionCreationNavigationButtons config={config} fr={fr} submissionPending={submissionPending} />
       </div>
 
-      <CmmDialog
-        open={confirmationOpen && canDiscard}
-        ariaLabelledBy="action-creation-discard-title"
-        ariaDescribedBy="action-creation-discard-description"
+      <ActionCreationDiscardDialog
+        open={confirmationOpen}
+        canDiscard={canDiscard}
+        hasServerAction={hasServerAction}
+        error={discardError}
+        fr={fr}
         onClose={closeConfirmation}
-        size="sm"
-        panelClassName="border border-rose-200 bg-white p-5 shadow-2xl"
-      >
-        <div className="space-y-4">
-          <div>
-            <h2 id="action-creation-discard-title" className="text-lg font-black text-slate-950">
-              {hasServerAction ? (fr ? "Abandonner les modifications locales ?" : "Discard local changes?") : (fr ? "Supprimer le brouillon local ?" : "Delete the local draft?")}
-            </h2>
-            <p id="action-creation-discard-description" className="mt-2 cmm-text-body leading-6 text-slate-800">
-              {hasServerAction
-                ? (fr ? "Seules les modifications conservées dans ce navigateur seront abandonnées. L’action enregistrée sur le serveur et son identifiant seront conservés." : "Only changes stored in this browser will be discarded. The server action and its identifier will be preserved.")
-                : (fr ? "Le brouillon de ce navigateur sera supprimé et le formulaire réinitialisé. Aucune action ne sera créée ni publiée." : "This browser’s draft will be deleted and the form reset. No action will be created or published.")}
-            </p>
-          </div>
-          {discardError ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900">{discardError}</p> : null}
-          <div className="flex flex-wrap justify-end gap-2">
-            <CmmButton type="button" tone="tertiary" variant="pill" size="sm" onClick={closeConfirmation}>{fr ? "Annuler" : "Cancel"}</CmmButton>
-            <CmmButton type="button" tone="destructive" variant="pill" size="sm" onClick={confirmDiscard}>
-              {hasServerAction ? (fr ? "Abandonner mes modifications" : "Discard my changes") : (fr ? "Supprimer le brouillon" : "Delete draft")}
-            </CmmButton>
-          </div>
-        </div>
-      </CmmDialog>
+        onConfirm={confirmDiscard}
+      />
     </>
   );
 }
