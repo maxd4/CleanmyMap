@@ -1,6 +1,7 @@
 # Gouvernance des données et contrats
 
 > **Type :** source `CURRENT` des sources de vérité, contrats métier et frontières de données.
+> **Statut documentaire : `CURRENT`.**
 > **Périmètre :** synthèse fonctionnelle et technique ; ce document n'est ni un export DDL ni un ERD SQL exhaustif.
 > Les colonnes, contraintes et clés étrangères exactes restent gouvernées par les migrations et le code propriétaire.
 
@@ -541,6 +542,29 @@ visibilité, d'accès, de statut ou de provenance prend donc effet sans réécri
 le snapshot, et une réhabilitation réutilise la même version.
 Le dry-run fournit la liste explicite nécessaire à une suppression bornée,
 transactionnelle et rejouable; les journaux de maintenance restent agrégés.
+
+### RPC de reconstruction de la projection d'impact
+
+La reconstruction versionnée de cette projection est définie par les migrations
+[`20260908000001_incremental_public_impact_state.sql`](../../apps/web/supabase/migrations/20260908000001_incremental_public_impact_state.sql),
+[`20261101000001_scientific_projection_convergence.sql`](../../apps/web/supabase/migrations/20261101000001_scientific_projection_convergence.sql)
+et
+[`rebuild_public_impact_action_state`](../../apps/web/supabase/migrations/20261101000012_scientific_projection_volume_lot_reconciliation.sql)
+et ses signatures `date, text` / `date, text, jsonb`. La variante `jsonb`
+enregistre les lignes de projection puis délègue à la variante sans payload;
+les deux signatures retournent `void` et accordent exclusivement `EXECUTE` à
+`service_role` après révocation des droits des autres rôles. Le
+paramètre de version et la date plancher sont transmis à la reconstruction ;
+la variante avec projection reçoit les lignes en JSONB. Les assertions SQL
+bloquent les projections courantes incompatibles avant la reconstruction.
+Les contrats PGTAP pertinents sont
+[`scientific-projection-volume-lot-reconciliation.pgtap.sql`](../../apps/web/supabase/tests/scientific-projection-volume-lot-reconciliation.pgtap.sql),
+[`scientific-projection-convergence-migration.test.ts`](../../apps/web/src/lib/supabase/migration-contracts/scientific-projection-convergence-migration.test.ts)
+et
+[`scientific-projection-volume-lot-reconciliation-migration.test.ts`](../../apps/web/src/lib/supabase/migration-contracts/scientific-projection-volume-lot-reconciliation-migration.test.ts).
+Ces sources décrivent le contrat versionné et ses tests ; elles ne prouvent pas
+la présence des signatures ni de leurs privilèges dans la base liée actuelle,
+qui reste `NOT_MEASURED` sans catalogue PostgreSQL observé au SHA audité.
 
 Le même job quotidien `action-retention` purge désormais les identités
 opérationnelles privées du registre de présence et des équipes 90 jours après

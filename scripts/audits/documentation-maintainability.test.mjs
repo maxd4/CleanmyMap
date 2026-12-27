@@ -20,7 +20,7 @@ function viewFrom(entries, baselineEntries = Object.entries(entries).flatMap(([f
   return lines >= DOCUMENTATION_THRESHOLDS.reviewRequired ? [{ path: file, maxLines: lines }] : [];
 })) {
   const withBaseline = { ...entries,
-    "scripts/audits/documentation-maintainability-baseline.json": JSON.stringify({ version: 1, entries: baselineEntries }),
+    "scripts/audits/documentation-maintainability-baseline.json": JSON.stringify({ version: 2, currentGrowth: [], existingOversized: baselineEntries }),
   };
   const contents = new Map(Object.entries(withBaseline).map(([file, content]) => [file, Buffer.from(content)]));
   return {
@@ -56,7 +56,7 @@ test("mesure un document court, ignore les blocs de code et valide les liens rel
   assert.deepEqual(before["README.md"], "# Intro\n\n[Guide](./guide.md#target)\n[Absent](./missing.md)\n\n## Exemple\n\n```md\n# faux titre\n[ignoré](./missing-in-code.md)\n```\n");
 });
 
-test("le ratchet documentaire bloque les nouveaux gros CURRENT et la croissance des documents historiques", () => {
+test("le ratchet bloque les nouveaux gros documents et la croissance des gros CURRENT seulement", () => {
   const current = `Statut : CURRENT\n# Contrat\n${Array.from({ length: DOCUMENTATION_THRESHOLDS.reviewRequired }, () => "contenu").join("\n")}`;
   const report = run({ "documentation/current.md": current,
     "documentation/archive.md": "Statut : HISTORY\n# Archive\ncontenu\n" }, []);
@@ -67,11 +67,18 @@ test("le ratchet documentaire bloque les nouveaux gros CURRENT et la croissance 
   assert.ok(report.documents.find(({ path }) => path.endsWith("current.md")).lines >= DOCUMENTATION_THRESHOLDS.reviewRequired);
   assert.ok(report.documents.find(({ path }) => path.endsWith("archive.md")).lines < DOCUMENTATION_THRESHOLDS.reviewRequired);
 
-  const growth = evaluateDocumentationSizeRatchet([{ path: "documentation/archive.md", lines: 1502 }], {
-    version: 1, entries: [{ path: "documentation/archive.md", maxLines: 1501 }],
+  const growth = evaluateDocumentationSizeRatchet([{ path: "documentation/current.md", lines: 1502,
+    lifecycle: { statuses: ["CURRENT"] } }], {
+    currentGrowth: [{ path: "documentation/current.md", maxLines: 1501 }], existingOversized: [],
   }, DOCUMENTATION_THRESHOLDS);
   assert.equal(growth.status, "FAIL");
   assert.equal(growth.violations[0].code, "DOCUMENT_SIZE_RATCHET_GROWTH");
+
+  const frozen = evaluateDocumentationSizeRatchet([{ path: "documentation/archive.md", lines: 1600,
+    lifecycle: { statuses: ["AUDIT"] } }], {
+    currentGrowth: [], existingOversized: [],
+  }, DOCUMENTATION_THRESHOLDS);
+  assert.equal(frozen.status, "PASS");
 });
 
 test("le résumé énumère sans troncature chaque document reviewRequired et architectureReview avec ses lignes", () => {
@@ -120,8 +127,9 @@ test("preserves missing references in vendored and explicitly historical documen
   const documents = Object.fromEntries(report.documents.map((document) => [document.path, document]));
 
   assert.deepEqual(documents["apps/mobile/vendor/pkg/README.md"].internalLinks.invalid, []);
-  assert.equal(documents["apps/mobile/vendor/pkg/README.md"].internalLinks.unverified[0].reason, "VENDORED_REFERENCE_NOT_MAINTAINED");
-  assert.equal(documents["apps/mobile/vendor/pkg/README.md"].internalLinks.unverified.length, 1);
+  assert.deepEqual(documents["apps/mobile/vendor/pkg/README.md"].internalLinks, {
+    count: 0, items: [], invalid: [], unverified: [],
+  });
   assert.deepEqual(documents["documentation/operations/audit.md"].internalLinks.invalid, []);
   assert.equal(documents["documentation/operations/audit.md"].internalLinks.unverified[0].reason, "PRESERVED_HISTORICAL_REFERENCE");
   assert.equal(documents["documentation/operations/audit.md"].internalLinks.unverified.length, 1);
@@ -140,6 +148,13 @@ test("qualifies candidate documentation links separately while keeping active do
   assert.equal(candidate.unverified[0].reason, "CANDIDATE_REFERENCE_NOT_MAINTAINED");
   assert.equal(candidate.unverified[0].provenance, "candidate");
   assert.deepEqual(documents["documentation/current.md"].internalLinks.invalid.map((link) => link.reason), ["TARGET_NOT_FOUND"]);
+});
+
+test("keeps broken links in the Mobile first-party README actionable", () => {
+  const report = run({
+    "apps/mobile/README.md": "Statut : CURRENT\n\n[Broken mobile link](./missing.md)\n",
+  });
+  assert.equal(report.documents[0].internalLinks.invalid[0].reason, "TARGET_NOT_FOUND");
 });
 
 test("keeps broken links actionable for mixed lifecycle statuses while preserving clear history and vendor references", () => {
@@ -254,7 +269,7 @@ test("le dry-run CLI documentaire ne crée ni ne modifie de fichier", () => {
     fs.mkdirSync(path.join(root, "documentation"), { recursive: true });
     fs.mkdirSync(path.join(root, "scripts", "audits"), { recursive: true });
     fs.writeFileSync(path.join(root, "documentation", "README.md"), "# Documentation fixture\n", "utf8");
-    fs.writeFileSync(path.join(root, "scripts", "audits", "documentation-maintainability-baseline.json"), '{"version":1,"entries":[]}\n', "utf8");
+    fs.writeFileSync(path.join(root, "scripts", "audits", "documentation-maintainability-baseline.json"), '{"version":2,"currentGrowth":[],"existingOversized":[]}\n', "utf8");
     childProcess.execFileSync("git", ["init", "-q"], { cwd: root });
     childProcess.execFileSync("git", ["add", "--", "documentation/README.md", "scripts/audits/documentation-maintainability-baseline.json"], { cwd: root });
     childProcess.execFileSync("git", ["-c", "user.name=Codex test", "-c", "user.email=codex-test", "commit", "-qm", "fixture"], { cwd: root });
@@ -417,6 +432,20 @@ test("classe un document de 2 000 lignes en ARCHITECTURE_REVIEW", () => {
   assert.equal(document.largestSection.lines, 2_000);
   assert.equal(document.largestSection.startLine, 1);
   assert.equal(reportThresholds().architectureReview, DOCUMENTATION_THRESHOLDS.architectureReview);
+});
+
+test("force le seuil architectureReview même avec une navigation dense et sépare les candidats", () => {
+  const sections = Array.from({ length: 800 }, (_, index) => `## Section ${index}\nTexte`);
+  const report = run({
+    "documentation/long-structured.md": `# Guide\n${sections.join("\n")}`,
+    "documentation/specs/mobile/candidates/apps/mobile/README.md": `# Candidate\n${Array.from({ length: 1_600 }, () => "contenu").join("\n")}`,
+  });
+  const current = report.documents.find((document) => document.path.endsWith("long-structured.md"));
+  const candidate = report.documents.find((document) => document.classification === "CANDIDATE");
+  assert.equal(current.level, "ARCHITECTURE_REVIEW");
+  assert.equal(candidate.level, "CANDIDATE");
+  assert.equal(report.summary.candidateDocuments, 1);
+  assert.equal(report.sizeRatchet.status, "PASS");
 });
 
 test("expose la section la plus longue dans un document de surveillance", () => {
@@ -588,6 +617,7 @@ test("classe les contrats critiques selon la preuve CURRENT, PLAN, contradiction
   assert.deepEqual(run(entries).summary, report.summary);
   assert.deepEqual(report.summary, {
     trackedDocuments: 4,
+    candidateDocuments: 0,
     surveillance: 0,
     reviewRequired: 0,
     architectureReview: 0,

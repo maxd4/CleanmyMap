@@ -1,40 +1,18 @@
 {
-  "version": 1,
-  "entries": [
+  "version": 2,
+  "currentGrowth": [
     {
       "path": "documentation/architecture/data-governance.md",
-      "maxLines": 1035,
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741"
-    },
-    {
-      "path": "documentation/architecture/modularity-decisions.md",
-      "maxLines": 1196,
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741"
-    },
-    {
-      "path": "documentation/development/testing-quality-audits.md",
-      "maxLines": 1308,
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741"
-    },
-    {
-      "path": "documentation/pages_site/audits/AUDIT_PAGES_SITE_CODE-8c8e4a8d.md",
-      "maxLines": 1127,
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741"
-    },
-    {
-      "path": "documentation/product/methodologie-carte-actions.md",
-      "maxLines": 1391,
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741"
-    },
-    {
-      "path": "documentation/product/SCIENTIFIC_PROTOCOL.md",
-      "maxLines": 2027,
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741"
-    },
-    {
-      "path": "documentation/specs/mobile-strava-like/candidates/apps/mobile/README.md",
-      "maxLines": 1176,
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741"
+      "maxLines": 1059,
+      "reviewedRef": "84dfd74f934e0a3714f419af60b7cf738cecd174",
+      "reviewReason": "Precise CURRENT attribution for the versioned public impact projection contract; runtime PostgreSQL presence remains NOT_MEASURED."
     }
+  ],
+  "existingOversized": [
+    { "path": "apps/mobile/README.md", "maxLines": 1244 },
+    { "path": "documentation/architecture/modularity-decisions.md", "maxLines": 1196 },
+    { "path": "documentation/pages_site/audits/AUDIT_PAGES_SITE_CODE-8c8e4a8d.md", "maxLines": 1127 },
+    { "path": "documentation/product/methodologie-carte-actions.md", "maxLines": 1391 },
+    { "path": "documentation/product/SCIENTIFIC_PROTOCOL.md", "maxLines": 2027 }
   ]
 }

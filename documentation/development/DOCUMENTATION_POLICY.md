@@ -144,7 +144,7 @@ versionnés restent permis ; un défaut secondaire de découverte est signalé e
 Règles de cycle de vie de `documentation/specs/` :
 
 - Les contributions directement intégrables sont publiées au chemin définitif,
-  même pour un chantier substantiel, selon [CHATGPT.md](../../CHATGPT.md#contribution-directe-et-complément-codex).
+  même pour un chantier substantiel, selon [CHATGPT.md](../../CHATGPT.md#produit-sécurité-et-validation).
   La zone specs est réservée aux candidats dont l'intégration directe sûre est
   matériellement empêchée, conformément à [la gouvernance documentaire](../AGENTS.md).
   Un chantier candidat substantiel nécessitant cette zone possède un dossier

@@ -13,6 +13,7 @@ Ce module porte la couverture, les ratchets de qualité, les audits structurels 
 - [Complexité, dead-code et mutation](./testing-quality-ratchets.md)
 - [Duplication, cycles et GitNexus](./testing-quality-structure.md)
 - [Audits et preuves CI](./testing-quality-audits.md)
+- [Quality Index et triage](./quality-index.md)
 
 Les modes et niveaux de preuve restent définis dans TESTING.md.
 

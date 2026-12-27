@@ -426,6 +426,7 @@ function findMarkdownLinks(line) {
 }
 
 function inspectLinks(file, lines, files, headingsByFile) {
+  if (/^apps\/mobile\/vendor\//i.test(normalizePath(file))) return { links: [], invalid: [], unverified: [] };
   const links = [];
   const invalid = [];
   const unverified = [];
@@ -473,13 +474,13 @@ function inspectLinks(file, lines, files, headingsByFile) {
 }
 
 function levelFor(lines, structure = null) {
+  if (lines >= DOCUMENTATION_THRESHOLDS.architectureReview) return "ARCHITECTURE_REVIEW";
   const largestSection = structure?.largestSection?.lines ?? null;
   const hasNavigableStructure = Number.isInteger(structure?.headings?.length)
     && structure.headings.length >= Math.ceil(lines / 100)
     && Number.isInteger(largestSection)
     && largestSection <= Math.max(100, Math.floor(lines * 0.25));
   if (hasNavigableStructure && lines >= DOCUMENTATION_THRESHOLDS.reviewRequired) return "SURVEILLANCE";
-  if (lines >= DOCUMENTATION_THRESHOLDS.architectureReview) return "ARCHITECTURE_REVIEW";
   if (lines >= DOCUMENTATION_THRESHOLDS.reviewRequired) return "REVIEW_REQUIRED";
   if (lines >= DOCUMENTATION_THRESHOLDS.surveillance) return "SURVEILLANCE";
   return "NONE";
@@ -490,10 +491,12 @@ function analyzeDocument(file, content, files, headingsByFile) {
   const structure = parseMarkdownStructure(text);
   const measurements = measureContent(text);
   const links = inspectLinks(file, structure.lines, files, headingsByFile);
+  const isCandidate = /^documentation\/specs\/(?:[^/]+\/)*candidates\//i.test(normalizePath(file));
   return {
     path: normalizePath(file),
     domain: documentDomain(file),
     lifecycle: documentLifecycle(file, structure.lines),
+    classification: isCandidate ? "CANDIDATE" : "DOCUMENT",
     lines: measurements.lines,
     bytes: measurements.bytes,
     headingCount: structure.headings.length,
@@ -506,7 +509,7 @@ function analyzeDocument(file, content, files, headingsByFile) {
       invalid: links.invalid,
       unverified: links.unverified,
     },
-    level: levelFor(measurements.lines, structure),
+    level: isCandidate ? "CANDIDATE" : levelFor(measurements.lines, structure),
   };
 }
 
@@ -570,6 +573,7 @@ export function buildDocumentationMaintainabilityReport({ root = process.cwd(), 
   const contractSummary = summarizeCriticalContractReviews(contractReviews);
   const summary = {
     trackedDocuments: documents.length,
+    candidateDocuments: documents.filter((document) => document.classification === "CANDIDATE").length,
     surveillance: documents.filter((document) => document.level === "SURVEILLANCE").length,
     reviewRequired: documents.filter((document) => document.level === "REVIEW_REQUIRED").length,
     architectureReview: documents.filter((document) => document.level === "ARCHITECTURE_REVIEW").length,

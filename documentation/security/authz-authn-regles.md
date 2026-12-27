@@ -322,6 +322,33 @@ déclencher la synchronisation canonique vers Supabase. L'ancien champ
 vers `activeRole`. La route ne doit jamais accepter ou réécrire `role` depuis
 le payload client.
 
+L'owner runtime de la projection Supabase est
+[`active-role-projection.ts`](../../apps/web/src/lib/auth/active-role-projection.ts) :
+il reçoit l'utilisateur Clerk courant, lit et modifie uniquement le profil dont
+l'identifiant est `user.id`, puis retourne le rôle projeté ou `null` en cas
+d'absence ou d'erreur. L'identité privilégiée Supabase sert à cette projection
+technique et ne remplace jamais l'autorisation de la requête HTTP. La régression
+de propriété et les cas de lecture/écriture en erreur sont couverts par
+[`active-role-projection.test.ts`](../../apps/web/src/lib/auth/active-role-projection.test.ts) ;
+ces tests mockés ne prouvent pas l'état PostgreSQL/RLS distant.
+
+L'inventaire method-level des décisions API est assemblé par
+[`api-authorization-contract.ts`](../../apps/web/src/lib/auth/api-authorization-contract.ts)
+depuis des fragments typés. Les owners de fragments sont
+[`api-authorization-contract.account-analytics.ts`](../../apps/web/src/lib/auth/api-authorization-contract.account-analytics.ts),
+[`api-authorization-contract.actions.ts`](../../apps/web/src/lib/auth/api-authorization-contract.actions.ts),
+[`api-authorization-contract.admin-community.ts`](../../apps/web/src/lib/auth/api-authorization-contract.admin-community.ts)
+et le type commun
+[`api-authorization-contract.types.ts`](../../apps/web/src/lib/auth/api-authorization-contract.types.ts).
+Chaque entrée associe une route et une méthode à ses attentes, dimensions
+d'autorisation, comportement observé et éléments de preuve ; les guards et
+handlers restent les autorités exécutables. Une session, un rôle de route,
+l'ownership, les scopes et les overrides doivent donc être vérifiés au point
+d'entrée serveur ; les refus restent des réponses d'erreur explicites. Le
+contrat est contrôlé par les tests de frontières API et les tests des handlers
+concernés, mais son inventaire ne démontre ni l'exécution de chaque test ni la
+présence actuelle d'une permission dans PostgreSQL.
+
 `POST /api/account/profile-role` est une route historique retirée du parcours
 UX. Elle ne doit plus servir de sélecteur de persona ; les sessions
 authentifiées reçoivent `410` et doivent migrer vers la route dédiée.
