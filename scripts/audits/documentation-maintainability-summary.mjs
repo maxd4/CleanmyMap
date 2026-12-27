@@ -40,7 +40,7 @@ export function formatDocumentationAuditSummary(report, { maxDetails = 6 } = {})
   for (const candidate of candidateSources.slice(0, Math.min(3, maxDetails))) lines.push(`- ${candidate.path} — ${candidate.provenance}; ${candidate.reason}.`);
 
   const documents = report.documents ?? [];
-  const longDocuments = documents.filter((document) => document.level !== "NONE")
+  const longDocuments = documents.filter((document) => document.level !== "NONE" && document.classification !== "CANDIDATE")
     .sort((left, right) => right.lines - left.lines || left.path.localeCompare(right.path, "en"));
   const historicalDocuments = documents.filter((document) => (document.lifecycle?.statuses ?? []).some((status) => ["HISTORY", "AUDIT", "SNAPSHOT", "ADR", "GENERATED", "PLAN"].includes(status)));
   const vendorDocuments = documents.filter((document) => /(?:^|[\\/._-])(?:vendor|third-party|third_party)(?:[\\/._-]|$)/i.test(document.path));

@@ -446,6 +446,7 @@ test("force le seuil architectureReview même avec une navigation dense et sépa
   assert.equal(candidate.level, "CANDIDATE");
   assert.equal(report.summary.candidateDocuments, 1);
   assert.equal(report.sizeRatchet.status, "PASS");
+  assert.doesNotMatch(formatDocumentationAuditSummary(report), /documentation\/specs\/mobile\/candidates\/apps\/mobile\/README\.md/);
 });
 
 test("expose la section la plus longue dans un document de surveillance", () => {
