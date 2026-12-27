@@ -14,6 +14,8 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 test("every catalog entry resolves to an existing native owner and every check has a disposition", () => {
   const scripts = JSON.parse(read("package.json")).scripts;
+  assert.deepEqual(classifyQualityCommand("quality:scope", scripts["quality:scope"]),
+    classifyQualityCommand("audit:quality", scripts["audit:quality"]));
   assert.deepEqual(classifyQualityOwner("scripts/checks/check-quality-gaming.mjs"), {
     kind: "excluded",
     reason: "Consultative targeted anti-gaming review; not a gate or hook",
@@ -34,7 +36,11 @@ test("every catalog entry resolves to an existing native owner and every check h
   for (const [id, route] of Object.entries(QUALITY_CONTROL_ROUTES)) {
     assert.ok(fs.existsSync(path.join(root, route.owner)), `${id}: ${route.owner}`);
     assert.equal(QUALITY_CATALOG[id].nativeControl, route);
-    assert.ok(read("documentation/development/quality-audit-control-inventory.md").includes(`| \`${id}\` | \`${route.owner}\` |`), id);
+    const documentedRow = read("documentation/development/quality-audit-control-inventory.md")
+      .split(/\r?\n/)
+      .find((line) => line.startsWith(`| \`${id}\` |`));
+    assert.ok(documentedRow, id);
+    assert.ok(documentedRow.split("|")[2].split(",").map((owner) => owner.trim()).includes(`\`${route.owner}\``), id);
   }
   assert.deepEqual(Object.keys(QUALITY_REPOSITORY_AUDIT_OPERATIONS).sort(), Object.keys(AUDIT_FAMILIES.repository).sort());
   for (const operation of Object.values(QUALITY_REPOSITORY_AUDIT_OPERATIONS)) {

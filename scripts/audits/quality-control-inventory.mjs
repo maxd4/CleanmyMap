@@ -66,6 +66,7 @@ export const QUALITY_CONTROL_EXCLUSIONS = Object.freeze({
   "layout-governance": "Functional design-system contract",
   "learning-import-boundary": "Functional learning domain contract",
   "lockfile-policy": "Dependency integrity contract",
+  "lot-quality-delta": "Targeted per-lot quality delta guard with its own acceptance contract",
   "motion-governance": "Functional design-system contract",
   "node-version-contract": "Runtime compatibility contract",
   "overlays-governance": "Functional design-system contract",
@@ -182,6 +183,6 @@ export function classifyQualityCommand(name, command) {
   if (name === "quality:vercel-quota:write-baseline") return { kind: "excluded", reason: "Platform cost baseline maintenance" };
   if (name === "check:vercel-quota") return { kind: "excluded", reason: "Platform cost policy with its own evidence" };
   if (name === "check:security-deception") return { kind: "excluded", reason: "Security policy enforced by its owner" };
-  if (name === "audit:quality") return { kind: "canonical" };
+  if (name === "audit:quality" || name === "quality:scope") return { kind: "canonical" };
   return null;
 }
