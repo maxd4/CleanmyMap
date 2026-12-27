@@ -285,3 +285,25 @@ export function buildResultRouteResponsePayload(
     proactiveAssistant,
   });
 }
+
+function hasRealRouteGeometry(
+  context: OperationalContext,
+): boolean {
+  if (context.groupRoutes.length > 0) {
+    return context.groupRoutes.some(({ routeGeometry }) =>
+      routeGeometry.distanceKm > 0 || routeGeometry.durationMinutes > 0,
+    );
+  }
+  return context.multiRoute.totalDistanceKm > 0 || context.multiRoute.totalDurationMinutes > 0;
+}
+
+export function buildRouteRecommendationPayload(
+  input: RouteRecommendationResponseInput,
+  context: OperationalContext,
+  proofs: ProofContext,
+) {
+  if (input.planning.plannedStops.length === 0 && !hasRealRouteGeometry(context)) {
+    return buildEmptyRouteResponsePayload(input, context, proofs);
+  }
+  return buildResultRouteResponsePayload(input, context, proofs);
+}
