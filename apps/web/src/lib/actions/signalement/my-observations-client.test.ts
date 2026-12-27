@@ -8,11 +8,16 @@ import {
 const observation = {
   id: "spot-1",
   createdAt: "2026-08-26T10:00:00Z",
+  observedAt: null,
   type: "spot" as const,
   label: "Quai de Seine",
   status: "new" as const,
   latitude: 48.85,
   longitude: 2.35,
+  geometryKind: null,
+  geometryGeoJson: null,
+  geometryConfidence: null,
+  geometrySource: null,
   validatedAt: null,
   cleanedAt: null,
 };

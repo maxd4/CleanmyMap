@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildActionDataContract } from "@/lib/actions/contracts/contract-model";
 import type { ActionMapItem } from "@/lib/actions/types";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
 import { filterMapItemsByViewport } from "./map-http-utils";
@@ -48,18 +49,23 @@ describe("filterMapItemsByViewport", () => {
 
   it("keeps a declared zone without point coordinates when its extent overlaps the viewport", () => {
     const area = item("area", null, null);
-    area.contract = {
+    area.contract = buildActionDataContract({
+      id: "area",
       type: "clean_place",
-      location: { latitude: null, longitude: null },
-      geometry: {
-        kind: "polygon",
-        coordinates: [[47.9, 2.8], [48.2, 2.8], [48.2, 3.2], [47.9, 3.2]],
-        geojson: "{}",
-        confidence: 1,
-        geometrySource: "manual",
-        origin: "persisted",
-      },
-    } as NonNullable<ActionMapItem["contract"]>;
+      status: "approved",
+      source: "trash_spotter_spots",
+      observedAt: "2026-11-26T12:00:00.000Z",
+      locationLabel: "Parc",
+      latitude: null,
+      longitude: null,
+      derivedGeometryKind: "polygon",
+      derivedGeometryGeoJson: JSON.stringify({
+        type: "Polygon",
+        coordinates: [[[2.8, 47.9], [2.8, 48.2], [3.2, 48.2], [3.2, 47.9], [2.8, 47.9]]],
+      }),
+      geometryConfidence: 1,
+      geometrySource: "manual",
+    });
 
     expect(filterMapItemsByViewport([area], viewport).map(({ id }) => id)).toEqual(["area"]);
   });
