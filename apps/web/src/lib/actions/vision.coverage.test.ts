@@ -98,10 +98,22 @@ describe("action vision business projection", () => {
     expect(assets).toHaveLength(3);
     expect(assets[0]).toMatchObject({ id: "photo-id", mimeType: "image/webp", width: 800, height: 600 });
     expect(compressImageFileMock).toHaveBeenCalledTimes(3);
+    expect(compressImageFileMock).toHaveBeenCalledWith(file, expect.objectContaining({ maxOutputSizeBytes: 5 * 1024 * 1024 }));
 
     readImageDimensionsMock.mockRejectedValueOnce(new Error("dimensions unavailable"));
     const fallback = await normalizeActionPhotos([file]);
     expect(fallback[0]).toMatchObject({ width: null, height: null });
+  });
+
+  it("rejects unsupported inputs and a failed normalization instead of retaining the original photo", async () => {
+    readBlobAsDataUrlMock.mockClear();
+    const gif = new File(["image"], "photo.gif", { type: "image/gif" });
+    await expect(normalizeActionPhotos([gif])).rejects.toThrow("Format photo non pris en charge");
+
+    const jpeg = new File(["image"], "photo.jpg", { type: "image/jpeg" });
+    compressImageFileMock.mockResolvedValueOnce(jpeg);
+    await expect(normalizeActionPhotos([jpeg])).rejects.toThrow("pour retirer ses métadonnées");
+    expect(readBlobAsDataUrlMock).not.toHaveBeenCalled();
   });
 
   it("returns a rejected estimate when a photo cannot be decoded", async () => {

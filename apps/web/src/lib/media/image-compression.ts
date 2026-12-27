@@ -4,7 +4,11 @@ type ImageCompressionOptions = {
   quality?: number;
   mimeType?: "image/jpeg" | "image/webp";
   minimumSizeToCompress?: number;
+  maxOutputSizeBytes?: number;
 };
+
+class UnsupportedEncodedImageError extends Error {}
+class OversizedPreparedImageError extends Error {}
 
 function isImageMimeType(mimeType: string): boolean {
   return mimeType.startsWith("image/");
@@ -117,13 +121,26 @@ export async function compressImageFile(
       return file;
     }
 
+    const outputMimeType = blob.type.toLowerCase();
+    const outputExtensionByMimeType: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+    };
+    const extension = outputExtensionByMimeType[outputMimeType];
+    if (!extension) {
+      throw new UnsupportedEncodedImageError("Le format encodé de la photo n’est pas pris en charge.");
+    }
+    if (options.maxOutputSizeBytes !== undefined && blob.size > options.maxOutputSizeBytes) {
+      throw new OversizedPreparedImageError("La photo préparée dépasse la taille maximale autorisée.");
+    }
     const normalizedBaseName = file.name.replace(/\.[^.]+$/, "");
-    const extension = mimeType === "image/webp" ? "webp" : "jpg";
     return new File([blob], `${normalizedBaseName}.${extension}`, {
-      type: mimeType,
+      type: outputMimeType,
       lastModified: file.lastModified,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof UnsupportedEncodedImageError || error instanceof OversizedPreparedImageError) throw error;
     return file;
   }
 }

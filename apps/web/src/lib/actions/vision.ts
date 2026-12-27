@@ -9,6 +9,10 @@ import {
   readBlobAsDataUrl,
   readImageDimensions,
 } from "@/lib/media/image-compression";
+import {
+  ACTION_MEDIA_ALLOWED_MIME_TYPES,
+  ACTION_MEDIA_MAX_SIZE_BYTES,
+} from "./action-media/action-media-contract";
 import { createClientIdentifier } from "@/lib/client-identifier";
 
 /**
@@ -326,11 +330,18 @@ export async function normalizeActionPhotos(files: File[]): Promise<ActionPhotoA
   const selected = files.slice(0, 3);
   const assets = await Promise.all(
     selected.map(async (file) => {
+      if (!ACTION_MEDIA_ALLOWED_MIME_TYPES.includes(file.type as (typeof ACTION_MEDIA_ALLOWED_MIME_TYPES)[number])) {
+        throw new Error("Format photo non pris en charge. Utilisez JPG, PNG ou WebP.");
+      }
       const preparedFile = await compressImageFile(file, {
         maxWidth: 1600,
         maxHeight: 1600,
         quality: 0.82,
+        maxOutputSizeBytes: ACTION_MEDIA_MAX_SIZE_BYTES,
       });
+      if (preparedFile === file) {
+        throw new Error("La photo n’a pas pu être préparée pour retirer ses métadonnées.");
+      }
       const dataUrl = await readBlobAsDataUrl(preparedFile);
       const dimensions = await readImageDimensions(preparedFile).catch(() => ({
         width: null,

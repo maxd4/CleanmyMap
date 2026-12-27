@@ -3,7 +3,7 @@ import { compressImageFile, readBlobAsDataUrl, readImageDimensions } from "./ima
 
 type ImageState = { width: number; height: number; error?: boolean };
 const imageState: ImageState = { width: 2400, height: 1200 };
-let canvasMode: "ok" | "no-context" | "empty-blob" | "null-blob" = "ok";
+let canvasMode: "ok" | "no-context" | "empty-blob" | "null-blob" | "unsupported-type" | "large-blob" = "ok";
 let readerMode: "ok" | "error" | "non-string" = "ok";
 
 class FakeImage {
@@ -30,7 +30,9 @@ function installBrowserPrimitives() {
       getContext: vi.fn(() => canvasMode === "no-context" ? null : { drawImage: vi.fn() }),
       toBlob: (callback: (blob: Blob | null) => void) => {
         if (canvasMode === "null-blob") callback(null);
-        else callback(canvasMode === "empty-blob" ? new Blob([]) : new Blob(["compressed"], { type: "image/webp" }));
+        else callback(canvasMode === "empty-blob"
+          ? new Blob([])
+          : new Blob([canvasMode === "large-blob" ? "compressed output larger than input" : "compressed"], { type: canvasMode === "unsupported-type" ? "image/avif" : "image/webp" }));
       },
     })),
   });
@@ -61,13 +63,42 @@ describe("image compression boundaries", () => {
     expect(await compressImageFile(image, { minimumSizeToCompress: image.size })).toBe(image);
   });
 
-  it("compresses a bounded image, keeps its last-modified timestamp and chooses the requested extension", async () => {
+  it("uses the encoder's actual MIME type for the file extension and payload", async () => {
     installBrowserPrimitives();
     const image = new File(["large"], "photo.original.png", { type: "image/png", lastModified: 123 });
-    const result = await compressImageFile(image, { maxWidth: 1600, maxHeight: 1600, mimeType: "image/webp", quality: 0.7 });
+    const result = await compressImageFile(image, { maxWidth: 1600, maxHeight: 1600, mimeType: "image/jpeg", quality: 0.7 });
     expect(result).toMatchObject({ name: "photo.original.webp", type: "image/webp", lastModified: 123 });
     expect(result.size).toBeGreaterThan(0);
     await expect(readImageDimensions(image)).resolves.toEqual({ width: 2400, height: 1200 });
+  });
+
+  it("keeps a small valid image on the cleaned canvas path even when resizing is unnecessary", async () => {
+    installBrowserPrimitives();
+    const image = new File(["small"], "photo.png", { type: "image/png" });
+    const result = await compressImageFile(image, { maxWidth: 3200, maxHeight: 1600 });
+    expect(result).not.toBe(image);
+    expect(result).toMatchObject({ name: "photo.webp", type: "image/webp" });
+    await expect(result.text()).resolves.toBe("compressed");
+  });
+
+  it("rejects an encoder format outside the upload contract", async () => {
+    installBrowserPrimitives();
+    canvasMode = "unsupported-type";
+    const image = new File(["large"], "photo.jpg", { type: "image/jpeg" });
+    await expect(compressImageFile(image)).rejects.toThrow("format encodé");
+  });
+
+  it("keeps a larger cleaned encoding when it fits the media limit and rejects one above it", async () => {
+    installBrowserPrimitives();
+    canvasMode = "large-blob";
+    const image = new File(["small"], "photo.jpg", { type: "image/jpeg" });
+    const output = await compressImageFile(image, { maxOutputSizeBytes: 128 });
+    expect(output.size).toBeGreaterThan(image.size);
+    expect(output.type).toBe("image/webp");
+    expect(output.name).toBe("photo.webp");
+    await expect(output.text()).resolves.toBe("compressed output larger than input");
+
+    await expect(compressImageFile(image, { maxOutputSizeBytes: 10 })).rejects.toThrow("taille maximale");
   });
 
   it("fails closed when decoding, canvas creation or blob encoding is unavailable", async () => {
@@ -100,7 +131,7 @@ describe("image compression boundaries", () => {
     imageState.height = 0;
     const image = new File(["large"], "zero.jpg", { type: "image/jpeg" });
     const result = await compressImageFile(image, { maxWidth: 10, maxHeight: 20 });
-    expect(result.name).toBe("zero.jpg");
+    expect(result.name).toBe("zero.webp");
     imageState.width = 2400;
     imageState.height = 1200;
   });
