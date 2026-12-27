@@ -245,6 +245,14 @@ l'API GitHub. Les connecteurs de synchronisation d'actions restent désactivés 
 `url-guard.ts` valide les liens importés, mais ne constitue pas un transport
 réseau et ne doit pas servir à lancer un fetch.
 
+Le renderer PDF serveur des rapports officiels applique un contrat distinct,
+plus strict : chaque génération utilise un contexte Chromium privé, JavaScript
+est désactivé, et l'interception refuse toute requête sauf les ressources
+`data:` déjà intégrées au document. Les valeurs du rapport restent des données
+échappées par les templates HTML ; elles ne sont ni évaluées comme du JavaScript
+ni interprétées comme des instructions de template. Les changements à ces
+contrôles sont couverts par des tests du renderer avec transport simulé.
+
 ## Gouvernance des coordonnees professionnelles publiques et RGPD
 
 - **Publication autorisee** : adresses generiques officielles (administrations, services publics, associations, entreprises), coordonnees fonctionnelles publiques necessaires aux fonctionnalites (Annuaire, organigramme institutionnel, contacts DPE, REQ, partenaires) et liens vers les sources institutionnelles officielles.

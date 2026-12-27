@@ -27,8 +27,18 @@ export async function renderOfficialReportPdf(params: {
   theme: ReportPdfArtifactTheme;
 }): Promise<Buffer> {
   const browser = await getBrowser();
-  const page = await browser.newPage();
+  const context = await browser.createBrowserContext();
+  let page: Awaited<ReturnType<typeof context.newPage>> | null = null;
   try {
+    page = await context.newPage();
+    await page.setJavaScriptEnabled(false);
+    await page.setRequestInterception(true);
+    page.on("request", (request) => {
+      const requestPromise = request.url().startsWith("data:")
+        ? request.continue()
+        : request.abort("blockedbyclient");
+      void requestPromise.catch(() => undefined);
+    });
     await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 1 });
     const html = buildOfficialReportHtml(params.payload, { theme: params.theme });
     await page.setContent(html, { waitUntil: "load" });
@@ -41,6 +51,10 @@ export async function renderOfficialReportPdf(params: {
     });
     return Buffer.from(bytes);
   } finally {
-    await page.close();
+    try {
+      await page?.close();
+    } finally {
+      await context.close();
+    }
   }
 }
