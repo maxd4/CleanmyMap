@@ -29,7 +29,7 @@ function makeClient(overrides: Record<string, { data: unknown; error: unknown }>
   }
   const upload = vi.fn(async () => ({ data: { path: "proof" }, error: null }));
   const remove = vi.fn(async () => ({ data: [], error: null }));
-  const createSignedUrl = vi.fn(async () => ({ data: { signedUrl: "https://private.example/proof" }, error: null }));
+  const createSignedUrl = vi.fn<() => Promise<{ data: { signedUrl: string } | null; error: Error | null }>>(async () => ({ data: { signedUrl: "https://private.example/proof" }, error: null }));
   const storageFrom = vi.fn(() => ({ upload, remove, createSignedUrl }));
   const client = { from: vi.fn((table: string) => queries[table] ?? Object.values(queries)[0]), storage: { from: storageFrom } };
   return { client, queries, upload, remove, createSignedUrl, storageFrom };
