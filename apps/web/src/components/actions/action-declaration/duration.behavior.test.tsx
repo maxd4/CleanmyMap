@@ -169,8 +169,9 @@ describe("action duration declaration behavior", () => {
     expect(findControl(renderer, "action-duration-minutes-hours").props.value).toBe("24");
     expect(findControl(renderer, "action-duration-minutes-minutes").props.value).toBe("0");
     expect(findControl(renderer, "action-duration-minutes").props.value).toBe(1440);
-    expect(renderer.root.findAllByType("option").map((option) => option.props.value)).toEqual([0, 15, 30, 45]);
-    expect(renderer.root.findAllByType("option").slice(1).every((option) => option.props.disabled)).toBe(true);
+    const minuteOptions = findControl(renderer, "action-duration-minutes-minutes").findAllByType("option");
+    expect(minuteOptions.map((option) => option.props.value)).toEqual([0, 15, 30, 45]);
+    expect(minuteOptions.slice(1).every((option) => option.props.disabled)).toBe(true);
     renderer.unmount();
   });
 
@@ -208,5 +209,29 @@ describe("action duration declaration behavior", () => {
       <ActionTimeSection form={form} updateField={() => undefined} variant="full" />,
     );
     expect(explicitZeroMarkup).toContain("Organisation : 60 min");
+  });
+
+  it("edits declared distance, steps and source in fields distinct from the route trace", () => {
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(<ControlledDurationSection beforeForm={false} initialDurationMinutes="60" />);
+    });
+
+    expect(renderer.root.findAll((node) => node.type === "label" && node.props.htmlFor === "declared-total-distance-meters")).toHaveLength(1);
+    expect(findControl(renderer, "declared-total-distance-meters").props.value).toBe("");
+    expect(findControl(renderer, "declared-step-count").props.value).toBe("");
+    expect(findControl(renderer, "declared-activity-summary-source").props.value).toBe("unknown");
+    expect(renderer.root.findAllByType("option").map((option) => option.props.value)).toContain("strava_declared");
+
+    act(() => {
+      findControl(renderer, "declared-total-distance-meters").props.onChange({ target: { value: "305.41" } });
+      findControl(renderer, "declared-step-count").props.onChange({ target: { value: "908" } });
+      findControl(renderer, "declared-activity-summary-source").props.onChange({ target: { value: "strava_declared" } });
+    });
+
+    expect(findControl(renderer, "declared-total-distance-meters").props.value).toBe("305.41");
+    expect(findControl(renderer, "declared-step-count").props.value).toBe("908");
+    expect(findControl(renderer, "declared-activity-summary-source").props.value).toBe("strava_declared");
+    renderer.unmount();
   });
 });

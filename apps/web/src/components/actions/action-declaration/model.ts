@@ -12,6 +12,7 @@ import type {
  ActionAccessMode,
  ActionWasteMeasurementMethod,
 } from"@/lib/actions/types";
+import type { ActionDeclaredActivitySummarySource } from "@/lib/actions/preparation-contract";
 import type {
   CigaretteButtsInputSource,
   CigaretteButtsProvenance,
@@ -132,6 +133,9 @@ export type FormState = {
  adultCount: string;
  retiredCount: string;
  durationMinutes: string;
+ declaredTotalDistanceMeters: string;
+ declaredStepCount: string;
+ declaredActivitySummarySource: ActionDeclaredActivitySummarySource;
  routeTargetDistanceKm: string;
  routeTargetDistanceKmManuallySet: boolean;
  midRouteCoordinates?: ActionLocationCoordinates | null;
@@ -261,6 +265,9 @@ export const initialState: FormState = {
  adultCount:"",
  retiredCount:"",
  durationMinutes:"",
+ declaredTotalDistanceMeters:"",
+ declaredStepCount:"",
+ declaredActivitySummarySource:"unknown",
  routeTargetDistanceKm:"1",
  routeTargetDistanceKmManuallySet: false,
  eventStartTime:"",

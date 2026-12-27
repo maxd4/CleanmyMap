@@ -88,6 +88,41 @@ describe("action declaration payload temporalité", () => {
     expect(payload.preparationData?.routeTargetDistancePolicyVersion).toBe("route-distance-v3");
   });
 
+  it("persists declared session values without reconciling them with observed geometry", () => {
+    const form = createInitialFormState("Alice", "action");
+    form.durationMinutes = "60";
+    form.declaredTotalDistanceMeters = "520";
+    form.declaredStepCount = "908";
+    form.declaredActivitySummarySource = "strava_declared";
+
+    const payload = buildCreateActionPayload({
+      form,
+      declarationMode: "complete",
+      effectiveManualDrawingEnabled: false,
+      drawingIsValid: false,
+      manualDrawing: null,
+      isEntrepriseMode: false,
+      linkedEventId: undefined,
+    });
+
+    expect(payload.durationMinutes).toBe(60);
+    expect(payload.preparationData).toMatchObject({
+      durationMinutesDeclared: true,
+      declaredTotalDistanceMeters: 520,
+      declaredStepCount: 908,
+      declaredActivitySummarySource: "strava_declared",
+    });
+
+    const resumed = applyPreparationDataToForm({
+      ...createInitialFormState("Alice", "action"),
+      durationMinutes: String(payload.durationMinutes),
+    }, payload.preparationData);
+    expect(resumed.durationMinutes).toBe("60");
+    expect(resumed.declaredTotalDistanceMeters).toBe("520");
+    expect(resumed.declaredStepCount).toBe("908");
+    expect(resumed.declaredActivitySummarySource).toBe("strava_declared");
+  });
+
   it("recalculates the displayed target to the fallback when duration is erased", () => {
     const form = createInitialFormState("Alice", "action");
     form.durationMinutes = "60";

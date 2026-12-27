@@ -12,6 +12,13 @@ const payload = {
   wasteKg: 100,
   volunteersCount: 1,
   durationMinutes: 60,
+  preparationData: {
+    durationMinutesDeclared: true,
+    declaredTotalDistanceMeters: 520,
+    declaredStepCount: 908,
+    declaredActivitySummarySource: "strava_declared",
+    routeObservedDistanceKm: 0.302,
+  },
   placeType: "Monument",
   wasteBreakdown: { megotsKg: 0 },
 } as CreateActionPayload;
@@ -30,6 +37,14 @@ describe("ActionStepReview", () => {
     expect(markup).toContain("Aide à la relecture");
     expect(markup).not.toContain("valeurs brutes déclarées");
     expect(markup).toContain("Masse de mégots");
+    expect(markup).toContain("Durée totale de collecte déclarée");
+    expect(markup).toContain("Distance de la trace GPX/GPS");
+    expect(markup).toContain("Distance totale déclarée");
+    expect(markup).toContain("302 m");
+    expect(markup).toContain("520 m");
+    expect(markup).toContain("Pas déclarés");
+    expect(markup).toContain("908");
+    expect(markup).toContain("Déclarée depuis Strava");
     expect(markup).toContain("Nombre de mégots");
     expect(markup).toContain("Organisateur principal");
     expect(markup).toContain("Non renseigné");

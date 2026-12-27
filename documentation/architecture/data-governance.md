@@ -725,6 +725,17 @@ durée effectivement déclarée de la valeur technique de compatibilité `0`.
 `estimatedDurationMinutes` dans les anciens `preparation_data` reste une
 lecture de compatibilité uniquement.
 
+Le résumé total facultatif d'une séance reste distinct de la durée d'action et
+de la géométrie observée : `preparation_data.declaredTotalDistanceMeters` est
+une distance totale déclarée en mètres, `declaredStepCount` un nombre entier de
+pas déclaré, et `declaredActivitySummarySource` décrit seulement la provenance
+annoncée (`user_declared`, `coros_declared`, `strava_declared` ou `unknown`).
+L'absence/`null` reste distincte de zéro. Ces valeurs ne prouvent ni un import
+ni une mesure, ne remplacent pas la distance GPX calculée depuis les
+coordonnées, ne modifient pas les distances cible/réseau et n'alimentent aucun
+dénominateur ou indicateur scientifique. Aucune donnée FIT ni API fournisseur
+n'est persistée par ce contrat.
+
 Le contrat temporel détaillé et ses contrôles sont portés par
 [`actions-new-README.md`](../pages_site/routes/02-agir/actions-new/actions-new-README.md)
 et `apps/web/src/lib/actions/time-contract.ts`.

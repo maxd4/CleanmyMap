@@ -21,6 +21,24 @@ function hasOwnField(value: object, field: string): boolean {
   return Object.prototype.hasOwnProperty.call(value, field);
 }
 
+function preserveDeclaredActivitySummary(
+  current: ActionPreparationData,
+  submitted: ActionPreparationData,
+): ActionPreparationData {
+  return {
+    ...submitted,
+    ...(hasOwnField(submitted, "declaredTotalDistanceMeters") || current.declaredTotalDistanceMeters === undefined
+      ? {}
+      : { declaredTotalDistanceMeters: current.declaredTotalDistanceMeters }),
+    ...(hasOwnField(submitted, "declaredStepCount") || current.declaredStepCount === undefined
+      ? {}
+      : { declaredStepCount: current.declaredStepCount }),
+    ...(hasOwnField(submitted, "declaredActivitySummarySource") || current.declaredActivitySummarySource === undefined
+      ? {}
+      : { declaredActivitySummarySource: current.declaredActivitySummarySource }),
+  };
+}
+
 function prepareDurationMetadataForUpdate(
   currentPreparationData: ActionPreparationData,
   submittedPreparationData: ActionPreparationData,
@@ -57,6 +75,7 @@ function prepareDurationMetadataForUpdate(
   ) {
     nextPreparationData.routeTargetDistancePolicyVersion = currentPreparationData.routeTargetDistancePolicyVersion;
   }
+  Object.assign(nextPreparationData, preserveDeclaredActivitySummary(currentPreparationData, nextPreparationData));
   // Older Mobile/editor payloads do not own this Web practice field. Preserve
   // an existing explicit value unless a client sends a deliberate boolean.
   if (!hasOwnField(nextPreparationData, "plogging") && currentPreparationData.plogging !== undefined) {

@@ -108,4 +108,44 @@ describe("geometryRepresentativeCoordinates", () => {
       source: "gpx_import",
     })).toThrow("métadonnées");
   });
+
+  it("replaces trace distance while preserving independently declared session values", () => {
+    const preparationData = {
+      durationMinutesDeclared: true,
+      declaredTotalDistanceMeters: 520,
+      declaredStepCount: 908,
+      declaredActivitySummarySource: "coros_declared" as const,
+      routeObservedDistanceKm: 0.302,
+      gpxImport: {
+        source: "gpx_import" as const,
+        observedDistanceKm: 0.302,
+        pointCount: 8,
+        inferredTopology: "point_to_point" as const,
+      },
+    };
+    const update = buildObservedActionGeometryUpdate({
+      current: { ...current, geometry_source: "gpx_import", preparation_data: preparationData } as ActionRow,
+      drawing: polyline,
+      source: "gpx_import",
+      preparationData,
+      gpxImport: {
+        source: "gpx_import",
+        observedDistanceKm: 999,
+        pointCount: 2,
+        inferredTopology: "point_to_point",
+        intent: "observed",
+      },
+    });
+
+    expect(update.preparation_data).toMatchObject({
+      declaredTotalDistanceMeters: 520,
+      declaredStepCount: 908,
+      declaredActivitySummarySource: "coros_declared",
+    });
+    expect((update.preparation_data as Record<string, unknown>).routeObservedDistanceKm).not.toBe(520);
+    expect((update.preparation_data as Record<string, unknown>).gpxImport).toMatchObject({
+      source: "gpx_import",
+      pointCount: 2,
+    });
+  });
 });

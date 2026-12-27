@@ -23,6 +23,14 @@ contrats distincts.
 - La météo reste consultable depuis son point d’entrée de préparation existant.
   L’aperçu avant publication affiche l’état ou les recommandations sans ajouter
   un second bouton de demande.
+- Le résumé facultatif d’une séance distingue la durée totale déclarée (contrat
+  existant `durationMinutes` avec `durationMinutesDeclared`), la distance totale
+  déclarée en mètres, les pas déclarés et la provenance annoncée. Il reste
+  séparé de la distance de trace calculée depuis un GPX et des distances cible
+  ou réseau. Une provenance COROS/Strava est une déclaration, pas la preuve
+  d’un import; aucun fichier FIT n’est stocké. Les valeurs sont visibles dans
+  la relecture et la revue privées du formulaire, sans coordonnées GPS dans
+  cette projection. Elles ne changent pas les calculs des indicateurs.
 - Le formulaire permet d'énumérer les besoins matériels quantifiables du
   catalogue `ACTION_EQUIPMENT_INVENTORY` ou avec un libellé personnalisé. Chaque besoin
   conserve un identifiant stable, une quantité demandée et une projection

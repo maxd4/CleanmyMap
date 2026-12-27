@@ -19,6 +19,40 @@ describe("ActionPreparationData preparation extensions", () => {
     expect(preparationDataSchema.safeParse({ plogging: "yes" }).success).toBe(false);
   });
 
+  it("keeps declared session distance, steps and provenance separate from trace geometry", () => {
+    const declared = {
+      durationMinutesDeclared: true,
+      declaredTotalDistanceMeters: 520,
+      declaredStepCount: 908,
+      declaredActivitySummarySource: "user_declared",
+      routeObservedDistanceKm: 0.302,
+    };
+
+    expect(preparationDataSchema.parse(declared)).toEqual(declared);
+    expect(preparationDataSchema.parse({
+      declaredTotalDistanceMeters: 0,
+      declaredStepCount: 0,
+      declaredActivitySummarySource: "unknown",
+    })).toMatchObject({ declaredTotalDistanceMeters: 0, declaredStepCount: 0 });
+    expect(preparationDataSchema.parse({
+      declaredTotalDistanceMeters: null,
+      declaredStepCount: null,
+      declaredActivitySummarySource: "strava_declared",
+    })).toMatchObject({ declaredTotalDistanceMeters: null, declaredStepCount: null });
+    for (const invalid of [
+      { declaredTotalDistanceMeters: Number.NaN },
+      { declaredTotalDistanceMeters: Number.POSITIVE_INFINITY },
+      { declaredTotalDistanceMeters: -0.01 },
+      { declaredTotalDistanceMeters: 1_000_001 },
+      { declaredStepCount: -1 },
+      { declaredStepCount: 1.5 },
+      { declaredStepCount: 10_000_001 },
+      { declaredActivitySummarySource: "verified_strava" },
+    ]) {
+      expect(preparationDataSchema.safeParse(invalid).success).toBe(false);
+    }
+  });
+
   it("keeps the default checklist explicit and entirely unchecked", () => {
     expect(ACTION_PREPARATION_CHECKLIST_DEFAULTS).toHaveLength(4);
     expect(ACTION_PREPARATION_CHECKLIST_DEFAULTS.every((item) => !item.checked)).toBe(true);

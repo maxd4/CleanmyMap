@@ -28,6 +28,13 @@ export type ActionAccessibilityObservedMeasure = {
   observedAt: string;
 };
 
+export type ActionDeclaredActivitySummarySource = "user_declared" | "coros_declared" | "strava_declared" | "unknown";
+export type ActionDeclaredSessionSummary = {
+  declaredTotalDistanceMeters?: number | null;
+  declaredStepCount?: number | null;
+  declaredActivitySummarySource?: ActionDeclaredActivitySummarySource;
+};
+
 export const ACTION_MATERIAL_SUGGESTIONS = [
   { value: "gloves", label: "Gants" },
   { value: "bags", label: "Sacs" },

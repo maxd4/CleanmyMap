@@ -22,6 +22,7 @@ import type { ActionDataQualityResult } from "../utils/action-declaration-form.q
 import { getOrganizerTypeLabel } from "@/lib/actions/organizer-type";
 import { summarizeActionDrawingValidation } from "../action-drawing-validation";
 import { formatGeometryPointCount } from "../../map/layers/actions-map-geometry-render";
+import { formatBusinessDurationMinutes } from "@/lib/actions/time-contract";
 
 interface ActionStepReviewProps {
   payload: CreateActionPayload;
@@ -54,6 +55,20 @@ function fmtAssociation(name: string | undefined): string {
 
 function fmtLocation(label: string | undefined): string {
   return label?.trim() || "Non renseigné";
+}
+
+function fmtDeclaredActivitySource(source: string | undefined): string {
+  switch (source) {
+    case "user_declared": return "Déclarée par l’utilisateur";
+    case "coros_declared": return "Déclarée depuis COROS";
+    case "strava_declared": return "Déclarée depuis Strava";
+    default: return "Provenance inconnue";
+  }
+}
+
+function fmtMeters(value: number | null | undefined, maximumFractionDigits: number): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "Non renseignée";
+  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits }).format(value)} m`;
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -164,6 +179,37 @@ function ReviewLocationSummary({ payload, drawingSummary }: Pick<ActionStepRevie
   );
 }
 
+function ReviewActivitySummary({ payload }: Pick<ActionStepReviewProps, "payload">) {
+  const preparation = payload.preparationData;
+  const observedDistanceKm = preparation?.routeObservedDistanceKm;
+  const hasDeclaredSummary = preparation?.durationMinutesDeclared === true ||
+    preparation?.declaredTotalDistanceMeters != null ||
+    preparation?.declaredStepCount != null;
+  const hasObservedDistance = typeof observedDistanceKm === "number" && Number.isFinite(observedDistanceKm);
+  if (!hasDeclaredSummary && !hasObservedDistance) return null;
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <SectionTitle color="bg-teal-500">Résumé de séance et trace</SectionTitle>
+      {preparation?.durationMinutesDeclared === true ? (
+        <DataRow icon={Info} label="Durée totale de collecte déclarée" value={formatBusinessDurationMinutes(payload.durationMinutes)} />
+      ) : null}
+      {hasObservedDistance ? (
+        <DataRow icon={Route} label="Distance de la trace GPX/GPS" value={fmtMeters(observedDistanceKm * 1000, 0)} />
+      ) : null}
+      {preparation?.declaredTotalDistanceMeters != null ? (
+        <DataRow icon={Route} label="Distance totale déclarée" value={fmtMeters(preparation.declaredTotalDistanceMeters, 2)} />
+      ) : null}
+      {preparation?.declaredStepCount != null ? (
+        <DataRow icon={Info} label="Pas déclarés" value={new Intl.NumberFormat("fr-FR").format(preparation.declaredStepCount)} />
+      ) : null}
+      {hasDeclaredSummary ? (
+        <DataRow icon={Info} label="Provenance déclarée" value={fmtDeclaredActivitySource(preparation?.declaredActivitySummarySource)} />
+      ) : null}
+    </section>
+  );
+}
+
 function ReviewContextSummary({ payload }: Pick<ActionStepReviewProps, "payload">) {
   const primaryOrganizer = payload.organizerName?.trim() || "Non renseigné";
   const coOrganizers = payload.organizerAccounts?.length ? payload.organizerAccounts.join(", ") : "Non renseigné";
@@ -197,6 +243,7 @@ export function ActionStepReview({ payload, dataQuality, isSubmitting, onSubmit,
       </section>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <ReviewHarvestSummary payload={payload} isCleanPlaceMode={isCleanPlaceMode} />
+        <ReviewActivitySummary payload={payload} />
         <ReviewLocationSummary payload={payload} drawingSummary={drawingSummary} />
         <ReviewContextSummary payload={payload} />
       </div>

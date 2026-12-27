@@ -393,6 +393,25 @@ describe("public map preparation projection", () => {
     expect(preparation?.simulatedRouteCoverage).toBeUndefined();
   });
 
+  it("keeps declared session summaries out of the public map projection", () => {
+    const preparation = sanitizePublicObservedPreparationData({
+      declaredTotalDistanceMeters: 520,
+      declaredStepCount: 908,
+      declaredActivitySummarySource: "strava_declared",
+      observedCoverage: buildCoverage(
+        [[[2.35, 48.85], [2.36, 48.86]]],
+        1,
+        [0.3],
+        ["gpx_import"],
+      ),
+    });
+
+    expect(preparation?.observedCoverage).toBeDefined();
+    expect(preparation).not.toHaveProperty("declaredTotalDistanceMeters");
+    expect(preparation).not.toHaveProperty("declaredStepCount");
+    expect(preparation).not.toHaveProperty("declaredActivitySummarySource");
+  });
+
   it("merges the sanitized feed coverage column with public route preparation", () => {
     const preparation = parsePublicObservedPreparationData({
       observed_coverage: buildCoverage(

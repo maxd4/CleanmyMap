@@ -728,6 +728,41 @@ describe("prepareActionUpdate duration declaration boundary", () => {
     );
   });
 
+  it("preserves declared session fields across a partial preparation PATCH and honors explicit null or zero", async () => {
+    resolveActionDepartmentForPersistenceMock.mockResolvedValue({ departmentCode: null, departmentName: null });
+    const current = buildCurrent({
+      durationMinutesDeclared: true,
+      declaredTotalDistanceMeters: 520,
+      declaredStepCount: 908,
+      declaredActivitySummarySource: "coros_declared",
+    });
+    const partial = await prepareActionUpdate({
+      current,
+      parsedBody: ({ preparationData: { actionTitle: "Après" } } as unknown as ActionUpdateInput),
+    });
+
+    expect(partial.updateData.preparation_data).toMatchObject({
+      actionTitle: "Après",
+      declaredTotalDistanceMeters: 520,
+      declaredStepCount: 908,
+      declaredActivitySummarySource: "coros_declared",
+    });
+
+    const explicit = await prepareActionUpdate({
+      current,
+      parsedBody: ({ preparationData: {
+        declaredTotalDistanceMeters: null,
+        declaredStepCount: 0,
+        declaredActivitySummarySource: "unknown",
+      } } as unknown as ActionUpdateInput),
+    });
+    expect(explicit.updateData.preparation_data).toMatchObject({
+      declaredTotalDistanceMeters: null,
+      declaredStepCount: 0,
+      declaredActivitySummarySource: "unknown",
+    });
+  });
+
   it("honors an explicit target modification instead of the persisted target", async () => {
     resolveActionDepartmentForPersistenceMock.mockResolvedValue({ departmentCode: null, departmentName: null });
     const prepared = await prepareActionUpdate({

@@ -23,6 +23,7 @@ import { acquireBackpressure, releaseBackpressure } from "@/lib/backpressure";
 import { isIsoDateString } from "@/lib/security/validation";
 import { ACTION_WASTE_MEASUREMENT_METHODS } from "@/lib/waste/measurement";
 import { hasUnsupportedCigaretteButtsVisionEstimate } from "@/lib/actions/metadata";
+import { declaredActivitySummaryFieldsSchema } from "@/lib/validation/action-preparation";
 
 export const runtime = "nodejs";
 const IMPORT_CONFIRM_PHRASE = "CONFIRMER IMPORT";
@@ -50,6 +51,7 @@ const importActionSchema = z.object({
   cigaretteButts: z.number().int().nullable(),
   volunteersCount: z.number().int(),
   durationMinutes: z.number().int(),
+  ...declaredActivitySummaryFieldsSchema.shape,
   notes: z.string().trim().max(2000).refine(
     (value) => !hasUnsupportedCigaretteButtsVisionEstimate(value),
     "Les estimations visuelles ou IA ne peuvent pas porter sur les mégots.",
@@ -152,9 +154,16 @@ function prepareImportItem(item: ImportItem): PreparedImport {
         }) ?? undefined,
     },
   });
+  const preparationData = {
+    ...(normalized.payload.preparationData ?? {}),
+    durationMinutesDeclared: true,
+    declaredTotalDistanceMeters: item.declaredTotalDistanceMeters,
+    declaredStepCount: item.declaredStepCount,
+    declaredActivitySummarySource: item.declaredActivitySummarySource ?? "unknown",
+  };
 
   return {
-    payload: normalized.payload,
+    payload: { ...normalized.payload, preparationData },
     status: item.status ?? "approved",
     dataQuality: normalized.dataQuality,
   };

@@ -72,6 +72,12 @@ function buildPreparationLocationFields(
     meetingTime: form.meetingTime.trim() || undefined,
     departureTime: form.departureTime.trim() || undefined,
     durationMinutesDeclared: form.durationMinutes.trim() !== "",
+    declaredTotalDistanceMeters: toOptionalNumber(form.declaredTotalDistanceMeters),
+    declaredStepCount: toOptionalNumber(form.declaredStepCount),
+    declaredActivitySummarySource:
+      form.durationMinutes.trim() || form.declaredTotalDistanceMeters.trim() || form.declaredStepCount.trim()
+        ? form.declaredActivitySummarySource
+        : undefined,
   };
 }
 
@@ -315,6 +321,16 @@ function buildHydratedTimingFields(
           (typeof preparationData.estimatedDurationMinutes === "number"
             ? String(preparationData.estimatedDurationMinutes)
             : ""),
+    declaredTotalDistanceMeters:
+      typeof preparationData.declaredTotalDistanceMeters === "number"
+        ? String(preparationData.declaredTotalDistanceMeters)
+        : "",
+    declaredStepCount:
+      typeof preparationData.declaredStepCount === "number"
+        ? String(preparationData.declaredStepCount)
+        : "",
+    declaredActivitySummarySource:
+      preparationData.declaredActivitySummarySource ?? "unknown",
     routeTargetDistanceKm: String(resolvedTarget.distanceKm),
     routeTargetDistanceKmManuallySet: resolvedTarget.source === "manual",
   };

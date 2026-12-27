@@ -119,6 +119,17 @@ const organizationalRelationsSchema = z.object({
   participantOrigins: z.array(z.object({ category: z.string().trim().min(1).max(80) }).strict()).max(12).optional(),
 }).strict();
 
+export const declaredActivitySummaryFieldsSchema = z.object({
+  declaredTotalDistanceMeters: z.number().finite().min(0).max(1_000_000).nullable().optional(),
+  declaredStepCount: z.number().finite().int().min(0).max(10_000_000).nullable().optional(),
+  declaredActivitySummarySource: z.enum([
+    "user_declared",
+    "coros_declared",
+    "strava_declared",
+    "unknown",
+  ]).optional(),
+}).strict();
+
 export const preparationDataSchema = z
   .object({
     organizerReferenceStatus: z.enum(["referenced", "declared_unreferenced"]).optional(),
@@ -136,6 +147,7 @@ export const preparationDataSchema = z
     meetingTime: z.string().max(20).optional(),
     departureTime: z.string().max(20).optional(),
     durationMinutesDeclared: z.boolean().optional(),
+    ...declaredActivitySummaryFieldsSchema.shape,
     estimatedDurationMinutes: z.number().int().min(0).max(24 * 60).optional(),
     routeTargetDistanceKm: z.number().min(0).max(100).optional(),
     routeTargetDistanceSource: z.enum(["derived", "manual"]).optional(),

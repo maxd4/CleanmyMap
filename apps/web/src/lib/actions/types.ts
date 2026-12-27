@@ -198,7 +198,7 @@ export type ActionPreparationData = {
   accessibility?: string;
   /** Structured observation state; this is not a PMR certification. */
   accessibilityStatus?: ActionAccessibilityStatus;
-  /** References an already-persisted route version; never stores or recalculates geometry. */
+  /** Persisted route version reference; stores no geometry. */
   accessibilityAlternativeRouteVersionId?: string;
   /** Organizer instructions; these are plans, not proof that support was delivered. */
   accessibilityPausePlan?: string;
@@ -206,7 +206,7 @@ export type ActionPreparationData = {
   accessibilityAlternativeMissions?: string[];
   accessibilityConditionsSource?: string;
   accessibilityConditionsVerifiedAt?: string;
-  /** Organizer/participant attestations; kept distinct from preparation declarations and private requests. */
+  /** Organizer/participant attestations stay separate from declarations and private requests. */
   accessibilityObservedMeasures?: ActionAccessibilityObservedMeasure[];
   safetyInstructions?: string;
   recommendedMaterials?: string;
@@ -221,7 +221,7 @@ export type ActionPreparationData = {
   /** Independent refreshment announcements; omitted fields remain unknown. */
   refreshmentsProvided?: ActionRefreshmentsProvided;
   participantMessage?: string;
-  /** Legacy read compatibility only; never accepted from new write payloads or mapped to FormState. */
+  /** Legacy read only; never accepted on new writes or mapped to FormState. */
   creatorRole?: "organisateur" | "benevole" | "association" | "etudiant" | "autre";
   /** Legacy read compatibility only; never accepted from new write payloads. */
   preparationState?: "brouillon" | "pret_a_partager" | "action_en_cours" | "a_completer_apres_action";
@@ -328,7 +328,7 @@ export type ActionPreparationData = {
     license: "ODbL";
     sourceUrl: string;
   };
-};
+} & import("./preparation-contract").ActionDeclaredSessionSummary;
 
 export type ActionFieldRoleIntention = {
   userId: string;

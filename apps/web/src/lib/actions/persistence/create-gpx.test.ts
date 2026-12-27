@@ -35,6 +35,9 @@ function buildGpxPayload(overrides: Partial<CreateActionPayload> = {}): CreateAc
       routeTopology: "loop",
       routeTargetDistanceKm: 2,
       routeTargetDistanceSource: "manual",
+      declaredTotalDistanceMeters: 520,
+      declaredStepCount: 908,
+      declaredActivitySummarySource: "coros_declared",
       gpxImport: {
         source: "gpx_import",
         observedDistanceKm: 999,
@@ -230,6 +233,9 @@ describe("GPX create-action priority", () => {
     expect(row.preparation_data.routeTargetDistanceKm).toBe(2);
     expect(row.preparation_data.routeObservedDistanceKm).toBeGreaterThan(0);
     expect(row.preparation_data.routeObservedDistanceKm).not.toBe(2);
+    expect(row.preparation_data.declaredTotalDistanceMeters).toBe(520);
+    expect(row.preparation_data.declaredStepCount).toBe(908);
+    expect(row.preparation_data.declaredActivitySummarySource).toBe("coros_declared");
     expect(row.preparation_data.gpxImport).toMatchObject({
       source: "gpx_import",
       pointCount: 3,

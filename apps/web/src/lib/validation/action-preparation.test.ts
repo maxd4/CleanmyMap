@@ -5,6 +5,27 @@ import { createActionSchema, updateActionSchema } from "./action";
 import { basePayload } from "./tests/action-base-payload";
 
 describe("HTTP preparation data contract", () => {
+  it("accepts declared session summaries on create and PATCH without aliasing route measurements", () => {
+    const preparationData = {
+      durationMinutesDeclared: true,
+      declaredTotalDistanceMeters: 520,
+      declaredStepCount: 908,
+      declaredActivitySummarySource: "strava_declared",
+      routeObservedDistanceKm: 0.302,
+    };
+
+    const created = createActionSchema.safeParse({ ...basePayload, preparationData });
+    const updated = updateActionSchema.safeParse({ preparationData });
+    expect(created.success).toBe(true);
+    expect(updated.success).toBe(true);
+    if (created.success) expect(created.data.preparationData).toMatchObject(preparationData);
+    if (updated.success) expect(updated.data.preparationData).toMatchObject(preparationData);
+
+    expect(updateActionSchema.safeParse({ preparationData: { declaredStepCount: 1.5 } }).success).toBe(false);
+    expect(updateActionSchema.safeParse({ preparationData: { declaredTotalDistanceMeters: Number.POSITIVE_INFINITY } }).success).toBe(false);
+    expect(updateActionSchema.safeParse({ preparationData: { declaredActivitySummarySource: "provider_verified" } }).success).toBe(false);
+  });
+
   it("accepts preparation defaults when the final participant total is explicit", () => {
     const form = createInitialFormState("Alice");
     form.collectionDeclaration = null; // Existing preparation without collection results.

@@ -8,6 +8,7 @@ import { Field, inputCls, compactInputCls } from "./action-step-identity.ui";
 import { Clock } from "lucide-react";
 import { ActionDurationSlider } from "../before/planned-action-schedule-fields";
 import { toOptionalNumber } from "../payload-numbers";
+import { DeclaredActivitySummaryFields } from "./declared-activity-summary-fields";
 
 type UpdateField = <K extends keyof FormState>(
   key: K,
@@ -30,7 +31,12 @@ export function ActionTimeSection({
   });
 
   if (variant === "duration") {
-    return <ActionDurationSlider id="action-duration-minutes" value={form.durationMinutes} onChange={(value) => updateField("durationMinutes", value)} />;
+    return (
+      <div className="space-y-2">
+        <ActionDurationSlider id="action-duration-minutes" value={form.durationMinutes} onChange={(value) => updateField("durationMinutes", value)} />
+        <DeclaredActivitySummaryFields form={form} updateField={updateField} />
+      </div>
+    );
   }
 
   if (variant === "time") {
@@ -84,6 +90,7 @@ export function ActionTimeSection({
       <div className="mt-3 max-w-xl">
         <ActionDurationSlider id="action-duration-minutes" value={form.durationMinutes} onChange={(value) => updateField("durationMinutes", value)} />
       </div>
+      <DeclaredActivitySummaryFields form={form} updateField={updateField} />
       <div className="mt-3 grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
         <Field icon={Clock}>
           <input

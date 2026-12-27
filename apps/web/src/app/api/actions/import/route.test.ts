@@ -331,7 +331,11 @@ describe("POST /api/actions/import", () => {
       new Request("http://localhost/api/actions/import", {
         method: "POST",
         body: JSON.stringify({
-          ...payload(),
+          ...payload({
+            declaredTotalDistanceMeters: 520,
+            declaredStepCount: 908,
+            declaredActivitySummarySource: "strava_declared",
+          }),
           dryRunProof: "proof-token-123456789012345678",
           confirmPhrase: "CONFIRMER IMPORT",
         }),
@@ -343,7 +347,15 @@ describe("POST /api/actions/import", () => {
     if (!createCall) throw new Error("Expected createAction to be called");
     expect(createCall[0]).toBe(supabaseClient);
     expect(createCall[1]).toMatchObject({
-      payload: { recordType: "action" },
+      payload: {
+        recordType: "action",
+        preparationData: {
+          durationMinutesDeclared: true,
+          declaredTotalDistanceMeters: 520,
+          declaredStepCount: 908,
+          declaredActivitySummarySource: "strava_declared",
+        },
+      },
       organizers: [],
       organizerRequirement: "optional",
       departmentAttribution: {

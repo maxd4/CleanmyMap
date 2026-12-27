@@ -144,6 +144,10 @@ describe("action declaration draft storage", () => {
       volunteersCount: "15",
       collectorsCount: "0",
       collectorsCountProvenance: "user_confirmed",
+      durationMinutes: "60",
+      declaredTotalDistanceMeters: "520",
+      declaredStepCount: "908",
+      declaredActivitySummarySource: "coros_declared",
     };
 
     expect(saveDraft(draft, savedAt)).toBe(savedAt);
@@ -168,6 +172,10 @@ describe("action declaration draft storage", () => {
     expect(snapshot?.form.volunteersCount).toBe("15");
     expect(snapshot?.form.collectorsCount).toBe("0");
     expect(snapshot?.form.collectorsCountProvenance).toBe("user_confirmed");
+    expect(snapshot?.form.durationMinutes).toBe("60");
+    expect(snapshot?.form.declaredTotalDistanceMeters).toBe("520");
+    expect(snapshot?.form.declaredStepCount).toBe("908");
+    expect(snapshot?.form.declaredActivitySummarySource).toBe("coros_declared");
   });
 
   it("restores structure-based participant forecasts and their single derived total", () => {
