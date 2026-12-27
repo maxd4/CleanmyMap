@@ -371,5 +371,5 @@ export async function sendEmail(payload: EmailPayload) {
 function isDefiniteProviderRefusal(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const status = readProviderErrorField(error, "statusCode") ?? readProviderErrorField(error, "status");
-  return typeof status === "number" && status >= 400 && status < 500;
+  return typeof status === "number" && status >= 400 && status < 500 && status !== 408 && status !== 409;
 }

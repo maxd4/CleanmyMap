@@ -80,6 +80,26 @@ describe("email service", () => {
     }));
   });
 
+  it("rejects a multi-recipient reservation that exceeds the remaining quota without calling Resend", async () => {
+    reserveServiceEmailRecipientsMock.mockResolvedValue({ status: "quota_exceeded", remaining: 1 });
+    const sendMock = vi.fn();
+    getResendClientMock.mockReturnValue({ emails: { send: sendMock } });
+    const { sendEmail } = await import("./email");
+
+    await expect(sendEmail({
+      actorUserId: "user_123",
+      to: ["one@example.com", "two@example.com"],
+      subject: "Partial quota",
+      html: "<p>Test</p>",
+    })).rejects.toMatchObject({ code: "email_quota_exceeded", status: 429 });
+
+    expect(reserveServiceEmailRecipientsMock).toHaveBeenCalledWith(expect.objectContaining({
+      reservation: expect.objectContaining({ recipientCount: 2 }),
+    }));
+    expect(sendMock).not.toHaveBeenCalled();
+    expect(appendServiceEmailEventMock).not.toHaveBeenCalled();
+  });
+
   it("records a sent email event when resend succeeds", async () => {
     const sendMock = vi.fn().mockResolvedValue({
       data: { id: "email_123" },
@@ -306,6 +326,28 @@ describe("email service", () => {
     await expect(sendEmail({ actorUserId: "user_123", to: "a@example.com", subject: "Refused", html: "<p>x</p>" }))
       .rejects.toBe(refusal);
     expect(finishServiceEmailReservationMock).toHaveBeenCalledWith(expect.objectContaining({ status: "rejected" }));
+  });
+
+  it.each([408, 409])("keeps the reservation uncertain after provider status %i", async (statusCode) => {
+    const providerError = { statusCode, message: `provider status ${statusCode}` };
+    getResendClientMock.mockReturnValue({
+      emails: { send: vi.fn().mockResolvedValue({ data: null, error: providerError }) },
+    });
+    const { sendEmail } = await import("./email");
+
+    await expect(sendEmail({
+      actorUserId: "user_123",
+      idempotencyKey: `provider-${statusCode}`,
+      to: "a@example.com",
+      subject: "Uncertain provider response",
+      html: "<p>x</p>",
+    })).rejects.toBe(providerError);
+
+    expect(finishServiceEmailReservationMock).toHaveBeenCalledWith(expect.objectContaining({
+      idempotencyKey: `provider-${statusCode}`,
+      status: "uncertain",
+    }));
+    expect(finishServiceEmailReservationMock).not.toHaveBeenCalledWith(expect.objectContaining({ status: "rejected" }));
   });
 
   it("retries an uncertain delivery using the same Resend idempotency key", async () => {
