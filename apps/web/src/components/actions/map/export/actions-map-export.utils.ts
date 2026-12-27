@@ -1,9 +1,7 @@
-import { toGeoJsonString } from "@/lib/actions/geometry/drawing";
 import {
   mapItemCoordinates,
   mapItemCigaretteButts,
   mapItemLocationLabel,
-  mapItemObservedAt,
   mapItemType,
   mapItemWasteKg,
 } from "@/lib/actions/data-contract";
@@ -18,7 +16,6 @@ import type {
   ActionGeometrySource,
   ActionMapItem,
 } from "@/lib/actions/types";
-import type { ActionCsvRowWithDrawing } from "@/lib/reports/csv";
 import { buildDeliverableBaseName } from "@/lib/reports/deliverable-name";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
 import {
@@ -26,6 +23,8 @@ import {
   resolveObservedCoverageGeometry,
   type ObservedCoverageGeometry,
 } from "@/lib/actions/map/observed-coverage";
+import { buildManualDrawingGeoJson, resolveCreatedAt, resolveObservedAt } from "./actions-map-export-csv";
+export { toActionsMapCsvRows } from "./actions-map-export-csv";
 
 type GeoJsonGeometry =
   | {
@@ -76,19 +75,6 @@ type ActionsMapExportContext = {
   viewport?: MapViewportState | null;
   generatedAt?: Date;
 };
-
-function resolveCreatedAt(item: ActionMapItem): string {
-  return item.contract?.dates.createdAt ?? item.contract?.dates.importedAt ?? "";
-}
-
-function resolveObservedAt(item: ActionMapItem): string {
-  return mapItemObservedAt(item);
-}
-
-function buildManualDrawingGeoJson(item: ActionMapItem): string | null {
-  const manualDrawing = item.contract?.metadata.manualDrawing ?? item.manual_drawing ?? null;
-  return toGeoJsonString(manualDrawing);
-}
 
 function parseGeoJsonCoordinatePair(pair: unknown): [number, number] | null {
   if (!Array.isArray(pair) || pair.length < 2) {
@@ -333,10 +319,7 @@ function resolveExportGeometry(item: ActionMapItem): ResolvedExportGeometry {
     return resolveObservedExportGeometry(observedCoverage, historicalKind, historicalSource, historicalConfidence);
   }
 
-  const contractGeometry = item.contract?.geometry.geojson ?? item.geometry_geojson ?? null;
-  const geometry = shouldExportPublicDrawing(item)
-    ? parseGeoJsonGeometry(contractGeometry) ?? parseGeoJsonGeometry(buildManualDrawingGeoJson(item))
-    : null;
+  const geometry = resolvePublicExportGeometry(item);
   if (geometry && getGeometryPresentation(item).reality === "observed") {
     return resolveContractExportGeometry(item, geometry, historicalKind, historicalSource, historicalConfidence);
   }
@@ -344,19 +327,30 @@ function resolveExportGeometry(item: ActionMapItem): ResolvedExportGeometry {
   const simulated = resolveSimulatedExportGeometry(item, historicalKind, historicalSource, historicalConfidence);
   if (simulated) return simulated;
 
-  if (!geometry) return resolveFallbackExportGeometry(item, historicalKind, historicalSource, historicalConfidence);
-  return resolveContractExportGeometry(item, geometry, historicalKind, historicalSource, historicalConfidence);
+  return geometry
+    ? resolveContractExportGeometry(item, geometry, historicalKind, historicalSource, historicalConfidence)
+    : resolveFallbackExportGeometry(item, historicalKind, historicalSource, historicalConfidence);
+}
+
+function resolvePublicExportGeometry(item: ActionMapItem): GeoJsonGeometry | null {
+  if (!shouldExportPublicDrawing(item)) return null;
+  const contractGeometry = item.contract?.geometry.geojson ?? item.geometry_geojson ?? null;
+  return parseGeoJsonGeometry(contractGeometry) ?? parseGeoJsonGeometry(buildManualDrawingGeoJson(item));
 }
 
 function buildFeatureProperties(
   item: ActionMapItem,
   resolved: ResolvedExportGeometry,
 ): Record<string, unknown> {
-  const simulated = item.contract?.metadata.preparationData?.simulatedRouteCoverage;
-  const selectedSimulated = resolved.simulatedGroupCount === null ? null : simulated;
-  const referenceAreaProvenance = hasVerifiedOfficialParkReference(item)
-    ? item.contract?.metadata.preparationData?.referenceAreaProvenance ?? null
-    : null;
+  return {
+    ...buildFeatureIdentityProperties(item),
+    ...buildFeatureMeasurementProperties(item),
+    ...buildFeatureGeometryProperties(item, resolved),
+    ...buildFeatureSimulationProperties(item, resolved),
+  };
+}
+
+function buildFeatureIdentityProperties(item: ActionMapItem) {
   return {
     id: item.id,
     created_at: resolveCreatedAt(item),
@@ -366,11 +360,21 @@ function buildFeatureProperties(
     record_type: mapItemType(item),
     status: item.status,
     source: item.contract?.source ?? item.source ?? null,
+  };
+}
+
+function buildFeatureMeasurementProperties(item: ActionMapItem) {
+  return {
     waste_kg: mapItemWasteKg(item),
     cigarette_butts: mapItemCigaretteButts(item),
     volunteers_count: item.contract?.metadata.volunteersCount ?? item.volunteers_count ?? null,
     duration_minutes: item.contract?.metadata.durationMinutes ?? item.duration_minutes ?? null,
     notes_plain: item.contract?.metadata.notesPlain ?? item.notes_plain ?? null,
+  };
+}
+
+function buildFeatureGeometryProperties(item: ActionMapItem, resolved: ResolvedExportGeometry) {
+  return {
     geometry_kind: resolved.effectiveKind,
     geometry_confidence: resolved.effectiveConfidence,
     geometry_source: resolved.effectiveSource,
@@ -378,8 +382,17 @@ function buildFeatureProperties(
     geometry_label: resolved.presentation.label,
     geometry_reality: resolved.presentation.reality,
     geometry_variant: resolved.presentation.variant ?? null,
-    reference_area_provenance: referenceAreaProvenance,
     observed_trace_count: resolved.observedCoverage?.traceCount ?? null,
+    reference_area_provenance: hasVerifiedOfficialParkReference(item)
+      ? item.contract?.metadata.preparationData?.referenceAreaProvenance ?? null
+      : null,
+  };
+}
+
+function buildFeatureSimulationProperties(item: ActionMapItem, resolved: ResolvedExportGeometry) {
+  const simulated = item.contract?.metadata.preparationData?.simulatedRouteCoverage;
+  const selectedSimulated = resolved.simulatedGroupCount === null ? null : simulated;
+  return {
     simulated_group_count: resolved.simulatedGroupCount,
     simulated_group_size_policy: selectedSimulated?.groupSizePolicy ?? null,
     simulated_target_distance_km: selectedSimulated?.targetDistanceKm ?? null,
@@ -392,46 +405,6 @@ function buildFeatureProperties(
     historical_geometry_source: resolved.historicalSource,
     has_manual_drawing: resolved.effectiveSource === "manual",
   };
-}
-
-export function toActionsMapCsvRows(
-  items: ActionMapItem[],
-): ActionCsvRowWithDrawing[] {
-  return items.map((item) => {
-    const contract = item.contract;
-    const manualDrawing = contract?.metadata.manualDrawing ?? item.manual_drawing ?? null;
-
-    return {
-      id: item.id,
-      created_at: resolveCreatedAt(item),
-      action_date: resolveObservedAt(item),
-      actor_name: contract?.metadata.actorName ?? null,
-      association_name: contract?.metadata.associationName ?? null,
-      location_label: contract?.location.label ?? item.location_label,
-      latitude: contract?.location.latitude ?? item.latitude,
-      longitude: contract?.location.longitude ?? item.longitude,
-      waste_kg: contract?.metadata.wasteKg ?? item.waste_kg,
-      cigarette_butts: contract?.metadata.cigaretteButts ?? item.cigarette_butts,
-      volunteers_count: contract?.metadata.volunteersCount ?? null,
-      duration_minutes: contract?.metadata.durationMinutes ?? 0,
-      status: contract?.status ?? item.status,
-      notes: contract?.metadata.notes ?? null,
-      notes_plain: contract?.metadata.notesPlain ?? null,
-      record_type: contract?.type ?? mapItemType(item),
-      source: contract?.source ?? item.source ?? null,
-      observed_at: resolveObservedAt(item),
-      geometry_kind: contract?.geometry.kind ?? item.geometry_kind ?? null,
-      geometry_geojson: contract?.geometry.geojson ?? item.geometry_geojson ?? null,
-      geometry_confidence:
-        contract?.geometry.confidence ?? item.geometry_confidence ?? null,
-      manual_drawing_kind: manualDrawing?.kind ?? null,
-      manual_drawing_points: manualDrawing?.coordinates.length ?? null,
-      manual_drawing_coordinates_json: manualDrawing
-        ? JSON.stringify(manualDrawing)
-        : null,
-      manual_drawing_geojson: buildManualDrawingGeoJson(item),
-    };
-  });
 }
 
 function buildActionsMapGeoJson(
