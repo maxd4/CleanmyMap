@@ -123,145 +123,85 @@ function getReviewReadyMessage(isCleanPlaceMode: boolean, hasWarnings: boolean) 
     : "Aucun point d’attention supplémentaire détecté dans ce formulaire.";
 }
 
+function ReviewHarvestSummary({ payload, isCleanPlaceMode }: Pick<ActionStepReviewProps, "payload"> & { isCleanPlaceMode: boolean }) {
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <SectionTitle color="bg-emerald-500">La récolte</SectionTitle>
+      {isCleanPlaceMode ? <>
+        <DataRow icon={MapPin} label="Type" value="Lieu propre" />
+        <DataRow icon={MapPin} label="Lieu" value={fmtLocation(payload.locationLabel)} />
+        <DataRow icon={ClipboardCheck} label="Photos" value={String(payload.photos?.length ?? 0) + " photo(s)"} />
+      </> : <>
+        <DataRow icon={Trash2} label="Déchets" value={fmtKg(payload.wasteKg)} valueClass="text-emerald-700 font-bold" />
+        <DataRow icon={Cigarette} label="Masse de mégots" value={fmtKg(payload.cigaretteButtsKg)} valueClass="text-amber-700" />
+        <DataRow icon={Cigarette} label="Nombre de mégots" value={payload.cigaretteButtsCount == null ? "Non renseigné" : String(payload.cigaretteButtsCount)} valueClass="text-amber-700" />
+        <DataRow icon={Users} label="Participants présents" value={payload.volunteersCount == null ? "Non renseigné" : String(payload.volunteersCount) + " personne" + (payload.volunteersCount > 1 ? "s" : "")} />
+        <DataRow icon={Users} label="Personnes ayant ramassé" value={payload.collectorsCount == null ? "Non renseigné" : String(payload.collectorsCount) + " personne" + (payload.collectorsCount > 1 ? "s" : "")} />
+      </>}
+    </section>
+  );
+}
+
+function ReviewLocationSummary({ payload, drawingSummary }: Pick<ActionStepReviewProps, "payload"> & { drawingSummary: ReturnType<typeof summarizeActionDrawingValidation> }) {
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <SectionTitle color="bg-sky-500">La localisation</SectionTitle>
+      {payload.manualDrawing ? <>
+        <DataRow icon={Route} label="Type" value={payload.manualDrawing.kind === "polygon" ? "Zone libre" : "Repère ajusté"} />
+        <DataRow icon={MapPin} label="Points" value={formatGeometryPointCount(drawingSummary.pointCount)} />
+        <DataRow icon={CheckCircle2} label="Statut" value="Localisation validée" valueClass="text-emerald-700" />
+      </> : payload.departureLocationLabel ? <>
+        <DataRow icon={MapPin} label="Lieu" value={fmtLocation(payload.departureLocationLabel)} />
+        <DataRow icon={Route} label="Complément" value={fmtLocation(payload.arrivalLocationLabel)} />
+        <DataRow icon={Info} label="Précision" value="Aperçu automatique" valueClass="text-amber-600" />
+      </> : (
+        <div className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 space-y-1">
+          <p className="text-xs font-semibold text-amber-800">Aucune localisation détaillée</p>
+          <p className="text-xs text-amber-700">Ajoutez des précisions dans Localisation.</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ReviewContextSummary({ payload }: Pick<ActionStepReviewProps, "payload">) {
+  const primaryOrganizer = payload.organizerName?.trim() || "Non renseigné";
+  const coOrganizers = payload.organizerAccounts?.length ? payload.organizerAccounts.join(", ") : "Non renseigné";
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <SectionTitle color="bg-violet-500">Le contexte</SectionTitle>
+      <DataRow icon={CalendarDays} label="Date" value={fmtDate(payload.actionDate)} />
+      <DataRow icon={Building2} label="Structure" value={fmtAssociation(payload.associationName)} valueClass="text-violet-700" />
+      <DataRow icon={Building2} label="Type de structure" value={getOrganizerTypeLabel(payload.organizerType)} valueClass="text-violet-700" />
+      {payload.recordType === "action" ? <>
+        <DataRow icon={Users} label="Organisateur principal" value={primaryOrganizer} valueClass="text-violet-700" />
+        <DataRow icon={Users} label="Coorganisateurs" value={coOrganizers} valueClass="text-violet-700" />
+      </> : null}
+      <DataRow icon={MapPin} label="Lieu" value={fmtLocation(payload.locationLabel)} />
+    </section>
+  );
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
-export function ActionStepReview({
-  payload,
-  dataQuality,
-  isSubmitting,
-  onSubmit,
-  showSubmitButton = true,
-}: ActionStepReviewProps) {
-  const isCleanPlaceMode =
-    payload.recordType === "clean_place" || payload.recordType === "spot";
+export function ActionStepReview({ payload, dataQuality, isSubmitting, onSubmit, showSubmitButton = true }: ActionStepReviewProps) {
+  const isCleanPlaceMode = payload.recordType === "clean_place" || payload.recordType === "spot";
   const drawingSummary = summarizeActionDrawingValidation(payload.manualDrawing ?? null);
   const readyMessage = getReviewReadyMessage(isCleanPlaceMode, dataQuality.warnings.length > 0);
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-500">
-
-      {/* ── 1. Aide à la relecture ───────────────────────────────────────── */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <SectionTitle color="bg-emerald-500">Aide à la relecture</SectionTitle>
         <p className="mt-4 text-sm font-medium leading-snug text-slate-700">{readyMessage}</p>
       </section>
-
-      {/* ── 2. Cartes résumé ─────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-
-        {/* Récolte */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <SectionTitle color="bg-emerald-500">La récolte</SectionTitle>
-          {isCleanPlaceMode ? (
-            <>
-              <DataRow icon={MapPin} label="Type" value="Lieu propre" />
-              <DataRow icon={MapPin} label="Lieu" value={fmtLocation(payload.locationLabel)} />
-              <DataRow icon={ClipboardCheck} label="Photos" value={`${payload.photos?.length ?? 0} photo(s)`} />
-            </>
-          ) : (
-            <>
-              <DataRow icon={Trash2} label="Déchets" value={fmtKg(payload.wasteKg)} valueClass="text-emerald-700 font-bold" />
-              <DataRow icon={Cigarette} label="Masse de mégots" value={fmtKg(payload.cigaretteButtsKg)} valueClass="text-amber-700" />
-              <DataRow icon={Cigarette} label="Nombre de mégots" value={payload.cigaretteButtsCount == null ? "Non renseigné" : String(payload.cigaretteButtsCount)} valueClass="text-amber-700" />
-              <DataRow icon={Users} label="Participants présents" value={payload.volunteersCount == null ? "Non renseigné" : `${payload.volunteersCount} personne${payload.volunteersCount > 1 ? "s" : ""}`} />
-              <DataRow icon={Users} label="Personnes ayant ramassé" value={payload.collectorsCount == null ? "Non renseigné" : `${payload.collectorsCount} personne${payload.collectorsCount > 1 ? "s" : ""}`} />
-            </>
-          )}
-        </section>
-
-        {/* Localisation */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <SectionTitle color="bg-sky-500">La localisation</SectionTitle>
-          {payload.manualDrawing ? (
-            <>
-              <DataRow
-                icon={Route}
-                label="Type"
-                value={payload.manualDrawing.kind === "polygon" ? "Zone libre" : "Repère ajusté"}
-              />
-              <DataRow
-                icon={MapPin}
-                label="Points"
-                value={formatGeometryPointCount(drawingSummary.pointCount)}
-              />
-              <DataRow
-                icon={CheckCircle2}
-                label="Statut"
-                value="Localisation validée"
-                valueClass="text-emerald-700"
-              />
-            </>
-          ) : payload.departureLocationLabel ? (
-            <>
-              <DataRow icon={MapPin} label="Lieu" value={fmtLocation(payload.departureLocationLabel)} />
-              <DataRow icon={Route} label="Complément" value={fmtLocation(payload.arrivalLocationLabel)} />
-              <DataRow icon={Info} label="Précision" value="Aperçu automatique" valueClass="text-amber-600" />
-            </>
-          ) : (
-            <div className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 space-y-1">
-              <p className="text-xs font-semibold text-amber-800">Aucune localisation détaillée</p>
-              <p className="text-xs text-amber-700">
-                Ajoutez des précisions dans Localisation.
-              </p>
-            </div>
-          )}
-        </section>
-
-        {/* Contexte */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <SectionTitle color="bg-violet-500">Le contexte</SectionTitle>
-          <DataRow
-            icon={CalendarDays}
-            label="Date"
-            value={fmtDate(payload.actionDate)}
-          />
-          <DataRow
-            icon={Building2}
-            label="Structure"
-            value={fmtAssociation(payload.associationName)}
-            valueClass="text-violet-700"
-          />
-          <DataRow
-            icon={Building2}
-            label="Type de structure"
-            value={getOrganizerTypeLabel(payload.organizerType)}
-            valueClass="text-violet-700"
-          />
-          {payload.recordType === "action" && (
-            <DataRow
-              icon={Users}
-              label="Organisateur principal"
-              value={
-                payload.organizerName?.trim()
-                    ? payload.organizerName
-                    : "Non renseigné"
-              }
-              valueClass="text-violet-700"
-            />
-          )}
-          {payload.recordType === "action" && (
-            <DataRow
-              icon={Users}
-              label="Coorganisateurs"
-              value={
-                payload.organizerAccounts && payload.organizerAccounts.length > 0
-                  ? payload.organizerAccounts.join(", ")
-                  : "Non renseigné"
-              }
-              valueClass="text-violet-700"
-            />
-          )}
-          <DataRow
-            icon={MapPin}
-            label="Lieu"
-            value={fmtLocation(payload.locationLabel)}
-          />
-        </section>
+        <ReviewHarvestSummary payload={payload} isCleanPlaceMode={isCleanPlaceMode} />
+        <ReviewLocationSummary payload={payload} drawingSummary={drawingSummary} />
+        <ReviewContextSummary payload={payload} />
       </div>
-
       <ReviewWarnings warnings={dataQuality.warnings} />
       <ReviewSubmit showSubmitButton={showSubmitButton} isSubmitting={isSubmitting} onSubmit={onSubmit} />
-
     </div>
   );
 }
