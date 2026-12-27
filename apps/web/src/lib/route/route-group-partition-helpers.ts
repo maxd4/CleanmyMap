@@ -9,6 +9,11 @@ export function round(value: number, digits = 3): number {
   return Number(value.toFixed(digits));
 }
 
+export function balanceRange(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  return Math.max(...values) - Math.min(...values);
+}
+
 export function plannerValue(candidate: RoutePlannerCandidate): number {
   return clamp(candidate.finalPlannerContribution ?? candidate.score, 0, 100);
 }

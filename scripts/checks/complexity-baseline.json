@@ -1825,15 +1825,6 @@
     {
       "metric": "complexity",
       "path": "apps/web/src/lib/route/route-group-partition.ts",
-      "line": 329,
-      "category": "métier/domain pur",
-      "ceiling": 22,
-      "status": "LEGACY",
-      "functionIdentity": "named:evaluateCandidateForGroup#1"
-    },
-    {
-      "metric": "complexity",
-      "path": "apps/web/src/lib/route/route-group-partition.ts",
       "line": 437,
       "category": "métier/domain pur",
       "ceiling": 18,
@@ -4647,15 +4638,6 @@
       "ceiling": 100,
       "status": "LEGACY",
       "functionIdentity": "named:assessRouteCalibrationReadiness#1"
-    },
-    {
-      "metric": "functionLength",
-      "path": "apps/web/src/lib/route/route-group-partition.ts",
-      "line": 329,
-      "category": "métier/domain pur",
-      "ceiling": 85,
-      "status": "LEGACY",
-      "functionIdentity": "named:evaluateCandidateForGroup#1"
     },
     {
       "metric": "functionLength",
