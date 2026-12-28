@@ -187,14 +187,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "scripts/audits/documentation-maintainability.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 671,
-      "maxBytes": 28785,
-      "status": "REVIEW"
-    },
-    {
       "path": "scripts/audits/quality-audit-producers.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
