@@ -46,7 +46,7 @@ test("phantom caller-index deletion diagnostic reports without mutating index or
 
 test("only exact regular D plus untracked homonyms qualify as stale no-op deletions", async (t) => {
   const cases = [
-    { name: "changed bytes", mutate: (root, file) => fs.writeFileSync(file, "different disk bytes\n") },
+    { name: "changed bytes", mutate: (_root, file) => fs.writeFileSync(file, "different disk bytes\n") },
     { name: "missing worktree file", mutate: (_root, file) => fs.unlinkSync(file) },
     {
       name: "symlink homonym",
