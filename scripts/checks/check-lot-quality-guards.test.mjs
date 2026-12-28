@@ -166,6 +166,7 @@ test("coverage runner invokes related V8 tests for only the selected runtime fil
   assert.equal(report.status, "PASS");
   assert.deepEqual(command.files, [file]);
   assert.equal(command.args.includes("related"), true);
+  assert.equal(command.args.includes("--maxWorkers=4"), true);
   assert.equal(command.args.some((arg) => arg.startsWith("--coverage.include=")), true);
   assert.equal(command.args.some((arg) => arg.includes("value.test.ts")), false);
   assert.equal(command.timeout, 300_000);

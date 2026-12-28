@@ -51,7 +51,7 @@ function buildCommand({ root, scope, entries, reportsDirectory, reportFile, work
   const runtimeFiles = entries.map((entry) => entry.relativePath);
   const args = [path.join(root, "node_modules", "vitest", "vitest.mjs")];
   if (scope === "mobile") args.push("--config", "vitest.config.ts", "--configLoader", "runner");
-  args.push("related", ...runtimeFiles, "--run", "--passWithNoTests", "--maxWorkers=2",
+  args.push("related", ...runtimeFiles, "--run", "--passWithNoTests", "--maxWorkers=4",
     "--coverage", "--coverage.provider=v8", "--coverage.reporter=json-summary",
     `--coverage.reportsDirectory=${reportsDirectory}`, `--reporter=json`, `--outputFile=${reportFile}`);
   for (const entry of entries) args.push(`--coverage.include=${escapeCoverageGlobPath(entry.relativePath, workspaceRoot)}`);
