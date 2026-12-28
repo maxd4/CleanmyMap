@@ -1,8 +1,8 @@
 import path from "node:path";
 import { classifyRepositoryFile } from "./quality-scope.mjs";
 
-export const HEAVY_FILE_EXTENSIONS = new Set([".ts", ".tsx", ".mjs", ".js", ".ps1"]);
-export const TOP_HEAVY_SCAN_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts", "e2e"]);
+export const HEAVY_FILE_EXTENSIONS = new Set([".ts", ".tsx", ".mjs", ".js", ".ps1", ".py"]);
+export const TOP_HEAVY_SCAN_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts", "e2e", "maintenance/python"]);
 const ARCHITECTURE_SOURCE_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"]);
 
 function isIgnoredPath(file) {

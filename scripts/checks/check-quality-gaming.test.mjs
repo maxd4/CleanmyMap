@@ -230,6 +230,43 @@ test("signals edits to gate baselines and policies, without flagging an applicat
   assert.equal(analyzeQualityGaming([application]).findings.some((finding) => finding.family === "integrity-of-quality-gates"), false);
 });
 
+test("accepts append-only top-heavy scan scope and treats policy tests as tests", () => {
+  const beforeText = [
+    'export const HEAVY_FILE_EXTENSIONS = new Set([".ts", ".js"]);',
+    'export const TOP_HEAVY_SCAN_ROOTS = Object.freeze(["scripts", "e2e"]);',
+    'export const VALUE = 600;',
+  ].join("\n");
+  const afterText = beforeText
+    .replace('[".ts", ".js"]', '[".ts", ".js", ".py"]')
+    .replace('["scripts", "e2e"]', '["scripts", "e2e", "maintenance/python"]');
+  const expandedScope = record("scripts/checks/top-heavy-measurement.mjs", [".py", "maintenance/python"], {
+    beforeText,
+    afterText,
+    deletedLines: ["old scope"],
+  });
+  assert.equal(has(analyzeQualityGaming([expandedScope]), "integrity-of-quality-gates", "gate-owner-modified"), false);
+
+  const narrowedScope = record("scripts/checks/top-heavy-measurement.mjs", ["removed scope"], {
+    beforeText,
+    afterText: afterText.replace('"scripts", ', ""),
+    deletedLines: ["scripts"],
+  });
+  assert.equal(has(analyzeQualityGaming([narrowedScope]), "integrity-of-quality-gates", "gate-owner-modified"), true);
+
+  const changedThreshold = record("scripts/checks/top-heavy-measurement.mjs", [["export const VALUE = ", "599;"].join("")], {
+    beforeText,
+    afterText: afterText.replace("VALUE = 600", ["VALUE = ", "599"].join("")),
+    deletedLines: [["export const VALUE = ", "600;"].join("")],
+  });
+  assert.equal(has(analyzeQualityGaming([changedThreshold]), "integrity-of-quality-gates", "gate-owner-modified"), true);
+
+  const policyTest = record("scripts/checks/top-heavy-policy.test.mjs", ["assert.deepEqual(actual, expected);"]);
+  assert.equal(has(analyzeQualityGaming([policyTest]), "integrity-of-quality-gates", "gate-owner-modified"), false);
+
+  const policy = record("scripts/checks/top-heavy-policy.mjs", ["export const VALUE = 599;"]);
+  assert.equal(has(analyzeQualityGaming([policy]), "integrity-of-quality-gates", "gate-owner-modified"), true);
+});
+
 test("accepts a complexity baseline tightened without additions or raised ceilings", () => {
   const file = "scripts/checks/complexity-baseline.json";
   const beforeText = JSON.stringify({ entries: [{ metric: "complexity", path: "apps/web/src/value.ts",

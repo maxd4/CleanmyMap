@@ -16,6 +16,7 @@ import {
 } from "./complexity-policy.mjs";
 import { FILE_KIND_POLICY } from "./top-heavy-policy.mjs";
 import { measureSourceLineMetrics } from "./quality-gaming-source-metrics.mjs";
+import { isAppendOnlyTopHeavyScopeExpansion } from "./quality-scope-expansion.mjs";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SCRIPT_PATH), "../..");
@@ -482,7 +483,10 @@ function detectDocumentationGaming(records) {
 function detectGateIntegrity(records) {
   const findings = [];
   for (const record of records) {
-    if (INTEGRITY_PATH.test(record.path) || /(?:^|\/)eslint\.config\.[^/]+$/i.test(record.path)
+    const gateOwnerModified = INTEGRITY_PATH.test(record.path)
+      && !/\.(?:test|spec)\.[^.]+$/i.test(record.path);
+    if (gateOwnerModified && isAppendOnlyTopHeavyScopeExpansion(record)) continue;
+    if (gateOwnerModified || /(?:^|\/)eslint\.config\.[^/]+$/i.test(record.path)
       || record.addedLines.some((line) => /eslint-disable(?:-next-line|-line)?/i.test(line))) {
       if (isQualityBaselinePath(record.path)) {
         const comparison = compareBaselineTightening(record.path, record.beforeText, record.afterText);

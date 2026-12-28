@@ -10,7 +10,7 @@ import { isAboveReview, isExcludedGeneratedRow, isInPreventiveZone } from '../ch
 
 test('le rapport informatif reprend exactement les roots top-heavy', () => {
   assert.deepEqual(HEAVY_REPORT_SCAN_ROOTS, TOP_HEAVY_SCAN_ROOTS);
-  assert.deepEqual(HEAVY_REPORT_SCAN_ROOTS, ['apps/web/src', 'apps/mobile', 'scripts', 'e2e']);
+  assert.deepEqual(HEAVY_REPORT_SCAN_ROOTS, ['apps/web/src', 'apps/mobile', 'scripts', 'e2e', 'maintenance/python']);
 });
 
 test('generated reste exclusivement dans sa section, quel que soit le seuil ou la preuve de régénérabilité', () => {

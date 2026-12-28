@@ -68,6 +68,21 @@ CI ou de campagne E2E parallèle. Le tableau de réception qualité classe
 `formal-models` parmi les contrats autonomes plutôt que comme producteur de
 l’audit qualité générique.
 
+### Outils qualité externes non ajoutés
+
+| Outil évalué | Décision | Argument |
+|---|---|---|
+| Prettier / Biome | Non ajouté | ESLint (`--max-warnings=0`, règles `max-lines` / `max-lines-per-function`) assure déjà le contrôle de style et de longueur sur Web, Mobile et scripts. Ajouter Prettier créerait des conflits et du bruit sur les diffs ; migrer vers Biome n'apporte pas de gain net sans remplacer les plugins `typescript-eslint` et `eslint-plugin-sonarjs`. `lint:typed:oxlint` reste disponible comme benchmark ponctuel uniquement. |
+| Snyk Code | Non ajouté | CodeQL, Semgrep, SonarQube Cloud, Ruff et `pip-audit` couvrent déjà l'analyse statique de sécurité et les dépendances JS/TS, Python et Actions. Ajouter Snyk Code dupliquerait les findings sans fermer de trou de couverture démontré. |
+| Husky / lint-staged | Non ajouté | `.githooks/`, `npm run publish:main` et `npm run check:lot-quality` (incluant `complexity`, `top-heavy`, `quality-gaming`, `unused-vars`, `lint` ciblé, `cycles`, `dead-code-delta`, `coverage-floor-50` et `baseline-tighten`) appliquent déjà les garde-fous pré-commit et pré-publication sur le seul périmètre attribué. |
+
+### Périmètre effectif des contrôles de structure, taille et hygiène
+
+- `check:root-files` : vérifie tous les fichiers et dossiers à la racine du dépôt ; `.ruff_cache` est classé `local-only` (ignoré localement dans `.gitignore`, interdit s'il est suivi par Git).
+- `check:file-naming` et `check:path-integrity` : couvrent `git ls-files` (tout le dépôt suivi, y compris `maintenance/python`).
+- `quality:top-heavy` : `TOP_HEAVY_SCAN_ROOTS = ["apps/web/src", "apps/mobile", "scripts", "e2e", "maintenance/python"]` avec `.ts`, `.tsx`, `.mjs`, `.js`, `.ps1`, `.py` (exclut `vendor`, `third_party`, caches, `artifacts`, `documentation/`, et migrations SQL).
+- `quality:structure` : `ARCHITECTURE_SCAN_ROOTS = ["apps/web/src", "apps/mobile", "scripts", "e2e"]` (`maintenance/python` reste exclu car `architecture-audit.mjs` analyse les imports via le parseur TypeScript, pas Python).
+
 ### Évaluation de Schemathesis pour les routes HTTP
 
 L’inventaire du dépôt a trouvé 281 fichiers `route.ts` sous
