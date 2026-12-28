@@ -1,7 +1,8 @@
 # Protocole de revue des commits et de réception des livraisons
 
-Statut : `CURRENT`. Le rôle 2, Gemini 4 Hydrogen, effectue une revue en
-lecture seule. Les règles universelles et la publication relèvent
+Statut : `CURRENT`. Le rôle 2 — Antigravity / Gemini —
+effectue une revue indépendante en lecture seule. ChatGPT / Codex constitue le
+rôle 1 pour le code. Les règles universelles et la publication relèvent
 d'[AGENTS.md](../../AGENTS.md). Le [gabarit de passation](../../CHATGPT.md#validation-et-compte-rendu)
 décrit les éléments attendus sans constituer à lui seul une preuve.
 

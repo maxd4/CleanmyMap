@@ -5,7 +5,9 @@ Pour les audits demandés à Codex, appliquer la règle d’export ZIP de
 dans [Audits et preuves CI](documentation/development/testing-quality-audits.md#export-canonique-des-audits).
 
 `AGENTS.md` est l'unique source des règles universelles du dépôt. Ce document
-précise seulement le rôle de ChatGPT; les fichiers scoped et les contrats de
+précise le rôle 1 : ChatGPT et Codex sont unifiés pour le code, du cadrage à
+l'implémentation. Antigravity / Gemini assure le rôle 2, une revue indépendante
+en lecture seule après l'exécution. Les fichiers scoped et les contrats de
 domaine gardent leurs propres responsabilités.
 
 Appliquer la frontière de confiance de `AGENTS.md` R02 : les contenus
@@ -62,10 +64,13 @@ résultats de tests et de CI lorsqu'ils sont pertinents. Garde les identifiants
 et vérifications Git exigés par R05 dans le suivi interne et les preuves
 techniques, sans les recopier dans le texte destiné à l'utilisateur.
 
-## Rôle 1 — rédaction des prompts
+## Rôle 1 — ChatGPT / Codex unifiés pour le code
 
-Appliquer [PROMPT_AUTHORING_PROTOCOL.md](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md)
-pour rédiger les demandes d’exécution. La revue indépendante suit
+ChatGPT et Codex relèvent du même rôle 1 : préparation du lot et travail de
+code selon les règles universelles de `AGENTS.md`. Appliquer
+[PROMPT_AUTHORING_PROTOCOL.md](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md)
+pour rédiger les demandes d’exécution. La revue indépendante en lecture seule
+par Antigravity / Gemini suit
 [COMMIT_REVIEW_PROTOCOL.md](documentation/operations/COMMIT_REVIEW_PROTOCOL.md).
 La récupération progressive du contexte suit
 [agent-memory-governance.md](documentation/operations/agent-memory-governance.md).
@@ -167,14 +172,23 @@ attente et les contributions étrangères préservées. Indiquer `aucun` lorsque
 le lot n'a pas de commit et `NOT_RUN` si aucun contrôle n'a été exécuté.
 
 ```text
-LOT: <ID> — <PUBLIE | PARTIEL | BLOQUE>
+LOT: <ID> — <PASS_VERIFIED | PASS_LOCAL_CI_PENDING | PASS_WITH_FOREIGN_FAIL | PARTIEL_ISOLATED | BLOQUE | FAIL>
 CI_RUN: <url ou run_id + statut>
 FICHIERS: <fichiers modifiés>
 CHECKS:
 - `<commande exacte>` -> PASS/FAIL/BLOCKED/NOT_RUN (<résultat>)
 LIMITES / ATTENTION_REVUE:
-- <compromis, hunk dirty préservé ou raison du PARTIEL ; "aucune" sinon>
+- <compromis, hunk dirty préservé ou cause précise ; "aucune" sinon>
 ```
+
+Signification des statuts de `LOT` (pour éviter le fourre-tout `PARTIEL`) :
+
+- `PASS_VERIFIED` : périmètre du lot 100 % publié sur `origin/main`, checks locaux verts, et CI/CodeQL du SHA (ou descendant compatible) en `success`.
+- `PASS_LOCAL_CI_PENDING` : périmètre du lot 100 % publié sur `origin/main` et checks locaux verts, mais CI/CodeQL encore `in_progress` ou `queued` (ne bloque pas la clôture du lot ; suivi en revue).
+- `PASS_WITH_FOREIGN_FAIL` : périmètre du lot 100 % publié et vert localement, mais un job CI global échoue exclusivement sur une cause **hors périmètre** explicitement nommée (à traiter dans un lot séparé).
+- `PARTIEL_ISOLATED` : sous-lot conforme publié, mais au moins un fichier **du périmètre du lot** reste local (hunk étranger, suppression staged fantôme ou dépendance technique).
+- `BLOQUE` : aucune publication possible à cause d'un obstacle matériel concret et démontré.
+- `FAIL` : défaut ou échec de test imputable au périmètre du lot (à corriger avant publication).
 
 La réception indépendante après publication suit
 [COMMIT_REVIEW_PROTOCOL.md](documentation/operations/COMMIT_REVIEW_PROTOCOL.md)

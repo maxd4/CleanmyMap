@@ -1,7 +1,8 @@
 # Protocole de rédaction des prompts
 
 Statut : `CURRENT`. Ce protocole s'applique à la préparation des lots par le
-rôle 1 de ChatGPT et aux prompts correctifs rédigés après revue par le rôle 2.
+rôle 1 : ChatGPT / Codex unifié pour le code, et aux prompts correctifs rédigés
+après revue indépendante en lecture seule par le rôle 2 : Antigravity / Gemini.
 Les règles universelles restent dans [AGENTS.md](../../AGENTS.md) et la
 récupération du contexte dans [agent-memory-governance.md](./agent-memory-governance.md).
 
@@ -26,7 +27,7 @@ créer de tests runtime artificiels.
 6. **PUBLICATION ET STOP CONDITION** — procédure applicable, preuves de clôture
    et conduite en cas de blocage démontré.
 
-## Format d’émission pour Codex
+## Format d’émission pour ChatGPT / Codex (rôle 1)
 
 Émettre chaque prompt destiné à Codex dans un unique bloc `text` autonome,
 prêt à copier-coller. À l’intérieur du bloc, utiliser les six titres de
@@ -120,7 +121,7 @@ interne de sa présence distante. Une intervention humaine nécessaire précise
 l'interface, l'ordre et la preuve attendue sans demander de secret. Ne pas
 solliciter un bilan Codex si le dépôt et les preuves accessibles suffisent.
 
-Pour transmettre les résultats au rôle 2, utiliser le
+Pour transmettre les résultats au rôle 2 — Antigravity / Gemini — utiliser le
 [gabarit de compte rendu de CHATGPT.md](../../CHATGPT.md#validation-et-compte-rendu).
 
 La file privée de prompts suit les règles d'accès et de suivi de

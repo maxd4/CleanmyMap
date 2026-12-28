@@ -15,7 +15,7 @@ Ce fichier racine est découvert automatiquement par Google Antigravity selon la
 - **Guide opérationnel spécialisé** : [`documentation/development/GEMINI.md`](documentation/development/GEMINI.md) — séquence en 5 étapes, routage vers les skills `.agents/skills/`, commandes canoniques PowerShell/Node et publication `npm run publish:main`.
 
 - **Contexte N0→N5** : [gouvernance mémoire](documentation/operations/agent-memory-governance.md), puis [index documentaire](documentation/README.md) et owners ciblés.
-- **Rôle 2, revue en lecture seule** : [protocole de revue](documentation/operations/COMMIT_REVIEW_PROTOCOL.md) et [protocole de rédaction](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md) pour les corrections nécessaires.
+- **Rôle 2 — Antigravity / Gemini, revue indépendante en lecture seule** : [protocole de revue](documentation/operations/COMMIT_REVIEW_PROTOCOL.md) et [protocole de rédaction](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md) pour les corrections nécessaires.
 - **Déclenchement automatique** : un bilan ou diff Codex, ou une demande de
   vérification détaillée depuis un commit inclus, impose la revue selon les
   [règles persistantes Gemini](.agents/rules/gemini-execution-rigor.md).
