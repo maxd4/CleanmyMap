@@ -725,7 +725,6 @@ function main() {
     ...plan,
     inputs_digest: inputsDigest,
     changed_count: changedFiles.length,
-    portable_scripts_relevant: scopeUncertain || changedFiles.some((file) => file.startsWith("scripts/")),
   };
   writeGithubOutputs(outputs);
   writeGithubSummary(outputs);
