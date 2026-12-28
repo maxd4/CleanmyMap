@@ -69,6 +69,13 @@ Dans la section 6, inclure systématiquement les clauses suivantes.
   doit être publié immédiatement via `npm run publish:main`, même si d'autres
   fichiers ou objectifs du même lot restent `PARTIEL` ou bloqués ; laisser de
   côté uniquement les éléments non conformes.
+- `Granularité des commits` : un commit regroupe une unité logique complète et
+  testable, avec le code, ses tests directs et la documentation `CURRENT`
+  impactée (viser environ 3 à 8 fichiers). Scinder seulement des domaines
+  indépendants, pour isoler un fichier bloqué par un hunk étranger ou une
+  suppression staged fantôme, ou pour un refactor volumineux (plus d'environ
+  10 fichiers). Éviter les micro-commits artificiels qui multiplient les runs
+  CI/CodeQL et leurs annulations.
 - `E2E HORS PÉRIMÈTRE` interdit de demander de créer, modifier, maintenir,
   réparer, exécuter ou relancer des tests E2E, dont Playwright et les
   campagnes navigateur locales ou CI. Le déclenchement automatique d'un

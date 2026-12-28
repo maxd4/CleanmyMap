@@ -137,9 +137,13 @@ Avant toute création d’un commit attribué, lancer `npm run check:lot-quality
   `PUBLISH_INDEX_PHANTOM_DELETIONS` est informatif et ne modifie aucun état.
 - Toute refactorisation Web qui change une signature partagée, un type partagé
   ou du JSX déclenche `npm run typecheck -w apps/web` avant publication.
-- Regrouper les micro-lots liés lorsqu'ils sont prêts et cohérents pour éviter
-  des publications répétées à quelques minutes d'intervalle. Publier sans
-  attendre les lots indépendants qui sont déjà conformes.
+- Granularité : un commit porte une unité logique complète et testable (code,
+  tests directs et documentation `CURRENT` impactée), avec environ 3 à 8
+  fichiers visés. Scinder uniquement les domaines indépendants, un fichier
+  bloqué par un hunk étranger ou une suppression staged fantôme, ou un refactor
+  volumineux de plus d'environ 10 fichiers. Éviter les micro-commits artificiels
+  qui multiplient les runs CI/CodeQL annulés; publier les unités indépendantes
+  dès qu'elles sont conformes.
 - Les sessions concurrentes attendent le verrou de finalisation avec une borne
   explicite et un message de diagnostic. Ne jamais supprimer ni déplacer un
   verrou détenu par un processus actif.
