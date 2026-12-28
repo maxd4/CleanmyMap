@@ -18,7 +18,7 @@
       "path": "apps/web/src/app/(app)/admin/page.tsx",
       "line": 49,
       "category": "React/JSX",
-      "ceiling": 10,
+      "ceiling": 4,
       "status": "IMPROVED",
       "functionIdentity": "named:AdminPage#1"
     },
@@ -27,7 +27,7 @@
       "path": "apps/web/src/app/(app)/dashboard/page.tsx",
       "line": 165,
       "category": "React/JSX",
-      "ceiling": 7,
+      "ceiling": 4,
       "status": "IMPROVED",
       "functionIdentity": "named:DashboardPage#1"
     },
@@ -36,7 +36,7 @@
       "path": "apps/web/src/app/(app)/sponsor-portal/page.tsx",
       "line": 40,
       "category": "React/JSX",
-      "ceiling": 22,
+      "ceiling": 4,
       "status": "LEGACY",
       "functionIdentity": "named:SponsorPortalPage#1"
     },
@@ -54,7 +54,7 @@
       "path": "apps/web/src/app/api/actions/[actionId]/group-join/route.review.ts",
       "line": 23,
       "category": "routes API",
-      "ceiling": 10,
+      "ceiling": 4,
       "status": "IMPROVED",
       "functionIdentity": "named:handleGroupJoinReview#1"
     },
@@ -63,7 +63,7 @@
       "path": "apps/web/src/app/api/actions/[actionId]/group-join/route.toggle.ts",
       "line": 25,
       "category": "routes API",
-      "ceiling": 20,
+      "ceiling": 11,
       "status": "IMPROVED",
       "functionIdentity": "named:handleGroupJoinToggle#1"
     },
@@ -81,7 +81,7 @@
       "path": "apps/web/src/app/api/actions/import/route.ts",
       "line": 187,
       "category": "routes API",
-      "ceiling": 23,
+      "ceiling": 14,
       "status": "LEGACY",
       "functionIdentity": "named:POST#1"
     },
@@ -90,7 +90,7 @@
       "path": "apps/web/src/app/api/actions/prefill/route.ts",
       "line": 79,
       "category": "routes API",
-      "ceiling": 27,
+      "ceiling": 3,
       "status": "LEGACY",
       "functionIdentity": "named:GET#1"
     },
@@ -198,7 +198,7 @@
       "path": "apps/web/src/app/api/route/recommend/route.response.ts",
       "line": 144,
       "category": "routes API",
-      "ceiling": 2,
+      "ceiling": 1,
       "status": "IMPROVED",
       "functionIdentity": "named:buildRouteRecommendationResponse#1"
     },
@@ -243,7 +243,7 @@
       "path": "apps/web/src/components/account/account-evolution-panel.tsx",
       "line": 69,
       "category": "React/JSX",
-      "ceiling": 30,
+      "ceiling": 18,
       "status": "LEGACY",
       "functionIdentity": "named:AccountEvolutionPanel#1"
     },
@@ -252,7 +252,7 @@
       "path": "apps/web/src/components/account/use-account-setup-controller.ts",
       "line": 85,
       "category": "hooks",
-      "ceiling": 16,
+      "ceiling": 10,
       "status": "IMPROVED",
       "functionIdentity": "named:useAccountSetupController#1"
     },
@@ -261,7 +261,7 @@
       "path": "apps/web/src/components/actions/action-declaration/before/form.tsx",
       "line": 30,
       "category": "React/JSX",
-      "ceiling": 10,
+      "ceiling": 9,
       "status": "IMPROVED",
       "functionIdentity": "named:ActionBeforeDeclarationForm#1"
     },
@@ -279,7 +279,7 @@
       "path": "apps/web/src/components/actions/action-declaration/ui/action-declaration-export-picker.view.tsx",
       "line": 38,
       "category": "React/JSX",
-      "ceiling": 4,
+      "ceiling": 3,
       "status": "IMPROVED",
       "functionIdentity": "named:ActionDeclarationExportPickerView#1"
     },
@@ -306,7 +306,7 @@
       "path": "apps/web/src/components/actions/action-declaration/utils/action-declaration-form.quality.ts",
       "line": 22,
       "category": "React/JSX",
-      "ceiling": 22,
+      "ceiling": 12,
       "status": "LEGACY",
       "functionIdentity": "named:computeActionDataQuality#1"
     },
@@ -333,7 +333,7 @@
       "path": "apps/web/src/components/actions/action-declaration/steps/action-step-review.tsx",
       "line": 103,
       "category": "React/JSX",
-      "ceiling": 19,
+      "ceiling": 4,
       "status": "IMPROVED",
       "functionIdentity": "named:ActionStepReview#1"
     },
@@ -369,7 +369,7 @@
       "path": "apps/web/src/components/actions/actions-map-canvas.tsx",
       "line": 148,
       "category": "React/JSX",
-      "ceiling": 13,
+      "ceiling": 9,
       "status": "IMPROVED",
       "functionIdentity": "named:ActionsMapCanvas#1"
     },
@@ -378,7 +378,7 @@
       "path": "apps/web/src/components/actions/actions-map-table.tsx",
       "line": 48,
       "category": "React/JSX",
-      "ceiling": 19,
+      "ceiling": 16,
       "status": "IMPROVED",
       "functionIdentity": "named:ActionsMapTable#1"
     },
@@ -396,7 +396,7 @@
       "path": "apps/web/src/components/actions/map-feed/_layouts/immersive-layout.tsx",
       "line": 68,
       "category": "React/JSX",
-      "ceiling": 8,
+      "ceiling": 5,
       "status": "IMPROVED",
       "functionIdentity": "named:ImmersiveLayout#1"
     },
@@ -405,7 +405,7 @@
       "path": "apps/web/src/components/actions/map-feed/actions-map-feed.tsx",
       "line": 63,
       "category": "React/JSX",
-      "ceiling": 19,
+      "ceiling": 6,
       "status": "IMPROVED",
       "functionIdentity": "named:ActionsMapFeedContent#1"
     },
@@ -450,7 +450,7 @@
       "path": "apps/web/src/components/actions/map/export/actions-map-export.utils.ts",
       "line": 153,
       "category": "React/JSX",
-      "ceiling": 16,
+      "ceiling": 1,
       "status": "IMPROVED",
       "functionIdentity": "named:buildFeatureProperties#1"
     },
@@ -459,7 +459,7 @@
       "path": "apps/web/src/components/actions/map/export/actions-map-export.utils.ts",
       "line": 181,
       "category": "React/JSX",
-      "ceiling": 47,
+      "ceiling": 1,
       "status": "LEGACY",
       "functionIdentity": "callback:items . map:0:#1"
     },
@@ -477,7 +477,7 @@
       "path": "apps/web/src/components/actions/map/layers/map-geometry-tooltip-content.tsx",
       "line": 37,
       "category": "React/JSX",
-      "ceiling": 34,
+      "ceiling": 3,
       "status": "LEGACY",
       "functionIdentity": "named:GeometryTooltipContent#1"
     },
@@ -495,7 +495,7 @@
       "path": "apps/web/src/components/actions/map/popup/use-action-popup-scores.ts",
       "line": 46,
       "category": "hooks",
-      "ceiling": 44,
+      "ceiling": 10,
       "status": "LEGACY",
       "functionIdentity": "named:useActionPopupScores#1"
     },
@@ -603,7 +603,7 @@
       "path": "apps/web/src/components/chat/chat-context-sidebar.tsx",
       "line": 22,
       "category": "React/JSX",
-      "ceiling": 27,
+      "ceiling": 2,
       "status": "LEGACY",
       "functionIdentity": "named:ChatContextSidebar#1"
     },
@@ -630,7 +630,7 @@
       "path": "apps/web/src/components/chat/chat-sidebar.tsx",
       "line": 51,
       "category": "React/JSX",
-      "ceiling": 13,
+      "ceiling": 1,
       "status": "IMPROVED",
       "functionIdentity": "named:ChatSidebar#1"
     },
@@ -666,7 +666,7 @@
       "path": "apps/web/src/components/chat/ui/chat-message-item.tsx",
       "line": 55,
       "category": "React/JSX",
-      "ceiling": 12,
+      "ceiling": 11,
       "status": "IMPROVED",
       "functionIdentity": "named:ChatMessageItem#1"
     },
@@ -702,7 +702,7 @@
       "path": "apps/web/src/components/learn/learn-numerique-theme-panel.tsx",
       "line": 50,
       "category": "React/JSX",
-      "ceiling": 21,
+      "ceiling": 1,
       "status": "LEGACY",
       "functionIdentity": "named:LearnNumeriqueThemePanel#1"
     },
@@ -711,7 +711,7 @@
       "path": "apps/web/src/components/learn/learn-rubric-shell.tsx",
       "line": 35,
       "category": "React/JSX",
-      "ceiling": 7,
+      "ceiling": 6,
       "status": "IMPROVED",
       "functionIdentity": "named:LearnRubricShell#1"
     },
@@ -738,7 +738,7 @@
       "path": "apps/web/src/components/learn/quiz/quiz-session-feedback.tsx",
       "line": 35,
       "category": "React/JSX",
-      "ceiling": 33,
+      "ceiling": 1,
       "status": "LEGACY",
       "functionIdentity": "named:QuizSessionFeedback#1"
     },
@@ -756,7 +756,7 @@
       "path": "apps/web/src/components/learn/quiz/quiz-session-panel.tsx",
       "line": 68,
       "category": "React/JSX",
-      "ceiling": 30,
+      "ceiling": 29,
       "status": "LEGACY",
       "functionIdentity": "named:QuizSessionPanel#1"
     },
@@ -765,7 +765,7 @@
       "path": "apps/web/src/components/learn/quiz/quiz-session-question.tsx",
       "line": 45,
       "category": "React/JSX",
-      "ceiling": 57,
+      "ceiling": 3,
       "status": "LEGACY",
       "functionIdentity": "named:QuizSessionQuestion#1"
     },
@@ -855,7 +855,7 @@
       "path": "apps/web/src/components/sections/rubriques/action-map-methodology-section.tsx",
       "line": 79,
       "category": "React/JSX",
-      "ceiling": 39,
+      "ceiling": 2,
       "status": "LEGACY",
       "functionIdentity": "named:ActionMapMethodologySection#1"
     },
@@ -864,7 +864,7 @@
       "path": "apps/web/src/components/sections/rubriques/annuaire/annuaire-actor-card.tsx",
       "line": 29,
       "category": "React/JSX",
-      "ceiling": 6,
+      "ceiling": 3,
       "status": "IMPROVED",
       "functionIdentity": "named:AnnuaireActorCard#1"
     },
@@ -882,7 +882,7 @@
       "path": "apps/web/src/components/sections/rubriques/elus-section.tsx",
       "line": 122,
       "category": "React/JSX",
-      "ceiling": 10,
+      "ceiling": 3,
       "status": "IMPROVED",
       "functionIdentity": "named:ElusSection#1"
     },
@@ -900,7 +900,7 @@
       "path": "apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.logic.ts",
       "line": 371,
       "category": "React/JSX",
-      "ceiling": 43,
+      "ceiling": 1,
       "status": "LEGACY",
       "functionIdentity": "callback:DISPLAY_ORDER . map:0:#1"
     },
@@ -909,7 +909,7 @@
       "path": "apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.quotas.tsx",
       "line": 32,
       "category": "React/JSX",
-      "ceiling": 52,
+      "ceiling": 8,
       "status": "LEGACY",
       "functionIdentity": "named:FreePlanServicesMethodologyVisualQuotas#1"
     },
@@ -918,7 +918,7 @@
       "path": "apps/web/src/components/sections/rubriques/funding-section.tsx",
       "line": 9,
       "category": "React/JSX",
-      "ceiling": 5,
+      "ceiling": 4,
       "status": "IMPROVED",
       "functionIdentity": "named:FundingSection#1"
     },
@@ -927,7 +927,7 @@
       "path": "apps/web/src/components/sections/rubriques/gamification/gamification-engagement.tsx",
       "line": 24,
       "category": "React/JSX",
-      "ceiling": 34,
+      "ceiling": 20,
       "status": "LEGACY",
       "functionIdentity": "named:EngagementPanel#1"
     },
@@ -945,7 +945,7 @@
       "path": "apps/web/src/components/sections/rubriques/impact-terrain-2026-methodology-section.tsx",
       "line": 52,
       "category": "React/JSX",
-      "ceiling": 56,
+      "ceiling": 10,
       "status": "LEGACY",
       "functionIdentity": "named:KpiMethodBlock#1"
     },
@@ -963,7 +963,7 @@
       "path": "apps/web/src/components/sections/rubriques/promotion-request-form.tsx",
       "line": 34,
       "category": "React/JSX",
-      "ceiling": 33,
+      "ceiling": 8,
       "status": "LEGACY",
       "functionIdentity": "named:PromotionRequestForm#1"
     },
@@ -972,7 +972,7 @@
       "path": "apps/web/src/components/sections/rubriques/promotion-request-form.tsx",
       "line": 64,
       "category": "React/JSX",
-      "ceiling": 22,
+      "ceiling": 1,
       "status": "LEGACY",
       "functionIdentity": "named:submitRequest#1"
     },
@@ -981,7 +981,7 @@
       "path": "apps/web/src/components/sections/rubriques/recycling-question-assistant/assistant-utils.ts",
       "line": 109,
       "category": "React/JSX",
-      "ceiling": 24,
+      "ceiling": 9,
       "status": "LEGACY",
       "functionIdentity": "named:buildAnswer#1"
     },
@@ -990,7 +990,7 @@
       "path": "apps/web/src/components/sections/rubriques/rejoindre-une-action/rejoindre-un-formulaire-section-dialog.tsx",
       "line": 17,
       "category": "React/JSX",
-      "ceiling": 29,
+      "ceiling": 9,
       "status": "IMPROVED",
       "functionIdentity": "named:JoinFormConfirmationDialog#1"
     },
@@ -1008,7 +1008,7 @@
       "path": "apps/web/src/components/sections/rubriques/rejoindre-une-action/rejoindre-un-formulaire-section.cards.tsx",
       "line": 109,
       "category": "React/JSX",
-      "ceiling": 14,
+      "ceiling": 7,
       "status": "IMPROVED",
       "functionIdentity": "named:ActionCard#1"
     },
@@ -1017,7 +1017,7 @@
       "path": "apps/web/src/components/sections/rubriques/rejoindre-une-action/rejoindre-un-formulaire-section.controller.actions.ts",
       "line": 203,
       "category": "React/JSX",
-      "ceiling": 22,
+      "ceiling": 3,
       "status": "LEGACY",
       "functionIdentity": "named:submitLeave#1"
     },
@@ -1044,7 +1044,7 @@
       "path": "apps/web/src/components/sections/rubriques/route/components/route-constraints-form.tsx",
       "line": 17,
       "category": "React/JSX",
-      "ceiling": 29,
+      "ceiling": 3,
       "status": "IMPROVED",
       "functionIdentity": "named:RouteOptionsForm#1"
     },
@@ -1053,7 +1053,7 @@
       "path": "apps/web/src/components/sections/rubriques/route/components/route-event-selector.tsx",
       "line": 27,
       "category": "React/JSX",
-      "ceiling": 23,
+      "ceiling": 5,
       "status": "LEGACY",
       "functionIdentity": "named:RouteEventSelector#1"
     },
@@ -1062,7 +1062,7 @@
       "path": "apps/web/src/components/sections/rubriques/route/components/route-explanation-stop.tsx",
       "line": 12,
       "category": "React/JSX",
-      "ceiling": 35,
+      "ceiling": 20,
       "status": "LEGACY",
       "functionIdentity": "named:AdditionalityDetail#1"
     },
@@ -1071,7 +1071,7 @@
       "path": "apps/web/src/components/sections/rubriques/route/components/route-explanation.tsx",
       "line": 19,
       "category": "React/JSX",
-      "ceiling": 48,
+      "ceiling": 17,
       "status": "LEGACY",
       "functionIdentity": "named:RouteExplanation#1"
     },
@@ -1080,7 +1080,7 @@
       "path": "apps/web/src/components/sections/rubriques/route/components/route-map.tsx",
       "line": 101,
       "category": "React/JSX",
-      "ceiling": 14,
+      "ceiling": 1,
       "status": "IMPROVED",
       "functionIdentity": "named:RouteMap#1"
     },
@@ -1089,7 +1089,7 @@
       "path": "apps/web/src/components/sections/rubriques/route/route-section.tsx",
       "line": 72,
       "category": "React/JSX",
-      "ceiling": 12,
+      "ceiling": 2,
       "status": "IMPROVED",
       "functionIdentity": "named:RouteSection#1"
     },
@@ -1251,7 +1251,7 @@
       "path": "apps/web/src/lib/actions/metadata.ts",
       "line": 294,
       "category": "métier/domain pur",
-      "ceiling": 25,
+      "ceiling": 1,
       "status": "LEGACY",
       "functionIdentity": "named:applyParsedStructuredActionNotesMeta#1"
     },
@@ -1323,7 +1323,7 @@
       "path": "apps/web/src/lib/actions/signalement/create-signalement.ts",
       "line": 58,
       "category": "métier/domain pur",
-      "ceiling": 16,
+      "ceiling": 6,
       "status": "LEGACY",
       "functionIdentity": "named:createSignalement#1"
     },
@@ -1332,7 +1332,7 @@
       "path": "apps/web/src/lib/actions/signalement/my-observations-contract.ts",
       "line": 19,
       "category": "métier/domain pur",
-      "ceiling": 17,
+      "ceiling": 15,
       "status": "LEGACY",
       "functionIdentity": "named:isMyObservation#1"
     },
@@ -1566,7 +1566,7 @@
       "path": "apps/web/src/components/account/greater-paris-select.tsx",
       "line": 366,
       "category": "React/JSX",
-      "ceiling": 18,
+      "ceiling": 6,
       "status": "IMPROVED",
       "functionIdentity": "named:TerritoryLocationSelector#1"
     },
@@ -1584,7 +1584,7 @@
       "path": "apps/web/src/lib/geo/osrm-routing.ts",
       "line": 188,
       "category": "métier/domain pur",
-      "ceiling": 10,
+      "ceiling": 4,
       "status": "IMPROVED",
       "functionIdentity": "named:parseNetworkRoute#1"
     },
@@ -1593,7 +1593,7 @@
       "path": "apps/web/src/lib/geo/paris-pressure-lookup.ts",
       "line": 29,
       "category": "métier/domain pur",
-      "ceiling": 17,
+      "ceiling": 8,
       "status": "LEGACY",
       "functionIdentity": "named:findNearestParisPressureZone#1"
     },
@@ -1818,7 +1818,7 @@
       "path": "apps/web/src/lib/route/route-geometry-validation.ts",
       "line": 8,
       "category": "métier/domain pur",
-      "ceiling": 8,
+      "ceiling": 6,
       "status": "IMPROVED",
       "functionIdentity": "named:isRouteGeometry#1"
     },
@@ -1827,7 +1827,7 @@
       "path": "apps/web/src/lib/route/route-group-partition.ts",
       "line": 437,
       "category": "métier/domain pur",
-      "ceiling": 18,
+      "ceiling": 7,
       "status": "IMPROVED",
       "functionIdentity": "named:partitionRouteCandidates#1"
     },
@@ -1863,7 +1863,7 @@
       "path": "apps/web/src/lib/route/route-planner-proof.ts",
       "line": 55,
       "category": "métier/domain pur",
-      "ceiling": 16,
+      "ceiling": 4,
       "status": "LEGACY",
       "functionIdentity": "named:verifyRoutePlannerProof#1"
     },
@@ -1872,7 +1872,7 @@
       "path": "apps/web/src/lib/route/route-planner-snapshot-validation.ts",
       "line": 101,
       "category": "métier/domain pur",
-      "ceiling": 21,
+      "ceiling": 3,
       "status": "LEGACY",
       "functionIdentity": "named:isSnapshotParameters#1"
     },
@@ -1881,7 +1881,7 @@
       "path": "apps/web/src/lib/route/route-trace.ts",
       "line": 427,
       "category": "métier/domain pur",
-      "ceiling": 40,
+      "ceiling": 14,
       "status": "LEGACY",
       "functionIdentity": "named:buildRouteRecommendationTrace#1"
     },
@@ -4743,7 +4743,7 @@
       "path": "apps/mobile/mobile-app.tsx",
       "line": 45,
       "category": "React/JSX",
-      "ceiling": 51,
+      "ceiling": 4,
       "status": "IMPROVED",
       "functionIdentity": "named:CompanionApp#1"
     },
@@ -6480,7 +6480,7 @@
       "path": "apps/mobile/tests/tracking-service.test.ts",
       "line": 70,
       "category": "tests",
-      "ceiling": 9,
+      "ceiling": 1,
       "status": "CURRENT",
       "functionIdentity": "named:createStorageMock#1"
     },

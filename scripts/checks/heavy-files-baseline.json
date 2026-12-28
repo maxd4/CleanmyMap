@@ -1,660 +1,13 @@
 {
   "version": 3,
-  "allowed": [
-    {
-      "path": "scripts/audits/run-quality-audit.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1558,
-      "maxBytes": 80175,
-      "decision": "DEFERRED_SPLIT",
-      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
-    },
-    {
-      "path": "scripts/ci/coverage-publication.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1016,
-      "maxBytes": 49829,
-      "decision": "DEFERRED_SPLIT",
-      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
-    },
-    {
-      "path": "scripts/ci/diagnose-supabase-start.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1004,
-      "maxBytes": 58421,
-      "decision": "DEFERRED_SPLIT",
-      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
-    },
-    {
-      "path": "scripts/ci/publish-main.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1403,
-      "maxBytes": 82459,
-      "decision": "DEFERRED_SPLIT",
-      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
-    },
-    {
-      "path": "scripts/ci/run-supabase-sql-proof.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1324,
-      "maxBytes": 70416,
-      "decision": "DEFERRED_SPLIT",
-      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
-    },
-    {
-      "path": "scripts/ci/run-validation-mode.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1052,
-      "maxBytes": 43315,
-      "decision": "DEFERRED_SPLIT",
-      "reason": "Existing first-party file measured when scripts/e2e coverage was enabled; keep exact size ratchet until a cohesive split."
-    }
-  ],
+  "allowed": [],
   "review": [
-    {
-      "path": "apps/mobile/mobile-app.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 309,
-      "maxBytes": 8285
-    },
-    {
-      "path": "apps/web/src/app/api/admin/legal-content-reports/decision/route.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 194,
-      "maxBytes": 6289
-    },
-    {
-      "path": "apps/web/src/app/api/admin/moderation/route.action.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 384,
-      "maxBytes": 11255
-    },
-    {
-      "path": "apps/web/src/app/api/chat/route.post.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "fec0f1f04c3b34cbfe8466229ea8d4f2cc5815d6",
-      "maxLines": 121,
-      "maxBytes": 5110
-    },
-    {
-      "path": "apps/web/src/app/api/reports/elus-dossier/route.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "ac18cddcff680e21188f92da59a7f594fa659760",
-      "maxLines": 36,
-      "maxBytes": 1187
-    },
-    {
-      "path": "apps/web/src/app/api/route/recommend/route.response.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "cd94bd8b40dd55d14ab9799cd2e01bddbe5f0a5b",
-      "maxLines": 22,
-      "maxBytes": 763
-    },
-    {
-      "path": "apps/web/src/app/docs/[...segments]/route.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "cdd976bfae4cb429a35faddc97ef5c9c3c7d79b7",
-      "maxLines": 49,
-      "maxBytes": 1553
-    },
-    {
-      "path": "apps/web/src/components/accueil/accueil-community-credibility.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "506d22869a32639e978282be0da6cbca01c8e3d2",
-      "maxLines": 73,
-      "maxBytes": 2200
-    },
-    {
-      "path": "apps/web/src/components/actions/action-declaration/action-declaration-form.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 27,
-      "maxBytes": 1059
-    },
-    {
-      "path": "apps/web/src/components/actions/action-declaration/hooks/use-action-declaration-form.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 160,
-      "maxBytes": 5824
-    },
-    {
-      "path": "apps/web/src/components/actions/action-declaration/payload.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "832ce8f48a7590e03606601a779b97d38063de43",
-      "maxLines": 25,
-      "maxBytes": 778
-    },
-    {
-      "path": "apps/web/src/components/actions/action-declaration/steps/action-step-identity.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "b63f0a5e26ec169d727688e7d62a4dc87d147aca",
-      "maxLines": 176,
-      "maxBytes": 4672
-    },
-    {
-      "path": "apps/web/src/components/actions/action-declaration/steps/action-step-location.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 23,
-      "maxBytes": 716
-    },
-    {
-      "path": "apps/web/src/components/actions/actions-history-list.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "2d90795a947a5936e0c7c0200299c362753e3996",
-      "maxLines": 102,
-      "maxBytes": 3678
-    },
-    {
-      "path": "apps/web/src/components/actions/actions-map-canvas.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "425a62e9555e2fb5bcbe1facca7483e34b541d0a",
-      "maxLines": 187,
-      "maxBytes": 7248
-    },
-    {
-      "path": "apps/web/src/components/actions/map/popup/action-popup-content-header.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "425a62e9555e2fb5bcbe1facca7483e34b541d0a",
-      "maxLines": 193,
-      "maxBytes": 6194
-    },
-    {
-      "path": "apps/web/src/components/actions/map/layers/actions-map-geometry.utils.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 202,
-      "maxBytes": 6254
-    },
-    {
-      "path": "apps/web/src/components/actions/map/layers/map-layers-shape-layers.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "425a62e9555e2fb5bcbe1facca7483e34b541d0a",
-      "maxLines": 94,
-      "maxBytes": 2825
-    },
-    {
-      "path": "apps/web/src/components/admin/admin-dashboard-ui.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "b63f0a5e26ec169d727688e7d62a4dc87d147aca",
-      "maxLines": 490,
-      "maxBytes": 13561
-    },
-    {
-      "path": "apps/web/src/components/chat/chat-shell.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "fec0f1f04c3b34cbfe8466229ea8d4f2cc5815d6",
-      "maxLines": 150,
-      "maxBytes": 5130
-    },
-    {
-      "path": "apps/web/src/components/chat/discussion-guidance.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 452,
-      "maxBytes": 18195
-    },
-    {
-      "path": "apps/web/src/components/dashboard/storage-usage-panel.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "425a62e9555e2fb5bcbe1facca7483e34b541d0a",
-      "maxLines": 71,
-      "maxBytes": 2408
-    },
-    {
-      "path": "apps/web/src/components/environmental-impact-estimator/environmental-impact-curve-chart.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 122,
-      "maxBytes": 4859
-    },
-    {
-      "path": "apps/web/src/components/learn/quiz/environmental-quiz.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 175,
-      "maxBytes": 8678
-    },
-    {
-      "path": "apps/web/src/components/reports/web-document/reports-web-document.shared.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 148,
-      "maxBytes": 4811
-    },
-    {
-      "path": "apps/web/src/components/sections/rubriques/elus-section.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a776c90304eafcd0ad281f12d80d6aeaefefd5d4",
-      "maxLines": 72,
-      "maxBytes": 3016
-    },
-    {
-      "path": "apps/web/src/components/sections/rubriques/feedback/feedback-section-dashboard.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "506d22869a32639e978282be0da6cbca01c8e3d2",
-      "maxLines": 30,
-      "maxBytes": 902
-    },
-    {
-      "path": "apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.impact.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "cd94bd8b40dd55d14ab9799cd2e01bddbe5f0a5b",
-      "maxLines": 271,
-      "maxBytes": 13080
-    },
-    {
-      "path": "apps/web/src/components/sections/rubriques/methodologie-page-client.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "cd94bd8b40dd55d14ab9799cd2e01bddbe5f0a5b",
-      "maxLines": 161,
-      "maxBytes": 7805
-    },
-    {
-      "path": "apps/web/src/components/sections/rubriques/recycling-question-assistant/assistant-utils.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 640,
-      "maxBytes": 25009
-    },
-    {
-      "path": "apps/web/src/components/sections/rubriques/route/route-section.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "cd94bd8b40dd55d14ab9799cd2e01bddbe5f0a5b",
-      "maxLines": 108,
-      "maxBytes": 7587
-    },
-    {
-      "path": "apps/web/src/components/sections/rubriques/weather/weather-section.conditions.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 32,
-      "maxBytes": 1220
-    },
-    {
-      "path": "apps/web/src/lib/actions/exports/export-form-media.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a73bb4930ddde38a9c7299f60edbbad503c99bd6",
-      "maxLines": 27,
-      "maxBytes": 864
-    },
-    {
-      "path": "apps/web/src/lib/actions/http.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "2d90795a947a5936e0c7c0200299c362753e3996",
-      "maxLines": 20,
-      "maxBytes": 691
-    },
-    {
-      "path": "apps/web/src/lib/actions/map/map-http.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "b63f0a5e26ec169d727688e7d62a4dc87d147aca",
-      "maxLines": 490,
-      "maxBytes": 15616
-    },
-    {
-      "path": "apps/web/src/lib/actions/metadata.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "ffb9128699c4ef16c714eca1e7c270b026240074",
-      "maxLines": 483,
-      "maxBytes": 14897
-    },
-    {
-      "path": "apps/web/src/lib/actions/participation/group-participation-review.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "2d90795a947a5936e0c7c0200299c362753e3996",
-      "maxLines": 6,
-      "maxBytes": 286
-    },
-    {
-      "path": "apps/web/src/lib/actions/participation/organizers.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 425,
-      "maxBytes": 11469
-    },
-    {
-      "path": "apps/web/src/lib/actions/pollution/corridor-history.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 375,
-      "maxBytes": 12370
-    },
-    {
-      "path": "apps/web/src/lib/actions/pollution/current-place-state.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 647,
-      "maxBytes": 20180
-    },
-    {
-      "path": "apps/web/src/lib/actions/pollution/local-repollution-calibration.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "f528abe403800460874b0976a730f9688671a3a5",
-      "maxLines": 20,
-      "maxBytes": 753
-    },
-    {
-      "path": "apps/web/src/lib/auth/sync.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "428ca2d4fadb68e9c17add40a4df4fb07d1a895e",
-      "maxLines": 62,
-      "maxBytes": 2176
-    },
-    {
-      "path": "apps/web/src/lib/environmental-impact-estimator/project-signals.calculations.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 218,
-      "maxBytes": 5935
-    },
-    {
-      "path": "apps/web/src/lib/environmental-impact-estimator/services/infrastructure.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 588,
-      "maxBytes": 21842
-    },
-    {
-      "path": "apps/web/src/lib/reports/report-generation-history-store.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "b984d68bf91e864d2242acf07488bdccb8f93431",
-      "maxLines": 532,
-      "maxBytes": 17614
-    },
-    {
-      "path": "apps/web/src/lib/spogomi/preparation/preparation-service.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "b984d68bf91e864d2242acf07488bdccb8f93431",
-      "maxLines": 553,
-      "maxBytes": 32623
-    },
-    {
-      "path": "apps/web/src/lib/gamification/progression/progression-leaderboard.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 3,
-      "maxBytes": 197
-    },
-    {
-      "path": "apps/web/src/components/account/greater-paris-select.tsx",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "b63f0a5e26ec169d727688e7d62a4dc87d147aca",
-      "maxLines": 173,
-      "maxBytes": 5680
-    },
-    {
-      "path": "apps/web/src/lib/geo/greater-paris.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "425a62e9555e2fb5bcbe1facca7483e34b541d0a",
-      "maxLines": 406,
-      "maxBytes": 9288
-    },
-    {
-      "path": "apps/web/src/lib/geo/municipal-cleaning-serviceability.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 542,
-      "maxBytes": 20233
-    },
-    {
-      "path": "apps/web/src/lib/governance/governance-monthly-report-store.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "b63f0a5e26ec169d727688e7d62a4dc87d147aca",
-      "maxLines": 500,
-      "maxBytes": 16042
-    },
-    {
-      "path": "apps/web/src/lib/impact/impact-terrain-2026.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 521,
-      "maxBytes": 26778
-    },
-    {
-      "path": "apps/web/src/lib/learning/quiz/quiz-personal-progress.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "b63f0a5e26ec169d727688e7d62a4dc87d147aca",
-      "maxLines": 13,
-      "maxBytes": 430
-    },
-    {
-      "path": "apps/web/src/lib/learning/quiz/quiz-quality-audit.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 593,
-      "maxBytes": 16918
-    },
-    {
-      "path": "apps/web/src/lib/partners/published-annuaire-entries-store.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "ffb9128699c4ef16c714eca1e7c270b026240074",
-      "maxLines": 477,
-      "maxBytes": 15603
-    },
-    {
-      "path": "apps/web/src/lib/pdf-export/official-report-html.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 34,
-      "maxBytes": 1144
-    },
-    {
-      "path": "apps/web/src/lib/pdf-export/simple-pdf.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "ac18cddcff680e21188f92da59a7f594fa659760",
-      "maxLines": 9,
-      "maxBytes": 242
-    },
-    {
-      "path": "apps/web/src/lib/route/route-group-partition.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 596,
-      "maxBytes": 22372
-    },
-    {
-      "path": "apps/web/src/lib/route/route-operational.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "9047f2eb9e729a86a49ebadbdc8f0f3bf778a38e",
-      "maxLines": 644,
-      "maxBytes": 24647
-    },
-    {
-      "path": "apps/web/src/components/chat/ui/chat-message-item.tsx",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "9047f2eb9e729a86a49ebadbdc8f0f3bf778a38e",
-      "maxLines": 618,
-      "maxBytes": 20280
-    },
-    {
-      "path": "apps/web/src/lib/community/bug-reports-store.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "9047f2eb9e729a86a49ebadbdc8f0f3bf778a38e",
-      "maxLines": 586,
-      "maxBytes": 19868
-    },
-    {
-      "path": "apps/web/src/lib/auth/api-authorization-contract.actions.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "9047f2eb9e729a86a49ebadbdc8f0f3bf778a38e",
-      "maxLines": 575,
-      "maxBytes": 30399
-    },
-    {
-      "path": "apps/web/src/lib/actions/action-buddy.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "9047f2eb9e729a86a49ebadbdc8f0f3bf778a38e",
-      "maxLines": 565,
-      "maxBytes": 22253
-    },
-    {
-      "path": "apps/web/src/components/chat/hooks/use-chat-submit.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "9047f2eb9e729a86a49ebadbdc8f0f3bf778a38e",
-      "maxLines": 514,
-      "maxBytes": 15313
-    },
-    {
-      "path": "apps/web/src/lib/actions/formalities/workflow.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "9047f2eb9e729a86a49ebadbdc8f0f3bf778a38e",
-      "maxLines": 512,
-      "maxBytes": 18378
-    },
-    {
-      "path": "apps/web/src/components/actions/action-drawing-map.tsx",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "9047f2eb9e729a86a49ebadbdc8f0f3bf778a38e",
-      "maxLines": 507,
-      "maxBytes": 16972
-    },
-    {
-      "path": "apps/web/src/lib/route/route-predicted-targets.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "f528abe403800460874b0976a730f9688671a3a5",
-      "maxLines": 19,
-      "maxBytes": 645
-    },
-    {
-      "path": "apps/web/src/lib/route/route-trace.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 605,
-      "maxBytes": 20041
-    },
-    {
-      "path": "apps/web/src/lib/supabase/storage-business-contribution.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "b63f0a5e26ec169d727688e7d62a4dc87d147aca",
-      "maxLines": 263,
-      "maxBytes": 9839
-    },
-    {
-      "path": "apps/web/src/lib/supabase/storage-usage.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "428ca2d4fadb68e9c17add40a4df4fb07d1a895e",
-      "maxLines": 24,
-      "maxBytes": 642
-    },
-    {
-      "path": "apps/web/src/lib/ui/button-theme.ts",
-      "kind": "runtime",
-      "status": "REVIEW",
-      "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",
-      "maxLines": 603,
-      "maxBytes": 17967
-    },
-    {
-      "path": "apps/web/src/lib/validation/action.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "832ce8f48a7590e03606601a779b97d38063de43",
-      "maxLines": 193,
-      "maxBytes": 7325
-    },
-    {
-      "path": "apps/web/src/components/actions/action-declaration/payload.test.ts",
-      "kind": "test",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 166,
-      "maxBytes": 5258
-    },
-    {
-      "path": "apps/web/src/components/actions/action-declaration/before/use-before-action-workflow.ts",
-      "kind": "runtime",
-      "status": "IMPROVED",
-      "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
-      "maxLines": 400,
-      "maxBytes": 17191
-    },
     {
       "path": "apps/web/src/app/api/route/recommend/route.response.test.ts",
       "kind": "test",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1328,
-      "maxBytes": 47595,
+      "maxLines": 1316,
+      "maxBytes": 47267,
       "status": "REVIEW"
     },
     {
@@ -690,30 +43,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "apps/web/src/components/sections/rubriques/route/components/route-map.tsx",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 772,
-      "maxBytes": 34979,
-      "status": "REVIEW"
-    },
-    {
-      "path": "apps/web/src/lib/actions/engagement-proof-projection.ts",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 734,
-      "maxBytes": 27233,
-      "status": "REVIEW"
-    },
-    {
-      "path": "apps/web/src/lib/actions/external-sync/store.ts",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 674,
-      "maxBytes": 27157,
-      "status": "REVIEW"
-    },
-    {
       "path": "apps/web/src/lib/actions/formalities/qualification.ts",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
@@ -722,19 +51,11 @@
       "status": "REVIEW"
     },
     {
-      "path": "apps/web/src/lib/actions/participation/individual-impact.ts",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 615,
-      "maxBytes": 25294,
-      "status": "REVIEW"
-    },
-    {
       "path": "apps/web/src/lib/actions/types.ts",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
       "maxLines": 676,
-      "maxBytes": 26388,
+      "maxBytes": 26384,
       "status": "REVIEW"
     },
     {
@@ -743,14 +64,6 @@
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
       "maxLines": 686,
       "maxBytes": 33875,
-      "status": "REVIEW"
-    },
-    {
-      "path": "apps/web/src/lib/environmental-impact-estimator/personal-ai-estimator.ts",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 747,
-      "maxBytes": 39458,
       "status": "REVIEW"
     },
     {
@@ -775,22 +88,6 @@
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
       "maxLines": 751,
       "maxBytes": 31747,
-      "status": "REVIEW"
-    },
-    {
-      "path": "apps/web/src/lib/reports/report-pdf-data.ts",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 615,
-      "maxBytes": 24172,
-      "status": "REVIEW"
-    },
-    {
-      "path": "apps/web/src/lib/route/pedestrian-network.ts",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 726,
-      "maxBytes": 27270,
       "status": "REVIEW"
     },
     {
@@ -829,8 +126,8 @@
       "path": "apps/web/src/lib/waste/cigarette-butts.ts",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 797,
-      "maxBytes": 33030,
+      "maxLines": 733,
+      "maxBytes": 30508,
       "status": "REVIEW"
     },
     {
@@ -893,16 +190,16 @@
       "path": "scripts/audits/documentation-maintainability.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 771,
-      "maxBytes": 38352,
+      "maxLines": 671,
+      "maxBytes": 28785,
       "status": "REVIEW"
     },
     {
       "path": "scripts/audits/quality-audit-producers.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 750,
-      "maxBytes": 52960,
+      "maxLines": 728,
+      "maxBytes": 51418,
       "status": "REVIEW"
     },
     {
@@ -917,16 +214,16 @@
       "path": "scripts/checks/check-reception.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 756,
-      "maxBytes": 36070,
+      "maxLines": 703,
+      "maxBytes": 33883,
       "status": "REVIEW"
     },
     {
       "path": "scripts/checks/check-type-safety.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 644,
-      "maxBytes": 30682,
+      "maxLines": 643,
+      "maxBytes": 30612,
       "status": "REVIEW"
     },
     {
@@ -957,8 +254,8 @@
       "path": "scripts/checks/reception-gate.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 873,
-      "maxBytes": 40630,
+      "maxLines": 869,
+      "maxBytes": 40624,
       "status": "REVIEW"
     },
     {
@@ -1054,7 +351,7 @@
       "kind": "test",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
       "maxLines": 1459,
-      "maxBytes": 54827,
+      "maxBytes": 54820,
       "status": "REVIEW"
     },
     {
