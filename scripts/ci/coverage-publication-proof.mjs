@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT, COVERAGE_SCOPE_FINGERPRINT, MOBILE_COVERAGE_SCOPE_FINGERPRINT } from "../checks/coverage-policy.mjs";
@@ -14,6 +15,9 @@ const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const HASH_PATTERN = /^[0-9a-f]{64}$/i;
 const PROOF_SCHEMA_VERSION = 1;
 const PUBLICATION_ROOT = path.join("artifacts", "coverage-publication");
+const snapshotIdentityCacheByRoot = new Map();
+const reusableProofIndexByRoot = new Map();
+const negativeReusableProofScanCache = new Map();
 
 function timed(label, action) {
   const startedAt = performance.now();
@@ -61,11 +65,17 @@ function proofPath(repositoryRoot, candidateSha, scope, publicationRoot = null) 
 }
 
 function commitSnapshotIdentities(repositoryRoot, candidateShas) {
-  const identities = new Map();
+  const rootKey = path.resolve(repositoryRoot).toLocaleLowerCase("en-US");
+  let identities = snapshotIdentityCacheByRoot.get(rootKey);
+  if (!identities) {
+    identities = new Map();
+    snapshotIdentityCacheByRoot.set(rootKey, identities);
+  }
   const uniqueShas = [...new Set(candidateShas)];
+  const missingShas = uniqueShas.filter((sha) => !identities.has(sha.toLowerCase()));
   const chunkSize = 200;
-  for (let offset = 0; offset < uniqueShas.length; offset += chunkSize) {
-    const shas = uniqueShas.slice(offset, offset + chunkSize);
+  for (let offset = 0; offset < missingShas.length; offset += chunkSize) {
+    const shas = missingShas.slice(offset, offset + chunkSize);
     const objectRows = execFileSync(gitExecutable(), ["cat-file", "--batch-check=%(objectname) %(objecttype)"], {
       cwd: repositoryRoot,
       encoding: "utf8",
@@ -88,11 +98,80 @@ function commitSnapshotIdentities(repositoryRoot, candidateShas) {
     validShas.forEach((sha, index) => {
       const parents = parentsBySha.get(sha) ?? [];
       if (parents.length === 1 && SHA_PATTERN.test(parents[0]) && SHA_PATTERN.test(treeRows[index] ?? "")) {
-        identities.set(sha.toLowerCase(), { baseSha: parents[0].toLowerCase(), treeSha: treeRows[index].toLowerCase() });
+        identities.set(sha.toLowerCase(), Object.freeze({ baseSha: parents[0].toLowerCase(), treeSha: treeRows[index].toLowerCase() }));
       }
     });
   }
-  return identities;
+  return new Map(uniqueShas.flatMap((sha) => {
+    const identity = identities.get(sha.toLowerCase());
+    return identity ? [[sha.toLowerCase(), identity]] : [];
+  }));
+}
+
+function reusableProofIndex(publicationRoot) {
+  const root = path.resolve(publicationRoot);
+  const rootStat = fs.statSync(root);
+  const cached = reusableProofIndexByRoot.get(root);
+  if (cached?.mtimeMs === rootStat.mtimeMs && cached?.ctimeMs === rootStat.ctimeMs) return { ...cached.index, cacheHit: true };
+  const candidates = [];
+  const fingerprintRows = [];
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !SHA_PATTERN.test(entry.name)) continue;
+    const candidatePath = path.join(root, entry.name, "web", "coverage-publication-proof.json");
+    candidates.push({ path: candidatePath, root: path.dirname(candidatePath), sha: entry.name });
+    try {
+      const stat = fs.statSync(candidatePath);
+      fingerprintRows.push(`${entry.name}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`);
+    } catch (error) {
+      if (error?.code === "ENOENT") fingerprintRows.push(`${entry.name}:MISSING`);
+      else throw error;
+    }
+  }
+  const fingerprint = createHash("sha256").update(fingerprintRows.sort().join("\n")).digest("hex");
+  const index = { candidates, fingerprint };
+  reusableProofIndexByRoot.set(root, { mtimeMs: rootStat.mtimeMs, ctimeMs: rootStat.ctimeMs, index });
+  return { ...index, cacheHit: false };
+}
+
+function sharedNegativeScanEntry(key, fingerprint) {
+  // This cache can only skip a reuse attempt. It never authorizes or validates
+  // a proof, so stale or malformed cache data cannot turn into a coverage PASS.
+  const local = negativeReusableProofScanCache.get(key);
+  if (local?.fingerprint === fingerprint) return true;
+  const configured = process.env.CMM_COVERAGE_REUSE_SCAN_CACHE;
+  if (!configured || !path.isAbsolute(configured)) return false;
+  const temporaryPrefix = `${path.resolve(os.tmpdir())}${path.sep}cleanmymap-coverage-reuse-`;
+  const file = path.resolve(configured);
+  if (!file.startsWith(temporaryPrefix)) return false;
+  try {
+    const cache = JSON.parse(fs.readFileSync(file, "utf8"));
+    return cache?.schemaVersion === 1 && cache.entries?.[key]?.fingerprint === fingerprint
+      && cache.entries[key].status === "NOT_FOUND";
+  } catch {
+    return false;
+  }
+}
+
+function rememberNegativeScan(key, fingerprint) {
+  negativeReusableProofScanCache.set(key, { fingerprint });
+  const configured = process.env.CMM_COVERAGE_REUSE_SCAN_CACHE;
+  if (!configured || !path.isAbsolute(configured)) return;
+  const temporaryPrefix = `${path.resolve(os.tmpdir())}${path.sep}cleanmymap-coverage-reuse-`;
+  const file = path.resolve(configured);
+  if (!file.startsWith(temporaryPrefix)) return;
+  let cache = { schemaVersion: 1, entries: {} };
+  try {
+    const previous = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (previous?.schemaVersion === 1 && previous.entries && typeof previous.entries === "object") cache = previous;
+  } catch { /* Start a fresh per-run hint cache after missing or malformed state. */ }
+  cache.entries[key] = { fingerprint, status: "NOT_FOUND" };
+  const temporaryFile = `${file}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
+  try {
+    fs.writeFileSync(temporaryFile, JSON.stringify(cache), { flag: "wx" });
+    fs.renameSync(temporaryFile, file);
+  } catch {
+    try { fs.rmSync(temporaryFile, { force: true }); } catch { /* Ignore an unavailable optimization cache. */ }
+  }
 }
 
 export function hasSameCoverageCandidateSnapshot(repositoryRoot, proofSha, candidateSha) {
@@ -109,37 +188,66 @@ export function hasSameCoverageCandidateSnapshot(repositoryRoot, proofSha, candi
   }
 }
 
-export function findReusableWebCoverageProof(repositoryRoot, candidateSha, publicationRoot = null) {
+export function findReusableWebCoverageProof(repositoryRoot, candidateSha, publicationRoot = null, { reuseScan = process.env.CMM_COVERAGE_REUSE_SCAN !== "false" } = {}) {
   const scanStartedAt = performance.now();
+  if (!reuseScan) {
+    console.log("COVERAGE_REUSABLE_PROOF_SCAN_SECONDS: 0.000 status=SKIPPED reason=NO_REUSE_SCAN");
+    return null;
+  }
   const configured = publicationRoot ?? process.env.CMM_COVERAGE_PUBLICATION_ROOT;
   const root = configured
     ? assertSafeExternalPath(configured, { label: "coverage publication root" })
     : path.join(repositoryRoot, PUBLICATION_ROOT);
+  if (!SHA_PATTERN.test(String(candidateSha ?? ""))) {
+    console.log("COVERAGE_REUSABLE_PROOF_SCAN_SECONDS: 0.000 status=SKIPPED reason=INVALID_CANDIDATE_SHA");
+    return null;
+  }
+  const targetIdentity = commitSnapshotIdentities(repositoryRoot, [candidateSha]).get(candidateSha.toLowerCase());
+  if (!targetIdentity) {
+    console.log("COVERAGE_REUSABLE_PROOF_SNAPSHOT_INDEX_SECONDS: 0.000 candidates=0 cache=MISS");
+    console.log("COVERAGE_REUSABLE_PROOF_SCAN_SECONDS: 0.000 status=SKIPPED reason=UNRESOLVED_CANDIDATE_SHA");
+    return null;
+  }
   if (!fs.existsSync(root)) return null;
-  const candidates = [];
-  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !SHA_PATTERN.test(entry.name) || entry.name === candidateSha) continue;
-    const candidatePath = path.join(root, entry.name, "web", "coverage-publication-proof.json");
-    if (!fs.existsSync(candidatePath)) continue;
+  const { candidates: indexedCandidates, fingerprint, cacheHit } = reusableProofIndex(root);
+  const candidateDirectories = indexedCandidates.filter((candidate) => candidate.sha !== candidateSha);
+  const negativeKey = createHash("sha256").update([
+    path.resolve(repositoryRoot), path.resolve(root), targetIdentity.baseSha, targetIdentity.treeSha,
+  ].join("\0")).digest("hex");
+  const snapshotStartedAt = performance.now();
+  const rootKey = path.resolve(repositoryRoot).toLocaleLowerCase("en-US");
+  const cache = snapshotIdentityCacheByRoot.get(rootKey);
+  const allCached = Boolean(cache) && candidateDirectories.map((candidate) => candidate.sha)
+    .every((sha) => cache.has(sha.toLowerCase()));
+  const identities = commitSnapshotIdentities(repositoryRoot, candidateDirectories.map((candidate) => candidate.sha));
+  console.log(`COVERAGE_REUSABLE_PROOF_SNAPSHOT_INDEX_SECONDS: ${((performance.now() - snapshotStartedAt) / 1000).toFixed(3)} candidates=${candidateDirectories.length} cache=${cacheHit ? "RUN_INDEX_HIT" : allCached ? "HIT" : "MISS"}`);
+  const matchingSnapshotCandidates = candidateDirectories.filter((candidate) => {
+    const identity = identities.get(candidate.sha.toLowerCase());
+    return identity?.baseSha === targetIdentity.baseSha && identity?.treeSha === targetIdentity.treeSha;
+  });
+  if (matchingSnapshotCandidates.length === 0 && sharedNegativeScanEntry(negativeKey, fingerprint)) {
+    console.log("COVERAGE_REUSABLE_PROOF_SCAN_SECONDS: 0.000 status=NOT_FOUND cache=RUN_NEGATIVE_HIT");
+    return null;
+  }
+  const reusable = matchingSnapshotCandidates.find((candidate) => {
+    const sourceIdentity = identities.get(candidate.sha.toLowerCase());
+    if (!(sourceIdentity
+      && sourceIdentity.baseSha === targetIdentity.baseSha
+      && sourceIdentity.treeSha === targetIdentity.treeSha)) return false;
     try {
-      const proof = JSON.parse(fs.readFileSync(candidatePath, "utf8"));
-      if (proof.scope === "web" && proof.candidateSha === entry.name) candidates.push({ proof, root: path.dirname(candidatePath), sha: entry.name });
+      const proof = JSON.parse(fs.readFileSync(candidate.path, "utf8"));
+      if (proof.scope === "web" && proof.candidateSha === candidate.sha) {
+        candidate.proof = proof;
+        return true;
+      }
     } catch {
       // An unrelated or malformed proof is not reusable. Continue looking for
       // a complete proof bound to the exact same parent and Git tree.
     }
-  }
-  const snapshotStartedAt = performance.now();
-  const identities = commitSnapshotIdentities(repositoryRoot, [candidateSha, ...candidates.map((candidate) => candidate.sha)]);
-  console.log(`COVERAGE_REUSABLE_PROOF_SNAPSHOT_INDEX_SECONDS: ${((performance.now() - snapshotStartedAt) / 1000).toFixed(3)} candidates=${candidates.length}`);
-  const targetIdentity = identities.get(candidateSha.toLowerCase());
-  const reusable = candidates.find((candidate) => {
-    const sourceIdentity = identities.get(candidate.sha.toLowerCase());
-    return sourceIdentity && targetIdentity
-      && sourceIdentity.baseSha === targetIdentity.baseSha
-      && sourceIdentity.treeSha === targetIdentity.treeSha;
+    return false;
   });
   console.log(`COVERAGE_REUSABLE_PROOF_SCAN_SECONDS: ${((performance.now() - scanStartedAt) / 1000).toFixed(3)} status=${reusable ? "FOUND" : "NOT_FOUND"}`);
+  if (!reusable && matchingSnapshotCandidates.length === 0) rememberNegativeScan(negativeKey, fingerprint);
   return reusable ? { proof: reusable.proof, root: reusable.root, attestedCandidateSha: reusable.sha } : null;
 }
 

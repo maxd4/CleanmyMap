@@ -4,22 +4,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { createWebSourceFixture, expected } from "./quality-audit-catalog.test-support.mjs";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, planQualityAudit } from "./quality-audit-catalog.mjs";
 import { consolidateQualityResults, createQualityProducers, exactQualityEvidence, matchesQualityTargets, parseQualitySelectors, readQualitySources, runSelectedQualityAnalysis, selectQualityFiles } from "./quality-audit-producers.mjs";
 import { projectSharedImportGraph } from "../reports/architecture-audit.mjs";
 import { executeAudit, runQualityProfile } from "./run-quality-audit.mjs";
 import { buildCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
-
-const expected = {
-  architecture: ["architecture-boundary", "public-facades", "scope-integrity", "file-naming", "path-integrity", "cycles", "structure", "modularity", "top-heavy"],
-  code: ["file-naming", "cycles", "top-heavy", "dead-code", "duplication", "complexity", "maintainability", "type-safety", "workspace-lint"],
-  testing: ["duplication", "coverage", "module-test-metrics", "identical-tests", "mutation", "testability", "coverage-duplication"],
-  debt: ["modularity", "hotspots", "testability", "documentation-maintainability", "debt-prioritization"],
-  integrity: ["architecture-boundary", "public-facades", "root-hygiene", "stack-doc-drift", "scope-integrity", "file-naming", "path-integrity", "documentation-governance", "reference-drift", "route-drift", "quality-integrity"],
-  documentation: ["documentation-maintainability", "documentation-governance", "stack-doc-drift", "reference-drift", "route-drift"],
-  ui: ["complexity", "maintainability", "ui-density"],
-  "complexity-top-heavy": ["complexity", "top-heavy"],
-};
 
 test("all --measure reuses coverage and duplication without starting a full coverage campaign", async () => {
   const options = parseQualitySelectors(["--measure"], "all");
@@ -88,26 +78,12 @@ test("targeted type safety excludes non-TypeScript files", async () => {
   assert.equal(result.reason, "NO_APPLICABLE_SOURCE_FILES");
 });
 
-function createWebSourceFixture(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-type-selection-"));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
-  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: "pipe" }).trim();
-  git("init");
-  const file = "apps/web/src/example.ts";
-  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-  fs.writeFileSync(path.join(root, file), "export const example = 1;\n");
-  git("add", file);
-  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "fixture");
-  return { root, file, sha: git("rev-parse", "HEAD") };
-}
-
 test("targeted type safety retains the selected source and its workspace", async (t) => {
-    const { root, file } = createWebSourceFixture(t);
-    const result = await runSelectedQualityAnalysis("type-safety", { root, files: [file, "scripts/ignored.mjs"] });
-    assert.equal(result.summary.filesInScope, 1);
-    assert.deepEqual(result.coverage[0].scopedFilePaths, [file]);
-    assert.equal(result.coverage[0].workspace, "web");
+  const { root, file } = createWebSourceFixture(t);
+  const result = await runSelectedQualityAnalysis("type-safety", { root, files: [file, "scripts/ignored.mjs"] });
+  assert.equal(result.summary.filesInScope, 1);
+  assert.deepEqual(result.coverage[0].scopedFilePaths, [file]);
+  assert.equal(result.coverage[0].workspace, "web");
 });
 
 test("all derives from every general public producer, including future registrations", () => {
@@ -153,8 +129,11 @@ test("fast quality plans report slow producers as NOT_RUN and force PARTIAL", as
   }
 });
 
-test("the all quality runner forwards --fast to the producer plan", async () => {
+test("the all quality runner forwards --fast to the producer plan", async (t) => {
+  const { root, sha } = createWebSourceFixture(t);
   const result = await runQualityProfile("all", {
+    root,
+    snapshot: () => ({ auditedHead: sha }),
     options: parseQualitySelectors(["--fast"], "all"),
     persist: false,
     engine: async () => ({ status: "PASS", measurementStatus: "MEASURED", findings: [] }),
@@ -423,7 +402,9 @@ test("profile execution propagates a legacy failure and preserves measured scope
   assert.equal(calls, 1);
   assert.equal(result.executionStatus, "FAIL");
   assert.equal(result.completeness, "PARTIAL");
-  assert.equal(result.producers.find((entry) => entry.id === "complexity").error, "engine failed");
+  assert.deepEqual(result.producers.find((entry) => entry.id === "complexity").error, {
+    name: "Error", message: "engine failed", code: null,
+  });
 });
 
 test("testability consumes the already validated module and mutation reports", async () => {

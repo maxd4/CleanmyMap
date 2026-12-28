@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -486,11 +487,17 @@ export function runCoverageEntryPoint({ argv, scope, repositoryRoot, runDefault,
     reportError("INVALID_TARGETED_COVERAGE_MODE");
     return 1;
   }
-  if (!files) {
-    prepareBudget({ root: repositoryRoot });
-    return runDefault({ measure: argv.includes("--measure") || argv.includes("--informative") });
-  }
+  const noReuseScan = argv.includes("--no-reuse-scan");
+  const previousReuseSetting = process.env.CMM_COVERAGE_REUSE_SCAN;
+  const previousRunCache = process.env.CMM_COVERAGE_REUSE_SCAN_CACHE;
+  const runCache = noReuseScan ? null : previousRunCache ?? path.join(os.tmpdir(), `cleanmymap-coverage-reuse-${process.pid}-${randomUUID()}.json`);
+  if (noReuseScan) process.env.CMM_COVERAGE_REUSE_SCAN = "false";
+  if (runCache) process.env.CMM_COVERAGE_REUSE_SCAN_CACHE = runCache;
   try {
+    if (!files) {
+      prepareBudget({ root: repositoryRoot });
+      return runDefault({ measure: argv.includes("--measure") || argv.includes("--informative") });
+    }
     normalizeTargetFiles(files, scope);
     prepareBudget({ root: repositoryRoot });
     log(JSON.stringify(runTargeted({ repositoryRoot, scope, files, pythonExecutable, ...(fast ? { mode: "fast" } : {}) })));
@@ -498,6 +505,14 @@ export function runCoverageEntryPoint({ argv, scope, repositoryRoot, runDefault,
   } catch (error) {
     reportError(error instanceof Error ? error.message : String(error));
     return 1;
+  } finally {
+    if (previousReuseSetting === undefined) delete process.env.CMM_COVERAGE_REUSE_SCAN;
+    else process.env.CMM_COVERAGE_REUSE_SCAN = previousReuseSetting;
+    if (previousRunCache === undefined) delete process.env.CMM_COVERAGE_REUSE_SCAN_CACHE;
+    else process.env.CMM_COVERAGE_REUSE_SCAN_CACHE = previousRunCache;
+    if (!previousRunCache && runCache) {
+      try { fs.rmSync(runCache, { force: true }); } catch { /* The run cache is an optional performance hint. */ }
+    }
   }
 }
 

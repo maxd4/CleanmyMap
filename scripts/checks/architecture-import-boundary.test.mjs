@@ -16,12 +16,78 @@ const fixtureSurface = {
 };
 
 function fixtureGraph() {
-  return buildArchitectureImportGraph({
+  if (cachedFixtureGraph) return cachedFixtureGraph;
+  cachedFixtureGraph = freezeGraph(buildArchitectureImportGraph({
     root: fixtureRoot,
     source: "fixture",
     gitSha: "fixture-sha",
     surfaces: [fixtureSurface],
-  });
+  }));
+  return cachedFixtureGraph;
+}
+
+let cachedFixtureGraph;
+let cachedWorktreeGraph;
+
+function freezeGraph(value) {
+  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
+  for (const child of Object.values(value)) freezeGraph(child);
+  return Object.freeze(value);
+}
+
+const worktreeEntries = [
+  "apps/web/src/app/learn/comprendre/page.tsx",
+  "apps/web/src/app/learn/comprendre/client.tsx",
+  "apps/web/src/app/learn/comprendre/learn-comprendre-tabs.tsx",
+  "apps/web/src/app/learn/comprendre/learn-comprendre-sections.tsx",
+  "apps/web/src/app/error.tsx",
+  "apps/web/src/app/global-error.tsx",
+  "apps/web/src/lib/observability/sentry-client.ts",
+  "apps/web/src/lib/observability/sentry-metadata.mjs",
+  "apps/web/src/components/actions/quick-signalement-form.tsx",
+  "apps/web/src/lib/browser/geolocation.ts",
+  "apps/web/src/lib/actions/action-media/action-media-client.ts",
+  "apps/web/src/lib/supabase/client.ts",
+  "apps/web/src/components/ui/site-preferences-provider.tsx",
+  "apps/web/src/lib/storage/local-storage.ts",
+  "apps/web/src/lib/storage/ui-state-storage.ts",
+  "apps/web/src/components/sections/rubriques/route/route-pdf-export.ts",
+  "apps/web/src/lib/security/html-escape.ts",
+  "apps/web/src/components/posthog-provider.tsx",
+  "apps/web/src/lib/posthog/client.ts",
+  "apps/web/src/components/actions/map-feed/actions-map-feed.tsx",
+  "apps/web/src/lib/logging/failure-log.ts",
+  "apps/web/src/components/dashboard/system-status-panel.tsx",
+  "apps/web/src/lib/http/fetch-json.ts",
+  "apps/web/src/lib/reports/csv.ts",
+  "apps/web/src/lib/http/query-params.ts",
+  "apps/web/src/components/dashboard/storage-business-contribution-donut.tsx",
+  "apps/web/src/lib/supabase/storage-business-contribution.ts",
+  "apps/web/src/lib/supabase/storage-business-classification.ts",
+  "apps/web/src/lib/supabase/storage-business-taxonomy.ts",
+  "apps/web/src/lib/dashboard/storage-usage-view-model.ts",
+  "apps/web/src/lib/supabase/storage-usage-cron.ts",
+  "apps/web/src/lib/partners/onboarding-types.ts",
+  "apps/web/src/lib/validation/public-input.ts",
+  "apps/web/src/lib/dashboard/storage-business-contribution-donut-view-model.ts",
+  "apps/web/src/lib/supabase/storage-business-contribution-policy.ts",
+  "apps/web/src/lib/supabase/storage-usage.ts",
+  "apps/web/src/lib/supabase/storage-usage-pagination.ts",
+];
+
+function actualWorktreeGraph() {
+  if (cachedWorktreeGraph) return cachedWorktreeGraph;
+  const root = path.resolve(".");
+  const relativeFiles = worktreeEntries.filter((entry) => fs.existsSync(path.join(root, ...entry.split("/"))));
+  const fileSet = new Set(relativeFiles);
+  const view = {
+    mode: "worktree",
+    listFiles: (prefix = "") => relativeFiles.filter((file) => !prefix || file.startsWith(`${prefix}/`)),
+    isFile: (file) => fileSet.has(file),
+    readText: (file) => fs.readFileSync(path.join(root, ...file.split("/")), "utf8"),
+  };
+  cachedWorktreeGraph = freezeGraph(buildArchitectureImportGraph({ source: "worktree", view }));
+  return cachedWorktreeGraph;
 }
 
 function edge(graph, from, to) {
@@ -142,7 +208,7 @@ test("the server-only package marker stops client reachability", () => {
 });
 
 test("the real Learn Comprendre client entry propagates its context to the local section module", () => {
-  const graph = buildArchitectureImportGraph({ source: "worktree" });
+  const graph = actualWorktreeGraph();
   const page = graph.nodes.find((candidate) => candidate.path === "apps/web/src/app/learn/comprendre/page.tsx");
   const client = graph.nodes.find((candidate) => candidate.path === "apps/web/src/app/learn/comprendre/client.tsx");
   const tabs = graph.nodes.find((candidate) => candidate.path === "apps/web/src/app/learn/comprendre/learn-comprendre-tabs.tsx");
@@ -181,7 +247,7 @@ test("comments and ordinary strings do not create a use-client directive", () =>
 });
 
 test("precisely reviewed browser-safe shared modules do not become false positives", () => {
-  const graph = buildArchitectureImportGraph({ source: "worktree" });
+  const graph = actualWorktreeGraph();
   const errorPage = edge(graph, "apps/web/src/app/error.tsx", "apps/web/src/lib/observability/sentry-client.ts");
   const globalErrorPage = edge(graph, "apps/web/src/app/global-error.tsx", "apps/web/src/lib/observability/sentry-client.ts");
   const geolocation = edge(graph, "apps/web/src/components/actions/quick-signalement-form.tsx", "apps/web/src/lib/browser/geolocation.ts");

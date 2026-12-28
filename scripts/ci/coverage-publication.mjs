@@ -26,6 +26,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   const candidateRef = process.argv.find((argument) => argument.startsWith("--candidate-ref="))?.slice("--candidate-ref=".length) ?? "HEAD";
   const baseRef = process.argv.find((argument) => argument.startsWith("--base-ref="))?.slice("--base-ref=".length) ?? null;
   const candidateSha = gitSha(process.cwd(), candidateRef);
+  if (process.argv.includes("--no-reuse-scan")) process.env.CMM_COVERAGE_REUSE_SCAN = "false";
   try {
     if (process.argv.includes("--print-web-runtime-files")) {
       const files = getCandidateInstrumentableWebFiles({ repositoryRoot: process.cwd(), candidateSha, baseRef });

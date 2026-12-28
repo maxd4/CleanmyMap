@@ -9,17 +9,38 @@ import {
   executeTargeted, normalizeTargetFiles, resolvePythonExecutable, runCoverageEntryPoint, runTargetedRuntimeCoverage, selectTargetedTests,
   targetedCoverageArguments, targetedCoverageCommand, targetedNodeTestEnvironment, validateTargetedRuntimeCoverage,
 } from "./targeted-runtime-coverage.mjs";
+import { findReusableWebCoverageProof } from "./coverage-publication.mjs";
 
 test("coverage entry point separates targeted diagnostics from the default runner", () => {
   const calls = [];
+  const priorReuseSetting = process.env.CMM_COVERAGE_REUSE_SCAN;
+  let observedRunCache;
   const options = {
     scope: "node", repositoryRoot: ".", prepareBudget: (value) => calls.push(value),
-    runDefault: (value) => { calls.push(value); return 7; },
+    runDefault: (value) => {
+      calls.push(value);
+      observedRunCache = process.env.CMM_COVERAGE_REUSE_SCAN_CACHE;
+      return 7;
+    },
     runTargeted: (value) => { calls.push(value); return { status: "ATTESTED" }; },
     log: (value) => calls.push(value), reportError: (value) => calls.push(value),
   };
   assert.equal(runCoverageEntryPoint({ ...options, argv: ["--measure"] }), 7);
   assert.deepEqual(calls.splice(0), [{ root: "." }, { measure: true }]);
+  assert.match(path.basename(observedRunCache), /^cleanmymap-coverage-reuse-/);
+  assert.equal(fs.existsSync(observedRunCache), false);
+  let noReuseObserved = false;
+  assert.equal(runCoverageEntryPoint({
+    ...options,
+    argv: ["--no-reuse-scan"],
+    runDefault: () => {
+      noReuseObserved = process.env.CMM_COVERAGE_REUSE_SCAN === "false";
+      return 0;
+    },
+  }), 0);
+  assert.equal(noReuseObserved, true);
+  assert.equal(process.env.CMM_COVERAGE_REUSE_SCAN, priorReuseSetting);
+  calls.length = 0;
   assert.equal(runCoverageEntryPoint({ ...options, argv: ["--files=scripts/a.mjs"] }), 0);
   assert.deepEqual(calls[0], { root: "." });
   assert.deepEqual(calls[1].files, ["scripts/a.mjs"]);
@@ -34,6 +55,22 @@ test("coverage entry point separates targeted diagnostics from the default runne
   assert.equal(started, false);
   assert.equal(runCoverageEntryPoint({ ...options, argv: ["--fast"], reportError: (message) => calls.push(message) }), 1);
   assert.equal(calls.at(-1), "INVALID_TARGETED_COVERAGE_MODE");
+});
+
+test("reusable proof directory index is shared for repeated checks in one run", () => {
+  const publicationRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coverage-proof-index-"));
+  const candidateSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const messages = [];
+  const log = console.log;
+  try {
+    console.log = (message) => messages.push(String(message));
+    assert.equal(findReusableWebCoverageProof(process.cwd(), candidateSha, publicationRoot), null);
+    assert.equal(findReusableWebCoverageProof(process.cwd(), candidateSha, publicationRoot), null);
+  } finally {
+    console.log = log;
+    fs.rmSync(publicationRoot, { recursive: true, force: true });
+  }
+  assert.equal(messages.filter((message) => message.includes("cache=RUN_INDEX_HIT")).length, 1);
 });
 
 test("direct targeted execution bounds both Python processes and reports timeouts", () => {
