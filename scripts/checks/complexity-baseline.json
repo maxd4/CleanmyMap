@@ -555,15 +555,6 @@
     },
     {
       "metric": "complexity",
-      "path": "apps/web/src/components/admin/promotion-requests-panel.tsx",
-      "line": 190,
-      "category": "React/JSX",
-      "ceiling": 31,
-      "status": "LEGACY",
-      "functionIdentity": "callback:filteredItems . map:0:#1"
-    },
-    {
-      "metric": "complexity",
       "path": "apps/web/src/components/admin/role-management-panel.tsx",
       "line": 55,
       "category": "React/JSX",
