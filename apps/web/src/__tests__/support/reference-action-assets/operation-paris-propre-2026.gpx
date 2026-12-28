@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="CleanMyMap reference fixture" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>Opération Paris Propre 2026 · parcours fictif de test</name><trkseg>
+    <trkpt lat="48.88490" lon="2.36980"><time>2026-12-19T08:30:00Z</time></trkpt>
+    <trkpt lat="48.88530" lon="2.37400"><time>2026-12-19T08:52:00Z</time></trkpt>
+    <trkpt lat="48.88610" lon="2.37900"><time>2026-12-19T09:18:00Z</time></trkpt>
+    <trkpt lat="48.88740" lon="2.38400"><time>2026-12-19T09:45:00Z</time></trkpt>
+    <trkpt lat="48.88860" lon="2.39000"><time>2026-12-19T10:12:00Z</time></trkpt>
+    <trkpt lat="48.88740" lon="2.38400"><time>2026-12-19T10:42:00Z</time></trkpt>
+    <trkpt lat="48.88610" lon="2.37900"><time>2026-12-19T11:10:00Z</time></trkpt>
+    <trkpt lat="48.88530" lon="2.37400"><time>2026-12-19T11:25:00Z</time></trkpt>
+    <trkpt lat="48.88490" lon="2.36980"><time>2026-12-19T11:30:00Z</time></trkpt>
+  </trkseg></trk>
+</gpx>
