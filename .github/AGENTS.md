@@ -17,6 +17,9 @@ workflows, Dependabot et les autres contrôles versionnés sous `.github/`.
   campagnes SQL, migrations et opérations sensibles gardent leur propre
   concurrence non annulable ;
 - conserver le cache npm basé sur le lockfile canonique `package-lock.json`.
+- garder les contrats portables Node dans le workflow dédié
+  `script-portability.yml`, avec des chemins ciblés et les runners Windows,
+  Linux et macOS ; ils ne doivent pas dépendre du planificateur E2E.
 
 Les workflows actuels appliquent notamment des permissions globales vides,
 puis accordent les droits nécessaires au niveau du job. Toute évolution doit

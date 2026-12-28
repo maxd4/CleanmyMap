@@ -145,6 +145,19 @@ on:
       - "apps/web/src/lib/http/auth-responses.ts"
       - "apps/web/src/lib/maps/**"
       - "apps/web/src/styles/maps.css"
+      - "!scripts/dev/dev-with-fallback-port.mjs"
+      - "!scripts/dev/dev-with-fallback-port.test.mjs"
+      - "!scripts/dev/playwright-next-validation.mjs"
+      - "!scripts/dev/playwright-next-validation.test.mjs"
+      - "!scripts/dev/report-local-dev-processes.mjs"
+      - "!scripts/dev/report-local-dev-processes.test.mjs"
+      - "!scripts/ci/git-hook-owner.mjs"
+      - "!scripts/ci/git-hook-owner.test.mjs"
+      - "!scripts/ci/cross-platform-portability.mjs"
+      - "!scripts/ci/cross-platform-portability.test.mjs"
+      - "!scripts/ci/run-powershell.test.mjs"
+      - "!scripts/ci/select-e2e-sql-plan.test.mjs"
+      - "!.githooks/**"
       - "e2e/browser-validation-consent.mjs"
       - "e2e/clerk-environment.mjs"
       - "e2e/clerk-lifecycle.mjs"
@@ -179,6 +192,19 @@ on:
       - "scripts/ci/**"
       - ".githooks/**"
       - "scripts/dev/**"
+      - "!scripts/dev/dev-with-fallback-port.mjs"
+      - "!scripts/dev/dev-with-fallback-port.test.mjs"
+      - "!scripts/dev/playwright-next-validation.mjs"
+      - "!scripts/dev/playwright-next-validation.test.mjs"
+      - "!scripts/dev/report-local-dev-processes.mjs"
+      - "!scripts/dev/report-local-dev-processes.test.mjs"
+      - "!scripts/ci/git-hook-owner.mjs"
+      - "!scripts/ci/git-hook-owner.test.mjs"
+      - "!scripts/ci/cross-platform-portability.mjs"
+      - "!scripts/ci/cross-platform-portability.test.mjs"
+      - "!scripts/ci/run-powershell.test.mjs"
+      - "!scripts/ci/select-e2e-sql-plan.test.mjs"
+      - "!.githooks/**"
       - "apps/web/src/lib/spogomi/**"
       - "apps/web/src/app/api/spogomi/**"
       - "apps/web/src/app/api/gamification/spogomi/**"
@@ -293,7 +319,6 @@ jobs:
       e2e_campaign_status: ${{ steps.select.outputs.e2e_campaign_status }}
       e2e_status: ${{ steps.select.outputs.e2e_status }}
       e2e_suspension_end_date: ${{ steps.select.outputs.e2e_suspension_end_date }}
-      portable_scripts_relevant: ${{ steps.select.outputs.portable_scripts_relevant }}
       run_spogomi_integration: ${{ steps.select.outputs.run_spogomi_integration }}
       run_spogomi_browser: ${{ steps.select.outputs.run_spogomi_browser }}
       run_spogomi_independent_tests: ${{ steps.select.outputs.run_spogomi_independent_tests }}
@@ -333,65 +358,6 @@ jobs:
           TARGET_E2E_FILES: ${{ inputs.target_e2e_files }}
           CMM_E2E_OWNER_AUTHORIZATION: ${{ github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.owner_e2e_authorization || '' }}
         run: node scripts/ci/select-e2e-sql-plan.mjs
-
-  script-portability:
-    name: Portable script contracts (${{ matrix.os }})
-    needs: plan
-    if: needs.plan.outputs.portable_scripts_relevant == 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: ${{ env.NODE_VERSION_FILE }}
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install locked dependencies without lifecycle scripts
-        timeout-minutes: 10
-        run: npm ci --ignore-scripts
-
-      - name: Run portable script and selector contracts
-        run: npm run test:portable:scripts
-
-      - name: Verify PowerShell selection and Unicode argument passing
-        run: node scripts/ci/run-powershell.mjs scripts/ci/portable-powershell-smoke.ps1 "été avec espaces"
-
-      - name: Run PowerShell filesystem self-test
-        run: npm run audit:repository-tree:self-test
-
-      - name: Parse touched PowerShell owners
-        shell: pwsh
-        run: |
-          $scripts = @(
-            "scripts/ci/portable-powershell-smoke.ps1",
-            "scripts/ci/pre_commit_guard.ps1",
-            "scripts/ci/pre_push_guard.ps1",
-            "scripts/ci/release-finalization-lock.ps1",
-            "scripts/audits/audit-repository-tree.helpers.ps1"
-          )
-          foreach ($scriptPath in $scripts) {
-            $tokens = $null
-            $errors = $null
-            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $scriptPath), [ref]$tokens, [ref]$errors) | Out-Null
-            if ($errors.Count -gt 0) { throw "$scriptPath contains PowerShell syntax errors: $($errors -join '; ')" }
-          }
-
-      - name: Validate Git hook shell syntax
-        shell: bash
-        run: bash -n .githooks/pre-commit .githooks/pre-push .githooks/post-commit
 
   spogomi-independent-tests:
     name: SPOGOMI integration helper tests (no browser)

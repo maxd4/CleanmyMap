@@ -1110,12 +1110,8 @@ test("persistent lane validates Clerk before setup and avoids unconditional Play
   assert.ok(workflow.includes("browsers+=(firefox webkit)"));
   assert.ok(workflow.includes("playwright install-deps \"${browsers[@]}\""));
   assert.match(workflow, /run_spogomi_browser == 'true'.*playwright_cache/s);
-  assert.ok(workflow.includes("Portable script contracts (${{ matrix.os }})"));
-  for (const os of ["windows-latest", "ubuntu-latest", "macos-latest"]) {
-    assert.ok(workflow.includes(os), `portable script matrix missing ${os}`);
-  }
-  assert.ok(workflow.includes("npm run test:portable:scripts"));
-  assert.ok(workflow.includes("audit:repository-tree:self-test"));
+  assert.ok(!workflow.includes("script-portability:"));
+  assert.ok(!workflow.includes("portable_scripts_relevant"));
 });
 
 test("settings authenticated and homepage chromium dependencies trigger catalog, selector, and workflows", () => {

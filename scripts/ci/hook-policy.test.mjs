@@ -220,11 +220,6 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   const restoreProof = await readRepoFile(".github/workflows/supabase-backup-restore-proof.yml");
   assert.match(restoreProof, /schedule:[\s\S]*cron:/);
   assert.match(restoreProof, /cancel-in-progress: false/);
-  const e2eWorkflow = await readRepoFile(".github/workflows/e2e-supabase.yml");
-  assert.match(e2eWorkflow, /portable_scripts_relevant: \$\{\{ steps\.select\.outputs\.portable_scripts_relevant \}\}/);
-  assert.match(extractJob(e2eWorkflow, "script-portability"), /needs: plan/);
-  assert.match(extractJob(e2eWorkflow, "script-portability"), /needs\.plan\.outputs\.portable_scripts_relevant == 'true'/);
-  assert.match(await readRepoFile("scripts/ci/select-e2e-sql-plan.mjs"), /portable_scripts_relevant: scopeUncertain \|\| changedFiles\.some\(\(file\) => file\.startsWith\("scripts\/"\)\)/);
   const pythonJob = extractJob(workflow, "python-validation");
   assert.match(pythonJob, /if: needs\.scope\.outputs\.python_coverage_relevant == 'true'/);
   assert.match(pythonJob, /actions\/setup-python@/);

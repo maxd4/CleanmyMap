@@ -359,9 +359,9 @@ archive absente, mal placée ou incomplète échoue explicitement.
 ### Qualification des preuves de portabilité
 
 Les contrats Node de portabilité s'exécutent avec `npm run test:portable:scripts`.
-Le job `script-portability` de `e2e-supabase.yml` les lance sur Windows,
-Linux et macOS quand le sélecteur relève un changement sous `scripts/` ; il
-reste indépendant des campagnes navigateur suspendues. Une simulation qui
+Le workflow dédié `script-portability.yml` les lance sur Windows, Linux et
+macOS pour les chemins portables filtrés, ainsi que sur `workflow_dispatch` ;
+il reste indépendant des campagnes navigateur suspendues. Une simulation qui
 injecte `win32`, `darwin` ou `linux` dans un test prouve seulement la branche
 simulée. Ne rapporter un OS comme exécuté qu'avec le runner natif observé dans
 les jobs CI ou dans l'hôte local, et lier cette preuve au SHA dont les fichiers

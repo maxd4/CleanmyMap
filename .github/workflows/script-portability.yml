@@ -1,0 +1,108 @@
+name: script-portability
+
+permissions: {}
+
+concurrency:
+  group: script-portability-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/script-portability.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/dev/dev-with-fallback-port.mjs"
+      - "scripts/dev/dev-with-fallback-port.test.mjs"
+      - "scripts/dev/playwright-next-validation.mjs"
+      - "scripts/dev/playwright-next-validation.test.mjs"
+      - "scripts/dev/report-local-dev-processes.mjs"
+      - "scripts/dev/report-local-dev-processes.test.mjs"
+      - "scripts/ci/run-powershell.mjs"
+      - "scripts/ci/run-powershell.test.mjs"
+      - "scripts/ci/git-hook-owner.mjs"
+      - "scripts/ci/git-hook-owner.test.mjs"
+      - "scripts/ci/cross-platform-portability.mjs"
+      - "scripts/ci/cross-platform-portability.test.mjs"
+      - "scripts/ci/select-e2e-sql-plan.mjs"
+      - "scripts/ci/select-e2e-sql-plan.test.mjs"
+      - "scripts/ci/script-portability-workflow.test.mjs"
+      - "scripts/ci/e2e-campaign-policy.mjs"
+      - "scripts/ci/e2e-project-catalog.mjs"
+      - "scripts/ci/supabase-migration-preflight.mjs"
+      - "scripts/ci/run-supabase-sql-proof.mjs"
+      - "e2e/run-github-actions-persistent.mjs"
+      - "scripts/ci/portable-powershell-smoke.ps1"
+      - "scripts/ci/pre_commit_guard.ps1"
+      - "scripts/ci/pre_push_guard.ps1"
+      - "scripts/ci/release-finalization-lock.ps1"
+      - "scripts/audits/audit-command-registry.mjs"
+      - "scripts/audits/run-audit-command.mjs"
+      - "scripts/audits/audit-repository-tree.ps1"
+      - "scripts/audits/audit-repository-tree.helpers.ps1"
+      - ".githooks/pre-commit"
+      - ".githooks/pre-push"
+      - ".githooks/post-commit"
+  workflow_dispatch:
+
+env:
+  NODE_VERSION_FILE: apps/web/.nvmrc
+
+jobs:
+  script-portability:
+    name: Portable script contracts (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies without lifecycle scripts
+        timeout-minutes: 10
+        run: npm ci --ignore-scripts
+
+      - name: Run portable script and selector contracts
+        run: npm run test:portable:scripts
+
+      - name: Verify PowerShell selection and Unicode argument passing
+        run: node scripts/ci/run-powershell.mjs scripts/ci/portable-powershell-smoke.ps1 "été avec espaces"
+
+      - name: Run PowerShell filesystem self-test
+        run: npm run audit:repository-tree:self-test
+
+      - name: Parse touched PowerShell owners
+        shell: pwsh
+        run: |
+          $scripts = @(
+            "scripts/ci/portable-powershell-smoke.ps1",
+            "scripts/ci/pre_commit_guard.ps1",
+            "scripts/ci/pre_push_guard.ps1",
+            "scripts/ci/release-finalization-lock.ps1",
+            "scripts/audits/audit-repository-tree.helpers.ps1"
+          )
+          foreach ($scriptPath in $scripts) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $scriptPath), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { throw "$scriptPath contains PowerShell syntax errors: $($errors -join '; ')" }
+          }
+
+      - name: Validate Git hook shell syntax
+        shell: bash
+        run: bash -n .githooks/pre-commit .githooks/pre-push .githooks/post-commit
