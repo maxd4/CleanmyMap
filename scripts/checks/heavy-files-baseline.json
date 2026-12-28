@@ -51,14 +51,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "apps/web/src/lib/actions/types.ts",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 676,
-      "maxBytes": 26384,
-      "status": "REVIEW"
-    },
-    {
       "path": "apps/web/src/lib/environmental-impact-estimator/ecologits-adapter.ts",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",

@@ -90,15 +90,7 @@ function isPureStaticDataOrTypesContent(content, filePath) {
   let hasTypeOnlyDecl = false;
 
   for (const stmt of sourceFile.statements) {
-    if (
-      !ts.isImportDeclaration(stmt)
-      && !ts.isExportDeclaration(stmt)
-      && !ts.isExportAssignment(stmt)
-      && !ts.isTypeAliasDeclaration(stmt)
-      && !ts.isInterfaceDeclaration(stmt)
-      && !ts.isEnumDeclaration(stmt)
-      && !ts.isVariableStatement(stmt)
-    ) {
+    if (!isAllowedStaticDataStatement(stmt, ts)) {
       return "executable";
     }
   }
@@ -139,6 +131,21 @@ function isPureStaticDataOrTypesContent(content, filePath) {
   if (hasTypeOnlyDecl && !hasRuntimeDataValue) return "type-declaration";
   if (hasRuntimeDataValue) return "static-data";
   return null;
+}
+
+function isAllowedStaticDataStatement(statement, ts) {
+  const declarations = [
+    ts.isImportDeclaration,
+    ts.isExportDeclaration,
+    ts.isExportAssignment,
+    ts.isTypeAliasDeclaration,
+    ts.isInterfaceDeclaration,
+    ts.isEnumDeclaration,
+    ts.isVariableStatement,
+  ];
+  if (declarations.some((isDeclaration) => isDeclaration(statement))) return true;
+  if (!ts.isExpressionStatement(statement) || !ts.isVoidExpression(statement.expression)) return false;
+  return ts.isIdentifier(statement.expression.expression);
 }
 
 function classifyRuntime(normalized, name) {

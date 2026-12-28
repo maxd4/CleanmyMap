@@ -132,6 +132,35 @@ test("classifyRepositoryFile unifies product, runtime, nature, criticality and r
   assert.equal(classifyTopHeavyFileKind("apps/web/src/generated/client.ts"), "generated");
 });
 
+test("static declarations allow a type-only marker but keep executable content as runtime", () => {
+  const actionTypesContent = fs.readFileSync("apps/web/src/lib/actions/types.ts", "utf8");
+  const actionTypes = classifyRepositoryFile("apps/web/src/lib/actions/types.ts", {
+    content: actionTypesContent,
+  });
+  assert.equal(actionTypes.nature, "static-data");
+  assert.equal(classifyTopHeavyFileKind("apps/web/src/lib/actions/types.ts", actionTypesContent), "data/config");
+
+  for (const executableContent of [
+    "export function loadData() { return []; }",
+    "export const loadData = () => fetch('/api/data');",
+    "export const value = 1; fetch('/api/data');",
+  ]) {
+    assert.equal(
+      classifyRepositoryFile("apps/web/src/data/sample.data.ts", { content: executableContent }).nature,
+      "executable",
+    );
+  }
+
+  const paths = [
+    "apps/web/src/app/learn/ressources/learn-ressources-client.data.ts",
+    "apps/web/src/lib/partners/paris-cleanwalk-network.data.ts",
+  ];
+  for (const file of paths) {
+    const content = fs.readFileSync(file, "utf8");
+    assert.equal(classifyRepositoryFile(file, { content }).nature, "executable");
+  }
+});
+
 test("CI scope job reads COVERAGE_ENFORCEMENT_SUSPENDED and classifies paths without node_modules installed", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-ci-scope-no-nm-"));
   try {
