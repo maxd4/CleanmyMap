@@ -4,9 +4,21 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { formatLotQualityViolation, identifyNewTopHeavyViolations, runLotQualityDelta } from "./check-lot-quality-delta.mjs";
+import { formatLotQualityViolation, identifyNewTopHeavyViolations, parseLotQualityArguments, runLotQualityDelta } from "./check-lot-quality-delta.mjs";
 
 const assignedFile = "apps/web/src/assigned.ts";
+
+test("parses the publisher quality exemption CLI shape without shifting fields or losing pipes in its reason", () => {
+  const options = parseLotQualityArguments([
+    "--quality-exemption=candidate-doc-removed-check-owners|documentation/specs/example/README_CODEX.md|Owner handoff | verified",
+  ]);
+
+  assert.deepEqual(options.qualityExemptions, [{
+    code: "candidate-doc-removed-check-owners",
+    file: "documentation/specs/example/README_CODEX.md",
+    reason: "Owner handoff | verified",
+  }]);
+});
 
 function createRepository(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lot-quality-delta-"));

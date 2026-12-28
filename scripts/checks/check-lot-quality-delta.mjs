@@ -264,7 +264,7 @@ function parseArguments(argv) {
     else if (argument.startsWith("--files=")) options.files.push(...argument.slice("--files=".length).split(",").filter(Boolean));
     else if (argument === "--files" && argv[index + 1]) options.files.push(...argv[++index].split(",").filter(Boolean));
     else if (argument.startsWith("--quality-exemption=")) {
-      const [, code, file, ...reason] = argument.slice("--quality-exemption=".length).split("|");
+      const [code, file, ...reason] = argument.slice("--quality-exemption=".length).split("|");
       options.qualityExemptions.push({ code, file, reason: reason.join("|") });
     }
     else if (argument.startsWith("--top-heavy-review-margin-exemption=")) options.qualityDeltaExemptionReason = argument.slice("--top-heavy-review-margin-exemption=".length);
