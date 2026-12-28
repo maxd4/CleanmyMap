@@ -7,7 +7,7 @@
     {
       "file": "README_CODEX.md",
       "kind": "file",
-      "sha256": "5a5f688ac8baa80e6c80dce7d266c70c247b6ca96f45bbae1547f0555e314d9d",
+      "sha256": "a3018283c0539f9e46f774a314f73fb8755d04b37f4996daea88a0b89aaa195d",
       "targetPaths": [
         "documentation/specs/cross-platform-compatibility/README_CODEX.md"
       ],
