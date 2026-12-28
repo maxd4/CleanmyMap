@@ -67,7 +67,9 @@ function canonicalInputs(name, args) {
 const auditCommandsWithoutExport = new Set(["audit:mobile-api-discovery", "audit:operations-discovery"]);
 
 export function auditExportEnabled(env, args, name) {
-  if (auditCommandsWithoutExport.has(name) || env.CMM_AUDIT_EXPORT_CHILD) return false;
+  const operation = args.find((arg) => !arg.startsWith("--"));
+  const repositoryTreeSelfTest = name === "audit:repository" && operation === "tree-self-test";
+  if (auditCommandsWithoutExport.has(name) || repositoryTreeSelfTest || env.CMM_AUDIT_EXPORT_CHILD) return false;
   if (args.some((arg) => ["--help", "--list"].includes(arg))) return false;
   if (env.CMM_AUDIT_EXPORT === "1") return true;
   return Boolean(env.CODEX_THREAD_ID && !env.CI && !env.NODE_TEST_CONTEXT);
