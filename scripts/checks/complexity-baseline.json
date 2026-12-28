@@ -601,9 +601,9 @@
     {
       "metric": "complexity",
       "path": "apps/web/src/components/chat/chat-header.tsx",
-      "line": 47,
+      "line": 52,
       "category": "React/JSX",
-      "ceiling": 59,
+      "ceiling": 15,
       "status": "LEGACY",
       "functionIdentity": "named:ChatHeader#1"
     },
@@ -2932,9 +2932,9 @@
     {
       "metric": "functionLength",
       "path": "apps/web/src/components/chat/chat-header.tsx",
-      "line": 47,
+      "line": 52,
       "category": "React/JSX",
-      "ceiling": 210,
+      "ceiling": 120,
       "status": "LEGACY",
       "functionIdentity": "named:ChatHeader#1"
     },
