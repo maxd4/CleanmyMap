@@ -50,15 +50,50 @@ test("unused-vars passes a used import, destructuring and local", async (t) => {
   assert.deepEqual(report.findings, []);
 });
 
-test("targeted lint reports errors and ignores paths outside workspace lint scope", async () => {
-  const errors = await runLotLint({ files: ["apps/web/src/value.ts", "scripts/checks/tool.mjs"],
+test("targeted lint reports errors and ignores paths outside workspace lint scope", async (t) => {
+  const root = repository(t);
+  write(root, "apps/web/src/value.ts", "export const value = 1;\n");
+  const errors = await runLotLint({ root, files: ["apps/web/src/value.ts", "scripts/checks/tool.mjs"],
     workspaceLintRunner: async ({ files }) => ({ measurementStatus: "MEASURED", measuredFiles: files,
       findings: [{ file: files[0], line: 12, ruleId: "max-lines", message: "too long", severity: "warning", workspace: "web" }] }),
   });
   assert.equal(errors.status, "FAIL");
   assert.equal(errors.findings[0].family, "lint");
-  const notApplicable = await runLotLint({ files: ["scripts/checks/tool.mjs"] });
+  const notApplicable = await runLotLint({ root, files: ["scripts/checks/tool.mjs"] });
   assert.equal(notApplicable.status, "NOT_APPLICABLE");
+});
+
+test("targeted lint and V8 coverage skip deleted runtime paths", async (t) => {
+  const root = repository(t);
+  const liveFile = "apps/web/src/live.ts";
+  const deletedFile = "apps/web/src/deleted.ts";
+  const vitestConfig = "apps/mobile/vitest.config.ts";
+  write(root, liveFile, "export const live = 1;\n");
+  let lintedFiles;
+  const lint = await runLotLint({ root, files: [liveFile, deletedFile, vitestConfig], workspaceLintRunner: async ({ files }) => {
+    lintedFiles = files;
+    return { measuredFiles: files, findings: [] };
+  } });
+  assert.equal(lint.status, "PASS");
+  assert.deepEqual(lintedFiles, [liveFile]);
+
+  let coveredFiles;
+  const coverage = await runCoverageFloor({ root, files: [liveFile, deletedFile, vitestConfig], vitestRunner: async ({ args, cwd, files }) => {
+    coveredFiles = files;
+    const reportPath = args.find((arg) => arg.startsWith("--outputFile=")).slice("--outputFile=".length);
+    const coveragePath = args.find((arg) => arg.startsWith("--coverage.reportsDirectory=")).slice("--coverage.reportsDirectory=".length);
+    fs.mkdirSync(path.dirname(path.resolve(cwd, reportPath)), { recursive: true });
+    fs.mkdirSync(path.resolve(cwd, coveragePath), { recursive: true });
+    fs.writeFileSync(path.resolve(cwd, reportPath), JSON.stringify({ testResults: [{ name: "live.test.ts" }] }));
+    fs.writeFileSync(path.resolve(cwd, coveragePath, "coverage-summary.json"), JSON.stringify({
+      [path.resolve(root, liveFile)]: { lines: { covered: 5, total: 10 }, statements: { covered: 5, total: 10 } },
+    }));
+    return { status: 0 };
+  } });
+  assert.equal(coverage.status, "PASS");
+  assert.deepEqual(lintedFiles, [liveFile]);
+  assert.deepEqual(coveredFiles, [liveFile]);
+  assert.deepEqual(coverage.measuredFiles, [liveFile]);
 });
 
 test("cycles blocks a new reachable import cycle and accepts an unchanged cycle", (t) => {
@@ -133,6 +168,31 @@ test("coverage runner invokes related V8 tests for only the selected runtime fil
   assert.equal(command.args.includes("related"), true);
   assert.equal(command.args.some((arg) => arg.startsWith("--coverage.include=")), true);
   assert.equal(command.args.some((arg) => arg.includes("value.test.ts")), false);
+});
+
+test("coverage runner batches larger runtime lots and aggregates every measured file", async (t) => {
+  const root = repository(t);
+  const files = Array.from({ length: 11 }, (_, index) => `apps/web/src/lib/value-${index}.ts`);
+  for (const file of files) write(root, file, `export const value${files.indexOf(file)} = 1;\n`);
+  const calls = [];
+  const report = await runCoverageFloor({ root, files, vitestRunner: async ({ args, cwd, files: batchFiles }) => {
+    calls.push(batchFiles);
+    const reportPath = args.find((arg) => arg.startsWith("--outputFile=")).slice("--outputFile=".length);
+    const coveragePath = args.find((arg) => arg.startsWith("--coverage.reportsDirectory=")).slice("--coverage.reportsDirectory=".length);
+    const coverageSummary = Object.fromEntries(batchFiles.map((file) => [path.resolve(root, file), {
+      lines: { covered: 5, total: 10 }, statements: { covered: 5, total: 10 },
+    }]));
+    fs.mkdirSync(path.dirname(path.resolve(cwd, reportPath)), { recursive: true });
+    fs.mkdirSync(path.resolve(cwd, coveragePath), { recursive: true });
+    fs.writeFileSync(path.resolve(cwd, reportPath), JSON.stringify({ testResults: batchFiles.map((file) => ({ name: `${file}.test.ts` })) }));
+    fs.writeFileSync(path.resolve(cwd, coveragePath, "coverage-summary.json"), JSON.stringify(coverageSummary));
+    return { status: 0 };
+  } });
+
+  assert.deepEqual(calls.map((batch) => batch.length), [4, 4, 3]);
+  assert.deepEqual(calls.flat(), files);
+  assert.equal(report.status, "PASS");
+  assert.deepEqual(report.measuredFiles, files);
 });
 
 test("coverage runner returns NOT_MEASURED when no directly linked test runs", async (t) => {

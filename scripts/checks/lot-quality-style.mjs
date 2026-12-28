@@ -70,7 +70,7 @@ export async function runLotLint({
   files = [],
   workspaceLintRunner = runWorkspaceLint,
 } = {}) {
-  const selected = files.filter((file) => workspaceLintPath(file) !== null);
+  const selected = existingSources(root, files.filter((file) => workspaceLintPath(file) !== null));
   if (selected.length === 0) return { status: "NOT_APPLICABLE", findings: [], measuredFiles: [] };
   const result = await workspaceLintRunner({ root, scope: "all", files: selected });
   const findings = (result.findings ?? []).map((finding) => ({

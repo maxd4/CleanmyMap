@@ -7,6 +7,7 @@ import { isInstrumentableCoveragePath } from "./coverage-policy.mjs";
 import { escapeCoverageGlobPath } from "../ci/targeted-web-coverage-command.mjs";
 
 const COVERAGE_TIMEOUT_MS = 120_000;
+const COVERAGE_BATCH_SIZE = 4;
 
 function runtimeEntries(files) {
   const entries = [];
@@ -85,7 +86,7 @@ export function evaluateCoverageFloor({ root = process.cwd(), files = [], covera
 }
 
 export async function runCoverageFloor({ root = process.cwd(), files = [], vitestRunner = defaultVitestRunner } = {}) {
-  const entries = runtimeEntries(files);
+  const entries = runtimeEntries(files).filter(({ file }) => fs.existsSync(path.resolve(root, file)));
   if (!entries.length) return evaluateCoverageFloor({ files });
   const findings = [];
   const measuredFiles = [];
@@ -95,27 +96,31 @@ export async function runCoverageFloor({ root = process.cwd(), files = [], vites
       const selected = entries.filter((entry) => entry.scope === scope);
       if (!selected.length) continue;
       const workspaceRoot = path.join(root, "apps", scope);
-      const reportsDirectory = path.join(temporary, scope, "coverage");
-      const reportFile = path.join(temporary, scope, "vitest.json");
-      fs.mkdirSync(reportsDirectory, { recursive: true });
-      const args = buildCommand({ root, scope, entries: selected, workspaceRoot,
-        reportsDirectory: path.relative(workspaceRoot, reportsDirectory).replaceAll("\\", "/"),
-        reportFile: path.relative(workspaceRoot, reportFile).replaceAll("\\", "/") });
-      const result = await vitestRunner({ args, cwd: workspaceRoot, scope, files: selected.map((entry) => entry.file), timeout: COVERAGE_TIMEOUT_MS });
-      const report = readJson(reportFile);
-      if (result?.error || (result?.status ?? 1) !== 0) {
-        const detail = result?.error?.message ?? String(result?.stderr ?? result?.stdout ?? "Vitest failed").trim().slice(0, 400);
-        findings.push(...selected.map(({ file }) => failedFinding(file, "NOT_MEASURED", `tests V8 échoués (${detail || "exit non nul"})`)));
-        continue;
+      for (let offset = 0; offset < selected.length; offset += COVERAGE_BATCH_SIZE) {
+        const batch = selected.slice(offset, offset + COVERAGE_BATCH_SIZE);
+        const batchDirectory = path.join(temporary, scope, `batch-${Math.floor(offset / COVERAGE_BATCH_SIZE) + 1}`);
+        const reportsDirectory = path.join(batchDirectory, "coverage");
+        const reportFile = path.join(batchDirectory, "vitest.json");
+        fs.mkdirSync(reportsDirectory, { recursive: true });
+        const args = buildCommand({ root, scope, entries: batch, workspaceRoot,
+          reportsDirectory: path.relative(workspaceRoot, reportsDirectory).replaceAll("\\", "/"),
+          reportFile: path.relative(workspaceRoot, reportFile).replaceAll("\\", "/") });
+        const result = await vitestRunner({ args, cwd: workspaceRoot, scope, files: batch.map((entry) => entry.file), timeout: COVERAGE_TIMEOUT_MS });
+        const report = readJson(reportFile);
+        if (result?.error || (result?.status ?? 1) !== 0) {
+          const detail = result?.error?.message ?? String(result?.stderr ?? result?.stdout ?? "Vitest failed").trim().slice(0, 400);
+          findings.push(...batch.map(({ file }) => failedFinding(file, "NOT_MEASURED", `tests V8 échoués (${detail || "exit non nul"})`)));
+          continue;
+        }
+        if (!report || !Array.isArray(report.testResults) || report.testResults.length === 0) {
+          findings.push(...batch.map(({ file }) => failedFinding(file, "NOT_MEASURED", "aucun test directement lié n’a été exécuté")));
+          continue;
+        }
+        const evaluated = evaluateCoverageFloor({ root, files: batch.map((entry) => entry.file),
+          coverageSummary: readJson(path.join(reportsDirectory, "coverage-summary.json")), testsFound: true });
+        findings.push(...evaluated.findings);
+        measuredFiles.push(...evaluated.measuredFiles);
       }
-      if (!report || !Array.isArray(report.testResults) || report.testResults.length === 0) {
-        findings.push(...selected.map(({ file }) => failedFinding(file, "NOT_MEASURED", "aucun test directement lié n’a été exécuté")));
-        continue;
-      }
-      const evaluated = evaluateCoverageFloor({ root, files: selected.map((entry) => entry.file),
-        coverageSummary: readJson(path.join(reportsDirectory, "coverage-summary.json")), testsFound: true });
-      findings.push(...evaluated.findings);
-      measuredFiles.push(...evaluated.measuredFiles);
     }
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });
