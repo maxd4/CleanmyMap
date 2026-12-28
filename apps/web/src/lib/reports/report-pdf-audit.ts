@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, Unzip, UnzipInflate, UnzipPassThrough, type UnzipFile } from "fflate";
 
 export const REPORT_PDF_AUDIT_LIMITS = {
   pdfBytes: 10 * 1024 * 1024,
@@ -8,6 +8,8 @@ export const REPORT_PDF_AUDIT_LIMITS = {
   zipEntries: 16,
   zipExpandedBytes: 1024 * 1024,
 } as const;
+
+const ZIP_DECOMPRESSION_INPUT_CHUNK_BYTES = 256;
 
 export type ReportPdfAuditStatus = "CONFORME" | "NON_CONFORME" | "NON_VERIFIABLE" | "NON_APPLICABLE";
 export type ReportPdfAuditCheck = {
@@ -92,6 +94,91 @@ function verifyZipFileMap(files: Record<string, Uint8Array>, names: string[]): v
   }
 }
 
+function joinChunks(chunks: readonly Uint8Array[], byteLength: number): Uint8Array {
+  const result = new Uint8Array(byteLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+}
+
+type BoundedZipDecodeState = {
+  expectedNames: Set<string>;
+  seenNames: Set<string>;
+  completedNames: Set<string>;
+  files: Record<string, Uint8Array>;
+  expandedBytes: number;
+  failure: Error | null;
+};
+
+function captureZipFile(file: UnzipFile, state: BoundedZipDecodeState): void {
+  if (state.failure) return;
+  if (!state.expectedNames.has(file.name) || state.seenNames.has(file.name)) {
+    state.failure = new Error("Noms de fichiers ZIP incohérents avec l’inventaire.");
+    file.terminate();
+    return;
+  }
+  state.seenNames.add(file.name);
+  const chunks: Uint8Array[] = [];
+  let fileByteLength = 0;
+  file.ondata = (error, chunk, final) => {
+    if (error) {
+      state.failure = new Error(typeof error === "string" ? error : "Décompression ZIP impossible.");
+      file.terminate();
+      return;
+    }
+    state.expandedBytes += chunk.byteLength;
+    if (state.expandedBytes > REPORT_PDF_AUDIT_LIMITS.zipExpandedBytes) {
+      state.failure = new Error("Archive ZIP décompressée au-delà de 1 Mio.");
+      file.terminate();
+      return;
+    }
+    if (chunk.byteLength > 0) {
+      chunks.push(chunk);
+      fileByteLength += chunk.byteLength;
+    }
+    if (final) {
+      state.completedNames.add(file.name);
+      state.files[file.name] = joinChunks(chunks, fileByteLength);
+    }
+  };
+  try {
+    file.start();
+  } catch (error) {
+    state.failure = error instanceof Error ? error : new Error("Décompression ZIP impossible.");
+    file.terminate();
+  }
+}
+
+function decodeZipFilesBounded(bytes: Uint8Array, names: string[]): Record<string, Uint8Array> {
+  const state: BoundedZipDecodeState = {
+    expectedNames: new Set(names),
+    seenNames: new Set(),
+    completedNames: new Set(),
+    files: {},
+    expandedBytes: 0,
+    failure: null,
+  };
+  const unzipper = new Unzip((file) => captureZipFile(file, state));
+  unzipper.register(UnzipPassThrough);
+  unzipper.register(UnzipInflate);
+  try {
+    for (let offset = 0; offset < bytes.byteLength && !state.failure; offset += ZIP_DECOMPRESSION_INPUT_CHUNK_BYTES) {
+      const end = Math.min(offset + ZIP_DECOMPRESSION_INPUT_CHUNK_BYTES, bytes.byteLength);
+      unzipper.push(bytes.subarray(offset, end), end === bytes.byteLength);
+    }
+  } catch (error) {
+    throw error instanceof Error ? error : new Error("Décompression ZIP impossible.");
+  }
+  if (state.failure) throw state.failure;
+  if (state.seenNames.size !== state.expectedNames.size || state.completedNames.size !== state.expectedNames.size) {
+    throw new Error("Décompression ZIP incomplète ou incohérente avec l’inventaire.");
+  }
+  return state.files;
+}
+
 async function verifyBriefHash(brief: Uint8Array, manifestBytes: Uint8Array): Promise<string> {
   const manifest: unknown = JSON.parse(strFromU8(manifestBytes));
   const inventoryRows = manifest && typeof manifest === "object" && "files" in manifest && Array.isArray(manifest.files) ? manifest.files : [];
@@ -111,7 +198,7 @@ async function decodeZipPackage(file: File): Promise<string> {
   assertSize(file, REPORT_PDF_AUDIT_LIMITS.sourceBytes, "ZIP source");
   const bytes = new Uint8Array(await file.arrayBuffer());
   const inventory = safeZipInventory(bytes);
-  const files = unzipSync(bytes);
+  const files = decodeZipFilesBounded(bytes, inventory.names);
   verifyZipFileMap(files, inventory.names);
   const brief = files["brief.md"];
   const manifest = files["manifest.json"];
@@ -138,9 +225,11 @@ function cleanText(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
 }
 
-function hasDelimitedToken(text: string, token: string): boolean {
-  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<![\\p{L}\\d.,])${escaped}(?![\\p{L}\\d.,])`, "u").test(text);
+function hasAdjacentValueUnit(text: string, value: string, unit: string): boolean {
+  const escape = (token: string) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const valuePattern = escape(value).replace(/\s+/g, "[\\s\\u00a0\\u202f]+");
+  const unitPattern = escape(unit).replace(/\s+/g, "[\\s\\u00a0\\u202f]+");
+  return new RegExp(`(?<![\\p{L}\\d.,])${valuePattern}[\\s\\u00a0\\u202f]+${unitPattern}(?![\\p{L}\\d.,])`, "u").test(text);
 }
 
 function configurationFieldChecks(configuration: Record<string, unknown>, text: string, hasText: boolean): ReportPdfAuditCheck[] {
@@ -179,8 +268,8 @@ function metricCheck(metric: Record<string, unknown>, text: string, hasText: boo
     new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 8 }).format(metric.value as number),
     new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(metric.value as number),
   ].map(cleanText);
-  const present = numericCandidates.some((candidate) => hasDelimitedToken(text, candidate))
-    && hasDelimitedToken(text, cleanText(metric.unit as string));
+  const unit = cleanText(metric.unit as string);
+  const present = numericCandidates.some((candidate) => hasAdjacentValueUnit(text, candidate, unit));
   return { id: `metric.${metric.id}`, label: `Valeur et unité : ${metric.id}`, status: !hasText ? "NON_VERIFIABLE" : present ? "CONFORME" : "NON_CONFORME", kind: "DETERMINISTE", severity: present ? null : "majeure", expected, extracted: present ? expected : null };
 }
 

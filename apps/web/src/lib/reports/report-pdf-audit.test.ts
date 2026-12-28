@@ -48,7 +48,7 @@ describe("auditReportPdf", () => {
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", arrayBufferOf(brief)));
     const sha256 = [...digest].map((part) => part.toString(16).padStart(2, "0")).join("");
     const manifest = strToU8(JSON.stringify({ files: [{ path: "brief.md", sha256 }] }));
-    const bytes = zipSync({ "brief.md": brief, "manifest.json": manifest });
+    const bytes = zipSync({ "brief.md": brief, "manifest.json": manifest, "data.csv": strToU8("metric,value\n") });
     const archive = new File([arrayBufferOf(bytes)], "original.zip", { type: "application/zip" });
     expect((await auditReportPdf(pdf(), archive)).checks.find((check) => check.id === "metric.waste.mass")?.status).toBe("CONFORME");
   });
@@ -85,10 +85,42 @@ describe("auditReportPdf", () => {
     expect(result.checks.find((check) => check.id === "metric.waste.mass")).toMatchObject({ status: "NON_CONFORME", expected: "12.5 kg" });
   });
 
+  it("requires a metric value and unit to appear next to each other", async () => {
+    pdfMocks.getDocument.mockReturnValue({ promise: Promise.resolve({
+      numPages: 1,
+      getPage: async () => ({ getTextContent: async () => ({ items: [{ str: "12,5 bénévoles et 99 kg de déchets" }] }) }),
+    }), destroy: vi.fn(async () => undefined) });
+    const result = await auditReportPdf(pdf(), source());
+    expect(result.checks.find((check) => check.id === "metric.waste.mass")).toMatchObject({
+      status: "NON_CONFORME",
+      kind: "DETERMINISTE",
+      expected: "12.5 kg",
+      extracted: null,
+    });
+  });
+
   it("rejects ZIP declared expansion beyond the limit before decompression", async () => {
     const oversizedBrief = strToU8("x".repeat(REPORT_PDF_AUDIT_LIMITS.zipExpandedBytes + 1));
     const archive = new File([arrayBufferOf(zipSync({ "brief.md": oversizedBrief }))], "oversized.zip", { type: "application/zip" });
     await expect(auditReportPdf(pdf(), archive)).rejects.toThrow(/au-delà de la limite/);
+  });
+
+  it("stops streaming ZIP decompression when actual output exceeds the limit despite forged size headers", async () => {
+    const oversizedBrief = strToU8("x".repeat(REPORT_PDF_AUDIT_LIMITS.zipExpandedBytes * 8));
+    const bytes = zipSync({ "brief.md": oversizedBrief }, { level: 9 });
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    view.setUint32(22, 1, true);
+    let centralEntry = -1;
+    for (let offset = 0; offset <= bytes.byteLength - 4; offset += 1) {
+      if (view.getUint32(offset, true) === 0x02014b50) {
+        centralEntry = offset;
+        break;
+      }
+    }
+    expect(centralEntry).toBeGreaterThanOrEqual(0);
+    view.setUint32(centralEntry + 24, 1, true);
+    const archive = new File([arrayBufferOf(bytes)], "forged-size.zip", { type: "application/zip" });
+    await expect(auditReportPdf(pdf(), archive)).rejects.toThrow(/décompressée au-delà de 1 Mio/);
   });
 
   it("surfaces encrypted or malformed PDFs as errors and releases the parser", async () => {
