@@ -58,8 +58,8 @@ test("Rubriques governance controls and baselines contain existing paths", () =>
     readBaselinePaths("scripts/checks/complexity-baseline.json").filter(isMovedRubriquePath),
   );
   assertRegisteredPathsExist(
-    "heavy-files baseline moved Rubriques entries",
-    readBaselinePaths("scripts/checks/heavy-files-baseline.json").filter(isMovedRubriquePath),
+    "heavy-files baseline",
+    readBaselinePaths("scripts/checks/heavy-files-baseline.json"),
   );
   assertNoObsoleteRubriquesBaselinePaths(
     "complexity baseline",

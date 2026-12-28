@@ -5,16 +5,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { scanContent } from "./secret-audit.mjs";
+import { copyCandidateLifecycleFixture } from "../ci/candidate-lifecycle-test-fixture.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const AUDIT_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "checks", "secret-audit.mjs"), "utf8");
 const QUALITY_EVIDENCE_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "checks", "quality-evidence.mjs"), "utf8");
 const QUALITY_AUDIT_POLICY_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "audits", "quality-audit-policy.mjs"), "utf8");
-const GIT_EXECUTABLE_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "git-executable.mjs"), "utf8");
-const CANDIDATE_LIFECYCLE_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "candidate-lifecycle.mjs"), "utf8");
-const ARTIFACT_STORAGE_POLICY_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "artifact-storage-policy.mjs"), "utf8");
-const ARTIFACT_REFERENCES_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "artifact-references.mjs"), "utf8");
-const SAFE_PATHS_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "safe-paths.mjs"), "utf8");
 
 function runGit(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -46,11 +42,7 @@ function runAudit({
   writeFileSync(join(scriptsRoot, "secret-audit.mjs"), AUDIT_SOURCE);
   writeFileSync(join(scriptsRoot, "quality-evidence.mjs"), QUALITY_EVIDENCE_SOURCE);
   writeFileSync(join(auditsRoot, "quality-audit-policy.mjs"), QUALITY_AUDIT_POLICY_SOURCE);
-  writeFileSync(join(ciRoot, "git-executable.mjs"), GIT_EXECUTABLE_SOURCE);
-  writeFileSync(join(ciRoot, "candidate-lifecycle.mjs"), CANDIDATE_LIFECYCLE_SOURCE);
-  writeFileSync(join(ciRoot, "artifact-storage-policy.mjs"), ARTIFACT_STORAGE_POLICY_SOURCE);
-  writeFileSync(join(ciRoot, "artifact-references.mjs"), ARTIFACT_REFERENCES_SOURCE);
-  writeFileSync(join(ciRoot, "safe-paths.mjs"), SAFE_PATHS_SOURCE);
+  copyCandidateLifecycleFixture({ repositoryRoot: REPO_ROOT, fixtureRoot: testRoot });
 
   try {
     runGit(testRoot, ["init", "--quiet"]);
