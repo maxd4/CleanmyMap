@@ -1,11 +1,5 @@
 export const PLANNED_CAPABILITIES = [
   {
-    id: 'native-map',
-    title: 'Carte native',
-    subtitle: 'Explorer le terrain depuis le mobile',
-    description: 'Une carte native dédiée pourra compléter le pont actuel vers la carte web lorsque son contrat et ses usages seront stabilisés.',
-  },
-  {
     id: 'post-action-summary',
     title: 'Bilan après action',
     subtitle: 'Relire une action une fois terminée',
@@ -34,12 +28,6 @@ export const PLANNED_CAPABILITIES = [
     title: "Préparation d'itinéraires",
     subtitle: 'Préparer un parcours avant le terrain',
     description: 'Une préparation d’itinéraire pourra accompagner les missions lorsque les contrats de carte, de GPS et de partage seront définis.',
-  },
-  {
-    id: 'detailed-history',
-    title: 'Historique détaillé',
-    subtitle: 'Retrouver le détail de ses activités',
-    description: 'Un historique mobile plus détaillé pourra s’appuyer sur les données confirmées du compte sans créer une nouvelle source de vérité.',
   },
   {
     id: 'impacts-reports',

@@ -52,8 +52,8 @@ décision d'identité dans
 | Surface | Owner actuel | Rôle vérifié |
 |---|---|---|
 | Entrée Expo | [`index.ts`](./index.ts), [`mobile-app.tsx`](./mobile-app.tsx), [`app.json`](./app.json) | Enregistre la tâche GPS avant `registerRootComponent`, initialise les polyfills, Clerk, le cache sécurisé et le shell. |
-| Navigation | [`navigation/mobile-shell.tsx`](./navigation/mobile-shell.tsx), [`navigation/mobile-shell-contract.ts`](./navigation/mobile-shell-contract.ts) | Barre native persistante `Agir` / `Carte` / `Compte`; sous-vues `Rejoindre`, `Créer`, `Signaler`; `Accueil`, `Réseau`, `Apprendre` restent planifiées. |
-| Écrans | [`navigation/mobile-shell.tsx`](./navigation/mobile-shell.tsx) | Compte, création et participation d'action, signalement, mission active/carte, finalisation, contact et appel d'urgence. |
+| Navigation | [`navigation/mobile-shell.tsx`](./navigation/mobile-shell.tsx), [`navigation/mobile-shell-contract.ts`](./navigation/mobile-shell-contract.ts) | Barre native persistante `Accueil` / `Carte` / `Agir` / `Réseau` / `Compte`; seuls `Apprendre` et les parcours différés restent planifiés. |
+| Écrans | [`navigation/mobile-shell.tsx`](./navigation/mobile-shell.tsx), [`features/discovery`](./features/discovery) | Accueil et Réseau lisent les projections publiques existantes; Carte combine découverte publique et suivi GPS; Compte présente l'historique privé borné de sa projection déjà chargée. |
 | Hooks/controllers | [`features/tracking/use-companion-mission-controller.ts`](./features/tracking/use-companion-mission-controller.ts) | `useCompanionMissionController`, `useAccountController`, `useTerritorialLegendsController` et `useActionCreateController` portent respectivement mission/GPS, projection Compte, lecture owner-scoped des Légendes et brouillon/création d'action dans leurs domaines. |
 | Services | [`shared/lib/mobile-api-client.ts`](./shared/lib/mobile-api-client.ts), [`features/territorial-legends/mobile-territorial-legends-service.ts`](./features/territorial-legends/mobile-territorial-legends-service.ts) | Client HTTP partagé ; les services Actions, Compte, Légendes territoriales, signalement et tracking restent dans leurs domaines fonctionnels et consomment les contrats serveur Web/Bearer existants. |
 | Stockage | [`shared/lib/storage.ts`](./shared/lib/storage.ts), cache Clerk | `AsyncStorage` conserve surface, brouillons, mission, buffer, tracé, réconciliations et la clé de reprise de création de mission namespacés par owner; `SecureStore` porte le cache de token Clerk et le contact d'urgence natif. |
@@ -66,7 +66,10 @@ décision d'identité dans
 
 Les chemins HTTP effectivement appelés sont : `/api/mobile/actions` et ses
 sous-routes ; `/api/mobile/account` et `/api/mobile/account/deletion-request` ;
-`/api/actions` et ses sous-routes de création, publication, jour et rôles ;
+`/api/actions`, `/api/actions/map`, `/api/actions/:actionId/public`,
+`/api/partners/published-directory` et `/api/community/events` en lecture
+publique anonyme, plus les sous-routes Actions de création, publication, jour
+et rôles ;
 `/api/spots` ; `/api/signalements/me`,
 `/api/signalements/:id/media`, `/api/signalements/:id/media/intents` et
 `/api/signalements/:id/media/:mediaId/finalize` ;
@@ -93,9 +96,9 @@ versionnée. Les dépendances runtime structurantes sont `expo`, `react`,
 
 | État | Capacités et limites |
 |---|---|
-| `CURRENT` | Shell et UI mobiles autonomes, authentification Clerk, missions GPS owner-scoped, carte/tracé, buffer et reprise locale, finalisation serveur, contact d'urgence, participation/création/signalement terrain et ponts web explicitement étiquetés. |
-| `LIMITED / NOT_PRODUCTION_READY` | Les tests locaux et la configuration Expo ne prouvent ni l'acceptation d'un JWT Clerk réel, ni le suivi background sur appareil, ni la reprise après kill/verrouillage/perte réseau en conditions opérationnelles, ni iOS, signature, stores ou conformité de distribution. |
-| `FUTURE` | Validation opérationnelle Android/iOS par plateforme, background headless réellement éprouvé, destinations planifiées et éventuelles évolutions `mission_actions`/photo de mission après décision dédiée. macOS reste hors engagement. |
+| `CURRENT` | Shell natif de cinq destinations accessibles, découverte publique bornée (carte, actions, partenaires, événements), détail public et partage canonique, historique Compte borné, authentification Clerk, GPS owner-scoped, participation/création/signalement et ponts Web étiquetés. |
+| `LIMITED / NOT_PRODUCTION_READY` | Tests ciblés et rendu via test renderer ne prouvent pas le rendu Android/iOS sur appareil, l'acceptation d'un JWT Clerk réel, le GPS background opérationnel, la reprise après kill/verrouillage/perte réseau, signature, stores ou conformité de distribution. |
+| `FUTURE` | Réception visuelle et comportementale Android/iOS par plateforme, background headless réellement éprouvé, autres destinations planifiées et éventuelles évolutions `mission_actions`/photo de mission après décision dédiée. macOS reste hors engagement. |
 
 Ne pas lire `CURRENT` comme une preuve de production : les preuves historiques
 de build sont isolées dans la section `HISTORY` plus bas. Aucun package partagé
@@ -117,13 +120,11 @@ cette liste ne les recopie pas.
 
 | Statut | Capacité différée | Point d'accès mobile préparé | Limite actuelle |
 |---|---|---|---|
-| `PLAN` | Carte native | Onglet `Carte` → `Carte native` | Le parcours opérationnel reste le pont web `/actions/map`. |
 | `PLAN` | Bilan après action | Onglet `Agir` → `Bilan après action` | Aucun bilan ni indicateur n'est calculé localement. |
 | `PLAN` | Gestion avancée des actions | Onglet `Agir` → `Gestion avancée des actions` | Les parcours actuels de participation/création restent inchangés. |
 | `CURRENT` | Boîte de notifications | `Compte` → `Activité et notifications` → `Notifications` | Lecture à la demande et accusés owner-scoped via le service existant; aucun push ni traitement de décision métier. Preuves Android/iOS et RLS réelle non exécutées. |
 | `PLAN` | Discussions | `Compte` → `À propos` → `Discussions` | Le lien web `/sections/messagerie` reste la surface actuelle. |
 | `PLAN` | Préparation d'itinéraires | Onglet `Carte` → `Préparation d'itinéraires` | Aucun itinéraire, calcul ou stockage de route n'est implémenté. |
-| `PLAN` | Historique détaillé | `Compte` → `Activité et notifications` → `Historique détaillé` | L'historique résumé actuel reste `CURRENT`. |
 | `PLAN` | Impacts et rapports | `Compte` → `Activité et notifications` → `Impacts et rapports` | Les indicateurs actuels restent ceux fournis par le serveur et ne sont pas recalculés. |
 
 **Horizon indicatif : septembre 2027.** Cette date désigne un horizon de
@@ -165,16 +166,16 @@ second modèle métier, ni gamification parallèle côté mobile.
 ## Shell mobile V1
 
 Le shell expose une seule barre de navigation permanente en bas de l'écran avec
-trois destinations persistantes : `Agir`, `Carte` et `Compte`. Les icônes sont
+cinq destinations persistantes : `Accueil`, `Carte`, `Agir`, `Réseau` et
+`Compte`. Les icônes sont
 Lucide React Native, l'état sélectionné est exposé aux technologies
 d'assistance et la `SafeAreaView` conserve l'accessibilité de la barre sur les
 appareils à encoche ou à barre système. Le registre
-`MOBILE_DESTINATION_REGISTRY` contient également `Accueil`, `Réseau` et
-`Apprendre` comme destinations planifiées, sans les afficher tant que leurs
-parcours natifs ne sont pas réellement implémentés. Il n'y a jamais plus de
-cinq destinations primaires sans accès secondaire explicite.
+`MOBILE_DESTINATION_REGISTRY` conserve `Apprendre` comme destination planifiée.
+Les parcours Web annuaire et messagerie restent annoncés comme ponts explicites
+depuis Réseau; ils ne sont pas présentés comme une messagerie native.
 
-Les huit entrées `PLAN` de la roadmap sont accessibles comme sous-pages
+Les six entrées `PLAN` restantes de la roadmap sont accessibles comme sous-pages
 discrètes depuis les surfaces concernées ; elles ne deviennent pas des onglets
 primaires et ne masquent aucun parcours `CURRENT`. Leur retour revient à la
 surface précédente et le retour système conserve le même comportement que les
@@ -256,8 +257,9 @@ revient à l'accueil Agir, puis le retour système revient à l'onglet Agir avan
 de quitter le shell. Une mission active quitte ce shell pour conserver la carte
 GPS plein écran et ses interfaces de finalisation.
 
-La destination `Carte` ouvre `/actions/map` pour la consultation existante. Le
-mobile n'implémente pas de deuxième messagerie. `Compte` est un hub à sections
+La destination `Carte` combine découverte publique bornée par zone et les
+parcours existants de suivi GPS et du pont `/actions/map`. Le mobile
+n'implémente pas de deuxième messagerie. `Compte` est un hub à sections
 (`Mon profil`, `Activité et notifications`, `Légendes territoriales`,
 `Préférences`, `Rechercher`, `Aide et feedback`, `À propos et informations
 légales`) et charge une projection
@@ -1231,7 +1233,7 @@ pas une exécution PostgreSQL à deux sessions. Tant que cette exécution n'est 
 disponible dans l'environnement autorisé, la preuve doit rester marquée
 `DB_SEMANTICS_NOT_EXECUTED`.
 
-Le contrat du shell protège aussi les trois destinations V1 et les ponts vers les
+Le contrat du shell protège aussi les cinq destinations V1 et les ponts vers les
 surfaces web existantes.
 
 ## Formalités et accompagnement

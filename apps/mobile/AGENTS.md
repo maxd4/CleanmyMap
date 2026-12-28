@@ -40,14 +40,17 @@ V1.
 
 ## Shell V1
 
-Le shell mobile expose uniquement trois destinations persistantes et accessibles
-dans une barre inférieure native unique : `Agir`, `Carte` et `Compte`. Les icônes
+Le shell mobile expose cinq destinations persistantes et accessibles
+dans une barre inférieure native unique : `Accueil`, `Carte`, `Agir`, `Réseau`
+et `Compte`. Accueil, Carte publique, Réseau public et l'historique Compte
+réutilisent les DTO et lectures serveur existants. Les icônes
 de cette barre viennent exclusivement de `lucide-react-native`, avec la version
 Expo-compatible de `react-native-svg`, et l'inset de la `SafeAreaView` protège
 les appareils à zone sûre. Le registre explicite
-`MOBILE_DESTINATION_REGISTRY` conserve aussi les blocs web futurs sans les
-exposer avant leur implémentation ; la navigation primaire reste plafonnée à
-cinq destinations.
+`MOBILE_DESTINATION_REGISTRY` conserve `Apprendre` comme destination planifiée ;
+les parcours Annuaire et Messagerie restent des ponts Web identifiés depuis
+Réseau. La navigation primaire reste plafonnée à cinq destinations. Aucune
+réponse de test renderer ne vaut preuve de rendu Android/iOS sur appareil.
 
 `Agir` présente les entrées terrain `Démarrer une action`, `Rejoindre une
 action`, `Créer une action` et `Signaler un déchet`.
@@ -234,7 +237,7 @@ et intégrité restent obligatoires lorsque le changement les touche.
 Vitest avec un environnement simulé prouve uniquement le comportement du code
 dans ce harness ; il ne valide pas les permissions GPS, les insets Safe Area
 ou le rendu de carte sur un appareil réel. Pour tout flux dépendant de
-l'identité, tester le changement de userId Clerk et vérifier que les
+l'identité, tester le changement de `userId` Clerk et vérifier que les
 requêtes, abonnements et données de l'ancien propriétaire sont nettoyés avant
 que le nouvel utilisateur reçoive son état.
 

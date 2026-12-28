@@ -20,7 +20,9 @@ campagne, ni attribution locale. L'historique annuel, y compris les preuves
 invalidées conservées pour audit, reste celui retourné par la source serveur.
 
 La V1 couvre le mode activité GPS live avec carte et tracé temps réel, la
-reprise/offline, la finalisation serveur, les contacts d'urgence, l'espace
+reprise/offline, la finalisation serveur, les contacts d'urgence, la découverte
+publique bornée (actions, carte, partenaires, événements), le partage de détail
+public et l'historique personnel borné de Compte, l'espace
 Compte natif et les trois
 parcours Agir natifs : `Rejoindre une action`, création/publication d'une action
 et signalement terrain. La création réutilise les routes et services Actions
@@ -28,9 +30,11 @@ canoniques ; le signalement utilise `trash_spotter_spots` et les intents média
 existants. La photo de mission ne fait pas partie de cette V1 ;
 `mission_actions` reste une évolution future sans dépendance du runtime mobile.
 
-Le shell expose une seule barre inférieure Lucide (`Agir`, `Carte`, `Compte`).
-Le registre de destinations distingue les entrées courantes des blocs web
-planifiés (`Accueil`, `Réseau`, `Apprendre`) ; ces derniers ne sont pas rendus.
+Le shell expose une seule barre inférieure Lucide (`Accueil`, `Carte`, `Agir`,
+`Réseau`, `Compte`). Accueil, carte publique, Réseau et historique Compte
+consomment des projections existantes et ne créent pas de modèle métier mobile.
+Le registre conserve `Apprendre` comme destination planifiée. Les liens
+Annuaire et Messagerie restent des ponts Web explicitement annoncés.
 Agir navigue vers une seule sous-vue à la fois, sans démonter les parcours et
 leurs brouillons lors d'un changement d'onglet. Compte regroupe les utilitaires
 du chrome web dans ses six sections natives ou dans un pont explicitement

@@ -5,9 +5,14 @@ export type MapRegion = {
   longitudeDelta: number
 }
 
-export type MapBounds = { south: number; west: number; north: number; east: number }
+export type MapBounds = {
+  south: number
+  west: number
+  north: number
+  east: number
+}
 export type DiscoveryKind = 'future' | 'completed' | 'spot' | 'clean_place'
-export type DiscoveryPoint = {
+type DiscoveryPoint = {
   key: string
   label: string
   date: string | null
@@ -55,26 +60,30 @@ function record(value: unknown): Record<string, unknown> | null {
 function nonempty(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null
 }
+function discoveryKind(type: unknown, phase: unknown): DiscoveryKind | null {
+  if (type === 'spot' || type === 'other') return 'spot'
+  if (type === 'clean_place') return 'clean_place'
+  if (type !== 'action') return null
+  if (phase === 'pre_action') return 'future'
+  if (phase === 'post_action_complete') return 'completed'
+  return null
+}
+function validCoordinate(value: unknown, max: number): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= max ? value : null
+}
 function pointFrom(value: unknown): DiscoveryPoint | null {
   const item = record(value)
   if (!item || item.status !== 'approved') return null
   const contract = record(item.contract)
   const location = record(contract?.location)
   const metadata = record(contract?.metadata)
-  const rawType = contract?.type ?? item.record_type
-  const phase = metadata?.actionPhase
-  const kind: DiscoveryKind | null = rawType === 'spot' || rawType === 'other' ? 'spot'
-    : rawType === 'clean_place' ? 'clean_place'
-    : rawType === 'action' && phase === 'pre_action' ? 'future'
-    : rawType === 'action' && phase === 'post_action_complete' ? 'completed' : null
-  const latitude = location?.latitude ?? item.latitude
-  const longitude = location?.longitude ?? item.longitude
+  const kind = discoveryKind(contract?.type ?? item.record_type, metadata?.actionPhase)
+  const latitude = validCoordinate(location?.latitude ?? item.latitude, 90)
+  const longitude = validCoordinate(location?.longitude ?? item.longitude, 180)
   const id = nonempty(item.id)
   const source = nonempty(contract?.source ?? item.source)
   const label = nonempty(location?.label ?? item.location_label)
-  if (!kind || !id || !source || !label || typeof latitude !== 'number'
-    || typeof longitude !== 'number' || !Number.isFinite(latitude) || !Number.isFinite(longitude)
-    || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null
+  if (!kind || !id || !source || !label || latitude === null || longitude === null) return null
   return { key: JSON.stringify([source, id]), kind, label, latitude, longitude,
     date: nonempty(record(contract?.dates)?.observedAt ?? item.action_date) }
 }
@@ -91,7 +100,8 @@ export function decodeDiscoverySnapshot(value: unknown): DiscoverySnapshot {
   let omitted = false
   for (const raw of response.items) {
     const point = pointFrom(raw)
-    if (!point || keys.has(point.key)) { omitted = true; continue }
+    if (!point) { omitted = true; continue }
+    if (keys.has(point.key)) { omitted = true; continue }
     keys.add(point.key)
     points.push(point)
   }

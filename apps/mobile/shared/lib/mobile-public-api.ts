@@ -1,6 +1,6 @@
 import { getMobileApiBaseUrl } from './mobile-environment'
 
-export class PublicApiError extends Error {
+class PublicApiError extends Error {
   readonly status: number
   constructor(status: number) {
     super(status === 404 ? 'Cette ressource n’est plus disponible.' : 'Le service est indisponible. Réessayez.')

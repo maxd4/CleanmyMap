@@ -28,7 +28,7 @@ export function useMapDiscovery() {
     }
   }, [])
   useEffect(() => {
-    void search()
+    search().then(() => undefined, () => undefined)
     return () => { request.current?.abort(); request.current = null }
   }, [search])
   return { state, search, setRegion: (next: MapRegion) => { region.current = next } }

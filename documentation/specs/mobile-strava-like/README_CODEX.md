@@ -1,31 +1,33 @@
 # Mobile Strava-like : chantier de développement intégral
 
-La copie candidate de `apps/mobile/App.tsx`, identique à l'owner publié,
-a été retirée après réussite des six tests ciblés du shell et de ses contrats.
-Les preuves sur appareils et les tranches restantes restent à réceptionner.
+Les tranches consolidées A/B ont été intégrées aux owners natifs : découverte
+publique, détail, Réseau, historique borné et shell à cinq destinations. Les
+artefacts A/B consommés sont retirés du manifeste. Les validations ciblées
+locales passent ; les preuves de rendu sur appareils Android/iOS restent
+`NOT_RUN`. Les tranches C-H demeurent candidates et ne sont pas activées par
+cette réception.
 
-Statut : CANDIDATE / PLAN. Base 95166fb7c2864ccf1b8fd56dd677731aa530ce1d. Aucun fichier runtime n'est activé par ce dossier. L'autorisation de concevoir l'application complète ne constitue pas une preuve de production.
+Statut : programme mixte : A/B reçues en `DEVELOPMENT` avec limite de rendu natif ; C-H restent `CANDIDATE / PLAN`. Base historique 95166fb7c2864ccf1b8fd56dd677731aa530ce1d. Cette réception ne constitue pas une preuve de production.
 
 ## Architecture et réception progressive
 
-Un produit, deux runtimes. Expo possède navigation, UI et lifecycle natifs. Clerk est l'identité canonique, les services Actions/GPS/Compte/Chat/Gamification/Reports du Web restent les owners métier ; Supabase et RLS restent les frontières de persistance. Aucun second calculateur, système de récompenses, table d'activité ou stockage de messages. Les migrations restent dans l'arbre canonique seulement après revue et preuves. La cible Accueil / Carte / Agir / Réseau / Profil demeure conditionnée à l'existence de surfaces réellement consommées. La première tranche conserve les trois destinations et n'introduit aucune dépendance.
+Un produit, deux runtimes. Expo possède navigation, UI et lifecycle natifs. Clerk est l'identité canonique, les services Actions/GPS/Compte/Chat/Gamification/Reports du Web restent les owners métier ; Supabase et RLS restent les frontières de persistance. Aucun second calculateur, système de récompenses, table d'activité ou stockage de messages. A/B ont établi les cinq destinations Accueil / Carte / Agir / Réseau / Compte et consomment les projections publiques existantes. Les validations de test renderer ne prouvent pas le rendu sur Android/iOS.
 
-## Tranche A : candidats concrets
+## Tranche A : reçue en DEVELOPMENT
 
 - Carte : projection publique GET /api/actions/map, zone explicitement recherchée, 80 résultats maximum, point de référence typé, détail local et liste accessible, filtre de présentation, erreurs, annulation et réponses obsolètes, avertissements partiels/tronqués. Pas de permission de géolocalisation, aucune lecture de missions/gps_points, pas de jeton dans cette requête publique. Le pont Web et le suivi GPS restent disponibles. La carte ne représente ni toute la géométrie ni l'état actuel de propreté. La recherche traversant l'antiméridien est refusée explicitement : le serveur ne supporte pas une telle zone.
 - Historique : remplacement des trois cartes tronquées de Compte par une chronologie filtrable sur la projection privée déjà chargée, sans seconde requête, sans fusion mission/participation/organisation ni agrégat d'impact. Les mesures finales restent les valeurs serveur ; zéro explicite préservé. Les listes renvoyées par l'API restent bornées et ne sont pas présentées comme exhaustives. L'invitation, les préférences et les Légendes territoriales restent intactes.
-- Le registre des capacités futures retire uniquement les deux entrées remplacées. Les tests du shell sont adaptés au menu restant. Chaque artefact est lié à son chemin cible par le manifeste.
+- Le registre des capacités futures retire uniquement les deux entrées remplacées. Les tests du shell et de l'écran cartographique sont adaptés. Les artefacts A consommés ont été retirés du manifeste.
 
 Décisions : EXTEND_EXISTING pour shell, compte et registre ; CREATE_MODULE pour projection cartographique, transport, lifecycle de lecture et présentation, et timeline de compte. Pas d'activation de nouveau domaine backend.
 
-Réception A : comparer les empreintes sur le checkout courant et intégrer les deltas du manifeste, pas écraser les writers concurrents. Vérifier les tests comportementaux ciblés, transport HTTP public, réponses partielles et privées, annulation de requêtes lors du changement d'onglet, accessibilité des marqueurs/liste, affichage Android/iOS, régression Compte et GPS. Les fixtures du test runtime de shell isolent le nouveau composant : elles ne prouvent pas son rendu. Produire aussi des tests d'intégration du nouveau composant et du transport/lifecycle. Mettre à jour apps/mobile/README.md, AGENTS.md, architecture_gps_companion.md et les fiches de benchmark 02/09 uniquement après intégration de la capacité exacte ; ne pas requalifier en production.
+Réception A : tests ciblés de contrats, transport, shell, historique et rendu de composant cartographique passés. La fixture de shell seule ne prouve pas l'affichage natif. Android/iOS sur appareil restent `NOT_RUN`; les protections GPS et le pont Web sont conservés.
 
 ## Programme restant, non implémenté par cette tranche
 
 | Lot | Owner et contrat à prolonger | Condition de réception |
 |---|---|---|
 | B GPS et bilan | features/tracking, missions, reconcile et Actions Harvest | preuves appareil, reprise offline, distance serveur, lien bilan distinct ; pause/reprise exige un contrat de temps explicite |
-| C Accueil et détail | projection publique Actions, détail et participation existants | flux publié, sélection et retour natifs, pagination réelle, état privé/refusé ; aucun feed social fictif |
 | D Actions | features/actions, formalities, day, review, signalements | formulaires et suivi existants consolidés ; édition cartographique et collecte selon contrats Web, pas de mutation locale fictive |
 | E Réseau | annuaire et Chat canoniques, scopes communauté/action/DM | identité et ACL, pagination, retrait et changement de compte prouvés ; réception du chantier messagerie-ui avant extension de ses contrats |
 | F Notifications | préférences existantes et owner serveur de notifications | boîte et lectures autorisées, push seulement après consentement, token lifecycle et preuve Android/iOS |
@@ -36,11 +38,11 @@ Réception A : comparer les empreintes sur le checkout courant et intégrer les 
 
 Ces lots sont des limites et critères de réception, pas des implémentations ni des prompts demandant à Codex de concevoir l'ensemble. Les futures contributions doivent produire de vrais candidats avant transmission. STOP globale : les 22 guides sont réconciliés avec des fonctionnalités effectives ou une exclusion produit explicite ; flux de bout en bout, permissions, reprise, appareil physique et distribution prouvés. Les métriques et maquettes de novembre ne sont pas des données runtime.
 
-## Preuves de préparation
+## Preuves de préparation historique
 
-Lecture des owners, DTO public, route cartographique, viewport, projection Compte, shell et tests consommateurs à la base. Contrôles de présence des chemins, ancres uniques, SHA-256 des sources et artefacts, inspection statique et encodage. Aucun test Vitest, TypeScript, lint, native build, EAS, PostgreSQL ou appareil exécuté ici ; HOOK_NOT_AVAILABLE. Les tests fournis restent NOT_RUN jusqu'à exécution. Le lot A reste partiel sur le plan de l'intégration et de la réception ; aucun statut RELEASE_READY.
+À la préparation historique, seuls des contrôles statiques et d'empreintes avaient été exécutés ; les tests fournis étaient alors `NOT_RUN`. Cette preuve historique ne décrit pas la réception A/B ci-dessus. Aucun build natif ni rendu sur appareil n'a été exécuté dans la réception actuelle ; aucun statut `RELEASE_READY`.
 
-## Tranche B : Accueil, détail public, Réseau et navigation
+## Tranche B : reçue en DEVELOPMENT
 
 Les candidats ajoutent les deux destinations réellement alimentées, Accueil et Réseau, et portent le shell à cinq entrées ordonnées Accueil / Carte / Agir / Réseau / Compte. Le libellé Compte est conservé tant que la refonte complète du profil ne le remplace pas ; l'identifiant et les préférences de navigation historiques restent valides. L'entrée initiale Agir et le retour matériel existant restent inchangés.
 
@@ -48,11 +50,11 @@ Accueil consomme GET /api/actions en lecture publique stricte, sur deux sélecti
 
 Réseau expose les partenaires réellement publiés via /api/partners/published-directory (sous-ensemble explicite de l'annuaire) et les événements publics via /api/community/events. Le curseur serveur est transmis sans modification ; doublons, curseurs bloqués, réponse invalide et résultats obsolètes sont refusés. Les profils privés, liens non vérifiés, adhésions, RSVP et discussions ne sont pas inventés. Les ponts Web demeurent accessibles.
 
-Transport partagé public sans token ni cookie, cycle de lecture annulable, projections étroites. Tests candidats des DTO, visibilité, pagination et transport ajoutés, et adaptation des consommateurs du shell et de l'historique. Les changements de A et B sont consolidés : intégrer les versions actuelles du manifeste, non la version initiale de A séparément.
+Transport partagé public sans token ni cookie, cycle de lecture annulable, projections étroites. Tests ciblés des DTO, visibilité, pagination, transport, navigation et historique passés. Les artefacts B consommés ont été retirés du manifeste ; les corrections appliquées ont été adaptées aux owners actuels.
 
-Limites de B : pas de preuve de rendu ou d'intégration native ; pas encore de feed personnalisé, réactions, abonnements, bilan/itinéraire complet, notification ou messagerie native. La progression et la publication Web restent owners. Ne pas transformer les ponts en capacités natives annoncées. Les statuts du tableau du programme restant se lisent avec cette tranche : C et I sont partiels, E public est partiel.
+Limites de B : test renderer ciblé seulement, sans rendu sur appareils Android/iOS. Pas de feed personnalisé, réactions, abonnements, bilan/itinéraire complet, notification ou messagerie native. La progression et la publication Web restent owners. Ne pas transformer les ponts en capacités natives annoncées.
 
-Réception : tests comportementaux des listes, retour du détail, partage annulé/refusé, changements de phase et pagination concurrente, plus tests natifs sur appareils. Mettre à jour les propriétaires documentaires de navigation et de découverte uniquement après réception de ces candidats ; les entrées PLAN restantes doivent rester identifiées.
+Réception A/B actuelle : les contrats de liste, de visibilité, de transport, de curseur et de shell ont des tests ciblés ; le rendu du composant carte est couvert par test renderer. Le détail et le partage canonique sont vérifiés par le contrat et l'owner UI, mais le refus natif de feuille de partage et l'affichage Android/iOS restent non prouvés. Les owners documentaires actifs ont été mis à jour ; les entrées PLAN restantes demeurent identifiées.
 
 ## Tranche C : notifications et séparation des sessions
 
@@ -82,4 +84,4 @@ Depuis la fiche publique, le panneau charge la projection privée de l’action 
 
 Les contrats notifications, géométrie et participation du candidat sont consommés par les flux runtime existants : boîte owner-scoped montée depuis Activité de Compte, aperçu à la demande du tracé d'une mission terminée et vérification de l'intention/réponse serveur dans la participation existante. Aucun moteur métier, endpoint, migration, permission ou système de push n'a été ajouté. Dix suites Vitest ciblées passent (47 tests) ; `mobile:typecheck`, `mobile:security` (30 tests) et `mobile:lint` passent. La couverture V8 reste informative.
 
-Ces validations ne prouvent pas l'acceptation d'une session Clerk réelle, les policies RLS sur Supabase distant, ni l'intégration/rendu des composants natifs sur appareils Android et iOS. Ces preuves restent `NOT_RUN`; aucune capacité native correspondante n'est déclarée validée. Les candidats de découverte, chat, bilan, progression et autres tranches demeurent non reçus et ce dossier de spécification reste nécessaire.
+Ces validations historiques concernent les contrats reçus antérieurement. Elles ne prouvent pas l'acceptation d'une session Clerk réelle, les policies RLS sur Supabase distant, ni le rendu Android/iOS. Les candidats des tranches C-H encore présents demeurent hors de cette réception ; ce dossier reste nécessaire pour leur suivi.

@@ -1,7 +1,7 @@
 import type { MobileAccountPayload } from './mobile-account-service'
 
 export type ActivityKind = 'participation' | 'mission' | 'organization'
-export type ActivityHistoryEntry = {
+type ActivityHistoryEntry = {
   key: string
   id: string
   kind: ActivityKind

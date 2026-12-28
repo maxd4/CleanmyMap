@@ -16,7 +16,7 @@ export function MapDiscoveryScreen() {
   const [limit, setLimit] = useState(PAGE_SIZE)
   const points = state.status === 'ready' ? state.snapshot.points.filter(point => filter === 'all' || point.kind === filter) : []
   const selected = points.find(point => point.key === selectedKey)
-  function reload() { setSelectedKey(null); setLimit(PAGE_SIZE); void search() }
+function reload() { setSelectedKey(null); setLimit(PAGE_SIZE); search().then(() => undefined, () => undefined) }
   return <View style={styles.root} testID="mobile-discovery-map">
     <Text style={styles.heading}>Explorer le terrain</Text>
     <Text style={styles.helper}>Déplacez la carte puis recherchez dans la zone visible.</Text>

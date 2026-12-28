@@ -2,7 +2,10 @@ import React from 'react'
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 
 export function DiscoveryButton({ label, onPress, primary = false, selected }: {
-  label: string; onPress: () => void; primary?: boolean; selected?: boolean
+  label: string
+  onPress: () => void
+  primary?: boolean
+  selected?: boolean
 }) {
   return <TouchableOpacity style={[styles.button, primary && styles.primary, selected && styles.selected]}
     onPress={onPress} accessibilityRole={selected === undefined ? 'button' : 'tab'}

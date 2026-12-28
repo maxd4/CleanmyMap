@@ -4,6 +4,7 @@ import { Bell, CircleHelp, ExternalLink, Info, Search, Settings2, UserRound, typ
 import { useAccountController, type AccountData, type AccountSection } from './use-account-controller'
 import { EmergencyContactPanel } from './emergency-contact'
 import { NotificationInboxScreen } from '../notifications/notification-inbox-screen'
+import { ActivityHistoryScreen } from './activity-history-screen'
 import { MobileDemographicCategorySetting } from './mobile-demographic-category-setting'
 import { PlannedCapabilityMenu, type PlannedCapabilityId } from '../../navigation/planned-capabilities'
 import { TerritorialLegendConsentSetting } from '../territorial-legends/territorial-legend-consent-setting'
@@ -124,11 +125,9 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
     </Card>
 
     {section === 'activity' ? <NotificationInboxScreen key={account.identity.userId} ownerId={account.identity.userId} /> : null}
-    <HistoryCard account={account} />
-    <MissionCard account={account} />
-    <CreatedActionCard account={account} />
+    <ActivityHistoryScreen key={account.identity.userId} account={account} />
     <InvitationCard account={account} />
-    <PlannedCapabilityMenu ids={['notifications', 'detailed-history', 'impacts-reports']} onOpen={openPlanned} />
+    <PlannedCapabilityMenu ids={['notifications', 'impacts-reports']} onOpen={openPlanned} />
     </SectionContent>
 
     <SectionContent visible={section === 'territorialLegends'}>
@@ -205,9 +204,6 @@ function SectionMenu({ section, onChange }: { section: AccountSection; onChange:
   return <View style={styles.sectionMenu} accessibilityRole="tablist">{ACCOUNT_SECTIONS.map(({ id, label, description, icon: Icon }) => <TouchableOpacity key={id} style={[styles.sectionButton, section === id && styles.sectionButtonSelected]} onPress={() => onChange(id)} accessibilityRole="tab" accessibilityState={{ selected: section === id }}><Icon size={19} color={section === id ? '#34d399' : '#94a3b8'} /><View style={styles.sectionCopy}><Text style={[styles.sectionLabel, section === id && styles.sectionLabelSelected]}>{label}</Text><Text style={styles.sectionDescription}>{description}</Text></View></TouchableOpacity>)}</View>
 }
 
-function HistoryCard({ account }: { account: AccountData }) { return <Card title="Historique des actions"><ListOrEmpty empty="Aucune inscription ou participation enregistrée." items={account.history.slice(0, 8).map((item) => <View key={`${item.id}-${item.joinedAt}`} style={styles.listRow}><View style={styles.listCopy}><Text style={styles.itemTitle}>{item.actionTitle || item.location_label}</Text><Text style={styles.meta}>{item.action_date} · {item.participationStatus}</Text></View><Text style={styles.status}>{item.actionPhase}</Text></View>)} /></Card> }
-function MissionCard({ account }: { account: AccountData }) { return <Card title="Missions GPS"><ListOrEmpty empty="Aucune mission GPS dans ce compte." items={account.missions.slice(0, 6).map((mission) => <View key={mission.id} style={styles.listRow}><View style={styles.listCopy}><Text style={styles.itemTitle}>{mission.label}</Text><Text style={styles.meta}>{mission.status} · {mission.ended_at ? 'finalisée' : 'en reprise ou en cours'}</Text></View><Text style={styles.status}>{formatMetric(mission.distance_m, 'm')}</Text></View>)} /></Card> }
-function CreatedActionCard({ account }: { account: AccountData }) { return <Card title="Actions organisées"><ListOrEmpty empty="Aucune action organisée depuis ce compte." items={account.createdActions.slice(0, 6).map((action) => <View key={action.id} style={styles.listRow}><View style={styles.listCopy}><Text style={styles.itemTitle}>{action.title || action.locationLabel}</Text><Text style={styles.meta}>{action.actionDate} · {action.status}</Text></View><Text style={styles.status}>{action.actionPhase}</Text></View>)} /></Card> }
 function InvitationCard({ account }: { account: AccountData }) { return <Card title="Invitations en attente"><ListOrEmpty empty="Aucune invitation en attente." items={account.invitations.slice(0, 6).map((invitation, index) => <View key={String(invitation.registration_id ?? index)} style={styles.listRow}><View style={styles.listCopy}><Text style={styles.itemTitle}>{String(invitation.action_title ?? 'Action CleanMyMap')}</Text><Text style={styles.meta}>{String(invitation.action_date ?? 'Date à confirmer')}</Text></View><Text style={styles.status}>À traiter dans Agir</Text></View>)} /></Card> }
 function ListOrEmpty({ empty, items }: { empty: string; items: React.ReactNode[] }) { return items.length > 0 ? <View>{items}</View> : <Text style={styles.helper}>{empty}</Text> }
 function Card({ title, children }: { title: string; children: React.ReactNode }) { return <View style={styles.card}><Text style={styles.cardTitle}>{title}</Text>{children}</View> }
@@ -216,7 +212,6 @@ function SwitchRow({ label, value, onChange, disabled }: { label: string; value:
 function Stat({ label, value }: { label: string; value: string }) { return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View> }
 function LinkButton({ label, onPress }: { label: string; onPress: () => void }) { return <TouchableOpacity style={styles.outlineButton} onPress={onPress} accessibilityRole="link"><ExternalLink size={18} color="#a7f3d0" /><Text style={styles.secondaryLabel}>{label}</Text></TouchableOpacity> }
 function valueOrUnknown(value: unknown, suffix = '') { return typeof value === 'number' && Number.isFinite(value) ? `${value}${suffix ? ` ${suffix}` : ''}` : 'Inconnu' }
-function formatMetric(value: number | null, suffix: string) { return value === null ? 'Inconnu' : `${Math.round(value)} ${suffix}` }
 
 const styles = StyleSheet.create({
   visibleSection: { display: 'flex' }, hiddenSection: { display: 'none' },

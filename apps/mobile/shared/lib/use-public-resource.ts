@@ -23,9 +23,19 @@ export function usePublicResource<T>(key: string, enabled: boolean, load: (signa
     }
   }, [key, enabled, load])
   useEffect(() => {
-    void reload()
-    return () => { pending.current?.abort(); pending.current = null }
-  }, [reload])
+    if (!enabled) return
+    pending.current?.abort()
+    const controller = new AbortController()
+    pending.current = controller
+    load(controller.signal).then(data => {
+      if (!controller.signal.aborted && pending.current === controller) setResource({ key, state: { status: 'ready', data } })
+    }).catch(error => {
+      if (!controller.signal.aborted && pending.current === controller) {
+        setResource({ key, state: { status: 'error', message: error instanceof Error ? error.message : 'Le service est indisponible.' } })
+      }
+    })
+    return () => { controller.abort(); if (pending.current === controller) pending.current = null }
+  }, [key, enabled, load])
   const state: ResourceState<T> = resource.key === key ? resource.state : { status: 'loading' }
   return { state, reload }
 }

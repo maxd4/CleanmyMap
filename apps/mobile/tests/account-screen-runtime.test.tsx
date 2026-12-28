@@ -208,9 +208,9 @@ describe('mobile account screen runtime', () => {
     const { renderer, onOpenWeb } = await renderScreen()
     expect(renderer.root.findAll((node) => textContent(node).includes('Rôle attribué : role-personnalise'))).not.toHaveLength(0)
     await act(async () => { await callTestHandler(findButton(renderer, 'Activité et notifications'), 'onPress'); await settle() })
-    for (const empty of ['Aucune inscription ou participation enregistrée.', 'Aucune mission GPS dans ce compte.', 'Aucune action organisée depuis ce compte.', 'Aucune invitation en attente.']) {
-      expect(renderer.root.findAll((node) => textContent(node).includes(empty))).not.toHaveLength(0)
-    }
+    expect(renderer.root.findAll((node) => textContent(node).includes('Aucune activité reçue ne correspond à cette recherche.'))).not.toHaveLength(0)
+    expect(renderer.root.findAll((node) => textContent(node).includes('Aucune invitation en attente.'))).not.toHaveLength(0)
+    expect(renderer.root.findAll((node) => textContent(node).includes('Historique personnel'))).not.toHaveLength(0)
     await act(async () => { await callTestHandler(findButton(renderer, 'Aide et feedback'), 'onPress'); await settle() })
     await act(async () => { await callTestHandler(findButton(renderer, 'Envoyer un feedback'), 'onPress') })
     expect(onOpenWeb).toHaveBeenCalledWith('/sections/feedback')

@@ -1,12 +1,12 @@
 export const MOBILE_DESTINATION_REGISTRY = {
   current: [
-    { id: 'act', label: 'Agir', icon: 'hand-helping', webBlock: 'agir' },
+    { id: 'home', label: 'Accueil', icon: 'house', webBlock: 'accueil' },
     { id: 'map', label: 'Carte', icon: 'map', webBlock: 'carte' },
+    { id: 'act', label: 'Agir', icon: 'hand-helping', webBlock: 'agir' },
+    { id: 'network', label: 'Réseau', icon: 'users-round', webBlock: 'réseau' },
     { id: 'account', label: 'Compte', icon: 'circle-user-round', webBlock: 'compte' },
   ],
   planned: [
-    { id: 'home', label: 'Accueil', icon: 'house', webBlock: 'accueil' },
-    { id: 'network', label: 'Réseau', icon: 'users-round', webBlock: 'réseau' },
     { id: 'learn', label: 'Apprendre', icon: 'graduation-cap', webBlock: 'apprendre' },
   ],
 } as const

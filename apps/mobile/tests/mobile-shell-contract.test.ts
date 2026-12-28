@@ -17,10 +17,10 @@ function assertWebBridgeContract() {
   expect(MOBILE_SHELL_SURFACE_STORAGE_KEY).toContain('mobile.shell.surface')
 }
 
-it('keeps the three native destinations explicit and ordered', () => {
-    expect(MOBILE_DESTINATIONS.map(({ id }) => id)).toEqual(['act', 'map', 'account'])
-    expect(MOBILE_DESTINATIONS.map(({ label }) => label)).toEqual(['Agir', 'Carte', 'Compte'])
-    expect(MOBILE_DESTINATION_REGISTRY.planned.map(({ id }) => id)).toEqual(['home', 'network', 'learn'])
+it('keeps five implemented native destinations explicit and ordered', () => {
+    expect(MOBILE_DESTINATIONS.map(({ id }) => id)).toEqual(['home', 'map', 'act', 'network', 'account'])
+    expect(MOBILE_DESTINATIONS.map(({ label }) => label)).toEqual(['Accueil', 'Carte', 'Agir', 'Réseau', 'Compte'])
+    expect(MOBILE_DESTINATION_REGISTRY.planned.map(({ id }) => id)).toEqual(['learn'])
     expect(MOBILE_DESTINATIONS.length).toBeLessThanOrEqual(5)
 })
 
@@ -28,13 +28,11 @@ it('bridges lightweight actions to existing web surfaces', assertWebBridgeContra
 
 it('keeps deferred mobile capabilities explicit and unique', () => {
   expect(PLANNED_CAPABILITIES.map(({ id }) => id)).toEqual([
-    'native-map',
     'post-action-summary',
     'action-management',
     'notifications',
     'discussions',
     'route-planning',
-    'detailed-history',
     'impacts-reports',
   ])
   expect(new Set(PLANNED_CAPABILITIES.map(({ id }) => id)).size).toBe(PLANNED_CAPABILITIES.length)

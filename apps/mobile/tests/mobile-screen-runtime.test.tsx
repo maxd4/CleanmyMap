@@ -85,6 +85,9 @@ vi.mock('expo-location', () => ({
   getCurrentPositionAsync: vi.fn(async () => ({ coords: { latitude: 48.8566, longitude: 2.3522 } })),
 }))
 vi.mock('../shared/ui/geometry-preview-map', () => ({ GeometryPreviewMap: nativeComponent('GeometryPreviewMap') }))
+vi.mock('../features/discovery/map-discovery-screen', () => ({ MapDiscoveryScreen: nativeComponent('MapDiscoveryScreen') }))
+vi.mock('../features/discovery/home-screen', () => ({ HomeScreen: nativeComponent('HomeScreen') }))
+vi.mock('../features/discovery/network-screen', () => ({ NetworkScreen: nativeComponent('NetworkScreen') }))
 
 const account = mobileAccount
 
@@ -249,12 +252,12 @@ describe('mobile native shell runtime', () => {
     act(() => renderer.unmount())
   })
 
-  it('renders the three accessible primary destinations and account sections', async () => {
+  it('renders five accessible primary destinations and account sections', async () => {
     const renderer = await renderShell()
     const tabs = renderer.root.findAllByProps({ accessibilityRole: 'tab' })
-    const primaryTabs = tabs.filter((tab) => ['Agir', 'Carte', 'Compte'].includes(testProp<string>(tab, 'accessibilityLabel') ?? ''))
-    expect([...new Set(primaryTabs.map((tab) => testProp<string>(tab, 'accessibilityLabel')))]).toEqual(['Agir', 'Carte', 'Compte'])
-    expect([...new Set(primaryTabs.map((tab) => testProp<string>(tab, 'testID')))]).toEqual(['mobile-tab-act', 'mobile-tab-map', 'mobile-tab-account'])
+    const primaryTabs = tabs.filter((tab) => ['Accueil', 'Carte', 'Agir', 'Réseau', 'Compte'].includes(testProp<string>(tab, 'accessibilityLabel') ?? ''))
+    expect([...new Set(primaryTabs.map((tab) => testProp<string>(tab, 'accessibilityLabel')))]).toEqual(['Accueil', 'Carte', 'Agir', 'Réseau', 'Compte'])
+    expect([...new Set(primaryTabs.map((tab) => testProp<string>(tab, 'testID')))]).toEqual(['mobile-tab-home', 'mobile-tab-map', 'mobile-tab-act', 'mobile-tab-network', 'mobile-tab-account'])
     expect(renderer.root.findByProps({ testID: 'mobile-primary-navigation' })).toBeDefined()
     expect([...new Set(primaryTabs.filter((tab) => testProp<{ selected?: boolean }>(tab, 'accessibilityState')?.selected).map((tab) => testProp<string>(tab, 'accessibilityLabel')))]).toHaveLength(1)
     expect(renderer.root.findAllByProps({ accessibilityRole: 'tablist' })).not.toHaveLength(0)
@@ -276,8 +279,10 @@ describe('mobile native shell runtime', () => {
   it('renders one Lucide icon for each primary destination', async () => {
     const renderer = await renderShell()
     const expectedIcons = {
+      Accueil: 'House',
       Agir: 'HandHelping',
       Carte: 'Map',
+      Réseau: 'UsersRound',
       Compte: 'CircleUserRound',
     } as const
 
@@ -306,13 +311,26 @@ describe('mobile native shell runtime', () => {
     expect(renderer.root.findAll((node) => textContent(node).includes('Agir sur le terrain.'))).not.toHaveLength(0)
   })
 
-  it('opens a static planned page from Carte and returns without replacing the web bridge', async () => {
+  it('activates the native discovery destinations and keeps the existing web bridge', async () => {
+    const renderer = await renderShell()
+    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Accueil' }), 'onPress'); await Promise.resolve() })
+    expect(testProp<boolean>(renderer.root.findAll(node => String(node.type) === 'HomeScreen')[0], 'active')).toBe(true)
+    expect(testProp<boolean>(renderer.root.findAll(node => String(node.type) === 'NetworkScreen')[0], 'active')).toBe(false)
+    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Réseau' }), 'onPress'); await Promise.resolve() })
+    expect(testProp<boolean>(renderer.root.findAll(node => String(node.type) === 'NetworkScreen')[0], 'active')).toBe(true)
+    expect(testProp<boolean>(renderer.root.findAll(node => String(node.type) === 'HomeScreen')[0], 'active')).toBe(false)
+    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Carte' }), 'onPress'); await Promise.resolve() })
+    expect(renderer.root.findAll(node => String(node.type) === 'MapDiscoveryScreen')).not.toHaveLength(0)
+    expect(renderer.root.findAll((node) => textContent(node).includes('Ouvrir la carte CleanMyMap'))).not.toHaveLength(0)
+  })
+
+  it('keeps route planning explicit and preserves the Web map bridge', async () => {
     const renderer = await renderShell()
     await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Carte' }), 'onPress'); await Promise.resolve() })
     expect(renderer.root.findAll((node) => textContent(node).includes('Ouvrir la carte CleanMyMap'))).not.toHaveLength(0)
 
-    await act(async () => { await callTestHandler(findTouchable(renderer, 'Carte native'), 'onPress') })
-    expect(textContent(renderer.root)).toContain('Carte native')
+    await act(async () => { await callTestHandler(findTouchable(renderer, "Préparation d'itinéraires"), 'onPress') })
+    expect(textContent(renderer.root)).toContain("Préparation d'itinéraires")
     expect(textContent(renderer.root)).toContain('En préparation')
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'Retour à la surface précédente' })).not.toHaveLength(0)
 

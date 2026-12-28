@@ -3,20 +3,46 @@ import { decodePublicGeometry, type PreviewGeometry } from '../../shared/lib/geo
 export const PUBLIC_FEED_LIMIT = 24
 export const EVENT_PAGE_LIMIT = 20
 export type FeedTab = 'future' | 'past'
-export type FeedAction = {
-  id: string; source: string; key: string; title: string; location: string; date: string
-  organizer: string | null; kind: FeedTab
+type FeedAction = {
+  id: string
+  source: string
+  key: string
+  title: string
+  location: string
+  date: string
+  organizer: string | null
+  kind: FeedTab
 }
-export type FeedSnapshot = { actions: FeedAction[]; partial: boolean }
-export type PublicActionDetail = {
-  id: string; kind: 'invitation' | 'result'; title: string; date: string; location: string
-  organizer: string; startTime: string | null; endTime: string | null
-  objective: string | null; retrospective: Array<{ label: string; text: string }>
-  geometry: PreviewGeometry | null; geometryUnavailable: boolean
+type FeedSnapshot = { actions: FeedAction[]; partial: boolean }
+type PublicActionDetail = {
+  id: string
+  kind: 'invitation' | 'result'
+  title: string
+  date: string
+  location: string
+  organizer: string
+  startTime: string | null
+  endTime: string | null
+  objective: string | null
+  retrospective: Array<{ label: string; text: string }>
+  geometry: PreviewGeometry | null
+  geometryUnavailable: boolean
 }
-export type PublicEvent = { id: string; title: string; date: string; location: string; description: string | null }
-export type EventPage = { items: PublicEvent[]; nextCursor: string | null }
-export type PublicPartner = { id: string; name: string; location: string | null; description: string | null; kind: string | null }
+export type PublicEvent = {
+  id: string
+  title: string
+  date: string
+  location: string
+  description: string | null
+}
+type EventPage = { items: PublicEvent[]; nextCursor: string | null }
+type PublicPartner = {
+  id: string
+  name: string
+  location: string | null
+  description: string | null
+  kind: string | null
+}
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
@@ -40,29 +66,35 @@ export function decodePublicFeed(value: unknown, tab: FeedTab): FeedSnapshot {
   const seen = new Set<string>()
   let partial = envelope.partialSource
   for (const raw of items) {
-    const item = record(raw)
-    const contract = record(item?.contract)
-    const metadata = record(contract?.metadata)
-    const preparation = record(metadata?.preparationData)
-    const source = text(contract?.source ?? item?.source)
-    const id = text(item?.id)
-    const location = text(item?.location_label)
-    const date = text(item?.action_date)
-    const phase = metadata?.actionPhase
-    // The future endpoint includes published pending actions; status alone is not completion.
-    const admissible = contract?.type === 'action' && (tab === 'future'
-      ? phase === 'pre_action' && source === 'actions' && Boolean(text(contract.publishedAt))
-        && (item?.status === 'pending' || item?.status === 'approved')
-      : phase === 'post_action_complete' && item?.status === 'approved')
-    if (!admissible || !id || !source || !location || !date) { partial = true; continue }
-    const key = JSON.stringify([source, id])
-    if (seen.has(key)) { partial = true; continue }
+    const action = feedActionFrom(raw, tab)
+    if (!action || seen.has(action.key)) { partial = true; continue }
+    const { key } = action
     seen.add(key)
-    actions.push({ key, id, source, location, date, kind: tab,
-      title: text(preparation?.actionTitle) ?? text(item?.actionTitle) ?? location,
-      organizer: text(item?.association_name) ?? text(item?.actor_name) })
+    actions.push(action)
   }
   return { actions, partial }
+}
+
+function feedActionFrom(value: unknown, tab: FeedTab): FeedAction | null {
+  const item = record(value)
+  const contract = record(item?.contract)
+  const metadata = record(contract?.metadata)
+  const source = text(contract?.source ?? item?.source)
+  if (!item || !source || !isFeedActionAdmissible(contract, metadata, item, source, tab)) return null
+  const id = text(item.id), location = text(item.location_label), date = text(item.action_date)
+  if (!id || !location || !date) return null
+  const preparation = record(metadata?.preparationData)
+  return { key: JSON.stringify([source, id]), id, source, location, date, kind: tab,
+    title: text(preparation?.actionTitle) ?? text(item.actionTitle) ?? location,
+    organizer: text(item.association_name) ?? text(item.actor_name) }
+}
+
+function isFeedActionAdmissible(contract: Record<string, unknown> | null,
+  metadata: Record<string, unknown> | null, item: Record<string, unknown>, source: string, tab: FeedTab): boolean {
+  if (contract?.type !== 'action') return false
+  if (tab === 'future') return source === 'actions' && metadata?.actionPhase === 'pre_action'
+    && Boolean(text(contract.publishedAt)) && (item.status === 'pending' || item.status === 'approved')
+  return metadata?.actionPhase === 'post_action_complete' && item.status === 'approved'
 }
 
 const RETROSPECTIVE_FIELDS = [

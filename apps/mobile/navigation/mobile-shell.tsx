@@ -7,6 +7,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { CircleUserRound, ExternalLink, HandHelping, House, Map, UsersRound, GraduationCap, ArrowLeft, type LucideIcon } from 'lucide-react-native'
 import { MOBILE_DESTINATIONS, MOBILE_SHELL_SURFACE_STORAGE_KEY, MOBILE_WEB_BRIDGE_PATHS, type MobileDestinationId } from './mobile-shell-contract'
 import { AccountScreen } from '../features/account/account'
+import { HomeScreen } from '../features/discovery/home-screen'
+import { NetworkScreen } from '../features/discovery/network-screen'
+import { MapDiscoveryScreen } from '../features/discovery/map-discovery-screen'
 import { ActionJoinScreen } from '../features/actions/action-join'
 import { ActionCreateScreen } from '../features/actions/action-create'
 import { SignalementScreen } from '../features/signalements/signalement'
@@ -81,14 +84,25 @@ export function MobileShell({ onSignOut, onSessionExpired, onStartActivity }: Mo
     <StatusBar style="light" />
     <KeyboardAvoidingView style={styles.keyboardAvoider} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={plannedCapability ? styles.hiddenSubview : surface === 'act' ? styles.visibleSurface : styles.hiddenSubview} pointerEvents={plannedCapability ? 'none' : surface === 'act' ? 'auto' : 'none'}><ActScreen actSubview={actSubview} onActSubview={setActSubview} onStart={startActivity} onSessionExpired={onSessionExpired} onOpenPlanned={openPlannedCapability} /></View>
-        <View style={plannedCapability ? styles.hiddenSubview : surface === 'map' ? styles.visibleSurface : styles.hiddenSubview} pointerEvents={plannedCapability ? 'none' : surface === 'map' ? 'auto' : 'none'}><MapScreen onOpenPlanned={openPlannedCapability} /></View>
-        <View style={plannedCapability ? styles.hiddenSubview : surface === 'account' ? styles.visibleSurface : styles.hiddenSubview} pointerEvents={plannedCapability ? 'none' : surface === 'account' ? 'auto' : 'none'}><AccountScreen onSignOut={onSignOut} onSessionExpired={onSessionExpired} onOpenWeb={(path) => void openWebPath(path)} onOpenPlanned={openPlannedCapability} /></View>
+        <SurfaceFrame active={surface === 'home'} planned={Boolean(plannedCapability)}>
+          <HomeScreen active={surface === 'home' && !plannedCapability} onOpenWeb={openWebPath} onJoin={() => { setActSubview('join'); navigate('act') }} onStart={() => startActivity()} onMap={() => navigate('map')} />
+        </SurfaceFrame>
+        <SurfaceFrame active={surface === 'network'} planned={Boolean(plannedCapability)}>
+          <NetworkScreen active={surface === 'network' && !plannedCapability} onOpenWeb={openWebPath} />
+        </SurfaceFrame>
+        <SurfaceFrame active={surface === 'act'} planned={Boolean(plannedCapability)}><ActScreen actSubview={actSubview} onActSubview={setActSubview} onStart={startActivity} onSessionExpired={onSessionExpired} onOpenPlanned={openPlannedCapability} /></SurfaceFrame>
+        <SurfaceFrame active={surface === 'map'} planned={Boolean(plannedCapability)}><MapScreen active={surface === 'map' && !plannedCapability} onOpenPlanned={openPlannedCapability} /></SurfaceFrame>
+        <SurfaceFrame active={surface === 'account'} planned={Boolean(plannedCapability)}><AccountScreen onSignOut={onSignOut} onSessionExpired={onSessionExpired} onOpenWeb={(path) => openWebPath(path)} onOpenPlanned={openPlannedCapability} /></SurfaceFrame>
         {plannedCapability ? <PlannedCapabilityScreen id={plannedCapability} onBack={() => setPlannedCapability(null)} /> : null}
       </ScrollView>
       <View testID="mobile-primary-navigation" style={styles.tabBar} accessibilityRole="tablist">{MOBILE_DESTINATIONS.map((item) => { const selected = surface === item.id; const Icon = NAV_ICONS[item.icon]; return <TouchableOpacity testID={`mobile-tab-${item.id}`} key={item.id} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected }} style={[styles.tab, selected && styles.tabSelected]} onPress={() => navigate(item.id)}><Icon size={22} color={selected ? '#34d399' : '#cbd5e1'} strokeWidth={selected ? 2.5 : 2} /><Text style={[styles.tabLabel, selected && styles.tabLabelSelected]}>{item.label}</Text></TouchableOpacity> })}</View>
     </KeyboardAvoidingView>
   </SafeAreaView>
+}
+
+function SurfaceFrame({ active, planned, children }: { active: boolean; planned: boolean; children: React.ReactNode }) {
+  const visible = active && !planned
+  return <View style={visible ? styles.visibleSurface : styles.hiddenSubview} pointerEvents={visible ? 'auto' : 'none'}>{children}</View>
 }
 
 function ActScreen({ actSubview, onActSubview, onStart, onSessionExpired, onOpenPlanned }: { actSubview: ActSubview; onActSubview: (next: ActSubview) => void; onStart: StartMobileActivity; onSessionExpired: () => void; onOpenPlanned: (id: PlannedCapabilityId) => void }) {
@@ -103,7 +117,7 @@ function ActScreen({ actSubview, onActSubview, onStart, onSessionExpired, onOpen
 }
 
 function FlowSubview({ visible, title, onBack, children }: { visible: boolean; title: string; onBack: () => void; children: React.ReactNode }) { return <View style={visible ? styles.visibleSubview : styles.hiddenSubview} pointerEvents={visible ? 'auto' : 'none'}><TouchableOpacity style={styles.backButton} onPress={onBack} accessibilityRole="button" accessibilityLabel={`Retour à Agir depuis ${title}`}><ArrowLeft size={18} color="#a7f3d0" /><Text style={styles.backLabel}>Retour à Agir</Text></TouchableOpacity>{children}</View> }
-function MapScreen({ onOpenPlanned }: { onOpenPlanned: (id: PlannedCapabilityId) => void }) { return <ScreenFrame eyebrow="CARTE" title="Carte live"><Text style={styles.bodyText}>Retrouvez la carte CleanMyMap et le suivi GPS de votre action en cours.</Text><WebButton testID="mobile-map-web-bridge" path={MOBILE_WEB_BRIDGE_PATHS.map} label="Ouvrir la carte CleanMyMap" /><InfoCard title="Suivi GPS conservé" description="Le suivi, la reprise hors ligne, la finalisation serveur et le contact d'urgence restent disponibles." /><PlannedCapabilityMenu ids={['native-map', 'route-planning']} onOpen={onOpenPlanned} /></ScreenFrame> }
+function MapScreen({ active, onOpenPlanned }: { active: boolean; onOpenPlanned: (id: PlannedCapabilityId) => void }) { return <ScreenFrame eyebrow="CARTE" title="Carte live">{active ? <MapDiscoveryScreen /> : null}<WebButton testID="mobile-map-web-bridge" path={MOBILE_WEB_BRIDGE_PATHS.map} label="Ouvrir la carte CleanMyMap" /><InfoCard title="Suivi GPS conservé" description="Le suivi, la reprise hors ligne, la finalisation serveur et le contact d'urgence restent disponibles." /><PlannedCapabilityMenu ids={['route-planning']} onOpen={onOpenPlanned} /></ScreenFrame> }
 function ScreenFrame({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) { return <View><Text style={styles.eyebrow}>{eyebrow}</Text><Text style={styles.title}>{title}</Text><View style={styles.separator} />{children}</View> }
 function PrimaryButton({ testID, label, onPress }: { testID?: string; label: string; onPress: () => void }) { return <TouchableOpacity testID={testID} style={styles.primaryButton} onPress={onPress} accessibilityRole="button"><HandHelping size={20} color="#022c22" /><Text style={styles.primaryButtonLabel}>{label}</Text></TouchableOpacity> }
 function SubviewButton({ label, description, onPress }: { label: string; description: string; onPress: () => void }) { return <TouchableOpacity style={styles.subviewButton} onPress={onPress} accessibilityRole="button"><View style={styles.subviewCopy}><Text style={styles.subviewLabel}>{label}</Text><Text style={styles.subviewDescription}>{description}</Text></View><Text style={styles.subviewChevron}>›</Text></TouchableOpacity> }
