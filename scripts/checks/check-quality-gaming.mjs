@@ -14,6 +14,7 @@ import {
   listFunctionSyntaxMetadata,
 } from "./complexity-policy.mjs";
 import { FILE_KIND_POLICY } from "./top-heavy-policy.mjs";
+import { measureSourceLineMetrics } from "./quality-gaming-source-metrics.mjs";
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SCRIPT_PATH), "../..");
@@ -79,9 +80,9 @@ function normalizePath(file) {
   return String(file).replaceAll("\\", "/").replace(/^\.\//, "");
 }
 
-function safeRepositoryPath(file) {
+function safeRepositoryPath(file, root = ROOT) {
   const normalized = normalizePath(file);
-  const absolute = resolvePathWithinRoot(ROOT, normalized, { label: "quality-gaming path" });
+  const absolute = resolvePathWithinRoot(root, normalized, { label: "quality-gaming path" });
   return { normalized, absolute };
 }
 
@@ -128,38 +129,39 @@ function readAfterText(absolute, blobMap, normalized, candidateRef) {
   catch (error) { if (error?.code === "ENOENT") return ""; throw error; }
 }
 
-function diffForFile(normalized, beforeText, afterText, baseRef, candidateRef) {
+function diffForFile(normalized, beforeText, afterText, baseRef, candidateRef, root = ROOT) {
   if (!baseRef && !beforeText) {
     const lines = afterText.split(/\r?\n/);
     return `@@ -0,0 +1,${lines.length} @@\n${lines.map((line) => `+${line}`).join("\n")}`;
   }
   const args = ["diff", "--no-ext-diff", "--unified=0"];
-  if (baseRef) args.push(baseRef, candidateRef ?? "HEAD");
+  if (baseRef && candidateRef) args.push(baseRef, candidateRef);
+  else if (baseRef) args.push(baseRef);
   else args.push("HEAD");
-  return runGit([...args, "--", normalized]);
+  return runGit([...args, "--", normalized], { cwd: root });
 }
 
-function readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef) {
-  const { normalized, absolute } = safeRepositoryPath(file);
+function readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef, root = ROOT) {
+  const { normalized, absolute } = safeRepositoryPath(file, root);
   if (!SOURCE_EXTENSIONS.test(normalized) && !normalized.endsWith(".md") && !normalized.endsWith(".json")) return null;
   const beforeText = beforeBlobs.get(normalized) ?? "";
   const afterText = readAfterText(absolute, afterBlobs, normalized, candidateRef);
   const sourceBytes = Buffer.byteLength(beforeText, "utf8") + Buffer.byteLength(afterText, "utf8");
   if (sourceBytes > MAX_FILE_BYTES) throw new Error(`quality-gaming file exceeds ${MAX_FILE_BYTES} bytes: ${normalized}`);
-  const delta = parseDiffLines(diffForFile(normalized, beforeText, afterText, baseRef, candidateRef));
+  const delta = parseDiffLines(diffForFile(normalized, beforeText, afterText, baseRef, candidateRef, root));
   return delta.addedLines.length || delta.deletedLines.length ? { path: normalized, beforeText, afterText, sourceBytes, ...delta } : null;
 }
 
-function readChangedFiles({ baseRef = null, candidateRef = null, files = null } = {}) {
-  const paths = getChangedPaths(baseRef, candidateRef, files);
+function readChangedFiles({ baseRef = null, candidateRef = null, files = null } = {}, root = ROOT) {
+  const paths = getChangedPaths(baseRef, candidateRef, files, { cwd: root });
   if (paths.length > MAX_FILES) throw new Error(`quality-gaming scope exceeds ${MAX_FILES} files.`);
-  const normalizedPaths = paths.map((file) => safeRepositoryPath(file).normalized);
-  const beforeBlobs = readGitBlobs(baseRef ?? "HEAD", normalizedPaths);
-  const afterBlobs = candidateRef ? readGitBlobs(candidateRef, normalizedPaths) : null;
+  const normalizedPaths = paths.map((file) => safeRepositoryPath(file, root).normalized);
+  const beforeBlobs = readGitBlobs(baseRef ?? "HEAD", normalizedPaths, { cwd: root });
+  const afterBlobs = candidateRef ? readGitBlobs(candidateRef, normalizedPaths, { cwd: root }) : null;
   let totalBytes = 0;
   const records = [];
   for (const file of paths) {
-    const record = readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef);
+    const record = readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef, root);
     if (!record) continue;
     totalBytes += record.sourceBytes;
     if (totalBytes > MAX_TOTAL_BYTES) throw new Error("quality-gaming diff exceeds its bounded text budget.");
@@ -236,6 +238,22 @@ function makeFinding(family, code, record, line, message, evidence = "") {
   return { family, code, path: record.path, line: line ?? null, severity: "warning", message, ...(evidence ? { evidence } : {}) };
 }
 
+function detectCompressedSourceLines(record, sourceFile) {
+  const findings = [];
+  const metricsByLine = measureSourceLineMetrics(sourceFile);
+  const changedLineNumbers = changedLineRanges(record);
+  for (const [index] of record.addedLines.entries()) {
+    const lineNumber = changedLineNumbers[index] ?? null;
+    const metrics = lineNumber === null ? null : metricsByLine[lineNumber - 1];
+    if (metrics && (metrics.codeChars > 220 || metrics.semicolons >= 3)) {
+      findings.push(makeFinding("complexity/functionLength", "compressed-source-line", record, lineNumber,
+        `Ligne ajoutée: ${metrics.codeChars} caractères de code hors commentaires/littéraux et ${metrics.semicolons} séparateur(s); déplier la ligne sous 221 caractères de code et limiter le code exécuté par ligne.`,
+        `added-line=${index + 1};code-chars=${metrics.codeChars};semicolons=${metrics.semicolons}`));
+    }
+  }
+  return findings;
+}
+
 function detectComplexityAndCompression(record) {
   if (!SOURCE_EXTENSIONS.test(record.path)) return [];
   const findings = [];
@@ -263,15 +281,7 @@ function detectComplexityAndCompression(record) {
         `Fonction modifiée à ${functionLength(node, sourceFile)} lignes utiles estimées, proche du seuil ${lengthTarget} de la politique.`, entry.functionIdentity));
     }
   }
-  for (const [index, line] of record.addedLines.entries()) {
-    const semicolons = (line.match(/;/g) ?? []).length;
-    const compactJsx = line.length > 320 && (line.match(/<\/?[A-Za-z]/g) ?? []).length >= 5;
-    if (semicolons >= 3 || compactJsx) {
-      findings.push(makeFinding("complexity/functionLength", "compressed-source-line", record, null,
-        "Ligne ajoutée dense en instructions ou JSX; vérifier qu’une réduction de lignes ne masque pas un flux inchangé.", `added-line=${index + 1};chars=${line.length}`));
-    }
-  }
-  return findings;
+  return [...findings, ...detectCompressedSourceLines(record, sourceFile)];
 }
 
 function detectTopHeavyMovement(records) {
@@ -523,7 +533,7 @@ export function collectChangedRecords(options = {}, root = ROOT) {
   } else if (options.candidateRef) {
     throw new Error("--candidate-ref requires --base-ref.");
   }
-  return readChangedFiles(options);
+  return readChangedFiles(options, root);
 }
 
 function printHelp() {

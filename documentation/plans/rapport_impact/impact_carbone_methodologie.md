@@ -4,6 +4,12 @@ Ce document explique comment CleanMyMap lit, trace et documente l'impact carbone
 
 Le principe est simple: chaque chiffre affiché dans l'onglet `Impact carbone` doit pouvoir être relié à une source réelle, à une période claire et à un niveau de confiance explicite. Quand une donnée n'est pas branchée, la bonne réponse est `NA`, pas une estimation déguisée.
 
+L'empreinte propre à la production des rapports CleanMyMap suit un contrat
+séparé, détenu par [`l'export Markdown IA`](../../features/reports/ai-markdown-export.md#empreinte-de-production-et-limites-de-mesure)
+et sa source runtime partagée. Elle distingue les composantes d'un rapport et
+ne se cumule pas avec les impacts terrain des actions de dépollution. Sans
+observation qualifiée, chaque contribution physique reste inconnue.
+
 ## Ce que mesure l'onglet
 
 - l'impact carbone du site lui-même, côté production;

@@ -305,7 +305,6 @@ export function runReceptionCheck({
   const jsonOutput = argv.includes("--json");
   const profile = resolveReceptionProfile(argv);
   const validateCoverageProof = validateCovProof ?? ((options) => validateReceptionCoverage({ ...options, readMetricsByFile: readSummaryMetricsByFile }));
-  const strict = profile === "full";
   const validateProof = (validator, options) => {
     if (!jsonOutput) return validator(options);
     const log = console.log;

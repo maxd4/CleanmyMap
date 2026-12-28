@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { analyzeQualityGaming } from "./check-quality-gaming.mjs";
+import { analyzeQualityGaming, collectChangedRecords } from "./check-quality-gaming.mjs";
 
 function record(file, addedLines, { beforeText = "", afterText = addedLines.join("\n"), deletedLines = [], addedBlocks = [addedLines] } = {}) {
   return { path: file, beforeText, afterText, addedLines, deletedLines, addedBlocks };
@@ -44,6 +48,43 @@ test("signals compressed additions without flagging readable multi-line control 
 
   const props = record("apps/web/src/components/value.tsx", [`const control = <Button aria-label="${"readable attribute ".repeat(12)}" onClick={handleClick} />;`]);
   assert.equal(has(analyzeQualityGaming([props]), "complexity/functionLength", "compressed-source-line"), false);
+});
+
+test("blocks added code lines over 220 characters while ignoring comments and literal text", () => {
+  const attributes = Array.from({ length: 16 }, (_, index) => `data-property-${index}="x"`).join(" ");
+  const compactJsx = `const node = <Panel ${attributes} />;`;
+  assert.ok(compactJsx.length > 220);
+  const finding = analyzeQualityGaming([record("apps/web/src/components/value.tsx", [compactJsx])]).findings.find((item) =>
+    item.code === "compressed-source-line");
+  assert.ok(finding);
+  assert.equal(finding.line, 1);
+  assert.match(finding.message, /caractères de code/);
+
+  const url = `const docs = "${"https://docs.example.invalid/route/".repeat(10)}";`;
+  const literal = `const label = "${"long interface text ".repeat(12)}";`;
+  const comment = `// ${"documentation-only text ".repeat(12)}`;
+  assert.ok(url.length > 220 && literal.length > 220 && comment.length > 220);
+  assert.equal(analyzeQualityGaming([record("apps/web/src/components/value.tsx", [url, literal, comment])])
+    .findings.some((item) => item.code === "compressed-source-line"), false);
+});
+
+test("quality gaming compares a base ref with the current worktree candidate", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-gaming-worktree-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["config", "user.name", "Quality fixture"], { cwd: root });
+  execFileSync("git", ["config", "user.email", "quality@example.invalid"], { cwd: root });
+  const file = "apps/web/src/value.tsx";
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  fs.writeFileSync(path.join(root, file), "export const value = 1;\n");
+  execFileSync("git", ["add", "--", file], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "base"], { cwd: root });
+  const baseRef = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const code = `const node = <Panel ${Array.from({ length: 16 }, (_, index) => `data-property-${index}="x"`).join(" ")} />;`;
+  fs.writeFileSync(path.join(root, file), `${code}\n`);
+
+  const records = collectChangedRecords({ baseRef, files: [file] }, root);
+  assert.equal(has(analyzeQualityGaming(records), "complexity/functionLength", "compressed-source-line"), true);
 });
 
 test("detects net top-heavy displacement into a neighbor approaching REVIEW", () => {
