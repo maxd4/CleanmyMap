@@ -12,6 +12,7 @@ export const actionRetrospectiveDraftSchema = z.object({
   workedWell: z.string().max(ACTION_RETROSPECTIVE_LIMITS.workedWell).nullable().optional(),
   blockers: z.string().max(ACTION_RETROSPECTIVE_LIMITS.blockers).nullable().optional(),
   improveNextTime: z.string().max(ACTION_RETROSPECTIVE_LIMITS.improveNextTime).nullable().optional(),
+  expectedUpdatedAt: z.string().datetime().nullable().optional(),
 }).strict();
 
 export type ActionRetrospectiveDraftInput = z.infer<typeof actionRetrospectiveDraftSchema>;
@@ -44,6 +45,7 @@ export function normalizeActionRetrospectiveDraft(
     workedWell: normalizeActionRetrospectiveText(input.workedWell),
     blockers: normalizeActionRetrospectiveText(input.blockers),
     improveNextTime: normalizeActionRetrospectiveText(input.improveNextTime),
+    ...(input.expectedUpdatedAt !== undefined ? { expectedUpdatedAt: input.expectedUpdatedAt } : {}),
   };
 }
 

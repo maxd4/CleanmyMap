@@ -6,6 +6,7 @@ import type { ActionFormalitiesWorkflowState } from "./formalities/workflow";
 import { prepareActionUpdate } from "./action-update-persistence";
 import { prepareActionUpdateBody } from "./action-update-preparation";
 import { extractActionMetadataFromNotes } from "./metadata";
+import { COLLECTION_MATERIALS, UNKNOWN_COLLECTION_ROUTING } from "@/lib/waste/collection-declaration";
 
 import { buildActionUpdateCurrentWithPreparation as buildCurrent } from "./action-update.test-fixtures";
 
@@ -16,6 +17,37 @@ vi.mock("@/lib/geo/action-department-resolver", () => ({
 }));
 
 describe("prepareActionUpdate administrative requirements boundary", () => {
+  it("projects the canonical detailed collection declaration on the server", async () => {
+    resolveActionDepartmentForPersistenceMock.mockResolvedValue({ departmentCode: null, departmentName: null });
+    const declaration = {
+      version: 1 as const,
+      mode: "detailed" as const,
+      simpleKg: { recyclablesKg: null, glassKg: null, householdWasteKg: null },
+      detailedKg: Object.fromEntries(COLLECTION_MATERIALS.map(([key]) => [key, 0])),
+      remainderKg: 0,
+      specialKg: null,
+      wasteRouting: UNKNOWN_COLLECTION_ROUTING,
+      buttsRouting: UNKNOWN_COLLECTION_ROUTING,
+    };
+    const prepared = await prepareActionUpdate({
+      current: buildCurrent({}),
+      parsedBody: {
+        actionPhase: "post_action_draft",
+        wasteKg: 0,
+        wasteMeasurementMethod: "balance_suspendue",
+        wasteBreakdown: { collectionDeclaration: declaration },
+      } satisfies ActionUpdateInput,
+    });
+    const persisted = extractActionMetadataFromNotes(String(prepared.updateData.notes)).wasteBreakdown;
+    expect(persisted).toMatchObject({
+      recyclablesKg: null,
+      glassKg: 0,
+      householdWasteKg: null,
+      otherWasteKg: 0,
+      collectionDeclaration: declaration,
+    });
+  });
+
   it("only accepts collector totals on completed actions and enforces the physical total", async () => {
     await expect(prepareActionUpdate({
       current: buildCurrent({}),

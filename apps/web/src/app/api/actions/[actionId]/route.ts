@@ -368,6 +368,7 @@ export async function GET(
     const editorPayload = buildActionEditorPayload(row);
     const action = {
       ...editorPayload,
+      revision: row.updated_at,
       finalizationEligible: isActionFinalizationEligible(row),
       ...(row.organizer_type === "spontaneous" && primaryOrganizerName
         ? { organizerName: primaryOrganizerName }

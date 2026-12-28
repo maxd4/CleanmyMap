@@ -236,6 +236,9 @@ export async function preparePatchMutation({
   organizerIds: string[];
   parsed: ActionUpdateInput;
 }): Promise<Response | PreparedPatchMutation> {
+  if (parsed.expectedRevision !== undefined && parsed.expectedRevision !== current.updated_at) {
+    return NextResponse.json({ error: "L'action a changé. Rechargez-la avant d'enregistrer le bilan.", code: "revision_conflict" }, { status: 409 });
+  }
   const parsedBodyResult = await preparePatchOrganizerFields({
     supabase,
     actionId,

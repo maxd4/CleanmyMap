@@ -58,6 +58,21 @@ Le parcours `Rejoindre une action` est natif : liste des actions futures
 publiées, recherche, détail, inscription, suivi, annulation, invitations,
 actions passées éligibles et demande de rattachement. `Créer une action` reprend
 les quatre sections du contrat web et confirme chaque mutation par le serveur.
+Le bilan quantitatif natif et le retour d'expérience réutilisent les lectures,
+écritures et RPC Actions canoniques. Les masses gardent `collectionDeclaration`
+version 1, sa ventilation simple ou détaillée, la méthode et la différence
+entre inconnue et zéro. Le client transmet la révision lue et n'active la
+finalisation que selon `finalizationEligible` calculé côté serveur. Les mises
+à jour omettent les mégots, photos et géométrie non édités. Le retour reste
+privé jusqu'à publication explicite; toute modification publique demande aussi
+un geste confirmé. Les refus d'inscription exigent un motif et l'ouverture
+d'une fiche ou d'un pont Web ne crée pas une inscription.
+La méthode de mesure transmet les valeurs du contrat Web (`balance_suspendue`,
+`balance_au_sol`, `estimation_visuelle`, `autre`, `inconnue`). La révision
+`updated_at` des mises à jour d'action est vérifiée aussi au CAS de persistance.
+Le retour d'expérience compare `updatedAt` avant sa RPC existante; ce contrôle
+n'est pas atomique avec l'écriture et ne garantit pas l'absence de course entre
+les deux opérations.
 La première section doit laisser choisir explicitement le type d'organisateur
 du contrat Actions ; aucun type ne doit être injecté pour compléter un
 brouillon. Les anciens noms d'association peuvent être relus comme noms, mais

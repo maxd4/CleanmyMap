@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { requireAuthenticatedAccess } from "@/lib/authz";
+import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { handleApiError, parseJsonBodyWithValidation } from "@/lib/http/api-errors";
 import {
@@ -25,9 +25,10 @@ type RetrospectiveRouteContext = {
 };
 
 async function resolveRequestContext(
+  request: Request,
   ctx: RetrospectiveRouteContext,
 ) {
-  const access = await requireAuthenticatedAccess();
+  const access = await requireActionRequestAccess(request);
   if (!access.ok) return { response: unauthorizedJsonResponse() } as const;
 
   const actionId = (await ctx.params).actionId.trim();
@@ -42,11 +43,11 @@ async function resolveRequestContext(
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   ctx: RetrospectiveRouteContext,
 ): Promise<Response> {
   try {
-    const resolved = await resolveRequestContext(ctx);
+    const resolved = await resolveRequestContext(request, ctx);
     if ("response" in resolved && resolved.response !== undefined) return resolved.response;
     const retrospective = await loadActionRetrospectiveForActor(
       resolved.supabase,
@@ -64,15 +65,21 @@ export async function PUT(
   ctx: RetrospectiveRouteContext,
 ): Promise<Response> {
   try {
-    const resolved = await resolveRequestContext(ctx);
+    const resolved = await resolveRequestContext(request, ctx);
     if ("response" in resolved && resolved.response !== undefined) return resolved.response;
     const parsed = await parseJsonBodyWithValidation(request, actionRetrospectiveDraftSchema);
     if (!parsed.ok) return parsed.response;
+    const current = await loadActionRetrospectiveForActor(resolved.supabase, resolved.actionId, resolved.access.userId);
+    if (parsed.data.expectedUpdatedAt !== undefined && parsed.data.expectedUpdatedAt !== (current?.updatedAt ?? null)) {
+      return NextResponse.json({ error: "Le retour d’expérience a changé. Rechargez avant d’enregistrer.", code: "revision_conflict" }, { status: 409 });
+    }
+    const draft = { ...parsed.data };
+    delete draft.expectedUpdatedAt;
     const retrospective = await saveActionRetrospective(
       resolved.supabase,
       resolved.actionId,
       resolved.access.userId,
-      parsed.data,
+      draft,
     );
     return NextResponse.json({ retrospective });
   } catch (error) {
@@ -81,11 +88,11 @@ export async function PUT(
 }
 
 export async function POST(
-  _request: Request,
+  request: Request,
   ctx: RetrospectiveRouteContext,
 ): Promise<Response> {
   try {
-    const resolved = await resolveRequestContext(ctx);
+    const resolved = await resolveRequestContext(request, ctx);
     if ("response" in resolved && resolved.response !== undefined) return resolved.response;
     const retrospective = await publishActionRetrospective(
       resolved.supabase,

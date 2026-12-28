@@ -97,6 +97,7 @@ versionnée. Les dépendances runtime structurantes sont `expo`, `react`,
 | État | Capacités et limites |
 |---|---|
 | `CURRENT` | Shell natif de cinq destinations accessibles, découverte publique bornée (carte, actions, partenaires, événements), détail public et partage canonique, historique Compte borné, authentification Clerk, GPS owner-scoped, participation/création/signalement et ponts Web étiquetés. |
+| `CURRENT` | Bilan quantitatif natif d’une action avec ventilation Actions canonique, méthode, révision serveur et finalisation autorisée par le serveur; retour d’expérience privé avec publication et modification explicites; décisions organisateur avec motif de refus. |
 | `LIMITED / NOT_PRODUCTION_READY` | Tests ciblés et rendu via test renderer ne prouvent pas le rendu Android/iOS sur appareil, l'acceptation d'un JWT Clerk réel, le GPS background opérationnel, la reprise après kill/verrouillage/perte réseau, signature, stores ou conformité de distribution. |
 | `FUTURE` | Réception visuelle et comportementale Android/iOS par plateforme, background headless réellement éprouvé, autres destinations planifiées et éventuelles évolutions `mission_actions`/photo de mission après décision dédiée. macOS reste hors engagement. |
 
@@ -120,7 +121,7 @@ cette liste ne les recopie pas.
 
 | Statut | Capacité différée | Point d'accès mobile préparé | Limite actuelle |
 |---|---|---|---|
-| `PLAN` | Bilan après action | Onglet `Agir` → `Bilan après action` | Aucun bilan ni indicateur n'est calculé localement. |
+| `CURRENT` | Bilan après action | `Agir` → action exacte → `Ouvrir le bilan quantitatif` | Saisie native persistée par le formulaire Actions; les masses inconnues ne deviennent pas zéro et le serveur valide la finalisation. |
 | `PLAN` | Gestion avancée des actions | Onglet `Agir` → `Gestion avancée des actions` | Les parcours actuels de participation/création restent inchangés. |
 | `CURRENT` | Boîte de notifications | `Compte` → `Activité et notifications` → `Notifications` | Lecture à la demande et accusés owner-scoped via le service existant; aucun push ni traitement de décision métier. Preuves Android/iOS et RLS réelle non exécutées. |
 | `PLAN` | Discussions | `Compte` → `À propos` → `Discussions` | Le lien web `/sections/messagerie` reste la surface actuelle. |

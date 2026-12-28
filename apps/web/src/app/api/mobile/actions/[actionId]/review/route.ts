@@ -4,7 +4,6 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { handleApiError, validationErrorResponse } from "@/lib/http/api-errors";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { requireMobileAuthenticatedAccess } from "@/lib/auth/mobile-bearer";
-import { canOverrideActionParticipants } from "@/lib/actions/permissions";
 import { getCurrentUserIdentity } from "@/lib/authz";
 import { loadActionById } from "@/lib/actions/store";
 import { loadCanonicalActionOrganizerIdsForAction } from "@/lib/actions/participation/organizers";
@@ -73,8 +72,7 @@ export async function POST(request: Request, ctx: ReviewContext) {
   try {
     const context = await reviewerContext(actionId, access.userId);
     if (!context.ok) return NextResponse.json({ error: context.status === 404 ? "Action introuvable." : "Accès refusé." }, { status: context.status });
-    const requiresReason = canOverrideActionParticipants(context.identity) &&
-      (("participantUserId" in parsed.data) || parsed.data.decision === "reject");
+    const requiresReason = ("participantUserId" in parsed.data) || parsed.data.decision === "reject";
     if (requiresReason && (parsed.data.reason?.trim().length ?? 0) < 5) {
       return validationErrorResponse({ reason: ["Un motif d'au moins 5 caractères est requis pour cette opération de modération."] });
     }

@@ -18,6 +18,11 @@ const state = vi.hoisted(() => ({
   proposeMobileActionFieldRoleTransfer: vi.fn(),
   respondMobileActionFieldRoleTransfer: vi.fn(),
   updateMobileActionFieldRoles: vi.fn(),
+  loadRetrospective: vi.fn(),
+  saveRetrospective: vi.fn(),
+  publishRetrospective: vi.fn(),
+  loadHarvest: vi.fn(),
+  saveHarvest: vi.fn(),
   alert: vi.fn(),
 }))
 
@@ -30,6 +35,7 @@ function nativeComponent(name: string) {
 vi.mock('react-native', () => ({
   ActivityIndicator: nativeComponent('ActivityIndicator'),
   Alert: { alert: state.alert },
+  Platform: { OS: 'ios', Version: '18.0' },
   StyleSheet: { create: (styles: unknown) => styles },
   Text: nativeComponent('Text'),
   TextInput: nativeComponent('TextInput'),
@@ -50,6 +56,17 @@ vi.mock('../features/actions/mobile-actions-service', () => ({
   respondMobileActionFieldRoleTransfer: state.respondMobileActionFieldRoleTransfer,
   reviewActionRequest: state.reviewActionRequest,
   updateMobileActionFieldRoles: state.updateMobileActionFieldRoles,
+}))
+vi.mock('../features/actions/mobile-retrospective-service', () => ({
+  loadMobileRetrospective: state.loadRetrospective,
+  saveMobileRetrospective: state.saveRetrospective,
+  publishMobileRetrospective: state.publishRetrospective,
+}))
+vi.mock('../features/actions/mobile-harvest-service', () => ({
+  MOBILE_HARVEST_MATERIALS: [],
+  MOBILE_WASTE_MEASUREMENT_METHODS: [['balance_suspendue', 'Balance suspendue']],
+  loadMobileHarvest: state.loadHarvest,
+  saveMobileHarvest: state.saveHarvest,
 }))
 
 import { ActionJoinScreen } from '../features/actions/action-join'
@@ -101,6 +118,11 @@ describe('mobile action join runtime', () => {
     state.proposeMobileActionFieldRoleTransfer.mockReset().mockResolvedValue({ status: 'pending' })
     state.respondMobileActionFieldRoleTransfer.mockReset().mockResolvedValue({ status: 'accepted' })
     state.updateMobileActionFieldRoles.mockReset().mockResolvedValue({ status: 'ok', actionId: 'future-1', canManage: false, roleOptions: [], assignments: [], confirmedParticipants: [], organizers: [], pendingTransfer: null, transferProposals: [] })
+    state.loadRetrospective.mockReset().mockResolvedValue({ retrospective: null })
+    state.saveRetrospective.mockReset().mockResolvedValue({ retrospective: { thanksMessage: null, workedWell: 'Équipe ponctuelle', blockers: null, improveNextTime: null, publishedAt: null, updatedAt: 'revision-2' } })
+    state.publishRetrospective.mockReset().mockResolvedValue({ retrospective: { thanksMessage: null, workedWell: 'Équipe ponctuelle', blockers: null, improveNextTime: null, publishedAt: '2026-10-25T10:00:00Z', updatedAt: 'revision-2' } })
+    state.loadHarvest.mockReset()
+    state.saveHarvest.mockReset()
     state.alert.mockReset()
     state.loadMobileActions.mockResolvedValue({ future: [futureAction], past: [pastAction], history: [], invitations: [] })
     state.loadMobileActionDetail.mockImplementation(async (id: string) => id === 'past-1'
@@ -213,6 +235,51 @@ describe('mobile action join runtime', () => {
     const claim = findButton(renderer, 'Demander le rattachement')
     await act(async () => { await callTestHandler(claim, 'onPress'); await settle() })
     expect(state.claimPastAction).toHaveBeenCalledWith('past-1')
+  })
+
+  it('keeps the retrospective private until its explicit publish action', async () => {
+    state.loadMobileActionDetail.mockResolvedValue({ action: pastAction, participation: null, canJoin: false, canClaim: true })
+    state.loadMobileActionFieldRoles.mockResolvedValue({ status: 'ok', actionId: 'past-1', canManage: true, roleOptions: [], assignments: [], confirmedParticipants: [], organizers: [], pendingTransfer: null, transferProposals: [] })
+    const { renderer } = await renderScreen()
+    await act(async () => { await callTestHandler(findButton(renderer, 'Passées'), 'onPress') })
+    await act(async () => { await callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Voir le détail de Plage propre' }), 'onPress'); await settle() })
+    const workedWell = renderer.root.findByProps({ accessibilityLabel: 'Ce qui a bien fonctionné' })
+    await act(async () => { callTestHandler(workedWell, 'onChangeText', 'Équipe ponctuelle') })
+    await act(async () => { await callTestHandler(findButton(renderer, 'Enregistrer le brouillon privé'), 'onPress'); await settle() })
+    expect(state.saveRetrospective).toHaveBeenCalledWith('past-1', expect.objectContaining({ workedWell: 'Équipe ponctuelle' }), null)
+    expect(state.publishRetrospective).not.toHaveBeenCalled()
+    await act(async () => { callTestHandler(findButton(renderer, 'Publier le retour'), 'onPress') })
+    expect(state.alert).toHaveBeenCalledWith('Publier le retour d’expérience ?', expect.any(String), expect.any(Array))
+    const buttons = state.alert.mock.calls.at(-1)?.[2] as Array<{ onPress?: () => void }>
+    await act(async () => { buttons[1]?.onPress?.(); await settle() })
+    expect(state.publishRetrospective).toHaveBeenCalledWith('past-1')
+  })
+
+  it('requires explicit zeros and persists the server-owned quantitative declaration draft', async () => {
+    state.loadMobileActionDetail.mockResolvedValue({ action: futureAction, participation: null, canJoin: true, canClaim: false })
+    const projection = { id: 'future-1', revision: 'revision-1', actionPhase: 'pre_action', finalizationEligible: true,
+      wasteKg: null, wasteMeasurementMethod: null, wasteBreakdown: null, volunteersCount: null, durationMinutes: null, collectorsCount: null }
+    state.loadHarvest.mockResolvedValue(projection)
+    state.saveHarvest.mockResolvedValue({ ...projection, revision: 'revision-2', actionPhase: 'post_action_draft', wasteKg: 0, wasteMeasurementMethod: 'balance_suspendue' })
+    const { renderer } = await renderScreen()
+    await act(async () => { await callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Voir le détail de Nettoyage du parc' }), 'onPress'); await settle() })
+    await act(async () => { await callTestHandler(findButton(renderer, 'Ouvrir le bilan quantitatif'), 'onPress'); await settle() })
+    await act(async () => { await callTestHandler(findButton(renderer, 'Enregistrer le brouillon'), 'onPress'); await settle() })
+    expect(state.saveHarvest).not.toHaveBeenCalled()
+    expect(renderer.root.findAll((node) => String(node.type) === 'Text' && textContent(node).includes('renseignez une valeur'))).not.toHaveLength(0)
+    const fill = async (label: string, value: string) => {
+      await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: label }), 'onChangeText', value) })
+    }
+    await fill('Masse totale collectée (kg)', '0')
+    await fill('Recyclables (kg)', '0')
+    await fill('Verre (kg)', '0')
+    await fill('Déchets ménagers (kg)', '0')
+    await act(async () => { await callTestHandler(findButton(renderer, 'Balance suspendue'), 'onPress') })
+    await act(async () => { await callTestHandler(findButton(renderer, 'Enregistrer le brouillon'), 'onPress'); await settle() })
+    expect(state.saveHarvest).toHaveBeenCalledWith('future-1', projection, expect.objectContaining({
+      actionPhase: 'post_action_draft', wasteKg: 0, wasteMeasurementMethod: 'balance_suspendue',
+      wasteBreakdown: expect.objectContaining({ collectionDeclaration: expect.objectContaining({ version: 1, mode: 'simple', simpleKg: { recyclablesKg: 0, glassKg: 0, householdWasteKg: 0 } }) }),
+    }))
   })
 
   it('surfaces service errors and expires the session on unauthorized loads', async () => {

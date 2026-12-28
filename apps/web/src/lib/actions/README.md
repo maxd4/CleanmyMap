@@ -138,6 +138,11 @@ masses simples sont explicites, zéro compris. Le mode détaillé exige un reliq
 explicite, égal à zéro lorsque la ventilation est exhaustive. Les déchets
 particuliers admissibles sont saisis séparément et restent hors classification
 automatique. La validation serveur vérifie le total et les projections historiques.
+Lors d'une édition Actions, le serveur dérive lui-même les projections historiques
+à partir de cette déclaration avant validation et persistance; un client natif
+n'a donc pas à dupliquer ces règles. Le PATCH accepte `expectedRevision` pour
+rejeter une projection déjà dépassée, puis conserve son CAS atomique sur
+`actions.updated_at` pendant l'écriture.
 
 Les orientations des déchets et des mégots sont indépendantes. Une orientation
 prévue, une réalisation déclarée et un traitement documenté sont distincts.

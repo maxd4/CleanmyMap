@@ -476,6 +476,7 @@ export const updateActionSchema = createActionLegacyBaseSchema
     accessMode: z.enum(["public", "invite_link", "internal"]).optional(),
     preparationData: preparationDataSchema.nullable().optional(),
     reason: z.string().trim().max(500).optional(),
+    expectedRevision: z.string().trim().min(1).max(80).optional(),
   })
   .superRefine((value, ctx) => {
     addButtsConditionIssue(value, ctx);

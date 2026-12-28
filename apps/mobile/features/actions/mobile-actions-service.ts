@@ -76,6 +76,8 @@ type MobileActionsPayload = {
 
 export type MobileActionEditor = MobileActionItem & {
   id: string
+  revision?: string
+  finalizationEligible?: boolean
   createdAt?: string
   publishedAt?: string | null
   actionPhase?: string
@@ -204,10 +206,10 @@ export async function loadActionReview(actionId: string) {
   )
 }
 
-export async function reviewActionRequest(actionId: string, participantId: string, decision: 'accept' | 'reject') {
+export async function reviewActionRequest(actionId: string, participantId: string, decision: 'accept' | 'reject', reason?: string) {
   return mobileRequest<{ participationStatus: string }>(`/api/mobile/actions/${encodeURIComponent(actionId)}/review`, {
     method: 'POST',
-    body: JSON.stringify({ participantId, decision }),
+    body: JSON.stringify({ participantId, decision, ...(reason ? { reason } : {}) }),
   })
 }
 
@@ -226,7 +228,7 @@ export async function loadMobileActionEditor(actionId: string) {
   )
 }
 
-export async function updateMobileAction(actionId: string, payload: Partial<MobileActionDraftPayload>) {
+export async function updateMobileAction(actionId: string, payload: Partial<MobileActionDraftPayload> & { expectedRevision?: string }) {
   return mobileRequest<{ status: string; actionId: string; actionPhase: string | null }>(
     `/api/actions/${encodeURIComponent(actionId)}`,
     { method: 'PATCH', body: JSON.stringify(payload) },

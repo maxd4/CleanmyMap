@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const requireAuthenticatedAccessMock = vi.hoisted(() => vi.fn());
+const requireActionRequestAccessMock = vi.hoisted(() => vi.fn());
 const getSupabaseServerClientMock = vi.hoisted(() => vi.fn());
 const loadRetrospectiveWriteContextMock = vi.hoisted(() => vi.fn());
 const loadActionRetrospectiveForActorMock = vi.hoisted(() => vi.fn());
 const saveActionRetrospectiveMock = vi.hoisted(() => vi.fn());
 const publishActionRetrospectiveMock = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: requireAuthenticatedAccessMock }));
+vi.mock("@/lib/auth/action-request-access", () => ({ requireActionRequestAccess: requireActionRequestAccessMock }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: getSupabaseServerClientMock }));
 vi.mock("@/lib/actions/action-retrospectives", () => ({
   loadActionRetrospectiveForActor: loadActionRetrospectiveForActorMock,
@@ -31,7 +31,7 @@ const editor = {
 describe("/api/actions/[actionId]/retrospective", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    requireAuthenticatedAccessMock.mockResolvedValue({ ok: true, userId: "creator-1" });
+    requireActionRequestAccessMock.mockResolvedValue({ ok: true, userId: "creator-1" });
     getSupabaseServerClientMock.mockReturnValue({ rpc: vi.fn() });
     loadRetrospectiveWriteContextMock.mockResolvedValue({ action: { id: "action-1" }, organizerIds: [] });
     loadActionRetrospectiveForActorMock.mockResolvedValue(editor);
@@ -40,7 +40,7 @@ describe("/api/actions/[actionId]/retrospective", () => {
   });
 
   it("fails closed for anonymous requests before loading the action", async () => {
-    requireAuthenticatedAccessMock.mockResolvedValue({ ok: false, status: 401 });
+    requireActionRequestAccessMock.mockResolvedValue({ ok: false, status: 401 });
     const { GET } = await import("./route");
     const response = await GET(new Request("http://localhost"), { params: Promise.resolve({ actionId: "action-1" }) });
     expect(response.status).toBe(401);
@@ -49,10 +49,11 @@ describe("/api/actions/[actionId]/retrospective", () => {
 
   it("keeps the private editor projection behind the canonical access context", async () => {
     const { GET } = await import("./route");
-    const response = await GET(new Request("http://localhost"), { params: Promise.resolve({ actionId: "action-1" }) });
+    const response = await GET(new Request("http://localhost", { headers: { Authorization: "Bearer native-jwt" } }), { params: Promise.resolve({ actionId: "action-1" }) });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ retrospective: editor });
     expect(loadRetrospectiveWriteContextMock).toHaveBeenCalledWith(expect.anything(), "action-1", "creator-1");
+    expect(requireActionRequestAccessMock).toHaveBeenCalledWith(expect.objectContaining({ headers: expect.any(Headers) }));
   });
 
   it("validates and saves a normalized draft without exposing private identity", async () => {
@@ -86,6 +87,17 @@ describe("/api/actions/[actionId]/retrospective", () => {
       { params: Promise.resolve({ actionId: "action-1" }) },
     );
     expect(response.status).toBe(422);
+    expect(saveActionRetrospectiveMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a stale retrospective revision before saving", async () => {
+    loadActionRetrospectiveForActorMock.mockResolvedValueOnce({ ...editor, updatedAt: "2026-10-31T10:02:00.000Z" });
+    const { PUT } = await import("./route");
+    const response = await PUT(new Request("http://localhost", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ workedWell: "Un autre organisateur a modifié ce retour", expectedUpdatedAt: "2026-10-31T10:00:00.000Z" }),
+    }), { params: Promise.resolve({ actionId: "action-1" }) });
+    expect(response.status).toBe(409);
     expect(saveActionRetrospectiveMock).not.toHaveBeenCalled();
   });
 

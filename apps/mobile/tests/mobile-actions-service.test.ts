@@ -28,6 +28,11 @@ import {
   updateMobileActionFormalitiesFacts,
   updateMobileActionFieldRoles,
 } from '../features/actions/mobile-actions-service'
+import {
+  loadMobileRetrospective,
+  publishMobileRetrospective,
+  saveMobileRetrospective,
+} from '../features/actions/mobile-retrospective-service'
 
 describe('mobile actions transport', () => {
   beforeEach(() => {
@@ -112,6 +117,13 @@ describe('mobile actions transport', () => {
     expect(requestMock).toHaveBeenNthCalledWith(2, '/api/mobile/actions/invitations', { method: 'PATCH', body: JSON.stringify({ registrationId: 'registration-1', decision: 'reject' }) })
   })
 
+  it('sends an explicit organizer rejection reason', async () => {
+    await reviewActionRequest('action-1', 'participant-1', 'reject', 'Capacité déjà atteinte')
+    expect(requestMock).toHaveBeenCalledWith('/api/mobile/actions/action-1/review', {
+      method: 'POST', body: JSON.stringify({ participantId: 'participant-1', decision: 'reject', reason: 'Capacité déjà atteinte' }),
+    })
+  })
+
   it('keeps field-role transfer transport action-scoped for Clerk bearer routes', async () => {
     await loadMobileActionFieldRoles('action/1')
     await updateMobileActionFieldRoles('action/1', 'user/1', ['group_lead'])
@@ -174,5 +186,21 @@ describe('mobile actions transport', () => {
         clientRequestId: undefined,
       }),
     })
+  })
+
+  it('uses the exact action, sends an expected retrospective revision and keeps publish separate', async () => {
+    await loadMobileRetrospective('action/1')
+    await saveMobileRetrospective('action/1', { thanksMessage: 'Merci', workedWell: null, blockers: null, improveNextTime: null }, 'r1')
+    await publishMobileRetrospective('action-1')
+
+    expect(requestMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/actions/action%2F1/retrospective',
+      '/api/actions/action%2F1/retrospective',
+      '/api/actions/action-1/retrospective',
+    ])
+    expect(requestMock.mock.calls[1]?.[1]).toEqual({
+      method: 'PUT', body: JSON.stringify({ thanksMessage: 'Merci', workedWell: null, blockers: null, improveNextTime: null, expectedUpdatedAt: 'r1' }),
+    })
+    expect(requestMock.mock.calls[2]?.[1]).toEqual({ method: 'POST', body: JSON.stringify({}) })
   })
 })

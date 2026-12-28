@@ -30,6 +30,7 @@ import {
 } from "./volunteer-participation";
 import { resolveActionContext } from "./action-context";
 import { compareWasteCharacterizationToTotal } from "@/lib/waste";
+import { projectCollectionBreakdown } from "@/lib/waste/collection-declaration";
 
 export class ActionUpdateValidationError extends Error {
   constructor(
@@ -346,6 +347,18 @@ export async function prepareActionUpdate(params: {
       throw new ActionUpdateValidationError("preparationData", error.message);
     }
     throw error;
+  }
+
+  const declaration = body.wasteBreakdown?.collectionDeclaration;
+  if (declaration && body.wasteBreakdown) {
+    body = {
+      ...body,
+      wasteBreakdown: {
+        ...body.wasteBreakdown,
+        ...projectCollectionBreakdown(declaration),
+        collectionDeclaration: declaration,
+      },
+    };
   }
 
   const currentMetadata = extractActionMetadataFromNotes(current.notes);

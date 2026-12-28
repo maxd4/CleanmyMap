@@ -33,6 +33,12 @@ describe("PATCH /api/actions/:actionId — lecture et édition normale", () => {
     );
   });
 
+  it("rejects a stale editor revision before writing any action fields", async () => {
+    const response = await patchAction({ expectedRevision: "stale-revision", wasteKg: 12, actionPhase: "post_action_draft" });
+    expect(response.status).toBe(409);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
   it("reuses the existing canManageAction boundary for structured equipment edits", async () => {
     const response = await patchAction({
       preparationData: {

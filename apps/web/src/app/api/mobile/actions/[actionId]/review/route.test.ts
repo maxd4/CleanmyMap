@@ -44,6 +44,15 @@ describe("/api/mobile/actions/:actionId/review", () => {
     expect(mocks.audit).toHaveBeenCalled();
   });
 
+  it("requires a reason to reject a request and records the supplied reason", async () => {
+    expect((await POST(req({ participantId: "registration-1", decision: "reject" }), ctx)).status).toBe(422);
+    expect(mocks.review).not.toHaveBeenCalled();
+    const response = await POST(req({ participantId: "registration-1", decision: "reject", reason: "Capacité déjà atteinte" }), ctx);
+    expect(response.status).toBe(200);
+    expect(mocks.review).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ decision: "reject", requirePending: true }));
+    expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ reason: "Capacité déjà atteinte", operation: "admin_review_reject" }));
+  });
+
   it("denies another user even when that user knows the action id", async () => {
     mocks.mobileAuth.mockResolvedValue({ ok: true, userId: "other-user" });
     mocks.identity.mockResolvedValue({ userId: "other-user", role: "benevole", activeRole: "benevole" });
