@@ -9,7 +9,11 @@ describe("report production footprint reference", () => {
       status: "UNAVAILABLE",
       aiModelCalledByCleanMyMap: false,
       greenhouseGas: { value: null, unit: "gCO₂e" },
-      water: { value: null, unit: "mL" },
+      water: {
+        direct: { value: null, unit: "mL" },
+        indirect: { value: null, unit: "mL" },
+        total: { value: null, unit: "mL" },
+      },
     });
     expect(reference.markdownExport.missing.length).toBeGreaterThan(0);
   });
@@ -36,7 +40,12 @@ describe("report production footprint reference", () => {
       actualInputTokens: null,
       actualOutputTokens: null,
       greenhouseGas: { status: "UNAVAILABLE", value: null, unit: "gCO₂e" },
-      water: { status: "UNAVAILABLE", value: null, unit: "mL" },
+      water: {
+        status: "UNAVAILABLE",
+        direct: { value: null, unit: "mL" },
+        indirect: { value: null, unit: "mL" },
+        total: { value: null, unit: "mL" },
+      },
       total: { status: "PARTIAL", value: null },
     });
     expect(reference.externalPdf.toolsAndCompilation.missing.length).toBeGreaterThan(0);
@@ -54,5 +63,30 @@ describe("report production footprint reference", () => {
       water: { value: 0.26, unit: "mL" },
     });
     expect(reference.publishedComparator.limitation).toContain("ne décrit pas");
+  });
+
+  it("keeps the production stages separate, unknown, and in canonical output units", () => {
+    const reference = buildReportProductionFootprintReference();
+    expect(reference.productionStages.map(({ id }) => id)).toEqual([
+      "data_preparation", "markdown_generation", "map_generation", "image_generation",
+      "csv_generation", "zip_archive", "storage", "transfer", "external_inference",
+      "external_tools", "pdf_compilation",
+    ]);
+    expect(reference.productionStages.every((stage) =>
+      stage.greenhouseGas.unit === "gCO₂e"
+        && stage.waterDirect.unit === "mL"
+        && stage.waterIndirect.unit === "mL"
+        && stage.energy.value === null
+        && stage.greenhouseGas.value === null
+        && stage.waterDirect.value === null
+        && stage.waterIndirect.value === null,
+    )).toBe(true);
+    expect(reference.productionStages.find(({ id }) => id === "map_generation")?.status)
+      .toBe("NOT_PRODUCED_BY_CLEANYMAP_V1");
+    expect(reference.conversions.carbon.formula).toContain("× 1000");
+    expect(reference.conversions.energy.multiplier).toBe(1000);
+    expect(reference.conversions.waterIndirect.outputUnit).toBe("mL");
+    expect(reference.conversions.waterVolume.multiplier).toBe(1000);
+    expect(reference.total).toMatchObject({ status: "PARTIAL", greenhouseGas: { value: null } });
   });
 });

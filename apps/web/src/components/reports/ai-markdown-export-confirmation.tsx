@@ -13,10 +13,11 @@ import {
 import type { ReportDailyQuota } from "@/lib/reports/report-export-quota-contract";
 import type { ReportGenerationRequest } from "@/lib/reports/report-generation-request";
 import type { Locale } from "@/lib/ui/preferences";
-import { buildReportProductionFootprintReference } from "@/lib/reports/report-production-footprint";
+import { ReportProductionFootprintDetails } from "./report-production-footprint-details";
 import { ReportsExportConfirmationDetails } from "./reports-export-confirmation-details";
 
 type ExportState = "idle" | "pending" | "success" | "error";
+type EffectiveConfiguration = NonNullable<AiMarkdownExportConfirmationProps["effectiveConfiguration"]>;
 
 export type AiMarkdownExportConfirmationProps = {
   request: ReportGenerationRequest;
@@ -41,6 +42,172 @@ export type AiMarkdownExportConfirmationProps = {
   quotaUnavailable?: boolean;
   onDailyQuotaChanged?: (remaining: number) => void;
 };
+
+function resolveScopeKey(request: ReportGenerationRequest): string {
+  switch (request.input.type) {
+    case "single_action": return request.input.actionId;
+    case "organization": return request.input.scope.organizationId;
+    case "multi_action": return request.input.scope.kind;
+  }
+}
+
+function effectiveDailyQuotaFor(
+  dailyQuotaRequired: boolean | undefined,
+  dailyQuota: ReportDailyQuota | null,
+  snapshot: ReportsExportQuotaSnapshot | null,
+): ReportDailyQuota | null {
+  if (dailyQuotaRequired === true) return dailyQuota ?? snapshot?.markdown ?? null;
+  if (dailyQuotaRequired === false) return dailyQuota;
+  return snapshot?.markdown ?? null;
+}
+
+function getQuotaSummary(params: {
+  isFrench: boolean;
+  required: boolean;
+  unavailable: boolean;
+  dailyQuota: ReportDailyQuota | null;
+}): string {
+  const { isFrench, required, unavailable, dailyQuota } = params;
+  const remaining = unavailable ? (isFrench ? "indisponible" : "unavailable") : dailyQuota?.remaining ?? "…";
+  const quota = required
+    ? isFrench
+      ? `${remaining} sur ${dailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} exports Markdown restants par personne et par jour civil (${REPORT_EXPORT_TIME_ZONE}); `
+      : `${remaining} of ${dailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} Markdown exports remaining per person and ${REPORT_EXPORT_TIME_ZONE} calendar day; `
+    : isFrench ? "aucun quota journalier Markdown; " : "no daily Markdown quota; ";
+  const rateLimit = isFrench
+    ? `limite serveur de ${REPORT_API_RATE_LIMIT.limit} demandes par ${REPORT_API_RATE_LIMIT.windowSeconds} secondes.`
+    : `server limit of ${REPORT_API_RATE_LIMIT.limit} requests per ${REPORT_API_RATE_LIMIT.windowSeconds} seconds.`;
+  return quota + rateLimit;
+}
+
+function getExportErrorMessage(caught: unknown, isFrench: boolean): string {
+  if (caught instanceof TypeError) {
+    return isFrench
+      ? "Erreur réseau : l’export n’a pas pu être téléchargé. Vérifiez votre connexion puis réessayez."
+      : "Network error: the export could not be downloaded. Check your connection and try again.";
+  }
+  if (caught instanceof Error) return caught.message;
+  return isFrench
+    ? "Erreur réseau : l’export n’a pas pu être téléchargé."
+    : "Network error: the export could not be downloaded.";
+}
+
+function ConfigurationDetails({ configuration, isFrench, popoverId }: {
+  configuration: EffectiveConfiguration;
+  isFrench: boolean;
+  popoverId: string;
+}) {
+  return (
+    <section aria-labelledby={`${popoverId}-configuration-title`} className="space-y-2 rounded-xl border border-slate-200 p-3 text-sm">
+      <h4 id={`${popoverId}-configuration-title`} className="font-semibold">{isFrench ? "Configuration effective" : "Effective configuration"}</h4>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+        <dt>Actions</dt><dd className="font-medium">{configuration.actionCount === null ? (isFrench ? "indisponible" : "unavailable") : configuration.actionCount}</dd>
+        <dt>{isFrench ? "Périmètre" : "Scope"}</dt><dd className="font-medium">{configuration.scope}</dd>
+        <dt>{isFrench ? "Période" : "Period"}</dt><dd className="font-medium">{configuration.period}</dd>
+        <dt>{isFrench ? "Détail" : "Detail"}</dt><dd className="font-medium">{configuration.detailLevel}</dd>
+        <dt>{isFrench ? "Présentation" : "Presentation"}</dt><dd className="font-medium">{configuration.style}</dd>
+        {configuration.language ? <><dt>{isFrench ? "Langue du fichier" : "File language"}</dt><dd className="font-medium">{configuration.language}</dd></> : null}
+      </dl>
+      <div>
+        <p className="font-medium">{isFrench ? "Parties incluses" : "Included parts"}</p>
+        {configuration.includedParts.length > 0
+          ? <ul className="list-inside list-disc">{configuration.includedParts.map((part) => <li key={part}>{part}</li>)}</ul>
+          : <p>{isFrench ? "Synthèse obligatoire" : "Required summary"}</p>}
+      </div>
+      <div>
+        <p className="font-medium">Omissions</p>
+        {configuration.omissions.length > 0
+          ? <ul className="list-inside list-disc">{configuration.omissions.map((omission) => <li key={omission}>{omission}</li>)}</ul>
+          : <p>{isFrench ? "Aucune omission connue à ce stade; le serveur revérifie les données et explique toute partie vide." : "No known omissions at this stage; the server rechecks data and explains any empty part."}</p>}
+      </div>
+    </section>
+  );
+}
+
+function ExportFeedback({ state, deliveryNotice, error, isFrench, quotaLookupPending }: {
+  state: ExportState;
+  deliveryNotice: string | null;
+  error: string | null;
+  isFrench: boolean;
+  quotaLookupPending: boolean;
+}) {
+  return (
+    <>
+      {quotaLookupPending ? <p className="text-sm text-slate-600" role="status">{isFrench ? "Lecture du quota…" : "Loading quota…"}</p> : null}
+      {state === "pending" ? <p className="text-sm" role="status" aria-live="polite">{isFrench ? "Préparation du téléchargement…" : "Preparing the download…"}</p> : null}
+      {state === "success" ? <p className="text-sm text-green-800" role="status" aria-live="polite">{isFrench ? "Fichier prêt." : "File ready."}</p> : null}
+      {deliveryNotice ? <p className="text-sm text-slate-700" role="status">{deliveryNotice}</p> : null}
+      {error ? <p className="text-sm text-red-800" role="alert">{error}</p> : null}
+    </>
+  );
+}
+
+function ConfirmationPanel({
+  popoverId,
+  isFrench,
+  effectiveConfiguration,
+  currentLocale,
+  quotaSummary,
+  quotaLookupPending,
+  state,
+  deliveryNotice,
+  error,
+  download,
+  effectiveQuotaRequired,
+  effectiveDailyQuota,
+  effectiveQuotaUnavailable,
+  onCancel,
+  onConfirm,
+}: {
+  popoverId: string;
+  isFrench: boolean;
+  effectiveConfiguration: EffectiveConfiguration | undefined;
+  currentLocale: Locale;
+  quotaSummary: string;
+  quotaLookupPending: boolean;
+  state: ExportState;
+  deliveryNotice: string | null;
+  error: string | null;
+  download: { url: string; filename: string } | null;
+  effectiveQuotaRequired: boolean;
+  effectiveDailyQuota: ReportDailyQuota | null;
+  effectiveQuotaUnavailable: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <section className="space-y-3">
+      <h3 id={`${popoverId}-title`} className="text-base font-semibold">{isFrench ? "Confirmer le fichier de synthèse" : "Confirm report file"}</h3>
+      <p className="cmm-text-body cmm-text-primary">
+        {isFrench
+          ? "Cette action télécharge le Markdown seul si aucune pièce utile n’est nécessaire, sinon un ZIP avec le gabarit adapté. CleanMyMap n’appelle aucun modèle d’IA."
+          : "This action downloads Markdown alone when no useful attachment is needed, otherwise a ZIP with the matching template. CleanMyMap does not call an AI model."}
+      </p>
+      {effectiveConfiguration ? <ConfigurationDetails configuration={effectiveConfiguration} isFrench={isFrench} popoverId={popoverId} /> : null}
+      <ReportProductionFootprintDetails isFrench={isFrench} />
+      <ReportsExportConfirmationDetails locale={currentLocale} quotaSummary={quotaSummary} />
+      <ExportFeedback state={state} deliveryNotice={deliveryNotice} error={error} isFrench={isFrench} quotaLookupPending={quotaLookupPending} />
+      {download ? (
+        <CmmButton asChild tone="secondary" variant="pill" className="min-h-11 w-full">
+          <a href={download.url} download={download.filename}>{isFrench ? "Télécharger le fichier généré" : "Download the generated file"}</a>
+        </CmmButton>
+      ) : null}
+      <div className="grid grid-cols-2 gap-2 pt-1">
+        <CmmButton onClick={onCancel} disabled={state === "pending"} tone="secondary" variant="pill" className="min-h-11">
+          {isFrench ? "Retour" : "Back"}
+        </CmmButton>
+        <CmmButton onClick={onConfirm} disabled={state === "pending" || state === "success" || quotaLookupPending || (effectiveQuotaRequired && (!effectiveDailyQuota || effectiveDailyQuota.remaining <= 0 || effectiveQuotaUnavailable))} loading={state === "pending"} tone="primary" variant="pill" className="min-h-11">
+          {isFrench ? "Générer le fichier de synthèse" : "Generate the report file"}
+        </CmmButton>
+      </div>
+      <p className="text-xs leading-5 text-slate-600">
+        {isFrench
+          ? "Si une pièce est utile, le ZIP contient le brief, le manifeste et le gabarit de référence adapté; le CSV agrégé est joint lorsqu’il est autorisé. Le nombre de pages ajoutées par l’outil externe n’est pas estimé. Aucune carte ni photo n’est jointe sans position, source et droits vérifiables."
+          : "When an attachment is useful, the ZIP contains the brief, manifest, and matching reference template; an authorized aggregate CSV is included when available. Pages added by the external tool are not estimated. No map or photo is attached without a verifiable location, source, and rights."}
+      </p>
+    </section>
+  );
+}
 
 function getDownloadFilename(response: Response, fallback: string): string {
   const disposition = response.headers.get("Content-Disposition");
@@ -94,13 +261,7 @@ export function AiMarkdownExportConfirmation({
   const contextLocale = useOptionalSiteLocale();
   const currentLocale = locale ?? contextLocale;
   const isFrench = currentLocale === "fr";
-  const productionFootprint = buildReportProductionFootprintReference();
-  const formatReferenceNumber = (value: number) => new Intl.NumberFormat(isFrench ? "fr-FR" : "en-US", { maximumFractionDigits: 2 }).format(value);
-  const scopeKey = request.input.type === "single_action"
-    ? request.input.actionId
-    : request.input.type === "organization"
-      ? request.input.scope.organizationId
-      : request.input.scope.kind;
+  const scopeKey = resolveScopeKey(request);
   const popoverId = `ai-export-${request.input.type}-${scopeKey}`;
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ExportState>("idle");
@@ -111,11 +272,7 @@ export function AiMarkdownExportConfirmation({
   const [quotaLookupPending, setQuotaLookupPending] = useState(false);
   const [quotaLookupFailed, setQuotaLookupFailed] = useState(false);
 
-  const effectiveDailyQuota = dailyQuotaRequired === true
-    ? dailyQuota ?? quotaSnapshot?.markdown ?? null
-    : dailyQuotaRequired === false
-      ? dailyQuota
-      : quotaSnapshot?.markdown ?? null;
+  const effectiveDailyQuota = effectiveDailyQuotaFor(dailyQuotaRequired, dailyQuota, quotaSnapshot);
   const effectiveQuotaRequired = dailyQuotaRequired ?? (quotaSnapshot?.canGeneratePdf ?? quotaLookupFailed);
   const effectiveQuotaUnavailable = quotaUnavailable || quotaLookupFailed;
 
@@ -165,28 +322,17 @@ export function AiMarkdownExportConfirmation({
       setDownload({ url, filename: result.filename });
       const isZip = result.blob.type.split(";")[0]?.trim().toLowerCase() === "application/zip"
         || result.filename.toLowerCase().endsWith(".zip");
-      if (isZip) {
-        triggerDownload(url, result.filename);
-        setDeliveryNotice(isFrench
+      triggerDownload(url, result.filename);
+      setDeliveryNotice(isZip
+        ? isFrench
           ? "Le téléchargement du ZIP a été lancé. Le bouton de téléchargement reste disponible ci-dessous."
-          : "The ZIP download was started. The download button remains available below.");
-      } else {
-        triggerDownload(url, result.filename);
-        setDeliveryNotice(isFrench
+          : "The ZIP download was started. The download button remains available below."
+        : isFrench
           ? "Le téléchargement a été lancé. Le bouton de téléchargement reste disponible ci-dessous."
           : "The download was started. The download button remains available below.");
-      }
       setState("success");
     } catch (caught) {
-      setError(caught instanceof TypeError
-        ? isFrench
-          ? "Erreur réseau : l’export n’a pas pu être téléchargé. Vérifiez votre connexion puis réessayez."
-          : "Network error: the export could not be downloaded. Check your connection and try again."
-        : caught instanceof Error
-          ? caught.message
-          : isFrench
-            ? "Erreur réseau : l’export n’a pas pu être téléchargé."
-            : "Network error: the export could not be downloaded.");
+      setError(getExportErrorMessage(caught, isFrench));
       setState("error");
     }
   }
@@ -215,116 +361,28 @@ export function AiMarkdownExportConfirmation({
         </CmmButton>
       )}
     >
-      <section className="space-y-3">
-        <h3 id={`${popoverId}-title`} className="text-base font-semibold">{isFrench ? "Confirmer le fichier de synthèse" : "Confirm report file"}</h3>
-        <p className="cmm-text-body cmm-text-primary">
-          {isFrench
-          ? "Cette action télécharge le Markdown seul si aucune pièce utile n’est nécessaire, sinon un ZIP avec le gabarit adapté. CleanMyMap n’appelle aucun modèle d’IA."
-            : "This action downloads Markdown alone when no useful attachment is needed, otherwise a ZIP with the matching template. CleanMyMap does not call an AI model."}
-        </p>
-        {effectiveConfiguration ? <section aria-labelledby={`${popoverId}-configuration-title`} className="space-y-2 rounded-xl border border-slate-200 p-3 text-sm">
-          <h4 id={`${popoverId}-configuration-title`} className="font-semibold">{isFrench ? "Configuration effective" : "Effective configuration"}</h4>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
-            <dt>Actions</dt><dd className="font-medium">{effectiveConfiguration.actionCount === null ? (isFrench ? "indisponible" : "unavailable") : effectiveConfiguration.actionCount}</dd>
-            <dt>{isFrench ? "Périmètre" : "Scope"}</dt><dd className="font-medium">{effectiveConfiguration.scope}</dd>
-            <dt>{isFrench ? "Période" : "Period"}</dt><dd className="font-medium">{effectiveConfiguration.period}</dd>
-            <dt>{isFrench ? "Détail" : "Detail"}</dt><dd className="font-medium">{effectiveConfiguration.detailLevel}</dd>
-            <dt>{isFrench ? "Présentation" : "Presentation"}</dt><dd className="font-medium">{effectiveConfiguration.style}</dd>
-            {effectiveConfiguration.language ? <><dt>{isFrench ? "Langue du fichier" : "File language"}</dt><dd className="font-medium">{effectiveConfiguration.language}</dd></> : null}
-          </dl>
-          <div>
-            <p className="font-medium">{isFrench ? "Parties incluses" : "Included parts"}</p>
-            {effectiveConfiguration.includedParts.length > 0
-              ? <ul className="list-inside list-disc">{effectiveConfiguration.includedParts.map((part) => <li key={part}>{part}</li>)}</ul>
-              : <p>{isFrench ? "Synthèse obligatoire" : "Required summary"}</p>}
-          </div>
-          <div>
-            <p className="font-medium">Omissions</p>
-            {effectiveConfiguration.omissions.length > 0
-              ? <ul className="list-inside list-disc">{effectiveConfiguration.omissions.map((omission) => <li key={omission}>{omission}</li>)}</ul>
-              : <p>{isFrench ? "Aucune omission connue à ce stade; le serveur revérifie les données et explique toute partie vide." : "No known omissions at this stage; the server rechecks data and explains any empty part."}</p>}
-          </div>
-        </section> : null}
-        <aside aria-labelledby={`${popoverId}-footprint-title`} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
-          <h4 id={`${popoverId}-footprint-title`} className="font-semibold text-slate-950">
-            {isFrench ? "Empreinte environnementale de la production du rapport" : "Environmental footprint of report production"}
-          </h4>
-          <p className="text-slate-700">
-            {isFrench
-              ? "L’export Markdown de CleanMyMap est indisponible : aucune énergie serveur ni eau par export n’est mesurée. Il n’y a pas d’inférence IA dans ce parcours."
-              : "CleanMyMap Markdown export is unavailable: server energy and water per export are not measured. This path performs no AI inference."}
-          </p>
-          <p className="text-slate-700">
-            {isFrench
-              ? `Pour une IA externe, le repli CleanMyMap est un scénario d’énergie IT par ${formatReferenceNumber(productionFootprint.externalPdf.referenceVolume.value)} tokens : `
-              : `For an external AI, the CleanMyMap fallback is an IT energy scenario per ${formatReferenceNumber(productionFootprint.externalPdf.referenceVolume.value)} tokens: `}
-            {productionFootprint.externalPdf.inferenceEnergy.scenarios.map((scenario, index) => `${isFrench ? ["bas", "central", "haut"][index] : ["low", "central", "high"][index]} ${scenario.value === null ? (isFrench ? "indisponible" : "unavailable") : formatReferenceNumber(scenario.value)} ${scenario.unit === "kWh/million_tokens" ? (isFrench ? "kWh / 1 M tokens" : "kWh / 1M tokens") : scenario.unit}`).join(" · ")}. {isFrench ? "Ce sont des scénarios non calibrés, pas des mesures ni un intervalle probabiliste. CO₂e : tokens réels, région physique et facteur réseau compatibles manquants. Eau : région physique, WUE direct et facteur hydrique indirect compatibles manquants." : "These are uncalibrated scenarios, not measurements or a probability interval. CO₂e: actual tokens, physical region, and compatible grid factor are missing. Water: physical region, direct WUE, and compatible indirect water factor are missing."}
-          </p>
-          <p className="text-xs text-slate-600">
-            {isFrench
-              ? `Repère publié distinct : Google rapporte ${formatReferenceNumber(productionFootprint.publishedComparator.energy.value)} Wh, ${formatReferenceNumber(productionFootprint.publishedComparator.greenhouseGas.value)} gCO₂e et ${formatReferenceNumber(productionFootprint.publishedComparator.water.value)} mL pour un prompt textuel médian Gemini Apps (${productionFootprint.publishedComparator.workload}). Ce chiffre ne représente pas ce rapport.`
-              : `Separate published reference: Google reports ${formatReferenceNumber(productionFootprint.publishedComparator.energy.value)} Wh, ${formatReferenceNumber(productionFootprint.publishedComparator.greenhouseGas.value)} gCO₂e, and ${formatReferenceNumber(productionFootprint.publishedComparator.water.value)} mL for a median Gemini Apps text prompt (${productionFootprint.publishedComparator.workload}). This does not represent this report.`}
-          </p>
-          {productionFootprint.empiricalObservations.status === "INSUFFICIENT_DATA" ? (
-            <p className="text-xs text-slate-600">
-              {isFrench
-                ? `Référentiel expérimental ${productionFootprint.empiricalObservations.datasetVersion} : données insuffisantes; aucune moyenne, plage ou fréquence n’est affichée.`
-                : `Experimental reference ${productionFootprint.empiricalObservations.datasetVersion}: insufficient data; no mean, range, or sample count is displayed.`}
-            </p>
-          ) : productionFootprint.empiricalObservations.statistics.map((statistic) => (
-            statistic.status === "AVAILABLE"
-              && statistic.mean !== null
-              && statistic.unit !== null
-              && statistic.minimum !== null
-              && statistic.maximum !== null
-              && statistic.dateRange !== null ? (
-                <p key={`${statistic.comparisonKey}-${statistic.metricId}`} className="text-xs text-slate-600">
-                  {isFrench ? "Observations comparables" : "Comparable observations"}: {statistic.metricId}; {isFrench ? "moyenne" : "mean"} {formatReferenceNumber(statistic.mean)} {statistic.unit}; {isFrench ? "plage" : "range"} {formatReferenceNumber(statistic.minimum)}–{formatReferenceNumber(statistic.maximum)} {statistic.unit}; n={statistic.sampleSize}; {statistic.dateRange.from}–{statistic.dateRange.to}.
-                  {statistic.p10 !== null && statistic.p90 !== null ? ` P10–P90: ${formatReferenceNumber(statistic.p10)}–${formatReferenceNumber(statistic.p90)} ${statistic.unit} (${statistic.percentileMethod}).` : ""}
-                </p>
-              ) : null
-          ))}
-          <CmmButton asChild tone="secondary" variant="pill" className="min-h-10">
-            <a href={productionFootprint.publishedComparator.source} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">
-              {isFrench ? "Source Google sur l’inférence IA" : "Google AI inference source"}
-            </a>
-          </CmmButton>
-          <p className="text-xs text-slate-600">{isFrench ? `Source des scénarios : registre scientifique CleanMyMap, version ${productionFootprint.version}; facteurs ${productionFootprint.externalPdf.inferenceEnergy.scenarios.map((scenario) => scenario.version).join(", ")}.` : `Scenario source: CleanMyMap scientific registry, version ${productionFootprint.version}; factors ${productionFootprint.externalPdf.inferenceEnergy.scenarios.map((scenario) => scenario.version).join(", ")}.`}</p>
-        </aside>
-        <ReportsExportConfirmationDetails
-              locale={currentLocale}
-              quotaSummary={isFrench
-                ? `${effectiveQuotaRequired
-                  ? `${effectiveQuotaUnavailable ? "indisponible" : effectiveDailyQuota?.remaining ?? "…"} sur ${effectiveDailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} exports Markdown restants par personne et par jour civil (${REPORT_EXPORT_TIME_ZONE}); `
-                  : "aucun quota journalier Markdown; "}limite serveur de ${REPORT_API_RATE_LIMIT.limit} demandes par ${REPORT_API_RATE_LIMIT.windowSeconds} secondes.`
-                : `${effectiveQuotaRequired
-                  ? `${effectiveQuotaUnavailable ? "unavailable" : effectiveDailyQuota?.remaining ?? "…"} of ${effectiveDailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} Markdown exports remaining per person and ${REPORT_EXPORT_TIME_ZONE} calendar day; `
-                  : "no daily Markdown quota; "}server limit of ${REPORT_API_RATE_LIMIT.limit} requests per ${REPORT_API_RATE_LIMIT.windowSeconds} seconds.`}
-        />
-        {quotaLookupPending ? <p className="text-sm text-slate-600" role="status">{isFrench ? "Lecture du quota…" : "Loading quota…"}</p> : null}
-        {state === "pending" ? <p className="text-sm" role="status" aria-live="polite">{isFrench ? "Préparation du téléchargement…" : "Preparing the download…"}</p> : null}
-        {state === "success" ? <p className="text-sm text-green-800" role="status" aria-live="polite">{isFrench ? "Fichier prêt." : "File ready."}</p> : null}
-        {deliveryNotice ? <p className="text-sm text-slate-700" role="status">{deliveryNotice}</p> : null}
-        {error ? <p className="text-sm text-red-800" role="alert">{error}</p> : null}
-        {download ? (
-          <CmmButton asChild tone="secondary" variant="pill" className="min-h-11 w-full">
-            <a href={download.url} download={download.filename}>{isFrench ? "Télécharger le fichier généré" : "Download the generated file"}</a>
-          </CmmButton>
-        ) : null}
-        <div className="grid grid-cols-2 gap-2 pt-1">
-          <CmmButton onClick={cancel} disabled={state === "pending"} tone="secondary" variant="pill" className="min-h-11">
-            {isFrench ? "Retour" : "Back"}
-          </CmmButton>
-          <CmmButton onClick={() => void confirmDownload()} disabled={state === "pending" || state === "success" || quotaLookupPending || (effectiveQuotaRequired && (!effectiveDailyQuota || effectiveDailyQuota.remaining <= 0 || effectiveQuotaUnavailable))} loading={state === "pending"} tone="primary" variant="pill" className="min-h-11">
-            {isFrench ? "Générer le fichier de synthèse" : "Generate the report file"}
-          </CmmButton>
-        </div>
-        <p className="text-xs leading-5 text-slate-600">
-          {isFrench
-            ? "Si une pièce est utile, le ZIP contient le brief, le manifeste et le gabarit de référence adapté; le CSV agrégé est joint lorsqu’il est autorisé. Le nombre de pages ajoutées par l’outil externe n’est pas estimé. Aucune carte ni photo n’est jointe sans position, source et droits vérifiables."
-            : "When an attachment is useful, the ZIP contains the brief, manifest, and matching reference template; an authorized aggregate CSV is included when available. Pages added by the external tool are not estimated. No map or photo is attached without a verifiable location, source, and rights."}
-        </p>
-      </section>
+      <ConfirmationPanel
+        popoverId={popoverId}
+        isFrench={isFrench}
+        effectiveConfiguration={effectiveConfiguration}
+        currentLocale={currentLocale}
+        quotaSummary={getQuotaSummary({
+          isFrench,
+          required: effectiveQuotaRequired,
+          unavailable: effectiveQuotaUnavailable,
+          dailyQuota: effectiveDailyQuota,
+        })}
+        quotaLookupPending={quotaLookupPending}
+        state={state}
+        deliveryNotice={deliveryNotice}
+        error={error}
+        download={download}
+        effectiveQuotaRequired={effectiveQuotaRequired}
+        effectiveDailyQuota={effectiveDailyQuota}
+        effectiveQuotaUnavailable={effectiveQuotaUnavailable}
+        onCancel={cancel}
+        onConfirm={confirmDownload}
+      />
     </CmmPopover>
   );
 }

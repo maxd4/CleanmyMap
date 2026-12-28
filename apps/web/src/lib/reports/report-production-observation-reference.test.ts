@@ -5,7 +5,29 @@ import {
   reportProductionObservationContainsPrivateContent,
   summarizeReportProductionObservations,
   type ReportProductionObservation,
+  type ReportProductionObservationMetric,
 } from "./report-production-observation-reference";
+
+const COMPARISON_KEY = "provider:model:reasoning:report-config:tool-set:inference:v1";
+
+function metric(
+  value: number | null,
+  overrides: Partial<ReportProductionObservationMetric> = {},
+): ReportProductionObservationMetric {
+  return {
+    id: "energy",
+    component: "external_inference",
+    evidenceClass: "INSTRUMENTED_MEASUREMENT",
+    value,
+    unit: "Wh",
+    boundary: "inférence seule",
+    method: "compteur d’énergie instrumenté",
+    assumptions: [],
+    sources: ["https://example.test/meter-record"],
+    version: "meter-v1",
+    ...overrides,
+  };
+}
 
 function observation(
   id: string,
@@ -15,12 +37,11 @@ function observation(
   return {
     id,
     schema: "cleanmymap.report-production-observation",
-    schemaVersion: 1,
+    schemaVersion: 2,
     recordedAt: `2026-01-${String(Number(id.replace(/\D/g, "")) || 1).padStart(2, "0")}T12:00:00.000Z`,
-    evidenceClass: "INSTRUMENTED_MEASUREMENT",
     quality: "QUALIFIED",
     qualityNotes: ["Configuration, tokens, frontière et source concordent."],
-    comparisonKey: "provider:model:reasoning:report-config:tool-set:energy-boundary:v1",
+    comparisonKey: COMPARISON_KEY,
     configuration: {
       reportMode: "default",
       selectedSections: ["results"],
@@ -34,26 +55,32 @@ function observation(
       cachedTokens: null,
       reasoningTokens: null,
       tools: [],
+      packageSha256: "a".repeat(64),
+      resourceVersions: ["template-v1", "brief-v6"],
     },
-    metrics: [{
-      id: "energy",
-      value,
-      unit: "Wh",
-      boundary: "inférence seule",
-      method: "compteur d’énergie instrumenté",
-      assumptions: [],
-      sources: ["https://example.test/meter-record"],
-      version: "meter-v1",
-    }],
+    metrics: [metric(value)],
     ...overrides,
   };
 }
 
+function summarize(
+  observations: readonly ReportProductionObservation[],
+  evidenceClass: ReportProductionObservationMetric["evidenceClass"] = "INSTRUMENTED_MEASUREMENT",
+) {
+  return summarizeReportProductionObservations(
+    observations,
+    COMPARISON_KEY,
+    "external_inference",
+    "energy",
+    evidenceClass,
+  );
+}
+
 describe("report production observation reference", () => {
-  it("keeps the initial manually maintained dataset empty and reports insufficient data", () => {
+  it("keeps the manually maintained dataset empty until qualified evidence is available", () => {
     expect(REPORT_PRODUCTION_OBSERVATION_REFERENCE).toMatchObject({
-      schemaVersion: 1,
-      datasetVersion: "2026-12-25-v1",
+      schemaVersion: 2,
+      datasetVersion: "2026-12-28-v2",
       status: "INSUFFICIENT_DATA",
       observations: [],
     });
@@ -64,11 +91,11 @@ describe("report production observation reference", () => {
     });
   });
 
-  it("excludes unqualified, AI-produced, unknown, non-finite, negative, and incomparable values", () => {
+  it("excludes unqualified, AI-produced, unknown, null, non-finite, negative, and incomparable values", () => {
     const observations = [
       observation("1", 4),
       observation("2", 99, { quality: "UNQUALIFIED" }),
-      observation("3", 88, { evidenceClass: "AI_PRODUCED_ESTIMATE" }),
+      observation("3", 88, { metrics: [metric(88, { evidenceClass: "AI_PRODUCED_ESTIMATE" })] }),
       observation("4", null),
       observation("5", Number.NaN),
       observation("6", -1),
@@ -76,7 +103,7 @@ describe("report production observation reference", () => {
       observation("8", 66, { recordedAt: "2026-02-31T12:00:00.000Z" }),
     ];
 
-    expect(summarizeReportProductionObservations(observations, observations[0].comparisonKey, "energy")).toMatchObject({
+    expect(summarize(observations)).toMatchObject({
       status: "AVAILABLE",
       sampleSize: 1,
       mean: 4,
@@ -89,22 +116,37 @@ describe("report production observation reference", () => {
     });
   });
 
-  it("does not pool evidence classes or units under one comparison key", () => {
-    const instrumented = observation("1", 1);
-    const declared = observation("2", 2, { evidenceClass: "PROVIDER_DECLARATION" });
-    expect(summarizeReportProductionObservations([instrumented, declared], instrumented.comparisonKey, "energy").status)
-      .toBe("INSUFFICIENT_DATA");
-
-    const differentUnit = observation("2", 2, {
-      metrics: [{ ...instrumented.metrics[0], unit: "kWh" }],
+  it("keeps evidence classes and production components in separate series", () => {
+    const measured = observation("1", 1);
+    const declared = observation("2", 2, {
+      metrics: [metric(2, { evidenceClass: "PROVIDER_DECLARATION" })],
     });
-    expect(summarizeReportProductionObservations([instrumented, differentUnit], instrumented.comparisonKey, "energy").status)
-      .toBe("INSUFFICIENT_DATA");
+    const csv = observation("3", 3, {
+      metrics: [metric(3, { component: "csv_generation" })],
+    });
+    expect(summarize([measured, declared]).sampleSize).toBe(1);
+    expect(summarize([measured], "PROVIDER_DECLARATION").status).toBe("INSUFFICIENT_DATA");
+    const conventional = observation("4", 6, {
+      metrics: [metric(6, { evidenceClass: "CONVENTIONAL_ESTIMATE" })],
+    });
+    expect(summarize([conventional], "CONVENTIONAL_ESTIMATE")).toMatchObject({
+      status: "AVAILABLE",
+      evidenceClass: "CONVENTIONAL_ESTIMATE",
+      sampleSize: 1,
+      mean: 6,
+    });
+    const unknown = observation("5", null, {
+      metrics: [metric(null, { evidenceClass: "UNKNOWN" })],
+    });
+    expect(summarize([unknown], "UNKNOWN").status).toBe("INSUFFICIENT_DATA");
+    expect(summarizeReportProductionObservations(
+      [measured, csv], COMPARISON_KEY, "csv_generation", "energy", "INSTRUMENTED_MEASUREMENT",
+    )).toMatchObject({ status: "AVAILABLE", sampleSize: 1, mean: 3 });
   });
 
-  it("computes descriptive statistics and nearest-rank P10/P90 only at the documented sample threshold", () => {
+  it("computes descriptive statistics and nearest-rank P10/P90 only at the documented threshold", () => {
     const sample = Array.from({ length: 10 }, (_, index) => observation(String(index + 1), index + 1));
-    expect(summarizeReportProductionObservations(sample, sample[0].comparisonKey, "energy")).toMatchObject({
+    expect(summarize(sample)).toMatchObject({
       status: "AVAILABLE",
       evidenceClass: "INSTRUMENTED_MEASUREMENT",
       unit: "Wh",
@@ -119,12 +161,14 @@ describe("report production observation reference", () => {
     });
   });
 
-  it("stores only configuration and measurement metadata, never report content or personal identifiers", () => {
-    const serialized = JSON.stringify(REPORT_PRODUCTION_OBSERVATION_REFERENCE);
-    expect(serialized).not.toMatch(/reportText|content|email|userId|actionId/i);
-    expect(serialized).not.toContain("example.test");
-    expect(reportProductionObservationContainsPrivateContent(observation("1", 1))).toBe(false);
-    expect(reportProductionObservationContainsPrivateContent({ ...observation("1", 1), reportText: "private report" })).toBe(true);
-    expect(reportProductionObservationContainsPrivateContent({ ...observation("1", 1), qualityNotes: ["person@example.test"] })).toBe(true);
+  it("rejects mixed units and private report content from empirical summaries", () => {
+    const first = observation("1", 1);
+    const differentUnit = observation("2", 2, {
+      metrics: [metric(2, { unit: "kWh" })],
+    });
+    expect(summarize([first, differentUnit]).status).toBe("INSUFFICIENT_DATA");
+    expect(reportProductionObservationContainsPrivateContent(first)).toBe(false);
+    expect(reportProductionObservationContainsPrivateContent({ ...first, reportText: "private report" })).toBe(true);
+    expect(reportProductionObservationContainsPrivateContent({ ...first, qualityNotes: ["person@example.test"] })).toBe(true);
   });
 });

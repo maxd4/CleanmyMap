@@ -137,18 +137,44 @@ comme mesurés.
 ## Empreinte de production et limites de mesure
 
 La source commune à l'interface de confirmation et au JSON Markdown est
-`apps/web/src/lib/reports/report-production-footprint.ts`. Elle réutilise les
-trois facteurs d'énergie d'inférence `ai-inference-energy-scenario-*-v1` du
-registre scientifique, version `2026.05-v1`, datés de mai 2026. Leur unité est
-`kWh/million_tokens`; les valeurs basse, centrale et haute sont des scénarios
+`apps/web/src/lib/reports/report-production-footprint.ts`, version
+`report-production-footprint-v2`. Son unité fonctionnelle est une production
+de rapport avec le même paquet d'entrée, la même configuration, les mêmes
+frontières de composante, la même classe de preuve et la même unité pour toute
+comparaison. Elle sépare préparation des données, génération Markdown,
+production de cartes et d'images, génération CSV, compression ZIP, stockage,
+transfert, inférence externe, outils externes et compilation du PDF final.
+Les cartes et photos sont omises par le paquet v1; elles ne reçoivent donc pas
+une consommation attribuée à un rendu inexistant.
+
+Les unités canoniques de sortie sont `gCO₂e` et `mL`, avec `Wh` pour l'énergie.
+Les conversions versionnées sont `kWh × 1 000 = Wh`,
+`kWh × kgCO₂e/kWh × 1 000 = gCO₂e`, et
+`kWh × L/kWh × 1 000 = mL`; `L × 1 000 = mL`. Une valeur d'eau directe
+consommée sur site reste distincte de l'eau indirecte associée à l'électricité.
+Le total reste partiel dès qu'une contribution nécessaire est inconnue. Aucun
+inconnu ne devient zéro. Les contributions ne sont additionnées que lorsque
+leurs frontières sont disjointes; les métriques fournisseur ne sont pas
+additionnées aux outils ou à la compilation si elles les incluent déjà.
+
+Les trois facteurs d'énergie d'inférence
+`ai-inference-energy-scenario-*-v1` du registre scientifique, version
+`2026.05-v1`, datés de mai 2026, restent des hypothèses conventionnelles en
+`kWh/million_tokens`. Leurs valeurs basse, centrale et haute sont des scénarios
 de sensibilité non calibrés, pas une moyenne mesurée ni un intervalle
-probabiliste.
+probabiliste. Aucun facteur de conversion ne transforme un scénario en mesure.
 
 Le protocole et le référentiel expérimental manuel sont détenus par
 `apps/web/src/lib/reports/report-production-observation-reference.ts`.
-Le format est `cleanmymap.report-production-observation`, schéma 1, jeu
-`2026-12-25-v1`. Le jeu livré est vide (`INSUFFICIENT_DATA`) : aucune mesure
-locale ou contribution volontaire n'a été fournie et qualifiée pour ce lot.
+Le format est `cleanmymap.report-production-observation`, schéma 2, jeu
+`2026-12-28-v2`. La classe de preuve appartient à chaque métrique et comprend
+`INSTRUMENTED_MEASUREMENT`, `PROVIDER_DECLARATION`, `CALCULATED_ESTIMATE`,
+`CONVENTIONAL_ESTIMATE`, `AI_PRODUCED_ESTIMATE` et `UNKNOWN`. Une estimation
+produite par une IA ne devient jamais une mesure et n'entre jamais dans les
+statistiques. `UNKNOWN` exige une valeur nulle. Le jeu reste vide
+(`INSUFFICIENT_DATA`) : le corpus REP-016 et son modèle `NOT_RUN` ne sont pas
+des observations d'empreinte; aucune mesure de production de rapport n'a été
+fournie et qualifiée.
 L'interface et la projection Markdown gardent donc le scénario conventionnel
 CleanMyMap et n'affichent ni moyenne, ni plage, ni effectif, ni date empirique.
 
@@ -163,27 +189,27 @@ le modèle connu, le mode de raisonnement, les volumes d'entrée/sortie/cache et
 raisonnement, ainsi que les outils effectivement utilisés. Les champs inconnus
 restent `null` ou sont signalés dans les hypothèses; ils ne sont pas inférés.
 
-Chaque métrique porte sa valeur ou `null`, son unité, sa frontière, sa méthode,
-ses hypothèses, ses sources et sa version. `evidenceClass` distingue
-`INSTRUMENTED_MEASUREMENT`, `PROVIDER_DECLARATION`, `CALCULATED_ESTIMATE` et
-`AI_PRODUCED_ESTIMATE`. Une estimation rédigée par une IA n'est jamais une
-mesure et est exclue des statistiques. Les déclarations fournisseur et les
-estimations calculées peuvent être résumées uniquement dans leurs séries
-propres; elles ne sont jamais fusionnées aux mesures instrumentées. La qualité
-`QUALIFIED` requiert une source vérifiable, une méthode et une frontière
-explicites, des unités cohérentes, une configuration identifiée et des champs
-inconnus signalés. Sinon, l'entrée reste `UNQUALIFIED` et n'entre pas dans les
-statistiques.
+Chaque métrique porte la composante, la valeur ou `null`, l'unité, la classe de
+preuve, la frontière, la méthode, les hypothèses, les sources et la version.
+La configuration conserve le SHA-256 du paquet et les versions de ressources,
+sans enregistrer le contenu du rapport. La qualité `QUALIFIED` requiert une
+source vérifiable, une méthode et une frontière explicites, des unités
+cohérentes, une configuration identifiée et des inconnues signalées. Sinon,
+l'entrée reste `UNQUALIFIED` et n'entre pas dans les statistiques. Les
+déclarations fournisseur, calculs et estimations conventionnelles restent
+dans leurs propres séries et ne sont pas fusionnés avec les mesures
+instrumentées.
 
 Le `comparisonKey` est une clé de série attribuée et révisée manuellement. Il
 doit distinguer fournisseur, modèle, mode de raisonnement, configuration de
-rapport, classe de preuve, volumes ou tranche de volumes, outils, métrique,
-frontière et méthode. Une proximité de modèles ou de modes ne prouve pas leur
-équivalence : un regroupement est une hypothèse documentée, versionnée et
-séparée jusqu'à justification. Le résumé utilise seulement les entrées
-`QUALIFIED` ayant la même clé, métrique, unité et classe de preuve, avec une
-valeur finie et non négative. Une unité ou une classe différente rend la série
-inutilisable plutôt que convertible implicitement.
+rapport, volumes ou tranche de volumes, outils, composante, frontière et
+méthode. Les résumés séparent aussi métrique, unité et classe de preuve. Une
+proximité de modèles ou de modes ne prouve pas leur équivalence : un
+regroupement est une hypothèse documentée, versionnée et séparée jusqu'à
+justification. Le résumé utilise seulement les entrées `QUALIFIED` ayant la
+même clé, composante, métrique, unité et classe de preuve, avec une valeur
+finie et non négative. Une unité différente rend la série inutilisable plutôt
+que convertible implicitement.
 
 Pour une série utilisable, le résumé expose l'effectif, la moyenne arithmétique,
 la médiane, le minimum, le maximum et les dates extrêmes. P10/P90 utilisent la
@@ -195,20 +221,26 @@ n'affiche moyenne, plage, effectif et période que lorsqu'une série est
 `AVAILABLE`; elle ne remplace le scénario conventionnel qu'après preuve de
 comparabilité et décision de version explicite.
 
-La production serveur du Markdown est indiquée `UNAVAILABLE` : CleanMyMap
-n'appelle aucun modèle et ne mesure pas l'énergie ou l'eau attribuable à la
-sérialisation d'un export. Pour un PDF créé plus tard par une IA externe, le
-fournisseur, le modèle, les tokens, la région d'inférence et l'usage des outils
-ne sont pas connus lors de l'export. Le repli CMM donne uniquement un scénario
-d'énergie IT normalisé par million de tokens. Le CO₂e reste indisponible sans
-région physique, période et facteur électrique compatible ; l'eau reste
-indisponible sans WUE direct et facteur hydrique indirect adaptés. Le total est
-donc `PARTIAL`, sans valeur, et aucun poste inconnu n'est assimilé à zéro.
+La préparation et la génération serveur du Markdown sont indiquées
+`UNAVAILABLE` : CleanMyMap n'appelle aucun modèle et ne mesure pas l'énergie,
+le CO₂e ou l'eau attribuables à la sérialisation d'un export. Le stockage, le
+transfert, le CSV, le ZIP, les outils externes et la compilation PDF restent
+des postes distincts sans valeur physique attribuable. Pour un PDF créé par
+une IA externe, le fournisseur, le modèle, les tokens, la région d'inférence
+et les outils ne sont pas connus lors de l'export. Le repli CMM donne
+uniquement un scénario d'énergie IT normalisé par million de tokens. Le CO₂e
+reste indisponible sans région physique, période et facteur électrique
+compatible; l'eau directe reste indisponible sans consommation/WUE direct, et
+l'eau indirecte sans facteur hydrique compatible avec l'électricité et la
+région. Le total est `PARTIAL`, sans valeur, et aucun poste inconnu n'est
+assimilé à zéro.
 
 Le comparateur publié par Google pour un prompt textuel médian Gemini Apps
-mesuré en mai 2025 (`0.24 Wh`, `0.03 gCO₂e`, `0.26 mL`) est fourni comme repère
-propre à ce service et à ce workload. Il ne décrit pas l'export Markdown ni le
-PDF d'un fournisseur inconnu et n'entre pas dans un total CleanMyMap.
+mesuré en mai 2025 (`0.24 Wh`, `0.03 gCO₂e`, `0.26 mL`) est une déclaration
+chiffrée du fournisseur, distincte d'une mesure instrumentée par CleanMyMap.
+Il sert de repère propre à ce service et à ce workload. Il ne décrit pas
+l'export Markdown ni le PDF d'un fournisseur inconnu et n'entre pas dans un
+total CleanMyMap.
 L'instruction demande au modèle externe d'identifier fournisseur, modèle,
 tokens et outils, puis de séparer l'inférence des outils ou de la compilation
 non déjà incluses. Elle lui demande une section finale « Empreinte
