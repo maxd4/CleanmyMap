@@ -92,6 +92,7 @@ export function RetrospectiveEditor({ actionId }: { actionId: string }) {
       const { retrospective } = await publishMobileRetrospective(actionId)
       if (requestId.current !== current) return
       setPublishedAt(retrospective.publishedAt)
+      setRevision(retrospective.updatedAt)
       setMessage('Retour d’expérience publié.')
     } catch (reason) {
       setRequestError(current, reason, 'La publication n’a pas abouti.')

@@ -207,6 +207,11 @@ function InvitationPanel({ invitations, onDecision }: { invitations: MobileInvit
   return <View style={styles.invitation}><Text style={styles.sectionTitle}>Invitations</Text>{invitations.map((invitation) => <View key={invitation.registration_id} style={styles.invitationRow}><Text style={styles.cardMeta}>{invitation.action_title ?? invitation.location_label ?? invitation.action_id}</Text><View style={styles.cardActions}><SmallButton label="Accepter" disabled={false} onPress={() => onDecision(invitation.registration_id, 'accept')} /><SmallButton label="Refuser" disabled={false} onPress={() => onDecision(invitation.registration_id, 'reject')} secondary /></View></View>)}</View>
 }
 
+function OrganizerHarvestPanel({ actionId, canManage }: { actionId: string; canManage: boolean }) {
+  if (!canManage) return null
+  return <HarvestReportPanel key={`harvest-${actionId}`} actionId={actionId} />
+}
+
 function DetailPanel({ item, onClose }: { item: MobileActionItem; onClose: () => void }) {
   const [roles, setRoles] = useState<MobileFieldRoleState | null>(null)
   const [roleUserId, setRoleUserId] = useState<string | null>(null)
@@ -285,7 +290,7 @@ function DetailPanel({ item, onClose }: { item: MobileActionItem; onClose: () =>
       <Text style={styles.bodyText}>{item.actionTitle ?? item.location_label}</Text>
       <Text style={styles.cardMeta}>Rendez-vous : {item.location_label}</Text>
       <Text style={styles.cardMeta}>Date : {item.action_date}</Text>
-      <HarvestReportPanel key={`harvest-${item.id}`} actionId={item.id} />
+      <OrganizerHarvestPanel actionId={item.id} canManage={roles?.canManage === true} />
       {item.participationStatus === "confirmed" && (item.actionPhase ?? item.contract?.metadata?.actionPhase) === "post_action_complete"
         ? <MobileCollectionPartChoice key={item.id} actionId={item.id} />
         : null}

@@ -255,8 +255,48 @@ describe('mobile action join runtime', () => {
     expect(state.publishRetrospective).toHaveBeenCalledWith('past-1')
   })
 
+  it('uses the revision returned by publish when editing the published retrospective', async () => {
+    state.loadMobileActionDetail.mockResolvedValue({ action: pastAction, participation: null, canJoin: false, canClaim: true })
+    state.loadMobileActionFieldRoles.mockResolvedValue({ status: 'ok', actionId: 'past-1', canManage: true, roleOptions: [], assignments: [], confirmedParticipants: [], organizers: [], pendingTransfer: null, transferProposals: [] })
+    state.loadRetrospective.mockResolvedValue({ retrospective: { thanksMessage: null, workedWell: 'Version initiale', blockers: null, improveNextTime: null, publishedAt: null, updatedAt: 'revision-draft' } })
+    state.publishRetrospective.mockResolvedValue({ retrospective: { thanksMessage: null, workedWell: 'Version initiale', blockers: null, improveNextTime: null, publishedAt: '2026-10-25T10:00:00Z', updatedAt: 'revision-published' } })
+    state.saveRetrospective.mockResolvedValue({ retrospective: { thanksMessage: null, workedWell: 'Version modifiée', blockers: null, improveNextTime: null, publishedAt: '2026-10-25T10:00:00Z', updatedAt: 'revision-edited' } })
+    const { renderer } = await renderScreen()
+    await act(async () => { await callTestHandler(findButton(renderer, 'Passées'), 'onPress') })
+    await act(async () => { await callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Voir le détail de Plage propre' }), 'onPress'); await settle() })
+    await act(async () => { callTestHandler(findButton(renderer, 'Publier le retour'), 'onPress') })
+    const publishButtons = state.alert.mock.calls.at(-1)?.[2] as Array<{ onPress?: () => void }>
+    await act(async () => { publishButtons[1]?.onPress?.(); await settle() })
+
+    await act(async () => { await callTestHandler(findButton(renderer, 'Modifier le retour publié'), 'onPress') })
+    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Ce qui a bien fonctionné' }), 'onChangeText', 'Version modifiée') })
+    await act(async () => { callTestHandler(findButton(renderer, 'Enregistrer les modifications publiées'), 'onPress') })
+    const editButtons = state.alert.mock.calls.at(-1)?.[2] as Array<{ onPress?: () => void }>
+    await act(async () => { editButtons[1]?.onPress?.(); await settle() })
+
+    expect(state.publishRetrospective).toHaveBeenCalledWith('past-1')
+    expect(state.saveRetrospective).toHaveBeenCalledWith('past-1', expect.objectContaining({ workedWell: 'Version modifiée' }), 'revision-published')
+  })
+
+  it('shows the quantitative report only to an organizer and keeps it actionable there', async () => {
+    state.loadMobileActionDetail.mockResolvedValue({ action: futureAction, participation: null, canJoin: true, canClaim: false })
+    const { renderer } = await renderScreen()
+    await act(async () => { await callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Voir le détail de Nettoyage du parc' }), 'onPress'); await settle() })
+    expect(findButton(renderer, 'Ouvrir le bilan quantitatif')).toBeUndefined()
+    expect(state.loadHarvest).not.toHaveBeenCalled()
+
+    state.loadMobileActionFieldRoles.mockResolvedValue({ status: 'ok', actionId: 'future-1', canManage: true, roleOptions: [], assignments: [], confirmedParticipants: [], organizers: [], pendingTransfer: null, transferProposals: [] })
+    await act(async () => { await callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Fermer le détail' }), 'onPress') })
+    await act(async () => { await callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Voir le détail de Nettoyage du parc' }), 'onPress'); await settle() })
+    state.loadHarvest.mockResolvedValue({ id: 'future-1', revision: 'r1', actionPhase: 'pre_action', finalizationEligible: true,
+      wasteKg: null, wasteMeasurementMethod: null, wasteBreakdown: null, volunteersCount: null, durationMinutes: null, collectorsCount: null })
+    await act(async () => { await callTestHandler(findButton(renderer, 'Ouvrir le bilan quantitatif'), 'onPress'); await settle() })
+    expect(state.loadHarvest).toHaveBeenCalledWith('future-1')
+  })
+
   it('requires explicit zeros and persists the server-owned quantitative declaration draft', async () => {
     state.loadMobileActionDetail.mockResolvedValue({ action: futureAction, participation: null, canJoin: true, canClaim: false })
+    state.loadMobileActionFieldRoles.mockResolvedValue({ status: 'ok', actionId: 'future-1', canManage: true, roleOptions: [], assignments: [], confirmedParticipants: [], organizers: [], pendingTransfer: null, transferProposals: [] })
     const projection = { id: 'future-1', revision: 'revision-1', actionPhase: 'pre_action', finalizationEligible: true,
       wasteKg: null, wasteMeasurementMethod: null, wasteBreakdown: null, volunteersCount: null, durationMinutes: null, collectorsCount: null }
     state.loadHarvest.mockResolvedValue(projection)
