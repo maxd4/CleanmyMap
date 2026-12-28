@@ -14,8 +14,10 @@ import { clearCaches } from "@typescript-eslint/typescript-estree";
 
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { listFunctionMetadata } from "./complexity-policy.mjs";
-import { normalizeQualityScope, qualityScopeRoots, scopeMetadata } from "./quality-scope.mjs";
+import { normalizeQualityScope, qualityScopeRoots } from "./quality-scope.mjs";
 import { isTypedWorkerMemoryFailure, typeSafetyBatchPolicy } from "./type-safety-batch-policy.mjs";
+import { partitionTypeSafetySources } from "./type-safety-source-inventory.mjs";
+import { createTypeSafetyReport } from "./type-safety-report.mjs";
 import { WEB_INSTRUMENTATION_FILES } from "./quality-workspace-paths.mjs";
 
 const require = createRequire(import.meta.url);
@@ -471,7 +473,91 @@ async function runTypedWorker({ root, project, workspaceFiles, policy }) {
   return { processed, batches };
 }
 
-export async function analyzeTypeSafetySources({ root = process.cwd(), files, projects = projectDefinitions(root), eslintFactory, webBatchSize = WEB_BATCH_SIZE, scope = "all", executionMode = "bounded", availableBytes, typedWorkerRunner = isolatedTypedBatches } = {}) {
+async function executeTypeSafetyBatch({ root, project, workspaceFiles, offset, batchSize, policy, isolate, eslintFactory,
+  typedWorkerRunner, execution }) {
+  if (isolate) {
+    const workerPolicy = { ...policy, batchSize };
+    const selected = workspaceFiles.slice(offset, offset + batchSize * policy.batchesPerWorker);
+    let worker;
+    try { worker = typedWorkerRunner({ root, project, workspaceFiles: selected, policy: workerPolicy }); }
+    catch (error) {
+      if (!error.memoryFailure || batchSize <= 1) throw error;
+      return { retry: true, previousSize: batchSize, batchSize: Math.max(1, Math.floor(batchSize / 2)) };
+    }
+    if (!Number.isSafeInteger(worker.processed) || worker.processed < 1 || worker.processed > selected.length) throw new Error("Invalid typed worker progress");
+    execution.workers.push({ workspace: project.workspace, pid: worker.pid, processed: worker.processed, batches: worker.batches.map((batch) => batch.metrics) });
+    return { batches: worker.batches, nextOffset: offset + worker.processed };
+  }
+  const instrumentation = { programs: new WeakSet(), initializations: 0, firstParseMs: 0, parseMs: 0 };
+  const started = performance.now();
+  const result = await lintProjectBatch({ root, project, workspaceFiles: workspaceFiles.slice(offset, offset + batchSize), eslintFactory, instrumentation });
+  execution.workers.push({ workspace: project.workspace, pid: process.pid, processed: batchSize, inProcess: true,
+    batches: [{ files: batchSize, durationMs: Math.round(performance.now() - started), programInitializations: instrumentation.initializations,
+      firstParseMs: Math.round(instrumentation.firstParseMs), parseMs: Math.round(instrumentation.parseMs),
+      rssBytes: process.memoryUsage().rss, peakRssBytes: process.resourceUsage().maxRSS * 1024 }] });
+  return { batches: [{ result }], nextOffset: offset + batchSize };
+}
+
+async function measureTypeSafetyProjects({ root, projects, activeScope, filesByWorkspace, missingFilesByWorkspace, policy,
+  executionMode, eslintFactory, typedWorkerRunner }) {
+  const coverage = [];
+  const findings = [];
+  const diagnostics = [];
+  const exceptions = [];
+  const execution = { mode: executionMode, policy, workers: [], retries: [] };
+  for (const project of projects.filter((candidate) => activeScope === "all" || candidate.workspace === activeScope)) {
+    const workspaceFiles = filesByWorkspace.get(project.workspace) ?? [];
+    const missingFiles = missingFilesByWorkspace.get(project.workspace) ?? [];
+    if (workspaceFiles.length === 0 && missingFiles.length === 0) continue;
+    const compatibility = compatibilityFor(project);
+    const entry = {
+      ...compatibility,
+      filesInScope: workspaceFiles.length + missingFiles.length,
+      scopedFilePaths: [...workspaceFiles.map((file) => file.path), ...missingFiles].sort(),
+      filesMeasured: 0,
+      measuredFilePaths: [],
+      filesFailed: 0,
+      failedFilePaths: [],
+      filesIgnored: missingFiles.length,
+      ignoredFilePaths: [...missingFiles].sort(),
+      notMeasuredFileReasons: Object.fromEntries(missingFiles.map((file) => [file, "WORKTREE_SOURCE_MISSING"])),
+      effectiveCoverage: compatibility.supported ? "TYPED" : "UNSUPPORTED_CONFIGURATION",
+    };
+    coverage.push(entry);
+    if (!compatibility.supported) {
+      diagnostics.push({ code: "UNSUPPORTED_TYPESCRIPT_VERSION", file: compatibility.tsconfig, line: null, column: null,
+        message: `${project.workspace}: TypeScript ${compatibility.typescriptVersion ?? "absent"} n'est pas compatible avec typescript-eslint ${TYPESCRIPT_ESLINT_VERSION} (${TYPESCRIPT_PEER_RANGE}).`,
+        severity: "error", provenance: "package-peer-contract" });
+      continue;
+    }
+    const isolate = !eslintFactory && (executionMode === "bounded" || project.workspace === "web");
+    let batchSize = isolate ? policy.batchSize : workspaceFiles.length;
+    for (let offset = 0; offset < workspaceFiles.length;) {
+      const batch = await executeTypeSafetyBatch({ root, project, workspaceFiles, offset, batchSize, policy, isolate,
+        eslintFactory, typedWorkerRunner, execution });
+      if (batch.retry) {
+        batchSize = batch.batchSize;
+        execution.retries.push({ workspace: project.workspace, offset, previousSize: batch.previousSize, batchSize, reason: "WORKER_MEMORY_FAILURE" });
+        continue;
+      }
+      for (const { result } of batch.batches) {
+        for (const key of ["filesMeasured", "filesFailed", "filesIgnored"]) entry[key] += result.entry[key];
+        for (const key of ["measuredFilePaths", "failedFilePaths", "ignoredFilePaths"]) entry[key].push(...result.entry[key]);
+        Object.assign(entry.notMeasuredFileReasons, result.entry.notMeasuredFileReasons);
+        findings.push(...result.findings);
+        diagnostics.push(...result.diagnostics);
+        exceptions.push(...result.exceptions);
+      }
+      offset = batch.nextOffset;
+    }
+  }
+  return { coverage, findings, diagnostics, exceptions, execution };
+}
+
+export async function analyzeTypeSafetySources({
+  root = process.cwd(), files, projects = projectDefinitions(root), eslintFactory, webBatchSize = WEB_BATCH_SIZE,
+  scope = "all", executionMode = "bounded", availableBytes, typedWorkerRunner = isolatedTypedBatches,
+} = {}) {
   if (!["bounded", "legacy"].includes(executionMode)) throw new RangeError("Unknown typed lint execution mode");
   const policy = typeSafetyBatchPolicy({ availableBytes, batchSize: webBatchSize, batchesPerWorker: executionMode === "legacy" ? 1 : 16 });
   if (executionMode === "legacy") {
@@ -481,12 +567,10 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
   const activeScope = normalizeQualityScope(scope);
   const activeRoots = typeSafetyRoots(activeScope);
   const startedAt = performance.now();
-  const measuredFiles = (files ?? sourceFileEntries(root, activeRoots)).filter((file) => activeScope === "all" || (activeScope === "web" ? file.workspace === "web" : file.workspace === "mobile"));
+  const { measuredFiles, missingFilesByWorkspace } = partitionTypeSafetySources(files ?? sourceFileEntries(root, activeRoots), root, activeScope);
   const findings = [];
   const diagnostics = [];
   const exceptions = [];
-  const coverage = [];
-  const execution = { mode: executionMode, policy, workers: [], retries: [] };
   const filesByWorkspace = new Map();
   for (const file of measuredFiles) {
     const values = filesByWorkspace.get(file.workspace) ?? [];
@@ -497,131 +581,17 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
     exceptions.push(...suppressions.exceptions);
   }
 
-  for (const project of projects.filter((candidate) => activeScope === "all" || candidate.workspace === activeScope)) {
-    const workspaceFiles = filesByWorkspace.get(project.workspace) ?? [];
-    if (workspaceFiles.length === 0) continue;
-    const compatibility = compatibilityFor(project);
-    const entry = {
-      ...compatibility,
-      filesInScope: workspaceFiles.length,
-      scopedFilePaths: workspaceFiles.map((file) => file.path).sort(),
-      filesMeasured: 0,
-      measuredFilePaths: [],
-      filesFailed: 0,
-      failedFilePaths: [],
-      filesIgnored: 0,
-      ignoredFilePaths: [],
-      notMeasuredFileReasons: {},
-      effectiveCoverage: compatibility.supported ? "TYPED" : "UNSUPPORTED_CONFIGURATION",
-    };
-    coverage.push(entry);
-    if (!compatibility.supported) {
-      diagnostics.push({
-        code: "UNSUPPORTED_TYPESCRIPT_VERSION",
-        file: compatibility.tsconfig,
-        line: null,
-        column: null,
-        message: `${project.workspace}: TypeScript ${compatibility.typescriptVersion ?? "absent"} n'est pas compatible avec typescript-eslint ${TYPESCRIPT_ESLINT_VERSION} (${TYPESCRIPT_PEER_RANGE}).`,
-        severity: "error",
-        provenance: "package-peer-contract",
-      });
-      continue;
-    }
-    const isolate = !eslintFactory && (executionMode === "bounded" || project.workspace === "web");
-    let batchSize = isolate ? policy.batchSize : workspaceFiles.length;
-    for (let offset = 0; offset < workspaceFiles.length;) {
-      let batches;
-      if (isolate) {
-        const workerPolicy = { ...policy, batchSize };
-        const selected = workspaceFiles.slice(offset, offset + batchSize * policy.batchesPerWorker);
-        let worker;
-        try {
-          worker = typedWorkerRunner({ root, project, workspaceFiles: selected, policy: workerPolicy });
-        } catch (error) {
-          if (!error.memoryFailure || batchSize <= 1) throw error;
-          const previousSize = batchSize;
-          batchSize = Math.max(1, Math.floor(batchSize / 2));
-          execution.retries.push({ workspace: project.workspace, offset, previousSize, batchSize, reason: "WORKER_MEMORY_FAILURE" });
-          continue;
-        }
-        if (!Number.isSafeInteger(worker.processed) || worker.processed < 1 || worker.processed > selected.length) throw new Error("Invalid typed worker progress");
-        batches = worker.batches;
-        execution.workers.push({ workspace: project.workspace, pid: worker.pid, processed: worker.processed, batches: batches.map((batch) => batch.metrics) });
-        offset += worker.processed;
-      } else {
-        const instrumentation = { programs: new WeakSet(), initializations: 0, firstParseMs: 0, parseMs: 0 };
-        const started = performance.now();
-        const result = await lintProjectBatch({ root, project, workspaceFiles: workspaceFiles.slice(offset, offset + batchSize), eslintFactory, instrumentation });
-        execution.workers.push({ workspace: project.workspace, pid: process.pid, processed: batchSize, inProcess: true,
-          batches: [{ files: batchSize, durationMs: Math.round(performance.now() - started), programInitializations: instrumentation.initializations,
-            firstParseMs: Math.round(instrumentation.firstParseMs), parseMs: Math.round(instrumentation.parseMs),
-            rssBytes: process.memoryUsage().rss, peakRssBytes: process.resourceUsage().maxRSS * 1024 }] });
-        batches = [{ result }];
-        offset += batchSize;
-      }
-      for (const { result } of batches) {
-      for (const key of ["filesMeasured", "filesFailed", "filesIgnored"]) entry[key] += result.entry[key];
-      for (const key of ["measuredFilePaths", "failedFilePaths", "ignoredFilePaths"]) entry[key].push(...result.entry[key]);
-      Object.assign(entry.notMeasuredFileReasons, result.entry.notMeasuredFileReasons);
-      findings.push(...result.findings);
-      diagnostics.push(...result.diagnostics);
-      exceptions.push(...result.exceptions);
-      }
-    }
-  }
+  const measured = await measureTypeSafetyProjects({ root, projects, activeScope, filesByWorkspace, missingFilesByWorkspace,
+    policy, executionMode, eslintFactory, typedWorkerRunner });
+  const { coverage } = measured;
+  findings.push(...measured.findings);
+  diagnostics.push(...measured.diagnostics);
+  exceptions.push(...measured.exceptions);
 
-  findings.sort((left, right) => `${left.file}:${left.line ?? 0}:${left.column ?? 0}:${left.ruleId}`.localeCompare(`${right.file}:${right.line ?? 0}:${right.column ?? 0}:${right.ruleId}`));
-  const findingsByRule = Object.fromEntries([...new Set(findings.map((finding) => finding.ruleId))].sort((left, right) => left.localeCompare(right)).map((ruleId) => [ruleId, findings.filter((finding) => finding.ruleId === ruleId).length]));
-  const byFamily = Object.fromEntries(["TYPE_SAFETY", "ASYNC_SAFETY"].map((family) => [family, findings.filter((finding) => finding.family === family).length]));
-  const elapsedMs = Math.round((performance.now() - startedAt) * 100) / 100;
-  return {
-    schemaVersion: 1,
-    kind: "quality-type-safety",
-    status: diagnostics.length > 0 ? "FAIL" : "PASS",
-    blocking: false,
-    measurementStatus: diagnostics.length > 0 ? "MEASUREMENT_FAILED" : "MEASURED_NOT_RATCHETED",
-    readProvenance: "WORKTREE_LIVE",
-    engine: { name: "typescript-eslint", version: TYPESCRIPT_ESLINT_VERSION, eslint: ESLINT_VERSION, node: process.version, typescriptPeerRange: TYPESCRIPT_PEER_RANGE },
-    sourceRoots: activeRoots,
-    ...scopeMetadata(activeScope),
-    coverage,
-    execution,
-    rules: Object.fromEntries(Object.entries(RULES).map(([ruleId, configuration]) => [ruleId, {
-      family: configuration.family,
-      severity: configuration.severity,
-      enforcement: ruleId === "@typescript-eslint/no-explicit-any" ? "selected only where not already emitted by workspace ESLint" : "informational measurement; no historical baseline or blocking ratchet",
-      coverage: configuration.coverage,
-    }])),
-    excludedRules: {
-      "@typescript-eslint/no-explicit-any": "not duplicated on Web because apps/web/eslint.config.mjs already emits the same warning; selected on Mobile because its scoped config disables it",
-    },
-    findings,
-    exceptions,
-    diagnostics,
-    summary: {
-      filesInScope: measuredFiles.length,
-      filesMeasured: coverage.reduce((sum, entry) => sum + entry.filesMeasured, 0),
-      filesWithTypedCoverage: coverage.filter((entry) => entry.effectiveCoverage === "TYPED").reduce((sum, entry) => sum + entry.filesMeasured, 0),
-      filesFailed: coverage.reduce((sum, entry) => sum + entry.filesFailed, 0),
-      filesIgnored: coverage.reduce((sum, entry) => sum + entry.filesIgnored, 0),
-    measuredFilePaths: coverage.flatMap((entry) => entry.measuredFilePaths ?? []).sort((left, right) => left.localeCompare(right)),
-      findings: findings.length,
-      findingsByFamily: byFamily,
-      findingsByRule,
-      historicalFindings: findings.filter((finding) => finding.status === "HISTORICAL").length,
-      newCandidateFindings: findings.filter((finding) => finding.status === "NEW_CANDIDATE_UNVERIFIED").length,
-      documentedExceptions: exceptions.length,
-      elapsedMs,
-      filesPerSecond: elapsedMs === 0 ? null : Math.round((measuredFiles.length / (elapsedMs / 1000)) * 100) / 100,
-    },
-    policy: {
-      typeSafety: "TYPE_SAFETY: unsafe assignments, member accesses, calls, returns and scoped any inventory; no-explicit-any is delegated on Web and selected on Mobile.",
-      asyncSafety: "ASYNC_SAFETY: floating and misused promises; explicit void is accepted only as a documented fire-and-forget escape hatch.",
-      historicalDebt: "Current findings are measured before any ratchet; clean committed files are HISTORICAL, dirty/untracked files are NEW_CANDIDATE_UNVERIFIED, and no permissive baseline is created.",
-      exceptions: "A suppression is not accepted as an exception without a local -- or : justification; documented exceptions remain visible in the report.",
-      contracts: "This audit is observational and does not alter runtime, public types, auth, authorization or data contracts.",
-    },
-  };
+  return createTypeSafetyReport({ activeScope, activeRoots, startedAt, rules: RULES,
+    engine: { name: "typescript-eslint", version: TYPESCRIPT_ESLINT_VERSION, eslint: ESLINT_VERSION,
+      node: process.version, typescriptPeerRange: TYPESCRIPT_PEER_RANGE },
+    execution: measured.execution, measuredFiles, coverage, findings, exceptions, diagnostics });
 }
 
 export async function runTypeSafetyAudit({ root = process.cwd(), scope = "all" } = {}) {

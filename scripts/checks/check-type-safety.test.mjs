@@ -205,9 +205,12 @@ test("inventory measures tracked and untracked sources and reports an unavailabl
       compilerOptions: { strict: true, target: "ES2022", module: "ESNext" }, include: ["src/*.ts"],
     }));
     fs.writeFileSync(path.join(web, "src/tracked.ts"), "export const tracked = 1;\n");
+    const deletedPath = path.join(web, "src/deleted.ts");
+    fs.writeFileSync(deletedPath, "export const deleted = true;\n");
     fs.writeFileSync(path.join(web, "src/new.ts"), "export const value: any = 1;\n");
     fs.writeFileSync(path.join(root, ".gitignore"), "node_modules/\n");
-    git("add", "apps/web/src/tracked.ts");
+    git("add", "apps/web/src/tracked.ts", "apps/web/src/deleted.ts");
+    fs.rmSync(deletedPath);
     fs.mkdirSync(path.join(root, "apps/mobile"), { recursive: true });
     fs.writeFileSync(path.join(root, "apps/mobile/unsupported.ts"), "export const value = 1;\n");
     const report = await runTypeSafetyAudit({ root });
@@ -216,10 +219,15 @@ test("inventory measures tracked and untracked sources and reports an unavailabl
     assert.ok(report.diagnostics.some((entry) => entry.code === "UNSUPPORTED_TYPESCRIPT_VERSION"));
     const webReport = await runTypeSafetyAudit({ root, scope: "web" });
     assert.equal(webReport.status, "PASS");
+    assert.equal(webReport.measurementStatus, "MEASURED_NOT_RATCHETED");
+    assert.equal(webReport.coverage[0].filesInScope, 3);
+    assert.equal(webReport.coverage[0].filesMeasured, 2);
+    assert.deepEqual(webReport.coverage[0].ignoredFilePaths, ["apps/web/src/deleted.ts"]);
+    assert.equal(webReport.coverage[0].notMeasuredFileReasons["apps/web/src/deleted.ts"], "WORKTREE_SOURCE_MISSING");
     const cli = execFileSync(process.execPath, [
       fileURLToPath(new URL("./check-type-safety.mjs", import.meta.url)), "--scope=web",
     ], { cwd: root, env, encoding: "utf8" });
-    assert.match(cli, /2\/2 files typed/);
+    assert.match(cli, /Type safety audit: \d+\/\d+ files typed/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -128,13 +128,31 @@ export function isCompleteQualityMeasurement(status) {
   return ["MEASURED", "MEASURED_NOT_RATCHETED", "EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(status);
 }
 
+export function normalizeProducerError(error) {
+  if (error instanceof Error) {
+    const name = typeof error.name === "string" && error.name.trim() ? error.name.trim() : "Error";
+    const message = typeof error.message === "string" && error.message.trim()
+      ? error.message
+      : `${name} was thrown without a message.`;
+    return { name, message, code: error.code ?? null };
+  }
+  if (typeof error === "string") {
+    return { name: "NonErrorThrown", message: error.trim() || "Producer threw an empty string.", code: null };
+  }
+  if (error === undefined) return { name: "NonErrorThrown", message: "Producer threw undefined (non-Error value).", code: null };
+  if (error === null) return { name: "NonErrorThrown", message: "Producer threw null (non-Error value).", code: null };
+  return { name: "NonErrorThrown", message: `Producer threw a non-Error value of type ${typeof error}.`, code: null };
+}
+
 async function runQualityProducer(producer, execute, context, results) {
   try {
     const result = await execute(producer.id, { ...context, results, producer });
     if (!result || typeof result !== "object") throw new Error("Producer returned no report");
     return result;
   } catch (error) {
-    return { status: "FAIL", executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: error?.message ?? String(error), resources: error?.resources ?? null };
+    const normalizedError = normalizeProducerError(error);
+    return { status: "FAIL", executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: normalizedError,
+      resources: error instanceof Error ? error.resources ?? null : null };
   }
 }
 
