@@ -34,6 +34,7 @@ function fixtureRepository() {
   if (!fixtureTemplate) {
     fixtureTemplate = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-template-"));
     execFileSync("git", ["init", "--initial-branch=main", "--quiet"], { cwd: fixtureTemplate });
+    execFileSync("git", ["config", "core.autocrlf", "false"], { cwd: fixtureTemplate });
     execFileSync("git", ["config", "user.name", "CleanMyMap fixture"], { cwd: fixtureTemplate });
     execFileSync("git", ["config", "user.email", "fixture@cleanmymap.local"], { cwd: fixtureTemplate });
     fs.mkdirSync(path.join(fixtureTemplate, "apps", "web", "src"), { recursive: true });

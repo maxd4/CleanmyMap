@@ -60,9 +60,12 @@ Dans la section 6, inclure systématiquement les clauses suivantes.
   Aucun `FULL`, scan global, `RELEASE` ou déploiement sans autorisation
   explicite dédiée. Aucun commit vide. Publier les changements versionnés
   via `npm run publish:main`; vérifier en interne leur présence sur
-  `origin/main` et consulter le run CI associé, conformément à
-  [AGENTS.md](../../AGENTS.md). Ne pas inclure de numéro de SHA ni de statut de
-  vérification Git dans le prompt. Tout sous-lot conforme, validé et isolable
+  `origin/main`, puis relever l'identifiant et le statut initial des runs CI
+  et CodeQL déclenchés, conformément à [AGENTS.md](../../AGENTS.md). Si un run
+  est `queued` ou `in_progress`, conclure immédiatement en
+  `PASS_LOCAL_CI_PENDING` sans attente passive; le rôle 2 suit son état
+  terminal en revue indépendante. Ne pas inclure de numéro de SHA ni de statut
+  de vérification Git dans le prompt. Tout sous-lot conforme, validé et isolable
   doit être publié immédiatement via `npm run publish:main`, même si d'autres
   fichiers ou objectifs du même lot restent `PARTIEL` ou bloqués ; laisser de
   côté uniquement les éléments non conformes.
