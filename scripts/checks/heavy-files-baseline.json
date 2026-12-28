@@ -419,22 +419,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "scripts/reports/architecture-audit.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 801,
-      "maxBytes": 37280,
-      "status": "REVIEW"
-    },
-    {
-      "path": "scripts/reports/cicd-metrics-report.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 974,
-      "maxBytes": 32532,
-      "status": "REVIEW"
-    },
-    {
       "path": "scripts/reports/generate-architecture-import-graph.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
