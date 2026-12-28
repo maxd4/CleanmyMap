@@ -250,6 +250,24 @@ function importsTargetExport(source, importer, target, names, root) {
   return used;
 }
 
+export function searchSourceFilesByName(root, names) {
+  const result = spawnSync(gitExecutable(), ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+    cwd: root, encoding: "utf8", maxBuffer: 8 * 1024 * 1024, shell: false, windowsHide: true,
+  });
+  if (result.error || result.status !== 0) {
+    throw new Error(`repository source listing failed: ${result.error?.message ?? String(result.stderr ?? "git ls-files failed").trim()}`);
+  }
+  const candidates = String(result.stdout ?? "").split("\0").filter((file) => CODE_FILE.test(file)
+    && !file.split(/[\\/]/).some((part) => SKIP_PARTS.has(part)));
+  return candidates.filter((file) => {
+    try { return fs.statSync(path.resolve(root, file)).isFile(); }
+    catch { return false; }
+  }).filter((file) => {
+    const text = fs.readFileSync(path.resolve(root, file), "utf8");
+    return names.some((name) => text.includes(name));
+  });
+}
+
 function searchHits(root, names) {
   const rg = process.platform === "win32" ? "rg.exe" : "rg";
   const args = ["--files-with-matches", "--word-regexp", "--fixed-strings", "--hidden", "--glob", "!.git/**"];
@@ -258,6 +276,7 @@ function searchHits(root, names) {
   for (const name of names) args.push("--regexp", name);
   args.push(".");
   const result = spawnSync(rg, args, { cwd: root, encoding: "utf8", maxBuffer: 4 * 1024 * 1024, shell: false, windowsHide: true });
+  if (result.error?.code === "ENOENT") return searchSourceFilesByName(root, names);
   if (result.error) throw new Error(`ripgrep unavailable: ${result.error.message}`);
   if (result.status > 1) throw new Error(`ripgrep failed: ${(result.stderr ?? "").trim()}`);
   return String(result.stdout ?? "").split(/\r?\n/).map((file) => file.replace(/^\.\//, "").replaceAll("\\", "/")).filter(Boolean);
@@ -266,7 +285,7 @@ function searchHits(root, names) {
 export function detectNewDeadExports({ root = process.cwd(), files = [], baseRef = "HEAD", readCurrent = (file) => {
   const absolute = path.resolve(root, file);
   return fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : null;
-} } = {}) {
+}, searchRunner = searchHits } = {}) {
   const additions = [];
   for (const file of files.filter((entry) => CODE_FILE.test(entry) && !/\.test\.[cm]?[jt]sx?$|\.spec\.[cm]?[jt]sx?$/i.test(entry))) {
     const beforeText = readBase(root, baseRef, file);
@@ -278,7 +297,7 @@ export function detectNewDeadExports({ root = process.cwd(), files = [], baseRef
     for (const name of after.exports) if (!before.exports.has(name)) additions.push({ file, name });
   }
   if (!additions.length) return { status: "NOT_APPLICABLE", findings: [], additions: [] };
-  const hits = searchHits(root, additions.map((entry) => entry.name));
+  const hits = searchRunner(root, additions.map((entry) => entry.name));
   const sourceByFile = new Map();
   for (const file of hits) {
     const absolute = path.resolve(root, file);

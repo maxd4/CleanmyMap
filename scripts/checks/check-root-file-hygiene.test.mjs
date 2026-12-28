@@ -273,3 +273,13 @@ test("Git ref mode keeps every file in the candidate tree tracked", () => {
   const result = validateRootFileHygiene(gitView);
   assert.deepEqual(result.forbiddenTrackedPaths, ["artifacts/from-candidate.json"]);
 });
+
+test("Ruff cache directory is local-only and forbidden if tracked by Git", () => {
+  assert.ok(localOnlyRootDirectories.includes(".ruff_cache"));
+  assert.ok(allowedRootDirectories.includes(".ruff_cache"));
+  assert.deepEqual(findForbiddenRootDirectories([".ruff_cache"]), []);
+  assert.deepEqual(
+    findForbiddenTrackedPaths([".ruff_cache/0.17.8/cache"]),
+    [".ruff_cache/0.17.8/cache"],
+  );
+});

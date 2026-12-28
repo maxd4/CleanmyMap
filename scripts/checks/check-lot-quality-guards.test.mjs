@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { detectNewDeadExports, detectNewImportCycles } from "./lot-quality-import-graph.mjs";
+import { detectNewDeadExports, detectNewImportCycles, searchSourceFilesByName } from "./lot-quality-import-graph.mjs";
 import { evaluateCoverageFloor, runCoverageFloor } from "./lot-quality-coverage.mjs";
 import { compareBaselineTightening } from "./lot-quality-baseline.mjs";
 import { runLotLint, runUnusedVars } from "./lot-quality-style.mjs";
@@ -85,11 +85,11 @@ test("dead-code delta blocks a new unused export and accepts a direct consumer",
   write(root, source, "export const oldValue = 1;\n");
   const baseRef = baseCommit(root, [source]);
   write(root, source, "export const oldValue = 1;\nexport function newValue() { return 2; }\n");
-  const dead = detectNewDeadExports({ root, files: [source], baseRef });
+  const dead = detectNewDeadExports({ root, files: [source], baseRef, searchRunner: searchSourceFilesByName });
   assert.equal(dead.status, "FAIL");
   assert.equal(dead.findings[0].value, "newValue");
   write(root, "apps/web/src/consumer.ts", "import { newValue } from './value'; export const result = newValue();\n");
-  const used = detectNewDeadExports({ root, files: [source], baseRef });
+  const used = detectNewDeadExports({ root, files: [source], baseRef, searchRunner: searchSourceFilesByName });
   assert.equal(used.status, "PASS");
 });
 

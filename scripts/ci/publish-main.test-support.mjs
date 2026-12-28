@@ -24,7 +24,8 @@ import { reservePublicationAttempt } from "./validation-investigation-state.mjs"
 let fixtureTemplate;
 
 function commitCandidate(options) {
-  return commitCandidateImpl({ ...options, qualityDeltaExemptionReason: options.qualityDeltaExemptionReason ?? "isolated publisher unit fixture" });
+  const runCommand = options.runCommand ?? (() => ({ status: 0, stdout: "LOT_QUALITY_EVIDENCE_JSON={\"exemptedFindings\":[]}\n", stderr: "" }));
+  return commitCandidateImpl({ ...options, runCommand, qualityDeltaExemptionReason: options.qualityDeltaExemptionReason ?? "isolated publisher unit fixture" });
 }
 
 test.after(() => { if (fixtureTemplate) removePathWithRetry(fixtureTemplate, { recursive: true }); });

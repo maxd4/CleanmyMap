@@ -62,7 +62,7 @@ test("pre-commit and pre-push delegate ordinary and patch whitespace checks to t
 
 test("commit-msg requires one attribution trailer and runs no heavyweight checks", async () => {
   const hook = await readRepoFile(".githooks/commit-msg");
-  const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
+  const publisher = await readRepoFile("scripts/ci/publish-main-candidate.mjs");
 
   assert.match(hook, /^#!\/bin\/sh/);
   assert.match(hook, /CleanMyMap-Attribution-Intent/);
@@ -84,7 +84,7 @@ test("each publication lot commits and pushes when complementary proof is unavai
   const repoSkill = await readRepoFile(".agents/skills/cleanmymap-repo/SKILL.md");
   const skillMirror = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
   const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
-  const runner = await readRepoFile("scripts/ci/run-validation-mode.mjs");
+  const runner = await readRepoFile("scripts/ci/run-validation-mode-runner.mjs");
   const publicationRules = root.split("### R05 —")[1]?.split("### R06 —")[0];
   assert.ok(publicationRules, "R05 must define publication rules");
   for (const document of [`${publicationRules}\n${detailedGovernance}`, testing, executionGuide, skillMirror]) {

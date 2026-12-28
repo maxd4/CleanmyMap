@@ -213,7 +213,13 @@ test("the isolated commit primitive records its exact tree and leaves V8 to the 
       },
     });
     assert.match(result.commitSha, /^[0-9a-f]{40}$/);
-    assert.deepEqual(commands.map(([, args]) => args), [["run", "precommit:guard"]]);
+    assert.match(commands[0][1][0], /scripts[\\/]checks[\\/]check-lot-quality-delta\.mjs$/);
+    assert.deepEqual(commands[0][1].slice(1), [
+      `--base-ref=${candidate.baseSha}`,
+      "--files=apps/web/src/undercovered.ts",
+      "--top-heavy-review-margin-exemption=isolated publisher unit fixture",
+    ]);
+    assert.deepEqual(commands[1][1], ["run", "precommit:guard"]);
     assert.equal(execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" }).trim(), "");
     candidate.cleanup();
   } finally {
@@ -295,8 +301,8 @@ test("serializes a second writer during pre-commit and prevents the historical f
       repositoryRoot: root,
       candidate: parentCandidate,
       commitMessage: "attributed web candidate",
-      runCommand: () => {
-        competitor.stdin.end("go\n");
+      runCommand: (_executable, args) => {
+        if (args[0] === "run" && args[1] === "precommit:guard") competitor.stdin.end("go\n");
         return { status: 0, stdout: "multiprocess competitor started", stderr: "" };
       },
     });
@@ -341,10 +347,12 @@ test("revalidates the parent after a foreign commit lands inside the pre-commit 
     assert.throws(() => commitCandidate({
       repositoryRoot: root,
       candidate,
-      runCommand: () => {
-        execFileSync("git", ["add", "--", foreignRelative], { cwd: root });
-        execFileSync("git", ["commit", "--quiet", "-m", "concurrent foreign deletion"], { cwd: root });
-        foreignCommitSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+      runCommand: (_executable, args) => {
+        if (args[0] === "run" && args[1] === "precommit:guard") {
+          execFileSync("git", ["add", "--", foreignRelative], { cwd: root });
+          execFileSync("git", ["commit", "--quiet", "-m", "concurrent foreign deletion"], { cwd: root });
+          foreignCommitSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+        }
         return { status: 0, stdout: "foreign process advanced main", stderr: "" };
       },
     }), (error) => error.code === "DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE");

@@ -57,6 +57,7 @@ export const localOnlyRootDirectories = [
   "scratch",
   ".gitnexus",
   ".playwright-mcp",
+  ".ruff_cache",
   ".vercel",
   ".codex-remote-attachments",
   "node_modules",
