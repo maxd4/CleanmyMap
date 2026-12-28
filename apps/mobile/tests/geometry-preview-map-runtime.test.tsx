@@ -43,6 +43,16 @@ describe('geometry preview native component wiring', () => {
     expect(polygon.props.coordinates).toEqual(geometry.rings[0])
   })
 
+  it('does not render a shape when its map extent crosses the unsupported anti-meridian', () => {
+    const geometry: PreviewGeometry = { kind: 'line', lines: [[
+      { latitude: 48, longitude: 179 }, { latitude: 48, longitude: -179 },
+    ]] }
+    let renderer!: TestRenderer.ReactTestRenderer
+    act(() => { renderer = TestRenderer.create(<GeometryPreviewMap geometry={geometry} label="Tracé indisponible" />) })
+    expect(renderer.root.findAll(node => node.props.accessibilityLabel === 'Tracé indisponible')).toHaveLength(0)
+    expect(renderer.root.findAll(node => node.props.accessibilityRole === 'alert').length).toBeGreaterThan(0)
+  })
+
   it('passes a selected map coordinate back to the clean-place form', () => {
     const onMapPress = vi.fn()
     let renderer!: TestRenderer.ReactTestRenderer

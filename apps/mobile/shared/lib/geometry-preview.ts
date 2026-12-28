@@ -46,18 +46,21 @@ export function decodePublicGeometry(value: unknown): PreviewGeometry | null {
     if (!Array.isArray(raw) || raw.length === 0) throw new Error('Géométrie vide.')
     return raw.map(part => line(part, minimum))
   }
-  if (route.kind === 'point' && geometry.type === 'Point') return { kind: 'point', point: position(geometry.coordinates) }
-  if (route.kind === 'polyline' && geometry.type === 'LineString') return { kind: 'line', lines: [line(geometry.coordinates, 2)] }
-  if (route.kind === 'multiline' && geometry.type === 'MultiLineString') return { kind: 'line', lines: lines(geometry.coordinates, 2) }
+  let decoded: PreviewGeometry | null = null
+  if (route.kind === 'point' && geometry.type === 'Point') decoded = { kind: 'point', point: position(geometry.coordinates) }
+  else if (route.kind === 'polyline' && geometry.type === 'LineString') decoded = { kind: 'line', lines: [line(geometry.coordinates, 2)] }
+  else if (route.kind === 'multiline' && geometry.type === 'MultiLineString') decoded = { kind: 'line', lines: lines(geometry.coordinates, 2) }
   if (route.kind === 'polygon' && geometry.type === 'Polygon') {
     const rings = lines(geometry.coordinates, 4)
     for (const ring of rings) {
       const first = ring[0], last = ring[ring.length - 1]
       if (first.latitude !== last.latitude || first.longitude !== last.longitude) throw new Error('Anneau non fermé.')
     }
-    return { kind: 'polygon', rings }
+    decoded = { kind: 'polygon', rings }
   }
-  throw new Error('Type de géométrie publique non pris en charge.')
+  if (!decoded) throw new Error('Type de géométrie publique non pris en charge.')
+  previewRegion(decoded)
+  return decoded
 }
 
 function previewCoordinates(geometry: PreviewGeometry): MapCoordinate[] {

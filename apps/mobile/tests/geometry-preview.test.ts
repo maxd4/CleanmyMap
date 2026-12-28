@@ -22,8 +22,7 @@ describe('read-only geometry presentation', () => {
     expect(decodePublicGeometry(null)).toBeNull()
     expect(() => decodePublicGeometry(route('point','Point',[181,48]))).toThrow()
     expect(() => decodePublicGeometry(route('polyline','Point',[2,48]))).toThrow()
-    const line = decodePublicGeometry(route('polyline','LineString', [[179,48],[-179,48]]))
-    expect(() => line && previewRegion(line)).toThrow()
+    expect(() => decodePublicGeometry(route('polyline','LineString', [[179,48],[-179,48]]))).toThrow('antiméridien')
   })
   it('enforces the vertex budget at its exact boundary', () => {
     const line = (n: number) => route('polyline', 'LineString', Array.from({ length: n }, () => [2, 48]))
