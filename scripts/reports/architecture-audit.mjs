@@ -12,7 +12,7 @@ import { isAboveHard, isAboveReview } from "../checks/top-heavy-policy.mjs";
 import { validateCoverageEvidence } from "../checks/coverage-evidence.mjs";
 import { aggregateCoverage } from "../checks/coverage-policy.mjs";
 import { readHumanDecisionsFromView } from "./generate-modularity-radar.mjs";
-import { collectImportGraph, domainForFile, projectSharedImportGraph } from "./architecture-import-graph.mjs";
+import { collectImportGraph, domainForFile, formatUnresolvedImportSummary, projectSharedImportGraph } from "./architecture-import-graph.mjs";
 
 const ARCHITECTURE_AUDIT_SCHEMA_VERSION = 3;
 export const ARCHITECTURE_SCAN_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts", "e2e"]);

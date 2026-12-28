@@ -253,20 +253,17 @@ export function commitCandidate({
   try {
     const commitEnv = { ...candidate.indexEnv, ...process.env, GIT_INDEX_FILE: candidate.indexPath };
     const recoverySnapshots = [];
-    let callerIndexReconciliationEvidence = [];
-    let reconciledCallerIndexPaths = new Set();
-    let staleNoopCallerIndexPaths = new Set();
     const preserveSharedIndexBeforeRecovery = (phase) => {
       const snapshot = preserveCallerIndexBeforeRecovery({ repositoryRoot, candidate, phase });
       if (snapshot) recoverySnapshots.push(snapshot);
       return snapshot;
     };
     preserveSharedIndexBeforeRecovery("before initial candidate preflight");
-    let preflight = assertFinalizationCandidateState({ repositoryRoot, candidate, commitEnv, callerIndexReconciliation,
+    const preflight = assertFinalizationCandidateState({ repositoryRoot, candidate, commitEnv, callerIndexReconciliation,
       phase: "before pre-commit guard" });
-    reconciledCallerIndexPaths = preflight.paths;
-    callerIndexReconciliationEvidence = preflight.evidence;
-    staleNoopCallerIndexPaths = preflight.stale;
+    const reconciledCallerIndexPaths = preflight.paths;
+    const callerIndexReconciliationEvidence = preflight.evidence;
+    const staleNoopCallerIndexPaths = preflight.stale;
     const lotQualityEvidence = runCandidateLotQualityGate({ repositoryRoot, candidate, qualityDeltaExemptionReason,
       qualityExemptions, runCommand });
     runCandidatePrecommitGuard(runPreCommit, runCommand, commitEnv);

@@ -62,7 +62,7 @@ function identifyTopHeavyRowViolations({ row, previous, allowed, review, quality
   const policy = FILE_KIND_POLICY[row.kind] ?? FILE_KIND_POLICY.runtime;
   const crossings = identifyThresholdCrossing(row, previous, policy);
   if (crossings.some((finding) => finding.metric === "top-heavy HARD")) return crossings;
-  return [...crossings, ...identifyRefactorMarginViolation(row, previous, policy, qualityDeltaExemptionReason),
+  return [...crossings, ...identifyRefactorMarginViolation(row, previous, policy),
     ...identifyRatchetViolations(row, previous, allowed, review)];
 }
 
