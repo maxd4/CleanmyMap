@@ -112,6 +112,18 @@ La [documentation d'architecture](./documentation/architecture/README.md) décri
 
 Next.js 16, React 19, TypeScript 6, Tailwind CSS 4, Clerk, Supabase/PostgreSQL, Vercel et Expo/React Native. Les versions exactes sont définies dans les manifestes du dépôt.
 
+## Qualité, sécurité et vérification continue
+
+Le dépôt combine ESLint sans avertissement, TypeScript et validation runtime
+Zod, tests Vitest / `node --test` / pytest, Ruff et analyses de sécurité
+CodeQL, Semgrep, SonarQube Cloud et `pip-audit`. Les hooks Git, les contrôles
+ciblés `check:lot-quality`, les audits `audit:quality` et la publication
+`publish:main` protègent le scope attribué. Playwright existe, mais les campagnes E2E sont suspendues par la
+politique en vigueur ; une suite présente ne vaut pas preuve exécutée.
+
+La [synthèse qualité et le triage](./documentation/development/quality-index.md)
+orientent vers les [contrôles, leurs périmètres et limites](./documentation/development/quality-audit-control-inventory.md).
+
 ## Structure du monorepo
 
 | Chemin | Rôle |

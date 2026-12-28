@@ -4,6 +4,45 @@
 
 > Owner opérationnel des projections, du triage informatif et de la comparaison offline du Quality Index.
 
+## Synthèse en 30 secondes
+
+Cette page explique le Quality Index et le triage. Elle ne remplace ni les
+owners des contrôles ni le résultat d'une exécution : un statut `PASS` doit
+être lu pour son SHA et son périmètre exact. La [matrice des raccordements](./quality-check-coverage-matrix.md)
+décrit où et comment les preuves sont produites ; l'[inventaire des contrôles](./quality-audit-control-inventory.md)
+décrit leurs owners, commandes et exclusions.
+
+### Garde-fous actifs
+
+Les contrôles suivants ont un owner et une commande de vérification dans le
+registre qualité, avec une exécution déterminée par leur lane et leur scope :
+`cycles`, `path-integrity`, `file-naming`,
+`root-files`, `structure`, `doc-governance`, `github-actions`, `env-contract`,
+`stack-doc-drift`, `pages-site-drift`, `architecture-import-boundary` et
+`9c-public-facades`. Leur présence décrit les gates applicables, pas un PASS
+global permanent. En particulier, `cycles` peut être `SKIPPED_BY_POLICY` ; ce
+statut ne vaut pas `PASS`. Le verdict réel et les contrôles non exécutés se
+vérifient dans le run CI ou DEVELOPMENT du SHA concerné.
+
+### Dette suivie et limites
+
+- `dead-code`, `duplication`, `complexity` et `top-heavy` gardent leurs propres
+  politiques et rendent les findings historiques visibles. La taille et le
+  découpage de `maintenance/python/src/report_generator.py` doivent se lire
+  dans la preuve top-heavy du SHA examiné, pas comme un finding supposé courant.
+- `type-safety` et `maintainability` apportent des signaux informatifs ; ils
+  ne transforment pas les findings non mesurés ou historiques en succès.
+- Les preuves de couverture sont liées au candidat et à leur scope. Une
+  absence, une suspension ou une preuve périmée reste distincte d'un test
+  réussi. Playwright et les campagnes navigateur E2E sont
+  `SUSPENDED / NOT_RUN` du 13 décembre 2026 au 13 mars 2027 inclus selon la
+  politique actuelle.
+
+### Outils volontairement non ajoutés
+
+Prettier/Biome, Snyk Code et Husky/lint-staged ne sont pas ajoutés : les owners
+et raisons de non-duplication sont détaillés dans [Outils qualité externes non ajoutés](./quality-audit-control-inventory.md#outils-qualité-externes-non-ajoutés).
+
 `audit:quality -- all` produit en plus, après les triplets des cinq gates et
 des auxiliaires présents, puis le triplet agrégé, une projection non normative
 dans le même SHA :
