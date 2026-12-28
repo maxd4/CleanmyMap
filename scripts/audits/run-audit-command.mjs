@@ -64,67 +64,81 @@ function canonicalInputs(name, args) {
   return files;
 }
 
-export function auditExportEnabled(env, args) {
-  return !env.CMM_AUDIT_EXPORT_CHILD && !args.some((arg) => ["--help", "--list"].includes(arg))
-    && (env.CMM_AUDIT_EXPORT === "1" || !!env.CODEX_THREAD_ID && !env.CI && !env.NODE_TEST_CONTEXT);
+const auditCommandsWithoutExport = new Set(["audit:mobile-api-discovery", "audit:operations-discovery"]);
+
+export function auditExportEnabled(env, args, name) {
+  if (auditCommandsWithoutExport.has(name) || env.CMM_AUDIT_EXPORT_CHILD) return false;
+  if (args.some((arg) => ["--help", "--list"].includes(arg))) return false;
+  if (env.CMM_AUDIT_EXPORT === "1") return true;
+  return Boolean(env.CODEX_THREAD_ID && !env.CI && !env.NODE_TEST_CONTEXT);
+}
+
+function captureAuditProcess({ repositoryRoot, engine, engineArgs, childEnv, enabled }) {
+  const output = { stdout: [], stderr: [] };
+  const sizes = { stdout: 0, stderr: 0 };
+  const truncated = new Set();
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [...engine, ...engineArgs], { cwd: repositoryRoot, env: childEnv,
+      stdio: enabled ? ["inherit", "pipe", "pipe"] : "inherit", windowsHide: true });
+    const interrupt = () => child.kill("SIGINT");
+    const terminate = () => child.kill("SIGTERM");
+    process.once("SIGINT", interrupt);
+    process.once("SIGTERM", terminate);
+    for (const stream of ["stdout", "stderr"]) child[stream]?.on("data", (chunk) => {
+      process[stream].write(chunk);
+      const available = logLimit - sizes[stream];
+      if (chunk.length > available) truncated.add(stream);
+      if (available > 0) { const part = chunk.subarray(0, available); output[stream].push(part); sizes[stream] += part.length; }
+    });
+    let spawnFailed = false;
+    child.once("error", (error) => { spawnFailed = true; output.stderr.push(Buffer.from(error.message)); });
+    child.once("close", (code, signal) => {
+      process.removeListener("SIGINT", interrupt);
+      process.removeListener("SIGTERM", terminate);
+      const exitCode = spawnFailed ? 1 : Number.isInteger(code) && code >= 0 ? code : signal === "SIGINT" ? 130 : 1;
+      resolve({ exitCode, output, truncated });
+    });
+  });
+}
+
+function exportCapturedAudit({ repositoryRoot, name, args, engineArgs, env, candidate, startedAt, started,
+  index, output, truncated, exitCode, fullRaw }) {
+  const records = fs.existsSync(index) ? fs.readFileSync(index, "utf8").split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line)) : [];
+  const stdout = Buffer.concat(output.stdout).toString("utf8");
+  let contract = null;
+  try {
+    const report = JSON.parse(stdout);
+    const source = report.orchestration?.contract ?? report.qualityOrchestration?.contract ?? report.contract ?? report;
+    if (source.requestedScope && source.analyzedScope) {
+      const { requestedScope, analyzedScope, executionStatus, policyStatus, completeness, provenance, exclusions, limits } = source;
+      contract = { requestedScope, analyzedScope, executionStatus, policyStatus, completeness, provenance, exclusions, limits };
+    }
+  } catch { /* Native text output has no verified structured contract. */ }
+  return exportAuditArchive({ root: repositoryRoot, outputRoot: env.CMM_CANONICAL_REPO_ROOT ?? repositoryRoot,
+    identity: auditExportIdentity(name, engineArgs), command: `npm run ${name} --`, args, candidate, startedAt,
+    durationMs: Math.round(performance.now() - started), exitCode,
+    files: [...canonicalInputs(name, engineArgs), ...records.flatMap((record) => record.files ?? [])],
+    qualityReport: records.at(-1)?.qualityReport ?? null, stdout, stderr: Buffer.concat(output.stderr).toString("utf8"),
+    metadata: contract ?? records.at(-1)?.metadata ?? null, limits: [...truncated].map((stream) => `${stream}_TRUNCATED`), fullRaw,
+  });
 }
 
 export async function runAuditCommand({ repositoryRoot = root, name, engine = AUDIT_COMMANDS[name], args = [], env = process.env }) {
   if (!engine) throw new Error("Commande d’audit inconnue.");
   const fullRaw = name === "audit:quality" && args.includes("--full-raw");
   const engineArgs = fullRaw ? args.filter((arg) => arg !== "--full-raw") : args;
-  const enabled = auditExportEnabled(env, args);
+  const enabled = auditExportEnabled(env, args, name);
   const startedAt = new Date().toISOString();
   const started = performance.now();
   const candidate = enabled ? auditCandidate(repositoryRoot) : null;
   const temporary = enabled ? fs.mkdtempSync(path.join(os.tmpdir(), "cmm-audit-export-")) : null;
   const index = temporary && path.join(temporary, "inputs.jsonl");
-  const output = { stdout: [], stderr: [] };
-  const sizes = { stdout: 0, stderr: 0 };
-  const truncated = new Set();
   const childEnv = { ...env, CMM_AUDIT_EXPORT_CHILD: "1", ...(index ? { CMM_AUDIT_EXPORT_INDEX: index } : {}) };
   try {
-    const exitCode = await new Promise((resolve) => {
-      const child = spawn(process.execPath, [...engine, ...engineArgs], { cwd: repositoryRoot, env: childEnv,
-        stdio: enabled ? ["inherit", "pipe", "pipe"] : "inherit", windowsHide: true });
-      const interrupt = () => child.kill("SIGINT");
-      const terminate = () => child.kill("SIGTERM");
-      process.once("SIGINT", interrupt);
-      process.once("SIGTERM", terminate);
-      for (const stream of ["stdout", "stderr"]) child[stream]?.on("data", (chunk) => {
-        process[stream].write(chunk);
-        const available = logLimit - sizes[stream];
-        if (chunk.length > available) truncated.add(stream);
-        if (available > 0) { const part = chunk.subarray(0, available); output[stream].push(part); sizes[stream] += part.length; }
-      });
-      let spawnFailed = false;
-      child.once("error", (error) => { spawnFailed = true; output.stderr.push(Buffer.from(error.message)); });
-      child.once("close", (code, signal) => {
-        process.removeListener("SIGINT", interrupt);
-        process.removeListener("SIGTERM", terminate);
-        resolve(spawnFailed ? 1 : Number.isInteger(code) && code >= 0 ? code : signal === "SIGINT" ? 130 : 1);
-      });
-    });
+    const { exitCode, output, truncated } = await captureAuditProcess({ repositoryRoot, engine, engineArgs, childEnv, enabled });
     if (!enabled) return { exitCode };
-    const records = fs.existsSync(index) ? fs.readFileSync(index, "utf8").split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line)) : [];
-    const stdout = Buffer.concat(output.stdout).toString("utf8");
-    let contract = null;
-    try {
-      const report = JSON.parse(stdout);
-      const source = report.orchestration?.contract ?? report.qualityOrchestration?.contract ?? report.contract ?? report;
-      if (source.requestedScope && source.analyzedScope) {
-        const { requestedScope, analyzedScope, executionStatus, policyStatus, completeness, provenance, exclusions, limits } = source;
-        contract = { requestedScope, analyzedScope, executionStatus, policyStatus, completeness, provenance, exclusions, limits };
-      }
-    } catch { /* Native text output has no verified structured contract. */ }
-    const result = exportAuditArchive({ root: repositoryRoot, outputRoot: env.CMM_CANONICAL_REPO_ROOT ?? repositoryRoot,
-      identity: auditExportIdentity(name, engineArgs),
-      command: `npm run ${name} --`, args, candidate, startedAt, durationMs: Math.round(performance.now() - started), exitCode,
-      files: [...canonicalInputs(name, engineArgs), ...records.flatMap((record) => record.files ?? [])],
-      qualityReport: records.at(-1)?.qualityReport ?? null,
-      stdout, stderr: Buffer.concat(output.stderr).toString("utf8"),
-      metadata: contract ?? records.at(-1)?.metadata ?? null, limits: [...truncated].map((stream) => `${stream}_TRUNCATED`), fullRaw,
-    });
+    const result = exportCapturedAudit({ repositoryRoot, name, args, engineArgs, env, candidate, startedAt, started,
+      index, output, truncated, exitCode, fullRaw });
     return { exitCode: result.manifest.exitCode, archive: result };
   } finally { if (temporary) fs.rmSync(temporary, { recursive: true, force: true }); }
 }

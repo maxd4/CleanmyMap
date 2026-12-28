@@ -51,6 +51,8 @@ test("canonical commands use the common runner and scope identities stay separat
   assert.equal(auditExportIdentity("audit:vercel", ["quota"]), "vercel-quota");
   assert.equal(auditExportEnabled({ CI: "true", CODEX_THREAD_ID: "test" }, []), false);
   assert.equal(auditExportEnabled({ CODEX_THREAD_ID: "test" }, []), true);
+  assert.equal(auditExportEnabled({ CODEX_THREAD_ID: "test" }, [], "audit:mobile-api-discovery"), false);
+  assert.equal(auditExportEnabled({ CODEX_THREAD_ID: "test" }, [], "audit:operations-discovery"), false);
   assert.equal(auditExportEnabled({ CMM_AUDIT_EXPORT: "1" }, ["--help"]), false);
   assert.equal(auditExportEnabled({ CMM_AUDIT_EXPORT: "1", CMM_AUDIT_EXPORT_CHILD: "1" }, []), false);
 });
