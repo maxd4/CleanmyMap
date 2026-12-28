@@ -3,7 +3,7 @@ import { FILE_KIND_POLICY, isAboveHard, isAboveReview } from "../checks/top-heav
 import { normalizePath, stableId } from "./quality-index-primitives.mjs";
 import { addDomain, addFinding, ensureFile, summarizeEvaluation } from "./quality-index-projection-shared.mjs";
 
-export function deriveTopHeavyEvaluation(report) {
+function deriveTopHeavyEvaluation(report) {
   if (!Array.isArray(report?.rows) || !report.baseline?.allowed || !report.baseline?.review) {
     return { state: "NOT_MEASURED", detail: "baseline top-heavy absente du rapport historique" };
   }
@@ -31,7 +31,7 @@ export function deriveTopHeavyEvaluation(report) {
   };
 }
 
-export function topHeavyFinding(item, type, provenance, report) {
+function topHeavyFinding(item, type, provenance, report) {
   const filePath = item.file ?? item.path;
   const row = report.rows?.find((candidate) => candidate.file === filePath) ?? null;
   const policy = row ? FILE_KIND_POLICY[row.kind] ?? FILE_KIND_POLICY.runtime : null;
@@ -150,7 +150,7 @@ export function addComplexity(report, files, domains) {
   };
 }
 
-export function buildMetricRelationIndex(metrics) {
+function buildMetricRelationIndex(metrics) {
   const byFunction = new Map();
   const byPath = new Map();
   for (const metric of metrics) {
@@ -165,7 +165,7 @@ export function buildMetricRelationIndex(metrics) {
   return { byFunction, byPath };
 }
 
-export function metricRelation(item, relationIndex) {
+function metricRelation(item, relationIndex) {
   const sameFunction = relationIndex.byFunction.get(`${item.path}\u0000${item.functionIdentity}`) ?? [];
   const sameRange = (relationIndex.byPath.get(item.path) ?? []).filter((metric) =>
     typeof metric.functionStartLine === "number"

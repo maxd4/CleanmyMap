@@ -243,7 +243,7 @@ export function releaseCallerIndexLock(lock) {
   lock.consumed = true;
 }
 
-export function callerIndexConflict(candidate, file, error, phase) {
+function callerIndexConflict(candidate, file, error, phase) {
   const conflict = new Error(
     `DEPLOY_PUBLICATION_CALLER_INDEX_REBASE_CONFLICT: ${phase}; staged foreign changes to ${file} `
       + `do not apply cleanly to the committed candidate. ${error instanceof Error ? error.message : String(error)}`,

@@ -5,7 +5,6 @@ import { prioritizePaths, runCommand, commandName, supabaseNetworkArgs } from ".
 import { repositoryRoot, evidencePath } from "./run-supabase-sql-proof-config.mjs";
 import { createEvidenceReport, finalizeWorkflowEvidence, initializeWorkflowEvidence, runCanonicalReset, verifyCanonicalSchemaSeed } from "./supabase-sql-proof-lifecycle.mjs";
 import { formatSqlProofFailureSummary } from "./run-supabase-sql-proof-summary.mjs";
-export { formatSqlProofFailureSummary } from "./run-supabase-sql-proof-summary.mjs";
 
 export async function main(
   run = runSupabaseSqlProof,

@@ -39,7 +39,7 @@ export const firstErrorSignalPatterns = [
 ];
 
 
-export const postgresErrorTypes = new Set([
+const postgresErrorTypes = new Set([
   "bigint", "boolean", "bytea", "character", "character varying", "date", "double precision", "integer",
   "interval", "json", "jsonb", "numeric", "real", "smallint", "text", "time", "time with time zone",
   "time without time zone", "timestamp", "timestamp with time zone", "timestamp without time zone", "uuid",
@@ -76,7 +76,7 @@ export function inferFailureService(log) {
   return normalizeServiceName(stateMatch?.[1]);
 }
 
-export const firstErrorDiagnosticLabels = Object.freeze({
+const firstErrorDiagnosticLabels = Object.freeze({
   NETWORK: "network",
   IMAGE_PULL: "image_pull",
   PORT_BIND: "port_bind",
@@ -98,7 +98,7 @@ export const firstErrorDiagnosticLabels = Object.freeze({
   SQLSTATE_CONNECTION: "database_connection",
 });
 
-export function sqlStateFromText(text) {
+function sqlStateFromText(text) {
   return String(text ?? "").match(/\bsql\s*state\s*[:=]?\s*([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase() ?? null;
 }
 
@@ -135,7 +135,7 @@ export function signalForSqlState(sqlState) {
   return null;
 }
 
-export function sanitizeErrorExcerpt(signal, service, sqlState = null) {
+function sanitizeErrorExcerpt(signal, service, sqlState = null) {
   const label = firstErrorDiagnosticLabels[signal] ?? "unknown";
   const safeService = service ?? "unavailable";
   return `class=${label};service=${safeService}${sqlState ? `;sqlstate=${sqlState}` : ""}`;
@@ -146,7 +146,7 @@ export function sanitizeBootstrapJobError(job) {
   return `class=bootstrap_job_exit;service=${job.service};exit_code=${job.exitCode}`;
 }
 
-export function terminalLogMessage(line) {
+function terminalLogMessage(line) {
   const normalized = String(line ?? "").replace(/\x1b\[[0-?]*[ -\/]*[@-~]/g, "").trim();
   if (!normalized) return null;
   if (normalized.startsWith("{")) {
@@ -202,7 +202,7 @@ export function inferFirstErrorEvidence(log) {
   return genericError ?? { signal: "NONE", excerpt: "none" };
 }
 
-export function safeSqlErrorDetail(message, sqlState) {
+function safeSqlErrorDetail(message, sqlState) {
   if (!sqlState) return null;
   if (sqlState === "22P02") {
     const candidate = String(message ?? "").match(/invalid input syntax for type\s+([a-z][a-z0-9_ ]{0,48}?)(?::|\s*$)/i)?.[1]?.trim().toLowerCase();
@@ -232,7 +232,7 @@ export function inferMigrationId(log, postgresLog = "", root = process.cwd()) {
   }
 }
 
-export function postgresFailingStatement(log) {
+function postgresFailingStatement(log) {
   const lines = String(log ?? "").split(/\r?\n/u);
   const errorIndex = lines.findIndex((line) => sqlStateFromLogLine(line) || /invalid input syntax for type/i.test(line));
   if (errorIndex < 0) return null;
@@ -262,7 +262,7 @@ export function postgresFailingStatement(log) {
   return null;
 }
 
-export function postgresInstructionLocation(log) {
+function postgresInstructionLocation(log) {
   const text = String(log ?? "");
   const character = text.match(/\bat character\s+(\d+)\b/i) ?? text.match(/\bat position\s+(\d+)\b/i);
   if (character) return `character_${character[1]}`;
@@ -321,7 +321,7 @@ function dockerEventMatchesProject(attributes, projectId) {
   return labels["com.supabase.cli.project"] === projectId;
 }
 
-export function dockerEventService(attributes) {
+function dockerEventService(attributes) {
   const value = String(attributes.name ?? attributes["com.docker.compose.service"] ?? attributes["com.docker.swarm.service.name"] ?? "");
   const service = inferFailureService(value);
   if (service) return service;

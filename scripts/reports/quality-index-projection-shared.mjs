@@ -1,6 +1,6 @@
 import { normalizePath, stableId } from "./quality-index-primitives.mjs";
 
-export const QUALITY_MANIFEST_PROJECTION_FIELDS = Object.freeze([
+const QUALITY_MANIFEST_PROJECTION_FIELDS = Object.freeze([
   "schemaVersion",
   "audit",
   "runId",

@@ -7,8 +7,6 @@ import * as safePathTools from "./safe-paths.mjs";
 import {
   ARTIFACT_FAMILY_POLICIES,
   ARTIFACT_STORAGE_LIMITS,
-  CANDIDATE_FAMILIES,
-  CANDIDATE_MARKER,
 } from "./artifact-storage-policy.mjs";
 import { withArtifactLifecycleLock } from "./candidate-artifact-lock.mjs";
 import { isWithin, samePath } from "./candidate-artifact-path-utils.mjs";
@@ -18,10 +16,7 @@ const readFileNoFollowSync = safePathTools.readFileNoFollowSync ?? safePathTools
 const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot ?? safePathTools.default?.resolvePathWithinRoot;
 
 export {
-  ARTIFACT_FAMILY_POLICIES,
   ARTIFACT_STORAGE_LIMITS,
-  CANDIDATE_FAMILIES,
-  CANDIDATE_MARKER,
 };
 const ARTIFACT_RESERVATION_DIRECTORY = ".artifact-reservations";
 

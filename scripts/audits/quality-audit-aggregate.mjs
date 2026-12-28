@@ -36,7 +36,7 @@ const ATTENTION_EXPLANATIONS = Object.freeze({
   "ui-density": "This summary is a generated projection of non-blocking static text heuristics. It does not establish rendered visual density or alter historical quality gates.",
 });
 
-export function makeSummary({ audit, manifest, result, paths }) {
+function makeSummary({ audit, manifest, result, paths }) {
   const explanation = ATTENTION_EXPLANATIONS[audit]
     ?? `This summary is a generated projection of the ${audit} audit result.`;
   const lines = [
@@ -192,7 +192,7 @@ export function makeSummary({ audit, manifest, result, paths }) {
   return `${lines.join("\n")}\n`;
 }
 
-export function classifyEvidence({ readProvenance, status, measurementStatus, error }) {
+function classifyEvidence({ readProvenance, status, measurementStatus, error }) {
   if (status === "SKIPPED_BY_POLICY") {
     return { readProvenance: "NOT_RUN", resultClass: "SKIPPED_BY_POLICY" };
   }
@@ -204,11 +204,11 @@ export function classifyEvidence({ readProvenance, status, measurementStatus, er
     resultClass: status === "FAIL" ? "FAILURE" : ["PARTIAL", "MIXED", "MEASURED_WITH_LIMITS"].includes(measurementStatus) ? "PARTIAL" : "MEASURED",
   };
 }
-export function auditErrorResult(error) {
+function auditErrorResult(error) {
   return { status: "FAIL", error: { name: error?.name ?? "Error", message: error?.message ?? String(error), code: error?.code } };
 }
 
-export function beginQualityAuditMemoryPhase(phase) {
+function beginQualityAuditMemoryPhase(phase) {
   if (process.env.CMM_QUALITY_AUDIT_MEMORY !== "1") return () => {};
   const before = process.memoryUsage();
   const peak = { rss: before.rss, heapUsed: before.heapUsed, external: before.external };
@@ -234,7 +234,7 @@ export function beginQualityAuditMemoryPhase(phase) {
   };
 }
 
-export function duplicationProjectionMetadata(result) {
+function duplicationProjectionMetadata(result) {
   if (!result?.scope || result.scope === "all") return null;
   const validation = validateScopedDuplicationApplication(result);
   const applicationStatus = validation.valid ? scopedDuplicationApplicationStatus(result) : "FAIL";

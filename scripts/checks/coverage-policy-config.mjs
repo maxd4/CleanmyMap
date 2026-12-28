@@ -89,7 +89,7 @@ export const NODE_PYTHON_RISK_FAMILIES = Object.freeze({
   }),
 });
 
-export const PYTHON_MEASURABLE_METRICS = Object.freeze(["lines", "branches"]);
+const PYTHON_MEASURABLE_METRICS = Object.freeze(["lines", "branches"]);
 
 export function getApplicableCoverageMetrics(scope = "web") {
   if (scope === "python") return PYTHON_MEASURABLE_METRICS;
@@ -99,16 +99,16 @@ export function getApplicableCoverageMetrics(scope = "web") {
 export const COVERAGE_ENFORCEMENT_SCHEMA_VERSION = 2;
 
 
-export const WEB_CANDIDATE_FILES_ACTIVATION = Object.freeze({
+const WEB_CANDIDATE_FILES_ACTIVATION = Object.freeze({
   version: 1,
   sourceCommit: "c7d81741f215927e1d620555498738552a3ae510",
 });
-export const MOBILE_COVERAGE_ACTIVATION = Object.freeze({
+const MOBILE_COVERAGE_ACTIVATION = Object.freeze({
   version: 1,
   sourceCommit: "27d3d7554359aa1d6e93c777c456ac5916a4fefb",
 });
 
-export function observePolicyEntry() {
+function observePolicyEntry() {
   return Object.freeze({ state: "OBSERVE", policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION, activation: null });
 }
 

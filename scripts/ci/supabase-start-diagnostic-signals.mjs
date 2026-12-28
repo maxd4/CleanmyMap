@@ -59,7 +59,7 @@ export function parseJsonObject(value) {
   }
 }
 
-export function parsePortConfig(config) {
+function parsePortConfig(config) {
   const sections = { api: "api", db: "db", studio: "studio", inbucket: "inbucket" };
   const ports = {};
   let section = "";
@@ -93,7 +93,7 @@ export const DB_HEALTH_STATES = new Set(["healthy", "unhealthy", "starting", "no
 export const DB_POSTGRES_STATES = new Set(["ready", "not_ready", "unavailable", "unobserved"]);
 export const DB_HOST_TCP_STATES = new Set(["connected", "refused", "timeout", "unavailable", "unobserved"]);
 
-export function safeProbeState(result, allowedStates, defaultState = "unavailable") {
+function safeProbeState(result, allowedStates, defaultState = "unavailable") {
   const value = String(result?.output ?? "").trim().split(/\s+/u).at(-1)?.replace(/^[^=]+=/u, "");
   return result?.available && allowedStates.has(value) ? value : defaultState;
 }

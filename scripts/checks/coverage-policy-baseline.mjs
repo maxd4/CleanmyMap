@@ -56,7 +56,7 @@ export function assertBaselineFresh(baseline, { currentCommit = null, scope = "w
   return head;
 }
 
-export function compareMetric(current, baseline, scope, metric) {
+function compareMetric(current, baseline, scope, metric) {
   const currentRatio = current.covered / current.total;
   const baselineRatio = baseline.covered / baseline.total;
   if (currentRatio >= baselineRatio) return null;
@@ -79,7 +79,7 @@ export function compareMetric(current, baseline, scope, metric) {
     : { kind: "failure", ...result };
 }
 
-export function compareScope(currentMetrics, baselineMetrics, scope) {
+function compareScope(currentMetrics, baselineMetrics, scope) {
   return COVERAGE_METRICS.flatMap((metric) => {
     const result = compareMetric(currentMetrics[metric], baselineMetrics[metric], scope, metric);
     return result ? [result] : [];

@@ -13,7 +13,7 @@ export function deadCodeKey(finding) {
   });
 }
 
-export function deadCodeStatusForBucket(bucket) {
+function deadCodeStatusForBucket(bucket) {
   if (bucket === "resolved") return "RESOLVED";
   if (bucket === "keepJustified") return "JUSTIFIED";
   if (bucket === "staleJustification") return "STALE_JUSTIFICATION";
@@ -264,7 +264,7 @@ export function addDocumentation(report, files, domains) {
   };
 }
 
-export function attachArchitectureFile(architectureFile, domainIdsByName, files) {
+function attachArchitectureFile(architectureFile, domainIdsByName, files) {
   const file = ensureFile(files, architectureFile.path);
   file.architecture = {
     path: architectureFile.path,
@@ -286,7 +286,7 @@ export function attachArchitectureFile(architectureFile, domainIdsByName, files)
   file.functionalDomains.add(domainIdsByName.get(architectureFile.domain) ?? `${QUALITY_ARCHITECTURE_DOMAIN_PREFIX}${architectureFile.domain}`);
 }
 
-export function mergeArchitectureDomain(architectureDomain, domains) {
+function mergeArchitectureDomain(architectureDomain, domains) {
   const domain = domains.get(architectureDomain.id) ?? {
     id: architectureDomain.id,
     responsibility: architectureDomain.responsibility,

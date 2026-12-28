@@ -22,6 +22,8 @@ import {
   assertMergeTreeConflictFree,
   validatePushBypassAcknowledgement,
   createMergeCommit,
+  moveMainAndCheckout,
+  runMergePostCommitHook,
   selectLatestAttestedPrefix,
   classifyUnavailablePublicationValidation,
   runGit,

@@ -45,11 +45,11 @@ export function writeText(filePath, content) {
   return fs.writeFile(filePath, content, "utf8");
 }
 
-export function toJs(value) {
+function toJs(value) {
   return JSON.stringify(value, null, 2);
 }
 
-export function findMatchingDelimiter(source, openIndex, openChar, closeChar) {
+function findMatchingDelimiter(source, openIndex, openChar, closeChar) {
   let depth = 0;
   let inString = null;
   for (let i = openIndex; i < source.length; i += 1) {
@@ -80,7 +80,7 @@ export function findMatchingDelimiter(source, openIndex, openChar, closeChar) {
   throw new Error(`Unable to find matching ${closeChar} for ${openChar} at ${openIndex}`);
 }
 
-export function extractLiteral(source, marker, openChar) {
+function extractLiteral(source, marker, openChar) {
   const markerIndex = source.indexOf(marker);
   if (markerIndex === -1) {
     throw new Error(`Marker not found: ${marker}`);
@@ -95,7 +95,7 @@ export function extractLiteral(source, marker, openChar) {
   return source.slice(openIndex, closeIndex + 1);
 }
 
-export function evaluateLiteralNode(node, context) {
+function evaluateLiteralNode(node, context) {
   if (ts.isParenthesizedExpression(node)) {
     return evaluateLiteralNode(node.expression, context);
   }
@@ -271,7 +271,7 @@ export function extractCssVars(source, selector) {
   return vars;
 }
 
-export function stripExtension(fileName) {
+function stripExtension(fileName) {
   return fileName.replace(/\.[^.]+$/, "");
 }
 
@@ -291,7 +291,7 @@ export function hexToRgb(hex) {
   };
 }
 
-export function rgbToHex(r, g, b) {
+function rgbToHex(r, g, b) {
   return `#${[r, g, b].map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 }
 

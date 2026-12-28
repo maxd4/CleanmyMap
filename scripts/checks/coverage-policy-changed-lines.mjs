@@ -7,7 +7,7 @@ import { COVERAGE_CHANGED_LINE_POLICY, thresholdReached } from "./coverage-polic
 import { COVERAGE_UNCLASSIFIED_RISK_DOMAIN } from "./coverage-policy-rules.mjs";
 import { classifyCoverageFile, getCoverageScope, isInstrumentableCoveragePath, normalizeCoveragePath } from "./coverage-policy-classification.mjs";
 
-export function stripGitDiffPrefix(value) {
+function stripGitDiffPrefix(value) {
   const normalized = String(value).trim();
   if (normalized === "/dev/null") return null;
   if (normalized.startsWith("a/") || normalized.startsWith("b/")) return normalized.slice(2);
@@ -44,7 +44,7 @@ export function parseChangedLinesFromDiff(diffText) {
   return files;
 }
 
-export function verifyGitRevision(repositoryRoot, revision, label) {
+function verifyGitRevision(repositoryRoot, revision, label) {
   if (!revision || typeof revision !== "string") throw new Error(`${label} is required for changed-line coverage.`);
   try {
     return execFileSync(gitExecutable(), ["rev-parse", "--verify", `${revision}^{commit}`], {
@@ -57,7 +57,7 @@ export function verifyGitRevision(repositoryRoot, revision, label) {
   }
 }
 
-export function getChangedLinesFromGit({ repositoryRoot = process.cwd(), baseRef, currentRef = "HEAD", scope = "web" } = {}) {
+function getChangedLinesFromGit({ repositoryRoot = process.cwd(), baseRef, currentRef = "HEAD", scope = "web" } = {}) {
   const baseCommit = verifyGitRevision(repositoryRoot, baseRef, "baseRef");
   const currentCommit = verifyGitRevision(repositoryRoot, currentRef, "currentRef");
   const scopeRoot = getCoverageScope(scope).root;
@@ -126,7 +126,7 @@ export function changedLineTarget(domain, policyEntry = COVERAGE_CHANGED_LINE_PO
   return null;
 }
 
-export function sourceLinesForCandidate({ repositoryRoot, file, currentRef, scope }) {
+function sourceLinesForCandidate({ repositoryRoot, file, currentRef, scope }) {
   const normalized = normalizeCoveragePath(file, scope);
   const repositoryRelativePath = `${getCoverageScope(scope).root}/${normalized}`;
   if (currentRef) {
@@ -147,7 +147,7 @@ export function sourceLinesForCandidate({ repositoryRoot, file, currentRef, scop
   }
 }
 
-export function sourceLineKinds(sourceLines) {
+function sourceLineKinds(sourceLines) {
   let inBlockComment = false;
   return sourceLines.map((line) => {
     let remaining = String(line ?? "").trim();
@@ -175,12 +175,12 @@ export function sourceLineKinds(sourceLines) {
   });
 }
 
-export function getChangedLineKind(sourceKinds, line) {
+function getChangedLineKind(sourceKinds, line) {
   if (!sourceKinds || line > sourceKinds.length) return "unknown";
   return sourceKinds[line - 1];
 }
 
-export function changedLineEntries(changedLines, scope) {
+function changedLineEntries(changedLines, scope) {
   const source = changedLines instanceof Map
     ? [...changedLines.entries()]
     : (changedLines ?? []).map((entry) => [entry.path, new Set(entry.lines ?? [])]);

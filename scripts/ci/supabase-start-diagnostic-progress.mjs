@@ -24,7 +24,7 @@ export function healthState(containerStates, requiredState) {
   return "pending";
 }
 
-export function progressObservationState({ dockerDaemonAvailable, dockerImages, networkState, dockerContainers, requiredServicesState }) {
+function progressObservationState({ dockerDaemonAvailable, dockerImages, networkState, dockerContainers, requiredServicesState }) {
   if (!dockerDaemonAvailable) return "DOCKER_UNAVAILABLE";
   if (networkState === "observed" && dockerContainers === 0) return "NETWORK_OBSERVED";
   if (dockerContainers > 0 && requiredServicesState === "ready") return "SERVICES_READY";
@@ -126,7 +126,7 @@ export function inferConfirmedFailureService(log, firstDockerError, firstLogErro
   return inferFailureService(String(log ?? "").split(/\r?\n/u).find((line) => firstErrorSignalPatterns.some(([signal, pattern]) => signal === firstError.signal && pattern.test(line))) ?? "");
 }
 
-export function isIncompleteJsonLine(line) {
+function isIncompleteJsonLine(line) {
   const text = line.trim();
   if (!/^[{[]/.test(text)) return false;
 

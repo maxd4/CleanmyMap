@@ -313,7 +313,7 @@ export const PYTHON_RISK_CLASSIFICATION_RULES = Object.freeze([
   }),
 ]);
 
-export const COVERAGE_RISK_POLICY_VERSION = 2;
+const COVERAGE_RISK_POLICY_VERSION = 2;
 export const COVERAGE_UNCLASSIFIED_RISK_DOMAIN = "unclassified";
 export const COVERAGE_RISK_POLICY_FINGERPRINT = createHash("sha256")
   .update(JSON.stringify({
@@ -335,7 +335,7 @@ export const COVERAGE_ENFORCEMENT_POLICY_FINGERPRINT = createHash("sha256")
 // These domains are historical, informative compatibility views. Some of
 // their prefixes overlap by design and they remain tied to the existing
 // baseline; risk targets use COVERAGE_RISK_CLASSIFICATION_RULES instead.
-export const COVERAGE_DOMAINS = Object.freeze({
+const COVERAGE_DOMAINS = Object.freeze({
   "auth-authz": Object.freeze([
     "src/lib/auth/",
     "src/lib/authz",
@@ -382,7 +382,7 @@ export const TYPE_ONLY_COVERAGE_PATHS = Object.freeze([
   "src/lib/waste/types.ts",
 ]);
 
-export const COVERAGE_SCOPE = Object.freeze({
+const COVERAGE_SCOPE = Object.freeze({
   include: ["src/**/*.{js,jsx,ts,tsx}"],
   exclude: [
     "src/**/*.test.{js,jsx,ts,tsx}",
@@ -394,7 +394,7 @@ export const COVERAGE_SCOPE = Object.freeze({
   ],
 });
 
-export const MOBILE_COVERAGE_SCOPE = Object.freeze({
+const MOBILE_COVERAGE_SCOPE = Object.freeze({
   include: ["**/*.{js,jsx,ts,tsx}"],
   exclude: [
     "tests/**/*.test.{js,jsx,ts,tsx}",
@@ -405,7 +405,7 @@ export const MOBILE_COVERAGE_SCOPE = Object.freeze({
   ],
 });
 
-export const COVERAGE_POLICY_VERSION = 1;
+const COVERAGE_POLICY_VERSION = 1;
 export const COVERAGE_SCOPE_FINGERPRINT = createHash("sha256")
   .update(JSON.stringify({ version: COVERAGE_POLICY_VERSION, scope: COVERAGE_SCOPE, domains: COVERAGE_DOMAINS }))
   .digest("hex");

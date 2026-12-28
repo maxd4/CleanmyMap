@@ -15,7 +15,7 @@ export function getEnforcementScope(scope, policy) {
   return entry;
 }
 
-export function validatePolicyEntry(entry, label, { requireActivation = true } = {}) {
+function validatePolicyEntry(entry, label, { requireActivation = true } = {}) {
   if (!entry || !["OBSERVE", "ENFORCE"].includes(entry.state)) {
     throw new Error(`Coverage enforcement policy is invalid: ${label}.state must be OBSERVE or ENFORCE.`);
   }
@@ -37,7 +37,7 @@ export function validatePolicyEntry(entry, label, { requireActivation = true } =
   return entry;
 }
 
-export function validateMinimums(minimum, label) {
+function validateMinimums(minimum, label) {
   if (!minimum || typeof minimum !== "object") {
     throw new Error(`Coverage enforcement policy is invalid: ${label} has no implemented numeric threshold.`);
   }
@@ -53,7 +53,7 @@ export function validateMinimums(minimum, label) {
   return minimum;
 }
 
-export function validateChangedLineTargets(targets, label) {
+function validateChangedLineTargets(targets, label) {
   if (!targets || typeof targets !== "object") {
     throw new Error(`Coverage enforcement policy is invalid: ${label} has no implemented numeric threshold.`);
   }
@@ -109,7 +109,7 @@ export function validateCoverageEnforcementPolicy(policy = COVERAGE_ENFORCEMENT_
   return policy;
 }
 
-export function metricValue(metric, key, label) {
+function metricValue(metric, key, label) {
   const value = metric?.[key];
   if (!Number.isInteger(value) || value < 0) {
     throw new Error(`Invalid coverage metric ${label}.${key}: expected a non-negative integer.`);
@@ -123,12 +123,12 @@ export function normalizeCoveragePath(file, scope = "web") {
   return sourceRoot === "." ? canonical : canonical.slice(sourceRoot.length + 1);
 }
 
-export function normalizedSummary(summary, scope = "web") {
+function normalizedSummary(summary, scope = "web") {
   const sourceRoot = getCoverageScope(scope).root;
   return normalizeCoverageSummarySources(summary, { sourceRoot });
 }
 
-export function riskMatches(normalizedPath, rules = COVERAGE_RISK_CLASSIFICATION_RULES) {
+function riskMatches(normalizedPath, rules = COVERAGE_RISK_CLASSIFICATION_RULES) {
   return rules.flatMap(({ domain, patterns = [], regexes = [] }) => {
     const prefixMatches = patterns
       .filter((pattern) => normalizedPath.startsWith(pattern))
@@ -193,7 +193,7 @@ export function normalizeMetricRecord(metric, label) {
   return { total, covered, pct: Number(((covered / total) * 100).toFixed(2)) };
 }
 
-export function aggregateRows(rows) {
+function aggregateRows(rows) {
   return Object.fromEntries(
     COVERAGE_METRICS.map((metric) => {
       const total = rows.reduce((sum, row) => sum + metricValue(row[metric], "total", metric), 0);
@@ -267,7 +267,7 @@ export function aggregateCoverage(summary, { scope = "web" } = {}) {
   };
 }
 
-export const APP_ROUTER_ENTRYPOINTS = new Set([
+const APP_ROUTER_ENTRYPOINTS = new Set([
   "page",
   "layout",
   "loading",

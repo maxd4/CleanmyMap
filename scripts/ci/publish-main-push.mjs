@@ -49,12 +49,12 @@ export function isRetryablePushRace(result) {
   );
 }
 
-export function isIndexLockContention(result) {
+function isIndexLockContention(result) {
   return /(?:Unable to create|cannot create|lock file .* already exists|index\.lock[^\r\n]*(?:File exists|already exists)|File exists[^\r\n]*index\.lock)/i
     .test(`${result?.stdout ?? ""}\n${result?.stderr ?? ""}`);
 }
 
-export function runGitWithIndexLockWait(runGitCommand, args, phase, { timeoutMs = CALLER_INDEX_LOCK_TIMEOUT_MS, sleep = waitSynchronously } = {}) {
+function runGitWithIndexLockWait(runGitCommand, args, phase, { timeoutMs = CALLER_INDEX_LOCK_TIMEOUT_MS, sleep = waitSynchronously } = {}) {
   const startedAt = performance.now();
   let delayMs = 40;
   while (true) {
@@ -84,7 +84,7 @@ export function resolveSinglePushDestination(runGitCommand) {
   return destinations[0];
 }
 
-export function readLocalMain(runGitCommand) {
+function readLocalMain(runGitCommand) {
   return {
     head: gitText(runGitCommand, ["rev-parse", "HEAD"]),
     branch: gitText(runGitCommand, ["rev-parse", "refs/heads/main"]),
@@ -164,7 +164,7 @@ export function moveMainAndCheckout(runGitCommand, currentSha, targetSha, descri
   }
 }
 
-export function runMergePreCommitHook(repositoryRoot, treeSha) {
+function runMergePreCommitHook(repositoryRoot, treeSha) {
   const configuredHook = path.resolve(repositoryRoot, gitTextAt(repositoryRoot, ["rev-parse", "--git-path", "hooks/pre-commit"]));
   if (!fs.existsSync(configuredHook)) return;
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-merge-index-"));
@@ -269,7 +269,7 @@ export function classifyUnavailablePublicationValidation(error) {
   return null;
 }
 
-export function isAttributionRejection(error) {
+function isAttributionRejection(error) {
   return /PUBLISH_ATTRIBUTION_(?:MISSING|INVALID|MISMATCH|INTENT_MISSING|INTENT_MISMATCH|INTENT_LATE)/.test(error instanceof Error ? error.message : String(error));
 }
 
