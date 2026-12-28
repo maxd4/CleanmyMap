@@ -8,6 +8,11 @@ import ts from "typescript";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { createRepositoryView, parseRepositoryRef } from "../checks/repository-view.mjs";
 import { classifyRepositoryFile } from "../checks/quality-scope.mjs";
+import { findCycles, propagateClientContext, summarizeDomains } from "./architecture-import-graph-analysis.mjs";
+import { parseImports } from "./architecture-import-graph-parser.mjs";
+import { createGraphEdges, createGraphNodes } from "./architecture-import-graph-inventory.mjs";
+
+export { findCycles } from "./architecture-import-graph-analysis.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
 const sourceExtensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
@@ -263,52 +268,6 @@ function isUiSafeSharedModule(relativePath) {
   return UI_SAFE_SHARED_MODULES.has(relativePath);
 }
 
-function parseImportKind(node) {
-  const clause = node.importClause;
-  if (!clause) return "runtime";
-  if (clause.isTypeOnly) return "type-only";
-  if (!clause.name && clause.namedBindings?.kind === ts.SyntaxKind.NamedImports && clause.namedBindings.elements.length > 0 && clause.namedBindings.elements.every((element) => element.isTypeOnly)) {
-    return "type-only";
-  }
-  return "runtime";
-}
-
-function parseExportKind(node) {
-  if (node.isTypeOnly) return "type-only";
-  const clause = node.exportClause;
-  if (clause && ts.isNamedExports(clause) && clause.elements.length > 0 && clause.elements.every((element) => element.isTypeOnly)) {
-    return "type-only";
-  }
-  return "runtime";
-}
-
-function moduleSpecifierText(node) {
-  return node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier) ? node.moduleSpecifier.text : null;
-}
-
-function parseImports(filePath, source) {
-  const scriptKind = filePath.endsWith(".tsx") || filePath.endsWith(".jsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, scriptKind);
-  const imports = [];
-  function add(node, specifier, kind, form) {
-    if (!specifier) return;
-    const position = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
-    imports.push({ specifier, kind, form, line: position.line + 1 });
-  }
-  function visit(node) {
-    if (ts.isImportDeclaration(node)) add(node, moduleSpecifierText(node), parseImportKind(node), "import");
-    else if (ts.isExportDeclaration(node)) add(node, moduleSpecifierText(node), parseExportKind(node), "export");
-    else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) add(node, moduleSpecifierText(node.moduleReference), "runtime", "import-equals");
-    else if (ts.isCallExpression(node) && node.arguments.length === 1 && ts.isStringLiteralLike(node.arguments[0])) {
-      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) add(node, node.arguments[0].text, "runtime", "dynamic-import");
-      else if (ts.isIdentifier(node.expression) && node.expression.text === "require") add(node, node.arguments[0].text, "runtime", "require");
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(sourceFile);
-  return imports;
-}
-
 function isPublicFacade(relativePath) {
   return relativePath.endsWith("/index.ts")
     || relativePath.endsWith("/index.tsx")
@@ -329,114 +288,6 @@ function compareEdge(left, right) {
   return [left.from, left.to, left.kind, left.sourceKind, left.form, left.specifier, left.line].map(String).join("\0").localeCompare([right.from, right.to, right.kind, right.sourceKind, right.form, right.specifier, right.line].map(String).join("\0"));
 }
 
-export function findCycles(nodes, edges) {
-  const adjacency = new Map(nodes.map((node) => [node.path, []]));
-  for (const edge of edges) adjacency.get(edge.from)?.push(edge.to);
-  for (const targets of adjacency.values()) targets.sort((a, b) => a.localeCompare(b));
-  const indexByNode = new Map();
-  const lowLinkByNode = new Map();
-  const stack = [];
-  const onStack = new Set();
-  const stronglyConnectedComponents = [];
-  let nextIndex = 0;
-
-  function visit(node) {
-    indexByNode.set(node, nextIndex);
-    lowLinkByNode.set(node, nextIndex);
-    nextIndex += 1;
-    stack.push(node);
-    onStack.add(node);
-    for (const target of adjacency.get(node) ?? []) {
-      if (!indexByNode.has(target)) {
-        visit(target);
-        lowLinkByNode.set(node, Math.min(lowLinkByNode.get(node), lowLinkByNode.get(target)));
-      } else if (onStack.has(target)) {
-        lowLinkByNode.set(node, Math.min(lowLinkByNode.get(node), indexByNode.get(target)));
-      }
-    }
-    if (lowLinkByNode.get(node) === indexByNode.get(node)) {
-      const component = [];
-      let current;
-      do {
-        current = stack.pop();
-        onStack.delete(current);
-        component.push(current);
-      } while (current !== node);
-      component.sort((a, b) => a.localeCompare(b));
-      if (component.length > 1 || (component.length === 1 && adjacency.get(component[0])?.includes(component[0]))) {
-        stronglyConnectedComponents.push(component);
-      }
-    }
-  }
-
-  for (const node of [...adjacency.keys()].sort((a, b) => a.localeCompare(b))) {
-    if (!indexByNode.has(node)) visit(node);
-  }
-  return stronglyConnectedComponents.sort((left, right) => left[0].localeCompare(right[0]));
-}
-
-function summarizeDomains(nodes, edges) {
-  const domains = new Map();
-  function ensureDomain(domain) {
-    const domainKey = domain || "unknown";
-    if (!domains.has(domainKey)) domains.set(domainKey, { domain: domainKey, layers: new Set(), files: 0, runtimeFanIn: 0, runtimeFanOut: 0, typeOnlyFanIn: 0, typeOnlyFanOut: 0, testFanIn: 0, testFanOut: 0 });
-    return domains.get(domainKey);
-  }
-  for (const node of nodes) {
-    const entry = ensureDomain(node.domain);
-    entry.layers.add(node.layer);
-    entry.files += 1;
-  }
-  for (const edge of edges) {
-    const from = ensureDomain(edge.fromDomain);
-    const to = ensureDomain(edge.toDomain);
-    const suffix = edge.kind === "type-only" ? "TypeOnly" : "Runtime";
-    from[`${edge.sourceKind === "test" ? "test" : suffix === "Runtime" ? "runtime" : "typeOnly"}FanOut`] += 1;
-    to[`${edge.sourceKind === "test" ? "test" : suffix === "Runtime" ? "runtime" : "typeOnly"}FanIn`] += 1;
-  }
-  return [...domains.values()].map((entry) => ({ ...entry, layers: sortStrings(entry.layers) })).sort((a, b) => a.domain.localeCompare(b.domain));
-}
-
-function propagateClientContext(nodes, edges) {
-  const nodesByPath = new Map(nodes.map((node) => [node.path, node]));
-  const runtimeEdgesBySource = new Map();
-  for (const edge of edges) {
-    if (edge.kind !== "runtime" || edge.sourceKind !== "runtime") continue;
-    const outgoing = runtimeEdgesBySource.get(edge.from) ?? [];
-    outgoing.push(edge);
-    runtimeEdgesBySource.set(edge.from, outgoing);
-  }
-
-  const queue = nodes.filter((node) => node.clientEntry && node.sourceKind === "runtime" && !node.serverBoundary);
-  for (const node of queue) node.clientReachable = true;
-
-  for (let index = 0; index < queue.length; index += 1) {
-    const source = queue[index];
-    for (const edge of runtimeEdgesBySource.get(source.path) ?? []) {
-      const target = nodesByPath.get(edge.to);
-      if (!target || target.sourceKind !== "runtime" || target.serverBoundary || target.clientReachable) continue;
-      target.clientReachable = true;
-      queue.push(target);
-    }
-  }
-
-  for (const node of nodes) {
-    node.effectiveLayer = node.serverBoundary ? "application" : node.clientReachable ? "ui" : node.layer;
-  }
-
-  for (const edge of edges) {
-    const source = nodesByPath.get(edge.from);
-    const target = nodesByPath.get(edge.to);
-    edge.fromClientContext = source?.clientReachable === true && edge.kind === "runtime";
-    edge.toClientContext = target?.clientReachable === true && edge.kind === "runtime";
-    edge.fromEffectiveLayer = source?.effectiveLayer ?? edge.fromLayer;
-    edge.toEffectiveLayer = target?.effectiveLayer ?? edge.toLayer;
-    edge.uiToInfrastructure = edge.fromEffectiveLayer === "ui"
-      && edge.toLayer === "infrastructure"
-      && !isUiSafeSharedModule(edge.to);
-  }
-}
-
 export function buildArchitectureImportGraph({ source = "worktree", root = repositoryRoot, surfaces: suppliedSurfaces, gitSha, ref, view: suppliedView } = {}) {
   const activeSurfaces = suppliedSurfaces ?? createSurfaces(root);
   const measurementView = suppliedView ?? createRepositoryView({
@@ -446,79 +297,32 @@ export function buildArchitectureImportGraph({ source = "worktree", root = repos
   });
   const sha = gitSha ?? git(["rev-parse", ref ?? "HEAD"], root);
   const provenanceVerified = measurementView.mode === "git" && Boolean(ref);
-  const nodes = [];
-  const edges = [];
-  const unresolvedInternal = [];
-  const outOfScopeImports = [];
-  const filePathsByRelativePath = new Map();
-  const surfacesById = new Map(activeSurfaces.map((surface) => [surface.id, surface]));
-  for (const surface of activeSurfaces) {
-    for (const filePath of listSourceFilesFromView(measurementView, root, surface.root)) {
-      const relativePath = normalizePath(filePath, root);
-      const sourceText = measurementView.readText(relativePath);
-      const node = {
-        path: relativePath,
-        surface: surface.id,
-        domain: classifyDomain(surface, filePath, root),
-        layer: classifyLayer(surface, filePath, root, sourceText),
-        sourceKind: sourceKind(filePath, root),
-        clientEntry: hasUseClientDirective(sourceText, filePath),
-        serverBoundary: hasUseServerDirective(sourceText, filePath) || hasServerOnlyImport(sourceText, filePath),
-        clientReachable: false,
-        effectiveLayer: null,
-        publicFacade: isPublicFacade(relativePath),
-        facadeOwner: facadeOwner(relativePath),
-      };
-      nodes.push(node);
-      filePathsByRelativePath.set(relativePath, filePath);
-    }
-  }
-
-  const nodesByPath = new Map(nodes.map((node) => [node.path, node]));
-  for (const node of nodes) {
-    const surface = surfacesById.get(node.surface);
-    const filePath = filePathsByRelativePath.get(node.path);
-    if (!surface || !filePath) continue;
-    const sourceText = measurementView.readText(node.path);
-    for (const parsed of parseImports(filePath, sourceText)) {
-        const targetPath = resolveInternalImport(surface, filePath, parsed.specifier, { root, view: measurementView });
-        if (!targetPath) {
-          if (parsed.specifier.startsWith(".") || parsed.specifier.startsWith("@/")) {
-            if (isOutOfScopeInternalImport(surface, filePath, parsed.specifier, { root, view: measurementView })) {
-              outOfScopeImports.push({ from: node.path, specifier: parsed.specifier, line: parsed.line });
-            } else {
-              unresolvedInternal.push({ from: node.path, specifier: parsed.specifier, line: parsed.line });
-            }
-          }
-          continue;
-        }
-        const targetRelative = normalizePath(targetPath, root);
-        const targetNode = nodesByPath.get(targetRelative);
-        if (!targetNode) continue;
-        const edge = {
-          from: node.path,
-          to: targetRelative,
-          surface: surface.id,
-          sourceKind: node.sourceKind,
-          kind: parsed.kind,
-          form: parsed.form,
-          specifier: parsed.specifier,
-          line: parsed.line,
-          fromDomain: node.domain,
-          toDomain: targetNode.domain,
-          fromLayer: node.layer,
-          toLayer: targetNode.layer,
-          crossDomain: node.domain !== targetNode.domain,
-          targetsPublicFacade: targetNode.publicFacade,
-          importsOwnFacade: targetNode.publicFacade && targetNode.facadeOwner && node.path.startsWith(`${targetNode.facadeOwner}/`) && node.path !== targetNode.path,
-          uiToInfrastructure: false,
-          domainToUi: node.layer === "domain" && targetNode.layer === "ui",
-          invertedLayer: node.sourceKind === "runtime" && node.layer !== "test" && targetNode.layer !== "test" && ["ui", "application", "domain", "infrastructure", "external-services"].indexOf(node.layer) > ["ui", "application", "domain", "infrastructure", "external-services"].indexOf(targetNode.layer),
-        };
-        edges.push(edge);
-      }
-  }
-  propagateClientContext(nodes, edges);
+  const { nodes, filePathsByRelativePath } = createGraphNodes({
+    activeSurfaces,
+    root,
+    measurementView,
+    helpers: {
+      normalizePath,
+      listSourceFilesFromView,
+      classifyDomain,
+      classifyLayer,
+      sourceKind,
+      hasUseClientDirective,
+      hasUseServerDirective,
+      hasServerOnlyImport,
+      isPublicFacade,
+      facadeOwner,
+    },
+  });
+  const { edges, unresolvedInternal, outOfScopeImports } = createGraphEdges({
+    nodes,
+    activeSurfaces,
+    root,
+    measurementView,
+    filePathsByRelativePath,
+    helpers: { normalizePath, resolveInternalImport, isOutOfScopeInternalImport, parseImports },
+  });
+  propagateClientContext(nodes, edges, isUiSafeSharedModule);
   nodes.sort((a, b) => a.path.localeCompare(b.path));
   edges.sort(compareEdge);
   const runtimeEdges = edges.filter((edge) => edge.kind === "runtime");
@@ -570,7 +374,7 @@ export function buildArchitectureImportGraph({ source = "worktree", root = repos
       unresolvedInternalImports: unresolvedInternal.length,
       outOfScopeImports: outOfScopeImports.length,
     },
-    domains: summarizeDomains(nodes, edges),
+    domains: summarizeDomains(nodes, edges, sortStrings),
   };
   return graph;
 }
