@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { formatTimingMarkdown, loadTimingBaseline, summarizeTimings } from "./ci-timing-report.mjs";
