@@ -1,5 +1,30 @@
 import * as support from "./publish-main.test-support.mjs";
-const { assert, execFileSync, fs, path, test, captureWorktreeCandidate, commitCandidateImpl, diagnosePhantomCallerIndexDeletions, makeCandidateRevalidationError, preserveCallerIndexBeforeRecovery, verifyCallerIndexRecoverySnapshot, acquirePublicationFinalizationLock, removePathWithRetry, commitCandidate, fixtureRepository, captureCandidate } = support;
+import {
+  acquireCallerIndexLock,
+  findStaleNoopCallerIndexPaths,
+  releaseCallerIndexLock,
+  synchronizeCallerIndex,
+} from "./publish-main-caller-index.mjs";
+
+const {
+  assert,
+  execFileSync,
+  fs,
+  os,
+  path,
+  test,
+  captureWorktreeCandidate,
+  commitCandidateImpl,
+  diagnosePhantomCallerIndexDeletions,
+  makeCandidateRevalidationError,
+  preserveCallerIndexBeforeRecovery,
+  verifyCallerIndexRecoverySnapshot,
+  acquirePublicationFinalizationLock,
+  removePathWithRetry,
+  commitCandidate,
+  fixtureRepository,
+  captureCandidate,
+} = support;
 
 test("phantom caller-index deletion diagnostic reports without mutating index or worktree", () => {
   const root = fixtureRepository();
@@ -17,6 +42,118 @@ test("phantom caller-index deletion diagnostic reports without mutating index or
     assert.equal(fs.readFileSync(path.join(root, "README.md"), "utf8"), beforeContent);
     assert.equal(execFileSync("git", ["cat-file", "-e", "HEAD:README.md"], { cwd: root }).toString(), "");
   } finally { removePathWithRetry(root, { recursive: true }); }
+});
+
+test("only exact regular D plus untracked homonyms qualify as stale no-op deletions", async (t) => {
+  const cases = [
+    { name: "changed bytes", mutate: (root, file) => fs.writeFileSync(file, "different disk bytes\n") },
+    { name: "missing worktree file", mutate: (_root, file) => fs.unlinkSync(file) },
+    {
+      name: "symlink homonym",
+      mutate: (root, file) => {
+        fs.unlinkSync(file);
+        fs.writeFileSync(path.join(root, "symlink-target.txt"), "base content\n");
+        try { fs.symlinkSync("symlink-target.txt", file, "file"); }
+        catch (error) {
+          if (["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) return false;
+          throw error;
+        }
+        return true;
+      },
+    },
+    {
+      name: "different executable mode",
+      skip: process.platform === "win32",
+      executableBaseline: true,
+      mutate: (_root, file) => fs.chmodSync(file, 0o644),
+    },
+    {
+      name: "candidate tree changed the tracked blob",
+      candidateChangesTarget: true,
+      mutate: (_root, file) => fs.writeFileSync(file, "candidate content\n"),
+    },
+    { name: "candidate tree changed the tracked mode", candidateChangesMode: true, mutate: () => {} },
+  ];
+
+  for (const scenario of cases) {
+    await t.test(scenario.name, (subtest) => {
+      if (scenario.skip) { subtest.skip("Windows does not expose POSIX executable-bit changes."); return; }
+      const root = fixtureRepository();
+      const relative = "foreign-stale-delete.txt";
+      const file = path.join(root, relative);
+      let candidate;
+      try {
+        fs.writeFileSync(file, "base content\n");
+        if (scenario.executableBaseline) fs.chmodSync(file, 0o755);
+        execFileSync("git", ["add", "--", relative], { cwd: root });
+        execFileSync("git", ["commit", "--quiet", "-m", "stale delete negative baseline"], { cwd: root });
+        execFileSync("git", ["rm", "--cached", "--quiet", "--", relative], { cwd: root });
+        const mutationAccepted = scenario.mutate(root, file);
+        if (mutationAccepted === false) { subtest.skip("Symbolic-link creation is unavailable on this host."); return; }
+
+        const candidateFiles = scenario.candidateChangesTarget || scenario.candidateChangesMode ? [relative] : ["apps/web/src/page.tsx"];
+        if (!scenario.candidateChangesTarget && !scenario.candidateChangesMode) fs.writeFileSync(path.join(root, ...candidateFiles[0].split("/")), "export default null;\n");
+        if (scenario.candidateChangesMode) {
+          const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-mode-candidate-"));
+          const env = { ...process.env, GIT_INDEX_FILE: path.join(directory, "index") };
+          try {
+            execFileSync("git", ["read-tree", "HEAD"], { cwd: root, env });
+            execFileSync("git", ["add", "--", relative], { cwd: root, env });
+            execFileSync("git", ["update-index", "--chmod=+x", "--", relative], { cwd: root, env });
+            const candidatePatch = execFileSync("git", ["diff", "--cached", "--binary", "--full-index", "HEAD", "--", relative], { cwd: root, env, encoding: "utf8" });
+            candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles, candidatePatch });
+          } finally {
+            fs.rmSync(directory, { recursive: true, force: true });
+          }
+        } else {
+          candidate = captureCandidate({ repositoryRoot: root, candidateFiles });
+        }
+        const indexBefore = fs.readFileSync(path.join(root, ".git", "index"));
+        assert.deepEqual(findStaleNoopCallerIndexPaths(root, candidate, candidate.candidateTreeSha), new Set());
+        assert.deepEqual(fs.readFileSync(path.join(root, ".git", "index")), indexBefore);
+        if (scenario.name === "missing worktree file") assert.equal(fs.existsSync(file), false);
+        else if (scenario.name === "symlink homonym") assert.equal(fs.lstatSync(file).isSymbolicLink(), true);
+        else if (!scenario.candidateChangesTarget) assert.ok(fs.existsSync(file));
+      } finally {
+        candidate?.cleanup();
+        removePathWithRetry(root, { recursive: true });
+      }
+    });
+  }
+});
+
+test("revalidates a stale D plus untracked homonym under the caller-index lock", () => {
+  const root = fixtureRepository();
+  const relative = "foreign-stale-delete-race.txt";
+  const file = path.join(root, relative);
+  let candidate;
+  let callerIndexLock;
+  try {
+    fs.writeFileSync(file, "base content\n");
+    execFileSync("git", ["add", "--", relative], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "stale delete race baseline"], { cwd: root });
+    execFileSync("git", ["rm", "--cached", "--quiet", "--", relative], { cwd: root });
+    fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
+    candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    const stalePaths = findStaleNoopCallerIndexPaths(root, candidate, candidate.candidateTreeSha);
+    assert.deepEqual([...stalePaths], [relative]);
+    const candidateCommit = execFileSync("git", ["commit-tree", candidate.candidateTreeSha, "-p", candidate.baseSha, "-m", "index race candidate"], { cwd: root, encoding: "utf8" }).trim();
+
+    fs.writeFileSync(file, "changed after preflight\n");
+    const indexBefore = fs.readFileSync(path.join(root, ".git", "index"));
+    callerIndexLock = acquireCallerIndexLock(root, candidate);
+    assert.throws(
+      () => synchronizeCallerIndex(root, candidate, candidateCommit, callerIndexLock, new Set(), stalePaths),
+      /CALLER_INDEX_REBASE_CONFLICT/,
+    );
+    assert.deepEqual(fs.readFileSync(path.join(root, ".git", "index")), indexBefore);
+    assert.equal(fs.readFileSync(file, "utf8"), "changed after preflight\n");
+    assert.match(execFileSync("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", relative], { cwd: root, encoding: "utf8" }), /^D  foreign-stale-delete-race\.txt\0\?\? foreign-stale-delete-race\.txt\0$/u);
+  } finally {
+    if (callerIndexLock && !callerIndexLock.consumed) releaseCallerIndexLock(callerIndexLock);
+    candidate?.cleanup();
+    removePathWithRetry(root, { recursive: true });
+  }
 });
 
 test("publication contender reports bounded waiting and preserves a live finalization lock", () => {

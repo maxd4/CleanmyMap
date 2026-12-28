@@ -394,6 +394,14 @@ et les preuves. Les quatre étapes sont :
    rétroactivement. Préserver tous les hunks étrangers. Pour un `D` indexé et un
    `??` homonyme bloquant, restaurer l'entrée d'index depuis `HEAD` seulement si
    contenu et mode sont prouvés identiques octet par octet.
+   Lors de la synchronisation post-commit, le publisher peut aussi rétablir un
+   `D` indexé accompagné de son `??` homonyme seulement si les entrées blob de
+   base et du candidat ont le même mode et le même objet, et si le fichier
+   disque est régulier, non symlink, de hash identique et de mode compatible
+   (bit exécutable conservé sur POSIX). Il répète ces contrôles sous verrou
+   avant `update-index --cacheinfo`; le fichier disque n'est jamais réécrit.
+   Une suppression réelle, une divergence, un mode différent ou une course
+   reste préservée et bloquante.
 3. Rejouer les deltas sur index isolé depuis `origin/main`, avec un intent neuf
    avant chaque commit, lié au nouveau parent, arbre, chemins et preuves. Publier
    les lots dans l'ordre avec `npm run publish:main`.

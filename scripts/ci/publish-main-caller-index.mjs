@@ -259,19 +259,111 @@ export function callerIndexConflict(candidate, file, error, phase) {
   return conflict;
 }
 
+function callerIndexStatus(repositoryRoot, candidate, file) {
+  return gitTextAt(repositoryRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", file], { env: candidate.callerIndexEnv })
+    .split("\0")
+    .filter(Boolean)
+    .map((record) => ({ status: record.slice(0, 2), path: record.slice(3) }))
+    .filter((record) => record.path === file);
+}
+
+function treeBlobEntry(repositoryRoot, candidate, treeish, file) {
+  const entries = gitTextAt(repositoryRoot, ["ls-tree", "-z", treeish, "--", file], { env: candidate.callerIndexEnv })
+    .split("\0")
+    .filter(Boolean)
+    .map((record) => {
+      const tab = record.indexOf("\t");
+      if (tab < 0) return null;
+      const [mode, type, objectSha] = record.slice(0, tab).split(" ");
+      return { mode, type, objectSha, path: record.slice(tab + 1) };
+    })
+    .filter((entry) => entry?.path === file);
+  return entries.length === 1 && entries[0].type === "blob" ? entries[0] : null;
+}
+
+function matchingStaleDeleteEntry(repositoryRoot, candidate, file, candidateTreeSha) {
+  const statuses = callerIndexStatus(repositoryRoot, candidate, file);
+  if (!statuses.some((record) => record.status === "D ") || !statuses.some((record) => record.status === "??")) return null;
+
+  const baseEntry = treeBlobEntry(repositoryRoot, candidate, candidate.baseSha, file);
+  const candidateEntry = treeBlobEntry(repositoryRoot, candidate, candidateTreeSha, file);
+  if (!baseEntry || !candidateEntry
+    || baseEntry.mode !== candidateEntry.mode
+    || baseEntry.objectSha !== candidateEntry.objectSha) return null;
+
+  try {
+    const absolutePath = path.resolve(repositoryRoot, ...file.split("/"));
+    const { bytes, stat } = readFileNoFollowSync(absolutePath, { maxBytes: Number.MAX_SAFE_INTEGER, label: "stale caller-index file" });
+    if (!stat.isFile() || stat.isSymbolicLink()) return null;
+    if (process.platform !== "win32") {
+      const fileIsExecutable = Boolean(stat.mode & 0o111);
+      if (fileIsExecutable !== (baseEntry.mode === "100755")) return null;
+    } else if (baseEntry.mode !== "100644" && baseEntry.mode !== "100755") {
+      return null;
+    }
+    const objectSha = gitTextAt(repositoryRoot, ["hash-object", "--stdin"], {
+      env: candidate.callerIndexEnv,
+      input: bytes,
+    });
+    return objectSha === baseEntry.objectSha ? baseEntry : null;
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR", "ELOOP"].includes(error?.code)) return null;
+    if (/Refusing symbolic-link|not a regular file|unsafe|File changed while opening|File changed while reading/i.test(String(error?.message))) return null;
+    throw error;
+  }
+}
+
+function isStaleCallerRevert(repositoryRoot, candidate, candidateTreeSha, file, statuses) {
+  if (!statuses.some((record) => record.status === "MM")) return false;
+  const matchesBase = runGitAt(repositoryRoot, ["diff", "--quiet", candidate.baseSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
+  if (matchesBase.status !== 0) return false;
+  const matchesCandidate = runGitAt(repositoryRoot, ["diff", "--quiet", candidateTreeSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
+  return matchesCandidate.status === 0;
+}
+
 export function findStaleNoopCallerIndexPaths(repositoryRoot, candidate, candidateTreeSha) {
   const stagedPaths = gitTextAt(repositoryRoot, ["diff", "--cached", "--name-only", "--no-renames", "-z", candidate.baseSha, "--"], { env: candidate.callerIndexEnv })
     .split("\0").filter(Boolean);
   const staleNoopPaths = new Set();
   for (const file of stagedPaths) {
-    const status = gitTextAt(repositoryRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=no", "--", file], { env: candidate.callerIndexEnv });
-    if (!status.startsWith("MM ")) continue;
-    const matchesBase = runGitAt(repositoryRoot, ["diff", "--quiet", candidate.baseSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
-    if (matchesBase.status !== 0) continue;
-    const matchesCandidate = runGitAt(repositoryRoot, ["diff", "--quiet", candidateTreeSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
-    if (matchesCandidate.status === 0) staleNoopPaths.add(file);
+    const statuses = callerIndexStatus(repositoryRoot, candidate, file);
+    const stagedDeleteWithHomonym = statuses.some((record) => record.status === "D ")
+      && statuses.some((record) => record.status === "??");
+    const matchesStaleDelete = stagedDeleteWithHomonym
+      && matchingStaleDeleteEntry(repositoryRoot, candidate, file, candidateTreeSha) !== null;
+    if (matchesStaleDelete || isStaleCallerRevert(repositoryRoot, candidate, candidateTreeSha, file, statuses)) staleNoopPaths.add(file);
   }
   return staleNoopPaths;
+}
+
+function resynchronizeStaleCallerDelete(repositoryRoot, candidate, commitSha, file, isolatedIndexEnv, statuses) {
+  if (!statuses.some((record) => record.status === "D ") || !statuses.some((record) => record.status === "??")) return false;
+  const entry = matchingStaleDeleteEntry(repositoryRoot, candidate, file, candidate.candidateTreeSha);
+  const committedEntry = treeBlobEntry(repositoryRoot, candidate, commitSha, file);
+  if (!entry || !committedEntry
+    || committedEntry.mode !== entry.mode
+    || committedEntry.objectSha !== entry.objectSha) {
+    const reason = "the staged deletion, untracked worktree file, base, and committed candidate no longer have one identical regular blob and mode.";
+    throw callerIndexConflict(candidate, file, new Error(reason), "stale delete revalidation");
+  }
+  runGitAt(repositoryRoot, ["update-index", "--add", "--cacheinfo", entry.mode, entry.objectSha, file], { env: isolatedIndexEnv });
+  console.log(`PUBLISH_CALLER_INDEX_STALE_DELETE_RESYNC: ${file} matched base and candidate; restored the exact index entry.`);
+  return true;
+}
+
+function resynchronizeStaleCallerRevert(repositoryRoot, candidate, commitSha, file, isolatedIndexEnv, statuses) {
+  const matchesBase = runGitAt(repositoryRoot, ["diff", "--quiet", candidate.baseSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
+  const matchesCommit = runGitAt(repositoryRoot, ["diff", "--quiet", commitSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
+  if (!statuses.some((record) => record.status === "MM") || matchesBase.status !== 0 || matchesCommit.status !== 0) {
+    throw callerIndexConflict(candidate, file, new Error("the worktree no longer matches both the base and committed candidate."), "stale no-op revalidation");
+  }
+  const committedNoopEntry = runGitAt(repositoryRoot, ["ls-tree", "-z", commitSha, "--", file], { env: isolatedIndexEnv }).stdout.split("\0").filter(Boolean)[0];
+  if (!committedNoopEntry) throw callerIndexConflict(candidate, file, new Error("stale no-op path is absent from the committed candidate."), "stale no-op revalidation");
+  const tab = committedNoopEntry.indexOf("\t");
+  const [mode, objectType, objectSha] = committedNoopEntry.slice(0, tab).split(" ");
+  if (tab < 0 || (objectType !== "blob" && objectType !== "commit")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_ENTRY_INVALID: ${file}`);
+  runGitAt(repositoryRoot, ["update-index", "--add", "--cacheinfo", mode, objectSha, file], { env: isolatedIndexEnv });
+  console.log(`PUBLISH_CALLER_INDEX_STALE_NOOP_RESYNC: ${file} matched base and candidate; removed the staged revert.`);
 }
 
 export function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock, reconciledPaths = new Set(), staleNoopPaths = new Set()) {
@@ -291,19 +383,9 @@ export function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, cal
     for (const file of filesToSynchronize) {
       const stagedPatch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", "--no-textconv", candidate.baseSha, "--", file], { env: isolatedIndexEnv }).stdout;
       if (staleNoopPaths.has(file)) {
-        const status = gitTextAt(repositoryRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=no", "--", file], { env: candidate.callerIndexEnv });
-        const matchesBase = runGitAt(repositoryRoot, ["diff", "--quiet", candidate.baseSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
-        const matchesCommit = runGitAt(repositoryRoot, ["diff", "--quiet", commitSha, "--", file], { env: candidate.callerIndexEnv, allowFailure: true });
-        if (!status.startsWith("MM ") || matchesBase.status !== 0 || matchesCommit.status !== 0) {
-          throw callerIndexConflict(candidate, file, new Error("the worktree no longer matches both the base and committed candidate."), "stale no-op revalidation");
-        }
-        const committedNoopEntry = runGitAt(repositoryRoot, ["ls-tree", "-z", commitSha, "--", file], { env: isolatedIndexEnv }).stdout.split("\0").filter(Boolean)[0];
-        if (!committedNoopEntry) throw callerIndexConflict(candidate, file, new Error("stale no-op path is absent from the committed candidate."), "stale no-op revalidation");
-        const tab = committedNoopEntry.indexOf("\t");
-        const [mode, objectType, objectSha] = committedNoopEntry.slice(0, tab).split(" ");
-        if (tab < 0 || (objectType !== "blob" && objectType !== "commit")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_ENTRY_INVALID: ${file}`);
-        runGitAt(repositoryRoot, ["update-index", "--add", "--cacheinfo", mode, objectSha, file], { env: isolatedIndexEnv });
-        console.log(`PUBLISH_CALLER_INDEX_STALE_NOOP_RESYNC: ${file} matched base and candidate; removed the staged revert.`);
+        const statuses = callerIndexStatus(repositoryRoot, candidate, file);
+        if (resynchronizeStaleCallerDelete(repositoryRoot, candidate, commitSha, file, isolatedIndexEnv, statuses)) continue;
+        resynchronizeStaleCallerRevert(repositoryRoot, candidate, commitSha, file, isolatedIndexEnv, statuses);
         continue;
       }
       const committedEntry = runGitAt(repositoryRoot, ["ls-tree", "-z", commitSha, "--", file], { env: isolatedIndexEnv });

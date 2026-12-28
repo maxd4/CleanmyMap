@@ -413,6 +413,37 @@ test("resynchronizes an obsolete staged revert when the worktree matches both ba
   }
 });
 
+test("resynchronizes an exact staged deletion with its untracked homonym without changing disk bytes", () => {
+  const root = fixtureRepository();
+  const staleRelative = "foreign-stale-delete.txt";
+  const stalePath = path.join(root, staleRelative);
+  const expectedBytes = Buffer.from("unchanged disk content\n", "utf8");
+  try {
+    fs.writeFileSync(stalePath, expectedBytes);
+    if (process.platform !== "win32") fs.chmodSync(stalePath, 0o755);
+    execFileSync("git", ["add", "--", staleRelative], { cwd: root });
+    execFileSync("git", ["commit", "--quiet", "-m", "stale delete baseline"], { cwd: root });
+    execFileSync("git", ["rm", "--cached", "--quiet", "--", staleRelative], { cwd: root });
+    const before = execFileSync("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", staleRelative], { cwd: root, encoding: "utf8" });
+    assert.match(before, /^D  foreign-stale-delete\.txt\0\?\? foreign-stale-delete\.txt\0$/u);
+
+    fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    try {
+      const committed = commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
+      assert.deepEqual(fs.readFileSync(stalePath), expectedBytes);
+      assert.equal(execFileSync("git", ["status", "--porcelain=v1", "-z", "--", staleRelative], { cwd: root, encoding: "utf8" }), "");
+      const indexEntry = execFileSync("git", ["ls-files", "--stage", "--", staleRelative], { cwd: root, encoding: "utf8" }).trim();
+      assert.match(indexEntry, new RegExp(`^${process.platform === "win32" ? "100644" : "100755"} [0-9a-f]+ 0\\tforeign-stale-delete\\.txt$`, "u"));
+      assert.equal(execFileSync("git", ["show", `${committed.commitSha}:${staleRelative}`], { cwd: root, encoding: "utf8" }), expectedBytes.toString("utf8"));
+    } finally {
+      candidate.cleanup();
+    }
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
 test("refuses an overlapping staged hunk before committing the attributed path", () => {
   const root = fixtureRepository();
   try {
