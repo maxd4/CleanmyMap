@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { trustedCommandEnvironment } from "./git-executable.mjs";
 import { repositoryRoot, logDirectory, MAX_CAPTURED_PROCESS_BYTES, DEFAULT_PROCESS_TIMEOUT_MS } from "./run-supabase-sql-proof-config.mjs";
@@ -9,12 +9,34 @@ export function commandName() {
   return process.platform === "win32" ? resolve(repositoryRoot, "node_modules/.bin/supabase.cmd") : resolve(repositoryRoot, "node_modules/.bin/supabase");
 }
 
+export function psqlCommand() {
+  return process.platform === "win32" ? "psql" : "/usr/bin/psql";
+}
+
 function assertLocalDbUrl(dbUrl) {
   const parsed = new URL(dbUrl);
   if (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost") {
     throw new Error("Refusing non-local DB_URL for SQL contract proof.");
   }
   return dbUrl;
+}
+
+export function parseLocalDbUrl(raw) {
+  const start = String(raw ?? "").indexOf("{");
+  if (start < 0) throw new Error("Supabase status did not return JSON for apps/web.");
+  const status = JSON.parse(String(raw).slice(start));
+  const dbUrl = String(status.DB_URL ?? "").trim();
+  if (!dbUrl) throw new Error("Supabase status did not include DB_URL for apps/web.");
+  return assertLocalDbUrl(dbUrl);
+}
+
+export function resolveLocalDbUrl() {
+  const raw = execFileSync(commandName(), ["status", "--workdir", "apps/web", "--output", "json"], {
+    cwd: repositoryRoot,
+    env: trustedCommandEnvironment(process.env, [commandName()]),
+    encoding: "utf8",
+  });
+  return parseLocalDbUrl(raw);
 }
 
 export function supabaseNetworkArgs(env = process.env) {

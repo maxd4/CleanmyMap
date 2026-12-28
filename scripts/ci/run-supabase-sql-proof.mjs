@@ -17,6 +17,9 @@ export {
 } from "./run-supabase-sql-proof-analysis.mjs";
 export {
   runCommand,
+  psqlCommand,
+  resolveLocalDbUrl,
+  parseLocalDbUrl,
   captureProcessText,
   classifyProofFailure,
   supabaseNetworkArgs,

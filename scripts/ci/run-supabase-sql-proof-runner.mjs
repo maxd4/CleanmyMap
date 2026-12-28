@@ -34,6 +34,8 @@ import {
 import {
   runCommand,
   commandName,
+  psqlCommand,
+  resolveLocalDbUrl,
   pgTapCounts,
   classifyProofFailure,
   pgtapCliPath,
@@ -42,6 +44,7 @@ import {
   supabaseNetworkArgs,
   prioritizePaths,
 } from "./run-supabase-sql-proof-process.mjs";
+import { trustedCommandEnvironment } from "./git-executable.mjs";
 
 export function candidateSha(explicitSha) {
   const sha = String(explicitSha ?? process.env.CMM_SUPABASE_CANDIDATE_SHA ?? "").trim() || execFileSync(gitExecutable(), ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8" }).trim();
