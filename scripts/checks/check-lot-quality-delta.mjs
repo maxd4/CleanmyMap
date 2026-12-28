@@ -11,6 +11,10 @@ import { createRepositoryView } from "./repository-view.mjs";
 import { collectMeasuredRows } from "./top-heavy-measurement.mjs";
 import { FILE_KIND_POLICY } from "./top-heavy-policy.mjs";
 import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
+import { runUnusedVars, runLotLint } from "./lot-quality-style.mjs";
+import { detectNewDeadExports, detectNewImportCycles } from "./lot-quality-import-graph.mjs";
+import { runCoverageFloor } from "./lot-quality-coverage.mjs";
+import { runBaselineTighten } from "./lot-quality-baseline.mjs";
 
 function normalizedFiles(files) {
   return [...new Set(files.map((file) => file.replaceAll("\\", "/").replace(/^\.\//, "")))].sort();
@@ -96,6 +100,40 @@ function defaultGamingRunner({ root, files, baseRef }) {
   return analyzeQualityGaming(collectChangedRecords({ baseRef, files }, root));
 }
 
+const defaultUnusedVarsRunner = runUnusedVars;
+const defaultLintRunner = runLotLint;
+const defaultCyclesRunner = detectNewImportCycles;
+const defaultDeadCodeRunner = detectNewDeadExports;
+const defaultCoverageRunner = runCoverageFloor;
+const defaultBaselineRunner = runBaselineTighten;
+
+function appendFindings(violations, result, family) {
+  const findings = result?.findings ?? [];
+  for (const finding of findings) violations.push({
+    family: finding.family ?? family,
+    file: finding.file ?? "<lot>",
+    line: finding.line ?? null,
+    metric: finding.metric ?? family,
+    value: finding.value ?? null,
+    threshold: finding.threshold ?? null,
+    reason: finding.reason ?? "review the targeted check result",
+  });
+  if (result?.status === "FAIL" && findings.length === 0) {
+    violations.push({ family, file: "<lot>", line: null, metric: family, value: "FAIL", threshold: "PASS", reason: "runner failed without a detailed finding" });
+  }
+  if (result?.status === "NOT_MEASURED" && findings.length === 0) {
+    violations.push({ family, file: "<lot>", line: null, metric: family, value: "NOT_MEASURED", threshold: "MEASURED", reason: "targeted evidence is unavailable" });
+  }
+}
+
+export function formatLotQualityViolation(violation) {
+  const location = `${violation.file}${violation.line ? `:${violation.line}` : ""}`;
+  const value = violation.value ?? "n/a";
+  const threshold = violation.threshold ?? "n/a";
+  const action = String(violation.reason ?? "resolve the finding").replace(/\s+/g, " ").trim();
+  return `${location} | ${violation.family}: ${violation.metric} | ${value} / ${threshold} | ${action}`;
+}
+
 export async function runLotQualityDelta({
   root = process.cwd(),
   files: inputFiles = [],
@@ -103,6 +141,12 @@ export async function runLotQualityDelta({
   complexityRunner = defaultComplexityRunner,
   topHeavyRunner = defaultTopHeavyRunner,
   gamingRunner = defaultGamingRunner,
+  unusedVarsRunner = defaultUnusedVarsRunner,
+  lintRunner = defaultLintRunner,
+  cyclesRunner = defaultCyclesRunner,
+  deadCodeRunner = defaultDeadCodeRunner,
+  coverageRunner = defaultCoverageRunner,
+  baselineRunner = defaultBaselineRunner,
 } = {}) {
   const files = normalizedFiles(inputFiles);
   if (files.length === 0) throw new Error("LOT_QUALITY_FILES_REQUIRED: pass the exact files attributed to this lot.");
@@ -115,10 +159,15 @@ export async function runLotQualityDelta({
     catch (error) { if (error?.code === "ENOENT") return false; throw error; }
   });
   const sourceFiles = existingFiles.filter(isComplexitySourcePath);
-  const [complexity, topHeavy, gaming] = await Promise.all([
+  const [complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten] = await Promise.all([
     complexityRunner({ root, files: sourceFiles, baseRef: resolvedBase }),
     topHeavyRunner({ root, files: existingFiles, baseRef: resolvedBase }),
     gamingRunner({ root, files, baseRef: resolvedBase }),
+    unusedVarsRunner({ root, files, baseRef: resolvedBase }),
+    lintRunner({ root, files, baseRef: resolvedBase }),
+    cyclesRunner({ root, files, baseRef: resolvedBase }),
+    deadCodeRunner({ root, files, baseRef: resolvedBase }),
+    baselineRunner({ root, files, baseRef: resolvedBase }),
   ]);
 
   const violations = [];
@@ -148,8 +197,18 @@ export async function runLotQualityDelta({
       metric: finding.family, value: null, threshold: null, reason: finding.message });
   }
 
+  appendFindings(violations, unusedVars, "unused-vars");
+  appendFindings(violations, lint, "lint");
+  appendFindings(violations, cycles, "cycles");
+  appendFindings(violations, deadCode, "dead-code-delta");
+  appendFindings(violations, baselineTighten, "baseline-tighten");
+  const coverage = violations.length === 0
+    ? await coverageRunner({ root, files, baseRef: resolvedBase })
+    : { status: "NOT_RUN", findings: [], measuredFiles: [] };
+  appendFindings(violations, coverage, "coverage-floor-50");
+
   return { status: violations.length ? "FAIL" : "PASS", baseRef: resolvedBase, files, measuredFiles: existingFiles,
-    complexity, topHeavy, gaming, violations };
+    complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten, coverage, violations };
 }
 
 function parseArguments(argv) {
@@ -177,7 +236,7 @@ async function main() {
   const report = await runLotQualityDelta(options);
   console.log(`LOT_QUALITY_DELTA ${report.status}: ${report.files.length} attributed file(s); complexity=${report.complexity.metrics?.length ?? 0}, top-heavy=${report.topHeavy.rows?.length ?? 0}, gaming=${report.gaming.findings?.length ?? 0}.`);
   for (const violation of report.violations) {
-    console.error(`- ${violation.family}: ${violation.file}${violation.line ? `:${violation.line}` : ""}; ${violation.metric}; value=${violation.value ?? "n/a"}; threshold=${violation.threshold ?? "n/a"}; ${violation.reason}`);
+    console.error(formatLotQualityViolation(violation));
   }
   if (report.status !== "PASS") process.exitCode = 1;
 }

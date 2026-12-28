@@ -6,6 +6,7 @@ import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { compareBaselineTightening, isQualityBaselinePath } from "./lot-quality-baseline.mjs";
 import { gitExecutable, trustedCommandEnvironment } from "../ci/git-executable.mjs";
 import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import {
@@ -469,6 +470,10 @@ function detectGateIntegrity(records) {
   for (const record of records) {
     if (INTEGRITY_PATH.test(record.path) || /(?:^|\/)eslint\.config\.[^/]+$/i.test(record.path)
       || record.addedLines.some((line) => /eslint-disable(?:-next-line|-line)?/i.test(line))) {
+      if (isQualityBaselinePath(record.path)) {
+        const comparison = compareBaselineTightening(record.path, record.beforeText, record.afterText);
+        if (comparison.status === "PASS" && (comparison.lowered.length > 0 || comparison.removed.length > 0)) continue;
+      }
       findings.push(makeFinding("integrity-of-quality-gates", "gate-owner-modified", record, null,
         "Baseline, justification, politique qualité ou configuration ESLint modifiée; revue humaine explicite requise."));
       continue;

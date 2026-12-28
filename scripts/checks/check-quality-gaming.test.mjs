@@ -214,3 +214,16 @@ test("signals edits to gate baselines and policies, without flagging an applicat
   const application = record("apps/web/src/lib/quality.ts", ["const retryLimit = 21;"]);
   assert.equal(analyzeQualityGaming([application]).findings.some((finding) => finding.family === "integrity-of-quality-gates"), false);
 });
+
+test("accepts a complexity baseline tightened without additions or raised ceilings", () => {
+  const file = "scripts/checks/complexity-baseline.json";
+  const beforeText = JSON.stringify({ entries: [{ metric: "complexity", path: "apps/web/src/value.ts",
+    functionIdentity: "named:value#1", ceiling: 12 }] });
+  const afterText = JSON.stringify({ entries: [{ metric: "complexity", path: "apps/web/src/value.ts",
+    functionIdentity: "named:value#1", ceiling: 8 }] });
+  const tightened = record(file, ['"ceiling": 8'], { beforeText, afterText });
+  assert.equal(has(analyzeQualityGaming([tightened]), "integrity-of-quality-gates", "gate-owner-modified"), false);
+
+  const raised = record(file, ['"ceiling": 13'], { beforeText, afterText: afterText.replace('"ceiling":8', '"ceiling":13').replace('"ceiling": 8', '"ceiling": 13') });
+  assert.equal(has(analyzeQualityGaming([raised]), "integrity-of-quality-gates", "gate-owner-modified"), true);
+});

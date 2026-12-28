@@ -1,0 +1,174 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { detectNewDeadExports, detectNewImportCycles } from "./lot-quality-import-graph.mjs";
+import { evaluateCoverageFloor, runCoverageFloor } from "./lot-quality-coverage.mjs";
+import { compareBaselineTightening } from "./lot-quality-baseline.mjs";
+import { runLotLint, runUnusedVars } from "./lot-quality-style.mjs";
+
+function repository(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "lot-quality-guards-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["config", "user.name", "Quality fixture"], { cwd: root });
+  execFileSync("git", ["config", "user.email", "quality@example.invalid"], { cwd: root });
+  return root;
+}
+
+function write(root, file, text) {
+  const absolute = path.join(root, file);
+  fs.mkdirSync(path.dirname(absolute), { recursive: true });
+  fs.writeFileSync(absolute, text);
+}
+
+function baseCommit(root, files) {
+  execFileSync("git", ["add", "--", ...files], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "base"], { cwd: root });
+  return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+}
+
+test("unused-vars detects imports, destructured bindings and locals in selected scripts", async (t) => {
+  const root = repository(t);
+  const file = "scripts/target.mjs";
+  write(root, file, "import { readFile as unusedImport } from 'node:fs';\nconst { unusedBinding, usedBinding } = { unusedBinding: 1, usedBinding: 2 };\nconst unusedLocal = 3;\nexport const result = usedBinding;\n");
+  const report = await runUnusedVars({ root, files: [file] });
+  assert.equal(report.status, "FAIL");
+  assert.match(report.findings.map((item) => item.reason).join(" "), /unusedImport/);
+  assert.match(report.findings.map((item) => item.reason).join(" "), /unusedBinding/);
+  assert.match(report.findings.map((item) => item.reason).join(" "), /unusedLocal/);
+});
+
+test("unused-vars passes a used import, destructuring and local", async (t) => {
+  const root = repository(t);
+  const file = "scripts/target.mjs";
+  write(root, file, "import { basename } from 'node:path';\nconst { value } = { value: basename('a') };\nexport const result = value;\n");
+  const report = await runUnusedVars({ root, files: [file] });
+  assert.equal(report.status, "PASS");
+  assert.deepEqual(report.findings, []);
+});
+
+test("targeted lint reports errors and ignores paths outside workspace lint scope", async () => {
+  const errors = await runLotLint({ files: ["apps/web/src/value.ts", "scripts/checks/tool.mjs"],
+    workspaceLintRunner: async ({ files }) => ({ measurementStatus: "MEASURED", measuredFiles: files,
+      findings: [{ file: files[0], line: 12, ruleId: "max-lines", message: "too long", severity: "warning", workspace: "web" }] }),
+  });
+  assert.equal(errors.status, "FAIL");
+  assert.equal(errors.findings[0].family, "lint");
+  const notApplicable = await runLotLint({ files: ["scripts/checks/tool.mjs"] });
+  assert.equal(notApplicable.status, "NOT_APPLICABLE");
+});
+
+test("cycles blocks a new reachable import cycle and accepts an unchanged cycle", (t) => {
+  const root = repository(t);
+  const a = "apps/web/src/a.ts";
+  const b = "apps/web/src/b.ts";
+  write(root, a, "export const a = 1;\n");
+  write(root, b, "export const b = 1;\n");
+  const baseRef = baseCommit(root, [a, b]);
+  write(root, a, "import { b } from './b'; export const a = b;\n");
+  write(root, b, "import { a } from './a'; export const b = a;\n");
+  const added = detectNewImportCycles({ root, files: [a, b], baseRef });
+  assert.equal(added.status, "FAIL");
+  assert.match(added.findings[0].reason, /new cycle/);
+  execFileSync("git", ["add", "--", a, b], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "cycle"], { cwd: root });
+  const unchanged = detectNewImportCycles({ root, files: [a, b], baseRef: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim() });
+  assert.equal(unchanged.status, "PASS");
+});
+
+test("dead-code delta blocks a new unused export and accepts a direct consumer", (t) => {
+  const root = repository(t);
+  const source = "apps/web/src/value.ts";
+  write(root, source, "export const oldValue = 1;\n");
+  const baseRef = baseCommit(root, [source]);
+  write(root, source, "export const oldValue = 1;\nexport function newValue() { return 2; }\n");
+  const dead = detectNewDeadExports({ root, files: [source], baseRef });
+  assert.equal(dead.status, "FAIL");
+  assert.equal(dead.findings[0].value, "newValue");
+  write(root, "apps/web/src/consumer.ts", "import { newValue } from './value'; export const result = newValue();\n");
+  const used = detectNewDeadExports({ root, files: [source], baseRef });
+  assert.equal(used.status, "PASS");
+});
+
+test("coverage floor distinguishes not applicable, unmeasured, exact floor and below-floor", () => {
+  assert.equal(evaluateCoverageFloor({ files: ["scripts/checks/tool.mjs"] }).status, "NOT_APPLICABLE");
+  const file = "apps/web/src/lib/value.ts";
+  assert.equal(evaluateCoverageFloor({ files: [file], testsFound: false }).status, "NOT_MEASURED");
+  const summary = (lines, statements = lines) => ({
+    [path.resolve(file)]: {
+      lines: { covered: lines, total: 100 },
+      statements: { covered: statements, total: 100 },
+    },
+  });
+  assert.equal(evaluateCoverageFloor({ files: [file], coverageSummary: summary(50) }).status, "PASS");
+  const low = evaluateCoverageFloor({ files: [file], coverageSummary: summary(49) });
+  assert.equal(low.status, "FAIL");
+  assert.equal(low.findings.length, 2);
+  assert.match(low.findings[0].reason, /ajouter ou corriger un test directement lié/);
+});
+
+test("coverage runner invokes related V8 tests for only the selected runtime file", async (t) => {
+  const root = repository(t);
+  const file = "apps/web/src/lib/value.ts";
+  write(root, file, "export const value = 1;\n");
+  let command;
+  const report = await runCoverageFloor({ root, files: [file], vitestRunner: async ({ args, cwd, files }) => {
+    command = { args, cwd, files };
+    const reportPath = args.find((arg) => arg.startsWith("--outputFile=")).slice("--outputFile=".length);
+    const coveragePath = args.find((arg) => arg.startsWith("--coverage.reportsDirectory=")).slice("--coverage.reportsDirectory=".length);
+    const absoluteSource = path.resolve(root, file);
+    fs.mkdirSync(path.dirname(path.resolve(cwd, reportPath)), { recursive: true });
+    fs.mkdirSync(path.resolve(cwd, coveragePath), { recursive: true });
+    fs.writeFileSync(path.resolve(cwd, reportPath), JSON.stringify({ testResults: [{ name: "value.test.ts" }] }));
+    fs.writeFileSync(path.resolve(cwd, coveragePath, "coverage-summary.json"), JSON.stringify({
+      [absoluteSource]: { lines: { covered: 50, total: 100 }, statements: { covered: 50, total: 100 } },
+    }));
+    return { status: 0 };
+  } });
+  assert.equal(report.status, "PASS");
+  assert.deepEqual(command.files, [file]);
+  assert.equal(command.args.includes("related"), true);
+  assert.equal(command.args.some((arg) => arg.startsWith("--coverage.include=")), true);
+  assert.equal(command.args.some((arg) => arg.includes("value.test.ts")), false);
+});
+
+test("coverage runner returns NOT_MEASURED when no directly linked test runs", async (t) => {
+  const root = repository(t);
+  const file = "apps/web/src/lib/value.ts";
+  write(root, file, "export const value = 1;\n");
+  const report = await runCoverageFloor({ root, files: [file], vitestRunner: async ({ args, cwd }) => {
+    const reportPath = args.find((arg) => arg.startsWith("--outputFile=")).slice("--outputFile=".length);
+    fs.mkdirSync(path.dirname(path.resolve(cwd, reportPath)), { recursive: true });
+    fs.writeFileSync(path.resolve(cwd, reportPath), JSON.stringify({ testResults: [] }));
+    return { status: 0 };
+  } });
+  assert.equal(report.status, "FAIL");
+  assert.equal(report.findings[0].value, "NOT_MEASURED");
+});
+
+test("baseline tightening accepts only reductions and removals", () => {
+  const file = "scripts/checks/complexity-baseline.json";
+  const before = JSON.stringify({ entries: [
+    { metric: "complexity", path: "a.ts", functionIdentity: "a", ceiling: 12 },
+    { metric: "complexity", path: "b.ts", functionIdentity: "b", ceiling: 8 },
+  ] });
+  const tightened = JSON.stringify({ entries: [{ metric: "complexity", path: "a.ts", functionIdentity: "a", ceiling: 10 }] });
+  const pass = compareBaselineTightening(file, before, tightened);
+  assert.equal(pass.status, "PASS");
+  assert.equal(pass.lowered.length, 1);
+  assert.equal(pass.removed.length, 1);
+  assert.equal(compareBaselineTightening(file, before, JSON.stringify({ entries: [
+    { metric: "complexity", path: "a.ts", functionIdentity: "a", ceiling: 13 },
+    { metric: "complexity", path: "c.ts", functionIdentity: "c", ceiling: 5 },
+  ] })).status, "FAIL");
+
+  const heavyFile = "scripts/checks/heavy-files-baseline.json";
+  const heavyBefore = JSON.stringify({ allowed: [], review: [{ path: "a.ts", maxLines: 500, maxBytes: 12000 }] });
+  const heavyTightened = JSON.stringify({ allowed: [], review: [{ path: "a.ts", maxLines: 450, maxBytes: 10000 }] });
+  assert.equal(compareBaselineTightening(heavyFile, heavyBefore, heavyTightened).status, "PASS");
+  assert.equal(compareBaselineTightening(heavyFile, heavyBefore,
+    JSON.stringify({ allowed: [], review: [{ path: "a.ts", maxLines: 500, maxBytes: 12001 }] })).status, "FAIL");
+});

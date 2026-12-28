@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { identifyNewTopHeavyViolations, runLotQualityDelta } from "./check-lot-quality-delta.mjs";
+import { formatLotQualityViolation, identifyNewTopHeavyViolations, runLotQualityDelta } from "./check-lot-quality-delta.mjs";
 
 const assignedFile = "apps/web/src/assigned.ts";
 
@@ -27,6 +27,12 @@ function cleanEngines() {
     complexityRunner: async ({ files }) => ({ files, metrics: [], result: { failures: [], stale: [] } }),
     topHeavyRunner: async ({ files }) => ({ files, rows: [], beforeRows: [], baseline: {}, evaluation: {} }),
     gamingRunner: async ({ files }) => ({ files, findings: [] }),
+    unusedVarsRunner: async () => ({ status: "PASS", findings: [] }),
+    lintRunner: async () => ({ status: "PASS", findings: [] }),
+    cyclesRunner: async () => ({ status: "PASS", findings: [] }),
+    deadCodeRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
+    coverageRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
+    baselineRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
   };
 }
 
@@ -54,8 +60,9 @@ test("files outside the exact lot list are never passed to any engine", async (t
   fs.writeFileSync(path.join(root, foreignFile), "export const foreign = 1;\n");
   const seen = [];
   const capture = async ({ files }) => { seen.push([...files]); return { files, rows: [], beforeRows: [], baseline: {}, evaluation: {}, metrics: [], result: { failures: [], stale: [] }, findings: [] }; };
-  const report = await runLotQualityDelta({ root, files: [assignedFile], complexityRunner: capture,
-    topHeavyRunner: capture, gamingRunner: capture });
+  const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(), complexityRunner: capture,
+    topHeavyRunner: capture, gamingRunner: capture, unusedVarsRunner: capture, lintRunner: capture,
+    cyclesRunner: capture, deadCodeRunner: capture, baselineRunner: capture, coverageRunner: capture });
   assert.equal(report.status, "PASS");
   assert.ok(seen.every((files) => files.every((file) => file !== foreignFile)));
   assert.equal(report.files.includes(foreignFile), false);
@@ -130,6 +137,43 @@ test("new quality-gaming signal blocks the lot", async (t) => {
   assert.match(report.violations[0].reason, /near blocking threshold/);
 });
 
+test("each new targeted guard blocks a detailed negative result and accepts a clean result", async (t) => {
+  const root = createRepository(t);
+  const keys = ["unusedVarsRunner", "lintRunner", "cyclesRunner", "deadCodeRunner", "baselineRunner"];
+  for (const key of keys) {
+    const clean = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines() });
+    assert.equal(clean.status, "PASS", `${key} clean result`);
+    const blocked = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+      [key]: async () => ({ status: "FAIL", findings: [{ file: assignedFile, line: 7, value: "bad", threshold: "good", reason: "fix this" }] }),
+    });
+    assert.equal(blocked.status, "FAIL", `${key} negative result`);
+    assert.equal(blocked.violations.some((finding) => finding.file === assignedFile && finding.reason === "fix this"), true);
+  }
+  const coverage = await runLotQualityDelta({ root, files: ["apps/web/src/assigned.ts"], ...cleanEngines(),
+    coverageRunner: async () => ({ status: "FAIL", findings: [{ file: "apps/web/src/assigned.ts", value: "49% lines", threshold: ">= 50%", reason: "add a direct test" }] }),
+  });
+  assert.equal(coverage.status, "FAIL");
+  assert.equal(coverage.violations.at(-1).family, "coverage-floor-50");
+});
+
+test("coverage is not run after an earlier targeted guard fails", async (t) => {
+  const root = createRepository(t);
+  let coverageCalled = false;
+  const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+    unusedVarsRunner: async () => ({ status: "FAIL", findings: [{ file: assignedFile, value: "unused", reason: "remove it" }] }),
+    coverageRunner: async () => { coverageCalled = true; return { status: "PASS", findings: [] }; },
+  });
+  assert.equal(report.status, "FAIL");
+  assert.equal(coverageCalled, false);
+  assert.equal(report.coverage.status, "NOT_RUN");
+});
+
+test("formats a finding on one actionable line", () => {
+  const line = formatLotQualityViolation({ file: "src/value.ts", line: 9, family: "lint", metric: "max-lines",
+    value: 191, threshold: "180", reason: "split the helper\nwithout changing behavior" });
+  assert.equal(line, "src/value.ts:9 | lint: max-lines | 191 / 180 | split the helper without changing behavior");
+});
+
 test("the lot gate rejects a compressed line in the current worktree against its base", async (t) => {
   const root = createRepository(t);
   execFileSync("git", ["add", "--", assignedFile], { cwd: root });
@@ -141,6 +185,12 @@ test("the lot gate rejects a compressed line in the current worktree against its
   const report = await runLotQualityDelta({ root, baseRef, files: [assignedFile],
     complexityRunner: async ({ files }) => ({ files, metrics: [], result: { failures: [], stale: [] } }),
     topHeavyRunner: async ({ files }) => ({ files, rows: [], beforeRows: [], baseline: {}, evaluation: {} }),
+    unusedVarsRunner: async () => ({ status: "PASS", findings: [] }),
+    lintRunner: async () => ({ status: "PASS", findings: [] }),
+    cyclesRunner: async () => ({ status: "PASS", findings: [] }),
+    deadCodeRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
+    baselineRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
+    coverageRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
   });
   assert.equal(report.status, "FAIL");
   assert.equal(report.violations[0].family, "quality-gaming/compressed-source-line");

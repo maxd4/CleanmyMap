@@ -170,6 +170,23 @@ seuils par fichier créé ou modifié dans le diff exact du candidat. La mesure
 historique globale conserve son statut actuel et n'active pas ces seuils sur
 tout le stock ancien.
 
+Le gate `npm run check:lot-quality` applique aussi un plancher minimal de lot
+distinct des cibles de réception : pour chaque fichier runtime Web ou Mobile
+créé ou modifié parmi les chemins attribués, les tests Vitest directement liés
+sont sélectionnés et V8 doit mesurer au moins 50 % sur les lignes et les
+statements de ce fichier. Le contrôle utilise `vitest related` et limite
+`coverage.include` aux seuls fichiers runtime du lot. Les scripts Node, tests,
+fichiers de configuration et documentation ne sont pas instrumentés par cette
+règle.
+
+Sans fichier runtime Web/Mobile, le résultat est `NOT_APPLICABLE`. Si aucun
+test directement lié ne peut être exécuté, ou si V8 ne fournit pas ses deux
+métriques, le résultat est `NOT_MEASURED` et le lot échoue avec une action pour
+ajouter ou corriger un test ciblé. Une mesure sous 50 % sur les lignes ou les
+statements échoue également. Ce plancher de développement ne modifie pas les
+cibles nominales, les métriques supplémentaires ni la suspension des seuils
+`FULL` portée par `COVERAGE_ENFORCEMENT_SUSPENDED`.
+
 La mesure Node ciblée sélectionne les suites liées et les suites non classées.
 Un seul processus c8 collecte les résultats V8 des processus de test Node,
 avec au plus trois fichiers exécutés simultanément. L'isolation par fichier,
