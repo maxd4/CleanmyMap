@@ -356,9 +356,12 @@ changements staged/unstaged et vérification de l'absence de processus qui
 pourrait rendre l'index ambigu ; la propreté n'est pas requise pour poursuivre
 les autres validations. Elle ne doit jamais écraser, restaurer ou modifier les
 fichiers staged ou unstaged préexistants.
-Les cycles globaux restent documentés par `quality:cycles`, mais ce contrôle
-est `SKIPPED_BY_POLICY` jusqu'à nouvel ordre ; aucune requête GitNexus d'impact
-ne devient un contrôle bloquant de pré-commit ou de pré-push.
+Le gate global `quality:cycles` est actif et compare les cycles runtime au
+baseline via le graphe architectural TypeScript canonique. Il n'appelle pas
+GitNexus ; l'analyse GitNexus reste un outil distinct et facultatif d'impact.
+Le gate cycles n'est pas ajouté aux hooks pré-commit ou pré-push par cette
+documentation. `SKIPPED_BY_POLICY` ne s'applique que si une politique active le
+déclare explicitement.
 
 #### Qualification d'usage GitNexus
 

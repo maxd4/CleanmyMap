@@ -132,6 +132,24 @@ Les niveaux de preuve sont distincts et ne doivent pas être interchangeables :
 Un `EXECUTED_DB_CONTRACT` est une forme spécialisée d'`INTEGRATION_PROOF`.
 Ainsi, `STATIC_CONTRACT` ≠ `EXECUTED_BEHAVIOR` ≠ `INTEGRATION_PROOF`.
 
+### Fidélité des tests unitaires et de composants
+
+Exercer le vrai point d'entrée de production : invoquer une CLI avec son
+`argv` réel ou appeler directement un handler HTTP dans son harness. Avec des
+mocks, vérifier les effets réellement transmis (payload, paramètres RPC,
+en-têtes, corps, destination de téléchargement ou `href`) et les refus sans
+effet. Ne pas remplacer un script par une copie partielle écrite à la main
+dans une fixture. Si un test est ignoré sous Windows à cause d'une dépendance
+POSIX, qualifier explicitement ce skip et conserver une validation équivalente
+portable quand elle existe.
+
+Pendant la suspension E2E, les tests de composants restent exécutables et
+doivent conserver des assertions d'accessibilité pertinentes : rôle et nom
+accessible, états ARIA, clavier, focus et annonces live selon le comportement
+testé. Lorsqu'une mutation de code peut démontrer la force d'une assertion,
+utiliser le test de mutation ciblé existant et noter son résultat séparément
+du passage nominal.
+
 ## Développement test-first, BDD et contrats
 
 ### Consentement dans les harness navigateur locaux

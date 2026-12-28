@@ -16,6 +16,13 @@ Pour les seuils généraux, viser si le code s’y prête une marge durable d’
 
 Quand un fichier était déjà au-dessus de son seuil `top-heavy REVIEW` avant le lot et que le lot en réduit la taille mesurée, le gate exige après changement au plus 80 % des plafonds REVIEW en lignes et en octets (par exemple 480/600 lignes runtime ou 960/1 200 lignes de test). Une réduction qui reste au-dessus de cette marge échoue le gate. Une exception doit porter une raison explicite via `qualityDeltaExemptionReason` au publisher; cette raison est conservée dans la preuve d’attribution du lot.
 
+`qualityDeltaExemptionReason` ne concerne que cette marge de refactor
+top-heavy REVIEW. Les exemptions de findings quality-gaming utilisent
+`qualityExemptions`, chacune avec un `code`, un chemin exact et une raison non
+vide ; elles ne s'appliquent qu'au finding correspondant. Les codes
+`gate-owner-modified` et `active-doc-exclusion` ne sont jamais exemptibles.
+Aucune de ces exemptions ne neutralise les autres gates ni leurs seuils.
+
 Les nouvelles lignes de code de plus de 220 caractères sont bloquées par le signal anti-compression du gate. Le calcul ignore les commentaires et le contenu des chaînes littérales, notamment les URL, textes UI et données; le code compact restant, dont les JSX multi-attributs, doit être déplié.
 
 Extraire uniquement une responsabilité métier cohérente qui réduit la charge cognitive. Un micro-helper de deux lignes créé seulement pour gagner un point ou deux lignes est artificiel.

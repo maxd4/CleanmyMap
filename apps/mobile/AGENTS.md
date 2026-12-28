@@ -231,6 +231,13 @@ consommateurs et dépendances concernés. Commencer par le contrôle ciblé et
 l'élargir si le risque ou le résultat le justifie. Les preuves AuthZ, sécurité
 et intégrité restent obligatoires lorsque le changement les touche.
 
+Vitest avec un environnement simulé prouve uniquement le comportement du code
+dans ce harness ; il ne valide pas les permissions GPS, les insets Safe Area
+ou le rendu de carte sur un appareil réel. Pour tout flux dépendant de
+l'identité, tester le changement de userId Clerk et vérifier que les
+requêtes, abonnements et données de l'ancien propriétaire sont nettoyés avant
+que le nouvel utilisateur reçoive son état.
+
 La CI peut exécuter la suite mobile et publier ses rapports sur les commits
 concernés. Tout lot conforme est commité et poussé immédiatement sur `main`;
 une suite complète ou la couverture V8 ne conditionne pas ce push. Les métriques

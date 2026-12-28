@@ -2,6 +2,11 @@
 
 > Module associé à [testing-quality.md](./testing-quality.md). Statut : `CURRENT` — qualité et couverture.
 
+Les clauses explicitement marquées `CURRENT` définissent la politique active.
+Les blocs `PLAN` sont des propositions et ne modifient pas les gates actuels.
+Les photographies, bilans et plans datés conservent leur contexte historique ;
+ils ne décrivent pas l'état courant et ne remplacent pas les règles `CURRENT`.
+
 ## Tests par propriétés Vitest
 
 Les suites Vitest peuvent utiliser `fast-check` pour exercer des invariants sur
@@ -511,14 +516,14 @@ Snapshots descriptifs : [27 novembre](../operations/audits/coverage-reference-20
 `EVIDENCE_UNVERIFIED` ou `OBSERVED_NOT_ATTESTED` . Une nouvelle empreinte de classification invalide les
 rapports incompatibles, sans changer les baselines.
 
-### Classification P2-A — photographie du 27 octobre 2026
+### Classification P2-A — photographie HISTORY du 27 octobre 2026
 
 Reclassification de 1 445 fichiers auparavant non classifiés sur 2 326 fichiers Web. Aucun gain de couverture
 démontré ; empreinte de classification modifiée. Le snapshot du 26 octobre reste inchangé. Données historiques
 détaillées conservées dans Git au SHA `04ffefa182dfe77353b57b81ae6bd3e8966080ba` de ce document. Elles ne
 constituent ni une baseline courante ni une preuve de couverture actuelle.
 
-### Photographie mesurée du 31 octobre 2026 — cible 80 %
+### Photographie mesurée HISTORY du 31 octobre 2026 — cible 80 %
 
 Photographie du SHA `e99974f003c62def97073732f5591eaac69ba19d` : Web et Mobile mesurés séparément, Node
 `DIAGNOSTIC_ONLY` après trois tests en échec, Python sans statements/functions. Rapports historiques non
@@ -540,7 +545,7 @@ volume observé sans garantir un gain. Données historiques détaillées conserv
 `04ffefa182dfe77353b57b81ae6bd3e8966080ba` de ce document. Elles ne constituent ni une baseline courante ni
 une preuve de couverture actuelle.
 
-#### Plan de campagnes vers 80 %
+#### Plan HISTORY de campagnes vers 80 %
 
 Les campagnes sont ordonnées par risque et responsabilité, en priorisant les
 contrats AuthN/AuthZ, API/persistance, modération et géométrie avant la UI
@@ -635,7 +640,7 @@ pas une mesure globale requise. `NOT_MEASURED` , `NOT_RUN` , `BLOCKED_*` , `FAIL
 `DB_SEMANTICS_NOT_EXECUTED` ne valent jamais PASS. Ne pas modifier baseline, seuil ou dénominateur pour
 améliorer un résultat.
 
-### Clôture ciblée des lots Web et Mobile — 22 novembre 2026
+### Clôture ciblée HISTORY des lots Web et Mobile — 22 novembre 2026
 
 Bilan historique ciblé sur les commits `e046996` , `6d623eb` , `81cd574` et `e174cd8` . Web : 101 tests sur
 six owners, branches résiduelles 8/18 et 27/41. Mobile : 402 tests dans 45 fichiers, cinq helpers

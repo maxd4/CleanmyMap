@@ -22,10 +22,16 @@ runtime web et mobile.
 
 ## Validation et artefacts
 
-Pour un changement Python, lancer au minimum les tests ciblés correspondants
-depuis `maintenance/python/` avec son environnement Python. Étendre à la suite
-Python lorsque la frontière commune ou un contrat partagé est concerné.
+Pour un changement Python, lancer au minimum les tests ciblés avec `pytest`
+depuis `maintenance/python/` et son environnement propre. Simuler DB et réseau
+pour les tests unitaires, et employer des fixtures temporaires isolées pour les
+fichiers et répertoires ; les contrats d'intégration nécessitent leur preuve
+réelle autorisée distincte.
 
 Les artefacts temporaires et caches doivent être écrits dans les emplacements
 prévus par les outils ou dans un dossier technique dédié, jamais à la racine du
-dépôt.
+dépôt. Le cache Ruff reste sous `maintenance/python/.ruff_cache/`, son dossier
+technique dédié ; ne pas le créer à la racine du dépôt.
+Dans la couverture Cobertura Python, `statements` et `functions` restent
+`NOT_MEASURED` car l'outil ne les publie pas ; ne pas les inférer depuis
+`lines`.

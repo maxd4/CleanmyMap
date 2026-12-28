@@ -331,6 +331,14 @@ ne suffit pas.
 
 ## Validation web ciblée
 
+Pour une correction d'hydratation, rendre le composant avec `hydrateRoot` et
+capturer `onRecoverableError` ; un rendu serveur seul ne prouve pas l'absence
+d'erreur d'hydratation. Pour les lectures annulables, vérifier le signal
+`AbortController` transmis et qu'une réponse obsolète ne remplace pas l'état
+actuel. Lorsque le code possède des effets React 19 sensibles au cycle de vie,
+exécuter le scénario sous `StrictMode` et vérifier la symétrie setup/nettoyage
+sans supposer qu'un effet ne tourne qu'une fois.
+
 Pour une modification limitée à l'application web, choisir les validations qui
 couvrent le comportement et les consommateurs affectés. Exemples de commandes :
 
