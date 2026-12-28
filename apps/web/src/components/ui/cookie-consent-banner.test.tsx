@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COOKIE_CONSENT_CHANGE_EVENT, COOKIE_CONSENT_MANAGE_EVENT } from "@/lib/storage/ui-state-storage";
@@ -9,22 +9,6 @@ import {
   CookieConsentBanner,
   COOKIE_CONSENT_ACTION_CLASS_NAME,
 } from "./cookie-consent-banner";
-
-function installMockBrowser() {
-  const storage = new Map<string, string>();
-  vi.stubGlobal("window", {
-    localStorage: {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => storage.set(key, value),
-      removeItem: (key: string) => storage.delete(key),
-    },
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-    location: { protocol: "https:" },
-  } as unknown as Window);
-  vi.stubGlobal("document", { cookie: "" } as unknown as Document);
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -53,9 +37,11 @@ function saveConsent(choice: "accepted" | "rejected", ageBand: "under_15" | "15_
 
 describe("CookieConsentBanner", () => {
   it("shows equivalent, explicit accept and refuse actions", () => {
-    installMockBrowser();
+    window.localStorage.clear();
+    document.cookie = "";
 
-    const html = renderToStaticMarkup(<CookieConsentBanner />);
+    const mounted = mountBanner();
+    const html = mounted.container.innerHTML;
     const buttons = html.match(/<button[^>]*>[\s\S]*?<\/button>/g) ?? [];
 
     expect(buttons).toHaveLength(2);
@@ -74,12 +60,37 @@ describe("CookieConsentBanner", () => {
       COOKIE_CONSENT_ACTION_CLASS_NAME,
     ]);
     expect(buttons[0]).not.toBe(buttons[1]);
+    mounted.unmount();
   });
 
   it("does not render during server rendering", () => {
     vi.stubGlobal("window", undefined);
     vi.stubGlobal("document", undefined);
     expect(renderToStaticMarkup(<CookieConsentBanner />)).toBe("");
+  });
+
+  it("hydrates an undecided public visit without changing the server markup", async () => {
+    vi.stubGlobal("window", undefined);
+    vi.stubGlobal("document", undefined);
+    const markup = renderToStaticMarkup(<CookieConsentBanner />);
+    vi.unstubAllGlobals();
+
+    const container = document.createElement("div");
+    container.innerHTML = markup;
+    document.body.append(container);
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const recoverableErrors: unknown[] = [];
+    const root = hydrateRoot(container, <CookieConsentBanner />, {
+      onRecoverableError: (error) => recoverableErrors.push(error),
+    });
+    try {
+      await act(async () => { await Promise.resolve(); });
+      expect(recoverableErrors).toEqual([]);
+      expect(container.querySelector("[data-cmm-cookie-consent-banner]")).not.toBeNull();
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
   });
 
   it("hides for saved rejection and accepted consent with an age band", () => {

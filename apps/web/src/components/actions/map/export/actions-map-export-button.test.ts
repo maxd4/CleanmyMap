@@ -12,6 +12,9 @@ import { ActionsMapExportButton } from "./actions-map-export-button";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const activeRoots: Array<{ host: HTMLDivElement; root: Root }> = [];
+const toPngMock = vi.hoisted(() => vi.fn(async () => "data:image/png;base64,capture"));
+
+vi.mock("html-to-image", () => ({ toPng: toPngMock }));
 
 const exportItems: ActionMapItem[] = [{
   id: "act_1",
@@ -24,13 +27,13 @@ const exportItems: ActionMapItem[] = [{
   status: "approved",
 }];
 
-function mountExportButton(items = exportItems) {
+function mountExportButton(items = exportItems, mapCaptureTargetRef?: { current: HTMLDivElement | null }) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   let root!: Root;
   act(() => {
     root = createRoot(host);
-    root.render(React.createElement(ActionsMapExportButton, { items: [...items] }));
+    root.render(React.createElement(ActionsMapExportButton, { items: [...items], mapCaptureTargetRef }));
   });
   activeRoots.push({ host, root });
   return host;
@@ -168,5 +171,32 @@ describe("ActionsMapExportButton", () => {
 
     expect(alertMock).toHaveBeenCalledWith("Impossible de générer l'image PNG de la carte.");
     expect(trigger?.textContent).toContain("Exporter la vue");
+  });
+
+  it("captures the supplied map element and downloads the PNG data URL", async () => {
+    toPngMock.mockClear();
+    const target = document.createElement("div");
+    const host = mountExportButton(exportItems, { current: target });
+    const trigger = host.querySelector<HTMLButtonElement>("button[title]");
+    if (!trigger) throw new Error("Expected the map export menu trigger");
+    await act(async () => {
+      trigger.click();
+      await Promise.resolve();
+    });
+    const pngItem = document.querySelectorAll<HTMLButtonElement>("#actions-map-export-menu-panel [role=menuitem]")[1];
+    await act(async () => {
+      pngItem?.click();
+      await Promise.resolve();
+    });
+
+    expect(toPngMock).toHaveBeenCalledWith(target, {
+      cacheBust: true,
+      pixelRatio: 2,
+      backgroundColor: "#ddf3fd",
+    });
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledOnce();
+    const anchor = [...document.querySelectorAll<HTMLAnchorElement>("a[download]")][0];
+    expect(anchor).toBeUndefined();
+    expect(trigger.textContent).toContain("Exporter la vue");
   });
 });

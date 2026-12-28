@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Cookie } from "lucide-react";
 import {
   syncAnalyticsConsentCookie,
@@ -17,8 +17,12 @@ import { isOptionalConsentTreatmentAllowed, type AgeBand } from "@/lib/minor-con
 export const COOKIE_CONSENT_ACTION_CLASS_NAME =
   "min-h-10 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800";
 
+const subscribeToClient = () => () => undefined;
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 export function CookieConsentBanner() {
-  const [isClient] = useState(() => typeof window !== "undefined");
+  const isClient = useSyncExternalStore(subscribeToClient, getClientSnapshot, getServerSnapshot);
   const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
   const [, setConsentRevision] = useState(0);
   const [selectedAgeBand, setSelectedAgeBand] = useState<AgeBand | null>(null);

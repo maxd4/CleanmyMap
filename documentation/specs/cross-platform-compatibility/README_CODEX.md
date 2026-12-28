@@ -1,6 +1,6 @@
 # Compatibilité Web, portabilité et sobriété
 
-**Statut : CANDIDATE / PLAN actif.** Base documentaire : `534e530bfb893eccd29438c2b6353aa394e445b4`. Le patch `01-browser-and-dev-portability.patch` a été consommé : les lots 01/02 de portabilité, commandes, hooks et sélection CI sont intégrés dans leurs owners runtime et CI. Les validations de compatibilité navigateur publique et authentifiée, ainsi que les mesures de performance du lot 03, restent à réceptionner. Cette fiche et son manifeste restent actifs jusqu'à cette réception. Périmètre : Web et outils du monorepo, pas le runtime Expo natif.
+**Statut : CANDIDATE / PLAN actif pour les parcours authentifiés et les performances uniquement.** Base documentaire initiale : `534e530bfb893eccd29438c2b6353aa394e445b4`. Le patch `01-browser-and-dev-portability.patch` et le lot de compatibilité publique sont consommés ; leurs correctifs et preuves ciblées sont portés par les owners runtime et tests. La fiche reste active pour les lots authentifiés et performance. Périmètre : Web et outils du monorepo, pas le runtime Expo natif.
 
 ## Décision
 
@@ -219,19 +219,63 @@ alors ces corrections) :
   restent à faire. Aucun commit ni push : la STOP CONDITION n'est pas satisfaite.
 - Vérifications ciblées post-campagne : le scénario WebKit de persistance du
   mode d'affichage passe lors du rerun avec assertion explicite du radio coché.
-  Le parcours WebKit de méthodologie demeure FAIL : la fixture efface la
-  préférence locale, puis le composant de consentement chargé dynamiquement
-  n'est pas monté avant le délai observé ; la bannière a aussi été visible
-  après le retour prématuré du helper dans une exécution précédente. La
-  synchronisation d'hydratation/consentement doit être résolue sans neutraliser
-  le contrôle de consentement. L'export PNG de la carte reste FAIL dans WebKit
-  après que CSV et GeoJSON ont été téléchargés ; la cause renderer reste à
-  établir. Ces résultats empêchent de déclarer la campagne conforme.
+  Le parcours WebKit de méthodologie demeure historiquement FAIL : la fixture
+  efface la préférence locale, puis le composant de consentement chargé
+  dynamiquement n'est pas monté avant le délai observé. La campagne n'a pas été
+  rejouée. Une cause runtime distincte et démontrée depuis est corrigée : le
+  premier rendu client du bandeau ne correspondait pas au HTML SSR. Le test de
+  composant hydrate maintenant le HTML SSR sans erreur récupérable ; cela ne
+  prouve pas le chargement dynamique ni le parcours WebKit. L'export PNG reste
+  un FAIL historique WebKit de cause renderer inconnue. Un test de composant
+  vérifie la cible `html-to-image` et le téléchargement d'une data URL simulée,
+  sans valider la sérialisation WebKit. Ces résultats ne prouvent donc pas une
+  compatibilité complète par moteur.
 - Les exécutions historiques détaillées ci-dessus précèdent la réception de
   portabilité. Seul Windows a été exécuté localement pour les contrats Node ;
   voir la qualification actuelle Windows/macOS/Linux en tête de cette section.
   Les parcours authentifiés Clerk Development + Supabase éphémère du lot 03 ne
   sont pas couverts par la campagne publique.
+
+## Lot compatibilité publique — reçu en DEVELOPMENT ciblé
+
+Le défaut SSR/hydratation du bandeau de consentement a été reproduit par une
+erreur React récupérable lors d'une vraie hydratation de composant, puis corrigé
+en rendant le premier état client identique au rendu serveur. Les tests de
+composant vérifient l'hydratation sans erreur, le consentement visible après
+montage, et l'export PNG via data URL simulée. La fixture de reset carte vérifie
+que l'état vidé restaure les résultats et ne disparaît pas avant les assertions ;
+elle reste séparée du contrat handler/API carte. Les tests API ciblés couvrent
+filtrage public, frontière de persistance, résultats bornés et confidentialité.
+
+Exécutés sur ce worktree Windows, sans navigateur ni E2E :
+
+- 11 fichiers / 78 tests PASS : bandeau consentement, cycle de vie carte,
+  export carte, route métier carte, renderer PDF, HTML PDF, popup PDF,
+  contrats homepage, formulaire contact et API contact/PDF.
+- 7 fichiers / 53 tests PASS : API carte, contrat UI de carte publique,
+  registre de navigation, recherche globale, consentement analytics et tests
+  PDF DOM. Le renderer PDF est commun aux deux commandes.
+
+Ces tests prouvent des invariants ciblés du candidat local. Ils ne constituent
+pas une réception visuelle, ne comparent pas Chromium/Firefox/WebKit et ne
+qualifient pas un OS Apple ou Linux. Les tests UI de carte utilisent des données
+synthétiques ; l'API est couverte par ses tests de handler, sans lecture de
+PostgreSQL ni preuve de déploiement. La réponse publique observée historiquement
+reste limitée à une collection vide et un déploiement sans SHA relié.
+
+Requalification : `88/120` et `101/129` restent des résultats E2E historiques
+liés à leurs candidats respectifs. Ils ne sont ni un score de compatibilité
+courant ni la preuve d'une cause runtime pour chaque échec. Les écarts de
+sélecteurs, ordre d'URL, navigation/délais et géométrie Firefox sont distincts
+des défauts runtime ; les erreurs Next/Clerk et les `ENOENT` cités plus haut
+sont des blocages d'infrastructure/candidat, sans attribution rétroactive aux
+résultats navigateur. Le fix PDF de `Document.URL + readyState` demeure reçu
+par ses tests ciblés historiques ; le binaire `%PDF-` a été prouvé Chromium
+seulement. Impression simulée et PDF Chromium ne prouvent pas Safari natif.
+Les écarts PNG WebKit, chunks Firefox `text/plain`, layout, navigation et
+mesures propres aux moteurs restent historiques ou non prouvés et différés.
+Les campagnes E2E restent SUSPENDED / NOT_RUN ; aucune n'a été créée ou lancée
+pour cette réception.
 
 ## Lot 03 : parcours authentifiés et performances
 

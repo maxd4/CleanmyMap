@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionMapItem } from "@/lib/actions/types";
-import { buildDefaultActionsMapFilters } from "@/components/actions/map/filters/actions-map-filters.utils";
+import { buildDefaultActionsMapFilters, matchesZoneQuery } from "@/components/actions/map/filters/actions-map-filters.utils";
+import { useActionsMapFilters } from "@/components/actions/map/filters/use-actions-map-filters";
 import type { ActionsMapCanvasComponent, ActionsMapLayoutCommonProps } from "../map-feed.types";
 import { ImmersiveLayoutIntro, ImmersiveLayoutMapFrame } from "./immersive-layout-sections";
 
@@ -52,6 +53,22 @@ function renderFrame(root: Root, props: ActionsMapLayoutCommonProps) {
     fullViewport
     isEmerald={false}
   />));
+}
+
+function FilterResetHarness() {
+  const { filters, setZoneQuery, resetFilters } = useActionsMapFilters(30);
+  const allItems = [{ id: "restored-action", location_label: "Paris" } as ActionMapItem];
+  const items = allItems.filter((item) => matchesZoneQuery(item, filters.zoneQuery));
+  const props: ActionsMapLayoutCommonProps = {
+    ...emptyProps,
+    items,
+    allItems,
+    MapCanvas,
+    filters,
+    onZoneQueryChange: setZoneQuery,
+    onResetFilters: resetFilters,
+  };
+  return <ImmersiveLayoutMapFrame layoutProps={props} emptyMode="empty" fullViewport isEmerald={false} />;
 }
 
 describe("ImmersiveLayoutMapFrame lifecycle", () => {
@@ -109,6 +126,33 @@ describe("ImmersiveLayoutMapFrame lifecycle", () => {
     renderFrame(root, props);
     expect((container.querySelector("input[aria-label='Filtre zone']") as HTMLInputElement | null)?.value).toBe("");
     expect(container.querySelector("button[aria-expanded='true']")).not.toBeNull();
+  });
+
+  it("resets the actual empty map filter and restores its filtered results", () => {
+    container = document.createElement("div");
+    document.body.append(container);
+    window.localStorage.clear();
+    root = createRoot(container);
+    act(() => root?.render(<FilterResetHarness />));
+
+    act(() => container?.querySelector<HTMLButtonElement>("button")?.click());
+    const zoneInput = container.querySelector<HTMLInputElement>("input[aria-label='Filtre zone']");
+    expect(zoneInput?.value).toBe("");
+    if (!zoneInput) throw new Error("Expected the map zone filter");
+    const setInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setInputValue?.call(zoneInput, "Lyon");
+    act(() => zoneInput.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(zoneInput.value).toBe("Lyon");
+    expect(container.textContent).toContain("Carte vide");
+
+    const reset = [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes("Réinitialiser"));
+    if (!reset) throw new Error("Expected the map reset action while the filter has no results");
+    act(() => reset.click());
+
+    expect(container.textContent).toContain("restored-action");
+    expect(container.textContent).not.toContain("Carte vide");
+    expect(container.querySelector<HTMLInputElement>("input[aria-label='Filtre zone']")?.value).toBe("");
   });
 });
 

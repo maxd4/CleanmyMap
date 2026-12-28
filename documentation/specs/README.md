@@ -18,7 +18,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 08 FUND | Réceptionné ; candidat supprimé | Fiches canoniques financement |
 | 09 REPORTS-BASE | Réceptionné ; candidat supprimé | Fiches canoniques Rapports |
 | 10 PIL / 11 DASH / 12 ACC | Intégrés et réceptionnés selon les preuves existantes | Fiches canoniques des pages |
-| 13 MAP | Scénario filtres/sélection/reset durci par fixture synthétique ; Chromium et WebKit PASS local sur le scénario ciblé, Firefox bloqué par l'arrêt du Next dev avant l'appel fixture et des traces absentes ; ancienne preuve 3 navigateurs invalidée par un retour prématuré ; réception publiée à refaire | [Source cartographique canonique](../pages_site/routes/03-cartographie-impact/actions-map/actions-map-README.md) |
+| 13 MAP | Reset prouvé par composant avec le hook de filtres réel ; contrat API public couvert séparément ; les anciennes preuves moteur et l'échec PNG WebKit restent historiques/non prouvés | [Source cartographique canonique](../pages_site/routes/03-cartographie-impact/actions-map/actions-map-README.md) |
 | 14 GAME | Réceptionné ; campagne Clerk Development et persistance des acquittements vérifiées sur Supabase éphémère (run 46380713706) ; candidat consommé | [Contrats et preuves Gamification](../features/gamification/README.md) |
 | 15 LEARN-1 | Réceptionné | Fiche canonique Apprendre |
 | 16 LEARN-2 | Runtime publié (`1d81caeaa`), candidat consommé ; sélection E2E LEARN ciblée push/PR vérifiée ; gate V8 exact PASS pour `5824558ef120d3c3ed85d56d3d05136fae0ea1cc` depuis `873287ce1cb5165ae28cb0c994b7e868662ff68f` (21 fichiers runtime, tous conformes) | Tests et fiches canoniques Apprendre |
@@ -63,7 +63,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 |---|---|---|
 | `ai-discovery-p0`, `ai-discovery-p1-p2` | Réceptionnés ; supprimés | Sources canoniques enrichies, aucune candidature restante |
 | `annuaire-ui` | Réceptionné ; supprimé | Owners route-first Annuaire |
-| `cross-platform-compatibility` | Candidat actif / PLAN ; lots 01/02 portabilité intégrés, lots compatibilité publique et authentifiée à réceptionner | [Compatibilité Web, portabilité et sobriété](./cross-platform-compatibility/README_CODEX.md) ; patch consommé absent |
+| `cross-platform-compatibility` | Lot public reçu par tests ciblés DEVELOPMENT ; candidat conservé pour authentifié/performance, patch 01 consommé | [Compatibilité Web, portabilité et sobriété](./cross-platform-compatibility/README_CODEX.md) ; E2E/moteurs non prouvés restent suspendus ou différés |
 | `display-modes-experience` | Réceptionné (`DEVELOPMENT`) ; dossier supprimé | [DISPLAY_MODES_CANONICAL](../design-system/DISPLAY_MODES_CANONICAL.md) et [MOTION_TRANSITIONS](../design-system/MOTION_TRANSITIONS.md) |
 | `public-ai-discovery` | Réceptionné ; dossier candidat supprimé après intégration | Sources SEO canoniques et contrôles de crawl publics |
 | `design-system-premium` | Réceptionné (`DEVELOPMENT`) ; dossier supprimé | [Index Design System](../design-system/README.md) et [UI_EXCEPTION_PAGES](../design-system/UI_EXCEPTION_PAGES.md) |
