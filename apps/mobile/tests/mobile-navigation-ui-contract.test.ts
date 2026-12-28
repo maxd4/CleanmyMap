@@ -20,8 +20,10 @@ describe('mobile native navigation UI contract', () => {
     expect(shellSource).toContain('SafeAreaView')
     expect(shellSource).not.toContain('Ionicons')
     expect(appSource).toContain('MissionActiveScreen')
-    expect(shellSource).toContain('surface === \'act\' ? styles.visibleSurface : styles.hiddenSubview')
-    expect(shellSource).toContain('surface === \'account\' ? styles.visibleSurface : styles.hiddenSubview')
+    expect(shellSource).toMatch(/<SurfaceFrame active=\{surface === 'act'\}/)
+    expect(shellSource).toMatch(/<SurfaceFrame active=\{surface === 'account'\}/)
+    expect(shellSource).toMatch(/function SurfaceFrame[\s\S]*?const visible = active && !planned/)
+    expect(shellSource).toMatch(/style=\{visible \? styles\.visibleSurface : styles\.hiddenSubview\}/)
   })
 
   it('keeps the GPS overlays inside the native safe areas and allows large labels to wrap', () => {
