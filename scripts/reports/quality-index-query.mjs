@@ -1,326 +1,23 @@
-import { resolveArchitectureEdge } from "./quality-index-architecture.mjs";
 import { deadCodeKey } from "./quality-file-index.mjs";
-
-const AUDIT_TO_CATEGORIES = Object.freeze({
-  "dead-code": ["deadCode"],
-  duplication: ["duplication"],
-  "top-heavy": ["topHeavy"],
-  complexity: ["complexity", "functionLength"],
-  cycles: ["cycles"],
-  maintainability: ["cognitiveComplexity", "localMaintainability"],
-  "type-safety": ["typeSafety", "asyncSafety"],
-  coverage: ["coverage"],
-  hotspots: ["hotspots"],
-  testability: ["testability"],
-  documentation: ["documentation"],
-  structure: ["structure"],
-  "ui-density": ["uiDensity"],
-});
-
-const FILE_FINDING_CATEGORIES = Object.freeze([
-  "topHeavy",
-  "complexity",
-  "functionLength",
-  "cognitiveComplexity",
-  "localMaintainability",
-  "typeSafety",
-  "asyncSafety",
-  "coverage",
-  "hotspots",
-  "testability",
-  "deadCode",
-  "duplication",
-  "cycles",
-  "documentation",
-]);
-
-const VALID_CATEGORIES = new Set([...FILE_FINDING_CATEGORIES, "structure", "uiDensity"]);
-const VALID_VIEWS = new Set(["findings", "files", "groups", "relations", "coverage", "testability", "maintainability", "evolution"]);
-const VALID_ORIGINS = new Set(["new", "historical", "unknown"]);
-const VALID_RUNTIMES = new Set(["web", "mobile"]);
-const FINDING_SORT_FIELDS = new Set(["priority", "severity", "policy-impact", "baseline-status", "disposition", "origin", "status", "category", "file"]);
-const FINDING_GROUP_FIELDS = new Set(["priority", "severity", "policy-impact", "baseline-status", "disposition", "origin", "status", "category", "runtime"]);
-const ORDERED_VALUES = Object.freeze({
-  priority: ["P0", "P1", "P2", "P3", "REVIEW_REQUIRED", "NOT_ASSESSED"],
-  severity: ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFORMATIONAL", "NOT_MEASURED"],
-  policyImpact: ["BLOCKING", "WARNING", "INFORMATIONAL", "UNKNOWN"],
-  baselineStatus: ["NEW", "HISTORICAL", "NOT_APPLICABLE", "UNKNOWN"],
-  disposition: ["ACTIONABLE", "UNCLASSIFIED", "INFORMATIONAL", "JUSTIFIED", "FALSE_POSITIVE"],
-});
-
-const SUPPORTED_FILTERS_BY_VIEW = Object.freeze({
-  findings: new Set(["audit", "category", "runtime", "domain", "file", "dir", "functionName", "severity", "status", "origin", "withRelations", "sortBy", "groupBy"]),
-  files: new Set(["audit", "category", "runtime", "domain", "file", "dir", "functionName", "status", "withRelations"]),
-  groups: new Set(["group", "domain", "runtime", "file", "dir", "audit"]),
-  relations: new Set(["runtime", "domain", "file", "dir"]),
-  coverage: new Set(["runtime", "domain", "file", "dir", "status"]),
-  testability: new Set(["domain", "status", "runtime"]),
-  maintainability: new Set(["runtime", "domain", "file", "dir", "functionName", "status"]),
-  evolution: new Set(["runtime", "file", "dir", "functionName", "evolution"]),
-});
-
-function normalizeText(value) {
-  return String(value ?? "").trim().toLowerCase();
-}
-
-function matchesExactValue(candidate, filterValue) {
-  if (!filterValue) return true;
-  return normalizeText(candidate) === normalizeText(filterValue);
-}
-
-function runtimeOfPath(filePath) {
-  const normalized = String(filePath ?? "");
-  if (normalized.startsWith("apps/mobile/")) return "mobile";
-  if (normalized.startsWith("apps/web/")) return "web";
-  return "shared";
-}
-
-function matchesScopeFilters(filePath, { runtime = null, file = null, dir = null } = {}) {
-  if (runtime && runtimeOfPath(filePath) !== runtime) return false;
-  if (file && !normalizeText(filePath).includes(normalizeText(file))) return false;
-  if (dir) {
-    const prefix = dir.replace(/\\/g, "/").replace(/\/+$/, "");
-    if (!filePath.startsWith(`${prefix}/`) && filePath !== prefix) return false;
-  }
-  return true;
-}
-
-function categoriesForOptions({ audit = null, category = null } = {}) {
-  if (category) return [category];
-  if (audit && AUDIT_TO_CATEGORIES[audit]) return AUDIT_TO_CATEGORIES[audit];
-  return [...FILE_FINDING_CATEGORIES];
-}
-
-function classifyFindingOrigin(item, category = null) {
-  if (item?.isNew === true || item?.origin === "new" || item?.classification === "NEW" || item?.delta === "NEW" || item?.type === "failures" || item?.type === "NEW_FINDING" || item?.status === "NEW" || item?.provenance === "NEW") {
-    return "new";
-  }
-  if (category === "deadCode") {
-    if (item?.classification === "historical-debt") return "historical";
-    if ((item?.baselineId ?? null) !== null || (item?.justification ?? null) !== null) return "historical";
-    if (item && Object.prototype.hasOwnProperty.call(item, "baselineId")) return "new";
-    if (item?.type === "new") return "new";
-    if (item?.type === "historicalActionable" || item?.type === "keepJustified" || item?.type === "resolved" || item?.type === "staleJustification") {
-      return "historical";
-    }
-    return "unknown";
-  }
-  if (
-    item?.isNew === false
-    || item?.origin === "historical"
-    || item?.historical === true
-    || item?.classification === "KEEP_JUSTIFIED"
-    || item?.classification === "KEEP_INTENTIONAL"
-    || item?.classification === "NO_ACTION_NOISE"
-    || item?.classification === "HISTORICAL"
-    || item?.status === "HISTORICAL"
-    || item?.provenance === "HISTORICAL"
-    || item?.type === "above-target-informative"
-    || item?.type === "reviewRatchetViolations"
-    || (item?.baselineId ?? null) !== null
-    || (item?.justification ?? null) !== null
-  ) {
-    return "historical";
-  }
-  return "unknown";
-}
-
-function deadCodeStatus(item, bucket) {
-  if (item?.status && item.status !== "PRESENT") return item.status;
-  if (
-    item?.comparisonBucket === "resolved"
-    || item?.type === "resolved"
-    || item?.resolved === true
-    || String(item?.id ?? "").startsWith("dead-code:resolved:")
-  ) {
-    return "RESOLVED";
-  }
-  if (
-    item?.comparisonBucket === "keepJustified"
-    || item?.type === "keepJustified"
-    || item?.classification === "KEEP_JUSTIFIED"
-    || item?.justification?.classification === "KEEP_JUSTIFIED"
-    || (item?.justification ?? null) !== null
-    || String(item?.id ?? "").startsWith("dead-code:keepJustified:")
-  ) {
-    return "JUSTIFIED";
-  }
-  if (
-    item?.comparisonBucket === "staleJustification"
-    || item?.type === "staleJustification"
-    || String(item?.id ?? "").startsWith("dead-code:staleJustification:")
-  ) {
-    return "STALE_JUSTIFICATION";
-  }
-  if (bucket?.state === "NOT_MEASURED" || bucket?.state === "STALE_EVIDENCE") return bucket.state;
-  return "ACTIVE";
-}
-
-function findingSeverity(_category, item) {
-  return item?.severity ?? item?.level ?? "NOT_MEASURED";
-}
-
-function qualificationValue(item, field, fallback) {
-  return item?.[field] ?? item?.qualification?.[field] ?? fallback;
-}
-
-function triagePriority(index, item, category, filePath) {
-  const candidates = index.triage?.decision?.candidates ?? [];
-  const candidate = candidates.find((entry) => entry.findingId === item?.id
-    && (!entry.auditCategory || entry.auditCategory === category)
-    && (!entry.files?.length || entry.files.includes(filePath)));
-  return candidate?.proposedPriority ?? "NOT_ASSESSED";
-}
-
-function sortRank(field, value) {
-  const orderKey = field === "policy-impact" ? "policyImpact" : field === "baseline-status" ? "baselineStatus" : field;
-  const order = ORDERED_VALUES[orderKey];
-  if (!order) return 0;
-  const rank = order.indexOf(String(value).toUpperCase());
-  return rank < 0 ? order.length : rank;
-}
-
-function compareFindingValues(field, left, right) {
-  const key = field === "policy-impact" ? "policyImpact" : field === "baseline-status" ? "baselineStatus" : field;
-  const a = left[key] ?? "UNKNOWN";
-  const b = right[key] ?? "UNKNOWN";
-  const rank = sortRank(field, a) - sortRank(field, b);
-  return rank || String(a).localeCompare(String(b), "en", { sensitivity: "base" });
-}
-
-function findingComparator(options) {
-  const fields = [options.groupBy, options.sortBy].filter(Boolean);
-  return (a, b) => {
-    for (const field of fields) {
-      const compared = compareFindingValues(field, a, b);
-      if (compared) return compared;
-    }
-    return a.file.localeCompare(b.file) || a.category.localeCompare(b.category) || String(a.id).localeCompare(String(b.id));
-  };
-}
-
-function summarizeFindingGroups(items, groupBy) {
-  if (!groupBy) return null;
-  const key = groupBy === "policy-impact" ? "policyImpact" : groupBy === "baseline-status" ? "baselineStatus" : groupBy;
-  const counts = new Map();
-  for (const item of items) {
-    const value = String(item[key] ?? "UNKNOWN");
-    counts.set(value, (counts.get(value) ?? 0) + 1);
-  }
-  return { by: groupBy, totalMatched: items.length, groups: [...counts].map(([value, count]) => ({ value, count })) };
-}
-
-function findingFunctionName(item) {
-  return item?.functionIdentity ?? item?.functionName ?? item?.symbol ?? item?.name ?? null;
-}
-
-function matchesTextOrValue(candidate, filterValue) {
-  if (!filterValue) return true;
-  return normalizeText(candidate).includes(normalizeText(filterValue));
-}
-
-function resolveFileRelations(index, filePath) {
-  const architecture = index.architecture;
-  if (!architecture) return { state: "NOT_MEASURED", dependencies: [], consumers: [] };
-  const archFile = (architecture.files ?? []).find((entry) => entry.path === filePath);
-  const inlineFile = (index.files ?? []).find((entry) => entry.path === filePath)?.architecture;
-  const rawDeps = archFile?.relations?.dependencies ?? inlineFile?.relations?.dependencies ?? null;
-  const rawConsumers = archFile?.relations?.dependents ?? inlineFile?.relations?.dependents ?? null;
-  if (!rawDeps && !rawConsumers) return { state: "NOT_MEASURED", dependencies: [], consumers: [] };
-  const resolveList = (list, direction) => (list ?? []).map((entry) => {
-    const edge = resolveArchitectureEdge(architecture, entry);
-    if (!edge) throw new Error(`Relation architecturale invalide pour '${filePath}'.`);
-    return {
-      id: edge.id ?? null,
-      path: direction === "dependency" ? edge.to : edge.from,
-      domain: direction === "dependency" ? edge.toDomain : edge.fromDomain,
-      kind: edge.kind,
-      sourceKind: edge.sourceKind,
-      line: edge.line,
-    };
-  });
-  return {
-    state: "PRESENT",
-    dependencies: resolveList(rawDeps, "dependency"),
-    consumers: resolveList(rawConsumers, "consumer"),
-  };
-}
-
-function paginate(items, { page = 1, limit = 25 } = {}) {
-  const safeLimit = Math.max(1, Math.min(200, Number.isInteger(limit) ? limit : Number.parseInt(String(limit ?? 25), 10) || 25));
-  const safePage = Math.max(1, Number.isInteger(page) ? page : Number.parseInt(String(page ?? 1), 10) || 1);
-  const totalMatched = items.length;
-  const totalPages = Math.max(1, Math.ceil(totalMatched / safeLimit));
-  const start = (safePage - 1) * safeLimit;
-  const slice = items.slice(start, start + safeLimit);
-  return {
-    items: slice,
-    pagination: {
-      page: safePage,
-      limit: safeLimit,
-      totalMatched,
-      totalPages,
-      returnedCount: slice.length,
-      truncated: totalMatched > slice.length || (safePage > 1 && totalMatched > 0),
-      exhaustive: totalMatched === slice.length && safePage === 1,
-      hasNextPage: start + slice.length < totalMatched,
-      hasPreviousPage: safePage > 1 && totalMatched > 0,
-    },
-  };
-}
-
-function validateQueryOptions(options, effectiveView) {
-  if (options.audit && !AUDIT_TO_CATEGORIES[options.audit]) {
-    throw new Error(`Audit inconnu: '${options.audit}'. Valeurs acceptées : ${Object.keys(AUDIT_TO_CATEGORIES).join(", ")}.`);
-  }
-  if (options.category && !VALID_CATEGORIES.has(options.category)) {
-    throw new Error(`Catégorie inconnue: '${options.category}'. Valeurs acceptées : ${[...VALID_CATEGORIES].join(", ")}.`);
-  }
-  if (options.runtime && !VALID_RUNTIMES.has(options.runtime)) {
-    throw new Error(`Runtime inconnu: '${options.runtime}'. Valeurs acceptées : web, mobile.`);
-  }
-  if (options.origin && !VALID_ORIGINS.has(options.origin)) {
-    throw new Error(`Origine inconnue: '${options.origin}'. Valeurs acceptées : new, historical, unknown.`);
-  }
-  if (!VALID_VIEWS.has(effectiveView)) {
-    throw new Error(`Vue inconnue: '${effectiveView}'. Valeurs acceptées : ${[...VALID_VIEWS].join(", ")}.`);
-  }
-  if (options.sortBy && !FINDING_SORT_FIELDS.has(options.sortBy)) throw new Error(`Tri inconnu: '${options.sortBy}'.`);
-  if (options.groupBy && !FINDING_GROUP_FIELDS.has(options.groupBy)) throw new Error(`Regroupement inconnu: '${options.groupBy}'.`);
-  const supported = SUPPORTED_FILTERS_BY_VIEW[effectiveView];
-  const providedFilters = [
-    ["audit", options.audit],
-    ["category", options.category],
-    ["runtime", options.runtime],
-    ["domain", options.domain],
-    ["file", options.file],
-    ["dir", options.dir],
-    ["functionName", options.functionName],
-    ["severity", options.severity],
-    ["status", options.status],
-    ["origin", options.origin],
-    ["group", options.group],
-    ["withRelations", options.withRelations],
-    ["sortBy", options.sortBy],
-    ["groupBy", options.groupBy],
-  ].filter(([, value]) => Boolean(value)).map(([name]) => name);
-  const unsupported = providedFilters.filter((name) => !supported.has(name));
-  if (unsupported.length > 0) {
-    throw new Error(`Filtre(s) non supporté(s) pour la vue '${effectiveView}': ${unsupported.join(", ")}.`);
-  }
-  if (options.audit === "structure" || options.category === "structure") {
-    const bad = ["domain", "functionName"].filter((f) => Boolean(options[f]));
-    if (bad.length > 0) {
-      throw new Error(`Filtre(s) non supporté(s) pour 'structure': ${bad.join(", ")}.`);
-    }
-  }
-  if (options.audit === "ui-density" || options.category === "uiDensity") {
-    const bad = ["domain", "functionName"].filter((f) => Boolean(options[f]));
-    if (bad.length > 0) {
-      throw new Error(`Filtre(s) non supporté(s) pour 'ui-density': ${bad.join(", ")}.`);
-    }
-  }
-}
+import {
+  FILE_FINDING_CATEGORIES,
+  normalizeText,
+  runtimeOfPath,
+  deadCodeStatus,
+  matchesExactValue,
+  matchesScopeFilters,
+  categoriesForOptions,
+  classifyFindingOrigin,
+  triagePriority,
+  findingComparator,
+  summarizeFindingGroups,
+  matchesTextOrValue,
+  resolveFileRelations,
+  paginate,
+  validateQueryOptions,
+} from "./quality-index-query-helpers.mjs";
+import { formatQualityIndexQueryMarkdown } from "./quality-index-query-markdown.mjs";
+export { formatQualityIndexQueryMarkdown };
 
 function collectStructureFindings(index, options) {
   const folders = index.architecture?.structure?.folders ?? [];
@@ -403,99 +100,150 @@ function collectUiDensityFindings(index, options) {
   return rows.sort((a, b) => a.file.localeCompare(b.file));
 }
 
+function canonicalDeadCodeItems(items) {
+  const canonicalKeys = new Set(
+    items.filter((item) => item && Object.hasOwn(item, "baselineId")).map(deadCodeKey),
+  );
+  if (canonicalKeys.size === 0) return items;
+  const seenCanonical = new Set();
+  return items.filter((item) => {
+    if (!item || item.classification === "historical-debt") return Boolean(item);
+    const key = deadCodeKey(item);
+    if (!Object.hasOwn(item, "baselineId")) return !canonicalKeys.has(key);
+    if (seenCanonical.has(key)) return false;
+    seenCanonical.add(key);
+    return true;
+  });
+}
+
+function findingMatchesFilters({ item, category, bucket, options, status, severity, origin }) {
+  const fn = item?.functionIdentity ?? item?.functionName ?? item?.symbol ?? item?.name ?? null;
+  if (options.functionName && !matchesTextOrValue(fn, options.functionName)) return false;
+  if (options.severity && !matchesExactValue(severity, options.severity)) return false;
+  const bucketMatch = category === "deadCode" && bucket.state !== "PRESENT"
+    && matchesExactValue(bucket.state, options.status);
+  if (options.status && !matchesExactValue(status, options.status) && !bucketMatch) return false;
+  return !options.origin || origin === options.origin;
+}
+
+function findingClassification(item, category, bucket) {
+  const severity = item?.severity ?? item?.level ?? "NOT_MEASURED";
+  const origin = classifyFindingOrigin(item, category);
+  const status = category === "deadCode"
+    ? deadCodeStatus(item, bucket)
+    : item?.status ?? item?.state ?? bucket.state;
+  return { severity, origin, status };
+}
+
+function findingLocation(item) {
+  return {
+    function: item?.functionIdentity ?? item?.functionName ?? item?.symbol ?? item?.name ?? null,
+    line: item?.line ?? item?.startLine ?? item?.functionStartLine ?? null,
+  };
+}
+
+function findingQualification(item) {
+  return {
+    policyImpact: item?.policyImpact ?? item?.qualification?.policyImpact ?? "UNKNOWN",
+    baselineStatus: item?.baselineStatus ?? item?.qualification?.baselineStatus ?? "UNKNOWN",
+    disposition: item?.disposition ?? item?.qualification?.disposition ?? "UNCLASSIFIED",
+    ratchetViolation: item?.ratchetViolation ?? item?.qualification?.ratchetViolation ?? null,
+  };
+}
+
+function findingDescription(item) {
+  return {
+    detail: item?.message ?? item?.reason ?? item?.classification ?? item?.metric ?? null,
+  };
+}
+
+function findingIdentity(file, category, item) {
+  return {
+    id: item?.id ?? `${category}:${file.path}`,
+    category,
+    file: file.path,
+    runtime: runtimeOfPath(file.path),
+    domains: file.functionalDomains ?? [],
+    ...findingLocation(item),
+    ...findingQualification(item),
+    ...findingDescription(item),
+  };
+}
+
+function matchingFindingClassification(item, category, bucket, options) {
+  const classification = findingClassification(item, category, bucket);
+  return findingMatchesFilters({ item, category, bucket, options, ...classification })
+    ? classification
+    : null;
+}
+
+function findingRecord(index, file, category, item, classification) {
+  return {
+    ...findingIdentity(file, category, item),
+    ...classification,
+    priority: triagePriority(index, item, category, file.path),
+  };
+}
+
+function createFindingRow(index, file, category, bucket, item, relations, options) {
+  const classification = matchingFindingClassification(item, category, bucket, options);
+  if (!classification) return null;
+  return {
+    ...findingRecord(index, file, category, item, classification),
+    ...(relations ? { relations } : {}),
+  };
+}
+
+function collectBucketFindings(index, file, category, options, relations) {
+  const bucket = file.findings?.[category];
+  if (!bucket || !["PRESENT", "STALE_EVIDENCE", "NOT_MEASURED"].includes(bucket.state)) return [];
+  if (bucket.state === "NOT_MEASURED" && !options.status) return [];
+  const items = category === "deadCode" ? canonicalDeadCodeItems(bucket.items ?? []) : bucket.items ?? [];
+  return items.map((item) => createFindingRow(index, file, category, bucket, item, relations, options)).filter(Boolean);
+}
+
+function collectFileFindings(index, file, categories, options) {
+  if (!matchesScopeFilters(file.path, options)) return [];
+  if (options.domain && !(file.functionalDomains ?? []).some((domain) => matchesTextOrValue(domain, options.domain))) return [];
+  const relations = options.withRelations ? resolveFileRelations(index, file.path) : null;
+  return categories.flatMap((category) => collectBucketFindings(index, file, category, options, relations));
+}
+
 function collectFindings(index, options) {
   const categories = categoriesForOptions(options);
   const rows = [];
   if (categories.includes("structure")) rows.push(...collectStructureFindings(index, options));
   if (categories.includes("uiDensity")) rows.push(...collectUiDensityFindings(index, options));
-  const fileCategories = categories.filter((c) => FILE_FINDING_CATEGORIES.includes(c));
-  if (fileCategories.length > 0) {
-    for (const file of index.files ?? []) {
-      if (!matchesScopeFilters(file.path, options)) continue;
-      if (options.domain && !(file.functionalDomains ?? []).some((d) => matchesTextOrValue(d, options.domain))) continue;
-      const relations = options.withRelations ? resolveFileRelations(index, file.path) : null;
-      for (const cat of fileCategories) {
-        const bucket = file.findings?.[cat];
-        if (!bucket || (bucket.state !== "PRESENT" && bucket.state !== "STALE_EVIDENCE" && bucket.state !== "NOT_MEASURED")) continue;
-        if (bucket.state === "NOT_MEASURED" && !options.status) continue;
-        let items = bucket.items ?? [];
-        if (cat === "deadCode") {
-          const canonicalKeys = new Set(
-            items
-              .filter((it) => it && Object.prototype.hasOwnProperty.call(it, "baselineId"))
-              .map(deadCodeKey),
-          );
-          if (canonicalKeys.size > 0) {
-            const seenCanonical = new Set();
-            items = items.filter((it) => {
-              if (!it) return false;
-              if (it.classification === "historical-debt") return true;
-              const key = deadCodeKey(it);
-              if (Object.prototype.hasOwnProperty.call(it, "baselineId")) {
-                if (seenCanonical.has(key)) return false;
-                seenCanonical.add(key);
-                return true;
-              }
-              return !canonicalKeys.has(key);
-            });
-          }
-        }
-        for (const item of items) {
-          const fn = findingFunctionName(item);
-          const sev = findingSeverity(cat, item);
-          const orig = classifyFindingOrigin(item, cat);
-          const status = cat === "deadCode" ? deadCodeStatus(item, bucket) : (item?.status ?? item?.state ?? bucket.state);
-          const statusMatchesBucket = cat === "deadCode"
-            ? (bucket.state !== "PRESENT" && matchesExactValue(bucket.state, options.status))
-            : matchesExactValue(bucket.state, options.status);
-          if (options.functionName && !matchesTextOrValue(fn, options.functionName)) continue;
-          if (options.severity && !matchesExactValue(sev, options.severity)) continue;
-          if (options.status && !matchesExactValue(status, options.status) && !statusMatchesBucket) continue;
-          if (options.origin && orig !== options.origin) continue;
-          rows.push({
-            id: item?.id ?? `${cat}:${file.path}`,
-            category: cat,
-            file: file.path,
-            runtime: runtimeOfPath(file.path),
-            domains: file.functionalDomains ?? [],
-            function: fn,
-            line: item?.line ?? item?.startLine ?? item?.functionStartLine ?? null,
-            severity: sev,
-            priority: triagePriority(index, item, cat, file.path),
-            policyImpact: qualificationValue(item, "policyImpact", "UNKNOWN"),
-            baselineStatus: qualificationValue(item, "baselineStatus", "UNKNOWN"),
-            disposition: qualificationValue(item, "disposition", "UNCLASSIFIED"),
-            ratchetViolation: qualificationValue(item, "ratchetViolation", null),
-            status,
-            origin: orig,
-            detail: item?.message ?? item?.reason ?? item?.classification ?? item?.metric ?? null,
-            ...(relations ? { relations } : {}),
-          });
-        }
-      }
-    }
-  }
+  const fileCategories = categories.filter((category) => FILE_FINDING_CATEGORIES.includes(category));
+  for (const file of index.files ?? []) rows.push(...collectFileFindings(index, file, fileCategories, options));
   rows.sort(findingComparator(options));
   return rows;
 }
 
-function collectFiles(index, options) {
-  const categories = categoriesForOptions(options).filter((c) => FILE_FINDING_CATEGORIES.includes(c));
-  const rows = [];
-  for (const file of index.files ?? []) {
-    if (!matchesScopeFilters(file.path, options)) continue;
-    if (options.domain && !(file.functionalDomains ?? []).some((d) => matchesTextOrValue(d, options.domain))) continue;
-    if (options.audit && !(file.auditCategories ?? []).includes(options.audit) && categories.every((cat) => file.findings?.[cat]?.state !== "PRESENT")) continue;
-    if (options.functionName) {
-      const hasFn = (file.metrics?.complexity?.items ?? []).some((item) => matchesTextOrValue(findingFunctionName(item), options.functionName))
-        || (file.metrics?.cognitiveComplexity?.items ?? []).some((item) => matchesTextOrValue(findingFunctionName(item), options.functionName))
-        || categories.some((cat) => (file.findings?.[cat]?.items ?? []).some((item) => matchesTextOrValue(findingFunctionName(item), options.functionName)));
-      if (!hasFn) continue;
-    }
-    if (options.status && !categories.some((cat) => matchesExactValue(file.findings?.[cat]?.state, options.status))) continue;
-    const activeCategories = categories.filter((cat) => file.findings?.[cat]?.state === "PRESENT");
-    const relations = options.withRelations ? resolveFileRelations(index, file.path) : null;
-    rows.push({
+function fileHasFunction(file, categories, functionName) {
+  const matches = (item) => {
+    const name = item?.functionIdentity ?? item?.functionName ?? item?.symbol ?? item?.name ?? null;
+    return matchesTextOrValue(name, functionName);
+  };
+  return (file.metrics?.complexity?.items ?? []).some(matches)
+    || (file.metrics?.cognitiveComplexity?.items ?? []).some(matches)
+    || categories.some((category) => (file.findings?.[category]?.items ?? []).some(matches));
+}
+
+function fileMatchesQuery(file, categories, options) {
+  if (!matchesScopeFilters(file.path, options)) return false;
+  if (options.domain && !(file.functionalDomains ?? []).some((d) => matchesTextOrValue(d, options.domain))) return false;
+  const audited = (file.auditCategories ?? []).includes(options.audit);
+  const hasAuditFinding = categories.some((category) => file.findings?.[category]?.state === "PRESENT");
+  if (options.audit && !audited && !hasAuditFinding) return false;
+  if (options.functionName && !fileHasFunction(file, categories, options.functionName)) return false;
+  return !options.status || categories.some((category) => matchesExactValue(file.findings?.[category]?.state, options.status));
+}
+
+function createFileSummary(index, file, categories, options) {
+  const activeCategories = categories.filter((category) => file.findings?.[category]?.state === "PRESENT");
+  const relations = options.withRelations ? resolveFileRelations(index, file.path) : null;
+  return {
       file: file.path,
       runtime: runtimeOfPath(file.path),
       domains: file.functionalDomains ?? [],
@@ -503,9 +251,15 @@ function collectFiles(index, options) {
       activeCategories,
       coverageState: file.metrics?.coverage?.state ?? "NOT_MEASURED",
       maintainabilityState: file.metrics?.cognitiveComplexity?.state ?? "NOT_MEASURED",
-      ...(relations ? { relations } : {}),
-    });
-  }
+    ...(relations ? { relations } : {}),
+  };
+}
+
+function collectFiles(index, options) {
+  const categories = categoriesForOptions(options).filter((category) => FILE_FINDING_CATEGORIES.includes(category));
+  const rows = (index.files ?? [])
+    .filter((file) => fileMatchesQuery(file, categories, options))
+    .map((file) => createFileSummary(index, file, categories, options));
   rows.sort((a, b) => a.file.localeCompare(b.file));
   return rows;
 }
@@ -707,61 +461,4 @@ export function queryQualityIndex(index, options = {}) {
     ...(grouping ? { grouping } : {}),
     items: paged.items,
   };
-}
-
-function formatRelationsSummary(relations) {
-  if (!relations) return "—";
-  if (relations.state === "NOT_MEASURED") return "NOT_MEASURED";
-  const deps = relations.dependencies.slice(0, 2).map((d) => d.path).join(", ");
-  const cons = relations.consumers.slice(0, 2).map((c) => c.path).join(", ");
-  return `deps=${relations.dependencies.length}${deps ? ` (${deps})` : ""}; cons=${relations.consumers.length}${cons ? ` (${cons})` : ""}`;
-}
-
-export function formatQualityIndexQueryMarkdown(result) {
-  const { provenance, pagination, filters, view, items } = result;
-  const metadata = result.metadata ?? result.measurement;
-  const activeFilters = Object.entries(filters)
-    .filter(([, v]) => v !== null && v !== false)
-    .map(([k, v]) => `${k}=${v}`)
-    .join(", ") || "aucun";
-  const lines = [
-    `# Quality Index Query — vue \`${view}\``,
-    "",
-    `- SHA audité : \`${provenance.auditedHead ?? "inconnu"}\` | runId : \`${provenance.runId ?? "inconnu"}\` | provenance : **${provenance.sourceProvenance ?? "inconnu"}**`,
-    `- Filtres : ${activeFilters}`,
-    `- Résultats : **${pagination.returnedCount}** affichés sur **${pagination.totalMatched}** correspondances (page **${pagination.page}/${pagination.totalPages}**, limite **${pagination.limit}**)`,
-    `- Complétude de page : **${pagination.exhaustive ? "EXHAUSTIVE" : "PAGINATED_TRUNCATED"}**`,
-  ];
-  if (metadata) {
-    const statusLabel = metadata.measurementStatus ?? metadata.state ?? metadata.availability ?? "NOT_MEASURED";
-    const availSuffix = metadata.availability && metadata.availability !== statusLabel ? ` | disponibilité : **${metadata.availability}**` : "";
-    lines.push(`- État de mesure de la vue : **${statusLabel}**${metadata.reason ? ` (${metadata.reason})` : ""}${availSuffix}`);
-  }
-  lines.push("");
-  if (items.length === 0) {
-    lines.push("_Aucun élément correspondant aux filtres._");
-  } else if (view === "findings") {
-    if (result.grouping) {
-      lines.push(`## Regroupement par ${result.grouping.by} (toutes les correspondances : ${result.grouping.totalMatched})`, "", "| Valeur | Findings |", "| --- | ---: |");
-      for (const group of result.grouping.groups) lines.push(`| ${group.value} | ${group.count} |`);
-      lines.push("");
-    }
-    if (filters.withRelations) {
-      lines.push("| ID | Priorité | Gravité mesurée | Impact politique | Baseline | Disposition | Catégorie | Fichier | Fonction | Statut | Origine | Relations |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
-      for (const item of items) {
-        lines.push(`| \`${item.id}\` | ${item.priority} | ${item.severity} | ${item.policyImpact} | ${item.baselineStatus} | ${item.disposition} | ${item.category} | \`${item.file}\`${item.line ? `:L${item.line}` : ""} | ${item.function ?? "—"} | ${item.status} | ${item.origin} | ${formatRelationsSummary(item.relations)} |`);
-      }
-    } else {
-      lines.push("| ID | Priorité | Gravité mesurée | Impact politique | Baseline | Disposition | Catégorie | Fichier | Fonction | Statut | Origine |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
-      for (const item of items) {
-        lines.push(`| \`${item.id}\` | ${item.priority} | ${item.severity} | ${item.policyImpact} | ${item.baselineStatus} | ${item.disposition} | ${item.category} | \`${item.file}\`${item.line ? `:L${item.line}` : ""} | ${item.function ?? "—"} | ${item.status} | ${item.origin} |`);
-      }
-    }
-  } else {
-    lines.push("```json", JSON.stringify(items, null, 2), "```");
-  }
-  if (pagination.truncated) {
-    lines.push("", `> Résultat paginé (${pagination.returnedCount}/${pagination.totalMatched}) : ne pas interpréter cette page comme exhaustive.${pagination.hasNextPage ? ` Page suivante : \`--page=${pagination.page + 1} --limit=${pagination.limit}\`.` : ""}`);
-  }
-  return `${lines.join("\n")}\n`;
 }
