@@ -39,11 +39,11 @@ function identifyThresholdCrossing(row, previous, policy) {
   return [];
 }
 
-function identifyRefactorMarginViolation(row, previous, policy, qualityDeltaExemptionReason) {
+function identifyRefactorMarginViolation(row, previous, policy) {
   if (!previous || !policy.review || !isAbove(previous, policy.review)) return [];
   if (row.lines >= previous.lines && row.bytes >= previous.bytes) return [];
   const margin = { lines: Math.floor(policy.review.lines * 0.8), bytes: Math.floor(policy.review.bytes * 0.8) };
-  if (!isAbove(row, margin) || String(qualityDeltaExemptionReason).trim()) return [];
+  if (!isAbove(row, margin)) return [];
   return [{ file: row.file, kind: row.kind, metric: "top-heavy REVIEW refactor margin", value: row, threshold: margin }];
 }
 
@@ -71,14 +71,69 @@ export function identifyNewTopHeavyViolations({ beforeRows = [], afterRows = [],
   const allowed = new Map((baseline.allowed ?? []).map((entry) => [entry.path, entry]));
   const review = new Map((baseline.review ?? []).map((entry) => [entry.path, entry]));
   const violations = afterRows.flatMap((row) => identifyTopHeavyRowViolations({
-    row, previous: before.get(row.file), allowed, review, qualityDeltaExemptionReason,
+    row, previous: before.get(row.file), allowed, review,
   }));
 
   const evaluatedPaths = new Set([
     ...(evaluation.ratchetViolations ?? []).map((row) => row.file),
     ...(evaluation.reviewRatchetViolations ?? []).map((row) => row.file),
   ]);
-  return violations.filter((item) => !item.metric.includes("ratchet") || evaluatedPaths.has(item.file));
+  const reason = String(qualityDeltaExemptionReason ?? "").trim();
+  const evaluated = violations.filter((item) => !item.metric.includes("ratchet") || evaluatedPaths.has(item.file));
+  const firstMargin = reason ? evaluated.find((item) => item.metric === "top-heavy REVIEW refactor margin") : null;
+  return evaluated.filter((item) => item !== firstMargin);
+}
+
+const NEVER_EXEMPT_QUALITY_CODES = new Set(["gate-owner-modified", "active-doc-exclusion"]);
+
+function normalizeQualityExemptions(exemptions, files) {
+  if (exemptions === undefined) return [];
+  if (!Array.isArray(exemptions)) throw new Error("LOT_QUALITY_EXEMPTIONS_INVALID: expected an array.");
+  const allowedFiles = new Set(files);
+  return exemptions.map((entry) => {
+    const code = String(entry?.code ?? "").trim();
+    const file = String(entry?.file ?? "").replaceAll("\\", "/").replace(/^\.\//, "").trim();
+    const reason = String(entry?.reason ?? "").trim();
+    if (!code || code === "*" || !file || file === "*" || !reason || !allowedFiles.has(file)) {
+      throw new Error("LOT_QUALITY_EXEMPTION_INVALID: exact finding code, attributed file and non-empty reason are required.");
+    }
+    if (NEVER_EXEMPT_QUALITY_CODES.has(code)) throw new Error(`LOT_QUALITY_EXEMPTION_FORBIDDEN: ${code}.`);
+    return { code, file, reason };
+  });
+}
+
+function appendTopHeavyViolations(violations, topHeavy, qualityDeltaExemptionReason) {
+  for (const finding of identifyNewTopHeavyViolations({ beforeRows: topHeavy.beforeRows, afterRows: topHeavy.rows,
+    baseline: topHeavy.baseline, evaluation: topHeavy.evaluation, qualityDeltaExemptionReason })) {
+    violations.push({ family: "top-heavy", file: finding.file, line: null, metric: finding.metric,
+      value: `${finding.value.lines} lines / ${finding.value.bytes} bytes`,
+      threshold: `<= ${finding.threshold.lines} lines / ${finding.threshold.bytes} bytes`,
+      reason: finding.metric === "top-heavy REVIEW refactor margin"
+        ? `réduction depuis un dépassement REVIEW sans marge de 20 %; justifier l’exception via qualityDeltaExemptionReason dans commitCandidate pour la conserver dans la preuve d’attribution`
+        : "new threshold crossing or ratified ceiling growth" });
+  }
+}
+
+function appendGamingFindings(violations, gaming, qualityExemptions, files, legacyMarginReason, topHeavy) {
+  const exemptions = normalizeQualityExemptions(qualityExemptions, files);
+  const exemptedFindings = [];
+  for (const finding of gaming.findings ?? []) {
+    const index = exemptions.findIndex((entry) => entry.code === finding.code && entry.file === finding.path);
+    if (index >= 0) {
+      exemptedFindings.push({ ...exemptions.splice(index, 1)[0], family: `quality-gaming/${finding.code}` });
+    } else {
+      violations.push({ family: `quality-gaming/${finding.code}`, file: finding.path, line: finding.line ?? null,
+        metric: finding.family, value: null, threshold: null, reason: finding.message });
+    }
+  }
+  if (legacyMarginReason) {
+    const marginFindings = identifyNewTopHeavyViolations({ beforeRows: topHeavy.beforeRows, afterRows: topHeavy.rows,
+      baseline: topHeavy.baseline, evaluation: topHeavy.evaluation }).filter((finding) => finding.metric === "top-heavy REVIEW refactor margin");
+    if (marginFindings[0]) exemptedFindings.push({ code: "top-heavy-review-refactor-margin", file: marginFindings[0].file,
+      reason: legacyMarginReason, family: "top-heavy" });
+  }
+  if (exemptions.length) throw new Error(`LOT_QUALITY_EXEMPTION_NOT_FOUND: ${exemptions.map((entry) => `${entry.code}@${entry.file}`).join(", ")}.`);
+  return exemptedFindings;
 }
 
 function defaultTopHeavyRunner({ root, files, baseRef }) {
@@ -147,6 +202,8 @@ export async function runLotQualityDelta({
   deadCodeRunner = defaultDeadCodeRunner,
   coverageRunner = defaultCoverageRunner,
   baselineRunner = defaultBaselineRunner,
+  qualityExemptions = [],
+  qualityDeltaExemptionReason = "",
 } = {}) {
   const files = normalizedFiles(inputFiles);
   if (files.length === 0) throw new Error("LOT_QUALITY_FILES_REQUIRED: pass the exact files attributed to this lot.");
@@ -179,23 +236,9 @@ export async function runLotQualityDelta({
     violations.push({ family: "complexity-baseline", file: stale.path, line: stale.line ?? null,
       metric: stale.metric, value: null, threshold: null, reason: "stale baseline entry for an attributed file" });
   }
-  for (const finding of identifyNewTopHeavyViolations({
-    beforeRows: topHeavy.beforeRows,
-    afterRows: topHeavy.rows,
-    baseline: topHeavy.baseline,
-    evaluation: topHeavy.evaluation,
-  })) {
-    violations.push({ family: "top-heavy", file: finding.file, line: null, metric: finding.metric,
-      value: `${finding.value.lines} lines / ${finding.value.bytes} bytes`,
-      threshold: `<= ${finding.threshold.lines} lines / ${finding.threshold.bytes} bytes`,
-      reason: finding.metric === "top-heavy REVIEW refactor margin"
-        ? `réduction depuis un dépassement REVIEW sans marge de 20 %; justifier l’exception via qualityDeltaExemptionReason dans commitCandidate pour la conserver dans la preuve d’attribution`
-        : "new threshold crossing or ratified ceiling growth" });
-  }
-  for (const finding of gaming.findings ?? []) {
-    violations.push({ family: `quality-gaming/${finding.code}`, file: finding.path, line: finding.line ?? null,
-      metric: finding.family, value: null, threshold: null, reason: finding.message });
-  }
+  const legacyMarginReason = String(qualityDeltaExemptionReason ?? "").trim();
+  appendTopHeavyViolations(violations, topHeavy, legacyMarginReason);
+  const exemptedFindings = appendGamingFindings(violations, gaming, qualityExemptions, files, legacyMarginReason, topHeavy);
 
   appendFindings(violations, unusedVars, "unused-vars");
   appendFindings(violations, lint, "lint");
@@ -207,12 +250,12 @@ export async function runLotQualityDelta({
     : { status: "NOT_RUN", findings: [], measuredFiles: [] };
   appendFindings(violations, coverage, "coverage-floor-50");
 
-  return { status: violations.length ? "FAIL" : "PASS", baseRef: resolvedBase, files, measuredFiles: existingFiles,
+  return { status: violations.length ? "FAIL" : "PASS", baseRef: resolvedBase, files, measuredFiles: existingFiles, exemptedFindings,
     complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten, coverage, violations };
 }
 
 function parseArguments(argv) {
-  const options = { baseRef: "HEAD", files: [] };
+  const options = { baseRef: "HEAD", files: [], qualityExemptions: [], qualityDeltaExemptionReason: "" };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--help" || argument === "-h") options.help = true;
@@ -220,6 +263,11 @@ function parseArguments(argv) {
     else if (argument === "--base-ref" && argv[index + 1]) options.baseRef = argv[++index];
     else if (argument.startsWith("--files=")) options.files.push(...argument.slice("--files=".length).split(",").filter(Boolean));
     else if (argument === "--files" && argv[index + 1]) options.files.push(...argv[++index].split(",").filter(Boolean));
+    else if (argument.startsWith("--quality-exemption=")) {
+      const [, code, file, ...reason] = argument.slice("--quality-exemption=".length).split("|");
+      options.qualityExemptions.push({ code, file, reason: reason.join("|") });
+    }
+    else if (argument.startsWith("--top-heavy-review-margin-exemption=")) options.qualityDeltaExemptionReason = argument.slice("--top-heavy-review-margin-exemption=".length);
     else throw new Error(`Unknown option: ${argument}`);
   }
   return options;
@@ -230,11 +278,12 @@ export { parseArguments as parseLotQualityArguments };
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   if (options.help) {
-    console.log("Usage: npm run check:lot-quality -- --files=<path,...> [--base-ref=<ref>]");
+    console.log("Usage: npm run check:lot-quality -- --files=<path,...> [--base-ref=<ref>] [--quality-exemption=<code>|<file>|<reason>] [--top-heavy-review-margin-exemption=<reason>]");
     return;
   }
   const report = await runLotQualityDelta(options);
   console.log(`LOT_QUALITY_DELTA ${report.status}: ${report.files.length} attributed file(s); complexity=${report.complexity.metrics?.length ?? 0}, top-heavy=${report.topHeavy.rows?.length ?? 0}, gaming=${report.gaming.findings?.length ?? 0}.`);
+  console.log(`LOT_QUALITY_EVIDENCE_JSON=${JSON.stringify({ exemptedFindings: report.exemptedFindings })}`);
   for (const violation of report.violations) {
     console.error(formatLotQualityViolation(violation));
   }

@@ -137,6 +137,38 @@ test("new quality-gaming signal blocks the lot", async (t) => {
   assert.match(report.violations[0].reason, /near blocking threshold/);
 });
 
+test("quality exemptions require an exact finding and file and never hide other engines", async (t) => {
+  const root = createRepository(t);
+  const gamingFinding = { family: "documentation-maintainability", code: "candidate-doc-removed-check-owners", path: assignedFile,
+    line: null, message: "candidate owner handoff needs review" };
+  const exempted = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+    qualityExemptions: [{ code: gamingFinding.code, file: assignedFile, reason: "Transferred ownership and references." }],
+    gamingRunner: async () => ({ findings: [gamingFinding] }),
+  });
+  assert.equal(exempted.status, "PASS");
+  assert.deepEqual(exempted.exemptedFindings.map(({ code, file, reason }) => ({ code, file, reason })),
+    [{ code: gamingFinding.code, file: assignedFile, reason: "Transferred ownership and references." }]);
+
+  const stillBlocked = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+    qualityExemptions: [{ code: gamingFinding.code, file: assignedFile, reason: "Explained doc signal." }],
+    gamingRunner: async () => ({ findings: [gamingFinding] }),
+    complexityRunner: async () => ({ metrics: [], result: { failures: [{ path: assignedFile, metric: "complexity", value: Number("18"), limit: Number("15"), reason: "real complexity regression" }], stale: [] } }),
+  });
+  assert.equal(stillBlocked.status, "FAIL");
+  assert.equal(stillBlocked.violations.some(({ family }) => family === "complexity"), true);
+});
+
+test("quality exemptions reject broad, absent and gate-integrity findings", async (t) => {
+  const root = createRepository(t);
+  for (const exemption of [
+    { code: "*", file: assignedFile, reason: "broad" },
+    { code: "gate-owner-modified", file: assignedFile, reason: "unsafe" },
+    { code: "candidate-doc-removed-check-owners", file: assignedFile, reason: "missing signal" },
+  ]) {
+    await assert.rejects(runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(), qualityExemptions: [exemption] }), /LOT_QUALITY_EXEMPTION_(?:INVALID|FORBIDDEN|NOT_FOUND)/);
+  }
+});
+
 test("each new targeted guard blocks a detailed negative result and accepts a clean result", async (t) => {
   const root = createRepository(t);
   const keys = ["unusedVarsRunner", "lintRunner", "cyclesRunner", "deadCodeRunner", "baselineRunner"];

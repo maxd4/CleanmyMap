@@ -126,6 +126,102 @@ export function assertCandidateFilesStable(candidate) {
   return true;
 }
 
+function runCandidateLotQualityGate({ repositoryRoot, candidate, qualityDeltaExemptionReason, qualityExemptions, runCommand }) {
+  const args = [path.join(repositoryRoot, "scripts/checks/check-lot-quality-delta.mjs"), `--base-ref=${candidate.baseSha}`];
+  for (const file of candidate.actualPaths) args.push(`--files=${file}`);
+  for (const exemption of qualityExemptions) {
+    args.push(`--quality-exemption=${exemption?.code ?? ""}|${exemption?.file ?? ""}|${exemption?.reason ?? ""}`);
+  }
+  const legacyReason = String(qualityDeltaExemptionReason ?? "").trim();
+  if (legacyReason) args.push(`--top-heavy-review-margin-exemption=${legacyReason}`);
+  const result = runCommand(process.execPath, args, { ...candidate.indexEnv, ...process.env }, { capture: true });
+  if ((result?.status ?? 1) !== 0) {
+    const detail = [result?.stderr, result?.stdout].filter(Boolean).join("\n").trim();
+    throw new Error(`DEPLOY_LOT_QUALITY_DELTA_FAILED: fix the new complexity/top-heavy findings or correct a proven quality-gaming false positive before committing.${detail ? `\n${detail}` : ""}`);
+  }
+  let report = null;
+  const evidenceLine = String(result?.stdout ?? "").split(/\r?\n/).find((line) => line.startsWith("LOT_QUALITY_EVIDENCE_JSON="));
+  try { if (evidenceLine) report = JSON.parse(evidenceLine.slice("LOT_QUALITY_EVIDENCE_JSON=".length)); }
+  catch { throw new Error("DEPLOY_LOT_QUALITY_EVIDENCE_INVALID: publisher could not parse the quality gate evidence."); }
+  return { kind: "lot-quality-delta", files: candidate.actualPaths, baseSha: candidate.baseSha,
+    exemptedFindings: report?.exemptedFindings ?? [] };
+}
+
+function assertFinalizationCandidateState({ repositoryRoot, candidate, commitEnv, callerIndexReconciliation, phase }) {
+  const headSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"]);
+  const mainSha = gitTextAt(repositoryRoot, ["rev-parse", "refs/heads/main"]);
+  if (headSha !== candidate.baseSha || mainSha !== candidate.baseSha) {
+    assertCandidateFilesStable(candidate);
+    const observed = headSha !== candidate.baseSha ? headSha : mainSha;
+    throw makeCandidateRevalidationError(repositoryRoot, candidate.baseSha, observed, candidate.candidateFiles, phase);
+  }
+  assertWorktreeCandidateStable(candidate);
+  const currentTreeSha = gitTextAt(repositoryRoot, ["write-tree"], { env: commitEnv });
+  if (currentTreeSha !== candidate.candidateTreeSha) {
+    throw new Error(`DEPLOY_PUBLICATION_TREE_CHANGED: ${phase}; expected ${candidate.candidateTreeSha}, got ${currentTreeSha}.`);
+  }
+  const currentPaths = sortedUnique(gitTextAt(repositoryRoot,
+    ["diff", "--name-only", "--no-renames", "-z", candidate.baseSha, currentTreeSha, "--"], { env: candidate.indexEnv }).split("\0"));
+  if (JSON.stringify(currentPaths) !== JSON.stringify(candidate.actualPaths)) throw new Error(`DEPLOY_PUBLICATION_ATTRIBUTION_CHANGED: ${phase}.`);
+  const actualPaths = sortedUnique(gitTextAt(repositoryRoot,
+    ["diff", "--name-only", "--no-renames", "-z", candidate.baseSha, candidate.candidateTreeSha, "--"], { env: candidate.callerIndexEnv }).split("\0"));
+  const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
+  if (actualPaths.length === 0 || unauthorizedPaths.length > 0) {
+    throw new Error(`DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID: ${phase}; ${unauthorizedPaths.join(",") || "empty diff"}.`);
+  }
+  const reconciliation = verifyCallerIndexReconciliation(repositoryRoot, candidate, callerIndexReconciliation);
+  return { paths: reconciliation.paths, evidence: reconciliation.evidence,
+    stale: preflightCallerIndexSynchronization(repositoryRoot, candidate, phase, reconciliation.paths) };
+}
+
+function runCandidatePrecommitGuard(runPreCommit, runCommand, commitEnv) {
+  if (!runPreCommit) return;
+  const guard = runCommand("npm", ["run", "precommit:guard"], commitEnv);
+  if ((guard.status ?? 1) !== 0) throw new Error("DEPLOY_PUBLICATION_PRECOMMIT_FAILED");
+}
+
+function finalizeCandidateCommit({ repositoryRoot, candidate, commitMessage, commitEnv, callerIndexLockTimeoutMs,
+  callerIndexLockSleep, callerIndexReconciliation, recoverySnapshots, reconciledCallerIndexPaths,
+  callerIndexReconciliationEvidence, staleNoopCallerIndexPaths, lotQualityEvidence }) {
+  const callerIndexLock = acquireCallerIndexLock(repositoryRoot, candidate,
+    { timeoutMs: callerIndexLockTimeoutMs, sleep: callerIndexLockSleep });
+  try {
+    const snapshot = preserveCallerIndexBeforeRecovery({ repositoryRoot, candidate, phase: "under shared-index lock before final preflight" });
+    if (snapshot) recoverySnapshots.push(snapshot);
+    const preflight = assertFinalizationCandidateState({ repositoryRoot, candidate, commitEnv, callerIndexReconciliation,
+      phase: "after pre-commit guard" });
+    reconciledCallerIndexPaths = preflight.paths;
+    callerIndexReconciliationEvidence = preflight.evidence;
+    staleNoopCallerIndexPaths = preflight.stale;
+    const recoveryEvidence = recoverySnapshots.map((snapshot) => ({
+      kind: "shared-index-preservation-snapshot", recoveryId: snapshot.recoveryId,
+      snapshotManifestSha256: snapshot.manifestSha256, sharedIndexSha256: snapshot.manifest.indexSnapshot.sha256,
+      stagedPatchSha256: snapshot.manifest.stagedPatch.sha256, ownerAttribution: snapshot.manifest.ownerAttribution,
+    }));
+    const commitEvidence = [...(candidate.evidence ?? []), lotQualityEvidence, ...recoveryEvidence, ...callerIndexReconciliationEvidence];
+    const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: candidate.baseSha,
+      treeSha: candidate.candidateTreeSha, files: candidate.actualPaths, scope: commitMessage || candidate.scope,
+      evidence: commitEvidence });
+    verifyCommitAttributionIntent({ repositoryRoot, intentId: intent.intentId, parentSha: candidate.baseSha,
+      treeSha: candidate.candidateTreeSha, files: candidate.actualPaths });
+    const message = `${commitMessage || "chore(deploy): publish validated candidate"}\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`;
+    const commit = runGitAt(repositoryRoot, ["commit", "-m", message], { env: commitEnv });
+    const commitSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"], { env: candidate.callerIndexEnv });
+    const committedTreeSha = gitTextAt(repositoryRoot, ["rev-parse", `${commitSha}^{tree}`], { env: candidate.callerIndexEnv });
+    if (committedTreeSha !== candidate.candidateTreeSha) throw new Error(`DEPLOY_PUBLICATION_COMMIT_TREE_MISMATCH: expected ${candidate.candidateTreeSha}, got ${committedTreeSha}.`);
+    const committedParent = gitTextAt(repositoryRoot, ["rev-list", "--parents", "-n", "1", commitSha], { env: candidate.callerIndexEnv }).split(/\s+/)[1];
+    if (committedParent !== candidate.baseSha) throw new Error(`DEPLOY_PUBLICATION_COMMIT_PARENT_MISMATCH: expected ${candidate.baseSha}, got ${committedParent || "none"}.`);
+    const actualPaths = sortedUnique(gitTextAt(repositoryRoot,
+      ["diff-tree", "--no-renames", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha], { env: candidate.callerIndexEnv }).split("\0"));
+    const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
+    if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
+    finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha: candidate.baseSha, treeSha: committedTreeSha,
+      files: actualPaths, evidence: commitEvidence, intentId: intent.intentId });
+    synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock, reconciledCallerIndexPaths, staleNoopCallerIndexPaths);
+    return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
+  } finally { releaseCallerIndexLock(callerIndexLock); }
+}
+
 export function commitCandidate({
   repositoryRoot = process.cwd(),
   candidate,
@@ -135,7 +231,8 @@ export function commitCandidate({
   callerIndexLockSleep = waitSynchronously,
   callerIndexReconciliation = null,
   qualityDeltaExemptionReason = "",
-  runCommand = (executable, args, env = process.env) => {
+  qualityExemptions = [],
+  runCommand = (executable, args, env = process.env, { capture = false } = {}) => {
     const command = executable === "npm"
       ? packageManagerInvocation({ name: "npm", executable: process.platform === "win32" ? "npm.cmd" : "npm" })
       : { executable, prefixArgs: [] };
@@ -143,7 +240,7 @@ export function commitCandidate({
       cwd: repositoryRoot,
       env,
       encoding: "utf8",
-      stdio: "inherit",
+      stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
       shell: false,
       windowsHide: true,
     });
@@ -164,100 +261,18 @@ export function commitCandidate({
       if (snapshot) recoverySnapshots.push(snapshot);
       return snapshot;
     };
-    const assertFinalizationCandidate = (phase) => {
-      const headSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"]);
-      const mainSha = gitTextAt(repositoryRoot, ["rev-parse", "refs/heads/main"]);
-      if (headSha !== candidate.baseSha || mainSha !== candidate.baseSha) {
-        assertCandidateFilesStable(candidate);
-        throw makeCandidateRevalidationError(repositoryRoot, candidate.baseSha, headSha !== candidate.baseSha ? headSha : mainSha, candidate.candidateFiles, phase);
-      }
-      assertWorktreeCandidateStable(candidate);
-      const currentTreeSha = gitTextAt(repositoryRoot, ["write-tree"], { env: commitEnv });
-      if (currentTreeSha !== candidate.candidateTreeSha) {
-        throw new Error(`DEPLOY_PUBLICATION_TREE_CHANGED: ${phase}; expected ${candidate.candidateTreeSha}, got ${currentTreeSha}.`);
-      }
-      const currentPaths = sortedUnique(
-        gitTextAt(repositoryRoot, ["diff", "--name-only", "--no-renames", "-z", candidate.baseSha, currentTreeSha, "--"], {
-          env: candidate.indexEnv,
-        }).split("\0"),
-      );
-      if (JSON.stringify(currentPaths) !== JSON.stringify(candidate.actualPaths)) {
-        throw new Error(`DEPLOY_PUBLICATION_ATTRIBUTION_CHANGED: ${phase}.`);
-      }
-      const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "--no-renames", "-z", candidate.baseSha, candidate.candidateTreeSha, "--"], { env: candidate.callerIndexEnv }).split("\0"));
-      const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
-      if (actualPaths.length === 0 || unauthorizedPaths.length > 0) {
-        throw new Error(`DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID: ${phase}; ${unauthorizedPaths.join(",") || "empty diff"}.`);
-      }
-      const reconciliation = verifyCallerIndexReconciliation(repositoryRoot, candidate, callerIndexReconciliation);
-      reconciledCallerIndexPaths = reconciliation.paths;
-      callerIndexReconciliationEvidence = reconciliation.evidence;
-      staleNoopCallerIndexPaths = preflightCallerIndexSynchronization(repositoryRoot, candidate, phase, reconciledCallerIndexPaths);
-    };
-
     preserveSharedIndexBeforeRecovery("before initial candidate preflight");
-    assertFinalizationCandidate("before pre-commit guard");
-    let lotQualityEvidence;
-    if (qualityDeltaExemptionReason) {
-      const reason = String(qualityDeltaExemptionReason).trim();
-      if (!reason) throw new Error("DEPLOY_LOT_QUALITY_EXEMPTION_REASON_REQUIRED");
-      lotQualityEvidence = { kind: "lot-quality-delta-exemption", reason, files: candidate.actualPaths };
-      console.warn(`LOT_QUALITY_DELTA_EXEMPTED: ${reason}`);
-    } else {
-      const qualityArgs = [path.join(repositoryRoot, "scripts/checks/check-lot-quality-delta.mjs"), `--base-ref=${candidate.baseSha}`];
-      for (const file of candidate.actualPaths) qualityArgs.push(`--files=${file}`);
-      const quality = runCommand(process.execPath, qualityArgs, { ...candidate.indexEnv, ...process.env });
-      if ((quality?.status ?? 1) !== 0) {
-        const detail = [quality?.stderr, quality?.stdout].filter(Boolean).join("\n").trim();
-        throw new Error(`DEPLOY_LOT_QUALITY_DELTA_FAILED: fix the new complexity/top-heavy findings or correct a proven quality-gaming false positive before committing.${detail ? `\n${detail}` : ""}`);
-      }
-      lotQualityEvidence = { kind: "lot-quality-delta", files: candidate.actualPaths, baseSha: candidate.baseSha };
-    }
-    if (runPreCommit) {
-      const guard = runCommand("npm", ["run", "precommit:guard"], commitEnv);
-      if ((guard.status ?? 1) !== 0) throw new Error("DEPLOY_PUBLICATION_PRECOMMIT_FAILED");
-    }
-    const callerIndexLock = acquireCallerIndexLock(repositoryRoot, candidate, { timeoutMs: callerIndexLockTimeoutMs, sleep: callerIndexLockSleep });
-    try {
-    preserveSharedIndexBeforeRecovery("under shared-index lock before final preflight");
-    assertFinalizationCandidate("after pre-commit guard");
-    const recoveryEvidence = recoverySnapshots.map((snapshot) => ({
-      kind: "shared-index-preservation-snapshot",
-      recoveryId: snapshot.recoveryId,
-      snapshotManifestSha256: snapshot.manifestSha256,
-      sharedIndexSha256: snapshot.manifest.indexSnapshot.sha256,
-      stagedPatchSha256: snapshot.manifest.stagedPatch.sha256,
-      ownerAttribution: snapshot.manifest.ownerAttribution,
-    }));
-    const commitEvidence = [...(candidate.evidence ?? []), lotQualityEvidence, ...recoveryEvidence, ...callerIndexReconciliationEvidence];
-    const intent = prepareCommitAttributionIntent({
-      repositoryRoot,
-      parentSha: candidate.baseSha,
-      treeSha: candidate.candidateTreeSha,
-      files: candidate.actualPaths,
-      scope: commitMessage || candidate.scope,
-      evidence: commitEvidence,
-    });
-    verifyCommitAttributionIntent({ repositoryRoot, intentId: intent.intentId, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths });
-    const parentSha = candidate.baseSha;
-    const message = `${commitMessage || "chore(deploy): publish validated candidate"}\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`;
-    const commit = runGitAt(repositoryRoot, ["commit", "-m", message], { env: commitEnv });
-    const commitSha = gitTextAt(repositoryRoot, ["rev-parse", "HEAD"], { env: candidate.callerIndexEnv });
-    const committedTreeSha = gitTextAt(repositoryRoot, ["rev-parse", `${commitSha}^{tree}`], { env: candidate.callerIndexEnv });
-    if (committedTreeSha !== candidate.candidateTreeSha) {
-      throw new Error(`DEPLOY_PUBLICATION_COMMIT_TREE_MISMATCH: expected ${candidate.candidateTreeSha}, got ${committedTreeSha}.`);
-    }
-    const committedParent = gitTextAt(repositoryRoot, ["rev-list", "--parents", "-n", "1", commitSha], { env: candidate.callerIndexEnv }).split(/\s+/)[1];
-    if (committedParent !== parentSha) throw new Error(`DEPLOY_PUBLICATION_COMMIT_PARENT_MISMATCH: expected ${parentSha}, got ${committedParent || "none"}.`);
-    const actualPaths = sortedUnique(gitTextAt(repositoryRoot, ["diff-tree", "--no-renames", "--no-commit-id", "--name-only", "-z", "-r", "--root", commitSha], { env: candidate.callerIndexEnv }).split("\0"));
-    const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
-    if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
-    finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, evidence: commitEvidence, intentId: intent.intentId });
-    synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock, reconciledCallerIndexPaths, staleNoopCallerIndexPaths);
-    return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
-    } finally {
-      releaseCallerIndexLock(callerIndexLock);
-    }
+    let preflight = assertFinalizationCandidateState({ repositoryRoot, candidate, commitEnv, callerIndexReconciliation,
+      phase: "before pre-commit guard" });
+    reconciledCallerIndexPaths = preflight.paths;
+    callerIndexReconciliationEvidence = preflight.evidence;
+    staleNoopCallerIndexPaths = preflight.stale;
+    const lotQualityEvidence = runCandidateLotQualityGate({ repositoryRoot, candidate, qualityDeltaExemptionReason,
+      qualityExemptions, runCommand });
+    runCandidatePrecommitGuard(runPreCommit, runCommand, commitEnv);
+    return finalizeCandidateCommit({ repositoryRoot, candidate, commitMessage, commitEnv, callerIndexLockTimeoutMs,
+      callerIndexLockSleep, callerIndexReconciliation, recoverySnapshots, reconciledCallerIndexPaths,
+      callerIndexReconciliationEvidence, staleNoopCallerIndexPaths, lotQualityEvidence });
   } finally {
     if (finalizationLock && !finalizationLock.nested) finalizationLock.release();
     if (previousLockToken === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;

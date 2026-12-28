@@ -455,11 +455,25 @@ function detectDocumentationGaming(records) {
     }
     const removedHeadings = record.deletedLines.filter((line) => /^#{1,6}\s+/.test(line));
     if (record.deletedLines.length >= 20 && removedHeadings.length) {
-      const removedTokens = removedHeadings.map((line) => line.replace(/^#+\s+/, "").toLowerCase().split(/\W+/).filter((token) => token.length > 3));
-      const moved = records.some((candidate) => candidate !== record && candidate.path.endsWith(".md")
-        && candidate.addedLines.join(" ").toLowerCase().includes(removedTokens[0]?.join(" ") ?? "\0"));
-      if (!moved) findings.push(makeFinding("documentation-maintainability", "large-section-without-visible-move", record, null,
-        "Une section documentaire volumineuse est supprimée sans destination de déplacement repérée dans le diff.", `deleted-lines=${record.deletedLines.length};heading=${removedHeadings[0]?.trim() ?? "unknown"}`));
+      const beforeStatus = record.beforeText.match(/(?:^|\n)\s*(?:Statut|Status)\s*:\s*`?(CURRENT|CANDIDATE|PLAN|HISTORY|LEGACY)`?/i)?.[1]?.toUpperCase();
+      const candidateSpecRemoval = /^documentation\/specs\/[^/]+\/README_CODEX\.md$/i.test(record.path)
+        && !record.afterText.trim() && (beforeStatus === "CANDIDATE" || beforeStatus === "PLAN");
+      const addedText = records.filter((candidate) => candidate !== record)
+        .flatMap((candidate) => [...candidate.addedLines.map((line) => `${candidate.path} ${line}`)]).join(" ").toLowerCase();
+      const moved = removedHeadings.some((heading) => {
+        const tokens = heading.replace(/^#+\s+/, "").toLowerCase().split(/\W+/).filter((token) => token.length > 3);
+        return tokens.length > 0 && tokens.filter((token) => addedText.includes(token)).length >= Math.min(2, tokens.length);
+      }) || records.some((candidate) => candidate !== record
+        && /\.(?:md|json|mjs|ts)$/i.test(candidate.path)
+        && candidate.addedLines.some((line) => line.includes(record.path)));
+      if (!moved) {
+        const code = candidateSpecRemoval ? "candidate-doc-removed-check-owners" : "large-section-without-visible-move";
+        findings.push(makeFinding("documentation-maintainability", code, record, null,
+          candidateSpecRemoval
+            ? "Un candidat de spécification est supprimé sans destination owner visible dans le diff; vérifier ses consommateurs et transférer les connaissances utiles."
+            : "Une section documentaire volumineuse est supprimée sans destination de déplacement repérée dans le diff.",
+          `deleted-lines=${record.deletedLines.length};heading=${removedHeadings[0]?.trim() ?? "unknown"}`));
+      }
     }
   }
   return findings;

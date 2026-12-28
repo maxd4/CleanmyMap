@@ -205,6 +205,21 @@ test("detects active documentation exclusions and large section loss without rel
   assert.equal(has(analyzeQualityGaming([archived]), "documentation-maintainability", "active-doc-exclusion"), false);
 });
 
+test("qualifies candidate spec removal separately and recognizes an owner handoff", () => {
+  const file = "documentation/specs/example/README_CODEX.md";
+  const beforeText = `Statut : CANDIDATE\n\n## Scope and compatibility\n${"Candidate details for owner transfer.\n".repeat(24)}`;
+  const removed = record(file, [], { beforeText, afterText: "", deletedLines: beforeText.split("\n") });
+  const signal = analyzeQualityGaming([removed]);
+  assert.equal(has(signal, "documentation-maintainability", "candidate-doc-removed-check-owners"), true);
+  assert.equal(has(signal, "documentation-maintainability", "large-section-without-visible-move"), false);
+
+  const owner = record("documentation/specs/README.md", [`Removed candidate details now live in ${file}.`]);
+  assert.equal(has(analyzeQualityGaming([removed, owner]), "documentation-maintainability", "candidate-doc-removed-check-owners"), false);
+
+  const current = record("documentation/specs/active.md", [], { beforeText: "Status: CURRENT\n## Active\n", afterText: "", deletedLines: ["Status: CURRENT", "## Active", ...Array.from({ length: 22 }, (_, i) => `Details ${i}`)] });
+  assert.equal(has(analyzeQualityGaming([current]), "documentation-maintainability", "large-section-without-visible-move"), true);
+});
+
 test("signals edits to gate baselines and policies, without flagging an application value", () => {
   const baseline = record("scripts/checks/complexity-baseline.json", ["  \"ceiling\": 21,"]);
   assert.equal(has(analyzeQualityGaming([baseline]), "integrity-of-quality-gates", "gate-owner-modified"), true);
