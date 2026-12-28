@@ -39,8 +39,6 @@
         "e2e/environmental-goal-allocation-concurrency.mjs",
         "scripts/ci/run-static-candidate-check.mjs",
         "scripts/ci/run-dynamic-candidate-check.mjs",
-        "scripts/**/*.test.mjs",
-        "scripts/**/*.test.js",
         "scripts/ci/capture-bounded-log.mjs",
         "scripts/ci/check-vercel-candidate-deployment.mjs",
         "scripts/ci/vercel-deploy-preflight.mjs",
