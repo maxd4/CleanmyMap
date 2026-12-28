@@ -168,7 +168,7 @@ test("coverage runner invokes related V8 tests for only the selected runtime fil
   assert.equal(command.args.includes("related"), true);
   assert.equal(command.args.some((arg) => arg.startsWith("--coverage.include=")), true);
   assert.equal(command.args.some((arg) => arg.includes("value.test.ts")), false);
-  assert.equal(command.timeout, 180_000);
+  assert.equal(command.timeout, 300_000);
 });
 
 test("coverage runner batches larger runtime lots and aggregates every measured file", async (t) => {
@@ -193,7 +193,7 @@ test("coverage runner batches larger runtime lots and aggregates every measured 
   } });
 
   assert.deepEqual(calls.map((batch) => batch.length), [4, 4, 3]);
-  assert.deepEqual(timeouts, [270_000, 270_000, 240_000]);
+  assert.deepEqual(timeouts, [300_000, 300_000, 300_000]);
   assert.deepEqual(calls.flat(), files);
   assert.equal(report.status, "PASS");
   assert.deepEqual(report.measuredFiles, files);

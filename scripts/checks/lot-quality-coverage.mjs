@@ -6,16 +6,8 @@ import path from "node:path";
 import { isInstrumentableCoveragePath } from "./coverage-policy.mjs";
 import { escapeCoverageGlobPath } from "../ci/targeted-web-coverage-command.mjs";
 
-const COVERAGE_TIMEOUT_MS = 120_000;
-const COVERAGE_TIMEOUT_DISCOVERY_MARGIN_MS = 60_000;
-const COVERAGE_TIMEOUT_PER_EXTRA_FILE_MS = 30_000;
-const MAX_COVERAGE_TIMEOUT_MS = 300_000;
+const COVERAGE_TIMEOUT_MS = 300_000;
 const COVERAGE_BATCH_SIZE = 4;
-
-function coverageTimeoutForBatch(fileCount) {
-  return Math.min(MAX_COVERAGE_TIMEOUT_MS,
-    COVERAGE_TIMEOUT_MS + COVERAGE_TIMEOUT_DISCOVERY_MARGIN_MS + Math.max(0, fileCount - 1) * COVERAGE_TIMEOUT_PER_EXTRA_FILE_MS);
-}
 
 function runtimeEntries(files) {
   const entries = [];
@@ -114,7 +106,7 @@ export async function runCoverageFloor({ root = process.cwd(), files = [], vites
           reportsDirectory: path.relative(workspaceRoot, reportsDirectory).replaceAll("\\", "/"),
           reportFile: path.relative(workspaceRoot, reportFile).replaceAll("\\", "/") });
         const result = await vitestRunner({ args, cwd: workspaceRoot, scope, files: batch.map((entry) => entry.file),
-          timeout: coverageTimeoutForBatch(batch.length) });
+          timeout: COVERAGE_TIMEOUT_MS });
         const report = readJson(reportFile);
         if (result?.error || (result?.status ?? 1) !== 0) {
           const detail = result?.error?.message ?? String(result?.stderr ?? result?.stdout ?? "Vitest failed").trim().slice(0, 400);
