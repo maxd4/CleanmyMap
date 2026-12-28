@@ -39,8 +39,10 @@ import {
   pgTapCounts,
   classifyProofFailure,
   pgtapCliPath,
+  pgtapInstallArgs,
   pgtapDiagnosticArgsForSchema,
   pgtapRuntimeSchemaQueryArgs,
+  parsePgtapRuntimeSchema,
   supabaseNetworkArgs,
   prioritizePaths,
 } from "./run-supabase-sql-proof-process.mjs";
