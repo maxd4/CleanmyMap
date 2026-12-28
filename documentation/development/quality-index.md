@@ -43,6 +43,69 @@ vérifient dans le run CI ou DEVELOPMENT du SHA concerné.
 Prettier/Biome, Snyk Code et Husky/lint-staged ne sont pas ajoutés : les owners
 et raisons de non-duplication sont détaillés dans [Outils qualité externes non ajoutés](./quality-audit-control-inventory.md#outils-qualité-externes-non-ajoutés).
 
+### Accès rapide qualité et preuves
+
+- [Matrice de couverture des contrôles](./quality-check-coverage-matrix.md) — outils, périmètres, producteurs et limites.
+- [Inventaire des contrôles](./quality-audit-control-inventory.md) — owners, commandes et exclusions.
+- [Couverture et qualité des tests](./testing-quality-coverage.md) — politique de tests, couverture et réception.
+
+## Couverture de tests (mesures natives directes)
+
+Statut commun : `OBSERVED_NOT_ATTESTED`. Les nombres ci-dessous sont les
+résultats natifs fournis pour cette note ; aucun manifeste de preuve, SHA de
+candidat ni date d'exécution n'accompagne ces mesures. Ils ne certifient donc
+pas le HEAD actuel. Aucune campagne n'a été relancée pour cette documentation.
+`S/B/F/L` désignent statements, branches, fonctions et lignes ; `—` signifie
+que l'outil n'a pas émis cette mesure.
+
+| Scope / commande directe | Fichiers et tests | Statut observé | Durée | S | B | F | L |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Mobile V8 — `npm run test:coverage -w apps/mobile` | 60/60 fichiers ; 513/513 tests | OBSERVED_NOT_ATTESTED / PASS natif | 14,3 s | 90,36 % (3 227/3 571) | 84,86 % (2 512/2 960) | 88,18 % (911/1 033) | 94,99 % (2 716/2 859) |
+| Python coverage.py (`maintenance/python/.venv`, `--branch`) | 159/159 tests ; total coverage.py 95 % | OBSERVED_NOT_ATTESTED / PASS natif | 97,2 s | — | 88,07 % (657/746 ; 89 partielles) | — | 96,99 % (4 119/4 247 ; 128 manquées) |
+| Node c8 direct (`test:scripts`) | 296 fichiers (290 parallèles + 6 exclusifs) ; 2 286 tests ; 6 échecs ; 5 skips | OBSERVED_NOT_ATTESTED / FAIL natif | 1 541,7 s (25 min 42 s) | 78,54 % (81 788/104 125) | 80,55 % (33 138/41 139) | 83,78 % (4 254/5 077) | 78,54 % (81 788/104 125) |
+| Web V8 — `npm run test:coverage -w apps/web` | 2 286 fichiers passés, 9 en échec, 1 ignoré ; 15 246 tests passés, 20 en échec, 1 ignoré (15 267 au total) | OBSERVED_NOT_ATTESTED / FAIL ; résumé V8 non émis | 1 260,9 s (21 min 01 s) | — | — | — | — |
+
+Les six échecs Node observés incluent un timeout dans
+`quality-audit-catalog.test.mjs`, `maintenance/python/a.py` invoqué par
+`quality-audit-producers.test.mjs`, une erreur `EPERM` de verrouillage Windows
+et `domainForFile is not defined` dans `quality-structure.test.mjs`. Ces
+signatures sont conservées comme résultats historiques et ne sont pas
+requalifiées ici.
+
+Les neuf fichiers Web en échec sont `src/app/api/api-boundary.test.ts`,
+`src/components/actions/action-drawing-map.behavior.test.tsx`,
+`src/components/learn/ai-footprint-methodology-section.behavior.test.tsx`,
+`src/components/maps/leaflet-config.test.ts`,
+`src/components/sections/rubriques/connect-section.test.ts`,
+`src/components/waste/waste-form-contract.test.ts`, `src/lib/auth/sync.test.ts`,
+`src/lib/formatters/score-display-guard.test.ts` et
+`src/lib/spogomi/mixed-division-smoke.contract.test.ts` (chemins relatifs à
+`apps/web/`).
+
+Les wrappers `npm run mobile:coverage`, `npm run test:coverage:python`,
+`npm run test:coverage:node` et `npm run test:coverage` ont été interrompus
+après plus de 300 secondes dans `COVERAGE_REUSABLE_PROOF_SCAN_SECONDS`, pendant
+le parcours de 99 anciens artefacts sous `artifacts/coverage-publication/`.
+Ce blocage appartient au parcours de recherche de preuves réutilisables ; il
+ne remplace ni ne contredit les chiffres directs du tableau et n'est pas
+présenté comme une couverture mesurée par ces wrappers.
+
+## Volumétrie exacte du dépôt suivi
+
+Snapshot fourni de `git ls-files` ; statut `OBSERVED_NOT_ATTESTED`, sans SHA ni
+date de mesure transmis. Les catégories sont celles du relevé fourni.
+
+| Catégorie | Fichiers | Lignes | Taille |
+| --- | ---: | ---: | ---: |
+| Code runtime | 4 617 | 730 524 | 30,13 Mo |
+| Tests | 3 001 | 468 853 | 29,02 Mo |
+| Documentation | 871 | 773 070 | 35,74 Mo |
+| Autres (données, JSON, config, médias) | 210 | 554 593 | 70,71 Mo |
+| **Total suivi** | **8 699** | **2 527 040** | **165,60 Mo** |
+
+Le dépôt GitHub compressé avec son historique est estimé à environ 247 Mo ;
+cette estimation ne correspond pas à la taille des fichiers suivis ci-dessus.
+
 `audit:quality -- all` produit en plus, après les triplets des cinq gates et
 des auxiliaires présents, puis le triplet agrégé, une projection non normative
 dans le même SHA :

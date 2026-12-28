@@ -5,6 +5,9 @@ des propriétaires, configurations et workflows Git. Cette matrice décrit les
 capacités et les chemins de restitution; elle ne certifie pas qu’un outil a
 été exécuté ni qu’un candidat est conforme.
 
+Les mesures directes observées et la volumétrie du dépôt sont consignées avec
+leur statut de preuve dans la [synthèse Quality Index](./quality-index.md).
+
 La référence de code pour l’inventaire et les dispositions est
 [`quality-control-inventory.mjs`](../../scripts/audits/quality-control-inventory.mjs).
 La suite `quality-control-inventory.test.mjs` vérifie les entrées `check:`,
