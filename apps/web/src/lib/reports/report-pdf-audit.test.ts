@@ -79,7 +79,7 @@ describe("auditReportPdf", () => {
   it("flags an extractable value mismatch without claiming anything about scientific meaning", async () => {
     pdfMocks.getDocument.mockReturnValue({ promise: Promise.resolve({
       numPages: 1,
-      getPage: async () => ({ getTextContent: async () => ({ items: [{ str: "12 kg" }] }) }),
+      getPage: async () => ({ getTextContent: async () => ({ items: [{ str: "112.5 kg" }] }) }),
     }), destroy: vi.fn(async () => undefined) });
     const result = await auditReportPdf(pdf(), source());
     expect(result.checks.find((check) => check.id === "metric.waste.mass")).toMatchObject({ status: "NON_CONFORME", expected: "12.5 kg" });

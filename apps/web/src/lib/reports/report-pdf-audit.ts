@@ -138,6 +138,11 @@ function cleanText(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
 }
 
+function hasDelimitedToken(text: string, token: string): boolean {
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\d.,])${escaped}(?![\\p{L}\\d.,])`, "u").test(text);
+}
+
 function configurationFieldChecks(configuration: Record<string, unknown>, text: string, hasText: boolean): ReportPdfAuditCheck[] {
   return ["scopeKind", "language"].flatMap((key) => {
     const expected = configuration[key];
@@ -174,7 +179,8 @@ function metricCheck(metric: Record<string, unknown>, text: string, hasText: boo
     new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 8 }).format(metric.value as number),
     new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(metric.value as number),
   ].map(cleanText);
-  const present = numericCandidates.some((candidate) => text.includes(candidate)) && text.includes(cleanText(metric.unit as string));
+  const present = numericCandidates.some((candidate) => hasDelimitedToken(text, candidate))
+    && hasDelimitedToken(text, cleanText(metric.unit as string));
   return { id: `metric.${metric.id}`, label: `Valeur et unité : ${metric.id}`, status: !hasText ? "NON_VERIFIABLE" : present ? "CONFORME" : "NON_CONFORME", kind: "DETERMINISTE", severity: present ? null : "majeure", expected, extracted: present ? expected : null };
 }
 
