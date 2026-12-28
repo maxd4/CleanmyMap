@@ -153,6 +153,45 @@ neuf avec `createRejectedCookieConsentStorageState(baseURL)` avant
 `newPage()`/navigation. Les captures automatisées réutilisent le même helper ;
 les environnements distants ne reçoivent aucun état synthétique.
 
+### Parcours protégés et mesures de routes Web
+
+Les tests unitaires, de composants et d'API peuvent prouver les contrats locaux
+d'AuthZ, de brouillon, de géolocalisation, de fichier ou de partage qu'ils
+exécutent. Ils ne prouvent pas à eux seuls une session Clerk Development, un
+rôle réellement provisionné, une permission navigateur accordée/refusée, ni
+une mutation persistée. Toute preuve de session réelle doit utiliser le
+harness Clerk Development officiel et un compte déjà autorisé ; toute preuve
+de mutation PostgreSQL doit rester dans la lane Supabase éphémère. Le statut
+`NOT_RUN` ou `SUSPENDED` de ces preuves ne peut pas être remplacé par le résultat
+d'un test unitaire ou par une sélection de projet navigateur.
+
+Le runner local `scripts/performance/measure-browser-routes.mjs` mesure les
+routes `/`, `/actions/map`, `/actions/new` et `/reports`, les trois modes
+d'affichage, et les moteurs explicitement sélectionnés. Il exige un candidat
+`DYNAMIC_CANDIDATE` attesté, un build `next-start-candidate-build` dont les
+assets servis correspondent au build, un viewport desktop fixe de 1440 × 900
+et au moins cinq répétitions (cinq à vingt). Conserver le SHA, les versions de
+moteurs, l'hôte/OS, les routes, les modes, les répétitions, le profil serveur,
+le dataset et le type de cache avec les résultats ; comparer seulement des
+groupes aux entrées compatibles. Le contexte neuf et le rechargement du même
+contexte ne signifient pas que les caches serveur, système ou réseau sont
+vides.
+
+Le fixture cartographique synthétique de 200 actions mesure le rendu UI ; son
+interception désactive le cache HTTP et ne prouve ni le contrat de données
+réel, ni une comparaison froid/chaud. INP n'est pas mesuré sans interaction
+représentative ; les tâches longues ne sont pas un substitut à INP. Le heap
+JavaScript Chromium exclut la mémoire navigateur/GPU/native et n'est pas
+comparable aux moteurs qui n'exposent pas cette API. Ne pas déduire une
+compatibilité Safari/iOS réelle de WebKit, un coût CPU comparable, une économie
+d'énergie ou une optimisation sans mesures compatibles avant/après.
+
+Les mesures de routes anonymes ne prouvent pas les parcours authentifiés.
+Clerk, les permissions navigateur et les mutations persistées sont des
+dimensions séparées ; les validations suspendues par la politique E2E restent
+`SUSPENDED / NOT_RUN` et ne sont ni réactivées ni remplacées par une mesure de
+performance.
+
 ### Budgets et sorties temporaires
 
 Une campagne Playwright lourde acquiert d'abord son verrou de campagne, puis
