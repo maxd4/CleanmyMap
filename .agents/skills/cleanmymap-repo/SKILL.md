@@ -19,7 +19,10 @@ active cross-session blockers or risks) using the contract in
 
 For a task, inspect current Git state and the applicable scoped instructions;
 read the actual owner contract, implementation, consumers and relevant tests.
-QMD is optional discovery only. Apply
+Discover sources in the current checkout with `rg` or `git grep`, then read
+the owning files directly and follow the progressive N0–N5 context retrieval
+in [`agent-memory-governance.md`](../../../documentation/operations/agent-memory-governance.md).
+QMD is no longer maintained or used by default. Apply
 [`validation-execution-guardrails.md`](../../../documentation/development/validation-execution-guardrails.md)
 to test scope, evidence reuse, retries and final-candidate validation.
 

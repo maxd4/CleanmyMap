@@ -6,7 +6,7 @@ Ce document complète le noyau impératif de [AGENTS.md](../../AGENTS.md). Les r
 
 | Source et obligation | Destination canonique | Conservation |
 |---|---|---|
-| Hiérarchie des instructions, sources canoniques, récupération progressive et QMD facultatif | [AGENTS.md — Priorité du dépôt](../../AGENTS.md#priorité-du-dépôt) | Conservé à la racine; QMD reste découverte facultative et ne remplace jamais la source |
+| Hiérarchie des instructions, sources canoniques et récupération progressive N0–N5 | [AGENTS.md — Priorité du dépôt](../../AGENTS.md#priorité-du-dépôt), [gouvernance mémoire](agent-memory-governance.md) | Pour découvrir le checkout courant, privilégier `rg` ou `git grep` puis lire les owners directement; QMD n'est plus maintenu ni utilisé par défaut |
 | Session : bootstrap/budget au début, close en fin, SHA de départ, périmètre et STOP CONDITION | [AGENTS.md — Priorité du dépôt](../../AGENTS.md#priorité-du-dépôt), R05 | Commandes de session à la racine; note de session locale, sans registre global |
 | R01 conception : owner, invariants, consommateurs directs/indirects, contrats, critères et arrêt | [AGENTS.md — R01](../../AGENTS.md#r01--développement-produit-par-défaut), présent détail | Cinq étapes et critères préalables conservés ci-dessous |
 | R01 livraison complète : code, consommateurs, registres, AuthZ, tests et CURRENT; préflight SQL | [AGENTS.md — R01](../../AGENTS.md#r01--développement-produit-par-défaut), [apps/web/supabase/AGENTS.md](../../apps/web/supabase/AGENTS.md) | Implémentation complète exigée; signatures/types/contraintes/grants/fixtures restent au owner SQL |

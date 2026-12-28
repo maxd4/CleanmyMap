@@ -157,7 +157,11 @@ et ne prouve pas l'exhaustivité des consommateurs.
    statiques directes uniquement (hors appels HTTP/RPC par chaîne littérale).
 4. Compléter les imports statiques par la recherche des routes HTTP, RPC,
    tables, clés de stockage, jobs, imports dynamiques et références littérales.
-   QMD et GitNexus restent des aides facultatives selon TESTING.md.
+   Pour découvrir les sources du checkout courant, privilégier `rg` ou
+   `git grep`, puis lire directement les owners selon la récupération
+   progressive N0→N5 de [la gouvernance mémoire](../operations/agent-memory-governance.md).
+   QMD n'est plus maintenu ni utilisé par défaut. GitNexus reste une aide
+   facultative selon TESTING.md.
 5. Lire les tests pertinents et les contrats CURRENT propriétaires. La
    découverte ciblée ne dispense ni des lectures intégrales exigées en revue
    de commits, ni des validations de frontières sensibles.
