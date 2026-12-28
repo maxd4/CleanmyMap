@@ -87,6 +87,29 @@ test("quality gaming compares a base ref with the current worktree candidate", (
   assert.equal(has(analyzeQualityGaming(records), "complexity/functionLength", "compressed-source-line"), true);
 });
 
+test("quality gaming includes explicitly selected untracked files as additions", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-gaming-untracked-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["config", "user.name", "Quality fixture"], { cwd: root });
+  execFileSync("git", ["config", "user.email", "quality@example.invalid"], { cwd: root });
+  fs.writeFileSync(path.join(root, "README.md"), "base\n");
+  execFileSync("git", ["add", "--", "README.md"], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "base"], { cwd: root });
+  const baseRef = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const file = "scripts/new-module.mjs";
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  const compressed = `export const result = 1; ${"const value = result; ".repeat(12)}`;
+  fs.writeFileSync(path.join(root, file), `${compressed}\n`);
+
+  const records = collectChangedRecords({ baseRef, files: [file] }, root);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].status, "A");
+  assert.equal(records[0].beforeText, "");
+  assert.equal(records[0].afterText, `${compressed}\n`);
+  assert.equal(has(analyzeQualityGaming(records), "complexity/functionLength", "compressed-source-line"), true);
+});
+
 test("detects net top-heavy displacement into a neighbor approaching REVIEW", () => {
   const sourceBefore = Array.from({ length: 120 }, (_, index) => `const sourceLine${index} = ${index};`).join("\n");
   const sourceAfter = Array.from({ length: 90 }, (_, index) => `const sourceLine${index} = ${index};`).join("\n");

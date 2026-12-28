@@ -80,6 +80,24 @@ test("files outside the exact lot list are never passed to any engine", async (t
   assert.equal(report.files.includes(foreignFile), false);
 });
 
+test("live lot quality blocks a quality-gaming signal in an untracked selected file", async (t) => {
+  const root = createRepository(t);
+  const newFile = "scripts/new-module.mjs";
+  fs.mkdirSync(path.dirname(path.join(root, newFile)), { recursive: true });
+  const compressed = `export const result = 1; ${"const value = result; ".repeat(12)}`;
+  fs.writeFileSync(path.join(root, newFile), `${compressed}\n`);
+  const engines = cleanEngines();
+  delete engines.gamingRunner;
+
+  const report = await runLotQualityDelta({ root, files: [newFile], ...engines });
+
+  assert.equal(report.status, "FAIL");
+  assert.ok(report.gaming.findings.some((finding) => finding.path === newFile
+    && finding.code === "compressed-source-line"));
+  assert.ok(report.violations.some((violation) => violation.family === "quality-gaming/compressed-source-line"
+    && violation.file === newFile));
+});
+
 test("new top-heavy REVIEW crossing fails on the selected file", () => {
   const beforeRows = [{ file: assignedFile, kind: "runtime", lines: 599, bytes: 1000 }];
   const afterRows = [{ file: assignedFile, kind: "runtime", lines: 601, bytes: 1000 }];

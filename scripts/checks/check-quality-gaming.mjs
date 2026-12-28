@@ -131,8 +131,8 @@ function readAfterText(absolute, blobMap, normalized, candidateRef) {
   catch (error) { if (error?.code === "ENOENT") return ""; throw error; }
 }
 
-function diffForFile(normalized, beforeText, afterText, baseRef, candidateRef, root = ROOT) {
-  if (!baseRef && !beforeText) {
+function diffForFile(normalized, beforeText, afterText, baseRef, candidateRef, root = ROOT, isAdded = false) {
+  if (isAdded || (!baseRef && !beforeText)) {
     const lines = afterText.split(/\r?\n/);
     return `@@ -0,0 +1,${lines.length} @@\n${lines.map((line) => `+${line}`).join("\n")}`;
   }
@@ -143,27 +143,35 @@ function diffForFile(normalized, beforeText, afterText, baseRef, candidateRef, r
   return runGit([...args, "--", normalized], { cwd: root });
 }
 
-function readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef, root = ROOT) {
+function readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef, root = ROOT, isAdded = false) {
   const { normalized, absolute } = safeRepositoryPath(file, root);
   if (!SOURCE_EXTENSIONS.test(normalized) && !normalized.endsWith(".md") && !normalized.endsWith(".json")) return null;
-  const beforeText = beforeBlobs.get(normalized) ?? "";
+  const beforeText = isAdded ? "" : beforeBlobs.get(normalized) ?? "";
   const afterText = readAfterText(absolute, afterBlobs, normalized, candidateRef);
   const sourceBytes = Buffer.byteLength(beforeText, "utf8") + Buffer.byteLength(afterText, "utf8");
   if (sourceBytes > MAX_FILE_BYTES) throw new Error(`quality-gaming file exceeds ${MAX_FILE_BYTES} bytes: ${normalized}`);
-  const delta = parseDiffLines(diffForFile(normalized, beforeText, afterText, baseRef, candidateRef, root));
-  return delta.addedLines.length || delta.deletedLines.length ? { path: normalized, beforeText, afterText, sourceBytes, ...delta } : null;
+  const delta = parseDiffLines(diffForFile(normalized, beforeText, afterText, baseRef, candidateRef, root, isAdded));
+  return delta.addedLines.length || delta.deletedLines.length
+    ? { path: normalized, status: isAdded ? "A" : undefined, beforeText, afterText, sourceBytes, ...delta }
+    : null;
 }
 
 function readChangedFiles({ baseRef = null, candidateRef = null, files = null } = {}, root = ROOT) {
   const paths = getChangedPaths(baseRef, candidateRef, files);
   if (paths.length > MAX_FILES) throw new Error(`quality-gaming scope exceeds ${MAX_FILES} files.`);
   const normalizedPaths = paths.map((file) => safeRepositoryPath(file, root).normalized);
+  const indexedPaths = candidateRef
+    ? new Set()
+    : new Set(runGit(["ls-files", "-z", "--", ...normalizedPaths], { cwd: root }).split("\0").filter(Boolean));
   const beforeBlobs = readGitBlobs(baseRef ?? "HEAD", normalizedPaths, { cwd: root });
   const afterBlobs = candidateRef ? readGitBlobs(candidateRef, normalizedPaths, { cwd: root }) : null;
   let totalBytes = 0;
   const records = [];
   for (const file of paths) {
-    const record = readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef, root);
+    const normalized = normalizePath(file);
+    const absolute = safeRepositoryPath(normalized, root).absolute;
+    const isAdded = !candidateRef && !indexedPaths.has(normalized) && fs.existsSync(absolute);
+    const record = readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef, root, isAdded);
     if (!record) continue;
     totalBytes += record.sourceBytes;
     if (totalBytes > MAX_TOTAL_BYTES) throw new Error("quality-gaming diff exceeds its bounded text budget.");
