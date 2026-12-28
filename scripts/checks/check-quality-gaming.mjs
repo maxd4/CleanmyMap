@@ -154,7 +154,7 @@ function readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef, r
 }
 
 function readChangedFiles({ baseRef = null, candidateRef = null, files = null } = {}, root = ROOT) {
-  const paths = getChangedPaths(baseRef, candidateRef, files, { cwd: root });
+  const paths = getChangedPaths(baseRef, candidateRef, files);
   if (paths.length > MAX_FILES) throw new Error(`quality-gaming scope exceeds ${MAX_FILES} files.`);
   const normalizedPaths = paths.map((file) => safeRepositoryPath(file, root).normalized);
   const beforeBlobs = readGitBlobs(baseRef ?? "HEAD", normalizedPaths, { cwd: root });
