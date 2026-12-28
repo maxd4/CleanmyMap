@@ -29,6 +29,8 @@ describe("fictional reference action report fixture", () => {
     expect(repeated.payload).toEqual(fixture.payload);
     expect(repeated.gpx.metadata).toEqual(fixture.gpx.metadata);
     expect(fixture.payload.wasteKg).toBe(95);
+    expect(fixture.payload.wasteBreakdown?.recyclablesKg).toBe(24);
+    expect(fixture.payload.wasteBreakdown?.characterizationKg?.plastic).toBeUndefined();
     expect(fixture.payload.cigaretteButts).toBe(5000);
     expect(fixture.payload.volunteersCount).toBe(24);
     expect(fixture.payload.preparationData?.organizationalRelations?.expectedTeamCount).toBe(2);

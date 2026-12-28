@@ -90,7 +90,7 @@ export async function buildReferenceActionFixture() {
     glassKg: 32,
     recyclablesKg: 24,
     householdWasteKg: 39,
-    characterizationKg: { glass: 32, plastic: 24 },
+    characterizationKg: { glass: 32 },
   } satisfies NonNullable<ActionContractCreatePayload["metadata"]["wasteBreakdown"]>;
   const preparationData = {
     actionTitle: "[TEST] Opération Paris Propre 2026",
