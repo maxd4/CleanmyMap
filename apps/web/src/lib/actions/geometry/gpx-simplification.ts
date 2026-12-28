@@ -3,8 +3,8 @@ import type { GeodesicCoordinate } from "@/lib/geo/geodesic-distance";
 export const MAX_GPX_POINTS = 400;
 export const MAX_GPX_POINT_ERROR_METERS = 1;
 export const MAX_GPX_LENGTH_LOSS_RATIO = 0.02;
-export const GPX_ANCHOR_DISTANCE_METERS = 15;
-export const GPX_ANCHOR_TIME_MILLISECONDS = 30_000;
+const GPX_ANCHOR_DISTANCE_METERS = 15;
+const GPX_ANCHOR_TIME_MILLISECONDS = 30_000;
 const EARTH_RADIUS_METERS = 6_371_008.8;
 const MAX_SIMPLIFICATION_COMPARISONS = 1_000_000;
 

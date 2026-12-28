@@ -33,7 +33,7 @@ type RouteEventSnapshot = {
   attendanceByEventId: Map<string, RouteEventAttendance>;
 };
 
-export const ROUTE_EVENT_FUTURE_CONTEXT_DAYS = 21;
+const ROUTE_EVENT_FUTURE_CONTEXT_DAYS = 21;
 
 function isoDateDaysFromNow(now: Date, days: number): string {
   const value = new Date(now);

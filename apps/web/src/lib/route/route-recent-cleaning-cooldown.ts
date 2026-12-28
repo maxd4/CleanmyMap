@@ -15,7 +15,7 @@ export type RouteRecentCleaningCooldownSourceStatus =
   | "partial"
   | "unavailable";
 
-export type RouteRecentCleaningCooldownOutcome =
+type RouteRecentCleaningCooldownOutcome =
   | "recently_cleaned_within_cooldown"
   | "observation_overrode_cooldown"
   | "outside_cooldown_window"

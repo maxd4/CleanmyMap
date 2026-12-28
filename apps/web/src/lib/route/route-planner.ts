@@ -86,7 +86,7 @@ export type RoutePlannerResult = {
   };
 };
 
-export type RoutePlannerCandidateEvaluation = {
+type RoutePlannerCandidateEvaluation = {
   candidateId: string;
   step: number;
   incrementalDistanceKm: number;
@@ -182,7 +182,7 @@ function compareCandidates(
   return 0;
 }
 
-export type EvaluatedRoutePlannerCandidate = Omit<RoutePlannerCandidateEvaluation, "candidateId" | "step"> & {
+type EvaluatedRoutePlannerCandidate = Omit<RoutePlannerCandidateEvaluation, "candidateId" | "step"> & {
   candidate: RoutePlannerCandidate;
 };
 

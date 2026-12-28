@@ -45,7 +45,7 @@ function totalPathDistanceKm(
   return distance + (end ? routeDistanceKm(previous, end) : 0);
 }
 
-export function optimizeSelectedStopsOrder(params: RouteOrderContext & {
+function optimizeSelectedStopsOrder(params: RouteOrderContext & {
   stops: PlannedRouteStop[];
   evaluateOrder: (candidates: readonly RoutePlannerCandidate[]) => EvaluatedRouteOrder | null;
   maxPasses?: number;
@@ -155,7 +155,7 @@ function bestInsertionForCandidate(params: {
 }
 
 /** Use 2-opt savings for a bounded, budget-safe insertion pass, then lightly tidy its final order. */
-export function refillRouteWithBudget(params: {
+function refillRouteWithBudget(params: {
   optimized: RouteOrderOptimization;
   remainingCandidates: readonly RoutePlannerCandidate[];
   maxStops: number;

@@ -48,7 +48,7 @@ import type {
   ActionMaterialSuggestion,
   ActionPreparationChecklistItem,
   ActionOrganizationalRelations,
-  ActionRefreshmentsProvided,
+  ActionRefreshmentsProvided, ActionDeclaredSessionSummary,
 } from "./preparation-contract";
 import type { ActionInterventionModeSelection } from "./intervention-mode";
 
@@ -328,7 +328,7 @@ export type ActionPreparationData = {
     license: "ODbL";
     sourceUrl: string;
   };
-} & import("./preparation-contract").ActionDeclaredSessionSummary;
+} & ActionDeclaredSessionSummary;
 
 export type ActionFieldRoleIntention = {
   userId: string;

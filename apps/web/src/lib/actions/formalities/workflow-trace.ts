@@ -50,7 +50,7 @@ export type ActionFormalitiesTrace = {
 
 const ACTION_DEPENDENCY_FINGERPRINT_VERSION = "canonical-v3" as const;
 
-export function normalizeDependencyValue(value: string | null | undefined): string | null {
+function normalizeDependencyValue(value: string | null | undefined): string | null {
   const normalized = value?.trim() ?? "";
   return normalized.length > 0 ? normalized : null;
 }

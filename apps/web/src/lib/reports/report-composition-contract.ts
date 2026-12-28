@@ -1,7 +1,7 @@
 import type { ModuleState, ReportModuleId } from "./report-pdf-data";
 
 /** Module ownership for chapters shared by the native PDF and external AI package. */
-export const REPORT_CHAPTER_MODULE: Readonly<Record<string, ReportModuleId | null>> = {
+const REPORT_CHAPTER_MODULE: Readonly<Record<string, ReportModuleId | null>> = {
   "synthese-executive": null,
   "resultats-terrain": null,
   "perimetre-rapport": null,

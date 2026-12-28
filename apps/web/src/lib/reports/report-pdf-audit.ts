@@ -11,8 +11,8 @@ export const REPORT_PDF_AUDIT_LIMITS = {
 
 const ZIP_DECOMPRESSION_INPUT_CHUNK_BYTES = 256;
 
-export type ReportPdfAuditStatus = "CONFORME" | "NON_CONFORME" | "NON_VERIFIABLE" | "NON_APPLICABLE";
-export type ReportPdfAuditCheck = {
+type ReportPdfAuditStatus = "CONFORME" | "NON_CONFORME" | "NON_VERIFIABLE" | "NON_APPLICABLE";
+type ReportPdfAuditCheck = {
   id: string;
   label: string;
   status: ReportPdfAuditStatus;

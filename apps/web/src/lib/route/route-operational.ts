@@ -1,5 +1,4 @@
 export { getPublicOperationalRouteSegments } from "./route-operational-public-projection";
-export type { PublicOperationalRoute } from "./route-operational-public-projection";
 import { projectMeetingPointFromGeometry } from "./route-operational-meeting-point";
 export {
   getOperationalRouteMeetingPoint,

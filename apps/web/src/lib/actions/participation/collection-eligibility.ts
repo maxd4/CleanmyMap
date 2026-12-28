@@ -30,16 +30,6 @@ export function selectQuoteEligible<T>(
     : [];
 }
 
-export function hasEligibilityMeasurementConflict(
-  eligibility: CollectionMetricEligibility,
-  hasPositiveMetricMeasurement: boolean,
-  version: CollectionEligibilityVersion | null,
-  requireCollectedMeasurements: boolean,
-): boolean {
-  return (version !== null || requireCollectedMeasurements) && hasPositiveMetricMeasurement &&
-    (eligibility === "no" || (requireCollectedMeasurements && eligibility !== "yes"));
-}
-
 export function hasAnyEligibilityMeasurementConflict<T>(
   participants: T[],
   eligibilityOf: (participant: T) => CollectionMetricEligibility,
@@ -50,10 +40,8 @@ export function hasAnyEligibilityMeasurementConflict<T>(
   return participants.some((participant) => {
     const eligibility = eligibilityOf(participant);
     const hasPositiveMeasurement = hasPositiveMetricMeasurement(participant);
-    return version === "metric-eligibility-v1"
-      ? hasEligibilityMeasurementConflict(eligibility, hasPositiveMeasurement, version, requireCollectedMeasurements)
-      : (version !== null || requireCollectedMeasurements) && hasPositiveMeasurement &&
-        (eligibility === "no" || (requireCollectedMeasurements && eligibility !== "yes"));
+    return (version !== null || requireCollectedMeasurements) && hasPositiveMeasurement &&
+      (eligibility === "no" || (requireCollectedMeasurements && eligibility !== "yes"));
   });
 }
 

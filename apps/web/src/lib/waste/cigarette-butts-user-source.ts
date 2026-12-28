@@ -194,7 +194,7 @@ export function inferExplicitMeasurementFields(
   );
 }
 
-export function scalarMeasurementField(
+function scalarMeasurementField(
   source: CigaretteButtsInputSource,
 ): CigaretteButtsMeasurementField | null {
   if (source === "count") return "cigaretteButtsCount";

@@ -1,4 +1,4 @@
-export const ROUTE_EVACUATION_REFERENCE_RADIUS_METERS = 1_500;
+const ROUTE_EVACUATION_REFERENCE_RADIUS_METERS = 1_500;
 
 export type RouteEvacuationReferenceCandidate = {
   id: string;
@@ -12,7 +12,7 @@ export type RouteEvacuationReferenceCandidate = {
   };
 };
 
-export type RouteEvacuationReference = RouteEvacuationReferenceCandidate & {
+type RouteEvacuationReference = RouteEvacuationReferenceCandidate & {
   distanceMeters: number;
 };
 

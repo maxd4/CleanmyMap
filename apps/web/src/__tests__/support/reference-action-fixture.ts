@@ -7,7 +7,7 @@ import { normalizeActionVolunteerParticipationFromTotal } from "@/lib/actions/vo
 import { createActionSchema } from "@/lib/validation/action-schemas";
 import type { ActionPhotoAsset } from "@/lib/actions/types";
 
-export const REFERENCE_ACTION_ID = "00000000-0000-4000-8000-000000000016";
+const REFERENCE_ACTION_ID = "00000000-0000-4000-8000-000000000016";
 export const REFERENCE_ACTION_DATE = "2026-12-19";
 
 export const REFERENCE_ACTION_TEAMS = [
