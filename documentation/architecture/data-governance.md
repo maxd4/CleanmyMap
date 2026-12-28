@@ -1042,38 +1042,14 @@ rapports ne lisent pas les demandes privées et ne comptent que ces preuves
 encore correspondantes. Une observation ne transforme pas la déclaration en
 certification d'accessibilité ou en présence.
 
-## Effectif présent et personnes ayant ramassé — CURRENT
-
-`actions.volunteers_count` et les colonnes de composition décrivent l'effectif
-physiquement présent. `actions.collectors_count` est un décompte facultatif des
-personnes ayant réellement ramassé : `NULL` signifie non renseigné. Le statut
-individuel associé à une présence confirmée est porté par
-`action_participants.collection_status` (`collected`, `not_collected`, `NULL`
-= inconnu). Ces faits ne remplacent pas la présence confirmée ni la source de
-progression ludique. Les contributions historiques sans version
-`collectors-v1` gardent leur projection antérieure.
-Le domaine de projection prend également en charge le contrat explicite
-`metric-eligibility-v1`, avec un état `yes`, `no` ou `unknown` indépendant pour
-les déchets et les mégots. Un état absent ou `unknown` ne devient jamais `yes`;
-une mesure personnelle ne prouve que sa propre métrique. Les lignes persistées
-actuelles restent au contrat partagé `collection_status` et sont lues selon
-leur version historique.
-Pour les nouvelles saisies, le total présent préremplit le décompte des
-ramasseurs par hypothèse visible et le suit jusqu'à une modification manuelle.
-La provenance est conservée dans `[cmm-meta]` :
-`participant_total_default` identifie le défaut proposé, `user_confirmed` une
-valeur saisie ou modifiée par l'utilisateur, et
-`historical_default_accepted` l'acceptation explicite du total comme défaut
-historique. Ces deux provenances de défaut exigent que le décompte corresponde
-au total présent. Les lignes historiques sans provenance restent
-`historical_unknown` et ne reçoivent pas cette hypothèse à leur ouverture ; un
-`NULL` historique reste `NULL` à la simple lecture. Les saisies du bilan
-conservent `NULL` pour les catégories inconnues ; une catégorie partielle reste
-typée sans adulte ni unités opérationnelles dérivés. Voir aussi
-[`SCIENTIFIC_PROTOCOL.md`](../product/SCIENTIFIC_PROTOCOL.md) pour le contrat
-de calcul et [`methodologie-carte-actions.md`](../product/methodologie-carte-actions.md)
-pour son interprétation produit.
-
 La persistance des révisions durables et les droits de claim ou de choix d'un
 bénéficiaire restent `PLAN` (R6/R10). C1 ne crée ni bénéficiaire ni historique
 de révision et n'en dépend pas.
+
+## Effectif présent et collecte réellement effectuée
+
+Le contrat de saisie, de provenance et de projection de l'effectif et de la
+collecte est maintenu dans la section [Effectif présent et collecte réellement
+effectuée — CURRENT](../product/methodologie-carte-actions.md#effectif-présent-et-collecte-réellement-effectuée--current).
+Les facteurs et règles de calcul scientifiques restent définis dans
+[`SCIENTIFIC_PROTOCOL.md`](../product/SCIENTIFIC_PROTOCOL.md).
