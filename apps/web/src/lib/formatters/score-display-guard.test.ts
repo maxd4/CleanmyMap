@@ -15,10 +15,11 @@ const BUBBLE_ANCHOR_CONVERSION_FILE = resolve(
 );
 const BUBBLE_ANCHOR_PERCENT_CONVERSION =
   /^\s*const desired(?:Left|Top) = \(params\.anchorPosition\.(?:left|top)Percent \/ 100\) \* (?:params\.)?container(?:Width|Height);\s*$/;
-const AI_COLLECTION_SCENARIO_PANEL_FILE = resolve(
-  __dirname,
-  "../../components/learn/ai-collection-scenario-panel.tsx",
-);
+const AI_COLLECTION_SCENARIO_FILES = [
+  "ai-collection-scenario-panel.tsx",
+  "ai-collection-scenario-calculations.ts",
+  "ai-collection-scenario-form.ts",
+].map((file) => resolve(__dirname, `../../components/learn/${file}`));
 const PRIVATE_PRICE_CENTS_CONVERSION_FILE = resolve(
   __dirname,
   "../../components/actions/action-declaration/utils/private-price-hydration.ts",
@@ -27,6 +28,13 @@ const PRIVATE_PRICE_CENTS_CONVERSION =
   /^\s*return \{ status: "paid", euros: String\(body\.amountCents \/ 100\), loadState: "loaded" \};\s*$/;
 const AI_COLLECTION_PERCENT_CONVERSION =
   /(?:buttTreatmentFraction|percent|recyclePercent|treatmentPercent|yieldPercent|0\), 0\)|typeof parsed === "number" && parsed <= 100 \? parsed)\s*\/\s*100\b/;
+const AI_COLLECTION_RECYCLE_SHARE_CONVERSION =
+  /^\s*const recycleShare = \(share \* recyclePercent\) \/ 100;\s*$/;
+const AI_COLLECTION_DECLARED_SHARE_CONVERSION = /^\s*\) \/ 100;\s*$/;
+const AI_COLLECTION_CALCULATIONS_FILE = resolve(
+  __dirname,
+  "../../components/learn/ai-collection-scenario-calculations.ts",
+);
 const THEORETICAL_RELEVANCE_CARD = resolve(
   __dirname,
   "../../components/sections/rubriques/route/components/route-pollution-relevance-card.tsx",
@@ -54,7 +62,7 @@ const AUTHORIZED_THEORETICAL_INDEX = [
   {
     file: resolve(
       __dirname,
-      "../../components/sections/rubriques/route/components/route-map.tsx",
+      "../../components/sections/rubriques/route/components/route-map-risk-layer.tsx",
     ),
     pattern: /(?:opacity: 0\.3 \+ \(Math\.max\(0, Math\.min\(100, value\)\) \/ 100\) \* 0\.55|heatmapCategoryLabel\(category, fr\).*Math\.round\(value\).*\/\s*100)/,
   },
@@ -78,8 +86,11 @@ function isForbiddenLegacyScoreLine(file: string, line: string): boolean {
     return false;
   }
   if (
-    file === AI_COLLECTION_SCENARIO_PANEL_FILE &&
-    AI_COLLECTION_PERCENT_CONVERSION.test(line)
+    AI_COLLECTION_SCENARIO_FILES.includes(file) &&
+    (AI_COLLECTION_PERCENT_CONVERSION.test(line) ||
+      (file === AI_COLLECTION_CALCULATIONS_FILE &&
+        (AI_COLLECTION_RECYCLE_SHARE_CONVERSION.test(line) ||
+          AI_COLLECTION_DECLARED_SHARE_CONVERSION.test(line))))
   ) {
     return false;
   }
@@ -170,7 +181,7 @@ describe("score display guard", () => {
     ).toBe(false);
     expect(
       isAuthorizedTheoreticalIndex(
-        resolve(__dirname, "../../components/sections/rubriques/route/components/route-map.tsx"),
+        resolve(__dirname, "../../components/sections/rubriques/route/components/route-map-risk-layer.tsx"),
         "Score historique : ${Math.round(value)} / 100",
       ),
     ).toBe(false);
@@ -214,5 +225,28 @@ describe("score display guard", () => {
         "Note sur 100",
       ),
     ).toBe(true);
+  });
+
+  it("keeps AI collection percentage conversions allowed only in their scenario modules", () => {
+    for (const file of AI_COLLECTION_SCENARIO_FILES) {
+      expect(
+        isForbiddenLegacyScoreLine(file, "const share = percent / 100;"),
+      ).toBe(false);
+    }
+    expect(
+      isForbiddenLegacyScoreLine(
+        join(__dirname, "unrelated-component.tsx"),
+        "const share = percent / 100;",
+      ),
+    ).toBe(true);
+    expect(
+      isForbiddenLegacyScoreLine(
+        AI_COLLECTION_CALCULATIONS_FILE,
+        "const recycleShare = (share * recyclePercent) / 100;",
+      ),
+    ).toBe(false);
+    expect(
+      isForbiddenLegacyScoreLine(AI_COLLECTION_CALCULATIONS_FILE, ") / 100;"),
+    ).toBe(false);
   });
 });

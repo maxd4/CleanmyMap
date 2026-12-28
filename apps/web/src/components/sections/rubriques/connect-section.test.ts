@@ -59,6 +59,10 @@ const chatMessageItemSource = readFileSync(
   new URL("../../chat/ui/chat-message-item.tsx", import.meta.url),
   "utf8",
 );
+const chatMessagePartsSource = readFileSync(
+  new URL("../../chat/ui/chat-message-parts.tsx", import.meta.url),
+  "utf8",
+);
 const topicGraphSource = readFileSync(
   new URL("../../chat/topic-network-graph.tsx", import.meta.url),
   "utf8",
@@ -222,7 +226,7 @@ describe("Messagerie navigation shell", () => {
     expect(chatHeaderSource).not.toContain("Actualisation");
     expect(chatHeaderSource).toContain('{isLive ? (');
     expect(chatMessageItemSource).toContain("useReducedMotion");
-    expect(chatMessageItemSource).toContain('displayMode !== "sobre"');
+    expect(chatMessagePartsSource).toContain('displayMode !== "sobre"');
     expect(topicGraphSource).toContain("useReducedMotion");
     expect(topicGraphSource).toContain('displayMode !== "sobre"');
   });

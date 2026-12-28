@@ -209,6 +209,17 @@ vi.mock("react-leaflet", () => ({
   },
   TileLayer: () => null,
   useMap: () => mapState.map,
+  useMapEvents: (handlers: Record<string, (event: unknown) => void>) => {
+    const map = mapState.map;
+    React.useEffect(() => {
+      if (!map) return;
+      for (const [event, handler] of Object.entries(handlers)) map.on(event, handler);
+      return () => {
+        for (const [event, handler] of Object.entries(handlers)) map.off(event, handler);
+      };
+    }, [handlers, map]);
+    return map;
+  },
 }));
 
 import L from "leaflet";
@@ -314,6 +325,25 @@ describe("ActionDrawingMap Leaflet lifecycle", () => {
     expect(mapState.map?.container.querySelector(".leaflet-draw-draw-polygon")?.getAttribute("aria-label")).toBe("Dessiner une zone");
     expect(mapState.map?.container.querySelector(".leaflet-draw-edit-edit")?.getAttribute("aria-label")).toBe("Modifier le tracé dessiné");
     expect(mapState.map?.handlers.has("draw:created")).toBe(true);
+  });
+
+  it("rounds selected map points and ignores clicks when point selection is disabled", async () => {
+    const onPointSelected = vi.fn();
+    mount({ pointSelectionEnabled: true, onPointSelected });
+    await settle();
+
+    act(() => {
+      mapState.map?.fire("click", { latlng: { lat: 48.12345678, lng: 2.98765432 } });
+    });
+    expect(onPointSelected).toHaveBeenCalledTimes(1);
+    expect(onPointSelected).toHaveBeenLastCalledWith([48.123457, 2.987654]);
+
+    act(() => root?.render(<ActionDrawingMap onPointSelected={onPointSelected} />));
+    act(() => {
+      mapState.map?.fire("click", { latlng: { lat: 49, lng: 3 } });
+    });
+    expect(onPointSelected).toHaveBeenCalledTimes(1);
+    expect(onPointSelected).toHaveBeenLastCalledWith([48.123457, 2.987654]);
   });
 
   it("keeps map gestures enabled by default and disables them for a non-interactive preview", async () => {

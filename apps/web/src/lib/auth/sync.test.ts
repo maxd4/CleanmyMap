@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const getSupabaseAdminClientMock = vi.hoisted(() => vi.fn());
 const getSupabaseClerkRlsClientMock = vi.hoisted(() => vi.fn(async () => null));
+const requestAllowedServerResourceMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/supabase/clerk-rls", () => ({
   getSupabaseClerkRlsClient: getSupabaseClerkRlsClientMock,
@@ -13,6 +14,10 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/env", () => ({
   env: { CLERK_IMU_OWNER_USER_ID: "user_max" },
+}));
+
+vi.mock("@/lib/security/server-outbound-request", () => ({
+  requestAllowedServerResource: requestAllowedServerResourceMock,
 }));
 
 import { syncClerkUserToSupabase, trySyncClerkUserToSupabase } from "./sync";
@@ -130,6 +135,7 @@ function createSupabaseMock(options: {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  requestAllowedServerResourceMock.mockReset();
 });
 
 describe("syncClerkUserToSupabase", () => {
@@ -572,14 +578,11 @@ describe("syncClerkUserToSupabase", () => {
       existingProfile: null,
     });
     getSupabaseAdminClientMock.mockReturnValue(supabase);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        new Response(new Blob(["avatar-bytes"], { type: "image/jpeg" }), {
-          status: 200,
-          headers: { "content-type": "image/jpeg" },
-        }),
-      ),
+    requestAllowedServerResourceMock.mockResolvedValue(
+      new Response(new Blob(["avatar-bytes"], { type: "image/jpeg" }), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      }),
     );
 
     const { consoleErrorSpy, consoleWarnSpy } = silenceSyncLogs();

@@ -17,6 +17,7 @@ export default defineConfig({
     exclude: ["src/**/__codex-*.test.ts"],
     coverage: {
       provider: "v8",
+      reportOnFailure: true,
       reporter: ["text-summary", "json-summary", "lcovonly", "json"],
       reportsDirectory: "./coverage",
       include: ["src/**/*.{js,jsx,ts,tsx}"],

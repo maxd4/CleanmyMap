@@ -38,11 +38,15 @@ describe("waste UX registry wiring", () => {
     const anonymousBranch = quickForm.match(
       /if \(!params\.isAuthenticated\) \{[\s\S]*?params\.setAuthRequired\(true\);/,
     )?.[0];
+    const pendingDraftWriter = quickForm.match(
+      /function savePendingQuickSignalementDraft\(params:[\s\S]*?\n\}/,
+    )?.[0];
 
-    expect(anonymousBranch).toContain(
-      "serializeQuickSignalementDraft({ recordType: params.recordType, selectedCategories: params.selectedCategories })",
-    );
+    expect(anonymousBranch).toContain("savePendingQuickSignalementDraft(params)");
     expect(anonymousBranch).not.toContain("location");
+    expect(pendingDraftWriter).toContain("recordType: params.recordType");
+    expect(pendingDraftWriter).toContain("selectedCategories: params.selectedCategories");
+    expect(pendingDraftWriter).not.toContain("params.location");
     expect(quickForm).not.toContain("draft.location");
   });
 

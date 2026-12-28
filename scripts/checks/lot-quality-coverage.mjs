@@ -16,6 +16,7 @@ function runtimeEntries(files) {
       const prefix = `apps/${scope}/`;
       if (!file.startsWith(prefix)) continue;
       const relativePath = file.slice(prefix.length);
+      if (/^vitest\.config\.(?:[cm]?ts|[cm]?js)$/i.test(path.posix.basename(relativePath))) continue;
       if (isInstrumentableCoveragePath(relativePath, { scope })) entries.push({ file, scope, relativePath });
     }
   }

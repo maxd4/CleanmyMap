@@ -11,7 +11,7 @@ const leafletMapConsumers = [
   "./territory-map-comparison-cards.tsx",
   "../missions/mission-map.tsx",
   "../sections/rubriques/compost/compost-map-canvas.tsx",
-  "../sections/rubriques/route/components/route-map.tsx",
+  "../sections/rubriques/route/components/route-map-canvas.tsx",
   "../sections/rubriques/annuaire/annuaire-map-canvas.tsx",
   "../spogomi/spogomi-location-map.tsx",
   "../spogomi/spogomi-official-route-map.tsx",

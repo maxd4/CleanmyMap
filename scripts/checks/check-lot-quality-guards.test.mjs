@@ -50,6 +50,16 @@ test("unused-vars passes a used import, destructuring and local", async (t) => {
   assert.deepEqual(report.findings, []);
 });
 
+test("unused-vars applies TypeScript rules to .mts configuration files", async (t) => {
+  const root = repository(t);
+  const file = "apps/web/vitest.config.mts";
+  write(root, file, "const unusedConfig = true;\nexport const config = {};\n");
+  const report = await runUnusedVars({ root, files: [file] });
+  assert.equal(report.status, "FAIL");
+  assert.match(report.findings.map((item) => item.reason).join(" "), /unusedConfig/);
+  assert.deepEqual(report.measuredFiles, [file]);
+});
+
 test("targeted lint reports errors and ignores paths outside workspace lint scope", async (t) => {
   const root = repository(t);
   write(root, "apps/web/src/value.ts", "export const value = 1;\n");

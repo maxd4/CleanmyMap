@@ -37,7 +37,7 @@ function makeUnusedVarsConfig(root) {
     overrideConfigFile: true,
     overrideConfig: [
       {
-        files: ["**/*.{ts,tsx}"],
+        files: ["**/*.{ts,tsx,mts,cts}"],
         languageOptions: {
           parser: tseslint.parser,
           parserOptions: { ecmaVersion: "latest", sourceType: "module", ecmaFeatures: { jsx: true } },
