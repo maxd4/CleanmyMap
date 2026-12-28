@@ -6,7 +6,7 @@
 
 ## 1. Rôle, autorité et périmètre
 
-Ce document consigne les arbitrages transversaux qui restaient implicites dans les spécifications `00` à `23`. Il complète `01_DECISIONS_SCIENTIFIQUES_ET_CALCULS.md`, `02_SOURCES_ET_FIXTURES_API.md` et `ERRATA_CONTRATS_0_08.md`. Pour les points explicitement révisés ci-dessous, il précise la décision produit postérieure aux versions du 20 novembre 2026. Il ne remplace pas les conventions scientifiques déjà intégrées ni le code CURRENT. En cas de divergence avec le runtime, `main`, `CHATGPT.md`, les gouvernances scoped et les documents CURRENT prévalent ; une décision PLAN attend son lot d'intégration.
+Ce document consigne les arbitrages transversaux qui restaient implicites dans les spécifications `00` à `23`. Il complète `01_DECISIONS_SCIENTIFIQUES_ET_CALCULS.md`, `02_SOURCES_ET_FIXTURES_API.md` et `ERRATA_CONTRATS_0_08.md`. Pour les points explicitement révisés ci-dessous, il précise la décision produit postérieure aux versions du 20 novembre 2026. Il ne remplace pas les conventions scientifiques déjà intégrées ni le code CURRENT. En cas de divergence avec le runtime, `main`, `AI_WORKFLOW.md`, les gouvernances scoped et les documents CURRENT prévalent ; une décision PLAN attend son lot d'intégration.
 
 **Décision de périmètre** : priorité à un calculateur compréhensible et accessible aux utilisateurs de chatbots gratuits ou avec abonnement, puis aux imports vérifiables, budgets et parcours pédagogique. Les lots futurs de reconnaissance terrain, entreprise et comparaison de modèles ne deviennent pas CURRENT par cette priorisation.
 

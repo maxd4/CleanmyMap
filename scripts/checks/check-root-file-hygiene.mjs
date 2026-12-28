@@ -18,7 +18,7 @@ export const versionableRootFiles = new Set([
   ".vercelignore",
   "AGENTS.md",
   "AUTHORS.md",
-  "CHATGPT.md",
+  "AI_WORKFLOW.md",
   "GEMINI.md",
   "LICENSE",
   "package-lock.json",

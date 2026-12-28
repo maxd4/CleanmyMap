@@ -173,7 +173,7 @@ résolution des familles.
 
 ## Propositions et idées écartées
 
-- Les propositions opérationnelles d'évolution appartiennent exclusivement au backlog Google Sheets canonique référencé par [`CHATGPT.md`](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) ; aucun nouveau fichier `*-liste-propositions-a-traiter.md` ne doit être créé dans `documentation/pages_site/`.
+- Les propositions opérationnelles d'évolution appartiennent exclusivement au backlog Google Sheets canonique référencé par [`AI_WORKFLOW.md`](../../AI_WORKFLOW.md#file-opérationnelle-de-prompts) ; aucun nouveau fichier `*-liste-propositions-a-traiter.md` ne doit être créé dans `documentation/pages_site/`.
 - Les décisions futures et contrats non implémentés restent documentés `PLAN` dans les sources appropriées (`pages_site/plans/` ou sections `PLAN` dédiées).
 - Les exclusions fonctionnelles applicables restent documentées `CURRENT` dans la fiche canonique concernée.
 - Les refus motivés restent conservés comme mémoire produit (`*-objectifs-non-pertinents.md`, statut `HISTORY`) afin de ne pas être reproposés sans nouvelle décision explicite.

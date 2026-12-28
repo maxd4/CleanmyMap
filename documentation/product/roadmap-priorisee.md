@@ -3,7 +3,7 @@
 > **Statut : `CURRENT` — cadrage stratégique, distinct de l'exécution.** Ce
 > document fixe l'ordre de priorité produit et les critères d'arrêt globaux.
 > L'exécution opérationnelle passe par la file canonique référencée dans
-> `CHATGPT.md`. Aucun jalon n'est présumé livré sans preuve séparée ; les
+> `AI_WORKFLOW.md`. Aucun jalon n'est présumé livré sans preuve séparée ; les
 > contrats runtime, juridiques et scientifiques restent propriétaires de leurs
 > sources spécialisées.
 

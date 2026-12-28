@@ -27,7 +27,7 @@ Repères transversaux à conserver dans toute la documentation produit :
 | Besoin | Document canonique | Invariant |
 |---|---|---|
 | Vision, bénéficiaires, promesses | `vision-et-objectifs.md` | Objectif ≠ mesure |
-| Cadrage stratégique et file d'exécution | `roadmap-priorisee.md` (`CURRENT`, cadrage stratégique), [`CHATGPT.md`](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) (file active) ; [plans de référence](../plans/README.md) | La roadmap longue reste `HISTORY` |
+| Cadrage stratégique et file d'exécution | `roadmap-priorisee.md` (`CURRENT`, cadrage stratégique), [`AI_WORKFLOW.md`](../../AI_WORKFLOW.md#file-opérationnelle-de-prompts) (file active) ; [plans de référence](../plans/README.md) | La roadmap longue reste `HISTORY` |
 | Découverte des chantiers | [Index des 13 chantiers](./index-chantiers-fonctionnels.md) | `CURRENT` (index documentaire, non preuve de livraison) |
 | Contrats fonctionnels et propriétaires métier | [Index des fonctionnalités](../features/README.md) | Distinguer CURRENT et PLAN ; vérifier le runtime et les tests |
 | Décisions ouvertes | `decisions-en-attente.md` (`PLAN`) | Ne pas présenter comme CURRENT |

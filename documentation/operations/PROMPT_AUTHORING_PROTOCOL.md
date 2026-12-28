@@ -1,7 +1,7 @@
 # Protocole de rédaction des prompts
 
 Statut : `CURRENT`. Ce protocole s'applique à la préparation des lots par le
-rôle 1 : ChatGPT / Codex unifié pour le code, et aux prompts correctifs rédigés
+rôle 1 : agent d’implémentation (outils actuels : Codex / ChatGPT), et aux prompts correctifs rédigés
 après revue indépendante en lecture seule par le rôle 2 : Antigravity / Gemini.
 Les règles universelles restent dans [AGENTS.md](../../AGENTS.md) et la
 récupération du contexte dans [agent-memory-governance.md](./agent-memory-governance.md).
@@ -19,7 +19,7 @@ créer de tests runtime artificiels.
 2. **CONSTATS VÉRIFIÉS** — faits observés, chemins et preuves ciblées.
    Identifier séparément les hypothèses à vérifier. Ne pas inclure de SHA ni
    de statut de vérification Git dans le prompt, conformément à
-   [la règle ChatGPT](../../CHATGPT.md#prompts-et-comptes-rendus-chatgpt).
+   [le workflow IA](../../AI_WORKFLOW.md#prompts-et-comptes-rendus).
 3. **PÉRIMÈTRE** — owners et consommateurs concernés, exclusions explicites.
 4. **IMPLÉMENTATION** — actions ordonnées par cause racine et contrats à raccorder.
 5. **VALIDATION** — assertions attendues, commandes exactes et résultats qui
@@ -27,9 +27,9 @@ créer de tests runtime artificiels.
 6. **PUBLICATION ET STOP CONDITION** — procédure applicable, preuves de clôture
    et conduite en cas de blocage démontré.
 
-## Format d’émission pour ChatGPT / Codex (rôle 1)
+## Format d’émission pour l’agent d’implémentation (rôle 1)
 
-Émettre chaque prompt destiné à Codex dans un unique bloc `text` autonome,
+Émettre chaque prompt destiné au rôle 1 dans un unique bloc `text` autonome,
 prêt à copier-coller. À l’intérieur du bloc, utiliser les six titres de
 sections en majuscules, des listes à tirets `-` et des backticks simples
 autour des chemins, symboles et commandes. Ne pas utiliser de gras avec
@@ -74,7 +74,7 @@ Dans la section 6, inclure systématiquement les clauses suivantes.
   ne pas inspecter, réparer ni relancer ce workflow sauf demande explicite.
 
 Exiger la passation finale selon le
-[gabarit de CHATGPT.md](../../CHATGPT.md#validation-et-compte-rendu), avec
+[gabarit de AI_WORKFLOW.md](../../AI_WORKFLOW.md#validation-et-compte-rendu), avec
 `LOT`, `CI_RUN`, `FICHIERS`, `CHECKS` et `LIMITES / ATTENTION_REVUE`. Appliquer
 R02 et ne recopier aucun identifiant, lien ou contenu privé dans Git.
 
@@ -105,7 +105,7 @@ Ne pas produire de prompt pour une question de clarification, une revue sans
 défaut démontré ou un travail déjà validé dont aucune action nouvelle n'est
 nécessaire. Une demande explicite de rédaction reste applicable.
 
-## Passation à Codex
+## Passation au rôle 1
 
 Décrire le travail restant, l'état de publication, les preuves acquises et les
 limites, sans numéro de SHA ni statut de vérification Git. Pour un lot
@@ -119,13 +119,13 @@ Pour un lot XL, ordonner deux à quatre jalons internes sous une même condition
 de clôture. Rappeler la publication canonique applicable et la vérification
 interne de sa présence distante. Une intervention humaine nécessaire précise
 l'interface, l'ordre et la preuve attendue sans demander de secret. Ne pas
-solliciter un bilan Codex si le dépôt et les preuves accessibles suffisent.
+solliciter un bilan du rôle 1 si le dépôt et les preuves accessibles suffisent.
 
 Pour transmettre les résultats au rôle 2 — Antigravity / Gemini — utiliser le
-[gabarit de compte rendu de CHATGPT.md](../../CHATGPT.md#validation-et-compte-rendu).
+[gabarit de compte rendu de AI_WORKFLOW.md](../../AI_WORKFLOW.md#validation-et-compte-rendu).
 
 La file privée de prompts suit les règles d'accès et de suivi de
-[CHATGPT.md](../../CHATGPT.md). Via Drive/Sheets, lire « Mode d’emploi » puis
+[AI_WORKFLOW.md](../../AI_WORKFLOW.md). Via Drive/Sheets, lire « Mode d’emploi » puis
 uniquement les onglets et plages nécessaires. Éviter les lectures et exports
 intégraux pour préserver les quotas. Ne recopier dans Git aucun identifiant,
 lien, prompt ou statut privé.

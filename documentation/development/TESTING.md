@@ -410,7 +410,7 @@ Le résultat doit séparer explicitement :
 Un contrôle absent ou indisponible (`HOOK_NOT_AVAILABLE`, `NOT_RUN`,
 `NOT_MEASURED`) n'est jamais assimilé à un `PASS`. En particulier, pour une
 contribution documentaire ou un candidat d'intégration (`CANDIDATE`) publié par
-ChatGPT en mode `DIRECT_GITHUB_PUBLICATION` via les API GitHub (`CHATGPT.md`),
+ChatGPT en mode `DIRECT_GITHUB_PUBLICATION` via les API GitHub (`AI_WORKFLOW.md`),
 l'indisponibilité technique des hooks Git locaux est déclarée
 `HOOK_NOT_AVAILABLE` et compensée par les contrôles équivalents accessibles
 (secrets, intégrité, changements concurrents, fast-forward et relecture du SHA

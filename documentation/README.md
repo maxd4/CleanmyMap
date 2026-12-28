@@ -5,8 +5,8 @@ La politique des sources privées complémentaires et leur hiérarchie figurent 
 Point d'entrée de la documentation technique, produit et opérationnelle du
 projet.
 
-Le [backlog opérationnel ChatGPT/Codex](../CHATGPT.md#backlog-opérationnel-chatgptcodex)
-est géré dans le Google Sheets référencé par `CHATGPT.md`, qui porte les règles
+Le [backlog opérationnel ChatGPT/Codex](../AI_WORKFLOW.md#file-opérationnelle-de-prompts)
+est géré dans le Google Sheets référencé par `AI_WORKFLOW.md`, qui porte les règles
 d’utilisation. Les plans et contrats du dépôt conservent leurs responsabilités.
 
 L'objectif est une structure lisible et durable, pas une arborescence figée.
@@ -67,7 +67,7 @@ domaines métier.
 | Fonctionnalités | `features/README.md` |
 | SPOGOMI | `features/spogomi.md` et `features/spogomi-references/README.md` |
 | Produit | `product/README.md` |
-| Plans de référence | [plans/README.md](plans/README.md) (file active dans [`CHATGPT.md`](../CHATGPT.md#backlog-opérationnel-chatgptcodex)) |
+| Plans de référence | [plans/README.md](plans/README.md) (file active dans [`AI_WORKFLOW.md`](../AI_WORKFLOW.md#file-opérationnelle-de-prompts)) |
 | Exploitation | `operations/README.md` |
 | Contexte et mémoire des agents | [Gouvernance mémoire](operations/agent-memory-governance.md) |
 | Rédaction des prompts et revue de commits | [Protocole de rédaction](operations/PROMPT_AUTHORING_PROTOCOL.md), [protocole de revue](operations/COMMIT_REVIEW_PROTOCOL.md) |

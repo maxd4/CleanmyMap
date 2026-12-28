@@ -11,7 +11,7 @@ const ROOT = process.cwd();
 export const RULES = [
   { path: "AGENTS.md", maxBytes: 20_000, maxLines: 260, maxNonWhitespaceChars: 15_000, required: true },
   { path: "GEMINI.md", maxBytes: 3_000, maxLines: 100, required: true },
-  { path: "CHATGPT.md", maxBytes: 16_000, maxLines: 220, required: true },
+  { path: "AI_WORKFLOW.md", maxBytes: 16_000, maxLines: 220, required: true },
   { path: "documentation/development/GEMINI.md", maxBytes: 9_000, maxLines: 100, required: true },
   { path: "documentation/operations/agent-governance-procedures.md", maxBytes: 45_000, maxLines: 550, required: true },
   { path: "documentation/operations/COMMIT_REVIEW_PROTOCOL.md", maxBytes: 36_500, warningOnly: true, required: true },

@@ -80,7 +80,7 @@ test("each publication lot commits and pushes when complementary proof is unavai
   const scripts = await readRepoFile("scripts/AGENTS.md");
   const testing = await readRepoFile("documentation/development/TESTING.md");
   const executionGuide = await readRepoFile("documentation/development/testing-execution.md");
-  const chatgpt = await readRepoFile("CHATGPT.md");
+  const workflow = await readRepoFile("AI_WORKFLOW.md");
   const repoSkill = await readRepoFile(".agents/skills/cleanmymap-repo/SKILL.md");
   const skillMirror = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
   const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
@@ -94,7 +94,7 @@ test("each publication lot commits and pushes when complementary proof is unavai
   }
   assert.match(repoSkill, /R01–R06[\s\S]{0,120}AGENTS\.md/);
   assert.match(scripts, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
-  assert.match(chatgpt, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
+  assert.match(workflow, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   assert.match(canonicalGovernance, /Publier tout préfixe conforme isolable/i);
   assert.match(canonicalGovernance, /fichiers et hunks dirty étrangers/);
   assert.match(root, /publier tout le worktree/i);
@@ -104,7 +104,7 @@ test("each publication lot commits and pushes when complementary proof is unavai
   assert.match(canonicalGovernance, /documents `CANDIDAT` et `PLAN`[\s\S]{0,250}ne les valide\s+pas et ne les promeut\s+pas en `CURRENT`/i);
   assert.match(canonicalGovernance, /demande explicite de publier tout le worktree[\s\S]{0,900}attribution nouvelle et exacte/i);
   assert.match(canonicalGovernance, /UNKNOWN_PREEXISTING/);
-  assert.match(chatgpt, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
+  assert.match(workflow, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   const documentationRules = await readRepoFile("documentation/AGENTS.md");
   assert.match(documentationRules, /publie tout le worktree/i);
   assert.ok(documentationRules.includes("un `CANDIDAT` ou `PLAN` reste tel quel"));
@@ -482,7 +482,7 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   const rootAgents = await readRepoFile("AGENTS.md");
   const detailedGovernance = await readRepoFile("documentation/operations/agent-governance-procedures.md");
   const canonicalGovernance = `${rootAgents}\n${detailedGovernance}`;
-  const chatgpt = await readRepoFile("CHATGPT.md");
+  const workflow = await readRepoFile("AI_WORKFLOW.md");
   const scriptsAgents = await readRepoFile("scripts/AGENTS.md");
   const testingGuide = await readRepoFile("documentation/development/TESTING.md");
   const releaseSkill = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
@@ -492,7 +492,7 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
     assert.equal(rootAgents.split(rule).length - 1, 1, `${rule} must have one owner`);
   }
   assert.match(scriptsAgents, /AGENTS\.md` est l'owner unique/i);
-  assert.match(chatgpt, /AGENTS\.md` est l'unique source/i);
+  assert.match(workflow, /AGENTS\.md` est l'unique source/i);
   assert.match(testingGuide, /Tout lot conforme est commité et poussé immédiatement/);
   assert.doesNotMatch(scriptsAgents, /sans filtrage d['’]attribution/);
   assert.doesNotMatch(testingGuide, /tous les chemins tracked staged\/unstaged et untracked du snapshot initial/);
@@ -507,7 +507,7 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.ok(publicationRules, "R05 must define publication rules");
   assert.match(canonicalGovernance, /Publier tout préfixe conforme isolable/i);
   assert.match(scriptsAgents, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
-  assert.match(chatgpt, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
+  assert.match(workflow, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   assert.match(testingGuide, /Les hooks\s+bloquent les invariants critiques/);
   assert.match(releaseSkill, /AGENTS\.md/);
   assert.match(releaseSkill, /Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement/i);

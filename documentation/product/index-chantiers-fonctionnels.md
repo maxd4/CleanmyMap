@@ -1,6 +1,6 @@
 # Index de découverte des 13 chantiers fonctionnels
 
-**Rôle :** index documentaire thématique, distinct de la [file d'exécution](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) et des [plans de référence](../plans/README.md).
+**Rôle :** index documentaire thématique, distinct de la [file d'exécution](../../AI_WORKFLOW.md#file-opérationnelle-de-prompts) et des [plans de référence](../plans/README.md).
 
 > **Statut : `CURRENT` / index documentaire**, mise à jour du 1er décembre 2026 après deux passes hybrides, sur `1200d6c312e7151581debdc3d768de98784cce88` (revue initiale du 27 novembre sur `47db47ea289cbdcbfac77483d18e818ba2a2d5a0`). Le statut `CURRENT` porte uniquement sur le rôle d'indexation documentaire et ne constitue ni une preuve de fonctionnalité livrée, ni une nouvelle roadmap, ni une autorisation de lancer simultanément tous les chantiers. Les propriétaires spécialisés restent les seules sources de leurs contrats et arbitrages. Les points ci-dessous sont des résumés de routage, non des spécifications concurrentes.
 
@@ -16,7 +16,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 
 | ID | Chantier | Source de décision ou d'orientation principale | État de réception / suite |
 |---|---|---|---|
-| 01 | Apprentissage et pédagogie | [Bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md) ; [file Sheets](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) | PARTIEL : correctif de progression publié et candidat consommé ; propositions opérationnelles dans Sheets. |
+| 01 | Apprentissage et pédagogie | [Bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md) ; [file Sheets](../../AI_WORKFLOW.md#file-opérationnelle-de-prompts) | PARTIEL : correctif de progression publié et candidat consommé ; propositions opérationnelles dans Sheets. |
 | 02 | Quiz et mémorisation | Même backlog + [rappels cognitifs](specification-rappels-cognitifs.md) | Socle existant ; requalifier révision et preuves anti-rejeu. |
 | 03 | Mode École | Même backlog, section 5 | LEARN-4 reçu selon le registre ; extensions scolaires à requalifier. |
 | 04 | Cartographie et prédiction de la pollution | [Heatmap et pilote](../architecture/paris-street-pollution-heatmap.md) ; [index des plans](../plans/README.md) | Pilote documenté ; calibration et généralisation non prouvées. |
@@ -48,7 +48,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 
 **Finalité et surfaces.** Permettre de passer d'une question concrète à un contenu court, sourcé et à une prochaine étape utile. Les pages canoniques du [bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md) sont Comprendre, Bonnes pratiques, S'entraîner et École. Mon empreinte IA est désormais une vue de `/reports?tab=empreinte-ia` ; l'ancienne route `/learn/empreinte-ia` redirige vers cette vue (voir 09 et 11). Le hub et la page Ressources autonomes sont déjà intégrés aux surfaces existantes ; ne pas les recréer.
 
-**Sources de vérité.** [Bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md) et [registre NON_PERTINENT](../pages_site/routes/05-apprendre/apprendre-objectifs-non-pertinents.md) (les propositions opérationnelles sont gérées dans le classeur Google Sheets référencé par [`CHATGPT.md`](../../CHATGPT.md#backlog-opérationnel-chatgptcodex)). Les numéros d'origine restent conservés comme repères historiques des décisions.
+**Sources de vérité.** [Bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md) et [registre NON_PERTINENT](../pages_site/routes/05-apprendre/apprendre-objectifs-non-pertinents.md) (les propositions opérationnelles sont gérées dans le classeur Google Sheets référencé par [`AI_WORKFLOW.md`](../../AI_WORKFLOW.md#file-opérationnelle-de-prompts)). Les numéros d'origine restent conservés comme repères historiques des décisions.
 
 | Groupe | Périmètre à requalifier | Résultat utile attendu |
 |---|---|---|

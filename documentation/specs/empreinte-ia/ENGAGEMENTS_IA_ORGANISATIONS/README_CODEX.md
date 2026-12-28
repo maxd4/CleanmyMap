@@ -32,7 +32,7 @@ Les lots de calcul, profils de collecte, équivalences et recommandations de la 
 | ENG-16 | [Contributions complémentaires](ENG-16_CONTRIBUTIONS.md) | ENG-14 et catalogue qualifié |
 | ENG-17 | [Parcours et rapports](ENG-17_INTERFACE.md) | ENG-14, ENG-15, ENG-16 et recommandations reçues |
 
-ENG-15 et ENG-16 peuvent avancer en parallèle après stabilisation ENG-14, sur hunks compatibles. Ne pas créer de branche, clone, worktree ou registre de gouvernance concurrent. Appliquer AGENTS.md, CHATGPT.md et règles scoped courantes, publisher obligatoire, preuves ciblées. Les contrats sensibles nécessitent des tests positifs et négatifs avec PostgreSQL éphémère via les lanes autorisées ; aucun Supabase local/Docker. Les preuves manquantes sont qualifiées conformément à R03, sans faux PASS ni application distante non autorisée.
+ENG-15 et ENG-16 peuvent avancer en parallèle après stabilisation ENG-14, sur hunks compatibles. Ne pas créer de branche, clone, worktree ou registre de gouvernance concurrent. Appliquer AGENTS.md, AI_WORKFLOW.md et règles scoped courantes, publisher obligatoire, preuves ciblées. Les contrats sensibles nécessitent des tests positifs et négatifs avec PostgreSQL éphémère via les lanes autorisées ; aucun Supabase local/Docker. Les preuves manquantes sont qualifiées conformément à R03, sans faux PASS ni application distante non autorisée.
 
 ## Réception commune
 

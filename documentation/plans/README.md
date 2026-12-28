@@ -1,6 +1,6 @@
 # Plans de référence de CleanMyMap
 
-**Statut : PLAN / INDEX DOCUMENTAIRE.** Ce dossier rassemble les documents de cadrage technique et scientifique de `documentation/plans/`. L'unique file de prompts exécutables est le classeur Google Sheets privé référencé par [`CHATGPT.md`](../../CHATGPT.md#backlog-opérationnel-chatgptcodex). La [roadmap produit priorisée](../product/roadmap-priorisee.md) porte le cadrage stratégique ; les [candidats actifs](../specs/README.md) et les contrats `CURRENT` des domaines priment sur ces plans. Le [programme 2027](../development/roadmap-2027-dev-web-mobile-codex.md) fournit l'horizon prévisionnel.
+**Statut : PLAN / INDEX DOCUMENTAIRE.** Ce dossier rassemble les documents de cadrage technique et scientifique de `documentation/plans/`. L'unique file de prompts exécutables est le classeur Google Sheets privé référencé par [`AI_WORKFLOW.md`](../../AI_WORKFLOW.md#file-opérationnelle-de-prompts). La [roadmap produit priorisée](../product/roadmap-priorisee.md) porte le cadrage stratégique ; les [candidats actifs](../specs/README.md) et les contrats `CURRENT` des domaines priment sur ces plans. Le [programme 2027](../development/roadmap-2027-dev-web-mobile-codex.md) fournit l'horizon prévisionnel.
 
 ## Plans et cadrages techniques
 

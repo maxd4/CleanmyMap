@@ -4,7 +4,7 @@
 >
 > Ce document conserve uniquement les arbitrages visuels, palettes attendues et
 > invariants de composants par famille de pages. L'exécution des lots passe
-> par la file canonique référencée dans `CHATGPT.md` après vérification d'un
+> par la file canonique référencée dans `AI_WORKFLOW.md` après vérification d'un
 > écart reproductible sur `main`.
 
 Références responsables :

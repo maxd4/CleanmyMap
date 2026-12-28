@@ -1,7 +1,7 @@
 # Prompt opérationnel — structure canonique
 
 Ne renseigner une section que si elle apporte une contrainte spécifique au lot.
-Ne pas recopier le contexte permanent, `AGENTS.md` ou `CHATGPT.md`.
+Ne pas recopier le contexte permanent, `AGENTS.md` ou `AI_WORKFLOW.md`.
 
 ## OBJECTIF
 

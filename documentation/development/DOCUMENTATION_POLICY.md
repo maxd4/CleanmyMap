@@ -17,7 +17,7 @@ ChatGPT et Codex consultent Drive uniquement lorsque pertinent, via le connecteu
 Distinguer `CURRENT`, `PLAN`, `HISTORY`, `SNAPSHOT`, propositions et preuves réellement observées. Aucun document privé ne remplace la vérification du code courant. Aucune synchronisation automatique ni copie de données privées vers GitHub sans autorisation explicite. Ne publier aucun lien ou identifiant Drive privé.
 
 La sélection des 22 sources Git recommandées pour le projet ChatGPT et les
-règles d'actualisation des copies figurent dans [CHATGPT.md](../../CHATGPT.md#sources-du-projet-chatgpt-25-emplacements).
+règles d'actualisation des copies figurent dans [AI_WORKFLOW.md](../../AI_WORKFLOW.md#sources-du-projet-ia-25-emplacements).
 Ces copies ne remplacent jamais la lecture du main courant.
 
 ## Quand documenter
@@ -144,7 +144,7 @@ versionnés restent permis ; un défaut secondaire de découverte est signalé e
 Règles de cycle de vie de `documentation/specs/` :
 
 - Les contributions directement intégrables sont publiées au chemin définitif,
-  même pour un chantier substantiel, selon [CHATGPT.md](../../CHATGPT.md#produit-sécurité-et-validation).
+  même pour un chantier substantiel, selon [AI_WORKFLOW.md](../../AI_WORKFLOW.md#produit-sécurité-et-validation).
   La zone specs est réservée aux candidats dont l'intégration directe sûre est
   matériellement empêchée, conformément à [la gouvernance documentaire](../AGENTS.md).
   Un chantier candidat substantiel nécessitant cette zone possède un dossier
@@ -199,7 +199,7 @@ Règles générales :
 `documentation/pages_site/routes/` est la documentation fonctionnelle canonique
 page par page, avec une fiche `*-README.md` obligatoire par route. Les
 propositions opérationnelles appartiennent exclusivement au backlog Google
-Sheets référencé par [`CHATGPT.md`](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) ;
+Sheets référencé par [`AI_WORKFLOW.md`](../../AI_WORKFLOW.md#file-opérationnelle-de-prompts) ;
 aucun nouveau fichier `*-liste-propositions-a-traiter.md` n'est autorisé. Les
 décisions futures et contrats non implémentés restent documentés `PLAN`, les
 exclusions fonctionnelles applicables restent `CURRENT`, et les refus motivés

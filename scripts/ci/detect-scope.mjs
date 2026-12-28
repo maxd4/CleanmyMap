@@ -222,7 +222,7 @@ function deriveChangedScope(repositoryRoot, changedFiles) {
       isDocumentationFile(file) ||
       file.startsWith(".github/") ||
       file === "AGENTS.md" ||
-      file === "CHATGPT.md" ||
+      file === "AI_WORKFLOW.md" ||
       file === "GEMINI.md" ||
       file.startsWith(".agents/") ||
       file.startsWith("scripts/checks/")

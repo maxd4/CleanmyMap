@@ -57,18 +57,19 @@ function inflateZipEntries(zipBuffer) {
   return result;
 }
 
-function buildValidMarkdown(overrides = new Map()) {
+function buildValidMarkdown(overrides = new Map(), { legacy = false } = {}) {
   const rows = [];
   for (let i = 1; i <= 25; i += 1) {
-    const defaultPath = i === 1 ? "AGENTS.md" : i === 2 ? "CHATGPT.md" : `docs/doc-${i}.md`;
-    const defaultDest = i === 1 ? "AGENTS.md" : i === 2 ? "CHATGPT.md" : `DOC_${i}.md`;
+    const workflowPath = legacy ? "CHATGPT.md" : "AI_WORKFLOW.md";
+    const defaultPath = i === 1 ? "AGENTS.md" : i === 2 ? workflowPath : `docs/doc-${i}.md`;
+    const defaultDest = i === 1 ? "AGENTS.md" : i === 2 ? workflowPath : `DOC_${i}.md`;
     const row = overrides.get(i) ?? { sourcePath: defaultPath, linkTarget: defaultPath, destName: defaultDest };
     rows.push(`| ${i} | [\`${row.sourcePath}\`](./${row.linkTarget}) | Utilite ${i} | \`${row.destName}\` |`);
   }
   return [
-    "# Contribution ChatGPT",
+    legacy ? "# Contribution ChatGPT" : "# Workflow des agents IA",
     "",
-    "## Sources du projet ChatGPT (25 emplacements)",
+    legacy ? "## Sources du projet ChatGPT (25 emplacements)" : "## Sources du projet IA (25 emplacements)",
     "",
     "| N° | Chemin canonique sur main | Utilité | Nom conseillé dans les sources du projet |",
     "|---:|---|---|---|",
@@ -92,7 +93,7 @@ function createFixtureRepo(t) {
   git(root, ["branch", "-M", "main"]);
   git(root, ["remote", "add", "origin", bare]);
 
-  const markdown = buildValidMarkdown();
+  const markdown = buildValidMarkdown(new Map(), { legacy: true });
   fs.writeFileSync(path.join(root, "AGENTS.md"), "# AGENTS\nRègles.\n");
   fs.writeFileSync(path.join(root, "CHATGPT.md"), markdown);
   fs.mkdirSync(path.join(root, "docs"), { recursive: true });
@@ -104,11 +105,24 @@ function createFixtureRepo(t) {
   fs.writeFileSync(path.join(root, "gpt-codex-hybride.md"), "PRIVATE_3\n");
 
   git(root, ["add", "."]);
-  git(root, ["commit", "--quiet", "-m", "base 25 sources"]);
+  git(root, ["commit", "--quiet", "-m", "historical 25 sources"]);
+  const legacySha = git(root, ["rev-parse", "HEAD"]).trim();
+  fs.rmSync(path.join(root, "CHATGPT.md"));
+  fs.writeFileSync(path.join(root, "AI_WORKFLOW.md"), buildValidMarkdown());
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "--quiet", "-m", "rename workflow sources"]);
   git(root, ["push", "--quiet", "-u", "origin", "main"]);
   const baseSha = git(root, ["rev-parse", "HEAD"]).trim();
-  return { root, bare, baseSha };
+  return { root, bare, baseSha, legacySha };
 }
+
+test("export reads the legacy workflow only for a pre-rename SHA", (t) => {
+  const { root, legacySha } = createFixtureRepo(t);
+  const exported = exportChatgptSources({ repositoryRoot: root, remoteRef: legacySha, fetchRemote: false });
+  assert.equal(exported.sourceSha, legacySha);
+  assert.equal(exported.workflowSourcePath, "CHATGPT.md");
+  assert.equal(exported.exportedCount, 25);
+});
 
 test("real repository export produces reproducible 25-file ZIP matching exact Git blobs on HEAD", (t) => {
   const repositoryRoot = process.cwd();
@@ -239,10 +253,10 @@ test("decodeStrictUtf8 rejects empty, NUL-containing, and invalid UTF-8 buffers"
 test("export ignores local staged/unstaged edits, handles concurrent remote advance without mixing revisions, and leaves no partial ZIP on error", (t) => {
   const { root, bare, baseSha } = createFixtureRepo(t);
 
-  // Dirty local worktree + staged changes on CHATGPT.md and AGENTS.md
+  // Dirty local worktree + staged changes on AI_WORKFLOW.md and AGENTS.md
   fs.writeFileSync(path.join(root, "AGENTS.md"), "# DIRTY STAGED AGENTS\n");
   git(root, ["add", "AGENTS.md"]);
-  fs.writeFileSync(path.join(root, "CHATGPT.md"), "# DIRTY UNSTAGED CHATGPT\n");
+  fs.writeFileSync(path.join(root, "AI_WORKFLOW.md"), "# DIRTY UNSTAGED WORKFLOW\n");
   fs.writeFileSync(path.join(root, "docs/doc-3.md"), "# DIRTY UNSTAGED DOC 3\n");
 
   const exported = exportChatgptSources({ repositoryRoot: root, remoteRef: "origin/main", fetchRemote: true });
@@ -327,7 +341,7 @@ test("CLI execution succeeds with --no-fetch --ref=HEAD --json and fails cleanly
   const sampleZip = createQualityIndexZip([{ name: "a.txt", data: Buffer.from("ok") }]);
   assert.deepEqual(qualityIndexZipEntryNames(sampleZip), ["a.txt"]);
 
-  // CLI text output (non-json) and error branches (missing CHATGPT.md, invalid SHA)
+  // CLI text output (non-json) and error branches (missing workflow source, invalid SHA)
   const textOut = execFileSync(process.execPath, [
     path.resolve(process.cwd(), "scripts/dev/export-chatgpt-sources.mjs"),
     "--no-fetch",
@@ -354,7 +368,7 @@ test("CLI execution succeeds with --no-fetch --ref=HEAD --json and fails cleanly
         throw new Error("missing blob");
       },
     }),
-    /MISSING_CHATGPT_MD/
+    /MISSING_WORKFLOW_MD/
   );
 });
 

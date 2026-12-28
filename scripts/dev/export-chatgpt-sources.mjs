@@ -65,9 +65,9 @@ export function decodeStrictUtf8(buffer, label) {
 
 export function parseChatgptSourcesTable(markdown) {
   const text = String(markdown ?? "");
-  const sectionMatch = /^##\s+Sources du projet ChatGPT\b[^\n]*$/m.exec(text);
+  const sectionMatch = /^##\s+Sources du projet (?:IA|ChatGPT)\b[^\n]*$/m.exec(text);
   if (!sectionMatch) {
-    throw new Error("CHATGPT_EXPORT_SECTION_MISSING: '## Sources du projet ChatGPT' not found in CHATGPT.md.");
+    throw new Error("CHATGPT_EXPORT_SECTION_MISSING: expected a supported project sources section.");
   }
   const afterHeading = text.slice(sectionMatch.index + sectionMatch[0].length);
   const nextHeadingMatch = /\n##\s+/.exec(afterHeading);
@@ -164,14 +164,21 @@ export function exportChatgptSources({
   }
   const shortSha = String(runGit(repositoryRoot, ["rev-parse", "--short=9", sourceSha])).trim();
 
-  let chatgptBuffer;
+  let workflowBuffer;
+  let workflowSourcePath = "AI_WORKFLOW.md";
   try {
-    chatgptBuffer = runGit(repositoryRoot, ["cat-file", "blob", `${sourceSha}:CHATGPT.md`], { encoding: null });
+    workflowBuffer = runGit(repositoryRoot, ["cat-file", "blob", `${sourceSha}:AI_WORKFLOW.md`], { encoding: null });
   } catch {
-    throw new Error(`CHATGPT_EXPORT_MISSING_CHATGPT_MD: CHATGPT.md not found at ${sourceSha}.`);
+    workflowSourcePath = "CHATGPT.md";
+    try {
+      // Historical compatibility: only read the legacy path from this exact pre-rename SHA.
+      workflowBuffer = runGit(repositoryRoot, ["cat-file", "blob", `${sourceSha}:CHATGPT.md`], { encoding: null });
+    } catch {
+      throw new Error(`CHATGPT_EXPORT_MISSING_WORKFLOW_MD: AI_WORKFLOW.md (or historical CHATGPT.md) not found at ${sourceSha}.`);
+    }
   }
-  const chatgptMarkdown = decodeStrictUtf8(chatgptBuffer, `${sourceSha}:CHATGPT.md`);
-  const entries = parseChatgptSourcesTable(chatgptMarkdown);
+  const workflowMarkdown = decodeStrictUtf8(workflowBuffer, `${sourceSha}:${workflowSourcePath}`);
+  const entries = parseChatgptSourcesTable(workflowMarkdown);
 
   const zipEntries = [];
   for (const entry of entries) {
@@ -222,6 +229,7 @@ export function exportChatgptSources({
 
   return {
     sourceSha,
+    workflowSourcePath,
     shortSha,
     zipPath,
     zipRelativePath: path.relative(repositoryRoot, zipPath).replaceAll("\\", "/"),

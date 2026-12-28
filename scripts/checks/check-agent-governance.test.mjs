@@ -25,7 +25,7 @@ function createValidFixture() {
       "### LEGACY / COMPATIBILITY",
       "MAIN-ONLY / SINGLE-WRITER workspace:start codex/<run-id> CleanMyMap-worktrees publication-acquire",
     ].join("\n"),
-    "CHATGPT.md": "AGENTS.md est l'autorité unique. Contribution directe au chemin définitif et réception indépendante après publication. Le protocole hybride reste une méthode de coordination, pas une obligation de livraison indirecte. Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement.",
+    "AI_WORKFLOW.md": "AGENTS.md est l'autorité unique. Contribution directe au chemin définitif et réception indépendante après publication. Le protocole hybride reste une méthode de coordination, pas une obligation de livraison indirecte. Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement.",
     "apps/web/AGENTS.md": "Next.js Server/Client Leaflet",
     "apps/web/src/app/api/AGENTS.md": "AuthN AuthZ contrat de réponse propre",
     "apps/web/supabase/AGENTS.md": "apps/web/supabase/migrations/ unique RLS",
@@ -44,7 +44,7 @@ function createValidFixture() {
     fs.writeFileSync(absolutePath, `${content[relativePath]}\n`);
   }
 
-  fs.writeFileSync(path.join(root, "CHATGPT.md"), `${content["CHATGPT.md"]}\n`);
+  fs.writeFileSync(path.join(root, "AI_WORKFLOW.md"), `${content["AI_WORKFLOW.md"]}\n`);
 
   const skillContract = "AGENTS.md R01 est l'autorité unique. Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement sur main.\n";
   for (const relativePath of [
@@ -317,12 +317,12 @@ describe("AGENTS hierarchy governance", () => {
     }
   });
 
-  it("requires the independent reception boundary in ChatGPT guidance", () => {
+  it("requires the independent reception boundary in workflow guidance", () => {
     const fixture = createValidFixture();
-    const chatgptPath = path.join(fixture, "CHATGPT.md");
-    const current = fs.readFileSync(chatgptPath, "utf8");
+    const workflowPath = path.join(fixture, "AI_WORKFLOW.md");
+    const current = fs.readFileSync(workflowPath, "utf8");
     fs.writeFileSync(
-      chatgptPath,
+      workflowPath,
       current.replace("réception indépendante", "livraison terminée"),
     );
     try {
@@ -371,14 +371,14 @@ describe("AGENTS hierarchy governance", () => {
   it("rejects a remaining old all-paths publication contradiction", () => {
     const fixture = createValidFixture();
     const agentsPath = path.join(fixture, "AGENTS.md");
-    const chatgptPath = path.join(fixture, "CHATGPT.md");
+    const workflowPath = path.join(fixture, "AI_WORKFLOW.md");
     fs.writeFileSync(
       agentsPath,
       `${fs.readFileSync(agentsPath, "utf8")}\n## Current policy\nTous les chemins tracked staged/unstaged et untracked du snapshot initial.\n`,
     );
     fs.writeFileSync(
-      chatgptPath,
-      `${fs.readFileSync(chatgptPath, "utf8")}\nSans push tant que le mode reste actif.\n`,
+      workflowPath,
+      `${fs.readFileSync(workflowPath, "utf8")}\nSans push tant que le mode reste actif.\n`,
     );
     try {
       const findings = validateAgentGovernance(fixture);
@@ -391,8 +391,8 @@ describe("AGENTS hierarchy governance", () => {
   it("rejects every reintroduced optional-publication formulation in canonical and mirrored guidance", () => {
     const regressions = [
       ["AGENTS.md", "Commiter et pousser lorsque c'est demandé."],
-      ["CHATGPT.md", "Commiter/pousser seulement sur demande explicite."],
-      ["CHATGPT.md", "Committer et pousser uniquement si l'utilisateur le demande."],
+      ["AI_WORKFLOW.md", "Commiter/pousser seulement sur demande explicite."],
+      ["AI_WORKFLOW.md", "Committer et pousser uniquement si l'utilisateur le demande."],
       ["AGENTS.md", "Committer/pousser uniquement sur demande explicite."],
       ["apps/mobile/AGENTS.md", "Commit/push seulement sur demande."],
       ["scripts/AGENTS.md", "Committer et pousser uniquement si l'utilisateur le demande."],
@@ -436,13 +436,13 @@ describe("AGENTS hierarchy governance", () => {
     }
   });
 
-  it("requires scoped ChatGPT guidance to defer universal rules", () => {
+  it("requires scoped workflow guidance to defer universal rules", () => {
     const fixture = createValidFixture();
-    const chatgptPath = path.join(fixture, "CHATGPT.md");
-    fs.writeFileSync(chatgptPath, "Contribution directe et réception indépendante.\n");
+    const workflowPath = path.join(fixture, "AI_WORKFLOW.md");
+    fs.writeFileSync(workflowPath, "Contribution directe et réception indépendante.\n");
     try {
       const findings = validateAgentGovernance(fixture);
-      assert.ok(findings.some((finding) => finding.includes("CHATGPT.md") && finding.includes("defer universal rules")));
+      assert.ok(findings.some((finding) => finding.includes("AI_WORKFLOW.md") && finding.includes("defer universal rules")));
     } finally {
       fs.rmSync(fixture, { recursive: true, force: true });
     }
@@ -517,14 +517,14 @@ describe("AGENTS hierarchy governance", () => {
       }
       fs.writeFileSync(agentsPath, realAgents);
 
-      const chatgptPath = path.join(fixture, "CHATGPT.md");
-      const originalChatgpt = fs.readFileSync(chatgptPath, "utf8");
-      fs.writeFileSync(chatgptPath, "AGENTS.md est l'autorité unique. Réception indépendante. Livraison indirecte obligatoire.\n");
+      const workflowPath = path.join(fixture, "AI_WORKFLOW.md");
+      const originalWorkflow = fs.readFileSync(workflowPath, "utf8");
+      fs.writeFileSync(workflowPath, "AGENTS.md est l'autorité unique. Réception indépendante. Livraison indirecte obligatoire.\n");
       let findings = validateAgentGovernance(fixture);
       assert.ok(findings.some((finding) => finding.includes("direct contribution at definitive paths")));
       assert.ok(findings.some((finding) => finding.includes("hybrid protocol must remain coordination-only")));
       assert.ok(findings.some((finding) => finding.includes("dual-circuit regression forbids remote direct contribution")));
-      fs.writeFileSync(chatgptPath, originalChatgpt);
+      fs.writeFileSync(workflowPath, originalWorkflow);
 
       const skillPath = path.join(fixture, ".agents/skills/cleanmymap-repo/SKILL.md");
       fs.appendFileSync(skillPath, "\nCheckout local obligatoire pour ChatGPT et preuve exclusivement locale obligatoire.\n");

@@ -1,6 +1,6 @@
 # Cadre éditorial (8) — Vulgarisation scientifique, politiques publiques et archive présidentielle
 
-> **Statut documentaire : `PLAN / CADRE ÉDITORIAL`.** Ce document conserve les règles éditoriales durables (méthodologie, sources, neutralité, traçabilité). Les capacités effectivement livrées sont documentées dans [`learn-comprendre-README.md`](./learn-comprendre/learn-comprendre-README.md) (`CURRENT`). Les travaux opérationnels et prompts associés sont gérés exclusivement dans le classeur Google Sheets référencé par [`CHATGPT.md`](../../../../CHATGPT.md#backlog-opérationnel-chatgptcodex).
+> **Statut documentaire : `PLAN / CADRE ÉDITORIAL`.** Ce document conserve les règles éditoriales durables (méthodologie, sources, neutralité, traçabilité). Les capacités effectivement livrées sont documentées dans [`learn-comprendre-README.md`](./learn-comprendre/learn-comprendre-README.md) (`CURRENT`). Les travaux opérationnels et prompts associés sont gérés exclusivement dans le classeur Google Sheets référencé par [`AI_WORKFLOW.md`](../../../../AI_WORKFLOW.md#file-opérationnelle-de-prompts).
 
 ## 1. Distinction `CURRENT` / `PLAN` / historique
 

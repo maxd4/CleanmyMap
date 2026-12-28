@@ -107,7 +107,7 @@ export function contentOutsideLegacySections(content) {
 }
 
 function validateCurrentCoordinatorDoctrine(view, findings) {
-  for (const relativePath of ["AGENTS.md", "scripts/AGENTS.md", "CHATGPT.md"]) {
+  for (const relativePath of ["AGENTS.md", "scripts/AGENTS.md", "AI_WORKFLOW.md"]) {
     const content = readIfPresent(view, relativePath);
     if (!content) continue;
     const currentContent = contentOutsideLegacySections(content).toLocaleLowerCase("fr-FR");
@@ -123,11 +123,11 @@ function validateCurrentCoordinatorDoctrine(view, findings) {
 
 function validateCurrentWorkflowDoctrine(view, findings) {
   const rootAgents = readIfPresent(view, "AGENTS.md");
-  const chatgpt = readIfPresent(view, "CHATGPT.md");
+  const workflow = readIfPresent(view, "AI_WORKFLOW.md");
   if (!rootAgents) findings.push("AGENTS.md: missing CURRENT workflow doctrine.");
-  if (!chatgpt) findings.push("CHATGPT.md: missing CURRENT workflow doctrine.");
+  if (!workflow) findings.push("AI_WORKFLOW.md: missing CURRENT workflow doctrine.");
   const root = rootAgents ?? "";
-  const scopedFiles = ["scripts/AGENTS.md", "CHATGPT.md", ".agents/skills/cleanmymap-repo/SKILL.md", ".agents/skills/cleanmymap-release-ci/SKILL.md"];
+  const scopedFiles = ["scripts/AGENTS.md", "AI_WORKFLOW.md", ".agents/skills/cleanmymap-repo/SKILL.md", ".agents/skills/cleanmymap-release-ci/SKILL.md"];
   const universalRuleHeadings = root.split(/\r?\n/).filter((line) => /^### R\d{2} —/.test(line));
   const detailedProcedures = readIfPresent(view, "documentation/operations/agent-governance-procedures.md") ?? "";
   const rootPolicyText = `${root} ${detailedProcedures}`.replace(/\s+/g, " ");
@@ -219,7 +219,7 @@ function validateCurrentWorkflowDoctrine(view, findings) {
   ];
   const governedWorkflowFiles = [
     ...canonicalAgentFiles,
-    "CHATGPT.md",
+    "AI_WORKFLOW.md",
     "documentation/development/TESTING.md",
     "documentation/development/testing-quality-coverage.md",
     "documentation/development/testing-execution.md",
@@ -272,13 +272,13 @@ function validateCurrentWorkflowDoctrine(view, findings) {
       }
     }
   }
-  const normalizedChatgpt = contentOutsideLegacySections(chatgpt ?? "").replace(/\s+/g, " ").toLocaleLowerCase("fr-FR");
-  if (!normalizedChatgpt.includes("réception indépendante")) findings.push("CHATGPT.md: independent result reception boundary is missing.");
-  if (!normalizedChatgpt.includes("contribution directe") || !normalizedChatgpt.includes("chemin définitif")) {
-    findings.push("CHATGPT.md: direct contribution at definitive paths must remain the normal mode.");
+  const normalizedWorkflow = contentOutsideLegacySections(workflow ?? "").replace(/\s+/g, " ").toLocaleLowerCase("fr-FR");
+  if (!normalizedWorkflow.includes("réception indépendante")) findings.push("AI_WORKFLOW.md: independent result reception boundary is missing.");
+  if (!normalizedWorkflow.includes("contribution directe") || !normalizedWorkflow.includes("chemin définitif")) {
+    findings.push("AI_WORKFLOW.md: direct contribution at definitive paths must remain the normal mode.");
   }
-  if (!/protocole hybride reste une méthode de coordination,\s*pas une obligation de livraison indirecte/i.test(normalizedChatgpt)) {
-    findings.push("CHATGPT.md: hybrid protocol must remain coordination-only, never mandatory indirect delivery.");
+  if (!/protocole hybride reste une méthode de coordination,\s*pas une obligation de livraison indirecte/i.test(normalizedWorkflow)) {
+    findings.push("AI_WORKFLOW.md: hybrid protocol must remain coordination-only, never mandatory indirect delivery.");
   }
   if (root && !root.includes("publication Git")) findings.push("AGENTS.md: Git publication boundary is missing.");
   if (!/demande d'implémentation impose une modification effective du code/i.test(root)) {

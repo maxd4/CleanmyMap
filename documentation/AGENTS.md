@@ -61,7 +61,7 @@ Ces dossiers ne sont pas des domaines métier concurrents :
   Les contrats durables rejoignent leurs owners existants avec le code,
   sans fiche miroir ni journal permanent d’exécution.
   - La contribution intégrable rejoint directement ses owners et chemins
-    définitifs, selon le [contrat de contribution ChatGPT](../CHATGPT.md#produit-sécurité-et-validation).
+    définitifs, selon le [contrat de contribution ChatGPT](../AI_WORKFLOW.md#produit-sécurité-et-validation).
     Réserver cette zone aux candidats dont l'intégration directe sûre est
     matériellement empêchée. Chaque chantier candidat substantiel qui en a
     réellement besoin possède un dossier autonome

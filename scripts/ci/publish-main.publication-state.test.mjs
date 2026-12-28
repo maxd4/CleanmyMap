@@ -297,7 +297,7 @@ test("refuses multiple effective push destinations before authorization or push"
 });
 
 test("publishes validated commits from multiple writers using Git object paths", async () => {
-  const fake = fakeGit({ parents: { first: "base", second: "first", candidate: "second" }, changedFiles: [], commitFiles: { first: ["AGENTS.md"], second: ["CHATGPT.md"], candidate: ["scripts/AGENTS.md"] } });
+  const fake = fakeGit({ parents: { first: "base", second: "first", candidate: "second" }, changedFiles: [], commitFiles: { first: ["AGENTS.md"], second: ["AI_WORKFLOW.md"], candidate: ["scripts/AGENTS.md"] } });
   const published = await publishMain({
     runGitCommand: fake.runGitCommand,
     sleep: async () => {},

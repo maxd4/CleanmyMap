@@ -1,9 +1,9 @@
 # Protocole de revue des commits et de réception des livraisons
 
-Statut : `CURRENT`. Le rôle 2 — Antigravity / Gemini —
-effectue une revue indépendante en lecture seule. ChatGPT / Codex constitue le
-rôle 1 pour le code. Les règles universelles et la publication relèvent
-d'[AGENTS.md](../../AGENTS.md). Le [gabarit de passation](../../CHATGPT.md#validation-et-compte-rendu)
+Statut : `CURRENT`. Rôle 2 : agent de revue en lecture seule (outils actuels :
+Antigravity / Gemini). Rôle 1 : agent d’implémentation (outils actuels : Codex /
+ChatGPT). Les règles et la publication relèvent
+d'[AGENTS.md](../../AGENTS.md). Le [gabarit de passation](../../AI_WORKFLOW.md#validation-et-compte-rendu)
 décrit les éléments attendus sans constituer à lui seul une preuve.
 
 ## Activation immédiate

@@ -1,6 +1,6 @@
 # Roadmap 2027 : développement web, mobile et IA avec Codex
 
-**Rôle :** horizon et programme prévisionnel de référence ; ne pas lancer ce document comme un chantier indépendant de la [file d'exécution](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) ni des [plans de référence](../plans/README.md).
+**Rôle :** horizon et programme prévisionnel de référence ; ne pas lancer ce document comme un chantier indépendant de la [file d'exécution](../../AI_WORKFLOW.md#file-opérationnelle-de-prompts) ni des [plans de référence](../plans/README.md).
 
 > **Statut : `PLAN / horizon prévisionnel`, sans file exécutable ; non attestation d'implémentation.**
 >
@@ -201,4 +201,4 @@ L'agenda est recalibré tous les trimestres à partir des preuves de la roadmap 
 - [`business-model.md`](../product/business-model.md) : hypothèses économiques, pas un contrat de facturation.
 - [`PLAN_MACRO_LOTS_UI_UX_CODEX.md`](../plans/PLAN_MACRO_LOTS_UI_UX_CODEX.md) : lots UX déjà planifiés et protections de matrice.
 - [`master-architecture.md`](../architecture/master-architecture.md) et [`TESTING.md`](TESTING.md) : frontières et niveaux de preuve.
-- [`apps/mobile/AGENTS.md`](../../apps/mobile/AGENTS.md), [`AGENTS.md`](../../AGENTS.md), [`CHATGPT.md`](../../CHATGPT.md) : exécution et règles scoped.
+- [`apps/mobile/AGENTS.md`](../../apps/mobile/AGENTS.md), [`AGENTS.md`](../../AGENTS.md), [`AI_WORKFLOW.md`](../../AI_WORKFLOW.md) : exécution et règles scoped.
