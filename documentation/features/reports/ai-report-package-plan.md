@@ -261,3 +261,8 @@ latence, disponibilité et reproductibilité. Un modèle éventuel ne recevrait 
 la projection allowlistée et ne pourrait fournir que du contenu structuré validé;
 le renderer fixe resterait propriétaire de la composition PDF. L'absence de
 pièce demeure un état valide et ne déclenche aucune demande de fabrication.
+
+Le protocole versionné pour comparer manuellement plusieurs IA, ses attentes
+factuelles fictives et le formulaire vierge de collecte sont dans
+[`manual-multi-ai-benchmark.md`](./manual-multi-ai-benchmark.md). Aucun appel
+fournisseur ni résultat expérimental n'est actuellement disponible.

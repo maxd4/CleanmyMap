@@ -1,0 +1,64 @@
+{
+  "schema": "cleanmymap.manual-report-benchmark-results",
+  "resultsSchemaVersion": 1,
+  "corpusId": "cleanmymap.report-benchmark.v1",
+  "corpusSha256": null,
+  "status": "NOT_RUN",
+  "runs": [],
+  "runTemplate": {
+    "scenarioId": "S01-single-week-fr-impact-color",
+    "replicate": 1,
+    "status": "NOT_RUN",
+    "package": {
+      "sha256": null,
+      "manifestSha256": null,
+      "kind": null,
+      "sizeBytes": null
+    },
+    "environment": {
+      "provider": null,
+      "model": null,
+      "modelVersion": null,
+      "reasoningMode": null,
+      "parameters": null,
+      "interface": null,
+      "interfaceVersion": null,
+      "packageCapabilities": {
+        "zip": null,
+        "pdfInput": null,
+        "imageInput": null,
+        "pdfOutput": null
+      }
+    },
+    "timingMs": null,
+    "tokens": {
+      "input": { "value": null, "availability": "not_exposed", "method": null },
+      "output": { "value": null, "availability": "not_exposed", "method": null }
+    },
+    "cost": { "value": null, "currency": null, "availability": "not_exposed", "source": null },
+    "artifacts": {
+      "reportSha256": null,
+      "pdfSha256": null,
+      "pdfMimeType": null,
+      "pdfSizeBytes": null,
+      "pdfOpenedAndChecked": null,
+      "pdfPagesObserved": null
+    },
+    "scores0To4": {
+      "factualAccuracy": null,
+      "expectedCompleteness": null,
+      "hallucinationControl": null,
+      "templateAndPagination": null,
+      "scientificQuality": null,
+      "resourceHandling": null,
+      "language": null,
+      "usablePdf": null,
+      "reproducibility": null
+    },
+    "weightedScore": null,
+    "criticalErrors": [],
+    "majorErrors": [],
+    "minorErrors": [],
+    "reviewerNotes": null
+  }
+}

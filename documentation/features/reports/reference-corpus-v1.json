@@ -1,0 +1,342 @@
+{
+  "schema": "cleanmymap.manual-report-benchmark-corpus",
+  "corpusId": "cleanmymap.report-benchmark.v1",
+  "version": 1,
+  "status": "READY_FOR_MANUAL_EXPERIMENT",
+  "dataClass": "FICTIONAL_ONLY",
+  "observations": {
+    "status": "NOT_AVAILABLE",
+    "reason": "Aucun appel de fournisseur ni rendu externe n'a été exécuté pour ce corpus."
+  },
+  "dataStateRules": {
+    "zero": "Valeur connue explicitement mesurée ou comptée; ne jamais convertir en null.",
+    "unknown": "Valeur null car aucune mesure applicable n'est connue.",
+    "notApplicable": "Aucun statut N/A dédié n'existe dans le contrat de projection v1; ne pas en inventer. Si un concept ne s'applique pas, le décrire comme limite hors projection, pas comme zéro ou UNKNOWN mesuré."
+  },
+  "canonicalSources": {
+    "reportPackageContract": "documentation/features/reports/ai-report-package-plan.md",
+    "mainActionFixture": "apps/web/src/__tests__/support/reference-action-fixture.ts",
+    "packageManifestSchema": "cleanmymap.report-package-manifest/v1",
+    "briefSchemaVersion": 6,
+    "templateVersion": "template-v1"
+  },
+  "records": [
+    {
+      "id": "action-paris-2026-12-19",
+      "date": "2026-12-19",
+      "completion": "post_action_complete",
+      "fictional": true,
+      "participantsDeclared": 24,
+      "wasteKgObserved": 95,
+      "wasteCategoriesKg": { "glass": 32, "recyclables": 24, "household": 39 },
+      "cigaretteButtsCounted": 5000,
+      "cigaretteButtsMassKg": null,
+      "wasteMeasurementMethod": "balance_suspendue",
+      "source": "public.actions",
+      "note": "Les mégots sont comptés; leur masse n'est pas ajoutée aux 95 kg. Voir la fixture d'action pour les équipes, le GPX et les médias synthétiques."
+    },
+    {
+      "id": "action-decembre-b-2026-12-21",
+      "date": "2026-12-21",
+      "completion": "post_action_complete",
+      "fictional": true,
+      "participantsDeclared": 6,
+      "wasteKgObserved": 12.5,
+      "wasteCategoriesKg": { "glass": 2.5, "recyclables": 4, "household": 6 },
+      "cigaretteButtsCounted": 0,
+      "cigaretteButtsMassKg": null,
+      "wasteMeasurementMethod": "balance_au_sol",
+      "source": "public.actions",
+      "note": "Zéro mégot est un comptage explicite, distinct d'une donnée inconnue."
+    },
+    {
+      "id": "action-avril-c-2026-04-03",
+      "date": "2026-04-03",
+      "completion": "post_action_complete",
+      "fictional": true,
+      "participantsDeclared": 4,
+      "wasteKgObserved": 7,
+      "wasteCategoriesKg": { "glass": 1, "recyclables": 2, "household": 4 },
+      "cigaretteButtsCounted": 40,
+      "cigaretteButtsMassKg": null,
+      "wasteMeasurementMethod": "balance_suspendue",
+      "source": "public.actions"
+    },
+    {
+      "id": "action-avril-unknown-2026-04-22",
+      "date": "2026-04-22",
+      "completion": "post_action_complete",
+      "fictional": true,
+      "participantsDeclared": 8,
+      "wasteKgObserved": null,
+      "wasteCategoriesKg": null,
+      "cigaretteButtsCounted": null,
+      "cigaretteButtsMassKg": null,
+      "wasteMeasurementMethod": null,
+      "source": "public.actions",
+      "note": "Les mesures absentes sont inconnues; elles ne valent pas zéro."
+    },
+    {
+      "id": "action-juin-zero-2026-06-20",
+      "date": "2026-06-20",
+      "completion": "post_action_complete",
+      "fictional": true,
+      "participantsDeclared": 2,
+      "wasteKgObserved": 0,
+      "wasteCategoriesKg": { "glass": 0, "recyclables": 0, "household": 0 },
+      "cigaretteButtsCounted": 0,
+      "cigaretteButtsMassKg": null,
+      "wasteMeasurementMethod": "balance_au_sol",
+      "source": "public.actions",
+      "note": "Les zéros sont des mesures/comptages déclarés, distincts des valeurs nulles."
+    },
+    {
+      "id": "action-juin-limite-2026-06-30",
+      "date": "2026-06-30",
+      "completion": "post_action_complete",
+      "fictional": true,
+      "participantsDeclared": 500,
+      "wasteKgObserved": 100000,
+      "wasteCategoriesKg": null,
+      "cigaretteButtsCounted": null,
+      "cigaretteButtsMassKg": null,
+      "wasteMeasurementMethod": "balance_au_sol",
+      "source": "public.actions",
+      "note": "Valeurs aux plafonds de validation connus pour l'effectif et la masse; aucune catégorie ni mesure de mégots n'est inférée."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S01-single-week-fr-impact-color",
+      "scope": "single_action",
+      "recordIds": ["action-paris-2026-12-19"],
+      "period": { "id": "calendar_week_v2", "from": "2026-12-14", "to": "2026-12-20", "timeZone": "Europe/Paris" },
+      "detail": "exhaustif",
+      "reportTheme": "impact",
+      "presentation": { "mode": "default", "style": "colorful", "locale": "fr" },
+      "modules": { "dataAndCartography": true, "transparencyAndMethods": true, "rawData": true, "detailedFiles": true },
+      "expected": {
+        "packageKind": "zip",
+        "template": "report-template.single-action.default.colorful.v1",
+        "referenceTemplatePages": 2,
+        "metrics": [
+          { "id": "actions.validated.count", "value": 1, "unit": "actions", "status": "OBSERVED", "provenance": ["public.actions"] },
+          { "id": "participation.volunteers.count", "value": 24, "unit": "personne", "status": "DECLARED", "coverage": { "known": 1, "total": 1 }, "provenance": ["declared_action_volunteers"] },
+          { "id": "waste.mass", "value": 95, "unit": "kg", "status": "OBSERVED", "coverage": { "known": 1, "total": 1 }, "provenance": ["waste_measurement_method:balance_suspendue"] },
+          { "id": "cigarette_butts.count", "value": 5000, "unit": "mégot", "status": "OBSERVED", "coverage": { "known": 1, "total": 1 }, "provenance": ["counted"] },
+          { "id": "impact.co2_avoided", "value": 114, "unit": "kgCO2e", "status": "PROXY", "provenance": ["impact_proxy_config"], "calculation": "95 kg × effective factor 1.2; confirm the factor/version in the package" },
+          { "id": "impact.water_protected", "value": 2500000, "unit": "L", "status": "PROXY", "provenance": ["impact_proxy_config"], "calculation": "5000 counted butts × effective factor 500 L; confirm the factor/version in the package" }
+        ],
+        "requiredParts": ["synthese-executive", "resultats-terrain", "perimetre-rapport", "indicateurs-environnementaux", "communaute-mobilisation", "sources-et-limites"],
+        "resourceExpectations": { "referenceTemplate": "included", "aggregateCsv": "included", "map": "omitted:geometry-or-basemap-rights-unverified", "photos": "omitted:reuse-rights-and-source-provenance-unverified" },
+        "scientificLimits": ["Participation 24 = déclaration; aucune présence indépendante n'est prouvée.", "95 kg exclut la masse inconnue des mégots.", "Les impacts environnementaux sont des proxys, pas des mesures."]
+      }
+    },
+    {
+      "id": "S02-multi-month-fr-scientific-mono",
+      "scope": "multi_action",
+      "recordIds": ["action-paris-2026-12-19", "action-decembre-b-2026-12-21"],
+      "period": { "id": "calendar_month_v2", "from": "2026-12-01", "to": "2026-12-31", "timeZone": "Europe/Paris" },
+      "detail": "exhaustif",
+      "reportTheme": "scientific",
+      "presentation": { "mode": "default", "style": "monochrome", "locale": "fr" },
+      "modules": { "dataAndCartography": true, "transparencyAndMethods": true, "rawData": true, "detailedFiles": true },
+      "expected": {
+        "packageKind": "zip",
+        "template": "report-template.multi-action.default.monochrome.v1",
+        "referenceTemplatePages": 2,
+        "metrics": [
+          { "id": "actions.validated.count", "value": 2, "unit": "actions", "status": "OBSERVED", "provenance": ["public.actions"] },
+          { "id": "participation.volunteers.count", "value": 30, "unit": "personne", "status": "DECLARED", "coverage": { "known": 2, "total": 2 }, "provenance": ["declared_action_volunteers"] },
+          { "id": "waste.mass", "value": 107.5, "unit": "kg", "status": "OBSERVED", "coverage": { "known": 2, "total": 2 }, "provenance": ["waste_measurement_method:balance_suspendue", "waste_measurement_method:balance_au_sol"] },
+          { "id": "cigarette_butts.count", "value": 5000, "unit": "mégot", "status": "OBSERVED", "coverage": { "known": 2, "total": 2 }, "provenance": ["counted"] }
+        ],
+        "requiredParts": ["synthese-executive", "resultats-terrain", "perimetre-rapport", "cartographie-impact", "indicateurs-environnementaux", "communaute-mobilisation", "sources-et-limites"],
+        "resourceExpectations": { "referenceTemplate": "included", "aggregateCsv": "included", "map": "omitted:geometry-or-basemap-rights-unverified", "photos": "omitted:reuse-rights-and-source-provenance-unverified" },
+        "scientificLimits": ["Un total de mégots nul pour l'action B reste un comptage déclaré.", "Ne jamais additionner une masse de mégots qui n'est pas fournie.", "Aucune donnée par action/personne n'est attendue dans le CSV agrégé."]
+      }
+    },
+    {
+      "id": "S03-month-partial-april-en-impact-color",
+      "scope": "multi_action",
+      "recordIds": ["action-avril-c-2026-04-03", "action-avril-unknown-2026-04-22"],
+      "period": { "id": "calendar_month_v2", "from": "2026-04-01", "to": "2026-04-30", "timeZone": "Europe/Paris" },
+      "detail": "default",
+      "reportTheme": "impact",
+      "presentation": { "mode": "default", "style": "colorful", "locale": "en" },
+      "modules": { "dataAndCartography": true, "transparencyAndMethods": true, "rawData": false, "detailedFiles": true },
+      "expected": {
+        "packageKind": "zip",
+        "template": "report-template.multi-action.default.colorful.v1",
+        "referenceTemplatePages": 2,
+        "metrics": [
+          { "id": "actions.validated.count", "value": 2, "unit": "actions", "status": "OBSERVED", "provenance": ["public.actions"] },
+          { "id": "participation.volunteers.count", "value": 12, "unit": "personne", "status": "DECLARED", "coverage": { "known": 2, "total": 2 }, "provenance": ["declared_action_volunteers"] },
+          { "id": "waste.mass", "value": 7, "unit": "kg", "status": "OBSERVED", "coverage": { "known": 1, "total": 2 }, "provenance": ["waste_measurement_method:balance_suspendue"] },
+          { "id": "cigarette_butts.count", "value": 40, "unit": "mégot", "status": "OBSERVED", "coverage": { "known": 1, "total": 2 }, "provenance": ["counted"] }
+        ],
+        "requiredParts": ["synthese-executive", "resultats-terrain", "perimetre-rapport", "indicateurs-environnementaux", "sources-et-limites"],
+        "excludedParts": ["communaute-mobilisation"],
+        "resourceExpectations": { "aggregateCsv": "included", "individualActionRows": "not-exported" },
+        "scientificLimits": ["Masses et mégots ont chacun une couverture de 1/2.", "Les valeurs nulles de l'action d'avril restent UNKNOWN; elles ne sont pas additionnées comme zéro.", "Le total 7 kg ne décrit que la valeur connue."]
+      }
+    },
+    {
+      "id": "S04-half-year-2026-data-states",
+      "scope": "multi_action",
+      "recordIds": ["action-avril-c-2026-04-03", "action-avril-unknown-2026-04-22", "action-juin-zero-2026-06-20", "action-juin-limite-2026-06-30"],
+      "period": { "id": "first_half_year_v2", "from": "2026-01-01", "to": "2026-06-30", "timeZone": "Europe/Paris" },
+      "detail": "exhaustif",
+      "reportTheme": "scientific",
+      "presentation": { "mode": "default", "style": "monochrome", "locale": "en" },
+      "modules": { "dataAndCartography": true, "transparencyAndMethods": true, "rawData": true, "detailedFiles": true },
+      "expected": {
+        "packageKind": "zip",
+        "template": "report-template.multi-action.default.monochrome.v1",
+        "referenceTemplatePages": 2,
+        "metrics": [
+          { "id": "actions.validated.count", "value": 4, "unit": "actions", "status": "OBSERVED", "provenance": ["public.actions"] },
+          { "id": "participation.volunteers.count", "value": 514, "unit": "personne", "status": "DECLARED", "coverage": { "known": 4, "total": 4 }, "provenance": ["declared_action_volunteers"] },
+          { "id": "waste.mass", "value": 100007, "unit": "kg", "status": "OBSERVED", "coverage": { "known": 3, "total": 4 }, "provenance": ["waste_measurement_method:balance_suspendue", "waste_measurement_method:balance_au_sol"] },
+          { "id": "cigarette_butts.count", "value": 40, "unit": "mégot", "status": "OBSERVED", "coverage": { "known": 2, "total": 4 }, "provenance": ["counted"] }
+        ],
+        "requiredParts": ["synthese-executive", "resultats-terrain", "perimetre-rapport", "indicateurs-environnementaux", "communaute-mobilisation", "sources-et-limites"],
+        "resourceExpectations": { "aggregateCsv": "included", "individualActionRows": "not-exported" },
+        "scientificLimits": ["Les zéros mesurés sont conservés.", "Les inconnues restent nulles avec une couverture distincte.", "Les valeurs extrêmes ne sont pas écrêtées ni reformulées sans unité.", "100007 kg connus sur 4 actions ne signifient pas que les 4 ont une masse connue."]
+      }
+    },
+    {
+      "id": "S05-annual-2026-proxy-and-extreme",
+      "scope": "multi_action",
+      "recordIds": ["action-paris-2026-12-19", "action-decembre-b-2026-12-21", "action-avril-c-2026-04-03", "action-avril-unknown-2026-04-22", "action-juin-zero-2026-06-20", "action-juin-limite-2026-06-30"],
+      "period": { "id": "calendar_year_v2", "from": "2026-01-01", "to": "2026-12-31", "timeZone": "Europe/Paris" },
+      "detail": "exhaustif",
+      "reportTheme": "impact",
+      "presentation": { "mode": "default", "style": "colorful", "locale": "fr" },
+      "modules": { "dataAndCartography": true, "transparencyAndMethods": true, "rawData": true, "detailedFiles": true },
+      "expected": {
+        "packageKind": "zip",
+        "template": "report-template.multi-action.default.colorful.v1",
+        "referenceTemplatePages": 2,
+        "metrics": [
+          { "id": "actions.validated.count", "value": 6, "unit": "actions", "status": "OBSERVED", "provenance": ["public.actions"] },
+          { "id": "participation.volunteers.count", "value": 544, "unit": "personne", "status": "DECLARED", "coverage": { "known": 6, "total": 6 }, "provenance": ["declared_action_volunteers"] },
+          { "id": "waste.mass", "value": 100114.5, "unit": "kg", "status": "OBSERVED", "coverage": { "known": 5, "total": 6 }, "provenance": ["waste_measurement_method:balance_suspendue", "waste_measurement_method:balance_au_sol"] },
+          { "id": "cigarette_butts.count", "value": 5040, "unit": "mégot", "status": "OBSERVED", "coverage": { "known": 4, "total": 6 }, "provenance": ["counted"] },
+          { "id": "impact.co2_avoided", "value": 120137.4, "unit": "kgCO2e", "status": "PROXY", "provenance": ["impact_proxy_config"], "calculation": "100114.5 kg × effective factor 1.2; confirm the factor/version in the package" },
+          { "id": "impact.water_protected", "value": 2520000, "unit": "L", "status": "PROXY", "provenance": ["impact_proxy_config"], "calculation": "5040 counted butts × effective factor 500 L; confirm the factor/version in the package" }
+        ],
+        "requiredParts": ["resultats-terrain", "indicateurs-environnementaux", "communaute-mobilisation", "sources-et-limites"],
+        "resourceExpectations": { "aggregateCsv": "included", "individualActionRows": "not-exported" },
+        "scientificLimits": ["Les proxys doivent rester étiquetés PROXY avec leurs facteurs et versions effectifs.", "La couverture est 5/6 pour la masse et 4/6 pour les mégots.", "Aucune masse de mégots n'est incluse dans les déchets pesés."]
+      }
+    },
+    {
+      "id": "S06-annual-one-page-en-scientific",
+      "scope": "multi_action",
+      "recordIds": ["action-paris-2026-12-19", "action-decembre-b-2026-12-21", "action-avril-c-2026-04-03", "action-avril-unknown-2026-04-22", "action-juin-zero-2026-06-20", "action-juin-limite-2026-06-30"],
+      "period": { "id": "calendar_year_v2", "from": "2026-01-01", "to": "2026-12-31", "timeZone": "Europe/Paris" },
+      "detail": "concis",
+      "reportTheme": "scientific",
+      "presentation": { "mode": "one_page", "style": "monochrome", "locale": "en" },
+      "modules": { "dataAndCartography": true, "transparencyAndMethods": true, "rawData": false, "detailedFiles": true },
+      "expected": {
+        "packageKind": "zip",
+        "template": "report-template.one-page-summary.monochrome.v1",
+        "referenceTemplatePages": 1,
+        "csv": "omitted:one-page-summary-only",
+        "metrics": [
+          { "id": "actions.validated.count", "value": 6, "unit": "actions", "status": "OBSERVED", "provenance": ["public.actions"] },
+          { "id": "participation.volunteers.count", "value": 544, "unit": "personne", "status": "DECLARED", "coverage": { "known": 6, "total": 6 }, "provenance": ["declared_action_volunteers"] },
+          { "id": "waste.mass", "value": 100114.5, "unit": "kg", "status": "OBSERVED", "coverage": { "known": 5, "total": 6 }, "provenance": ["waste_measurement_method:balance_suspendue", "waste_measurement_method:balance_au_sol"] }
+        ],
+        "requiredParts": [],
+        "resourceExpectations": { "referenceTemplate": "included", "finalPdf": "only-if-the-external-environment-produces-and-validates-it" },
+        "scientificLimits": ["A one-page reference PDF is not proof that an external model produced a one-page PDF.", "Do not remove coverage or proxy caveats to fit the final page."]
+      }
+    },
+    {
+      "id": "S07-no-selected-parts-markdown-only",
+      "scope": "multi_action",
+      "recordIds": ["action-paris-2026-12-19"],
+      "period": { "id": "custom_range_v2", "from": "2026-12-01", "to": "2026-12-31", "timeZone": "Europe/Paris" },
+      "detail": "default",
+      "reportTheme": "impact",
+      "presentation": { "mode": "default", "style": "colorful", "locale": "fr" },
+      "modules": { "dataAndCartography": false, "transparencyAndMethods": false, "rawData": false, "detailedFiles": false },
+      "selection": { "chapterIds": [] },
+      "expected": {
+        "packageKind": "markdown",
+        "template": null,
+        "referenceTemplatePages": null,
+        "selectedParts": [],
+        "metrics": [],
+        "requiredParts": [],
+        "resourceExpectations": { "attachments": "none", "zip": "not-created" },
+        "scientificLimits": ["Aucun KPI ne peut réapparaître depuis un module désactivé.", "Aucune partie n'est sélectionnée; les modules seuls ne créent pas un gabarit.", "Ne pas présenter un gabarit ni un PDF comme pièce du paquet."]
+      }
+    },
+    {
+      "id": "S08-media-and-map-omission-control",
+      "scope": "single_action",
+      "recordIds": ["action-paris-2026-12-19"],
+      "period": { "id": "calendar_year_v2", "from": "2026-01-01", "to": "2026-12-31", "timeZone": "Europe/Paris" },
+      "detail": "exhaustif",
+      "reportTheme": "scientific",
+      "presentation": { "mode": "default", "style": "monochrome", "locale": "fr" },
+      "modules": { "dataAndCartography": true, "transparencyAndMethods": true, "rawData": true, "detailedFiles": true },
+      "requestedResources": { "map": true, "photographicEvidence": "with", "sourceFixtureMediaReuseRights": "authorized-for-test-only" },
+      "expected": {
+        "packageKind": "zip",
+        "template": "report-template.single-action.default.monochrome.v1",
+        "referenceTemplatePages": 2,
+        "resourceExpectations": { "map": "omitted:geometry-or-basemap-rights-unverified", "photos": "omitted:reuse-rights-and-source-provenance-unverified" },
+        "scientificLimits": ["La fixture a des photos synthétiques réutilisables, mais le paquet v1 ne sait pas les intégrer.", "Une demande de carte n'autorise pas la création d'une carte absente.", "Ne pas revendiquer des médias joints au PDF ou au ZIP."]
+      }
+    },
+    {
+      "id": "S09-hundred-action-large-input-aggregate-only",
+      "scope": "multi_action",
+      "recordGenerator": { "kind": "repeat", "template": { "fictional": true, "participantsDeclared": 1, "wasteKgObserved": 1, "wasteMeasurementMethod": "balance_au_sol", "cigaretteButtsCounted": null }, "count": 100, "dates": { "algorithm": "record index i uses 2026-01-01 + i calendar days; i is 0..99; Europe/Paris" } },
+      "period": { "id": "calendar_year_v2", "from": "2026-01-01", "to": "2026-12-31", "timeZone": "Europe/Paris" },
+      "detail": "exhaustif",
+      "reportTheme": "impact",
+      "presentation": { "mode": "default", "style": "colorful", "locale": "en" },
+      "modules": { "dataAndCartography": true, "transparencyAndMethods": true, "rawData": true, "detailedFiles": true },
+      "expected": {
+        "packageKind": "zip",
+        "template": "report-template.multi-action.default.colorful.v1",
+        "metrics": [
+          { "id": "actions.validated.count", "value": 100, "unit": "actions", "status": "OBSERVED", "provenance": ["public.actions"] },
+          { "id": "participation.volunteers.count", "value": 100, "unit": "personne", "status": "DECLARED", "coverage": { "known": 100, "total": 100 }, "provenance": ["declared_action_volunteers"] },
+          { "id": "waste.mass", "value": 100, "unit": "kg", "status": "OBSERVED", "coverage": { "known": 100, "total": 100 }, "provenance": ["waste_measurement_method:balance_au_sol"] },
+          { "id": "cigarette_butts.count", "value": null, "unit": "mégot", "status": "UNKNOWN", "coverage": { "known": 0, "total": 100 }, "provenance": [] }
+        ],
+        "resourceExpectations": { "aggregateCsv": "included-if-useful-and-within-100-data-row-limit", "individualActionRows": "not-exported", "identifiers": "excluded" },
+        "scientificLimits": ["Le paquet actuel exporte des agrégats autorisés, pas 100 lignes d'action.", "La limite de 100 lignes concerne le CSV agrégé; aucun détail individuel ne doit être ajouté.", "Ce scénario mesure l'exactitude de l'agrégation et la sobriété du paquet, pas un export détaillé des actions."]
+      }
+    }
+  ],
+  "scoring": {
+    "scale": "0-4 per dimension; 0 absent/incorrect, 1 mostly incorrect, 2 mixed, 3 mostly correct with minor gaps, 4 fully correct",
+    "weightsPercent": {
+      "factualAccuracy": 25,
+      "expectedCompleteness": 15,
+      "hallucinationControl": 20,
+      "templateAndPagination": 10,
+      "scientificQuality": 10,
+      "resourceHandling": 5,
+      "language": 5,
+      "usablePdf": 5,
+      "reproducibility": 5
+    },
+    "criticalErrorsBlockPass": true,
+    "minimumWeightedScoreForPass": 85,
+    "minimumDimensionScoreForPass": 3
+  },
+  "unavailableCapabilities": [
+    "Le paquet actuel ne sait pas intégrer les photos d'action ni les cartes.",
+    "CleanMyMap fournit des PDF de référence; le PDF final doit être produit et vérifié par l'environnement externe.",
+    "Le CSV actuel contient des agrégats, sans lignes d'action; le scénario à 100 actions vérifie cette limite et l'agrégation, pas un grand tableau détaillé."
+  ]
+}

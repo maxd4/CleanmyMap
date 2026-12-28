@@ -65,6 +65,7 @@ describe("fictional reference action report fixture", () => {
     const pdfBytes = buildSimplePdf(buildPdfReportLines(report.payload));
     const markdown = buildAiMarkdownExport(report);
     const packageResult = await buildReportAiPackage(report);
+    const repeatedPackageResult = await buildReportAiPackage(report);
 
     expect(pdfText).toContain("Opération Paris Propre 2026");
     expect(pdfText).toContain("95");
@@ -73,6 +74,10 @@ describe("fictional reference action report fixture", () => {
     expect(markdown).toContain('"id": "cigarette_butts.count"');
     expect(markdown).toContain('"id": "participation.volunteers.count"');
     expect(packageResult.kind).toBe("zip");
+    expect(repeatedPackageResult.kind).toBe(packageResult.kind);
+    if (packageResult.kind === "zip" && repeatedPackageResult.kind === "zip") {
+      expect(repeatedPackageResult.bytes).toEqual(packageResult.bytes);
+    }
     if (packageResult.kind !== "zip") return;
     const files = unzipSync(packageResult.bytes);
     expect(files["brief.md"]?.byteLength ?? 0).toBeGreaterThan(0);
