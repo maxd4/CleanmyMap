@@ -58,7 +58,7 @@ function identifyRatchetViolations(row, previous, allowed, review) {
   return violations;
 }
 
-function identifyTopHeavyRowViolations({ row, previous, allowed, review, qualityDeltaExemptionReason = "" }) {
+function identifyTopHeavyRowViolations({ row, previous, allowed, review }) {
   const policy = FILE_KIND_POLICY[row.kind] ?? FILE_KIND_POLICY.runtime;
   const crossings = identifyThresholdCrossing(row, previous, policy);
   if (crossings.some((finding) => finding.metric === "top-heavy HARD")) return crossings;
