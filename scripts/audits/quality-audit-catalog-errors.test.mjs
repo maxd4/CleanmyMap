@@ -18,7 +18,7 @@ test("producer errors retain a useful diagnostic for Error and non-Error throws"
 test("quality-plan producer failures serialize an explicit error message", async () => {
   const [result] = (await executeQualityPlan({
     ordered: [{ id: "type-safety", dependencies: [], applicable: true, policy: "informational" }],
-  }, () => { throw undefined; })).values();
+  }, () => Promise.reject(undefined))).values();
 
   assert.equal(result.executionStatus, "FAIL");
   assert.equal(result.measurementStatus, "NOT_MEASURED");
