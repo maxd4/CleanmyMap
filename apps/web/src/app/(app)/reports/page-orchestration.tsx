@@ -3,6 +3,7 @@ import { ReportsFiles } from "@/components/reports/reports-files";
 import { ReportsLibrary } from "@/components/reports/reports-library";
 import { PersonalAiFootprintContent } from "@/components/reports/personal-ai-footprint-content";
 import { ReportsServiceQuotas } from "@/components/reports/reports-service-quotas";
+import { ReportPdfAudit } from "@/components/reports/report-pdf-audit";
 import { ReportsPageV2Layout } from "@/components/reports/page-sections/reports-page-v2-layout";
 import { getCurrentUserIdentity, getCurrentUserRoleLabel } from "@/lib/authz";
 import { getSafeAuthSession } from "@/lib/auth/safe-session";
@@ -50,7 +51,7 @@ type ReportsPageContext = {
 };
 
 type ReportsAuthenticatedTabParams = {
-  tab: "generation" | "analysis" | "empreinte-ia" | "quotas";
+  tab: "generation" | "analysis" | "empreinte-ia" | "quotas" | "pdf-audit";
   section?: string;
   files?: string;
   library?: string;
@@ -75,7 +76,8 @@ export async function loadReportsPageContext(): Promise<ReportsPageContext> {
   return { userId, clerkReachable, locale, accountCompletion, role, identity };
 }
 
-export async function renderReportsAnonymousTab(tab: "generation" | "analysis" | "empreinte-ia" | "quotas", clerkReachable: boolean, section?: string, locale: Locale = "fr", filesParam?: string, libraryParam?: string) {
+export async function renderReportsAnonymousTab(tab: "generation" | "analysis" | "empreinte-ia" | "quotas" | "pdf-audit", clerkReachable: boolean, section?: string, locale: Locale = "fr", filesParam?: string, libraryParam?: string) {
+  if (tab === "pdf-audit") return <ReportsPageV2Layout activeTab={tab} locale={locale} pdfAuditContent={<ReportPdfAudit locale={locale} />} />;
   if (tab === "empreinte-ia") return <ReportsPageV2Layout activeTab={tab} locale={locale} aiFootprintContent={<PersonalAiFootprintContent locale={locale} />} />;
   if (tab === "quotas") return <ReportsPageV2Layout activeTab={tab} locale={locale} quotasContent={<ReportsServiceQuotas data={await loadReportsQuotaProjection()} isFrench={locale === "fr"} />} />;
   if (tab === "generation") {
@@ -136,5 +138,6 @@ export async function renderReportsAuthenticatedTab(params: ReportsAuthenticated
   if (params.tab === "generation") return renderAuthenticatedGenerationTab(params);
   if (params.tab === "empreinte-ia") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} aiFootprintContent={<PersonalAiFootprintContent locale={params.locale} />} />;
   if (params.tab === "quotas") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} quotasContent={<ReportsServiceQuotas data={await loadReportsQuotaProjection()} isFrench={params.locale === "fr"} />} />;
+  if (params.tab === "pdf-audit") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} pdfAuditContent={<ReportPdfAudit locale={params.locale} />} />;
   return renderAuthenticatedAnalysisTab(params);
 }

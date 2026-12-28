@@ -1,5 +1,9 @@
 # Rapports d’impact — index documentaire
 
+Le contrôle local facultatif d’un PDF généré par une IA externe, ses résultats
+partiels et ses limites sont documentés dans
+[`ai-pdf-audit.md`](./ai-pdf-audit.md).
+
 Cette arborescence distingue l’implémentation livrée, le Master Pack et les
 objectifs encore planifiés. Les formules, KPI et données générées appartiennent
 au runtime et à ses tests, pas à une copie documentaire.

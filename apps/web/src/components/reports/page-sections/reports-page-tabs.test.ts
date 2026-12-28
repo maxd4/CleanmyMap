@@ -18,6 +18,8 @@ describe("ReportsPageTabs", () => {
     expect(markup).toContain("?tab=empreinte-ia");
     expect(markup).toContain("Quotas des services");
     expect(markup).toContain("?tab=quotas");
+    expect(markup).toContain("Contrôle PDF IA");
+    expect(markup).toContain("?tab=pdf-audit");
     expect(markup).toContain('aria-label="Onglets des rapports"');
     expect(markup).not.toContain("Choix, aperçu et export du rapport.");
     expect(markup).not.toContain("KPI, comparaisons, résultats et méthodes.");
@@ -34,6 +36,7 @@ describe("ReportsPageTabs", () => {
     ["library", "generation"],
     ["empreinte-ia", "empreinte-ia"],
     ["quotas", "quotas"],
+    ["pdf-audit", "pdf-audit"],
   ] as const)("resolves %s to %s", (requestedTab, expectedTab) => {
     expect(resolveReportsTab(requestedTab)).toBe(expectedTab);
   });
@@ -44,5 +47,6 @@ describe("ReportsPageTabs", () => {
     expect(markup).toContain("Analysis");
     expect(markup).toContain("My AI footprint");
     expect(markup).toContain("Service quotas");
+    expect(markup).toContain("AI PDF check");
   });
 });

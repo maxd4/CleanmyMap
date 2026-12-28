@@ -14,6 +14,7 @@ type ReportsPageV2LayoutProps = {
   analysisContent?: ReactNode;
   aiFootprintContent?: ReactNode;
   quotasContent?: ReactNode;
+  pdfAuditContent?: ReactNode;
   filesSection?: ReactNode;
   librarySection?: ReactNode;
   locale?: Locale;
@@ -26,6 +27,7 @@ export function ReportsPageV2Layout({
   analysisContent,
   aiFootprintContent,
   quotasContent,
+  pdfAuditContent,
   filesSection,
   librarySection,
   locale = "fr",
@@ -74,6 +76,8 @@ export function ReportsPageV2Layout({
               ? aiFootprintContent
               : activeTab === "quotas"
                 ? quotasContent
+                : activeTab === "pdf-audit"
+                  ? pdfAuditContent
                 : null}
           {activeTab === "generation" ? <div className="mt-8 space-y-4">{filesSection}{librarySection}</div> : null}
           {activeTab === "analysis" ? <MyEnvironmentalEngagements locale={locale} /> : null}

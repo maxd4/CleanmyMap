@@ -113,7 +113,7 @@ vi.mock("@/components/reports/deferred-reports-web-document", () => ({
 }));
 
 vi.mock("@/components/reports/page-sections/reports-page-v2-layout", () => ({
-  ReportsPageV2Layout: ({ activeTab, generationContent, analysisContent, filesSection, librarySection, aiFootprintContent, quotasContent }: {
+  ReportsPageV2Layout: ({ activeTab, generationContent, analysisContent, filesSection, librarySection, aiFootprintContent, quotasContent, pdfAuditContent }: {
     activeTab: string;
     generationContent?: React.ReactNode;
     analysisContent?: React.ReactNode;
@@ -121,11 +121,12 @@ vi.mock("@/components/reports/page-sections/reports-page-v2-layout", () => ({
     librarySection?: React.ReactNode;
     aiFootprintContent?: React.ReactNode;
     quotasContent?: React.ReactNode;
+    pdfAuditContent?: React.ReactNode;
   }) =>
     React.createElement(
       "main",
       { "data-testid": "reports-layout", "data-active-tab": activeTab },
-      activeTab === "generation" ? [generationContent, filesSection, librarySection] : activeTab === "analysis" ? analysisContent : activeTab === "empreinte-ia" ? aiFootprintContent : quotasContent,
+      activeTab === "generation" ? [generationContent, filesSection, librarySection] : activeTab === "analysis" ? analysisContent : activeTab === "empreinte-ia" ? aiFootprintContent : activeTab === "pdf-audit" ? pdfAuditContent : quotasContent,
     ),
 }));
 
