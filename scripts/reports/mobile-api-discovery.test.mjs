@@ -5,6 +5,7 @@ import { matchApiReference, discoverMobileReferences, buildMobileApiDiscovery } 
 const routes = [
   "apps/web/src/app/api/actions/route.ts",
   "apps/web/src/app/api/actions/[id]/route.ts",
+  "apps/web/src/app/api/actions/[actionId]/retrospective/route.ts",
   "apps/web/src/app/api/actions/history/route.ts",
   "apps/web/src/app/api/files/[...parts]/route.ts",
   "apps/web/src/app/api/archive/[[...parts]]/route.ts",
@@ -47,6 +48,31 @@ test("discovers aliased imports, methods and unresolved calls without emitting U
   assert.equal(refs[3].status, "UNRESOLVED_PATH");
   assert.equal(refs[4].kind, "fetch-path-hint");
   assert.ok(!JSON.stringify(refs).includes("private="));
+});
+
+test("resolves trivial local endpoint helpers and keeps absent routes unmatched", () => {
+  const source = [
+    "import { mobileRequest } from '../../shared/lib/mobile-api-client';",
+    "function endpoint(actionId: string) { return `/api/actions/${encodeURIComponent(actionId)}/retrospective`; }",
+    "mobileRequest(endpoint(actionId));",
+    "mobileRequest(endpoint(actionId), { method: 'PUT' });",
+    "mobileRequest(endpoint(actionId), { method: 'POST' });",
+  ].join("\n");
+  const file = "apps/mobile/features/actions/mobile-retrospective-service.ts";
+  const resolved = discoverMobileReferences(file, source, routes);
+
+  assert.deepEqual(resolved.map(({ method, status, candidates }) => ({ method, status, candidates })), [
+    { method: "GET", status: "CANDIDATE", candidates: ["apps/web/src/app/api/actions/[actionId]/retrospective/route.ts"] },
+    { method: "PUT", status: "CANDIDATE", candidates: ["apps/web/src/app/api/actions/[actionId]/retrospective/route.ts"] },
+    { method: "POST", status: "CANDIDATE", candidates: ["apps/web/src/app/api/actions/[actionId]/retrospective/route.ts"] },
+  ]);
+
+  const missingRoute = discoverMobileReferences(file, source, routes.filter((route) => !route.endsWith("/retrospective/route.ts")));
+  assert.deepEqual(missingRoute.map(({ status, candidates }) => ({ status, candidates })), [
+    { status: "UNMATCHED", candidates: [] },
+    { status: "UNMATCHED", candidates: [] },
+    { status: "UNMATCHED", candidates: [] },
+  ]);
 });
 
 test("requires Git view, resolves re-exports via shared resolver, distinguishes route/method AuthZ, and preserves ambiguous status", () => {

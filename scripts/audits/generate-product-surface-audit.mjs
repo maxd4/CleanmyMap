@@ -51,6 +51,7 @@ import {
   routeMatchesAny,
   findUnresolvedRuntimeTargets,
   classifyUnresolvedRuntimeReferences,
+  isExistingPublicAssetLink,
 } from "./generate-product-surface-classification.mjs";
 import {
   renderProductSurfaceAudit,
@@ -116,7 +117,11 @@ export function buildProductSurfaceReport({ root = REPOSITORY_ROOT, ref }) {
     runtimeFiles,
   });
   const knownPatterns = new Set([...runtimeRoutes.keys(), ...handlerRoutes, ...registryEntries.map((entry) => entry.route), ...redirects.map((entry) => entry.source)]);
-  const unresolvedFindings = classifyUnresolvedRuntimeReferences(references, knownPatterns);
+  const unresolvedFindings = classifyUnresolvedRuntimeReferences(
+    references,
+    knownPatterns,
+    (assetPath) => view.isFile(assetPath),
+  );
   const unresolvedTargets = unresolvedFindings.map((finding) => finding.target);
   const findingsReview = unresolvedFindings.filter((finding) => finding.severity === "FINDING_REVIEW");
   const invariantErrors = [
@@ -185,5 +190,6 @@ export {
   classifySurfaceRoute,
   findUnresolvedRuntimeTargets,
   classifyUnresolvedRuntimeReferences,
+  isExistingPublicAssetLink,
   renderProductSurfaceAudit,
 };

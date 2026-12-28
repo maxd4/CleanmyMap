@@ -124,6 +124,52 @@ function pathReference(node, allowFetchBase) {
   return result.startsWith("/api/") ? result : null;
 }
 
+function unwrapPathExpression(node) {
+  while (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) {
+    node = node.expression;
+  }
+  return node;
+}
+
+function returnedPathTemplate(node) {
+  const expression = unwrapPathExpression(node);
+  if (ts.isTemplateExpression(expression) && expression.head.text.startsWith("/api/")) return expression;
+  if (ts.isBlock(expression) && expression.statements.length === 1) {
+    const statement = expression.statements[0];
+    if (ts.isReturnStatement(statement) && statement.expression) return returnedPathTemplate(statement.expression);
+  }
+  return null;
+}
+
+function localPathHelpers(sourceFile) {
+  const helpers = new Map();
+  for (const statement of sourceFile.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name && statement.body) {
+      const template = returnedPathTemplate(statement.body);
+      if (template) helpers.set(statement.name.text, { parameterCount: statement.parameters.length, template });
+      continue;
+    }
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue;
+      const initializer = unwrapPathExpression(declaration.initializer);
+      if (!ts.isArrowFunction(initializer) && !ts.isFunctionExpression(initializer)) continue;
+      const template = returnedPathTemplate(initializer.body);
+      if (template) helpers.set(declaration.name.text, { parameterCount: initializer.parameters.length, template });
+    }
+  }
+  return helpers;
+}
+
+function resolvedPathReference(node, allowFetchBase, helpers) {
+  const direct = pathReference(node, allowFetchBase);
+  if (direct) return direct;
+  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression) || node.arguments.some(ts.isSpreadElement)) return null;
+  const helper = helpers.get(node.expression.text);
+  if (!helper || helper.parameterCount !== node.arguments.length) return null;
+  return pathReference(helper.template, false);
+}
+
 function declaredMethod(node) {
   if (!node) return "GET";
   if (!ts.isObjectLiteralExpression(node)) return null;
@@ -138,47 +184,48 @@ function declaredMethod(node) {
 export function discoverMobileReferences(file, source, routeFiles, routeMeta = null) {
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const aliases = clientAliases(parsed);
+  const pathHelpers = localPathHelpers(parsed);
   const references = [];
-  function visit(node) {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-      const name = node.expression.text;
-      const directClient = aliases.has(name);
-      const fetchHint = name === "fetch";
-      if (directClient || fetchHint) {
-        const reference = pathReference(node.arguments[0], fetchHint);
-        if (directClient || reference) {
-          const match = matchApiReference(routeFiles, reference);
-          const method = declaredMethod(node.arguments[1]);
-          const singleRoute = match.status === "CANDIDATE" ? match.candidates[0] : null;
-          const meta = singleRoute && routeMeta ? routeMeta.get(singleRoute) : null;
-          const serverMethods = meta?.serverMethods ?? null;
-          const authContractMethods = meta?.authContractMethods ?? null;
-          const authContractDeclared = meta ? authContractMethods.length > 0 : null;
-          const authMethodDeclared = meta && method ? authContractMethods.includes(method) : null;
-          const methodMismatch = singleRoute && method && Array.isArray(serverMethods) && serverMethods.length > 0
-            ? !serverMethods.includes(method)
-            : null;
-          references.push({
-            file,
-            line: parsed.getLineAndCharacterOfPosition(node.getStart(parsed)).line + 1,
-            kind: directClient ? "mobileRequest" : "fetch-path-hint",
-            method,
-            ...match,
-            ...(meta ? {
-              serverMethods,
-              authContractDeclared,
-              authMethodDeclared,
-              authContractMethods,
-              methodMismatch,
-            } : {}),
-          });
-        }
-      }
-    }
+  const recordCall = (node) => {
+    if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return;
+    const name = node.expression.text;
+    const directClient = aliases.has(name);
+    const fetchHint = name === "fetch";
+    if (!directClient && !fetchHint) return;
+    const reference = resolvedPathReference(node.arguments[0], fetchHint, pathHelpers);
+    if (!directClient && !reference) return;
+    const match = matchApiReference(routeFiles, reference);
+    references.push(buildMobileReference({ file, node, parsed, directClient, method: declaredMethod(node.arguments[1]), match, routeMeta }));
+  };
+  const visit = (node) => {
+    recordCall(node);
     ts.forEachChild(node, visit);
-  }
+  };
   visit(parsed);
   return references;
+}
+
+function buildMobileReference({ file, node, parsed, directClient, method, match, routeMeta }) {
+  const singleRoute = match.status === "CANDIDATE" ? match.candidates[0] : null;
+  const meta = singleRoute && routeMeta ? routeMeta.get(singleRoute) : null;
+  const authContractMethods = meta?.authContractMethods ?? null;
+  const methodMismatch = singleRoute && method && Array.isArray(meta?.serverMethods) && meta.serverMethods.length > 0
+    ? !meta.serverMethods.includes(method)
+    : null;
+  return {
+    file,
+    line: parsed.getLineAndCharacterOfPosition(node.getStart(parsed)).line + 1,
+    kind: directClient ? "mobileRequest" : "fetch-path-hint",
+    method,
+    ...match,
+    ...(meta ? {
+      serverMethods: meta.serverMethods ?? null,
+      authContractDeclared: authContractMethods.length > 0,
+      authMethodDeclared: method ? authContractMethods.includes(method) : null,
+      authContractMethods,
+      methodMismatch,
+    } : {}),
+  };
 }
 
 function isMobileSource(file) {

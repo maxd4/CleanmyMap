@@ -7,6 +7,7 @@ import {
   collectRuntimeReferences,
   extractNavigationRouteIds,
   findUnresolvedRuntimeTargets,
+  isExistingPublicAssetLink,
   isRedirectOnlyRouteSource,
   normalizeRouteTarget,
   routeFilePattern,
@@ -135,6 +136,26 @@ test("sépare un lien statique cassé d'un finding à revoir", () => {
       { target: "/redirect-target", severity: "INVARIANT_ERROR" },
     ],
   );
+});
+
+test("ignore un lien vers un asset public existant mais conserve l'erreur si l'asset manque", () => {
+  const reference = {
+    source: "apps/web/src/components/example.tsx",
+    kind: "link",
+    target: "/reports/report-page-type-synthetic.v1.svg",
+  };
+  const files = new Set(["apps/web/public/reports/report-page-type-synthetic.v1.svg"]);
+  const isFile = (file) => files.has(file);
+
+  assert.equal(isExistingPublicAssetLink(reference, isFile), true);
+  assert.deepEqual(classifyUnresolvedRuntimeReferences([reference], new Set(), isFile), []);
+  assert.equal(isExistingPublicAssetLink(reference, () => false), false);
+  assert.deepEqual(
+    classifyUnresolvedRuntimeReferences([reference], new Set(), () => false).map(({ target, severity }) => ({ target, severity })),
+    [{ target: reference.target, severity: "INVARIANT_ERROR" }],
+  );
+  assert.equal(isExistingPublicAssetLink({ ...reference, kind: "reference" }, isFile), false);
+  assert.equal(isExistingPublicAssetLink({ ...reference, target: "/../private.svg" }, isFile), false);
 });
 
 test("ne classe comme alias que les pages dont le seul rendu est une redirection", () => {

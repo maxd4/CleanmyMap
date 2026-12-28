@@ -56,10 +56,21 @@ export function findUnresolvedRuntimeTargets(references, knownPatterns) {
   return classifyUnresolvedRuntimeReferences(references, knownPatterns).map((finding) => finding.target);
 }
 
-export function classifyUnresolvedRuntimeReferences(references, knownPatterns) {
+export function isExistingPublicAssetLink(reference, publicAssetIsFile = () => false) {
+  if (reference?.kind !== "link" || typeof reference.target !== "string") return false;
+  const target = reference.target;
+  if (!target.startsWith("/") || target.startsWith("//") || target.includes("\\")) return false;
+  const pathname = target.split(/[?#]/, 1)[0];
+  const relativePath = pathname.slice(1);
+  const segments = relativePath.split("/");
+  if (!relativePath || segments.some((segment) => !segment || segment === "." || segment === "..")) return false;
+  return publicAssetIsFile(`apps/web/public/${relativePath}`);
+}
+
+export function classifyUnresolvedRuntimeReferences(references, knownPatterns, publicAssetIsFile = () => false) {
   const grouped = new Map();
   for (const reference of references) {
-    if (routeMatchesAny(reference.target, knownPatterns)) continue;
+    if (routeMatchesAny(reference.target, knownPatterns) || isExistingPublicAssetLink(reference, publicAssetIsFile)) continue;
     const current = grouped.get(reference.target) ?? [];
     current.push(reference);
     grouped.set(reference.target, current);
