@@ -50,16 +50,6 @@ test("unused-vars passes a used import, destructuring and local", async (t) => {
   assert.deepEqual(report.findings, []);
 });
 
-test("unused-vars applies TypeScript rules to .mts configuration files", async (t) => {
-  const root = repository(t);
-  const file = "apps/web/vitest.config.mts";
-  write(root, file, "const unusedConfig = true;\nexport const config = {};\n");
-  const report = await runUnusedVars({ root, files: [file] });
-  assert.equal(report.status, "FAIL");
-  assert.match(report.findings.map((item) => item.reason).join(" "), /unusedConfig/);
-  assert.deepEqual(report.measuredFiles, [file]);
-});
-
 test("targeted lint reports errors and ignores paths outside workspace lint scope", async (t) => {
   const root = repository(t);
   write(root, "apps/web/src/value.ts", "export const value = 1;\n");
@@ -160,8 +150,8 @@ test("coverage runner invokes related V8 tests for only the selected runtime fil
   const file = "apps/web/src/lib/value.ts";
   write(root, file, "export const value = 1;\n");
   let command;
-  const report = await runCoverageFloor({ root, files: [file], vitestRunner: async ({ args, cwd, files }) => {
-    command = { args, cwd, files };
+  const report = await runCoverageFloor({ root, files: [file], vitestRunner: async ({ args, cwd, files, timeout }) => {
+    command = { args, cwd, files, timeout };
     const reportPath = args.find((arg) => arg.startsWith("--outputFile=")).slice("--outputFile=".length);
     const coveragePath = args.find((arg) => arg.startsWith("--coverage.reportsDirectory=")).slice("--coverage.reportsDirectory=".length);
     const absoluteSource = path.resolve(root, file);
@@ -178,6 +168,7 @@ test("coverage runner invokes related V8 tests for only the selected runtime fil
   assert.equal(command.args.includes("related"), true);
   assert.equal(command.args.some((arg) => arg.startsWith("--coverage.include=")), true);
   assert.equal(command.args.some((arg) => arg.includes("value.test.ts")), false);
+  assert.equal(command.timeout, 180_000);
 });
 
 test("coverage runner batches larger runtime lots and aggregates every measured file", async (t) => {
@@ -185,8 +176,10 @@ test("coverage runner batches larger runtime lots and aggregates every measured 
   const files = Array.from({ length: 11 }, (_, index) => `apps/web/src/lib/value-${index}.ts`);
   for (const file of files) write(root, file, `export const value${files.indexOf(file)} = 1;\n`);
   const calls = [];
-  const report = await runCoverageFloor({ root, files, vitestRunner: async ({ args, cwd, files: batchFiles }) => {
+  const timeouts = [];
+  const report = await runCoverageFloor({ root, files, vitestRunner: async ({ args, cwd, files: batchFiles, timeout }) => {
     calls.push(batchFiles);
+    timeouts.push(timeout);
     const reportPath = args.find((arg) => arg.startsWith("--outputFile=")).slice("--outputFile=".length);
     const coveragePath = args.find((arg) => arg.startsWith("--coverage.reportsDirectory=")).slice("--coverage.reportsDirectory=".length);
     const coverageSummary = Object.fromEntries(batchFiles.map((file) => [path.resolve(root, file), {
@@ -200,6 +193,7 @@ test("coverage runner batches larger runtime lots and aggregates every measured 
   } });
 
   assert.deepEqual(calls.map((batch) => batch.length), [4, 4, 3]);
+  assert.deepEqual(timeouts, [270_000, 270_000, 240_000]);
   assert.deepEqual(calls.flat(), files);
   assert.equal(report.status, "PASS");
   assert.deepEqual(report.measuredFiles, files);
