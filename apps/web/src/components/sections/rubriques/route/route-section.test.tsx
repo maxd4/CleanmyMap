@@ -27,7 +27,6 @@ vi.mock("lucide-react", () => ({ FileDown: "span", Info: "span", Navigation: "sp
 vi.mock("framer-motion", () => ({ AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>, motion: { div: "div" } }));
 vi.mock("./components/route-summary-cards", () => ({ RouteSummaryCards: () => null }));
 vi.mock("./components/route-constraints-form", () => ({ RouteOptionsForm: () => null }));
-vi.mock("./components/route-assistant", () => ({ RouteAssistant: () => null }));
 vi.mock("./components/route-list", () => ({ RouteList: () => <div data-route-list /> }));
 vi.mock("./components/route-event-selector", () => ({ RouteEventSelector: () => <div data-route-event-selector /> }));
 vi.mock("./components/route-explanation", () => ({ RouteExplanation: () => <div data-route-explanation /> }));

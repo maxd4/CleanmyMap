@@ -8,7 +8,7 @@ import { writePlannerActionHandoff } from "@/lib/route/route-action-handoff";
 import { useRouteData } from "./hooks/use-route-data";
 import { buildPlannerActionHref } from "./route-section.navigation";
 
-export function buildRecommendationHandoff(result: RouteResponse, submittedOptions: RouteOptions, actionId?: string | null): PlannerActionHandoff {
+function buildRecommendationHandoff(result: RouteResponse, submittedOptions: RouteOptions, actionId?: string | null): PlannerActionHandoff {
   return {
     ...(actionId ? { actionId } : {}),
     operationalRoute: createOperationalRouteFromRecommendation(result),

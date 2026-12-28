@@ -56,7 +56,6 @@ vi.mock("./hooks/use-route-data", () => ({
 }));
 vi.mock("./components/route-summary-cards", () => ({ RouteSummaryCards: () => null }));
 vi.mock("./components/route-constraints-form", () => ({ RouteOptionsForm: () => null }));
-vi.mock("./components/route-assistant", () => ({ RouteAssistant: () => null }));
 vi.mock("./components/route-list", () => ({ RouteList: () => null }));
 vi.mock("./route-origin", () => ({
   getRouteOriginLabel: () => "",
