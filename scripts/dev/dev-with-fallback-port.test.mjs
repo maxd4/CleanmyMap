@@ -1,5 +1,6 @@
-import { strict as assert } from "node:assert";
 import { EventEmitter } from "node:events";
+import { readFileSync } from "node:fs";
+import { strict as assert } from "node:assert";
 import http from "node:http";
 import { describe, it } from "node:test";
 
@@ -12,6 +13,12 @@ import {
   runDevServer,
   waitForServerReady,
 } from "./dev-with-fallback-port.mjs";
+
+it("keeps the strict npm command shell-independent", () => {
+  const packageJson = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  assert.equal(packageJson.scripts.dev, "node scripts/dev/dev-with-fallback-port.mjs");
+  assert.equal(packageJson.scripts["dev:strict"], "node scripts/dev/dev-with-fallback-port.mjs --strict-port");
+});
 
 describe("dev-with-fallback-port", () => {
   it("accepts only explicit local development hosts", () => {

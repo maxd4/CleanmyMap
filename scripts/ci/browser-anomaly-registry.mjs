@@ -28,7 +28,7 @@ const TRANSITIONS = {
   VERIFIED: new Set(["OPEN", "INVESTIGATING"]),
 };
 const HISTORICAL_COMPATIBILITY_SHA = "121dbbd30544166ba3e180d549110fe77e534038";
-const HISTORICAL_COMPATIBILITY_SOURCE = "documentation/specs/cross-platform-compatibility/README_CODEX.md";
+const HISTORICAL_COMPATIBILITY_SOURCE = "documentation/development/testing-execution.md";
 
 function atomicWrite(filename, contents) {
   mkdirSync(path.dirname(filename), { recursive: true });

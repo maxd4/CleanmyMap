@@ -356,6 +356,26 @@ suite lourde. Les preuves Web sont téléchargées à la racine du checkout pour
 préserver les chemins canoniques consommés par `quality:coverage` ; une
 archive absente, mal placée ou incomplète échoue explicitement.
 
+### Qualification des preuves de portabilité
+
+Les contrats Node de portabilité s'exécutent avec `npm run test:portable:scripts`.
+Le job `script-portability` de `e2e-supabase.yml` les lance sur Windows,
+Linux et macOS quand le sélecteur relève un changement sous `scripts/` ; il
+reste indépendant des campagnes navigateur suspendues. Une simulation qui
+injecte `win32`, `darwin` ou `linux` dans un test prouve seulement la branche
+simulée. Ne rapporter un OS comme exécuté qu'avec le runner natif observé dans
+les jobs CI ou dans l'hôte local, et lier cette preuve au SHA dont les fichiers
+de contrat sont identiques. Un run plus ancien ne couvre pas les scripts,
+sélecteurs ou tests modifiés depuis.
+
+La campagne historique de compatibilité navigateur ne prouve pas une
+compatibilité publique globale : ses résultats sont partiels, liés à des SHA
+antérieurs et comportent des erreurs de sélecteurs, chargement et infrastructure.
+Les parcours authentifiés ont eu des validations ciblées, mais la compatibilité
+authentifiée complète par moteur et par OS n'est pas établie. Ces limites ne
+justifient ni de relancer une campagne pendant la suspension ni d'élargir un
+lot de portabilité à E2E.
+
 ### Campagnes E2E et SQL éphémères proportionnées
 
 Les workflows `.github/workflows/e2e-supabase.yml` et `.github/workflows/supabase-sql-proof.yml`
