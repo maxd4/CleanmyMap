@@ -446,7 +446,9 @@ describe("buildReportAiPackage", () => {
   });
 
   it("keeps Markdown alone when no selected part or module needs an attachment", async () => {
-    const result = await buildReportAiPackage(input({ modules: { dataAndCartography: false, transparencyAndMethods: false, rawData: false, detailedFiles: false } }));
+    const report = input({ modules: { dataAndCartography: false, transparencyAndMethods: false, rawData: false, detailedFiles: false } });
+    report.payload.data.chapters = [];
+    const result = await buildReportAiPackage(report);
     expect(result.kind).toBe("markdown");
     if (result.kind === "markdown") {
       const markdown = new TextDecoder().decode(result.bytes);
@@ -455,10 +457,10 @@ describe("buildReportAiPackage", () => {
     }
   });
 
-  it("keeps Markdown alone when the only selected part belongs to a disabled module", async () => {
+  it("keeps Markdown alone when the only selected optional part belongs to a disabled module", async () => {
     const report = input({ modules: { dataAndCartography: false, transparencyAndMethods: true, rawData: false, detailedFiles: true } });
     report.payload.data.chapters = [
-      { id: "resultats-terrain", title: "ignored", lines: [], rows: [], stats: [] },
+      { id: "cartographie-impact", title: "ignored", lines: [], rows: [], stats: [] },
     ];
     const result = await buildReportAiPackage(report);
     expect(result.kind).toBe("markdown");

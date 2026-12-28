@@ -10,6 +10,10 @@ import {
   buildExhaustiveSupplementalChapters,
 } from "@/lib/reports/report-detail-level";
 import type { ReportGenerationPeriodSelection } from "@/lib/reports/generation-period";
+import {
+  getReportModuleChapterIds,
+  selectReportCompositionParts,
+} from "@/lib/reports/report-composition-contract";
 
 const DETAIL_LEVEL_OPTIONS = [
   {
@@ -74,29 +78,25 @@ export const REPORT_MODULE_DEFINITIONS = [
     id: "dataAndCartography",
     label: "Données & cartographie",
     description: "Carte, zones traitées et mesures géographiques.",
-    chapterIds: ["cartographie-impact", "contexte-local", "tendance-mensuelle-detaillee"],
+    chapterIds: getReportModuleChapterIds("dataAndCartography"),
   },
   {
     id: "transparencyAndMethods",
     label: "Transparence & méthodes",
     description: "Impacts/proxies, qualité, hypothèses et limites.",
-    chapterIds: [
-      "indicateurs-environnementaux",
-      "methodologie-fiabilite",
-      "gouvernance-transparence",
-    ],
+    chapterIds: getReportModuleChapterIds("transparencyAndMethods"),
   },
   {
     id: "rawData",
     label: "Participation et mobilisation",
     description: "Repères agrégés sur la participation et la mobilisation disponibles.",
-    chapterIds: ["communaute-mobilisation"],
+    chapterIds: getReportModuleChapterIds("rawData"),
   },
   {
     id: "detailedFiles",
     label: "Fichiers détaillés",
     description: "Annexes, glossaire et pièces techniques.",
-    chapterIds: ["glossaire-simplifie", "annexes"],
+    chapterIds: getReportModuleChapterIds("detailedFiles"),
   },
 ] as const satisfies ReadonlyArray<{
   id: ReportModuleId;
@@ -110,8 +110,6 @@ export const REQUIRED_CORE_CHAPTER_IDS = [
   "resultats-terrain",
   "perimetre-rapport",
 ] as const;
-
-const ALWAYS_INCLUDED_CHAPTER_IDS = [...REQUIRED_CORE_CHAPTER_IDS] as const;
 
 const REPORT_CHAPTER_ORDER = [
   "synthese-executive",
@@ -133,16 +131,6 @@ const REPORT_CHAPTER_ORDER = [
 
 function getEnabledReportModules(modules: ModuleState) {
   return REPORT_MODULE_DEFINITIONS.filter((definition) => modules[definition.id]);
-}
-
-function getVisibleReportChapterIds(modules: ModuleState): Set<string> {
-  const chapterIds = new Set<string>(ALWAYS_INCLUDED_CHAPTER_IDS);
-  for (const definition of getEnabledReportModules(modules)) {
-    for (const chapterId of definition.chapterIds) {
-      chapterIds.add(chapterId);
-    }
-  }
-  return chapterIds;
 }
 
 export function buildModuleSelectionLabel(modules: ModuleState): string {
@@ -510,15 +498,11 @@ export function buildPdfData(params: ReportPdfDataOptions) {
     !["details-spatiaux", "tendance-mensuelle-detaillee", "actions-mises-en-avant"].includes(chapter.id ?? "") ||
     Boolean(chapter.rows?.length),
   );
-  const visibleChapterIds = new Set([
-    ...getVisibleReportChapterIds(modules),
-    ...relevantSupplementalChapters.map((chapter) => chapter.id).filter((id): id is string => Boolean(id)),
-  ]);
   const chaptersForDetail = detailLevel === "concis"
     ? allChapters.map(buildConciseChapter)
     : [...allChapters, ...relevantSupplementalChapters];
   const chapterOrder = new Map<string, number>(REPORT_CHAPTER_ORDER.map((id, index) => [id, index]));
-  const chapters = chaptersForDetail
+  const chapters = selectReportCompositionParts(chaptersForDetail, modules)
     .sort((left, right) => (chapterOrder.get(left.id ?? "") ?? Number.MAX_SAFE_INTEGER) - (chapterOrder.get(right.id ?? "") ?? Number.MAX_SAFE_INTEGER))
     .map((chapter) => ({
       id: chapter.id ?? "",
@@ -531,7 +515,6 @@ export function buildPdfData(params: ReportPdfDataOptions) {
       locked: false,
       requiredDetailLevelLabel: undefined,
     }))
-    .filter((chapter) => visibleChapterIds.has(chapter.id))
     .filter((chapter) => chapter.id !== "annexes" || Boolean(allChapters.find((candidate) => candidate.id === chapter.id)?.rows?.length));
 
   return {

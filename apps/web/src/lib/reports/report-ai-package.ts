@@ -11,6 +11,7 @@ import {
   type ReportAiPackageSummary,
 } from "@/lib/reports/ai-markdown-export";
 import { resolveReportAiPresentation, type ReportAiPresentation } from "@/lib/reports/report-ai-presentation";
+import { selectReportCompositionParts } from "@/lib/reports/report-composition-contract";
 
 const REPORT_AI_PACKAGE_MANIFEST_VERSION = 1 as const;
 const REPORT_AI_TEMPLATE_VERSION = "template-v1" as const;
@@ -57,16 +58,6 @@ export class ReportAiPackageAssetUnavailableError extends Error {
 
 const TEMPLATE_SOURCE_DIRECTORY = "documentation/features/reports/reference-templates/source";
 const TEMPLATE_PDF_DIRECTORY = "documentation/features/reports/reference-templates/pdf";
-const SELECTED_PART_MODULES: Record<string, keyof ReportGenerationHistoryInput["modules"] | null> = {
-  "synthese-executive": null, "resultats-terrain": "dataAndCartography", "perimetre-rapport": null,
-  "cartographie-impact": "dataAndCartography", "contexte-local": "dataAndCartography",
-  "indicateurs-environnementaux": "transparencyAndMethods", "communaute-mobilisation": "rawData",
-  "methodologie-fiabilite": "transparencyAndMethods", "gouvernance-transparence": "transparencyAndMethods",
-  "sources-et-limites": "transparencyAndMethods", "details-spatiaux": "dataAndCartography",
-  "tendance-mensuelle-detaillee": "dataAndCartography", "actions-mises-en-avant": "dataAndCartography",
-  "glossaire-simplifie": "detailedFiles", annexes: "detailedFiles",
-};
-
 export function isSafeReportPackagePath(path: string): boolean {
   if (!path || path !== path.normalize("NFC") || path.includes("\\") || path.includes("\0") || /%(?:2f|5c|2e)/i.test(path)) return false;
   if (path.startsWith("/") || path.startsWith("//") || /^[a-zA-Z]:/.test(path) || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(path)) return false;
@@ -228,11 +219,158 @@ function checkPaths(paths: string[]): void {
   if (new Set(normalized).size !== normalized.length) throw new ReportAiPackageLimitError("Le paquet contient des chemins en collision.");
 }
 
-export async function buildReportAiPackage(
+type ReportAiPackageAsset = {
+  path: string;
+  role: string;
+  version: number;
+  mediaType: string;
+  bytes: Uint8Array;
+  provenance: string[];
+  limitations: string[];
+};
+
+type ReportPackageTemplate = NonNullable<ReportAiPackageSummary["template"]>;
+
+function buildCompositionPlan(selectedParts: string[], template: ReportPackageTemplate, modules: ReportGenerationHistoryInput["modules"]) {
+  return {
+    selectedParts,
+    modules: { ...modules },
+    requiredPages: Array.from({ length: template.requiredPageCount }, (_, index) => {
+      const page = index + 1;
+      const pageParts = page === 1
+        ? ["synthese-executive", "perimetre-rapport", "resultats-terrain", "communaute-mobilisation"]
+        : ["cartographie-impact", "contexte-local", "indicateurs-environnementaux", "methodologie-fiabilite", "gouvernance-transparence", "sources-et-limites", "details-spatiaux", "tendance-mensuelle-detaillee", "actions-mises-en-avant", "glossaire-simplifie", "annexes"];
+      return {
+        page,
+        status: "REQUIRED",
+        role: page === 1 ? "opening-and-selected-summary" : "selected-details-and-methods",
+        includedPartIds: selectedParts.filter((partId) => pageParts.includes(partId)),
+        modules: { ...modules },
+      };
+    }),
+    estimatedAdditionalPages: null,
+    estimatedAdditionalPagesStatus: "NOT_ESTIMATED_EXTERNAL_COMPOSITION",
+    limitation: "The external AI may add pages; no exact final pagination is guaranteed.",
+  };
+}
+
+function buildManifest(params: {
+  input: ReportGenerationHistoryInput;
+  presentation: ReportAiPresentation;
+  selectedParts: string[];
+  template: ReportPackageTemplate;
+  omissions: PackageOmission[];
+  assets: ReportAiPackageAsset[];
+  generatedAt: string | null;
+}) {
+  const { input, presentation, selectedParts, template, omissions, assets, generatedAt } = params;
+  return {
+    schema: "cleanmymap.report-package-manifest",
+    manifestVersion: REPORT_AI_PACKAGE_MANIFEST_VERSION,
+    packageStatus: omissions.length > 0 ? "PARTIAL" : "READY",
+    generatedAt,
+    briefSchemaVersion: REPORT_AI_BRIEF_SCHEMA_VERSION,
+    template,
+    compositionPlan: buildCompositionPlan(selectedParts, template, input.modules),
+    selection: {
+      scopeKind: input.scopeKind,
+      modules: { ...input.modules },
+      detailLevel: input.detailLevel,
+      presentationMode: presentation.mode,
+      language: presentation.locale,
+      visualStyle: presentation.style,
+      period: input.payload.snapshotMetadata?.period ?? null,
+      filters: input.payload.snapshotMetadata?.filters ?? null,
+    },
+    files: [
+      { path: "manifest.json", role: "package-manifest", version: REPORT_AI_PACKAGE_MANIFEST_VERSION, mediaType: "application/json; charset=utf-8", sizeBytes: 0, sha256: null, status: "AVAILABLE", provenance: ["server.report_generation"], limitations: ["Self-digest omitted to avoid a recursive hash."] },
+      ...assets.map((asset) => ({ path: asset.path, role: asset.role, version: asset.version, mediaType: asset.mediaType, sizeBytes: asset.bytes.byteLength, sha256: sha256(asset.bytes), status: "AVAILABLE", provenance: asset.provenance, limitations: asset.limitations })),
+    ],
+    omissions,
+    limits: {
+      maxPackageBytes: MAX_REPORT_AI_PACKAGE_BYTES,
+      maxUncompressedBytes: MAX_REPORT_AI_PACKAGE_BYTES,
+      maxWorkingBytes: MAX_REPORT_AI_PACKAGE_WORKING_BYTES,
+      maxTemplateAssetBytes: MAX_REPORT_AI_TEMPLATE_ASSET_BYTES,
+      maxCsvBytes: MAX_REPORT_AI_CSV_BYTES,
+      maxFileCount: MAX_REPORT_AI_PACKAGE_FILES,
+      maxCsvRows: MAX_REPORT_AI_PACKAGE_ROWS,
+      compression: "lossless-deflate",
+    },
+  };
+}
+
+function serializeManifest(manifest: ReturnType<typeof buildManifest>): Uint8Array {
+  const manifestFile = manifest.files[0];
+  if (!manifestFile) throw new ReportAiPackageLimitError("Le manifeste ne contient pas son entrée obligatoire.");
+  let manifestText = "";
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
+    const measuredSize = strToU8(manifestText).byteLength;
+    if (manifestFile.sizeBytes === measuredSize) break;
+    manifestFile.sizeBytes = measuredSize;
+  }
+  manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
+  const manifestBytes = strToU8(manifestText);
+  if (manifestFile.sizeBytes !== manifestBytes.byteLength) throw new ReportAiPackageLimitError("La taille du manifeste n'est pas stable.");
+  return manifestBytes;
+}
+
+function verifyArchive(archive: Uint8Array, allFiles: Array<{ path: string; bytes: Uint8Array }>): void {
+  let verifiedArchive: Record<string, Uint8Array>;
+  try {
+    verifiedArchive = unzipSync(archive);
+  } catch {
+    throw new ReportAiPackageLimitError("L’archive ZIP générée n’est pas lisible.");
+  }
+  const verifiedPaths = Object.keys(verifiedArchive);
+  checkPaths(verifiedPaths);
+  const hasInvalidFile = verifiedPaths.some((path) => {
+    const expected = allFiles.find((file) => file.path === path);
+    const actual = verifiedArchive[path];
+    return !expected || !actual || expected.bytes.byteLength !== actual.byteLength || sha256(expected.bytes) !== sha256(actual);
+  });
+  if (verifiedPaths.length !== allFiles.length || hasInvalidFile) {
+    throw new ReportAiPackageLimitError("L’intégrité ou le contenu du ZIP généré ne correspond pas au manifeste.");
+  }
+}
+
+function serializeVerifiedArchive(manifest: ReturnType<typeof buildManifest>, assets: ReportAiPackageAsset[]): Uint8Array {
+  const manifestBytes = serializeManifest(manifest);
+  const allFiles = [{ path: "manifest.json", bytes: manifestBytes }, ...assets.map((asset) => ({ path: asset.path, bytes: asset.bytes }))];
+  const uncompressedSize = allFiles.reduce((sum, file) => sum + file.bytes.byteLength, 0);
+  if (uncompressedSize > MAX_REPORT_AI_PACKAGE_BYTES) throw new ReportAiPackageLimitError("Le contenu non compressé dépasse 1 Mio.");
+  const estimatedWorkingBytes = uncompressedSize * 4 + allFiles.length * 1024;
+  if (estimatedWorkingBytes > MAX_REPORT_AI_PACKAGE_WORKING_BYTES) throw new ReportAiPackageLimitError("La mémoire estimée du paquet dépasse 5 Mio.");
+  const archive = zipSync(Object.fromEntries(allFiles.map((file) => [file.path, file.bytes])), { level: 6 });
+  if (archive.byteLength > MAX_REPORT_AI_PACKAGE_BYTES) throw new ReportAiPackageLimitError("Le ZIP dépasse 1 Mio.");
+  verifyArchive(archive, allFiles);
+  return archive;
+}
+
+function buildMarkdownOnlyResult(
+  input: ReportGenerationHistoryInput,
+  requestedPresentation: Partial<ReportAiPresentation> | undefined,
+  ownerContext: ReportAiOwnerContext | undefined,
+  omissions: PackageOmission[],
+): ReportAiPackageResult {
+  const markdown = buildAiMarkdownExport(input, requestedPresentation, ownerContext, {
+    container: "markdown", manifestVersion: null, attachments: [], omissions,
+  });
+  const markdownBytes = strToU8(markdown);
+  if (markdownBytes.byteLength > MAX_AI_MARKDOWN_EXPORT_BYTES) throw new ReportAiPackageLimitError("Le Markdown dépasse 1 Mio.");
+  return {
+    kind: "markdown",
+    filename: input.scopeKind === "single_action" ? "cleanmymap-rapport-ia-action.md" : "cleanmymap-multi-action-rapport-ia.md",
+    mediaType: "text/markdown; charset=utf-8",
+    bytes: markdownBytes,
+  };
+}
+
+function prepareReportPackage(
   input: ReportGenerationHistoryInput,
   requestedPresentation?: Partial<ReportAiPresentation>,
-  ownerContext?: ReportAiOwnerContext,
-): Promise<ReportAiPackageResult> {
+) {
   const presentation = resolveReportAiPresentation({
     requested: requestedPresentation,
     legacyDetailLevel: input.detailLevel,
@@ -248,24 +386,27 @@ export async function buildReportAiPackage(
   if (csvRows.length > MAX_REPORT_AI_PACKAGE_ROWS) throw new ReportAiPackageLimitError("Le CSV dépasse 100 lignes de données.");
   if (estimatedCsvBytes(csvRows) > MAX_REPORT_AI_CSV_BYTES) throw new ReportAiPackageLimitError("Le CSV dépasse 256 Kio.");
 
-  const selectedParts = presentation.mode === "one_page" ? [] : [...new Set((input.payload.data.chapters ?? []).flatMap((chapter) => {
-    const id = typeof chapter?.id === "string" ? chapter.id : "";
-    const requiredModule = SELECTED_PART_MODULES[id];
-    return Object.hasOwn(SELECTED_PART_MODULES, id) && (!requiredModule || input.modules[requiredModule]) ? [id] : [];
-  }))];
-  const templateNeeded = selectedParts.length > 0 || (presentation.mode === "one_page" && Object.values(input.modules).some(Boolean));
+  const selectedParts = presentation.mode === "one_page"
+    ? []
+    : [...new Set(selectReportCompositionParts(input.payload.data.chapters ?? [], input.modules)
+      .flatMap((chapter) => typeof chapter.id === "string" ? [chapter.id] : []))];
+  return {
+    presentation,
+    omissions,
+    csvRows,
+    selectedParts,
+    templateNeeded: selectedParts.length > 0 || (presentation.mode === "one_page" && Object.values(input.modules).some(Boolean)),
+  };
+}
+
+export async function buildReportAiPackage(
+  input: ReportGenerationHistoryInput,
+  requestedPresentation?: Partial<ReportAiPresentation>,
+  ownerContext?: ReportAiOwnerContext,
+): Promise<ReportAiPackageResult> {
+  const { presentation, omissions, csvRows, selectedParts, templateNeeded } = prepareReportPackage(input, requestedPresentation);
   if (!templateNeeded && csvRows.length === 0) {
-    const markdown = buildAiMarkdownExport(input, requestedPresentation, ownerContext, {
-      container: "markdown", manifestVersion: null, attachments: [], omissions,
-    });
-    const markdownBytes = strToU8(markdown);
-    if (markdownBytes.byteLength > MAX_AI_MARKDOWN_EXPORT_BYTES) throw new ReportAiPackageLimitError("Le Markdown dépasse 1 Mio.");
-    return {
-      kind: "markdown",
-      filename: input.scopeKind === "single_action" ? "cleanmymap-rapport-ia-action.md" : "cleanmymap-multi-action-rapport-ia.md",
-      mediaType: "text/markdown; charset=utf-8",
-      bytes: markdownBytes,
-    };
+    return buildMarkdownOnlyResult(input, requestedPresentation, ownerContext, omissions);
   }
 
   const template = resolveTemplate(input, presentation.mode, presentation.style);
@@ -304,88 +445,7 @@ export async function buildReportAiPackage(
   checkPaths(packagePaths);
   const generatedAt = ownerContext?.generatedAt.value ?? input.payload.data.generatedAt;
   const generatedAtSafe = typeof generatedAt === "string" && Number.isFinite(Date.parse(generatedAt)) ? generatedAt : null;
-  const manifest = {
-    schema: "cleanmymap.report-package-manifest",
-    manifestVersion: REPORT_AI_PACKAGE_MANIFEST_VERSION,
-    packageStatus: omissions.length > 0 ? "PARTIAL" : "READY",
-    generatedAt: generatedAtSafe,
-    briefSchemaVersion: REPORT_AI_BRIEF_SCHEMA_VERSION,
-    template: templatePlan,
-    compositionPlan: {
-      selectedParts,
-      modules: { ...input.modules },
-      requiredPages: Array.from({ length: template.requiredPageCount }, (_, index) => {
-        const page = index + 1;
-        const pageParts = page === 1
-          ? ["synthese-executive", "perimetre-rapport", "resultats-terrain", "communaute-mobilisation"]
-          : ["cartographie-impact", "contexte-local", "indicateurs-environnementaux", "methodologie-fiabilite", "gouvernance-transparence", "sources-et-limites", "details-spatiaux", "tendance-mensuelle-detaillee", "actions-mises-en-avant", "glossaire-simplifie", "annexes"];
-        return {
-          page,
-          status: "REQUIRED",
-          role: page === 1 ? "opening-and-selected-summary" : "selected-details-and-methods",
-          includedPartIds: selectedParts.filter((partId) => pageParts.includes(partId)),
-          modules: { ...input.modules },
-        };
-      }),
-      estimatedAdditionalPages: null,
-      estimatedAdditionalPagesStatus: "NOT_ESTIMATED_EXTERNAL_COMPOSITION",
-      limitation: "The external AI may add pages; no exact final pagination is guaranteed.",
-    },
-    selection: {
-      scopeKind: input.scopeKind,
-      modules: { ...input.modules },
-      detailLevel: input.detailLevel,
-      presentationMode: presentation.mode,
-      language: presentation.locale,
-      visualStyle: presentation.style,
-      period: input.payload.snapshotMetadata?.period ?? null,
-      filters: input.payload.snapshotMetadata?.filters ?? null,
-    },
-    files: [
-      { path: "manifest.json", role: "package-manifest", version: REPORT_AI_PACKAGE_MANIFEST_VERSION, mediaType: "application/json; charset=utf-8", sizeBytes: 0, sha256: null, status: "AVAILABLE", provenance: ["server.report_generation"], limitations: ["Self-digest omitted to avoid a recursive hash."] },
-      ...assets.map((asset) => ({ path: asset.path, role: asset.role, version: asset.version, mediaType: asset.mediaType, sizeBytes: asset.bytes.byteLength, sha256: sha256(asset.bytes), status: "AVAILABLE", provenance: asset.provenance, limitations: asset.limitations })),
-    ],
-    omissions,
-    limits: {
-      maxPackageBytes: MAX_REPORT_AI_PACKAGE_BYTES,
-      maxUncompressedBytes: MAX_REPORT_AI_PACKAGE_BYTES,
-      maxWorkingBytes: MAX_REPORT_AI_PACKAGE_WORKING_BYTES,
-      maxTemplateAssetBytes: MAX_REPORT_AI_TEMPLATE_ASSET_BYTES,
-      maxCsvBytes: MAX_REPORT_AI_CSV_BYTES,
-      maxFileCount: MAX_REPORT_AI_PACKAGE_FILES,
-      maxCsvRows: MAX_REPORT_AI_PACKAGE_ROWS,
-      compression: "lossless-deflate",
-    },
-  };
-  let manifestText = "";
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
-    const measuredSize = strToU8(manifestText).byteLength;
-    if (manifest.files[0]!.sizeBytes === measuredSize) break;
-    manifest.files[0]!.sizeBytes = measuredSize;
-  }
-  manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
-  const manifestBytes = strToU8(manifestText);
-  if (manifest.files[0]!.sizeBytes !== manifestBytes.byteLength) throw new ReportAiPackageLimitError("La taille du manifeste n'est pas stable.");
-  const allFiles = [{ path: "manifest.json", bytes: manifestBytes }, ...assets.map((asset) => ({ path: asset.path, bytes: asset.bytes }))];
-  const uncompressedSize = allFiles.reduce((sum, file) => sum + file.bytes.byteLength, 0);
-  if (uncompressedSize > MAX_REPORT_AI_PACKAGE_BYTES) throw new ReportAiPackageLimitError("Le contenu non compressé dépasse 1 Mio.");
-  const estimatedWorkingBytes = uncompressedSize * 4 + allFiles.length * 1024;
-  if (estimatedWorkingBytes > MAX_REPORT_AI_PACKAGE_WORKING_BYTES) throw new ReportAiPackageLimitError("La mémoire estimée du paquet dépasse 5 Mio.");
-  const archive = zipSync(Object.fromEntries(allFiles.map((file) => [file.path, file.bytes])), { level: 6 });
-  if (archive.byteLength > MAX_REPORT_AI_PACKAGE_BYTES) throw new ReportAiPackageLimitError("Le ZIP dépasse 1 Mio.");
-  let verifiedArchive: Record<string, Uint8Array>;
-  try {
-    verifiedArchive = unzipSync(archive);
-  } catch {
-    throw new ReportAiPackageLimitError("L’archive ZIP générée n’est pas lisible.");
-  }
-  const verifiedPaths = Object.keys(verifiedArchive);
-  checkPaths(verifiedPaths);
-  if (verifiedPaths.length !== allFiles.length || verifiedPaths.some((path) => {
-    const expected = allFiles.find((file) => file.path === path);
-    const actual = verifiedArchive[path];
-    return !expected || !actual || expected.bytes.byteLength !== actual.byteLength || sha256(expected.bytes) !== sha256(actual);
-  })) throw new ReportAiPackageLimitError("L’intégrité ou le contenu du ZIP généré ne correspond pas au manifeste.");
+  const manifest = buildManifest({ input, presentation, selectedParts, template: templatePlan, omissions, assets, generatedAt: generatedAtSafe });
+  const archive = serializeVerifiedArchive(manifest, assets);
   return { kind: "zip", filename: "cleanmymap-rapport-ia.zip", mediaType: "application/zip", bytes: archive };
 }

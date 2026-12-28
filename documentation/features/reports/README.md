@@ -49,6 +49,15 @@ au runtime et à ses tests, pas à une copie documentaire.
   données allowlistées, couverture, provenance et limites. Les valeurs
   inconnues restent `null`/`UNKNOWN`, distinctes de zéro. Le serveur ne divulgue
   pas d'identifiants privés et l'IA externe peut échouer à créer un PDF.
+- Le constructeur du payload PDF et le paquet Markdown/ZIP partagent le
+  contrat de sélection des parties et de rattachement aux modules dans
+  `apps/web/src/lib/reports/report-composition-contract.ts`. Les parties cœur
+  restent obligatoires; les parties optionnelles suivent les modules effectifs.
+  Les deux modes gardent des producteurs distincts et dérivent leurs chiffres
+  des builders canoniques. Les références `single-action`, `multi-action` et
+  `one-page-summary` restent propres au paquet externe; le renderer natif ne
+  propose pas encore le mode `one_page`. Le bouton PDF intégré du parcours
+  Reports reste désactivé jusqu'à une décision produit explicite.
 - [`ai-report-package-plan.md`](./ai-report-package-plan.md) documente le
   contrat `CURRENT` du paquet v1 : lorsque des parties/modules retiennent du
   contenu, le serveur choisit un seul gabarit parmi les six selon le périmètre,
