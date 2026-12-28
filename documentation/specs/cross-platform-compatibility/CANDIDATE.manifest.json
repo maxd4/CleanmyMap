@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "candidateId": "cross-platform-compatibility",
+  "baseSha": "534e530bfb893eccd29438c2b6353aa394e445b4",
+  "dependencies": [],
+  "artifacts": [
+    {
+      "file": "README_CODEX.md",
+      "kind": "file",
+      "sha256": "5a5f688ac8baa80e6c80dce7d266c70c247b6ca96f45bbae1547f0555e314d9d",
+      "targetPaths": [
+        "documentation/specs/cross-platform-compatibility/README_CODEX.md"
+      ],
+      "sourceFingerprints": {},
+      "targetFingerprints": {}
+    }
+  ],
+  "consumedArtifacts": [
+    {
+      "file": "01-browser-and-dev-portability.patch",
+      "status": "CONSUMED",
+      "lots": [
+        "01",
+        "02"
+      ]
+    }
+  ],
+  "activeLots": [
+    "compatibilité publique",
+    "compatibilité authentifiée",
+    "performances"
+  ]
+}

@@ -63,6 +63,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 |---|---|---|
 | `ai-discovery-p0`, `ai-discovery-p1-p2` | Réceptionnés ; supprimés | Sources canoniques enrichies, aucune candidature restante |
 | `annuaire-ui` | Réceptionné ; supprimé | Owners route-first Annuaire |
+| `cross-platform-compatibility` | Candidat actif / PLAN ; lots 01/02 portabilité intégrés, lots compatibilité publique et authentifiée à réceptionner | [Compatibilité Web, portabilité et sobriété](./cross-platform-compatibility/README_CODEX.md) ; patch consommé absent |
 | `display-modes-experience` | Réceptionné (`DEVELOPMENT`) ; dossier supprimé | [DISPLAY_MODES_CANONICAL](../design-system/DISPLAY_MODES_CANONICAL.md) et [MOTION_TRANSITIONS](../design-system/MOTION_TRANSITIONS.md) |
 | `public-ai-discovery` | Réceptionné ; dossier candidat supprimé après intégration | Sources SEO canoniques et contrôles de crawl publics |
 | `design-system-premium` | Réceptionné (`DEVELOPMENT`) ; dossier supprimé | [Index Design System](../design-system/README.md) et [UI_EXCEPTION_PAGES](../design-system/UI_EXCEPTION_PAGES.md) |

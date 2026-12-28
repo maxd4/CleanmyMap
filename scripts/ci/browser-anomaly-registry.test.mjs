@@ -107,7 +107,7 @@ test("imports the historical 28-case compatibility campaign as deduplicated, cau
   assert.equal(merged.anomalies.length, 5);
   assert.equal(merged.campaigns.length, 1);
   assert.match(renderReadme(merged), /28 FAIL/);
-  assert.match(renderReadme(merged), /documentation\/development\/testing-execution\.md/);
+  assert.match(renderReadme(merged), /documentation\/specs\/cross-platform-compatibility\/README_CODEX\.md/);
 });
 
 test("requires a corrected behavioral proof for VERIFIED and enforces status transitions", (t) => {
