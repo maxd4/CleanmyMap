@@ -324,6 +324,26 @@ describe('mobile native shell runtime', () => {
     expect(renderer.root.findAll((node) => textContent(node).includes('Ouvrir la carte CleanMyMap'))).not.toHaveLength(0)
   })
 
+  it('closes the public action detail on Home before the next hardware back leaves Home', async () => {
+    const renderer = await renderShell()
+    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Accueil' }), 'onPress'); await Promise.resolve() })
+    const home = renderer.root.findAll(node => String(node.type) === 'HomeScreen')[0]
+    expect(testProp<string | null>(home, 'selectedActionId')).toBeNull()
+    await act(async () => {
+      testProp<(id: string | null) => void>(home, 'onSelectedActionChange')!('action-1')
+      await Promise.resolve()
+    })
+    expect(testProp<string | null>(renderer.root.findAll(node => String(node.type) === 'HomeScreen')[0], 'selectedActionId')).toBe('action-1')
+    await act(async () => { expect(state.backPress?.()).toBe(true); await Promise.resolve() })
+    const returnedHome = renderer.root.findAll(node => String(node.type) === 'HomeScreen')[0]
+    expect(testProp<string | null>(returnedHome, 'selectedActionId')).toBeNull()
+    expect(testProp<boolean>(returnedHome, 'active')).toBe(true)
+    expect(testProp<unknown>(renderer.root.findByProps({ accessibilityLabel: 'Accueil' }), 'accessibilityState')).toEqual({ selected: true })
+    await act(async () => { expect(state.backPress?.()).toBe(true); await Promise.resolve() })
+    expect(testProp<unknown>(renderer.root.findByProps({ accessibilityLabel: 'Agir' }), 'accessibilityState')).toEqual({ selected: true })
+    act(() => renderer.unmount())
+  })
+
   it('keeps route planning explicit and preserves the Web map bridge', async () => {
     const renderer = await renderShell()
     await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Carte' }), 'onPress'); await Promise.resolve() })

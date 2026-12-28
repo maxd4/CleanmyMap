@@ -40,6 +40,7 @@ export function MobileShell({ onSignOut, onSessionExpired, onStartActivity }: Mo
   const [surface, setSurface] = useState<MobileDestinationId>('act')
   const [actSubview, setActSubview] = useState<ActSubview>('home')
   const [plannedCapability, setPlannedCapability] = useState<PlannedCapabilityId | null>(null)
+  const [homeSelectedActionId, setHomeSelectedActionId] = useState<string | null>(null)
   useEffect(() => {
     void AsyncStorage.getItem(MOBILE_SHELL_SURFACE_STORAGE_KEY)
       .then((stored) => {
@@ -67,6 +68,10 @@ export function MobileShell({ onSignOut, onSessionExpired, onStartActivity }: Mo
         setPlannedCapability(null)
         return true
       }
+      if (surface === 'home' && homeSelectedActionId) {
+        setHomeSelectedActionId(null)
+        return true
+      }
       if (surface === 'act' && actSubview !== 'home') {
         setActSubview('home')
         return true
@@ -78,14 +83,14 @@ export function MobileShell({ onSignOut, onSessionExpired, onStartActivity }: Mo
       return false
     })
     return () => subscription.remove()
-  }, [actSubview, plannedCapability, surface])
+  }, [actSubview, homeSelectedActionId, plannedCapability, surface])
 
   return <SafeAreaView testID="mobile-shell" edges={['top', 'bottom']} style={styles.root}>
     <StatusBar style="light" />
     <KeyboardAvoidingView style={styles.keyboardAvoider} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SurfaceFrame active={surface === 'home'} planned={Boolean(plannedCapability)}>
-          <HomeScreen active={surface === 'home' && !plannedCapability} onOpenWeb={openWebPath} onJoin={() => { setActSubview('join'); navigate('act') }} onStart={() => startActivity()} onMap={() => navigate('map')} />
+          <HomeScreen active={surface === 'home' && !plannedCapability} selectedActionId={homeSelectedActionId} onSelectedActionChange={setHomeSelectedActionId} onOpenWeb={openWebPath} onJoin={() => { setActSubview('join'); navigate('act') }} onStart={() => startActivity()} onMap={() => navigate('map')} />
         </SurfaceFrame>
         <SurfaceFrame active={surface === 'network'} planned={Boolean(plannedCapability)}>
           <NetworkScreen active={surface === 'network' && !plannedCapability} onOpenWeb={openWebPath} />

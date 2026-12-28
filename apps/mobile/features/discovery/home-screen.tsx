@@ -6,18 +6,19 @@ import { PublicActionDetailScreen } from './public-action-detail'
 import { loadPublicFeed } from './public-discovery-service'
 import type { FeedTab } from './public-discovery-contract'
 
-export function HomeScreen({ active, onOpenWeb, onJoin, onStart, onMap }: {
+export function HomeScreen({ active, selectedActionId, onSelectedActionChange, onOpenWeb, onJoin, onStart, onMap }: {
   active: boolean
+  selectedActionId: string | null
+  onSelectedActionChange: (id: string | null) => void
   onOpenWeb: (path: string) => void
   onJoin: () => void
   onStart: () => void
   onMap: () => void
 }) {
   const [tab, setTab] = useState<FeedTab>('future')
-  const [selected, setSelected] = useState<string | null>(null)
   const load = useCallback((signal: AbortSignal) => loadPublicFeed(tab, signal), [tab])
-  const { state, reload } = usePublicResource(tab, active && !selected, load)
-  if (selected) return <PublicActionDetailScreen key={selected} id={selected} active={active} onBack={() => setSelected(null)}
+  const { state, reload } = usePublicResource(tab, active && !selectedActionId, load)
+  if (selectedActionId) return <PublicActionDetailScreen key={selectedActionId} id={selectedActionId} active={active} onBack={() => onSelectedActionChange(null)}
     onOpenWeb={onOpenWeb} onJoin={onJoin} />
   return <View style={styles.root} testID="mobile-home-screen">
     <Text accessibilityRole="header" style={styles.header}>Accueil</Text>
@@ -35,7 +36,7 @@ export function HomeScreen({ active, onOpenWeb, onJoin, onStart, onMap }: {
       {state.data.actions.length === 0 ? <Text style={styles.helper}>Aucune action affichable dans cette sélection.</Text> : null}
       {state.data.actions.map(action => <TouchableOpacity style={styles.card} key={action.key} accessibilityRole="button"
         accessibilityLabel={'Voir ' + action.title} onPress={() => {
-          if (action.source === 'actions') setSelected(action.id)
+          if (action.source === 'actions') onSelectedActionChange(action.id)
           else onOpenWeb('/actions/map?actionId=' + encodeURIComponent(action.id))
         }}>
         <Text style={styles.eyebrow}>{action.kind === 'future' ? 'À VENIR' : 'ACHEVÉE'}</Text>
