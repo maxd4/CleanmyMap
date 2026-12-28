@@ -465,7 +465,7 @@ test("the runtime matrix follows engine roots and extensions", () => {
     ["apps/mobile/scripts/task.ts", [true, true, true, true]],
     ["scripts/task.mjs", [true, false, false, true]],
     ["apps/web/scripts/task.ts", [false, false, false, false]],
-    ["maintenance/python/a.py", [false, false, false, false]],
+    ["maintenance/python/a.py", [true, false, false, false]],
     ["apps/web/supabase/a.sql", [false, false, false, false]],
     ["apps/web/src/a.mts", [false, false, true, false]],
   ];

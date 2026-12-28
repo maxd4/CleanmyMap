@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   assessInvestigationRetry,
   createInvestigationSignatureId,
+  isStateLockContention,
   recordInvestigationAttempts,
   reservePublicationAttempt,
   resolveInvestigationCandidateIdentity,
@@ -18,6 +19,17 @@ import {
 import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "./candidate-lifecycle.mjs";
 
 const signature = { phase: "test", scenario: "route › loads", file: "e2e/route.spec.ts", line: 42, assertion: "Expected: 200", expected: "200", actual: "500", code: "ASSERTION", category: "assertion" };
+
+test("Windows EPERM on an existing state lock is contention, while unrelated permission errors propagate", (t) => {
+  const root = fixture(t);
+  const lockFile = path.join(root, "artifacts", "validation", "investigation-state.json.lock");
+  mkdirSync(path.dirname(lockFile), { recursive: true });
+  writeFileSync(lockFile, JSON.stringify({ pid: process.pid }));
+  assert.equal(isStateLockContention(Object.assign(new Error("operation not permitted"), { code: "EPERM" }), lockFile), true);
+  rmSync(lockFile);
+  assert.equal(isStateLockContention(Object.assign(new Error("operation not permitted"), { code: "EPERM" }), lockFile), false);
+  assert.equal(isStateLockContention(Object.assign(new Error("file exists"), { code: "EEXIST" }), lockFile), true);
+});
 
 test("publication budget persists across processes, base advances, and technical candidate changes without resetting", (t) => {
   const root = fixture(t);

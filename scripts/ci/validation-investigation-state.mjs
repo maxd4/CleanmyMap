@@ -96,6 +96,12 @@ function lockOwnerAlive(lockFile) {
   } catch { return false; }
 }
 
+export function isStateLockContention(error, lockFile) {
+  if (error?.code === "EEXIST") return true;
+  if (error?.code !== "EPERM") return false;
+  return existsSync(lockFile);
+}
+
 function acquireStateLock(lockFile) {
   const deadline = Date.now() + STATE_LOCK_TIMEOUT_MS;
   const token = randomUUID();
@@ -117,7 +123,7 @@ function acquireStateLock(lockFile) {
     } catch (error) {
       if (fd !== undefined) closeSync(fd);
       if (created) { try { unlinkSync(lockFile); } catch { /* best effort cleanup of our incomplete lock */ } }
-      if (error?.code !== "EEXIST") throw error;
+      if (!isStateLockContention(error, lockFile)) throw error;
       try {
         if (Date.now() - statSync(lockFile).mtimeMs > STALE_LOCK_AGE_MS && !lockOwnerAlive(lockFile)) {
           const stale = `${lockFile}.${randomUUID()}.stale`;
