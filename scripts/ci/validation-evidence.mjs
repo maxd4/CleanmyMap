@@ -1,4 +1,5 @@
 export {
+  VALIDATION_EVIDENCE_RELATIVE_ROOT,
   assertCoverageCandidateIdentity,
   createCandidateFingerprint,
   createValidationEvidenceKey,
