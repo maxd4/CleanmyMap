@@ -21,16 +21,40 @@ les anciens commits en mode normal et ne vérifie pas la validité des jetons.
 
 | Outil | Décision | Motif |
 | --- | --- | --- |
-| Gitleaks | COMPLÉTER_EXISTANT | Les motifs GitHub, clés privées et credentials du lockfile complètent le contrôle local. Gitleaks propose aussi un parcours de l’historique Git, à réserver à une investigation dédiée. |
+| Gitleaks | MIXTE | Le scanner local reste le contrôle principal. Le CLI v8.30.1 complète la CI sur les seuls commits du candidat : la règle générique a bloqué des formats Supabase modernes, un token Vercel synthétique et une clé API générique que le scanner local ne détectait pas. Une règle ciblée couvre aussi le préfixe `sbp_`. Son mode Git couvre les secrets supprimés d'un commit récent. |
 | OSV-Scanner | CONSERVER_EXISTANT | Dependabot couvre npm, pip et GitHub Actions dans la configuration. `npm audit` ne couvre pas PyPI ni les sévérités inférieures à High. Un contrôle OSV ciblé sur les fichiers Python pourra être évalué si une preuve locale des advisories est requise. |
 | Renovate | CONSERVER_EXISTANT | Les écosystèmes nécessaires sont déjà configurés dans Dependabot, avec des groupes de sécurité sans exclusion. Les mises à jour hors groupes de version restent possibles. |
 
 Références des capacités des outils
 
 - [Gitleaks, modes de lecture](https://github.com/gitleaks/gitleaks#usage)
+- [Gitleaks v8.30.1, release et licence MIT](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1)
+- [Supabase, types de clés API et clé publishable publique](https://supabase.com/docs/guides/getting-started/api-keys)
 - [OSV-Scanner, formats pris en charge](https://google.github.io/osv-scanner/supported-languages-and-lockfiles/)
 - [Renovate, gestionnaires](https://docs.renovatebot.com/modules/manager/)
 - [GitHub, écosystèmes du graphe](https://docs.github.com/en/code-security/reference/supply-chain-security/dependency-graph-supported-package-ecosystems)
+
+La comparaison a utilisé uniquement des valeurs fictives, via le code de
+l'audit local et le CLI construit depuis le tag v8.30.1. Sur dix valeurs
+sensibles synthétiques (clés Supabase `sb_secret_` et `sbp_`, Vercel, Clerk,
+Stripe, Resend, Sentry, PostHog, Upstash et une clé API générique), le scanner
+local en a détecté six; Gitleaks avec ses règles par défaut en a détecté neuf.
+Le probe `sbp_` a ensuite montré que le défaut devait être couvert par une
+règle dédiée. Le scanner local a détecté
+le DSN Sentry synthétique que la configuration Gitleaks par défaut a manqué.
+Une URL Supabase publique et un placeholder à faible entropie n'ont été bloqués
+par aucun des deux. Les mêmes probes JSON, YAML et log ont confirmé le bénéfice
+de la règle générique. Ce jeu ciblé mesure ces formats, pas un taux global de
+précision sur les dépôts réels.
+
+La CI télécharge l'archive Linux officielle v8.30.1 et vérifie son SHA-256
+épinglé avant exécution. Le CLI analyse uniquement la plage du candidat avec
+redaction intégrale, sans `gitleaks-action`. Le fichier [`..\\..\\.gitleaks.toml`](../../.gitleaks.toml)
+étend les règles par défaut et n'autorise que le préfixe public
+`sb_publishable_` pour `generic-api-key`; une règle dédiée détecte `sbp_`.
+`sb_secret_` et les autres clés restent détectables. Aucun parcours complet de l'historique n'est ajouté
+à chaque push; `gitleaks git --log-opts="--all" --redact=100 .` reste une
+investigation explicite et séparée.
 
 ## Périmètre
 

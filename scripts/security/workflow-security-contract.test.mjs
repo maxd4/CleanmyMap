@@ -71,6 +71,24 @@ assert.match(sonarqube, /--only-binary=:all: -r maintenance\/python\/requirement
 assert.match(sourceRequirement, /^fpdf==1\.7\.2 \\\n\s+--hash=sha256:[0-9a-f]{64}$/m);
 });
 
+test("CI pins Gitleaks and scans only the candidate commit range with full redaction", () => {
+  const ci = readWorkflow("ci.yml");
+  const gitleaksConfig = readRepositoryFile(".gitleaks.toml");
+
+  assert.match(ci, /GITLEAKS_VERSION: 8\.30\.1/);
+  assert.match(ci, /GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb/);
+  assert.match(ci, /sha256sum --check --status/);
+  assert.match(ci, /log_opts="\$\{BASE_SHA\}\.\.\$\{CANDIDATE_SHA\}"/);
+  assert.match(ci, /gitleaks git --config=\.gitleaks\.toml --log-opts="\$log_opts" --redact=100/);
+  assert.doesNotMatch(ci, /gitleaks-action/);
+  assert.match(gitleaksConfig, /useDefault\s*=\s*true/);
+  assert.match(gitleaksConfig, /id\s*=\s*"supabase-personal-access-token"/);
+  assert.match(gitleaksConfig, /\\bsbp_\[A-Za-z0-9_\-\]\{20,\}\\b/);
+  assert.match(gitleaksConfig, /targetRules\s*=\s*\[\s*"generic-api-key"\s*\]/);
+  assert.match(gitleaksConfig, /\^sb_publishable_\[A-Za-z0-9_\-\]\{20,\}\$/);
+  assert.doesNotMatch(gitleaksConfig, /disabledRules|paths\s*=/);
+});
+
 test("quality SARIF workflow is main-only, least-privilege, and uses its own Code Scanning category", () => {
   const workflow = readWorkflow("quality-sarif.yml");
   assert.match(workflow, /push:\s*\n\s+branches:\s*\[main\]/);

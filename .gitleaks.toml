@@ -1,0 +1,17 @@
+title = "CleanMyMap Gitleaks defaults with one public-key exception"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-personal-access-token"
+description = "Supabase personal access token"
+regex = '''\bsbp_[A-Za-z0-9_-]{20,}\b'''
+secretGroup = 0
+keywords = ["sbp_"]
+
+[[allowlists]]
+description = "Supabase publishable API keys are public by design"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^sb_publishable_[A-Za-z0-9_-]{20,}$''']

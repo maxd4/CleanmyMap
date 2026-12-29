@@ -61,6 +61,27 @@ l'allowlist existante. Ne jamais affaiblir globalement le scanner.
 
 Limites : un audit regex peut produire des faux positifs et ne remplace pas la rotation d'un secret reellement expose, ni un outil specialise comme GitHub secret scanning, Gitleaks ou TruffleHog.
 
+## Complément Gitleaks en CI (`CURRENT`)
+
+Le contrôle `secret-audit.mjs` conserve les modes `WORKTREE`, `STAGED`, `REF`
+et `PUSH_CANDIDATE`, son allowlist propre et le masquage de ses findings. La
+CI ajoute Gitleaks CLI v8.30.1 sur la plage de commits du candidat, avec
+redaction intégrale. Elle ne relance pas une analyse de tout l'historique à
+chaque push. La version, le SHA-256 Linux et la seule exception pour la clé
+publique Supabase `sb_publishable_` sont définis dans
+[`dependency-advisory-governance.md`](dependency-advisory-governance.md) et
+[`../../.gitleaks.toml`](../../.gitleaks.toml).
+
+La comparaison synthétique a confirmé des cas complémentaires : les patterns
+locaux nommés trouvent notamment les DSN Sentry; Gitleaks ajoute sa règle
+générique pour des valeurs API inconnues, dont `sb_secret_` et des clés Vercel
+assignées à un nom de variable sensible. Une règle ciblée additionnelle couvre
+`sbp_`, que le probe fort n'a pas déclenché avec les règles par défaut. Le CLI n'est pas
+une source de vérité pour les formats propres à chaque fournisseur et une
+analyse historique complète reste une investigation explicite. L'allowlist
+Gitleaks ne s'applique qu'à `generic-api-key` et ne permet jamais les clés
+secrètes Supabase.
+
 ## Coordonnees professionnelles publiques et allowlist Email
 
 - **Politique de publication** :
