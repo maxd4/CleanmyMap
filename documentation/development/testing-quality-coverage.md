@@ -66,6 +66,57 @@ résultat et le SHA exact. Ne pas promouvoir un test présent mais non exécuté
 un test mocké en preuve d'intégration, ou un contrat SQL textuel en preuve de
 sémantique PostgreSQL.
 
+### Matrice unique CURRENT des cinq zones Agir — base `c91324c9`
+
+Cette matrice relie les cinq zones du parcours Web aux owners métier existants.
+Le contrat de cycle de vie, d'inscription, de présence, de claim et de
+projection publique reste [`group-action.md`](../features/group-action.md) ;
+les tests restent dans les owners runtime et SQL ci-dessous. Les libellés de
+zone sont des étapes utilisateur, pas de nouveaux domaines ni dénominateurs de
+couverture.
+
+| Zone | Owners et invariants | Tests directs / niveau | Réception à `c91324c9e13d9d0e5025a2fb5af8fcfc11698051` |
+| --- | --- | --- | --- |
+| Définir | `action-creation-shell`, navigation, `before/form-logic`, identité, type organisateur et préremplissage ; l'édition, la duplication et la validation restent dans le formulaire canonique. | `action-creation-shell*.test.tsx`, `action-creation-validation-navigation.behavior.test.tsx`, `before/form*.test.*`, `essential-action-section.test.tsx`, `identity-and-sharing-section.behavior.test.tsx`, `duplicate-prefill.test.ts` ; `EXECUTED_BEHAVIOR`. | Les suites sélectionnées passent dans le checkout partagé. `NOT_ATTESTED_CANDIDATE` pour les chemins consommant le `before/form.tsx` modifié par un autre lot. V8 `NOT_MEASURED`. |
+| Préparer | `draft-storage`, `draft-storage-preparation`, contexte de préparation, checklist, accessibilité et attachement du planner ; hydratation et reprise gardent l'ID d'action et les données persistées canoniques. | `draft-storage*.test.ts`, `use-before-action-workflow*.test.*`, `use-before-action-recovery.test.tsx`, `use-before-action-form.persistence.test.ts`, tests de checklist/accessibilité et `planner-form-attachment.behavior.test.tsx` ; `EXECUTED_BEHAVIOR`. | Les suites sélectionnées passent dans le checkout partagé. Le graphe ne trouve pas `steps/action-step-preparation.tsx` : cette étape est portée par les owners `before/`, stockage et contexte listés ici. V8 `NOT_MEASURED`. |
+| Jour J | `action-attendance-registry-panel`, `use-action-attendance-registry`, API du registre, participation et visibilité titulaire. L'ID de registre est conservé entre Préparer, Jour J et Bilan ; bénévoles et inscrits `pending` ne voient pas la liste privée. | Tests comportementaux du panneau, HTTP et route de registre, claims, review, visibilité et tests de migration ; `EXECUTED_BEHAVIOR` et `STATIC_CONTRACT`. | Les tests ciblés passent dans le checkout partagé. Les migrations `20261122000014_private_action_attendance_registry.sql` (P1) et `20261123000003_action_attendance_claims_and_visibility.sql` (P2/P3) ont des tests de contrats statiques et des suites pgTAP présentes. La preuve PostgreSQL compatible de ces cibles n'est pas établie ici : `DB_SEMANTICS_NOT_EXECUTED`. V8 `NOT_MEASURED`. |
+| Bilan mesures | `action-step-harvest`, `use-harvest-logic`, `payload-measurements`, `action-update-measurements` et moteur scientifique partagé ; inconnue, zéro, provenance, méthode, état et version de formule sont conservés sans second moteur. | Récolte déchets/mégots/photos, payload, mise à jour, provenance et `cigarette-butts-engine` ; `EXECUTED_BEHAVIOR`. | Les tests ciblés passent. Les assertions historiques v1/v2/v3 conservent 600 mégots/L en v3 et les facteurs 0,22/0,50/0,90 g par état, soit 0,132/0,300/0,540 kg pour 600 mégots. V8 `NOT_MEASURED`. |
+| Bilan soumission | Hook de soumission, validation, éligibilité de finalisation et route Actions ; reprise/idempotence gardent l'action cible, et enregistrement, participation finale et publication restent distincts. | Validation, eligibility, récupération du brouillon, formulaire, route `route.submit` et publication ; `EXECUTED_BEHAVIOR`. | Les tests ciblés passent. Les chemins qui importent `action-declaration/model.ts`, `payload-preparation.ts` ou `lib/actions/types.ts` modifiés par d'autres lots ne sont pas attestés sur l'arbre exact de `main`. V8 `NOT_MEASURED`. |
+
+La campagne de consolidation a exécuté 51 fichiers Vitest ciblés (455 tests,
+tous réussis) au checkout dont `HEAD` est ce SHA. Le checkout partagé contient
+76 chemins étrangers modifiés ou non suivis, dont `before/form.tsx`,
+`action-declaration/model.ts`, `payload-preparation.ts` et `lib/actions/types.ts`.
+Les tests sont donc une preuve `EXECUTED_BEHAVIOR` du worktree observé, pas une
+attestation globale de l'arbre propre publié. `discover:related-tests` au même
+SHA a fourni des candidats statiques d'import ; ses limites excluent notamment
+les appels HTTP/RPC, SQL et associations hors imports.
+
+Les P1/P2/P3 conservent les mêmes niveaux : P1 registre privé et frontière
+`service_role` ; P2 claim `pending`, reprise/unicité, absence de recherche
+nominative et liaison de la ligne présente ; P3 projection publique par
+consentement titulaire, désactivée par défaut, révocable, et refus pour mineur,
+`pending` ou action privée. Les tests de route couvrent ces décisions avec des
+services simulés ; les fichiers pgTAP définissent les assertions de base. La
+préflight Supabase `--dry-run` de cette réception est `BLOCKED` car
+l'authentification CLI et l'identité distante ne sont pas vérifiées. Son
+résultat ne prouve ni l'état distant ni l'exécution PostgreSQL. Le run SQL
+historique `51310897084` documenté plus bas n'est pas promu en preuve P1/P2/P3
+sans compatibilité d'empreintes et cibles démontrée.
+
+Le catalogue `report:quality-index` a été généré sur le SHA indiqué : inventaire
+et graphe sont présents et vérifiés ; la provenance Web de couverture est
+`NOT_MEASURED / NO_FRESH_COVERAGE_REPORT`. Ses zones sont techniques
+(`web:components:actions`, `web:lib:actions`, `web:app:api`, etc.) et ne
+correspondent pas aux cinq découpes du parcours. Les anciens rapports aux SHA
+`9191785f` et `c940079b` ne sont pas réutilisables pour cette base. Les quatre
+métriques — statements, branches, functions et lines — sont donc
+`NOT_MEASURED` pour chacune des cinq zones, par fichier et en agrégat ; aucun
+fichier ne peut être classé à 0 % sur la base de l'absence de rapport. Les
+fichiers de types purs restent soumis aux exclusions techniques déjà définies
+plus bas. La cible informative de 80 % et `COVERAGE_ENFORCEMENT_SUSPENDED`
+restent inchangés.
+
 ### Matrice de réception des scénarios critiques — lot `c7d2f395`
 
 Cette matrice conserve le résultat observé sur le candidat publié. `PASS`
