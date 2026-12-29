@@ -93,7 +93,7 @@ test("resolves both Expo consumers to the patched upstream node-forge release", 
       paths: [path.dirname(consumerPackage)],
     });
     const pkg = JSON.parse(fs.readFileSync(resolvedPackageJson, "utf8"));
-    assert.equal(pkg.version, "1.4.4");
+    assert.equal(pkg.version, "1.6.0");
     const resolvedForge = require(path.dirname(resolvedPackageJson));
     assert.throws(
       () => verifyForgedDigest(resolvedForge),

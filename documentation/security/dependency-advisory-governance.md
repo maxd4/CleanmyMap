@@ -246,14 +246,26 @@ forgé : la copie exacte vulnérable de `1.4.0` l'accepte, tandis que le
 backport la rejette, puis exerce les fonctions node-forge réellement appelées
 par `@expo/code-signing-certificates`.
 
-Les overrides sont limités à `@expo/cli` et
-`@expo/code-signing-certificates` et résolvent maintenant upstream vers
-`node-forge@1.4.4`, qui corrige également CVE-2026-140099 / GHSA-w73w-hhm4-q25p.
-Le test RSA reste une non-régression et vérifie le smoke Expo sur les
-consommateurs installés. CleanMyMap ne déclare actuellement ni `codeSigningCertificate`,
-ni `codeSigningMetadata`, ni `expo-updates` : cette mitigation protège le
-tooling Expo et ne constitue pas une affirmation d'exposition du runtime
-public.
+Les overrides restent limités à `@expo/cli` et
+`@expo/code-signing-certificates` et résolvent upstream vers
+`node-forge@1.6.0`. Cette version couvre les sept advisories Dependabot
+#294–#300 : [GHSA-q5xr-2c22-5qfr](https://github.com/advisories/GHSA-q5xr-2c22-5qfr),
+[GHSA-9qhm-wq3j-j774](https://github.com/advisories/GHSA-9qhm-wq3j-j774),
+[GHSA-j9p8-jr9h-jf4f](https://github.com/advisories/GHSA-j9p8-jr9h-jf4f),
+[GHSA-v27q-xm59-5w47](https://github.com/advisories/GHSA-v27q-xm59-5w47),
+[GHSA-4f24-j528-49r3](https://github.com/advisories/GHSA-4f24-j528-49r3),
+[GHSA-cr65-7wx4-q5vw](https://github.com/advisories/GHSA-cr65-7wx4-q5vw) et
+[GHSA-8vcw-c7rf-mfwq](https://github.com/advisories/GHSA-8vcw-c7rf-mfwq) ; leurs
+versions corrigées minimales sont `1.4.6` ou `1.5.0`. Le passage à `1.6.0`
+retient aussi les correctifs de sécurité publiés après `1.5.0` dans la
+comparaison upstream. Les deux plages déclarées par Expo sont `^1.3.3` et
+acceptent cette version.
+
+Le test RSA reste une non-régression, conserve les contrôles PEM et d'origine,
+et vérifie le smoke Expo sur les consommateurs installés. Le dossier historique
+`apps/mobile/vendor/node-forge` reste inchangé. CleanMyMap ne déclare actuellement
+ni `codeSigningCertificate`, ni `codeSigningMetadata`, ni `expo-updates` :
+ceci protège le tooling Expo sans affirmer une exposition du runtime public.
 
 ### CodeQL `js/missing-origin-check` : contrôles d'origine locaux pour #938 et #939
 
@@ -282,12 +294,11 @@ quantificateurs imbriqués et backreference a été supprimée ; le test de
 marqueur malformé de grande taille est dans
 `apps/mobile/security/node-forge-security.test.mjs`.
 
-La vérification upstream du 2026-10-02 n'a trouvé ni release npm corrigée, ni
-commit/PR revu, ni issue/advisory upstream correspondant à ces regex PEM.
-`node-forge@1.4.0` reste la release npm `latest` compatible avec le graphe
-Expo. La comparaison upstream `v1.4.0`
-(`2ae172f7cda6831b358c3fc111f4f3e1781782b2`) → `main`
-(`723240415b25120d47146f982809fa69344ab890`) ne modifie pas `lib/pem.js`.
+La comparaison upstream jusqu'à `v1.6.0` inclut désormais un correctif
+PEM qui rejette les chaînes que d'autres parseurs interprètent différemment,
+ainsi que des vérifications pour les messages malformés après BOM. Le vendor
+historique reste volontairement sur sa copie partielle `1.4.0` et conserve
+son backport PEM déjà testé ; il n'est pas remplacé par l'override npm.
 Le détail de provenance et des APIs Expo est conservé dans
 `apps/mobile/vendor/node-forge/SECURITY-PATCH.md`.
 

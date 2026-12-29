@@ -308,11 +308,11 @@
     "@expo/cli": {
       "tar": "7.5.22",
       "undici": "6.27.0",
-      "node-forge": "1.4.4",
+      "node-forge": "1.6.0",
       "zod": "4.6.7"
     },
     "@expo/code-signing-certificates@0.0.6": {
-      "node-forge": "1.4.4"
+      "node-forge": "1.6.0"
     },
     "@expo/xcpretty": {
       "js-yaml": "4.3.2"
