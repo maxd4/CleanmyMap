@@ -324,8 +324,12 @@ function measureRef(ref, root = REPOSITORY_ROOT, options = {}) {
 }
 
 function publicMeasure(measured) {
-  const { entries, readBinary, ...visible } = measured;
-  return visible;
+  return {
+    ref: measured.ref,
+    inventory: measured.inventory,
+    quality: measured.quality,
+    ratios: measured.ratios,
+  };
 }
 
 function measureAddedFiles(baseRef, currentRef, currentEntries, root = REPOSITORY_ROOT) {
