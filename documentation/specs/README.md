@@ -6,6 +6,18 @@
 
 Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique documentaire](../development/DOCUMENTATION_POLICY.md). Les dossiers consommés sont supprimés après vérification des owners et consommateurs. Les preuves historiques restent dans Git et les artefacts de validation, pas dans un journal permanent sous `specs/`.
 
+## Dossiers versionnés sur `HEAD`
+
+Cet inventaire correspond aux sous-dossiers réellement présents dans Git. Les
+sections de programme et de réconciliation plus bas conservent le backlog et
+l'historique ; leurs lignes ne signifient pas qu'un dossier existe encore.
+
+| Dossier | État courant | Fiche conservée |
+|---|---|---|
+| [`cross-platform-compatibility`](./cross-platform-compatibility/README_CODEX.md) | `CANDIDATE / PLAN` ; compatibilité authentifiée et performances restent actives | Compatibilité Web, portabilité et sobriété |
+| [`empreinte-ia`](./empreinte-ia/README_CODEX.md) | `ACTIF / PARTIEL` ; travaux conditionnels et preuves encore ouverts | Empreinte IA |
+| [`performance-global-contribution`](./performance-global-contribution/README_CODEX.md) | `PARTIEL` ; `PERF-01`–`PERF-05` ne sont pas tous reçus ou arbitrés | Performance globale du cycle de contribution |
+
 ## Programme initial des 23 lots
 
 | Lot | Statut courant | Suivi actif |
@@ -59,6 +71,10 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 
 ## Chantiers complémentaires actifs
 
+Le tableau ci-dessous conserve les statuts du programme, y compris les dossiers
+déjà consommés ou retirés. L'inventaire des seuls dossiers versionnés est donné
+dans la section précédente.
+
 | Dossier | État | Portée conservée |
 |---|---|---|
 | `ai-discovery-p0`, `ai-discovery-p1-p2` | Réceptionnés ; supprimés | Sources canoniques enrichies, aucune candidature restante |
@@ -75,7 +91,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `gamification-expansion` | Réceptionné ; dossier supprimé | [Moteur CURRENT](../features/gamification/GAMIFICATION_ENGINE.md) et [inventaire produit](../product/gamification-inventory.md) (`engagement-expansion-v2` reçue ; décisions futures `PLAN` conservées dans l'inventaire) |
 | `gamification-economy-calibration` | Réceptionné ; dossier supprimé | [Moteur CURRENT](../features/gamification/GAMIFICATION_ENGINE.md) et [spécification canonique](../pages_site/routes/03-cartographie-impact/gamification/gamification-SPEC_CANONIQUE.md) |
 | `messagerie-ui` | Réceptionné ; dossier supprimé | [Fiche canonique Messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) et [Permissions SPOGOMI](../security/authorization-capabilities-spogomi.md) |
-| Mobile natif | A–H intégrés aux owners en `DEVELOPMENT`; réception intégrée encore `PARTIEL` sans preuves physiques Android/iOS ni preuve PostgreSQL/RLS dédiée à F/H | [Contrat mobile CURRENT](../../apps/mobile/README.md), [gouvernance mobile](../../apps/mobile/AGENTS.md), [roadmap native PLAN](../../apps/mobile/README.md) et [benchmark des 22 guides](../../apps/mobile/design-reference/README.md) |
+| Mobile natif | A–H intégrés aux owners en `DEVELOPMENT`; réception encore `PARTIEL`, preuve PostgreSQL/RLS dédiée à F/H et preuves physiques Android/iOS à obtenir | [Contrat mobile CURRENT](../../apps/mobile/README.md) et [gouvernance mobile](../../apps/mobile/AGENTS.md) ; aucun dossier de spec mobile natif n'est conservé |
 | [`performance-global-contribution`](./performance-global-contribution/README_CODEX.md) | `PARTIEL` (`PERF-01`, `OPT-031` et `PERF-05` ouverts ; aucun arbitrage `PLAN`) | [Performance globale du cycle de contribution](./performance-global-contribution/README_CODEX.md) et [CI/CD Metrics Report](../operations/ci-cd-metrics-report.md) |
 | `suppression-charte-dark` | Historique sans chantier autorisé ; aucun travail à reprendre | Contrat du design system canonique |
 
