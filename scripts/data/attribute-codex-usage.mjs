@@ -5,6 +5,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
+import { cacheShare, compatibilityChecks, independentCrossCheck, loadPrimaryArtifacts, summaryTotals, writeArtifacts } from "./attribute-codex-usage-artifacts.mjs";
 
 const NA = "NA";
 const TOKEN_FIELDS = [
@@ -354,165 +355,6 @@ function modelBreakdown(sessions, classification) {
   return [...groups.entries()].map(([key, row]) => ({ model: key, ...finalizeGroupedRow(key, row) })).sort((a, b) => a.model.localeCompare(b.model));
 }
 
-function cacheShare(aggregate) {
-  const input = aggregate.fields.input_tokens;
-  const cached = aggregate.fields.cached_input_tokens;
-  if (!isNumber(input?.value) || !isNumber(cached?.value) || input.value < 0 || cached.value < 0 || cached.value > input.value) {
-    return { value: NA, coverage: 0, numerator: NA, denominator: NA };
-  }
-  const available = Math.min(input.availableSessionCount, cached.availableSessionCount);
-  return {
-    value: input.value === 0 ? NA : cached.value / input.value,
-    coverage: aggregate.sessionCount ? available / aggregate.sessionCount : 0,
-    numerator: cached.value,
-    denominator: input.value,
-  };
-}
-
-function csvEscape(value) {
-  const text = value === null || value === undefined ? "" : String(value);
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
-function toCsv(rows, columns) {
-  return [columns.join(","), ...rows.map((row) => columns.map((column) => csvEscape(row[column])).join(","))].join("\n") + "\n";
-}
-
-function summaryTotals(aggregate) {
-  return Object.fromEntries(TOKEN_FIELDS.map((field) => [field, aggregate.fields[field].value]));
-}
-
-function compatibilityChecks(allSixMonth, cache) {
-  const observedTotal = allSixMonth.fields.total_tokens.value;
-  const observedInput = allSixMonth.fields.input_tokens.value;
-  const observedCached = allSixMonth.fields.cached_input_tokens.value;
-  const totalRatio = isNumber(observedTotal) ? observedTotal / 30_000_000_000 : null;
-  const cacheRatio = isNumber(observedInput) && isNumber(observedCached) && observedInput > 0 ? observedCached / observedInput : null;
-  return {
-    previous30B: {
-      status: "PARTIALLY_COMPATIBLE",
-      observedTokens: observedTotal,
-      referenceTokens: 30_000_000_000,
-      observedAsShareOfReference: totalRatio,
-      explanation: "The observed local rollout scope is 1.8748B tokens, 6.25% of 30B; the historical 30B point may cover the whole subscription and is not directly comparable.",
-    },
-    previous85PercentCache: {
-      status: "PARTIALLY_COMPATIBLE",
-      observedCachedShare: cacheRatio,
-      referenceShare: 0.85,
-      cacheShareCoverage: cache.coverage,
-      explanation: "The coherent observed subset has a 97.36% cache share, but six of 39 sessions have no usable counters, so the whole six-month window is not proven.",
-    },
-  };
-}
-
-function independentCrossCheck(args) {
-  return {
-    status: args.externalStatus,
-    tool: args.externalTool,
-    version: args.externalVersion,
-    comparableMetrics: [],
-    result: "NA",
-    note: args.externalNote,
-    primaryEvidenceRemains: "artifacts/codex-usage/<timestamp>/normalized-sessions.json and telemetry-summary.json",
-  };
-}
-
-function renderMarkdown(report, crossCheck) {
-  const clean = report.cleanmymap;
-  const lines = [
-    "# CleanMyMap Codex usage attribution",
-    "",
-    "This audit uses only the normalized Lot A artifacts and metadata. Prompts, responses and file contents are not read or emitted.",
-    "",
-    `- primary source: ${report.primarySource}`,
-    `- first available trace: ${report.firstAvailableTrace}`,
-    `- last available trace: ${report.lastAvailableTrace}`,
-    `- classifications: ${JSON.stringify(report.classificationCounts)}`,
-    "",
-    "## CLEANMYMAP totals",
-    "",
-    "| scope | input | cached input | uncached input | cache write | output | reasoning output | total |",
-    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-    `| FULL_LOCAL_HISTORY | ${clean.FULL_LOCAL_HISTORY.input_tokens} | ${clean.FULL_LOCAL_HISTORY.cached_input_tokens} | ${clean.FULL_LOCAL_HISTORY.uncached_input_tokens} | ${clean.FULL_LOCAL_HISTORY.cache_write_input_tokens} | ${clean.FULL_LOCAL_HISTORY.output_tokens} | ${clean.FULL_LOCAL_HISTORY.reasoning_output_tokens} | ${clean.FULL_LOCAL_HISTORY.total_tokens} |`,
-    `| REFERENCE_6_MONTH_WINDOW | ${clean.REFERENCE_6_MONTH_WINDOW.input_tokens} | ${clean.REFERENCE_6_MONTH_WINDOW.cached_input_tokens} | ${clean.REFERENCE_6_MONTH_WINDOW.uncached_input_tokens} | ${clean.REFERENCE_6_MONTH_WINDOW.cache_write_input_tokens} | ${clean.REFERENCE_6_MONTH_WINDOW.output_tokens} | ${clean.REFERENCE_6_MONTH_WINDOW.reasoning_output_tokens} | ${clean.REFERENCE_6_MONTH_WINDOW.total_tokens} |`,
-    "",
-    "## All classified totals",
-    "",
-    `- ALL_PROJECTS_TOTAL: ${JSON.stringify(report.allProjectsTotal)}`,
-    `- CLEANMYMAP_SHARE_OF_ALL_CODEX_USAGE: ${report.shares.CLEANMYMAP_SHARE_OF_ALL_CODEX_USAGE}`,
-    `- OTHER_PROJECT_SHARE: ${report.shares.OTHER_PROJECT_SHARE}`,
-    `- AMBIGUOUS_SHARE: ${report.shares.AMBIGUOUS_SHARE}`,
-    `- TRACE_COVERAGE: ${JSON.stringify(report.traceCoverage)}`,
-    "",
-    "## Cache",
-    "",
-    `- CACHE_SHARE_OF_INPUT (CLEANMYMAP): ${JSON.stringify(report.cleanmymapCacheShare)}`,
-    `- CACHE_SHARE_COVERAGE (CLEANMYMAP): ${report.cleanmymapCacheShare.coverage}`,
-    `- CACHE_SHARE_OF_INPUT (ALL_PROJECTS): ${JSON.stringify(report.cacheShare)}`,
-    "",
-    "## Monthly breakdown",
-    "",
-    "| scope | classification | month | sessions | input | cached input | uncached input | cache write | output | reasoning output | total |",
-    "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-    ...report.monthlyBreakdown.map((row) => `| ${row.scope} | ${row.classification} | ${row.month} | ${row.sessions} | ${row.input} | ${row.cachedInput} | ${row.uncachedInput} | ${row.cacheWriteInput} | ${row.output} | ${row.reasoningOutput} | ${row.total} |`),
-    "",
-    "## External cross-check",
-    "",
-    `- ${JSON.stringify(crossCheck)}`,
-    "",
-    "## Historical observations",
-    "",
-    `- PREVIOUS_30B_COMPATIBILITY: ${report.historicalCompatibility.previous30B.status} — ${report.historicalCompatibility.previous30B.explanation}`,
-    `- PREVIOUS_85_PERCENT_CACHE_COMPATIBILITY: ${report.historicalCompatibility.previous85PercentCache.status} — ${report.historicalCompatibility.previous85PercentCache.explanation}`,
-    "",
-    "## Limitations",
-    "",
-    "- Full history means the first and last available local traces, not subscription lifetime.",
-    "- Six sessions have no usable token counters and are not interpreted as zero.",
-    "- Token attribution to a model is exact only at session granularity; multi-model sessions are kept in MULTIPLE_MODELS.",
-    "- No environmental conversion or public report file was modified.",
-    "",
-  ];
-  return lines.join("\n");
-}
-
-function writeArtifacts(report, outputDir) {
-  fs.mkdirSync(outputDir, { recursive: true });
-  const crossCheck = report.externalCrossCheck;
-  fs.writeFileSync(path.join(outputDir, "project-attribution.json"), `${JSON.stringify(report.attribution, null, 2)}\n`);
-  const projectRows = report.projectBreakdown.map((row) => ({
-    ...row,
-    ...Object.fromEntries(TOKEN_FIELDS.map((field) => [field, row[field]?.value ?? NA])),
-    models: row.models.join(";"),
-  }));
-  fs.writeFileSync(path.join(outputDir, "project-breakdown.csv"), toCsv(projectRows, [
-    "classification", "projectPath", "gitRoot", "gitOrigin", "sessionCount", "input_tokens", "cached_input_tokens", "uncached_input_tokens", "cache_write_input_tokens", "output_tokens", "reasoning_output_tokens", "total_tokens", "firstSeen", "lastSeen", "models",
-  ]));
-  const monthly = report.monthlyBreakdown.map((row) => ({ ...row, models: undefined }));
-  fs.writeFileSync(path.join(outputDir, "monthly-breakdown.csv"), toCsv(monthly, [
-    "scope", "classification", "month", "sessions", "input", "cachedInput", "uncachedInput", "cacheWriteInput", "output", "reasoningOutput", "total",
-  ]));
-  fs.writeFileSync(path.join(outputDir, "cleanmymap-audit.json"), `${JSON.stringify(report, null, 2)}\n`);
-  fs.writeFileSync(path.join(outputDir, "cleanmymap-audit.md"), `${renderMarkdown(report, crossCheck)}\n`);
-  fs.writeFileSync(path.join(outputDir, "cross-check.json"), `${JSON.stringify(crossCheck, null, 2)}\n`);
-  fs.writeFileSync(path.join(outputDir, "cross-check.md"), `# External cross-check\n\n${JSON.stringify(crossCheck, null, 2)}\n`);
-}
-
-function loadPrimaryArtifacts(inputDir) {
-  const required = ["normalized-sessions.json", "schema-audit.json", "telemetry-summary.json"];
-  const loaded = {};
-  for (const file of required) {
-    const filePath = path.join(inputDir, file);
-    if (!fs.existsSync(filePath)) throw new Error(`Missing Lot A artifact: ${filePath}`);
-    loaded[file] = JSON.parse(fs.readFileSync(filePath, "utf8"));
-  }
-  const sessions = loaded["normalized-sessions.json"].sessions;
-  if (!Array.isArray(sessions) || sessions.length === 0) throw new Error("Lot A normalized-sessions.json has no sessions");
-  if (loaded["telemetry-summary.json"].deduplication?.uniqueSessions !== sessions.length) throw new Error("Lot A artifacts are incoherent: session count mismatch");
-  return loaded;
-}
-
 function classifyAndAggregate(artifacts, args) {
   const sessions = artifacts["normalized-sessions.json"].sessions.map((session) => ({
     session_id: session.session_id,
@@ -529,15 +371,15 @@ function classifyAndAggregate(artifacts, args) {
   const six = aggregateContributions(sessions, toTimestamp(REFERENCE_WINDOW.start), toTimestamp(REFERENCE_WINDOW.end));
   const cleanFull = aggregateContributions(byClass.CLEANMYMAP, toTimestamp(artifacts["telemetry-summary.json"].firstAvailableTrace), toTimestamp(artifacts["telemetry-summary.json"].lastAvailableTrace));
   const cleanSix = aggregateContributions(byClass.CLEANMYMAP, toTimestamp(REFERENCE_WINDOW.start), toTimestamp(REFERENCE_WINDOW.end));
-  const allTotals = summaryTotals(six);
-  const fullClassTotals = Object.fromEntries(Object.entries(byClass).map(([classification, items]) => [classification, summaryTotals(aggregateContributions(items, toTimestamp(artifacts["telemetry-summary.json"].firstAvailableTrace), toTimestamp(artifacts["telemetry-summary.json"].lastAvailableTrace)))]));
-  const classTotals = Object.fromEntries(Object.entries(byClass).map(([classification, items]) => [classification, summaryTotals(aggregateContributions(items, toTimestamp(REFERENCE_WINDOW.start), toTimestamp(REFERENCE_WINDOW.end)))]));
+  const allTotals = summaryTotals(six, TOKEN_FIELDS);
+  const fullClassTotals = Object.fromEntries(Object.entries(byClass).map(([classification, items]) => [classification, summaryTotals(aggregateContributions(items, toTimestamp(artifacts["telemetry-summary.json"].firstAvailableTrace), toTimestamp(artifacts["telemetry-summary.json"].lastAvailableTrace)), TOKEN_FIELDS)]));
+  const classTotals = Object.fromEntries(Object.entries(byClass).map(([classification, items]) => [classification, summaryTotals(aggregateContributions(items, toTimestamp(REFERENCE_WINDOW.start), toTimestamp(REFERENCE_WINDOW.end)), TOKEN_FIELDS)]));
   const observedTotal = allTotals.total_tokens;
   const shares = Object.fromEntries(Object.entries(classTotals).map(([classification, totals]) => [classification, isNumber(observedTotal) && isNumber(totals.total_tokens) && observedTotal > 0 ? totals.total_tokens / observedTotal : NA]));
   const fullTotalTokens = full.fields.total_tokens.value;
   const fullShares = Object.fromEntries(Object.entries(fullClassTotals).map(([classification, totals]) => [classification, isNumber(fullTotalTokens) && isNumber(totals.total_tokens) && fullTotalTokens > 0 ? totals.total_tokens / fullTotalTokens : NA]));
-  const allCacheShare = cacheShare(six);
-  const cleanmymapCacheShare = cacheShare(cleanSix);
+  const allCacheShare = cacheShare(six, NA);
+  const cleanmymapCacheShare = cacheShare(cleanSix, NA);
   const externalCrossCheck = independentCrossCheck(args);
   const report = {
     schemaVersion: "codex-usage-attribution-v1",
@@ -559,12 +401,12 @@ function classifyAndAggregate(artifacts, args) {
     })),
     allProjectsTotal: allTotals,
     totalsByPeriod: {
-      FULL_LOCAL_HISTORY: { ALL_PROJECTS_TOTAL: summaryTotals(full), CLEANMYMAP_TOTAL: fullClassTotals.CLEANMYMAP, OTHER_PROJECT_TOTAL: fullClassTotals.OTHER_PROJECT, AMBIGUOUS_TOTAL: fullClassTotals.AMBIGUOUS },
+      FULL_LOCAL_HISTORY: { ALL_PROJECTS_TOTAL: summaryTotals(full, TOKEN_FIELDS), CLEANMYMAP_TOTAL: fullClassTotals.CLEANMYMAP, OTHER_PROJECT_TOTAL: fullClassTotals.OTHER_PROJECT, AMBIGUOUS_TOTAL: fullClassTotals.AMBIGUOUS },
       REFERENCE_6_MONTH_WINDOW: { ALL_PROJECTS_TOTAL: allTotals, CLEANMYMAP_TOTAL: classTotals.CLEANMYMAP, OTHER_PROJECT_TOTAL: classTotals.OTHER_PROJECT, AMBIGUOUS_TOTAL: classTotals.AMBIGUOUS },
     },
     cleanmymap: {
-      FULL_LOCAL_HISTORY: summaryTotals(cleanFull),
-      REFERENCE_6_MONTH_WINDOW: summaryTotals(cleanSix),
+      FULL_LOCAL_HISTORY: summaryTotals(cleanFull, TOKEN_FIELDS),
+      REFERENCE_6_MONTH_WINDOW: summaryTotals(cleanSix, TOKEN_FIELDS),
       fields: { FULL_LOCAL_HISTORY: cleanFull.fields, REFERENCE_6_MONTH_WINDOW: cleanSix.fields },
     },
     otherProjectTotal: classTotals.OTHER_PROJECT,
@@ -621,6 +463,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!args.inputDir || !args.outputDir) throw new Error("--input-dir and --output-dir are required");
   const artifacts = loadPrimaryArtifacts(args.inputDir);
   const report = classifyAndAggregate(artifacts, args);
-  writeArtifacts(report, args.outputDir);
+  writeArtifacts(report, args.outputDir, TOKEN_FIELDS);
   console.log(JSON.stringify({ outputDir: path.resolve(args.outputDir), sessions: report.attribution.length, classificationCounts: report.classificationCounts, externalCrossCheck: report.externalCrossCheck.status }, null, 2));
 }

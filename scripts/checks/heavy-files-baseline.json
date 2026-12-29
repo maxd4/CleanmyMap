@@ -203,14 +203,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "scripts/checks/check-type-safety.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 643,
-      "maxBytes": 30612,
-      "status": "REVIEW"
-    },
-    {
       "path": "scripts/checks/duplication-policy.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
@@ -363,14 +355,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "scripts/data/attribute-codex-usage.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 627,
-      "maxBytes": 29649,
-      "status": "REVIEW"
-    },
-    {
       "path": "scripts/dev/artifact-retention.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
@@ -392,14 +376,6 @@
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
       "maxLines": 722,
       "maxBytes": 40583,
-      "status": "REVIEW"
-    },
-    {
-      "path": "scripts/reports/repository-growth.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 659,
-      "maxBytes": 28953,
       "status": "REVIEW"
     },
     {

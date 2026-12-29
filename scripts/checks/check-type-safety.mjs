@@ -18,6 +18,9 @@ import { normalizeQualityScope, qualityScopeRoots } from "./quality-scope.mjs";
 import { isTypedWorkerMemoryFailure, typeSafetyBatchPolicy } from "./type-safety-batch-policy.mjs";
 import { partitionTypeSafetySources } from "./type-safety-source-inventory.mjs";
 import { createTypeSafetyReport } from "./type-safety-report.mjs";
+import { findingStatus, functionForLine, suppressionFindings } from "./type-safety-suppressions.mjs";
+import { documentedFireAndForget } from "./type-safety-diagnostics.mjs";
+import { buildTypedFinding } from "./type-safety-findings.mjs";
 import { WEB_INSTRUMENTATION_FILES } from "./quality-workspace-paths.mjs";
 
 const require = createRequire(import.meta.url);
@@ -160,82 +163,6 @@ function projectDefinitions(root) {
   ];
 }
 
-function functionForLine(functions, line) {
-  return functions
-    .filter((candidate) => candidate.line === line || (candidate.functionStartLine <= line && candidate.functionEndLine >= line))
-    .sort((left, right) => (left.functionEndLine - left.functionStartLine) - (right.functionEndLine - right.functionStartLine))[0] ?? null;
-}
-
-function findingStatus(file) {
-  if (file.fixture) return "FIXTURE";
-  if (!file.tracked) return "NEW_CANDIDATE_UNVERIFIED";
-  return file.gitStatus ? "NEW_CANDIDATE_UNVERIFIED" : "HISTORICAL";
-}
-
-function suppressionReason(text) {
-  const normalized = text.trim();
-  if (!normalized) return null;
-  for (let index = 0; index < normalized.length; index += 1) {
-    const isMarker = normalized[index] === ":" || normalized[index] === "-" && normalized[index + 1] === "-";
-    if (!isMarker || index > 0 && !/\s/u.test(normalized[index - 1])) continue;
-    const marker = normalized[index] === ":" ? ":" : "--";
-    const reason = normalized.slice(index + marker.length).trim();
-    if (reason) return `${marker} ${reason}`;
-  }
-  return null;
-}
-
-function suppressionFamily(kind, directive) {
-  if (kind !== "eslint-suppression") return "TYPE_SAFETY";
-  const asyncRules = [...SUPPRESSION_RULES].filter((ruleId) => RULES[ruleId]?.family === "ASYNC_SAFETY");
-  const typeRules = [...SUPPRESSION_RULES].filter((ruleId) => RULES[ruleId]?.family === "TYPE_SAFETY");
-  const hasAsyncRule = asyncRules.some((ruleId) => directive.includes(ruleId));
-  const hasTypeRule = typeRules.some((ruleId) => directive.includes(ruleId));
-  return hasAsyncRule && !hasTypeRule ? "ASYNC_SAFETY" : "TYPE_SAFETY";
-}
-
-function suppressionFindings(file) {
-  const findings = [];
-  const exceptions = [];
-  const lines = file.source.split(/\r?\n/);
-  const patterns = [
-    { regex: /@ts-(ignore|nocheck|expect-error)\b([^\n]*)/g, kind: "typescript-suppression" },
-    { regex: /eslint-disable(?:-next-line|-line)?\b([^\n]*)/g, kind: "eslint-suppression" },
-  ];
-  for (const { regex, kind } of patterns) {
-    for (const [lineIndex, line] of lines.entries()) {
-      regex.lastIndex = 0;
-      let match;
-      while ((match = regex.exec(line)) !== null) {
-        const directive = match[0];
-        if (kind === "eslint-suppression" && ![...SUPPRESSION_RULES].some((ruleId) => directive.includes(ruleId))) continue;
-        const reasonText = kind === "typescript-suppression" ? match[2] : match[1];
-        const reason = suppressionReason(reasonText ?? "");
-        const lineNumber = lineIndex + 1;
-        const column = match.index + 1;
-        const item = {
-          family: suppressionFamily(kind, directive),
-          category: "suppression",
-          ruleId: kind === "typescript-suppression" ? `typescript/${directive.match(/@ts-([\w-]+)/)?.[1] ?? "unknown"}` : "eslint/suppression",
-          file: file.path,
-          line: lineNumber,
-          column,
-          message: reason ? `Suppression documentée: ${directive}` : `Suppression sans justification locale: ${directive}`,
-          severity: reason ? "informational" : "warning",
-          status: findingStatus(file),
-          provenance: "textual-suppression-inventory",
-          effectiveCoverage: "TEXTUAL_SUPPRESSION_INVENTORY",
-          functionIdentity: functionForLine(listFunctionMetadata(file.path, file.source), lineNumber)?.functionIdentity ?? null,
-          documentedException: Boolean(reason),
-        };
-        if (reason) exceptions.push({ ...item, reason });
-        else findings.push(item);
-      }
-    }
-  }
-  return { findings, exceptions };
-}
-
 function ruleConfiguration(project) {
   return Object.fromEntries(project.ruleIds.map((ruleId) => [ruleId, RULES[ruleId].options]));
 }
@@ -255,106 +182,11 @@ function compatibilityFor(project) {
   };
 }
 
-function buildFinding(file, message, functions) {
-  const functionMetadata = functionForLine(functions, message.line ?? 1);
-  const rule = RULES[message.ruleId];
-  return {
-    family: rule?.family ?? (message.ruleId?.includes("promise") ? "ASYNC_SAFETY" : "TYPE_SAFETY"),
-    category: message.ruleId?.includes("promise") ? "promise-misuse" : "unsafe-type-operation",
-    ruleId: message.ruleId,
-    file: file.path,
-    functionIdentity: functionMetadata?.functionIdentity ?? null,
-    function: functionMetadata?.name ?? null,
-    line: message.line ?? null,
-    column: message.column ?? null,
-    endLine: message.endLine ?? null,
-    endColumn: message.endColumn ?? null,
-    functionStartLine: functionMetadata?.functionStartLine ?? null,
-    functionEndLine: functionMetadata?.functionEndLine ?? null,
-    message: message.message,
-    severity: message.severity === 2 ? "error" : "warning",
-    status: findingStatus(file),
-    provenance: "typescript-eslint-typed-lint",
-    effectiveCoverage: "TYPED",
-  };
-}
-
-function parseSourceAst(file) {
-  try {
-    return tseslint.parser.parseForESLint(file.source, {
-      filePath: file.absolutePath ?? file.path,
-      loc: true,
-      range: true,
-      comment: true,
-      jsx: /\.tsx$/i.test(file.path),
-    }).ast;
-  } catch {
-    return null;
-  }
-}
-
-function positionBeforeOrEqual(left, right) {
-  return left.line < right.line || (left.line === right.line && left.column <= right.column);
-}
-
-function diagnosticPosition(message, end = false) {
-  const line = end ? (message.endLine ?? message.line) : message.line;
-  const column = end ? (message.endColumn ?? message.column) : message.column;
-  return { line: line ?? 1, column: Math.max(0, (column ?? 1) - 1) };
-}
-
-function expressionStatementForDiagnostic(ast, message) {
-  if (!ast) return null;
-  const start = diagnosticPosition(message);
-  const end = diagnosticPosition(message, true);
-  let matchingStatement = null;
-  const visit = (node) => {
-    if (!node || typeof node !== "object" || matchingStatement) return;
-    if (node.type === "ExpressionStatement"
-      && node.loc?.start
-      && node.loc?.end
-      && positionBeforeOrEqual(node.loc.start, start)
-      && positionBeforeOrEqual(end, node.loc.end)) {
-      matchingStatement = node;
-      return;
-    }
-    for (const [key, value] of Object.entries(node)) {
-      if (key === "parent") continue;
-      if (Array.isArray(value)) {
-        for (const child of value) visit(child);
-      } else {
-        visit(value);
-      }
-    }
-  };
-  visit(ast);
-  return matchingStatement;
-}
-
-function hasExplicitVoidExpression(ast, message) {
-  const statement = expressionStatementForDiagnostic(ast, message);
-  return statement?.expression?.type === "UnaryExpression"
-    && statement.expression.operator === "void";
-}
-
-function documentedFireAndForget(file, message, ast) {
-  const line = message.line ?? 1;
-  const lines = file.source.split(/\r?\n/);
-  const local = [lines[(line ?? 1) - 1] ?? "", lines[(line ?? 1) - 2] ?? ""].join(" ");
-  return /fire[- ]and[- ]forget\s*(?:--|:)/i.test(local) && hasExplicitVoidExpression(ast, message);
-}
-
 const WEB_BATCH_SIZE = 256;
 
-async function lintProjectBatch({ root, project, workspaceFiles, instrumentation, clearOnExit = true, eslintFactory = (options) => new ESLint(options) }) {
-  const findings = [];
-  const diagnostics = [];
-  const exceptions = [];
-  const entry = {
-    filesMeasured: 0, measuredFilePaths: [], filesFailed: 0, failedFilePaths: [],
-    filesIgnored: 0, ignoredFilePaths: [], notMeasuredFileReasons: {},
-  };
-  const parser = instrumentation ? {
+function instrumentParser(instrumentation) {
+  if (!instrumentation) return tseslint.parser;
+  return {
     ...tseslint.parser,
     parseForESLint(...args) {
       const started = performance.now();
@@ -369,8 +201,11 @@ async function lintProjectBatch({ root, project, workspaceFiles, instrumentation
       instrumentation.parseMs += elapsed;
       return parsed;
     },
-  } : tseslint.parser;
-  const eslint = eslintFactory({
+  };
+}
+
+function createProjectEslint({ root, project, instrumentation, eslintFactory }) {
+  return eslintFactory({
     cwd: project.eslintCwd ?? root,
     overrideConfigFile: true,
     overrideConfig: [
@@ -378,7 +213,7 @@ async function lintProjectBatch({ root, project, workspaceFiles, instrumentation
       {
         files: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
         languageOptions: {
-          parser,
+          parser: instrumentParser(instrumentation),
           parserOptions: { project: [project.tsconfigPath], tsconfigRootDir: project.workspaceRoot },
         },
         plugins: { "@typescript-eslint": tseslint.plugin },
@@ -386,6 +221,17 @@ async function lintProjectBatch({ root, project, workspaceFiles, instrumentation
       },
     ],
   });
+}
+
+async function lintProjectBatch({ root, project, workspaceFiles, instrumentation, clearOnExit = true, eslintFactory = (options) => new ESLint(options) }) {
+  const findings = [];
+  const diagnostics = [];
+  const exceptions = [];
+  const entry = {
+    filesMeasured: 0, measuredFilePaths: [], filesFailed: 0, failedFilePaths: [],
+    filesIgnored: 0, ignoredFilePaths: [], notMeasuredFileReasons: {},
+  };
+  const eslint = createProjectEslint({ root, project, instrumentation, eslintFactory });
   try {
     for (const file of workspaceFiles) {
       const source = readSourceText(file, root);
@@ -412,15 +258,13 @@ async function lintProjectBatch({ root, project, workspaceFiles, instrumentation
         entry.measuredFilePaths.push(file.path);
       }
       let functions = null;
-      let ast = null;
       for (const result of results) {
         for (const message of result.messages ?? []) {
           if (!message.fatal && RULES[message.ruleId]) {
             functions ??= listFunctionMetadata(file.path, source);
-            const finding = buildFinding(file, message, functions);
+            const finding = buildTypedFinding(file, message, functions, RULES, findingStatus, functionForLine);
             if (message.ruleId === "@typescript-eslint/no-floating-promises") {
-              ast ??= parseSourceAst(sourceFile);
-              if (documentedFireAndForget(sourceFile, message, ast)) {
+              if (documentedFireAndForget(sourceFile, message)) {
                 exceptions.push({ ...finding, category: "documented-fire-and-forget", message: `Exception documentée: ${message.message}`, documentedException: true });
                 continue;
               }
@@ -576,7 +420,10 @@ export async function analyzeTypeSafetySources({
     const values = filesByWorkspace.get(file.workspace) ?? [];
     values.push(file);
     filesByWorkspace.set(file.workspace, values);
-    const suppressions = suppressionFindings({ ...file, source: readSourceText(file, root) });
+    const suppressions = suppressionFindings({ ...file, source: readSourceText(file, root) }, {
+      rules: RULES,
+      suppressionRules: SUPPRESSION_RULES,
+    });
     findings.push(...suppressions.findings);
     exceptions.push(...suppressions.exceptions);
   }
