@@ -28,6 +28,14 @@ import {
 import { reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
 import { buildMonthlySeries, compareMeasures, testRuntimeRatio } from "./repository-growth-series.mjs";
 import { buildMarkdown } from "./repository-growth-markdown.mjs";
+import {
+  DEFAULT_GROWTH_BUDGETS,
+  evaluateGrowthBudgets,
+  findUnreferencedGeneratedCandidates,
+  measureDetailedProfiles,
+  measureGitObjectHistory,
+  summarizeConsumedCandidates,
+} from "./repository-growth-details.mjs";
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const DEFAULT_OUTPUT_DIR = "artifacts/reports/repository-growth/current";
@@ -223,7 +231,7 @@ function normalizeMeasure(measure) {
   };
 }
 
-export function measureEntries(entries, readBinary) {
+export function measureEntries(entries, readBinary, { largeBinaryBytes = DEFAULT_GROWTH_BUDGETS.largeBinaryBytes } = {}) {
   const categories = Object.fromEntries(CATEGORY_ORDER.map((category) => [category, emptyMeasure()]));
   for (const entry of entries) {
     let category = entry.type === "commit" ? "submodules" : classifyPath(entry.path);
@@ -256,6 +264,7 @@ export function measureEntries(entries, readBinary) {
   return {
     categories: normalizedCategories,
     totals: normalizedTotals,
+    detailedProfiles: measureDetailedProfiles(entries, { largeBinaryBytes }),
   };
 }
 
@@ -299,17 +308,34 @@ function buildQuality(ref, root = REPOSITORY_ROOT) {
   };
 }
 
-function measureRef(ref, root = REPOSITORY_ROOT) {
+function measureRef(ref, root = REPOSITORY_ROOT, options = {}) {
   const resolved = resolveCommit(ref, root);
   const entries = listTreeEntries(resolved, root);
   const view = createGitRepositoryView(resolved, root);
-  const inventory = measureEntries(entries, (file) => view.readBinary(file));
+  const inventory = measureEntries(entries, (file) => view.readBinary(file), options);
   return {
     ref: { requested: ref, resolved, committedAtUtc: commitDate(resolved, root).utc },
     inventory,
     quality: buildQuality(resolved, root),
     ratios: testRuntimeRatio(inventory, DEFINITIONS.ratios),
+    entries,
+    readBinary: (file) => view.readBinary(file),
   };
+}
+
+function publicMeasure(measured) {
+  const { entries, readBinary, ...visible } = measured;
+  return visible;
+}
+
+function measureAddedFiles(baseRef, currentRef, currentEntries, root = REPOSITORY_ROOT) {
+  const names = git(["diff", "--name-only", "--diff-filter=A", "-z", baseRef, currentRef, "--"], root)
+    .split("\0").filter(Boolean);
+  const entries = new Map(currentEntries.map((entry) => [entry.path, entry]));
+  return names.map((file) => {
+    const entry = entries.get(file);
+    return entry ? { path: file, sizeBytes: entry.size } : null;
+  }).filter(Boolean);
 }
 
 function parseOption(args, name, fallback = null) {
@@ -332,13 +358,16 @@ function parseAsOf(value, fallbackEpochSeconds) {
   return Math.floor(epoch / 1000);
 }
 
-export function createReport({ root = REPOSITORY_ROOT, ref = "HEAD", compare = null, branch = "main", months = DEFAULT_MONTHS, asOf = null } = {}) {
-  const current = measureRef(ref, root);
+export function createReport({ root = REPOSITORY_ROOT, ref = "HEAD", compare = null, branch = "main", months = DEFAULT_MONTHS, asOf = null, budgets = DEFAULT_GROWTH_BUDGETS } = {}) {
+  const currentMeasured = measureRef(ref, root, { largeBinaryBytes: budgets.largeBinaryBytes });
+  const current = publicMeasure(currentMeasured);
   const compareRef = compare ?? `${current.ref.resolved}^`;
   let comparison = null;
+  let addedFiles = [];
   try {
-    const base = measureRef(compareRef, root);
+    const base = measureRef(compareRef, root, { largeBinaryBytes: budgets.largeBinaryBytes });
     comparison = { base: base.ref, current: current.ref, delta: compareMeasures(current.inventory, base.inventory, CATEGORY_ORDER) };
+    addedFiles = measureAddedFiles(base.ref.resolved, current.ref.resolved, currentMeasured.entries, root);
   } catch (error) {
     if (compare) throw error;
   }
@@ -349,7 +378,7 @@ export function createReport({ root = REPOSITORY_ROOT, ref = "HEAD", compare = n
   const anchorEpochSeconds = parseAsOf(asOf, currentEpochSeconds);
   const monthlyCache = new Map();
   const measureMonthlyRef = (sha) => {
-    if (!monthlyCache.has(sha)) monthlyCache.set(sha, measureRef(sha, root));
+    if (!monthlyCache.has(sha)) monthlyCache.set(sha, publicMeasure(measureRef(sha, root, { largeBinaryBytes: budgets.largeBinaryBytes })));
     return monthlyCache.get(sha);
   };
   const monthly = {
@@ -367,7 +396,7 @@ export function createReport({ root = REPOSITORY_ROOT, ref = "HEAD", compare = n
       windows[String(days)] = { status: "INSUFFICIENT_HISTORY", reason: `Aucun commit reachable at or before ${days} days before the current ref.` };
       continue;
     }
-    const base = measureRef(selected.sha, root);
+    const base = measureRef(selected.sha, root, { largeBinaryBytes: budgets.largeBinaryBytes });
     windows[String(days)] = {
       status: "MEASURED",
       base: base.ref,
@@ -376,13 +405,31 @@ export function createReport({ root = REPOSITORY_ROOT, ref = "HEAD", compare = n
     };
   }
 
+  const growthBudget = evaluateGrowthBudgets({
+    addedFiles,
+    netGrowthBytes: comparison ? comparison.delta.bytes.absolute : null,
+    budgets,
+  });
+  const currentView = createGitRepositoryView(current.ref.resolved, root);
+  const generatedFileReview = findUnreferencedGeneratedCandidates(currentMeasured.entries, (file) => currentView.readBinary(file));
+  const candidateConsumption = summarizeConsumedCandidates(root, currentView);
+  const objectHistory = measureGitObjectHistory({
+    root,
+    ref: branchResolved,
+    currentBlobIds: currentMeasured.entries.filter((entry) => entry.type === "blob").map((entry) => entry.objectId),
+  });
+
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     definitions: DEFINITIONS,
     current,
     comparison,
     monthly,
     windows,
+    growthBudget,
+    objectHistory,
+    generatedFileReview,
+    candidateConsumption,
   };
 }
 
@@ -394,6 +441,11 @@ export function main(args = process.argv.slice(2)) {
     months: parsePositiveInteger(parseOption(args, "months", String(DEFAULT_MONTHS)), "months"),
     asOf: parseOption(args, "as-of"),
     outputDir: parseOption(args, "output-dir", DEFAULT_OUTPUT_DIR),
+    budgets: {
+      maxNewFileBytes: parsePositiveInteger(parseOption(args, "max-new-file-bytes", String(DEFAULT_GROWTH_BUDGETS.maxNewFileBytes)), "max-new-file-bytes"),
+      maxNetGrowthBytes: parsePositiveInteger(parseOption(args, "max-net-growth-bytes", String(DEFAULT_GROWTH_BUDGETS.maxNetGrowthBytes)), "max-net-growth-bytes"),
+      largeBinaryBytes: parsePositiveInteger(parseOption(args, "large-binary-bytes", String(DEFAULT_GROWTH_BUDGETS.largeBinaryBytes)), "large-binary-bytes"),
+    },
   };
   const report = createReport(options);
   const { jsonPath, markdownPath } = writeRepositoryGrowthArtifacts({ report, repositoryRoot: REPOSITORY_ROOT, outputDir: options.outputDir });

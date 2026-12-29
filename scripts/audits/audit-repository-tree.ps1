@@ -45,6 +45,9 @@ param(
     [int]$TopCandidateCount = 30,
 
     [Parameter()]
+    [long]$MaxFileBytes = 10485760,
+
+    [Parameter()]
     [switch]$FailOnSnapshotRace
 )
 
@@ -62,6 +65,7 @@ if (-not $SkipSelfTest) {
         exit 0
     }
 }
+if ($MaxFileBytes -le 0) { throw "MaxFileBytes must be a positive byte count." }
 
 $repo = (Resolve-Path -LiteralPath $RepoRoot).Path
 if (-not [System.IO.Directory]::Exists($repo)) { throw "RepoRoot introuvable: $RepoRoot" }
@@ -238,6 +242,7 @@ $reportSummary = Write-AuditReports `
     -FileRecords $fileRecords `
     -ExcludedTrees $excludedTrees `
     -TopCandidateCount $TopCandidateCount `
+    -MaxFileBytes $MaxFileBytes `
     -StartedAt $startedAt `
     -FinishedScanAt $finishedScanAt `
     -Repo $repo `

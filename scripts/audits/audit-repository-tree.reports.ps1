@@ -6,6 +6,7 @@ function Write-AuditReports {
         [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[object]]$FileRecords,
         [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[object]]$ExcludedTrees,
         [Parameter(Mandatory)][int]$TopCandidateCount,
+        [Parameter(Mandatory)][long]$MaxFileBytes,
         [Parameter(Mandatory)][DateTimeOffset]$StartedAt,
         [Parameter(Mandatory)][DateTimeOffset]$FinishedScanAt,
         [Parameter(Mandatory)][string]$Repo,
@@ -78,6 +79,7 @@ $rootFilesPath = Join-Path $outputDir "ROOT_FILES.md"
 $structuralCandidatesPath = Join-Path $outputDir "STRUCTURAL_CANDIDATES.md"
 $structuralCandidatesCsv = Join-Path $outputDir "structural-candidates.csv"
 $excludedTreesCsv = Join-Path $outputDir "excluded-trees.csv"
+$oversizedFilesCsv = Join-Path $outputDir "oversized-files.csv"
 $racePath = Join-Path $outputDir "snapshot-races.csv"
 $errorPath = Join-Path $outputDir "scan-errors.csv"
 
@@ -103,6 +105,18 @@ $structuralCandidates = @(Get-StructuralCandidateRows -DirectoryNodes $directory
 $structuralCandidates | Export-Csv -LiteralPath $structuralCandidatesCsv -NoTypeInformation -Encoding utf8
 if (-not (Test-Path -LiteralPath $structuralCandidatesCsv)) {
     [System.IO.File]::WriteAllText($structuralCandidatesCsv, "", [System.Text.UTF8Encoding]::new($false))
+}
+
+$oversizedFiles = @($FileRecords | Where-Object { [long]$_.SizeBytes -gt $MaxFileBytes } |
+    Sort-Object -Property @{ Expression = { [long]$_.SizeBytes }; Descending = $true }, Path)
+$oversizedRows = @($oversizedFiles | ForEach-Object {
+    [pscustomobject]@{ path = $_.Path; size_bytes = [long]$_.SizeBytes; git_status = $_.GitStatus; limit_bytes = $MaxFileBytes }
+})
+if ($oversizedRows.Count -gt 0) {
+    $oversizedRows | Export-Csv -LiteralPath $oversizedFilesCsv -NoTypeInformation -Encoding utf8
+}
+else {
+    [System.IO.File]::WriteAllText($oversizedFilesCsv, "path,size_bytes,git_status,limit_bytes`n", [System.Text.UTF8Encoding]::new($false))
 }
 
 $structuralWriter = [System.IO.StreamWriter]::new($structuralCandidatesPath, $false, [System.Text.UTF8Encoding]::new($false))
@@ -399,6 +413,12 @@ try {
 
     $readme.WriteLine("## 50 plus gros fichiers inventories")
     $readme.WriteLine("")
+
+    $readme.WriteLine("## Fichiers au-dessus du budget")
+    $readme.WriteLine("")
+    $readme.WriteLine(("Budget configurable : {0} octets. {1} fichiers le depassent ; le signal est informatif et n'entraine aucune suppression." -f $MaxFileBytes, $oversizedRows.Count))
+    $readme.WriteLine("Voir ``oversized-files.csv`` pour le chemin, la taille et le statut Git de chaque fichier.")
+    $readme.WriteLine("")
     $readme.WriteLine("| Fichier | Taille | Git |")
     $readme.WriteLine("| --- | ---: | --- |")
     foreach ($file in $largestFilesAll) {
@@ -443,6 +463,8 @@ try {
     $readme.WriteLine('```powershell')
     $readme.WriteLine('npm run audit:repository-tree')
     $readme.WriteLine('```')
+    $readme.WriteLine("")
+    $readme.WriteLine(('npm run audit:repository-tree -- -MaxFileBytes {0}' -f $MaxFileBytes))
 }
 finally { $readme.Dispose() }
 
@@ -451,7 +473,8 @@ $chatgptReviewFiles = @(
     $rootFilesPath,
     $rootSummaryCsv,
     $structuralCandidatesPath,
-    $structuralCandidatesCsv
+    $structuralCandidatesCsv,
+    $oversizedFilesCsv
 )
 $missingChatgptReviewFiles = @(
     $chatgptReviewFiles |
@@ -468,6 +491,7 @@ if ($missingChatgptReviewFiles.Count -gt 0) {
         ExcludedDirs = [long]$excludedDirs
         IncludedRoot = $includedRoot
         StructuralCandidates = $structuralCandidates
+        OversizedFiles = $oversizedRows
         ChatgptReviewFiles = $chatgptReviewFiles
     }
 }

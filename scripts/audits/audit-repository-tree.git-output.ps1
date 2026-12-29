@@ -172,6 +172,7 @@ function Invoke-EndToEndSelfTest {
         [System.IO.File]::WriteAllText((Join-Path $testRepo "ignored.txt"), "ignored`n")
         [System.IO.File]::WriteAllText((Join-Path $testRepo "untracked.txt"), "untracked`n")
         [System.IO.File]::WriteAllText((Join-Path $testRepo "src/nested/sample.txt"), "nested`n")
+        [System.IO.File]::WriteAllBytes((Join-Path $testRepo "oversized-candidate.bin"), [byte[]]::new(64))
         [System.IO.File]::WriteAllText((Join-Path $testRepo ".venv/pyvenv.cfg"), "home = selftest`n")
         [System.IO.File]::WriteAllText((Join-Path $testRepo ".venv/dummy.bin"), "excluded`n")
         [System.IO.File]::WriteAllText((Join-Path $testRepo "node_modules/pkg/index.js"), "generated vendor`n")
@@ -194,6 +195,7 @@ function Invoke-EndToEndSelfTest {
         & $hostPath -NoLogo -NoProfile -ExecutionPolicy Bypass -File $ScriptPath `
             -RepoRoot $testRepo `
             -OutputRoot $testOutput `
+            -MaxFileBytes 32 `
             -SkipSelfTest
         $childExitCode = $LASTEXITCODE
         if ($childExitCode -ne 0) {
@@ -213,7 +215,8 @@ function Invoke-EndToEndSelfTest {
             "inventory.json",
             "root-summary.csv",
             "structural-candidates.csv",
-            "excluded-trees.csv"
+            "excluded-trees.csv",
+            "oversized-files.csv"
         )) {
             if (-not (Test-Path -LiteralPath (Join-Path $runDir.FullName $required) -PathType Leaf)) {
                 throw "self-test: missing output $required"
@@ -258,6 +261,12 @@ function Invoke-EndToEndSelfTest {
         }
         if (-not (Test-Path -LiteralPath $testOutput -PathType Container)) {
             throw "self-test: local output directory was not created"
+        }
+
+        $oversizedRows = @(Import-Csv -LiteralPath (Join-Path $runDir.FullName "oversized-files.csv"))
+        $oversizedCandidate = $oversizedRows | Where-Object { $_.path -eq "oversized-candidate.bin" } | Select-Object -First 1
+        if ($null -eq $oversizedCandidate -or $oversizedCandidate.git_status -ne "untracked" -or [long]$oversizedCandidate.size_bytes -ne 64 -or [long]$oversizedCandidate.limit_bytes -ne 32) {
+            throw "self-test: over-budget untracked file did not produce the deterministic expected alert"
         }
 
         $readmeText = [System.IO.File]::ReadAllText((Join-Path $runDir.FullName "README.md"))

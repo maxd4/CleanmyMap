@@ -13,6 +13,57 @@ import {
   selectCommitAtOrBefore,
   writeRepositoryGrowthArtifacts,
 } from "./repository-growth.mjs";
+import {
+  evaluateGrowthBudgets,
+  findUnreferencedGeneratedCandidates,
+  measureDetailedProfiles,
+  profilesForPath,
+} from "./repository-growth-details.mjs";
+
+test("keeps requested storage profiles separate and explicitly overlapping", () => {
+  assert.deepEqual(profilesForPath("documentation/specs/mobile/candidates/update.patch", 20), ["candidate_patches"]);
+  assert.deepEqual(profilesForPath("artifacts/captures/session.pdf", 2 * 1024 * 1024), ["captures", "pdfs", "artifacts"]);
+  assert.deepEqual(profilesForPath("apps/web/src/example.generated.json", 50), ["generated_data"]);
+  assert.deepEqual(profilesForPath("apps/web/vendor/pkg/archive.zip", 2 * 1024 * 1024), ["vendored_dependencies", "large_binaries"]);
+  const entries = [
+    { type: "blob", path: "artifacts/captures/session.pdf", size: 2 * 1024 * 1024 },
+    { type: "blob", path: "apps/web/vendor/pkg/archive.zip", size: 2 * 1024 * 1024 },
+  ];
+  const measured = measureDetailedProfiles(entries);
+  assert.equal(measured.accounting, "overlapping_profiles_not_additive");
+  assert.equal(measured.profiles.pdfs.bytes, 2 * 1024 * 1024);
+  assert.equal(measured.profiles.captures.files, 1);
+  assert.equal(measured.profiles.vendored_dependencies.files, 1);
+});
+
+test("growth budgets alert only when a configured strict limit is exceeded", () => {
+  const budgets = { maxNewFileBytes: 10, maxNetGrowthBytes: 50 };
+  const within = evaluateGrowthBudgets({ addedFiles: [{ path: "small.txt", sizeBytes: 10 }], netGrowthBytes: 50, budgets });
+  assert.equal(within.status, "WITHIN_BUDGET");
+  assert.deepEqual(within.alerts, []);
+  const alert = evaluateGrowthBudgets({
+    addedFiles: [{ path: "large.pdf", sizeBytes: 11 }],
+    netGrowthBytes: 51,
+    budgets,
+  });
+  assert.equal(alert.status, "ALERT");
+  assert.deepEqual(alert.alerts.map((item) => item.code), ["NEW_FILE_OVER_BUDGET", "NET_GROWTH_OVER_BUDGET"]);
+  assert.equal(alert.alerts[0].path, "large.pdf");
+});
+
+test("generated-file review checks exact references before raising a non-destructive hint", () => {
+  const contents = new Map([
+    ["artifacts/referenced.json", Buffer.from("{}")],
+    ["artifacts/orphan.json", Buffer.from("{}")],
+    ["documentation/README.md", Buffer.from("See artifacts/referenced.json\n")],
+  ]);
+  const entries = [...contents].map(([file, value]) => ({ type: "blob", path: file, size: value.length }));
+  const result = findUnreferencedGeneratedCandidates(entries, (file) => contents.get(file));
+  assert.equal(result.status, "MEASURED");
+  assert.equal(result.reviewCandidates.length, 1);
+  assert.equal(result.reviewCandidates[0].path, "artifacts/orphan.json");
+  assert.equal(result.reviewCandidates[0].deletionAllowed, false);
+});
 
 test("classifies the mutually exclusive repository categories", () => {
   assert.equal(classifyPath("apps/web/src/page.tsx"), "web_runtime");
@@ -126,6 +177,10 @@ test("creates a reproducible two-ref report from real commits without mutating t
     assert.equal(report.comparison.base.resolved, first);
     assert.equal(report.comparison.delta.files.absolute, 0);
     assert.equal(report.comparison.delta.bytes.absolute, 4);
+    assert.ok(report.objectHistory.total.objects > report.objectHistory.byType.commit.objects);
+    assert.ok(report.objectHistory.historicalOnlyBlobs.objects > 0);
+    assert.equal(report.growthBudget.addedFileCount, 0);
+    assert.equal(report.growthBudget.status, "WITHIN_BUDGET");
     assert.ok(report.monthly.points.some((point) => point.status === "MISSING_HISTORY"));
     assert.equal(report.windows["30"].status, "INSUFFICIENT_HISTORY");
     assert.equal(report.windows["90"].status, "INSUFFICIENT_HISTORY");
