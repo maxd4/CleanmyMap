@@ -1,0 +1,50 @@
+name: Quality debt SARIF
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: quality-sarif-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-sarif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Test quality SARIF exporter
+        run: node --test scripts/ci/quality-audit-sarif.test.mjs
+
+      - name: Generate active quality debt SARIF
+        id: generate
+        run: node scripts/ci/quality-audit-sarif.mjs --output=artifacts/ci/cleanmymap-quality.sarif
+
+      - name: Upload quality debt SARIF
+        if: always() && steps.generate.outcome == 'success'
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          sarif_file: artifacts/ci/cleanmymap-quality.sarif
+          category: cleanmymap-quality

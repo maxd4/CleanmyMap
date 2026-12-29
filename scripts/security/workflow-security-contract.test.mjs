@@ -70,3 +70,15 @@ assert.match(sonarqube, /--disable-pip-version-check --no-input --no-cache-dir -
 assert.match(sonarqube, /--only-binary=:all: -r maintenance\/python\/requirements-dev\.txt/);
 assert.match(sourceRequirement, /^fpdf==1\.7\.2 \\\n\s+--hash=sha256:[0-9a-f]{64}$/m);
 });
+
+test("quality SARIF workflow is main-only, least-privilege, and uses its own Code Scanning category", () => {
+  const workflow = readWorkflow("quality-sarif.yml");
+  assert.match(workflow, /push:\s*\n\s+branches:\s*\[main\]/);
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /permissions:\s*\{\}/);
+  assert.match(workflow, /security-events:\s*write/);
+  assert.match(workflow, /github\/codeql-action\/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934/);
+  assert.match(workflow, /category: cleanmymap-quality/);
+  assert.match(workflow, /node scripts\/ci\/quality-audit-sarif\.mjs/);
+  assert.match(workflow, /if: always\(\) && steps\.generate\.outcome == 'success'/);
+});
