@@ -34,6 +34,22 @@ describe("post-estimate actions", () => {
     expect(host.textContent).toContain("NA");
     expect([...host.querySelectorAll("button")].find(b => b.textContent?.includes("Créer une Cleanwalk"))?.disabled).toBe(true);
   });
+  it("marks commercial references as new-tab links in French and English", async () => {
+    const linkedEstimate = {
+      ...estimate,
+      executionEnvironment: "cloud_api",
+      physicalTotals: { operationalKgCo2e: 1, facilityEnergyKwh: 1 },
+    } as PersonalAiFootprintEstimate;
+    for (const [locale, label] of [["fr", "Financer un projet environnemental"], ["en", "Fund an environmental project"]] as const) {
+      await act(async () => root.render(<PersonalAiPostEstimateActions key={locale} locale={locale} signedIn estimate={linkedEstimate} draft={draft} />));
+      await click(locale === "fr" ? "Construire mon plan" : "Build my action plan");
+      expect(host.textContent).toContain(label);
+      const link = host.querySelector<HTMLAnchorElement>('a[href^="https://"]');
+      expect(link?.target).toBe("_blank");
+      expect(link?.rel).toBe("noopener noreferrer");
+      expect(link?.getAttribute("aria-describedby")?.split(/\s+/)).toContain("cmm-new-tab-hint");
+    }
+  });
   it("asks for the missing period on save and sends the selected company once", async () => {
     const org = "00000000-0000-4000-8000-000000000001";
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST"

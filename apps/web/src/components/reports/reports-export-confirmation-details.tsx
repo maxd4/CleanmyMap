@@ -24,6 +24,7 @@ export function ReportsExportConfirmationDetails({
           href={pageTypeHref}
           target="_blank"
           rel="noopener noreferrer"
+          aria-describedby="cmm-new-tab-hint"
           className="block rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
         >
           <Image

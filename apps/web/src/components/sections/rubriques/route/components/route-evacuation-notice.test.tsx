@@ -31,7 +31,14 @@ describe("RouteEvacuationNotice", () => {
     expect(markup).toContain('data-route-evacuation-status="available"');
     expect(markup).toContain("Point de remise validé");
     expect(markup).toContain("Convention municipale");
+    expect(markup).toContain('target="_blank"');
     expect(markup).toContain('rel="noopener noreferrer"');
+    expect(markup).toContain('aria-describedby="cmm-new-tab-hint"');
     expect(markup).toContain("hors tracé");
+    const englishMarkup = renderToStaticMarkup(React.createElement(RouteEvacuationNotice, { resolution, fr: false }));
+    expect(englishMarkup).toContain("View source");
+    expect(englishMarkup).toContain('target="_blank"');
+    expect(englishMarkup).toContain('rel="noopener noreferrer"');
+    expect(englishMarkup).toContain('aria-describedby="cmm-new-tab-hint"');
   });
 });

@@ -45,6 +45,9 @@ describe("ReportsWebDocumentPreview", () => {
 
     expect(closedMarkup).toContain("Voir la première page");
     expect(closedMarkup).toContain('href="/reports/report-page-type-synthetic.v1.svg"');
+    expect(closedMarkup).toContain('target="_blank"');
+    expect(closedMarkup).toContain('rel="noopener noreferrer"');
+    expect(closedMarkup).toContain('aria-describedby="cmm-new-tab-hint"');
     expect(closedMarkup).toContain("Périmètre actif");
     expect(closedMarkup).toContain("Actions incluses");
     expect(closedMarkup).toContain("4 actions");

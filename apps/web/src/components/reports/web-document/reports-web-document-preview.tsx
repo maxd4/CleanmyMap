@@ -53,7 +53,7 @@ export function ReportsWebDocumentPreview({
           </p>
         </div>
         <CmmButton asChild tone="secondary" size="md" className="max-w-full">
-          <a href="/reports/report-page-type-synthetic.v1.svg" target="_blank" rel="noopener noreferrer">
+          <a href="/reports/report-page-type-synthetic.v1.svg" target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">
             Voir la première page
           </a>
         </CmmButton>
