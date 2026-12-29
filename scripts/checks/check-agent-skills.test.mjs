@@ -17,6 +17,13 @@ function run(root) {
   try { return { status: 0, output: execFileSync(process.execPath, [path.join(process.cwd(), "scripts/checks/check-agent-skills.mjs")], { cwd: root, encoding: "utf8" }) }; }
   catch (error) { return { status: error.status ?? 1, output: `${error.stdout ?? ""}${error.stderr ?? ""}` }; }
 }
+function readPrePushGuardBundle(root) {
+  return [
+    "pre_push_guard.ps1",
+    "pre_push_guard-inputs.ps1",
+    "pre_push_guard-checks.ps1",
+  ].map((file) => fs.readFileSync(path.join(root, "scripts/ci", file), "utf8")).join("\n");
+}
 describe("canonical agent skill catalog", () => {
   it("accepts one native .agents/skills catalog and resolved references", () => {
     const root = fixture();
@@ -47,7 +54,9 @@ describe("canonical agent skill catalog", () => {
       "scripts/ci/pre_push_guard.ps1",
     ];
     for (const relativePath of consumers) {
-      const source = fs.readFileSync(path.join(root, relativePath), "utf8");
+      const source = relativePath === "scripts/ci/pre_push_guard.ps1"
+        ? readPrePushGuardBundle(root)
+        : fs.readFileSync(path.join(root, relativePath), "utf8");
       assert.equal(source.includes(legacy), false, `${relativePath} must not call the removed mirror checker`);
       assert.match(source, /check-agent-skills\.mjs/, `${relativePath} must call the canonical catalog checker`);
     }

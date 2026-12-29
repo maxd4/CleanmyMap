@@ -10,6 +10,15 @@ async function readRepoFile(relativePath) {
   return readFile(path.join(repoRoot, relativePath), "utf8");
 }
 
+async function readPrePushGuardBundle() {
+  const files = [
+    "scripts/ci/pre_push_guard.ps1",
+    "scripts/ci/pre_push_guard-inputs.ps1",
+    "scripts/ci/pre_push_guard-checks.ps1",
+  ];
+  return (await Promise.all(files.map(readRepoFile))).join("\n");
+}
+
 test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratchets", async () => {
   const packageJson = JSON.parse(await readRepoFile("package.json"));
   const guard = await readRepoFile("scripts/ci/pre_commit_guard.ps1");
@@ -49,7 +58,7 @@ test("pre-commit uses the changed-surface guard without DEVELOPMENT quality ratc
 test("pre-commit and pre-push delegate ordinary and patch whitespace checks to the NUL-safe selector", async () => {
   const selector = await readRepoFile("scripts/ci/check-patch-whitespace.mjs");
   const preCommit = await readRepoFile("scripts/ci/pre_commit_guard.ps1");
-  const prePush = await readRepoFile("scripts/ci/pre_push_guard.ps1");
+  const prePush = await readPrePushGuardBundle();
 
   assert.match(selector, /--name-only", "-z"/);
   assert.match(selector, /relativePath\.toLowerCase\(\)\.endsWith\("\.patch"\)/);
@@ -95,14 +104,15 @@ test("each publication lot commits and pushes when complementary proof is unavai
   assert.match(repoSkill, /R01–R06[\s\S]{0,120}AGENTS\.md/);
   assert.match(scripts, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
   assert.match(workflow, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
-  assert.match(canonicalGovernance, /Publier tout préfixe conforme isolable/i);
+  assert.match(canonicalGovernance, /Publier tout préfixe conforme que le\s+publisher peut isoler/i);
   assert.match(canonicalGovernance, /fichiers et hunks dirty étrangers/);
   assert.match(root, /publier tout le worktree/i);
   assert.match(root, /publication globale\s+autorise l'agent à prendre en charge les modifications/i);
   assert.match(root, /modifications\s+préexistantes destinées au dépôt/i);
   assert.match(canonicalGovernance, /nouvelle intention authentique liée au parent,\s+à l'arbre,\s+aux\s+chemins et aux preuves,\s+avant le commit/i);
   assert.match(canonicalGovernance, /documents `CANDIDAT` et `PLAN`[\s\S]{0,250}ne les valide\s+pas et ne les promeut\s+pas en `CURRENT`/i);
-  assert.match(canonicalGovernance, /demande explicite de publier tout le worktree[\s\S]{0,900}attribution nouvelle et exacte/i);
+  assert.match(canonicalGovernance, /demande explicite de publier tout le worktree/i);
+  assert.match(canonicalGovernance, /nouvelle intention authentique liée au parent reconstruit avant chaque nouveau commit/i);
   assert.match(canonicalGovernance, /UNKNOWN_PREEXISTING/);
   assert.match(workflow, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   const documentationRules = await readRepoFile("documentation/AGENTS.md");
@@ -112,8 +122,8 @@ test("each publication lot commits and pushes when complementary proof is unavai
   assert.match(documentationRules, /ni promu en/);
   assert.match(documentationRules, /`CURRENT`/);
   assert.match(executionGuide, /changements\s+étrangers\s+staged, unstaged ou untracked restent intacts/i);
-  assert.match(publicationRules, /Ne jamais exécuter `git commit` directement/);
-  assert.match(publicationRules, /Chaque\s+lot fonctionnel terminé et conforme est commité et poussé immédiatement/);
+  assert.match(publicationRules, /pas de branche, clone, worktree, `git commit` direct/i);
+  assert.match(publicationRules, /Chaque lot conforme est attribué, commité et publié par `npm run publish:main`/);
   assert.match(canonicalGovernance, /validation non impérative `BLOCKED`, `PENDING` ou `NOT_RUN`/);
   assert.match(canonicalGovernance, /Plan ou difficulté ne suspend pas l'implémentation; blocage doit être concret et non résoluble/);
   assert.match(publisher, /publishMain\(\{/);
@@ -319,8 +329,7 @@ test("pre-push derives gates from the Git protocol candidate and keeps manual fa
   const packageJson = JSON.parse(await readRepoFile("package.json"));
   const guardEntry = await readRepoFile("scripts/ci/pre_push_guard.ps1");
   const checks = await readRepoFile("scripts/ci/pre_push_guard-checks.ps1");
-  const inputs = await readRepoFile("scripts/ci/pre_push_guard-inputs.ps1");
-  const guard = `${guardEntry}\n${inputs}\n${checks}`;
+  const guard = await readPrePushGuardBundle();
 
   assert.match(packageJson.scripts["prepush:guard"], /pre_push_guard\.ps1/);
   for (const requiredStep of [
@@ -411,11 +420,7 @@ test("pre-push derives gates from the Git protocol candidate and keeps manual fa
 
 test("pre-push leaves the complete release validation available separately", async () => {
   const packageJson = JSON.parse(await readRepoFile("package.json"));
-  const guard = [
-    await readRepoFile("scripts/ci/pre_push_guard.ps1"),
-    await readRepoFile("scripts/ci/pre_push_guard-inputs.ps1"),
-    await readRepoFile("scripts/ci/pre_push_guard-checks.ps1"),
-  ].join("\n");
+  const guard = await readPrePushGuardBundle();
 
   assert.match(packageJson.scripts["checks:full"], /run-validation-mode\.mjs --mode FULL/);
   assert.match(guard, /Full PUSH_CANDIDATE checks \(-Full\)/);
@@ -437,7 +442,7 @@ test("pre-commit and pre-push are blocking candidate guards", async () => {
   const preCommitHook = await readRepoFile(".githooks/pre-commit");
   const postCommitHook = await readRepoFile(".githooks/post-commit");
   const prePushHook = await readRepoFile(".githooks/pre-push");
-  const prePushGuard = await readRepoFile("scripts/ci/pre_push_guard.ps1");
+  const prePushGuard = await readPrePushGuardBundle();
 
   assert.match(preCommitHook, /npm run precommit:guard/);
   assert.match(preCommitHook, /CMM_GIT_HOOK_STAGE=pre-commit/);
@@ -473,7 +478,7 @@ test("pre-commit and pre-push are blocking candidate guards", async () => {
 test("agent identity cannot bypass mandatory candidate guards", async () => {
   const scriptsAgents = await readRepoFile("scripts/AGENTS.md");
   const preCommitGuard = await readRepoFile("scripts/ci/pre_commit_guard.ps1");
-  const prePushGuard = await readRepoFile("scripts/ci/pre_push_guard.ps1");
+  const prePushGuard = await readPrePushGuardBundle();
   const candidateGovernance = `${scriptsAgents}\n${preCommitGuard}\n${prePushGuard}`;
 
   assert.doesNotMatch(candidateGovernance, /CHATGPT_AUTHORIZED_SKIP/);
@@ -509,7 +514,7 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(testingGuide, /Tout lot conforme est commité et poussé immédiatement/);
   assert.doesNotMatch(scriptsAgents, /sans filtrage d['’]attribution/);
   assert.doesNotMatch(testingGuide, /tous les chemins tracked staged\/unstaged et untracked du snapshot initial/);
-  assert.match(rootAgents, /lot fonctionnel terminé et conforme est commité et poussé immédiatement/);
+  assert.match(rootAgents, /Chaque lot conforme est attribué, commité et publié par `npm run publish:main`/);
   assert.match(canonicalGovernance, /inventorier les commits locaux en attente/);
   assert.match(canonicalGovernance, /publier immédiatement tous les commits en attente éligibles/);
   assert.match(canonicalGovernance, /même s'ils\s+sont indépendants du chantier courant/);
@@ -518,7 +523,7 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(canonicalGovernance, /`RELEASE_READY`, la couverture exhaustive[\s\S]+ne conditionnent pas la publication Git/);
   const publicationRules = rootAgents.split("### R05 —")[1]?.split("### R06 —")[0];
   assert.ok(publicationRules, "R05 must define publication rules");
-  assert.match(canonicalGovernance, /Publier tout préfixe conforme isolable/i);
+  assert.match(canonicalGovernance, /Publier tout préfixe conforme que le\s+publisher peut isoler/i);
   assert.match(scriptsAgents, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
   assert.match(workflow, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   assert.match(testingGuide, /Les hooks\s+bloquent les invariants critiques/);

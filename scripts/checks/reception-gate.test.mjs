@@ -564,7 +564,11 @@ test("global coverage suspension and unblocked Git publication are preserved", (
   assert.equal(COVERAGE_ENFORCEMENT_POLICY.scopes.mobile.state, "OBSERVE");
 
   const prePushHook = fs.readFileSync(path.join(repositoryRoot, ".githooks", "pre-push"), "utf8");
-  const prePushGuard = fs.readFileSync(path.join(repositoryRoot, "scripts", "ci", "pre_push_guard.ps1"), "utf8");
+  const prePushGuard = [
+    "pre_push_guard.ps1",
+    "pre_push_guard-inputs.ps1",
+    "pre_push_guard-checks.ps1",
+  ].map((file) => fs.readFileSync(path.join(repositoryRoot, "scripts", "ci", file), "utf8")).join("\n");
   assert.doesNotMatch(prePushHook, /check:reception|reception-gate|check-reception/);
   assert.doesNotMatch(prePushGuard, /check:reception|reception-gate|check-reception/);
 });

@@ -70,6 +70,8 @@ const WEB_COVERAGE_CONTROL_FILES = Object.freeze(new Set([
   "scripts/ci/publish-commit-attribution.mjs",
   "scripts/ci/publish-main.mjs",
   "scripts/ci/pre_push_guard.ps1",
+  "scripts/ci/pre_push_guard-inputs.ps1",
+  "scripts/ci/pre_push_guard-checks.ps1",
 ]));
 
 function isWebCoverageControlFile(file) {

@@ -7,9 +7,14 @@ import test from "node:test";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const GUARD_PATH = join(REPO_ROOT, "scripts", "ci", "pre_push_guard.ps1");
+const GUARD_INPUTS_PATH = join(REPO_ROOT, "scripts", "ci", "pre_push_guard-inputs.ps1");
+const GUARD_CHECKS_PATH = join(REPO_ROOT, "scripts", "ci", "pre_push_guard-checks.ps1");
 const POLICY_PATH = join(REPO_ROOT, "scripts", "checks", "validation-policy.mjs");
 const VALIDATION_PROCESS_PATH = join(REPO_ROOT, "scripts", "ci", "validation-process.mjs");
 const GUARD_SOURCE = readFileSync(GUARD_PATH, "utf8");
+const GUARD_INPUTS_SOURCE = readFileSync(GUARD_INPUTS_PATH, "utf8");
+const GUARD_CHECKS_SOURCE = readFileSync(GUARD_CHECKS_PATH, "utf8");
+const GUARD_BUNDLE_SOURCE = [GUARD_SOURCE, GUARD_INPUTS_SOURCE, GUARD_CHECKS_SOURCE].join("\n");
 const POLICY_SOURCE = readFileSync(POLICY_PATH, "utf8");
 const VALIDATION_PROCESS_SOURCE = readFileSync(VALIDATION_PROCESS_PATH, "utf8");
 const POWER_SHELL_COMMAND = process.platform === "win32" ? "powershell.exe" : "pwsh";
@@ -20,6 +25,37 @@ function withoutCandidateGitEnvironment(extra = {}) {
   delete env.GIT_WORK_TREE;
   delete env.GIT_INDEX_FILE;
   return env;
+}
+
+function writePrePushGuardBundle(scriptsRoot) {
+  writeFileSync(join(scriptsRoot, "pre_push_guard.ps1"), GUARD_SOURCE);
+  writeFileSync(join(scriptsRoot, "pre_push_guard-inputs.ps1"), GUARD_INPUTS_SOURCE);
+  writeFileSync(join(scriptsRoot, "pre_push_guard-checks.ps1"), GUARD_CHECKS_SOURCE);
+}
+
+function writeGuardCommandStubs({ binRoot, rangeFiles, manualFiles, ancestorExit, remoteBase, mergeBase, catFileExit, secretAuditExit }) {
+  writeCommandStub(binRoot, "npm", ['>>"%GUARD_TEST_LOG%" echo npm %*']);
+  writeCommandStub(binRoot, "npx", ['>>"%GUARD_TEST_LOG%" echo npx %*']);
+  writeCommandStub(binRoot, "node", [
+    'if /I "%~1"=="scripts/ci/behavioral-validation-proof.mjs" (>>"%GUARD_TEST_LOG%" echo node %* & exit /b %GUARD_TEST_BEHAVIOR_PROOF_EXIT%)',
+    'if /I "%~1"=="scripts/ci/select-env-contract-candidate.mjs" (echo {"run":false} & exit /b 0)',
+    'if /I "%~1"=="scripts/ci/publish-commit-attribution.mjs" (>>"%GUARD_TEST_LOG%" echo node %* & exit /b %GUARD_TEST_ATTRIBUTION_EXIT%)',
+    ...(secretAuditExit === 0
+      ? []
+      : [`if /I "%~1"=="scripts/checks/secret-audit.mjs" exit /b ${secretAuditExit}`]),
+    'if /I "%~1"=="scripts/ci/coverage-publication.mjs" (>>"%GUARD_TEST_LOG%" echo node %* & goto :runreal)',
+    'if /I "%~1"=="scripts/checks/validation-policy.mjs" goto :runreal',
+    'if /I "%~nx1"=="git-test.cjs" goto :runreal',
+    '>>"%GUARD_TEST_LOG%" echo node %*',
+    'exit /b 0',
+    ':runreal',
+    '"%ProgramFiles%\\nodejs\\node.exe" %*',
+    'exit /b %errorlevel%',
+    ':runstub',
+    '"%ProgramFiles%\\nodejs\\node.exe" "%~dp0node-stub.cjs" %*',
+    'exit /b %errorlevel%',
+  ]);
+  writeGitStub(binRoot, { rangeFiles, manualFiles, ancestorExit, remoteBase, mergeBase, catFileExit });
 }
 
 function writeCommandStub(binRoot, name, lines) {
@@ -50,6 +86,10 @@ if (command === "node" && args[0] === "scripts/ci/coverage-publication.mjs" && a
 if (command === "node" && args[0] === "scripts/ci/behavioral-validation-proof.mjs") {
   if (logPath) appendFileSync(logPath, command + " " + args.join(" ") + "\\n");
   process.exit(Number(process.env.GUARD_TEST_BEHAVIOR_PROOF_EXIT ?? 1));
+}
+if (command === "node" && args[0] === "scripts/ci/select-env-contract-candidate.mjs") {
+  process.stdout.write('{"run":false}\\n');
+  process.exit(0);
 }
 if (command === "node" && args[0] === "scripts/ci/publish-commit-attribution.mjs") {
   if (logPath) appendFileSync(logPath, command + " " + args.join(" ") + "\\n");
@@ -147,33 +187,11 @@ function runGuard({
     mkdirSync(join(testRoot, "apps", "web", "src"), { recursive: true });
     writeFileSync(join(testRoot, "apps", "web", "src", "foreign-invalid.test.ts"), "this is not valid TypeScript\n");
   }
-  writeFileSync(join(scriptsRoot, "pre_push_guard.ps1"), GUARD_SOURCE);
+  writePrePushGuardBundle(scriptsRoot);
   writeFileSync(join(scriptsRoot, "validation-process.mjs"), VALIDATION_PROCESS_SOURCE);
   writeFileSync(join(scriptsRoot, "coverage-publication.mjs"), 'console.log(process.env.GUARD_TEST_WEB_COVERAGE_FILES ?? "[]");\n');
   writeFileSync(join(checksRoot, "validation-policy.mjs"), POLICY_SOURCE);
-  writeCommandStub(binRoot, "npm", [
-    '>>"%GUARD_TEST_LOG%" echo npm %*',
-  ]);
-  writeCommandStub(binRoot, "npx", ['>>"%GUARD_TEST_LOG%" echo npx %*']);
-  writeCommandStub(binRoot, "node", [
-    'if /I "%~1"=="scripts/ci/behavioral-validation-proof.mjs" (>>"%GUARD_TEST_LOG%" echo node %* & exit /b %GUARD_TEST_BEHAVIOR_PROOF_EXIT%)',
-    'if /I "%~1"=="scripts/ci/publish-commit-attribution.mjs" (>>"%GUARD_TEST_LOG%" echo node %* & exit /b %GUARD_TEST_ATTRIBUTION_EXIT%)',
-    ...(secretAuditExit === 0
-      ? []
-      : [`if /I "%~1"=="scripts/checks/secret-audit.mjs" exit /b ${secretAuditExit}`]),
-    'if /I "%~1"=="scripts/ci/coverage-publication.mjs" (>>"%GUARD_TEST_LOG%" echo node %* & goto :runreal)',
-    'if /I "%~1"=="scripts/checks/validation-policy.mjs" goto :runreal',
-    'if /I "%~nx1"=="git-test.cjs" goto :runreal',
-    '>>"%GUARD_TEST_LOG%" echo node %*',
-    'exit /b 0',
-    ':runreal',
-    '"%ProgramFiles%\\nodejs\\node.exe" %*',
-    'exit /b %errorlevel%',
-    ':runstub',
-    '"%ProgramFiles%\\nodejs\\node.exe" "%~dp0node-stub.cjs" %*',
-    'exit /b %errorlevel%',
-  ]);
-  writeGitStub(binRoot, { rangeFiles, manualFiles, ancestorExit, remoteBase, mergeBase, catFileExit });
+  writeGuardCommandStubs({ binRoot, rangeFiles, manualFiles, ancestorExit, remoteBase, mergeBase, catFileExit, secretAuditExit });
 
   try {
     const result = spawnSync(
@@ -496,9 +514,9 @@ test("manual invocation keeps the documented fallback visible", () => {
 });
 
 test("coverage publication receives Git refs and derives its own exact file set", () => {
-  assert.match(GUARD_SOURCE, /"--candidate-ref=\$CandidateRef"/);
-  assert.match(GUARD_SOURCE, /"--base-ref=\$BaseRef"/);
-  assert.doesNotMatch(GUARD_SOURCE, /changed-files-file/);
+  assert.match(GUARD_BUNDLE_SOURCE, /"--candidate-ref=\$CandidateRef"/);
+  assert.match(GUARD_BUNDLE_SOURCE, /"--base-ref=\$BaseRef"/);
+  assert.doesNotMatch(GUARD_BUNDLE_SOURCE, /changed-files-file/);
 });
 
 test("test-only Web changes leave behavioral and coverage proofs to CI", () => {
