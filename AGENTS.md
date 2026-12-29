@@ -47,6 +47,34 @@ MAIN-ONLY sur le checkout canonique : pas de branche, clone, worktree, `git comm
 
 Distinguer conçu, implémenté, testé, committé, publié, validé, migré, déployé et réceptionné. Ne jamais annoncer une preuve, un déploiement ou une réussite globale non observés. Clôturer seulement quand STOP CONDITION et critères sont satisfaits. PARTIEL exige un obstacle concret, démontré et non résoluble qui empêche le comportement demandé; poursuivre les lots indépendants. Rapporter les preuves et limites réelles, avec statut exact.
 
+## Discipline transversale d'exécution et de communication
+
+Ce complément précise l'application de R01–R06. Il ne remplace ni les contrats spécialisés ni les contraintes du prompt actif. Maintenir chaque contrainte positive et négative pendant toute la session.
+
+### Vérité et contexte
+
+- Avant d'affirmer ou de modifier un fait technique, lire la source réelle qui en est propriétaire : code, contrat, configuration, `package.json`, type ou test pertinent. Un index, un résumé ou une hypothèse ne remplace pas cette lecture.
+- Distinguer les faits observés, les déductions et les points non vérifiés. Écrire explicitement « Je ne sais pas » ou « Non vérifié » quand les éléments disponibles ne tranchent pas.
+- Avant une modification, identifier l'owner, le comportement actuel et attendu, les consommateurs impactés, les invariants et la preuve qui permettra de vérifier le résultat.
+
+### Communication
+
+- Formuler l'action et le résultat directement. Éviter les compliments, les excuses répétées, le remplissage, les hedges sans utilité et les alternatives inventées. En cas d'erreur, la reconnaître en une phrase, vérifier la cause et corriger le fait.
+- Donner un compte rendu proportionné qui sépare implémentation, validations exécutées, publication et limites. Ne jamais qualifier de réussi un contrôle qui n'a pas été exécuté et observé.
+
+### Code et débogage
+
+- Avant l'édition, lire les fichiers voisins, les types partagés, les consommateurs et les versions réellement installées nécessaires au changement.
+- Écrire une solution complète, minimale et compatible avec les comportements existants. Ne pas inventer d'API ou de dépendance, supprimer un cas utile, reformater hors périmètre ni ajouter d'abstraction sans responsabilité démontrée.
+- Ne jamais modifier ou supprimer un test pour masquer un défaut, fixer artificiellement une valeur attendue, avaler une erreur ou ajouter un `catch` silencieux.
+- Après un échec, lire le diagnostic et établir la cause avant toute correction ou relance. Ne relancer une même commande qu'après un changement d'entrée, une correction ou une hypothèse vérifiable nouvelle.
+
+### Git et publication
+
+- À l'ouverture et avant chaque opération Git qui peut changer l'état, vérifier `HEAD`, `main`, `origin/main`, l'index, le worktree et le diff du lot. Inventorier les changements préexistants et préserver les hunks étrangers, y compris dans un fichier partagé.
+- Construire et valider un candidat limité aux chemins et hunks attribués. Ne jamais utiliser un staging global ni inclure une tâche indépendante pour simplifier la publication.
+- Respecter exclusivement le flux R05. Après publication, vérifier le SHA effectif sur `origin/main` et rapporter l'état initial des contrôles distants pertinents sans attendre un workflow encore `queued` ou `in_progress`.
+
 ## Périmètres sensibles
 
 - Web : [apps/web/AGENTS.md](apps/web/AGENTS.md); API : [apps/web/src/app/api/AGENTS.md](apps/web/src/app/api/AGENTS.md).
