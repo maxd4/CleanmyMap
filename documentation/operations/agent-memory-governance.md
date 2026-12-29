@@ -44,6 +44,97 @@ provenance et leur date lorsque nécessaire. Ne pas exporter de conversations
 brutes, secrets ou données privées dans Git. Une observation de session ne
 devient normative qu'après décision explicite et mise à jour de son owner.
 
+## Résoudre une contradiction entre sources
+
+La demande courante fixe l'objectif et le périmètre autorisés ; elle ne prouve
+pas un fait technique. Une passation, une conversation, un bilan généré ou une
+note récente apporte du contexte et des pistes, jamais une preuve qui remplace
+les sources ci-dessous. Pour chaque affirmation contestée, qualifier sa
+question et son périmètre avant de choisir une source :
+
+| Question | Source faisant autorité | Qualification et trace à relever |
+|---|---|---|
+| Quelle règle ou quel invariant s'applique ? | `AGENTS.md` et l'`AGENTS.md` scoped applicable, puis le contrat spécialisé `CURRENT`. | Propriétaire, portée, statut documentaire, chemin et révision examinée. Les décisions `ADR` ne s'appliquent que dans leurs conditions et tant qu'elles ne sont pas remplacées. |
+| Quel comportement le dépôt implémente-t-il ? | Code, configurations et schémas courants du périmètre, complétés par leurs tests directs. | Séparer observation statique de preuve exécutée ; nommer le candidat, les fichiers et symboles, la commande, le résultat, l'environnement et les limites. Un test prouve seulement les cas qu'il exerce. |
+| Qu'est-ce qui est publié, exécuté ou actif à distance ? | Référence Git distante vérifiée pour la publication ; plateforme ou système concerné pour exécution, migration et déploiement. | Cible, révision ou identité de run, date/heure, statut exact, portée et artefact ou résultat consulté. Un commit publié ne prouve ni migration, ni déploiement, ni fonctionnement. |
+| Que s'est-il passé auparavant, ou quelle hypothèse reste ouverte ? | `HISTORY`, `SNAPSHOT`, `AUDIT`, preuves datées et objets Git pertinents. | Provenance, date/révision et statut. Ces sources décrivent leur période et ne deviennent pas un état courant par récence. |
+| Quelle est l'intention ou la prochaine action ? | Demande courante, puis passation et note opérationnelle de session. | Auteur/source, date, lot et limites. Ces éléments orientent le travail mais ne certifient pas l'état du dépôt ou d'un service. |
+
+`CURRENT` décrit le contrat applicable ; `PLAN` une décision ou un travail
+ouvert ; `AUDIT` une preuve contextualisée ; `HISTORY` et `SNAPSHOT` un état
+passé ; `LEGACY` un mécanisme ou contrat conservé pour compatibilité. Ces
+étiquettes qualifient le document, elles ne prouvent pas à elles seules que le
+code, le déploiement ou les preuves correspondent. La tête publiée vérifiée
+détermine ce qui est dans `main`; un hunk local ou un candidat non publié ne la
+remplace pas. Inversement, `main` ne prouve pas l'état d'une plateforme distante.
+
+En cas de contradiction entre un contrat `CURRENT` et le code, ne pas choisir
+silencieusement l'un comme vrai : rapporter `DOCUMENTATION_DRIFT`, comparer les
+versions exactes, vérifier le comportement attendu et observé, puis corriger
+le propriétaire approprié. Si la question porte sur une contribution locale,
+examiner séparément son diff et son attribution ; ne pas la décrire comme
+publiée. Si les preuves sont insuffisantes pour départager les sources, garder
+explicitement `HYPOTHÈSE` ou `MANQUANT` et rouvrir le propriétaire original.
+
+Pour une conclusion réutilisable, enregistrer dans le suivi interne la source,
+son propriétaire et son statut, la portée, la révision ou l'identité distante,
+la date, la preuve et ses limites. Une référence à un bilan ne remplace pas
+l'inspection de l'objet sous-jacent. Les prompts et comptes rendus destinés à
+l'utilisateur suivent `AI_WORKFLOW.md` : ne pas y recopier de numéro de SHA ;
+les références exactes nécessaires à R05 restent dans le suivi et les preuves
+internes.
+
+### Réouvrir les sources originales
+
+Revenir à la source originale ciblée lorsque la passation ne permet pas de
+trancher une décision, notamment si :
+
+- le chemin, le propriétaire, le statut, la révision/date ou la portée manque ;
+- le code, le contrat `CURRENT`, le candidat local et `origin/main` divergent,
+  ou un commit ultérieur pertinent n'a pas été vérifié ;
+- une affirmation d'exécution, d'intégration, de migration, de déploiement ou
+  de réception ne possède pas sa preuve correspondante ;
+- le statut est `PARTIEL_ISOLATED`, une preuve indispensable est `MANQUANT`, ou
+  le compte rendu ne sépare pas les faits observés des hypothèses ;
+- la source opérationnelle est `STALE` ou son âge peut changer la décision.
+
+Rouvrir d'abord l'owner ou l'objet exact qui peut résoudre l'incertitude
+(contrat, diff/blob/commit, test, run CI ou système distant), puis suivre ses
+références directes. Ne pas relire toute la conversation, tous les logs ou tout
+le dépôt si une source ciblée suffit. Si les sources accessibles ne départagent
+pas la contradiction, la signaler explicitement comme ambiguïté au lieu
+d'inférer une résolution.
+
+### États de réalisation à ne pas confondre
+
+Les passations distinguent les états suivants ; l'un n'implique pas
+automatiquement le suivant :
+
+1. **conçu** — solution ou décision formulée ;
+2. **candidat** — proposition ou patch préparé, pas encore intégré ;
+3. **intégré** — changement incorporé dans l'arbre de travail ou la branche
+   candidate identifiée ;
+4. **committé** — objet Git attribué créé ;
+5. **publié** — objet vérifié sur la référence distante visée ;
+6. **validé** — contrôles requis réellement exécutés et réussis sur un candidat
+   compatible ;
+7. **migré** — changement de données ou de schéma observé sur la cible ;
+8. **déployé** — révision déployée vérifiée sur la plateforme visée ;
+9. **réceptionné** — critères de réception applicables satisfaits avec les
+   preuves requises.
+
+Rapporter chaque état seulement avec sa preuve propre. Par exemple, publication
+et validation locale peuvent être établies séparément ; aucune ne suffit à
+conclure à une migration ou à un déploiement.
+
+### Cas de décision sur table
+
+| Cas | Sources comparées | Décision déterministe |
+|---|---|---|
+| Le README `CURRENT` décrit un comportement que le code courant n'implémente pas. | Contrat propriétaire `CURRENT`, code/configuration et tests directs du même périmètre. | Marquer `DOCUMENTATION_DRIFT`; le contrat décrit l'attendu, le code décrit l'implémenté. Vérifier les tests et l'historique pertinent avant de corriger l'owner ; ne pas présenter l'un comme preuve de l'autre. |
+| Un ancien bilan affirme qu'un commit a été publié, mais `main` a avancé depuis. | Objets Git et `origin/main` rafraîchi ; commits ultérieurs touchant le chemin ou la preuve. | Retirer du bilan toute conclusion non confirmée par les objets actuels. Vérifier l'équivalence de contenu et la compatibilité des preuves ; les commits concurrents hors scope restent étrangers. |
+| Une passation indique `PARTIEL_ISOLATED` sans preuve distante. | Commit/candidat publié, worktree et preuve distante de la cible concernée. | Conserver `PARTIEL_ISOLATED`; rouvrir uniquement la référence ou le service visé. Ne pas convertir la publication d'un sous-lot en validation, déploiement ou réception du lot entier. |
+
 ## Contexte permanent, retrieval et compression
 
 Le contexte permanent contient les invariants de `AGENTS.md`, les frontières

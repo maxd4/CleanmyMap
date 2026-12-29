@@ -117,6 +117,13 @@ du contexte ou une pièce justificative pour son domaine, mais ne constitue pas
 à lui seul une preuve indépendante de réalisation, de paiement, d'accord ou de
 mesure. Vérifier le code et l'état courant avant toute affirmation technique.
 
+Pour arbitrer une contradiction entre intention, contrat, code, preuve et état
+publié, appliquer la matrice et les critères de réouverture de
+[`agent-memory-governance.md`](../operations/agent-memory-governance.md#résoudre-une-contradiction-entre-sources).
+Une passation récente ou un document non publié ne supplante pas une source
+courante vérifiée ; une divergence entre contrat et implémentation reste à
+qualifier, pas à masquer par une priorité implicite.
+
 Un historique reste historique. Il n'est pas réécrit uniquement pour refléter
 le présent.
 
