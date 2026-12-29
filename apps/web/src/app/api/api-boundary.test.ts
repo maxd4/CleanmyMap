@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { dirname, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import {
   type ApiAuthorizationContractEntry,
 } from "@/lib/auth/api-authorization-contract";
@@ -42,6 +42,15 @@ function readRouteInventory() {
 }
 
 describe("API security boundaries", { timeout: 30_000 }, () => {
+  it("keeps the service-role Supabase producer behind the server-only compilation boundary", () => {
+    const producer = readFileSync(
+      join(apiRoot, "..", "..", "lib", "supabase", "server.ts"),
+      "utf8",
+    );
+
+    expect(producer).toMatch(/^import ["']server-only["'];/);
+  });
+
   it("audits every contracted route.ts method against the method-level contract", () => {
     const inventory = readRouteInventory();
     const discovered = inventory.flatMap(({ route, methods }) =>
