@@ -114,6 +114,37 @@ avant consentement; l'éligibilité mineur déjà en place continue de bloquer l
 trackers. `apps/web/vercel.json` conserve `git.deploymentEnabled: false` : la
 publication reste réservée au publisher canonique.
 
+## OPT-013 — décision Lighthouse local et analyse des bundles
+
+**Décision :** conserver l'analyseur natif de Next et ne pas ajouter Lighthouse
+CI, de dépendance ni de gate dans ce lot. Le workspace déclare Next `16.5.3`;
+`next analyze` et son export par route sont disponibles sans plugin Webpack.
+L'analyseur s'exécute sur le build déjà présent dans `.next` :
+
+```bash
+npm exec --workspace=apps/web -- next analyze --output --snapshot <nom> --experimental-app-only
+npm exec --workspace=apps/web -- next analyze export --snapshot <nom> --route <route>
+```
+
+Le snapshot local exploratoire du 29 décembre 2026 indique `gitDirty=true`. Il
+ne constitue donc pas une référence attribuable à un candidat source propre et
+ne permet pas de comparer des changements. L'export expose le graphe par route
+et les chaînes d'import; les tailles du rapport d'artefacts Vercel restent la
+référence de build pour routes, chunks client, serveur, statiques et source
+maps. Ces mesures décrivent des artefacts locaux, pas le poids réellement
+transféré par visite ni des Web Vitals utilisateurs.
+
+Lighthouse CLI n'est pas installé dans le workspace. Chrome est présent, mais
+aucun candidat local propre et isolé ne permet ici de comparer des routes avec
+le même build, cache, profil réseau/CPU et répétitions. LCP, CLS, requêtes et
+ressources n'ont donc pas été mesurés; aucune conclusion de gain ou de goulot
+runtime n'est établie. Installer une chaîne Lighthouse maintenant ajouterait
+un coût de CI non mesuré sans référence avant/après fiable. Reconsidérer
+l'intégration uniquement après un candidat propre reproductible et une mesure
+locale appariée; mesurer alors la durée marginale et conserver les rapports
+dans les artefacts canoniques, sans seuil global arbitraire. Aucune campagne
+E2E n'est requise pour cette décision.
+
 ## Ce que mesure chaque quota
 
 | Quota | Ce que Vercel mesure | Pourquoi cela compte dans CleanMyMap |
