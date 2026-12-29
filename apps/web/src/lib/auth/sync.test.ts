@@ -201,7 +201,7 @@ describe("syncClerkUserToSupabase", () => {
 
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        handle: "max_123456",
+        handle: "max_8385344e03390f66",
         display_name: "Max",
         display_name_mode: "full_name",
       }),

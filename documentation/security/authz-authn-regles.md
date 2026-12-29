@@ -105,6 +105,57 @@ permissions et contrôles serveur restent indépendants de cette navigation.
 
 Les profils Supabase servent aux jointures et aux règles métier.
 
+#### Garanties d'identité applicative et liaison OAuth Clerk
+
+Dans le code applicatif, l'identité de compte et les jointures de profils
+reposent sur l'identifiant Clerk stable (`user.id` / `sub`). Les noms, emails,
+username Clerk et `public.profiles.handle` ne servent pas à retrouver ou
+fusionner un compte côté application. Le nom visible reste une projection de
+présentation séparée. Les routes mobiles vérifient le token de session avec le
+SDK Clerk (`authenticateRequest` et `acceptsToken: "session_token"`) avant
+d'utiliser son sujet comme identité.
+
+Cette garantie applicative ne détermine pas les règles de liaison internes de
+l'instance Clerk. La documentation fournisseur décrit une liaison automatique
+OAuth lorsqu'un email vérifié du fournisseur correspond à un email d'un compte
+Clerk. Ce comportement est fondé sur la propriété vérifiée de l'adresse et ne
+correspond pas à une politique plus stricte exigeant une confirmation par
+identité de fournisseur stable déjà liée. Voir la documentation Clerk sur
+[la liaison des comptes OAuth](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/account-linking).
+La configuration réellement activée
+et les limites de liaison par fournisseur doivent être vérifiées séparément
+dans chaque dashboard Clerk Development et Production; le dépôt ne constitue
+pas une preuve de ces réglages. Tant que cette preuve distante n'est pas
+consignée, la conformité de l'instance à la politique stricte de liaison reste
+`NON VÉRIFIÉE`.
+
+Les handles sont des attributs publics ASCII, jamais des identifiants de
+compte. La synchronisation dérive les nouveaux handles depuis le username
+Clerk ou un fallback, puis utilise un suffixe stable dérivé de l'identifiant
+Clerk lorsque le candidat est pris. L'index unique PostgreSQL reste l'autorité
+contre les collisions concurrentes; une indisponibilité persistante fait
+échouer la synchronisation sans choisir un handle non vérifié. Les caractères
+Unicode du nom d'affichage restent préservés séparément. La normalisation
+actuelle des handles réduit les caractères non ASCII à `_`; elle ne fournit
+pas de défense générale contre les caractères Unicode visuellement similaires
+dans des noms affichés, qui ne doivent jamais être traités comme identité.
+
+La contrainte SQL observée est l'unicité de `profiles.handle`. Les privilèges
+accordés à `authenticated` permettent l'insertion et la mise à jour de la
+colonne handle sur le profil owner-scoped; le format ASCII et la longueur sont
+validés par les routes applicatives, mais ne sont pas imposés par la contrainte
+SQL observée. Aucun registre de pseudonymes réservés ni contrôle SQL de
+normalisation Unicode n'a été trouvé dans les migrations examinées. Ces règles
+ne sont donc pas garanties pour une écriture Data API directe. Une correction
+de ce contrat exige une migration et une preuve sur une cible Supabase de test
+explicitement autorisée; aucune preuve PostgreSQL distante n'est affirmée ici.
+
+La configuration des fournisseurs OAuth activés, les exigences de vérification
+d'email, le réglage de liaison automatique par fournisseur, les domaines
+autorisés et les protections contre l'énumération sont des paramètres distants
+Clerk. Aucun état de dashboard n'est affirmé par ce contrat sans export ou
+preuve d'instance daté, relu et attribuable à l'environnement concerné.
+
 Préserver la distinction entre :
 
 ```txt
