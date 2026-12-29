@@ -243,7 +243,7 @@ réaligner les contrats, tests et documentation concernés. Ne pas transformer
 une capacité ouverte en fonctionnalité finalisée par simple modification de ce
 fichier.
 
-Validation mobile ciblée :
+Commandes de validation mobile ciblée :
 
 ```bash
 npm run mobile:typecheck
@@ -252,10 +252,9 @@ npm run mobile:security
 npm run mobile:lint
 ```
 
-En `DEVELOPMENT`, sélectionner les tests et contrôles selon les fichiers,
-consommateurs et dépendances concernés. Commencer par le contrôle ciblé et
-l'élargir si le risque ou le résultat le justifie. Les preuves AuthZ, sécurité
-et intégrité restent obligatoires lorsque le changement les touche.
+Appliquer `AGENTS.md` R03 : sélectionner les contrôles selon le périmètre et les
+consommateurs, commencer ciblé et élargir selon le risque. Les preuves AuthZ,
+sécurité et intégrité restent obligatoires si le changement les touche.
 
 Vitest avec un environnement simulé prouve uniquement le comportement du code
 dans ce harness ; il ne valide pas les permissions GPS, les insets Safe Area
@@ -264,18 +263,18 @@ l'identité, tester le changement de `userId` Clerk et vérifier que les
 requêtes, abonnements et données de l'ancien propriétaire sont nettoyés avant
 que le nouvel utilisateur reçoive son état.
 
-La CI peut exécuter la suite mobile et publier ses rapports sur les commits
-concernés. Tout lot conforme est commité et poussé immédiatement sur `main`;
-une suite complète ou la couverture V8 ne conditionne pas ce push. Les métriques
-V8 sont informatives. Tests, typecheck, sécurité et lint restent des preuves distinctes. Le producteur de
-rapport est disponible sur demande avec :
+La CI peut exécuter la suite mobile et publier ses rapports. Une suite complète
+ou la couverture V8 ne conditionne pas un push conforme; tests, typecheck,
+sécurité et lint restent des preuves distinctes. Le producteur V8 est disponible
+sur demande :
 
 ```bash
 npm run quality:mobile-coverage
 ```
 
-La complexité/longueur et les fichiers top-heavy réutilisent les moteurs
-communs du dépôt ; ils ne doivent pas être clonés dans `apps/mobile`.
+Les audits de complexité, longueur et top-heavy réutilisent les moteurs communs
+définis dans [`scripts/AGENTS.md`](../../scripts/AGENTS.md); ne pas les cloner
+dans `apps/mobile`.
 
 ## Skills applicables
 

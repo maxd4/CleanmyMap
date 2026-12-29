@@ -44,49 +44,34 @@ provenance et leur date lorsque nécessaire. Ne pas exporter de conversations
 brutes, secrets ou données privées dans Git. Une observation de session ne
 devient normative qu'après décision explicite et mise à jour de son owner.
 
-## Purpose
-Keep agent context stable across sessions while minimizing token waste.
+## Contexte permanent, retrieval et compression
 
-## Mémoire persistante - système de travail autonome
+Le contexte permanent contient les invariants de `AGENTS.md`, les frontières
+des `AGENTS.md` scoped et les contrats canoniques nécessaires au domaine. Ce
+document gouverne la sélection du contexte; `project_context.md` reste un index
+semi-stable et `AI_WORKFLOW.md` décrit les rôles et la passation.
 
-Cette couche formalise la boucle de travail attendue pour les tâches non triviales. Elle sert de repère opératoire pour garder des réponses fiables, évolutives et testées.
+Le contexte temporaire contient l'objectif, le périmètre, les contraintes, les
+fichiers touchés et les preuves de la session. Le bootstrap le résume pour la
+reprise; `session:close` garde par défaut ces faits dans une note locale ignorée.
+Ne promouvoir dans Git que les décisions ou règles durables et leur owner.
 
-### Cycle obligatoire
+| Besoin | Retrieval ciblé avant lecture large |
+|---|---|
+| Domaine | Trouver le README et l'owner avec `rg --files`; lire le `AGENTS.md` scoped et le contrat canonique concernés. Rechercher ensuite symboles et termes exacts avec `git grep`/`rg`. |
+| Runtime | Partir du manifest, de la configuration et de l'entrée concernée; suivre callers et tests directement liés. Utiliser AST ou le graphe d'imports pour les dépendances structurelles. |
+| Dépendances et consommateurs | Chercher imports, appels et références exactes avec `git grep`, puis examiner le sous-graphe AST/import pertinent. GitNexus complète cette recherche seulement si son index existe et correspond à la tête vérifiée. |
+| Historique ou provenance | Consulter Git et les preuves datées via N5 seulement si la chronologie ou l'attribution peut changer la décision. |
 
-1. Planifier
-- analyser la demande en profondeur ;
-- identifier l'objectif final, les contraintes, les risques et les informations manquantes ;
-- définir une stratégie avant toute exécution.
+Élargir la lecture uniquement si la source ciblée laisse une question ouverte.
+La recherche textuelle, structurelle ou symbolique précède toute recherche
+vectorielle; aucun RAG vectoriel n'est requis par défaut.
 
-2. Décomposer
-- séparer la tâche en sous-tâches claires lorsque cela réduit le risque ;
-- raisonner en rôles logiques distincts comme analyse, code, test et debug ;
-- maintenir un contexte explicite pour chaque sous-tâche.
-
-3. Exécuter
-- appliquer un changement ciblé ;
-- éviter les placeholders, les faux raccourcis et les contournements ;
-- garder la modification cohérente avec l'architecture et le design system.
-
-4. Tester
-- vérifier le cas nominal ;
-- couvrir les cas limites et les cas d'erreur ;
-- lancer les vérifications pertinentes disponibles dans le dépôt.
-
-5. Corriger
-- partir de la cause racine ;
-- corriger de manière ciblée ;
-- re-tester après correction avant de conclure.
-
-6. S'améliorer
-- consigner les erreurs significatives, leur cause et leur correction ;
-- réutiliser ce retour d'expérience dans les sessions suivantes ;
-- éviter la répétition des mêmes défauts.
-
-7. Répondre
-- fournir une synthèse claire des changements ;
-- indiquer ce qui a été testé et ce qui reste à vérifier ;
-- signaler explicitement les risques résiduels.
+La compression est non destructive : supprimer une répétition démontrée
+uniquement après avoir nommé son owner de remplacement et vérifié les marqueurs
+normatifs. Garder les obligations de sécurité, validation, intégrité et
+publication complètes dans leur source canonique; conserver les faits de
+session, références utiles et limites dans la note de reprise.
 
 ## Source-of-truth layers
 1. `AGENTS.md` (stable rules)
@@ -156,16 +141,12 @@ les limites.
 - `documentation/sessions/history/latest-session.md`: only explicit `--shared`.
 
 ## Session protocol
-Start:
-1. Run `npm run session:bootstrap`.
-2. Run `npm run session:budget`.
-3. Confirm scope and risks.
 
-Close:
-1. Run `npm run session:close -- --done "..." --next "..." --risk "..."` for
-   a bounded local note, or add `--shared` when a cross-session fact must be
-   published.
-2. Keep shared entries short, active and factual.
+Before a substantive write, run `npm run session:compact`; it combines
+bootstrap and budget. Run either command separately only when needed. At close,
+`npm run session:close -- --done "..." --next "..." --risk "..."` writes a
+bounded local note by default. Add `--shared` only for an active cross-session
+fact that must be published; keep it short and factual.
 
 ## Anti-drift rules
 - Do not duplicate stable rules in `latest-session.md`.

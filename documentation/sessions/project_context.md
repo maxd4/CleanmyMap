@@ -43,18 +43,10 @@ restent dans les sources de session ou les documents d'audit appropriés.
 
 ## Doctrine de lecture progressive et outillage de découverte
 
-Pour une tâche ordinaire, lire dans cet ordre :
-
-1. `AGENTS.md` + `AGENTS.md` scoped applicable ;
-2. `AI_DEVELOPER_GUIDE.md` / `documentation/database/README.md` et le README du
-   domaine concerné ;
-3. le sous-graphe statique ciblé via `npm run query:architecture-import-graph`
-   (sur un graphe produit par `npm run audit:architecture-import-graph` avec SHA
-   et provenance vérifiés) ;
-4. le fichier cible, ses dépendances directes, callers, routes/RPC littérales et
-   tests directement liés ;
-5. la documentation canonique du domaine et les contrats `CURRENT` ;
-6. le contexte complémentaire seulement si un doute réel subsiste.
+Appliquer la matrice de retrieval ciblé de
+[`agent-memory-governance.md`](../operations/agent-memory-governance.md#contexte-permanent-retrieval-et-compression).
+Ce fichier reste un index d'architecture et de frontières, pas une seconde
+procédure de sélection des sources.
 
 ## Frontières et zones sensibles
 
@@ -65,22 +57,11 @@ Pour une tâche ordinaire, lire dans cet ordre :
 - Zones sensibles : AuthN/AuthZ, rôles, permissions, proxy, ingestion, RPC,
   migrations, administration, modération, messagerie, PII, secrets et RLS.
 
-## Points d'entrée de session et validation
+## Session et validation
 
-- Démarrage compact : `npm run session:compact`; les commandes `session:bootstrap` et `session:budget` restent utilisables séparément.
-- Validation ciblée : `npm run checks:development` (sélectionnée selon les fichiers touchés).
-- Gates applicatives : `npm run test:regression-gates` et tests ciblés du
-  workspace concerné (`npm run test -w apps/web -- ...`).
-- Validation globale (`FULL`) : uniquement sur demande explicite ou préparation
-  de déploiement Vercel (`documentation/development/TESTING.md`).
-- Clôture locale ignorée : `npm run session:close -- --done "..." --next "..." --risk "..."` ; ajouter `--shared` uniquement pour un risque ou blocage transversal actif.
-
-## Protocole de session
-
-1. Lire `AGENTS.md` et le `AGENTS.md` scoped applicable; utiliser bootstrap
-   (`HEAD`, `origin/main`, log court, status) comme contexte de reprise. Lire
-   `project_context.md` et `latest-session.md` seulement si utiles au périmètre.
-2. Identifier owners, contrats, callers, consommateurs et invariants concernés.
-3. Modifier le périmètre minimal et valider proportionnellement au risque.
-4. Écrire la note locale à la clôture; ne mettre à jour `latest-session.md`
-   qu'avec `--shared` pour un état transversal actif, jamais comme journal de lot.
+Le cycle `session:compact`/`session:close`, la note locale et les conditions
+d'usage de `--shared` sont définis par
+[`agent-memory-governance.md`](../operations/agent-memory-governance.md#session-protocol).
+En `DEVELOPMENT`, choisir les checks et tests ciblés selon les fichiers touchés;
+`FULL` reste explicite, selon
+[`TESTING.md`](../development/TESTING.md).

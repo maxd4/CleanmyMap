@@ -169,6 +169,7 @@ export function exportChatgptSources({
   try {
     workflowBuffer = runGit(repositoryRoot, ["cat-file", "blob", `${sourceSha}:AI_WORKFLOW.md`], { encoding: null });
   } catch {
+    // Historical compatibility: this path is only a fallback for pre-rename SHAs.
     workflowSourcePath = "CHATGPT.md";
     try {
       // Historical compatibility: only read the legacy path from this exact pre-rename SHA.

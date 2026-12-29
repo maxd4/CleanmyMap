@@ -2,19 +2,22 @@
 
 ## Priorité du dépôt
 
-CleanMyMap est en développement actif. L'objectif principal est de livrer des améliorations produit utiles. Sécurité, autorisation, confidentialité et intégrité des données sont impératives. Qualité, dette et anomalies sans lien direct ne retardent pas une fonctionnalité.
+L'objectif principal est de livrer des améliorations produit utiles. Sécurité, autorisation, confidentialité et intégrité restent impératives. Qualité, dette et anomalies sans lien direct ne retardent pas une fonctionnalité.
 
-La gouvernance universelle est définie ici, dans R01–R06. Les fichiers scoped ne la remplacent pas et règlent leur frontière. Les contrats, code et configurations actuels font foi; un index documentaire ou résumé n'est pas une preuve. Charger le contexte progressivement. Avant toute réécriture, compression ou déplacement de règles, inventorier les obligations et vérifier leur remplacement explicite; ne jamais supprimer silencieusement une protection. Tout assouplissement substantiel de sécurité, d'intégrité ou de publication exige une autorisation explicite du propriétaire.
+R01–R06 définissent la gouvernance universelle; les `AGENTS.md` scoped fixent leur frontière. Les contrats, le code et la configuration actuels priment sur les index. Avant toute réécriture, compression ou déplacement de règles, inventorier les obligations et vérifier leur remplacement explicite; ne jamais supprimer silencieusement une protection. Tout assouplissement substantiel de sécurité, d'intégrité ou de publication exige une autorisation explicite du propriétaire.
 
-Lire [les procédures détaillées R01, R03 et R05](documentation/operations/agent-governance-procedures.md) au besoin; elles complètent ce noyau. Appliquer les owners de [sécurité](documentation/security/SECURITY.md), [validation](documentation/development/TESTING.md), [mémoire de session](documentation/operations/agent-memory-governance.md) et [publication](scripts/AGENTS.md) selon le périmètre.
+Lire les [procédures R01, R03 et R05](documentation/operations/agent-governance-procedures.md) au besoin; appliquer les owners de [sécurité](documentation/security/SECURITY.md), [validation](documentation/development/TESTING.md), [mémoire](documentation/operations/agent-memory-governance.md) et [publication](scripts/AGENTS.md) selon le périmètre.
 
 ## Chargement progressif des instructions
 
-- **L0 — universel** : ce fichier fixe les invariants R01–R06 et reste chargé pour toute tâche. Le lire une fois; les pointeurs ne remplacent jamais ses règles de sécurité, d’intégrité, de validation, d’attribution et de publication.
-- **L1 — périmètre** : lire intégralement uniquement les `AGENTS.md` scoped des chemins touchés, avant leur modification. Une frontière découverte en cours de travail devient applicable avant toute écriture dans ce périmètre.
-- **L2 — procédure spécialisée** : ouvrir les procédures, runbooks et skills liés au risque ou au mécanisme de la tâche. Leur owner est indiqué par L0/L1; elles détaillent l’application sans créer une autorité concurrente. Ne pas les charger par défaut.
+- **L0 — universel** : ce fichier fixe R01–R06 pour toute tâche; aucun pointeur ne remplace ses règles de sécurité, d’intégrité, de validation, d’attribution ou de publication.
+- **L1 — périmètre** : lire intégralement uniquement les `AGENTS.md` scoped des chemins touchés avant écriture; toute frontière découverte devient applicable avant d'écrire dans ce périmètre.
+- **L2 — procédure spécialisée** : charger procédures, runbooks et skills selon le risque ou le mécanisme; leur owner est indiqué par L0/L1. Ne pas les charger par défaut.
 
-Chaque session significative exécute `npm run session:compact` avant écriture substantielle; `npm run session:bootstrap` et `npm run session:budget` restent disponibles séparément. À la clôture, exécuter `npm run session:close -- --done "..." --next "..." --risk "..."` selon la gouvernance mémoire. Un avertissement de mémoire stale ne bloque pas.
+La [matrice N0–N5](documentation/operations/agent-memory-governance.md#contexte-permanent-retrieval-et-compression)
+guide le contexte complémentaire et les recherches ciblées.
+
+Chaque session significative lance `npm run session:compact` avant écriture substantielle; `session:bootstrap` et `session:budget` restent disponibles. Clôture : `npm run session:close -- --done "..." --next "..." --risk "..."`. Un avertissement de mémoire stale ne bloque pas.
 
 ## Règles de travail
 
