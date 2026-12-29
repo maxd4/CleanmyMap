@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { parse } from "yaml";
+import yaml from "js-yaml";
 
 const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
 const webPackageJson = JSON.parse(readFileSync("apps/web/package.json", "utf8"));
 const mobilePackageJson = JSON.parse(readFileSync("apps/mobile/package.json", "utf8"));
 const lockfile = JSON.parse(readFileSync("package-lock.json", "utf8"));
-const dependabot = parse(readFileSync(".github/dependabot.yml", "utf8"));
+const dependabot = yaml.load(readFileSync(".github/dependabot.yml", "utf8"));
 const rootLockPackage = lockfile.packages[""];
 
 test("keeps the Linux Rolldown binding optional and platform-restricted", () => {
