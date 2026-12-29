@@ -99,6 +99,8 @@ async function verifyStoredActionMediaObject(
       storagePath: row.storage_path,
       sizeBytes: row.size_bytes,
       mimeType: row.mime_type,
+      width: row.width,
+      height: row.height,
     });
   if (verification === "missing") {
     throw new ActionMediaError("La photo n'a pas été reçue par le stockage.", "storage_missing");

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createMediaVerificationJpegFixture } from "../media/media-storage-verification.test-fixtures";
 import {
   ACTION_MEDIA_BUCKET,
   ACTION_MEDIA_MAX_MEDIA,
@@ -13,6 +14,10 @@ import {
   validateActionMediaInput,
 } from "./action-media";
 import { markActionMediaReady, type ActionMediaRow } from "./action-media-transitions";
+
+let validJpeg: Buffer;
+
+beforeAll(async () => { validJpeg = await createMediaVerificationJpegFixture(); });
 
 type QueryResult = { data?: unknown; error?: unknown; count?: number | null };
 
@@ -71,13 +76,11 @@ function makeSupabase(params: {
   const createSignedUploadUrl = vi.fn(async () => ({ data: { token: "upload-token" }, error: null }));
   const storageClient = {
     createSignedUploadUrl,
-    info: vi.fn(async () => ({ data: params.objectInfo, error: params.storageError ?? null })),
-    download: vi.fn(async () => ({
-      data: params.downloadedBytes
-        ? { arrayBuffer: async () => params.downloadedBytes!.slice().buffer }
-        : null,
-      error: null,
+    info: vi.fn(async () => ({
+      data: params.objectInfo ? { ...params.objectInfo, version: params.objectInfo.version ?? "version-1" } : null,
+      error: params.storageError ?? null,
     })),
+    download: vi.fn(async () => ({ data: { arrayBuffer: async () => Uint8Array.from(params.downloadedBytes ?? validJpeg).buffer }, error: null })),
     createSignedUrl: vi.fn(async () => ({ data: { signedUrl: "https://signed.test/action" }, error: null })),
     remove: vi.fn(async () => ({ error: null })),
   };
@@ -175,7 +178,11 @@ function makeEvolvingSupabase(params: {
   });
   const storageClient = {
     createSignedUploadUrl: vi.fn(() => params.signedUpload?.() ?? Promise.resolve({ data: { token: "upload-token" }, error: null })),
-    info: vi.fn(() => params.storageInfo()),
+    info: vi.fn(async () => {
+      const result = await params.storageInfo();
+      return result.data ? { ...result, data: { ...result.data, version: result.data.version ?? "version-1" } } : result;
+    }),
+    download: vi.fn(async () => ({ data: { arrayBuffer: async () => Uint8Array.from(validJpeg).buffer }, error: null })),
     createSignedUrl: vi.fn(async () => ({ data: { signedUrl: "https://signed.test/action" }, error: null })),
     remove: vi.fn(() => params.storageRemove?.() ?? Promise.resolve({ error: null })),
   };
@@ -210,9 +217,9 @@ const readyMedia = {
   storage_path: `${action.id}/22222222-2222-4222-8222-222222222222.jpg`,
   original_name: "bilan.jpg",
   mime_type: "image/jpeg",
-  size_bytes: 1234,
-  width: 1200,
-  height: 800,
+  size_bytes: 270,
+  width: 3,
+  height: 2,
   sort_order: 0,
   upload_state: "ready",
 };
@@ -262,7 +269,7 @@ describe("action media contract", () => {
     const intent = await createActionMediaUploadIntent(supabase as never, uploadParams({
       originalName: "bilan.jpg",
       mimeType: "image/jpeg",
-      sizeBytes: 1234,
+      sizeBytes: readyMedia.size_bytes,
       clientUploadId: "stable-client-id",
     }));
     expect(intent).toMatchObject({ bucket: ACTION_MEDIA_BUCKET, uploadState: "pending" });
@@ -302,7 +309,7 @@ describe("action media contract", () => {
     await expect(createActionMediaUploadIntent(supabase as never, uploadParams({
       originalName: "bilan.webp",
       mimeType: "image/webp",
-      sizeBytes: 1234,
+      sizeBytes: readyMedia.size_bytes,
       width: 1200,
       height: 800,
       sortOrder: 0,
@@ -322,11 +329,9 @@ describe("action media contract", () => {
 
     expect(intent).toMatchObject({ mediaId: failedMedia.id, uploadState: "pending" });
   });
-
 });
 
 describe("route-reference tombstone guards", () => {
-
   it.each(["user_removed_pending_cleanup", "user_removed"] as const)(
     "does not retry a route reference disabled as %s",
     async (failureReason) => {
@@ -364,7 +369,7 @@ describe("route-reference tombstone guards", () => {
       const supabase = makeEvolvingSupabase({
         action,
         row,
-        storageInfo: async () => ({ data: { metadata: { size: 1234, mimetype: "image/jpeg" } }, error: null }),
+        storageInfo: async () => ({ data: { metadata: { size: readyMedia.size_bytes, mimetype: "image/jpeg" } }, error: null }),
       });
       await expect(finalizeActionMedia(supabase as never, finalizeParams()))
         .rejects.toMatchObject({ code: "conflict" });
@@ -630,12 +635,7 @@ describe("action media contract continuation", () => {
 
   it("rejects route-reference bytes when their content does not match the declared image type", async () => {
     const invalidBytes = Uint8Array.of(0, 1, 2);
-    const routeReference = {
-      ...readyMedia,
-      purpose: "route_reference",
-      upload_state: "pending",
-      size_bytes: invalidBytes.byteLength,
-    };
+    const routeReference = { ...readyMedia, purpose: "route_reference", upload_state: "pending", size_bytes: invalidBytes.byteLength };
     const supabase = makeSupabase({
       action,
       editors: ["user-1"],
@@ -645,7 +645,7 @@ describe("action media contract continuation", () => {
     });
 
     await expect(finalizeActionMedia(supabase as never, finalizeParams())).rejects.toMatchObject({ code: "storage_invalid" });
-    expect(supabase.__storage().download).toHaveBeenCalledWith(routeReference.storage_path);
+    expect(supabase.__storage().download).toHaveBeenCalledWith(routeReference.storage_path, { versionId: "version-1" });
     expect(supabase.__queries.mediaQuery.update).toHaveBeenCalledWith(expect.objectContaining({ upload_state: "failed" }));
   });
 

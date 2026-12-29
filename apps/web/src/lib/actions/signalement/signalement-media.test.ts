@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMediaVerificationJpegFixture } from "../media/media-storage-verification.test-fixtures";
 
 const requireAdminAccessMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/authz", () => ({ requireAdminAccess: requireAdminAccessMock }));
@@ -13,6 +14,12 @@ import {
   SignalementMediaError,
   validateSignalementMediaInput,
 } from "./signalement-media";
+
+let validJpeg: Buffer;
+
+beforeAll(async () => {
+  validJpeg = await createMediaVerificationJpegFixture();
+});
 
 type QueryResult = { data?: unknown; error?: unknown; count?: number | null };
 type FakeQuery = {
@@ -112,7 +119,7 @@ function makeSupabase(params: {
     return mediaQuery;
   });
   const info = vi.fn(async () => ({
-    data: params.objectInfo,
+    data: params.objectInfo ? { ...params.objectInfo, version: params.objectInfo.version ?? "version-1" } : null,
     error: params.objectInfo ? null : new Error("missing"),
   }));
   const mediaStorage = {
@@ -121,6 +128,8 @@ function makeSupabase(params: {
       error: null,
     })),
     info,
+    download: vi.fn(async () => ({ data: new Blob([Uint8Array.from(validJpeg).buffer]), error: null })),
+    remove: vi.fn(async () => ({ data: [], error: null })),
     createSignedUrl: vi.fn(async () => ({
       data: { signedUrl: params.signedUrl ?? "https://signed.test/evidence" },
       error: null,
@@ -138,7 +147,7 @@ const parent = {
   spot_type: "spot",
 };
 
-const readyMedia = {
+const readyMediaDefaults = {
   id: "media-1",
   signalement_id: "signalement-1",
   created_at: "2026-08-25T12:00:00Z",
@@ -148,12 +157,17 @@ const readyMedia = {
   storage_path: "signalement-1/media-1.jpg",
   original_name: "preuve.jpg",
   mime_type: "image/jpeg",
-  size_bytes: 1234,
-  width: 1200,
-  height: 800,
+  size_bytes: 0,
+  width: 3,
+  height: 2,
   sort_order: 0,
   upload_state: "ready",
 };
+let readyMedia = readyMediaDefaults;
+
+beforeAll(() => {
+  readyMedia = { ...readyMediaDefaults, size_bytes: validJpeg.byteLength };
+});
 
 describe("signalement media contract", () => {
   beforeEach(() => {
@@ -216,7 +230,7 @@ describe("signalement media contract", () => {
       signalementId: "signalement-1",
       originalName: "preuve.jpg",
       mimeType: "image/jpeg",
-      sizeBytes: 1234,
+      sizeBytes: readyMedia.size_bytes,
       clientUploadId: "client-not-a-path",
     });
     expect(intent).toMatchObject({ bucket: SIGNALEMENT_EVIDENCE_BUCKET, uploadState: "pending" });
@@ -228,6 +242,10 @@ describe("signalement media contract", () => {
     expect(insertPayload.storage_path).toBe(`signalement-1/${insertPayload.id}.jpg`);
     expect(supabase.from).toHaveBeenCalledWith("trash_spotter_spots");
     expect(supabase.from).toHaveBeenCalledWith("signalement_media");
+    expect(supabase.storage.from().createSignedUploadUrl).toHaveBeenCalledWith(
+      expect.any(String),
+      { upsert: false },
+    );
   });
 
   it("accepts the same evidence contract for a clean_place parent", async () => {
@@ -241,7 +259,7 @@ describe("signalement media contract", () => {
       signalementId: "signalement-1",
       originalName: "lieu-propre.webp",
       mimeType: "image/webp",
-      sizeBytes: 1234,
+      sizeBytes: readyMedia.size_bytes,
       clientUploadId: "clean-client-1",
     });
     expect(intent).toMatchObject({ bucket: SIGNALEMENT_EVIDENCE_BUCKET, uploadState: "pending" });
@@ -274,7 +292,7 @@ describe("signalement media contract", () => {
         signalementId: "signalement-1",
         originalName: "preuve.jpg",
         mimeType: "image/jpeg",
-        sizeBytes: 1234,
+        sizeBytes: readyMedia.size_bytes,
         clientUploadId: "client-1",
       }),
     ).rejects.toMatchObject({ code: "forbidden" });
@@ -288,7 +306,7 @@ describe("signalement media contract", () => {
         signalementId: "signalement-1",
         originalName: "preuve.jpg",
         mimeType: "image/jpeg",
-        sizeBytes: 1234,
+        sizeBytes: readyMedia.size_bytes,
         clientUploadId: "client-new",
       }),
     ).rejects.toMatchObject({ code: "limit_reached" });
@@ -352,6 +370,7 @@ describe("signalement media contract", () => {
     const supabase = makeSupabase({
       parent,
       existingMedia: pendingMedia,
+      updatedMedia: { ...pendingMedia, upload_state: "failed" },
       objectInfo: { metadata: { size: pendingMedia.size_bytes, mimetype: "image/png" } },
     });
 
@@ -363,6 +382,7 @@ describe("signalement media contract", () => {
       }),
     ).rejects.toMatchObject({ code: "storage_invalid" });
     expect(supabase.__queries.mediaQuery.update).toHaveBeenCalled();
+    expect(supabase.storage.from().remove).toHaveBeenCalledWith([pendingMedia.storage_path]);
   });
 
   it("returns the concurrently finalized row without a second state transition", async () => {

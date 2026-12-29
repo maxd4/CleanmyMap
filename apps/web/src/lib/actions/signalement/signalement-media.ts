@@ -21,7 +21,7 @@ import {
 } from "./signalement-media-validation";
 import { SignalementMediaError } from "./signalement-media-error";
 import { mapCommonMediaRecord } from "../media/media-record-mapper";
-import { verifyMediaStorageObject } from "../media/media-storage-verification";
+import { isMissingMediaStorageObjectError, verifyMediaStorageObject } from "../media/media-storage-verification";
 
 export { SIGNALEMENT_EVIDENCE_BUCKET, SIGNALEMENT_EVIDENCE_MAX_MEDIA } from "./signalement-media-contract";
 export type { SignalementEvidenceMimeType } from "./signalement-media-contract";
@@ -291,7 +291,7 @@ export async function createSignalementMediaUploadIntent(
 
   const signedUpload = await supabase.storage
     .from(SIGNALEMENT_EVIDENCE_BUCKET)
-    .createSignedUploadUrl(row.storage_path, { upsert: true });
+    .createSignedUploadUrl(row.storage_path, { upsert: false });
   if (signedUpload.error || !signedUpload.data?.token) {
     await supabase
       .from("signalement_media")
@@ -345,6 +345,8 @@ async function verifySignalementMediaRow(
     storagePath: row.storage_path,
     sizeBytes: row.size_bytes,
     mimeType: row.mime_type,
+    width: row.width,
+    height: row.height,
   });
   if (verification !== "valid") throw storageVerificationError(verification);
 }
@@ -394,9 +396,11 @@ export async function finalizeSignalementMedia(
     storagePath: row.storage_path,
     sizeBytes: row.size_bytes,
     mimeType: row.mime_type,
+    width: row.width,
+    height: row.height,
   });
   if (verification !== "valid") {
-    await supabase
+    const failed = await supabase
       .from("signalement_media")
       .update({
         upload_state: "failed",
@@ -405,7 +409,15 @@ export async function finalizeSignalementMedia(
       .eq("id", row.id)
       .eq("signalement_id", params.signalementId)
       .eq("upload_state", "pending")
-      .eq("storage_path", row.storage_path);
+      .eq("storage_path", row.storage_path)
+      .select("id")
+      .maybeSingle();
+    if (verification === "invalid" && failed.data) {
+      const removed = await supabase.storage.from(SIGNALEMENT_EVIDENCE_BUCKET).remove([row.storage_path]);
+      if (removed.error && !isMissingMediaStorageObjectError(removed.error)) {
+        throw normalizeStorageError("La preuve invalide ne peut pas être retirée du stockage.");
+      }
+    }
     throw storageVerificationError(verification);
   }
 

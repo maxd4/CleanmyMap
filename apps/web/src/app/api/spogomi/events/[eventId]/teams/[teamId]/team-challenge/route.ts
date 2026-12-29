@@ -128,7 +128,7 @@ async function storeTeamChallenge(params: {
   const upload = await params.supabase.storage.from(BUCKET).upload(path, params.challengePhoto.bytes, { contentType: params.photo.type, upsert: false, metadata: buildStorageBusinessMetadata({ businessDomain: "pieces_jointes_photo", sourceTable: "spogomi_team_challenge_submissions", businessContext: "team_challenge" }) });
   if (upload.error) throw upload.error;
   try {
-    const verified = await verifyMediaStorageObject(params.supabase, { bucket: BUCKET, storagePath: path, sizeBytes: params.photo.size, mimeType: params.photo.type });
+    const verified = await verifyMediaStorageObject(params.supabase, { bucket: BUCKET, storagePath: path, sizeBytes: params.photo.size, mimeType: params.photo.type, width: params.challengePhoto.width, height: params.challengePhoto.height });
     if (verified !== "valid") throw new Error("La photo stockée n’a pas pu être vérifiée.");
     const submission = await submitSpogomiTeamChallenge({ supabase: params.supabase, eventId: params.eventId, divisionId: params.divisionId, teamId: params.teamId, actorClerkId: params.userId, photoStoragePath: path, comment: params.comment, challengeVersion: params.challengeVersion });
     return NextResponse.json({ submission }, { status: 201 });

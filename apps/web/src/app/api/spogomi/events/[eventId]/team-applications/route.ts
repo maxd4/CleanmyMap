@@ -132,7 +132,7 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
     const upload = await supabase.storage.from(BUCKET).upload(path, decoded.bytes, { contentType: form.photo.type, upsert: false, metadata: buildStorageBusinessMetadata({ businessDomain: "pieces_jointes_photo", sourceTable: "spogomi_team_applications", businessContext: "team_selection_challenge" }) });
     if (upload.error) throw upload.error;
     try {
-      const verified = await verifyMediaStorageObject(supabase, { bucket: BUCKET, storagePath: path, sizeBytes: form.photo.size, mimeType: form.photo.type });
+      const verified = await verifyMediaStorageObject(supabase, { bucket: BUCKET, storagePath: path, sizeBytes: form.photo.size, mimeType: form.photo.type, width: decoded.width, height: decoded.height });
       if (verified !== "valid") throw new Error("La photo privée n’a pas pu être vérifiée.");
       const application = await submitSpogomiTeamApplication({ supabase, eventId, divisionId: form.divisionId, actorClerkId: access.userId, teamName: form.teamName, members: form.members, answers: form.answers, challengePhotoStoragePath: path, challengeComment: form.challengeComment, membersConsent: form.membersConsent });
       return NextResponse.json({ application }, { status: 201 });
