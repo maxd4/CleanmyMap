@@ -527,9 +527,7 @@ export function buildRowSummary({
   } else if (clerkUser && profileRow && (!roleMatch || activeRoleMatch === false)) {
     status = "role_mismatch";
   } else if (!clerkUser && !profileRow) {
-    status = progressionEventsCount > 0 || checklistCount > 0 || funnelCount > 0
-      ? "legacy_activity_only"
-      : "empty";
+    status = progressionProfile || progressionEventsCount || checklistCount || funnelCount ? "legacy_activity_only" : "empty";
   }
 
   return {

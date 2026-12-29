@@ -568,6 +568,20 @@ describe("audit-clerk-supabase projection and reconciliation", () => {
   });
 });
 
+describe("audit-clerk-supabase progression-only identity classification", () => {
+  it("does not classify a progression profile without other rows as empty", () => {
+    const summary = buildRowSummary({
+      id: "progression-only",
+      clerkUser: null,
+      profileRow: null,
+      progressionProfile: { current_level: 1 },
+      context: { imuOwnerUserId: "owner-user" },
+    });
+
+    assert.equal(summary.status, "legacy_activity_only");
+  });
+});
+
 describe("audit-clerk-supabase orchestration", () => {
   it("fails closed before any network or Supabase client call when credentials are absent", async () => {
     let networkCalls = 0;
