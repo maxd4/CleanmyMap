@@ -8,6 +8,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Next.js local docs index
+
+IMPORTANT: Prefer retrieval-led reasoning over pre-training-led reasoning for any Next.js tasks.
+
+The generated rules above remain authoritative; do not copy installed docs here. The resolved package is Next.js 16.5.3. All paths below are relative to repository-root `node_modules/next/dist/docs/`; from this file under `apps/web/`, that directory is `../../node_modules/next/dist/docs/`. The check resolves from its own script path, independent of the caller's current directory. After a Next upgrade, run `node --test apps/web/scripts/check-next-doc-index.test.mjs` to verify every target.
+
+- App Router and boundaries: `app/index.md`, `app/getting-started/project-structure.md`, `app/getting-started/server-and-client-components.md`.
+- Data, caching and routing: `app/getting-started/fetching-data.md`, `app/getting-started/caching.md`, `app/getting-started/revalidating.md`, `app/getting-started/proxy.md`.
+- Rendering and delivery: `app/getting-started/images.md`, `app/getting-started/metadata-and-og-images.md`, `app/guides/building.md`, `app/guides/package-bundling.md`.
+- Security and validation: `app/guides/data-security.md`, `app/guides/content-security-policy.md`, `app/guides/testing/index.md`, `app/guides/testing/vitest.md`.
+- Agents, upgrades and architecture: `app/guides/ai-agents/index.md`, `app/api-reference/config/next-config-js/agentRules.md`, `app/guides/upgrading/index.md`, `app/guides/upgrading/version-16.md`, `architecture/index.md`.
+
 ---
 
 # Gouvernance locale — `apps/web`
