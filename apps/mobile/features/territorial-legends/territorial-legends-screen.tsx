@@ -33,7 +33,7 @@ function formatValue(value: number | null | undefined): string {
 function formatDate(value: string | null | undefined): string {
   if (!value) return 'Non disponible'
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? 'Non disponible' : new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(date)
+  return Number.isNaN(date.getTime()) ? 'Non disponible' : new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
 }
 
 export function TerritorialLegendsScreen({ controller, onOpenPreferences }: TerritorialLegendsScreenProps) {

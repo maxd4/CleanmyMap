@@ -44,6 +44,7 @@ describe("ActionStepReview", () => {
     expect(markup).toContain("520 m");
     expect(markup).toContain("Pas déclarés");
     expect(markup).toContain("908");
+    expect(markup).toContain("27 août 2026");
     expect(markup).toContain("Déclarée depuis Strava");
     expect(markup).toContain("Nombre de mégots");
     expect(markup).toContain("Organisateur principal");

@@ -83,6 +83,21 @@ describe('territorial legends screen runtime', () => {
     expect(text).not.toContain('Première conquête')
   })
 
+  it('keeps civil hold dates stable across process timezones', async () => {
+    const value = controller()
+    let renderer!: TestRenderer.ReactTestRenderer
+    await act(async () => { renderer = TestRenderer.create(<TerritorialLegendsScreen controller={value} onOpenPreferences={vi.fn()} />) })
+    const detailsButton = renderer.root.findAll((node) => String(node.type) === 'TouchableOpacity')
+      .find((button) => textContent(button).includes('Ouvrir les détails du territoire'))
+    const onPress: unknown = detailsButton?.props.onPress
+    if (typeof onPress !== 'function' || onPress.length !== 0) {
+      throw new Error('Détails territoriaux sans gestionnaire de pression sans argument.')
+    }
+    await act(async () => { Reflect.apply(onPress, undefined, []) })
+    expect(textContent(renderer.root)).toContain('Détention : 1 nov. 2026 → 4 nov. 2026')
+    renderer.unmount()
+  })
+
   it('renders the loading and error states', async () => {
     let loading!: TestRenderer.ReactTestRenderer
     await act(async () => { loading = TestRenderer.create(<TerritorialLegendsScreen controller={controller({ overview: null, overviewLoading: true })} onOpenPreferences={vi.fn()} />) })

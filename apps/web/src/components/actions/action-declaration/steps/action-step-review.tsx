@@ -22,6 +22,7 @@ import { getOrganizerTypeLabel } from "@/lib/actions/organizer-type";
 import { summarizeActionDrawingValidation } from "../action-drawing-validation";
 import { formatGeometryPointCount } from "../../map/layers/actions-map-geometry-render";
 import { formatBusinessDurationMinutes } from "@/lib/actions/time-contract";
+import { formatCivilDateInLocale } from "@/lib/time/civil-date";
 
 interface ActionStepReviewProps {
   payload: CreateActionPayload;
@@ -41,7 +42,7 @@ function fmtKg(v: number | undefined | null): string {
 function fmtDate(iso: string): string {
   if (!iso) return "Non renseignée";
   try {
-    return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(iso));
+    return formatCivilDateInLocale(iso, "fr-FR");
   } catch {
     return iso;
   }
