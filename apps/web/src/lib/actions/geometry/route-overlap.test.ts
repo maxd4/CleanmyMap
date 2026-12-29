@@ -103,8 +103,5 @@ describe("route overlap spatial index", () => {
     expect(diagnostics.distanceChecks).toBeLessThan(routePoints.length * 25);
     expect(Number.isFinite(optimizedMs)).toBe(true);
     expect(Number.isFinite(baselineMs)).toBe(true);
-    if (process.env.CMM_ROUTE_OVERLAP_BENCHMARK === "1") {
-      console.info(JSON.stringify({ fixture: "2000-coordinate parallel routes", overlap, diagnostics, optimizedMs, baselineMs }));
-    }
   });
 });
