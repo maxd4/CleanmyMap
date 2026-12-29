@@ -75,6 +75,7 @@ test("quality SARIF workflow is main-only, least-privilege, and uses its own Cod
   const workflow = readWorkflow("quality-sarif.yml");
   assert.match(workflow, /push:\s*\n\s+branches:\s*\[main\]/);
   assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /cancel-in-progress: false/);
   assert.match(workflow, /permissions:\s*\{\}/);
   assert.match(workflow, /security-events:\s*write/);
   assert.match(workflow, /github\/codeql-action\/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934/);
