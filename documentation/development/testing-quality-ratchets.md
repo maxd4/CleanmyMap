@@ -76,6 +76,24 @@ npm run quality:duplication
 npm run quality:top-heavy -- --enforce
 ```
 
+Le diagnostic de duplication complet garde ses seuils, métriques, fingerprints et
+ratchets inchangés. Pour prioriser la revue des clones bruts, utiliser le mode
+lecture seule :
+
+```bash
+node scripts/checks/check-duplication.mjs --scope=runtime --triage
+node scripts/checks/check-duplication.mjs --scope=runtime --triage --json
+```
+
+Le triage classe chaque paire une seule fois, selon cette priorité : frontière
+`auth`/`security`/`supabase`/migration (`HIGH_RISK_CONTRACT`), SQL ou généré
+(`SQL_OR_GENERATED`), tests, fixtures, E2E et répétitions dans un même fichier
+(`TEST_FIXTURE_LOW_VALUE`), contenu déclaratif ou schéma
+(`DECLARATIVE_OR_SCHEMA`), puis logique runtime exécutable entre deux fichiers
+(`ACTIONABLE_RUNTIME`). Le top actionnable est ordonné par tokens, lignes,
+chemins et lignes de départ. Le rapport sert à choisir des familles à examiner ;
+il ne qualifie pas une exception et ne modifie aucun ratchet.
+
 Ajouter les tests ciblés de la route ou du service après chaque extraction ;
 ajouter `npm run test:security` lorsqu'une route, un scope ou une frontière
 AuthN/AuthZ est touché. La baseline de complexité ne peut être ratifiée que

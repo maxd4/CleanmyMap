@@ -26,6 +26,10 @@ import {
 import { writeDuplicationPublicationProof } from "../ci/duplication-publication.mjs";
 import { resolveCandidateSha, writeQualityEvidence } from "./quality-evidence.mjs";
 import { normalizeQualityScope, pathInQualityScope, scopeMetadata } from "./quality-scope.mjs";
+import {
+  formatDuplicationTriageReport,
+  runDuplicationTriage,
+} from "./duplication-triage.mjs";
 
 function occurrencePathInQualityScope(file, scope) {
   const resolved = resolveDuplicationPath(file, repositoryRoot);
@@ -408,6 +412,20 @@ async function main() {
   }
 }
 
+async function runTriageCli(argumentsList) {
+  const requestedScope = argumentsList.find((argument) => argument.startsWith("--scope="))
+    ?.slice("--scope=".length);
+  const report = runDuplicationTriage({ scope: requestedScope ?? "runtime" });
+  const output = argumentsList.includes("--json")
+    ? JSON.stringify(report, null, 2)
+    : formatDuplicationTriageReport(report);
+  console.log(output);
+}
+
 const currentFile = path.resolve(fileURLToPath(import.meta.url));
 const invokedFile = process.argv[1] ? path.resolve(process.argv[1]) : "";
-if (currentFile === invokedFile) await main();
+if (currentFile === invokedFile) {
+  const argumentsList = process.argv.slice(2);
+  if (argumentsList.includes("--triage")) await runTriageCli(argumentsList);
+  else await main();
+}
