@@ -6,6 +6,8 @@ import type { GamificationUserCounters } from "./counters";
 import type { ActionRow, UserProgressionStats } from "./progression-types";
 import { eventFamilyMap } from "./gamification-registry";
 import { evaluateActionQualityScore, toFloat, toInt } from "./progression-utils";
+import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
+import { classifyWasteMeasurementMethod } from "./progression-level-types";
 
 type ProgressionStatsEvent = Pick<
   VerifiedContributionEvent,
@@ -15,7 +17,8 @@ type ProgressionStatsEvent = Pick<
 type ActionMetrics = Pick<
   UserProgressionStats,
   "approvedActions" | "validatedActions" | "qualityAverage" | "totalKg" |
-    "wasteKnownActions" | "wasteCoverageRate" | "totalButts"
+    "measuredKg" | "estimatedKg" | "measuredWasteActions" | "estimatedWasteActions" |
+    "unclassifiedWasteActions" | "wasteKnownActions" | "wasteCoverageRate" | "totalButts"
 >;
 
 function projectActionMetrics(
@@ -26,6 +29,11 @@ function projectActionMetrics(
   let validatedActions = 0;
   let qualitySum = 0;
   let totalKg = 0;
+  let measuredKg = 0;
+  let estimatedKg = 0;
+  let measuredWasteActions = 0;
+  let estimatedWasteActions = 0;
+  let unclassifiedWasteActions = 0;
   let wasteKnownActions = 0;
   let totalButts = 0;
 
@@ -37,6 +45,12 @@ function projectActionMetrics(
     if (row.waste_kg !== null && Number.isFinite(Number(row.waste_kg)) && Number(row.waste_kg) >= 0) {
       totalKg += toFloat(row.waste_kg, 0);
       wasteKnownActions += 1;
+      const method = classifyWasteMeasurementMethod(
+        extractActionMetadataFromNotes(row.notes).wasteMeasurementMethod,
+      );
+      if (method === "measured") { measuredKg += toFloat(row.waste_kg, 0); measuredWasteActions += 1; }
+      else if (method === "estimated") { estimatedKg += toFloat(row.waste_kg, 0); estimatedWasteActions += 1; }
+      else unclassifiedWasteActions += 1;
     }
     totalButts += toInt(row.cigarette_butts, 0);
   }
@@ -46,6 +60,11 @@ function projectActionMetrics(
     validatedActions,
     qualityAverage: validatedActions > 0 ? Math.round((qualitySum / validatedActions) * 10) / 10 : 0,
     totalKg,
+    measuredKg,
+    estimatedKg,
+    measuredWasteActions,
+    estimatedWasteActions,
+    unclassifiedWasteActions,
     wasteKnownActions,
     wasteCoverageRate: validatedActions > 0 ? (wasteKnownActions / validatedActions) * 100 : 0,
     totalButts,

@@ -23,6 +23,7 @@ import {
 import { decodeActionParticipation, verifyParticipationMutation, type ParticipationIntent } from './action-participation-contract'
 import { RetrospectiveEditor } from './retrospective-editor'
 import { HarvestReportPanel } from './harvest-report-panel'
+import { MobileChatScreen } from '../chat/mobile-chat-screen'
 
 type ActionJoinScreenProps = {
   onSessionExpired: () => void
@@ -290,6 +291,7 @@ function DetailPanel({ item, onClose }: { item: MobileActionItem; onClose: () =>
       <Text style={styles.bodyText}>{item.actionTitle ?? item.location_label}</Text>
       <Text style={styles.cardMeta}>Rendez-vous : {item.location_label}</Text>
       <Text style={styles.cardMeta}>Date : {item.action_date}</Text>
+      <ActionDiscussionPanel actionId={item.id} />
       <OrganizerHarvestPanel actionId={item.id} canManage={roles?.canManage === true} />
       {item.participationStatus === "confirmed" && (item.actionPhase ?? item.contract?.metadata?.actionPhase) === "post_action_complete"
         ? <MobileCollectionPartChoice key={item.id} actionId={item.id} />
@@ -352,6 +354,13 @@ function DetailPanel({ item, onClose }: { item: MobileActionItem; onClose: () =>
       ) : roleError ? <Text style={styles.error}>{roleError}</Text> : <ActivityIndicator color="#34d399" style={styles.loader} />}
     </View>
   )
+}
+
+function ActionDiscussionPanel({ actionId }: { actionId: string }) {
+  const [open, setOpen] = useState(false)
+  return open
+    ? <MobileChatScreen actionId={actionId} onClose={() => setOpen(false)} />
+    : <SmallButton label="Ouvrir la discussion de cette action" disabled={false} onPress={() => setOpen(true)} secondary />
 }
 
 function getSelectedFieldRoles(

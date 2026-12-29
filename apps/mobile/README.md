@@ -124,7 +124,8 @@ cette liste ne les recopie pas.
 | `CURRENT` | Bilan après action | `Agir` → action exacte → `Ouvrir le bilan quantitatif` | Saisie native persistée par le formulaire Actions; les masses inconnues ne deviennent pas zéro et le serveur valide la finalisation. |
 | `PLAN` | Gestion avancée des actions | Onglet `Agir` → `Gestion avancée des actions` | Les parcours actuels de participation/création restent inchangés. |
 | `CURRENT` | Boîte de notifications | `Compte` → `Activité et notifications` → `Notifications` | Lecture à la demande et accusés owner-scoped via le service existant; aucun push ni traitement de décision métier. Preuves Android/iOS et RLS réelle non exécutées. |
-| `PLAN` | Discussions | `Compte` → `À propos` → `Discussions` | Le lien web `/sections/messagerie` reste la surface actuelle. |
+| `CURRENT` | Messagerie textuelle | `Réseau` → `Messagerie native` et détail d'action | JWT Clerk natif, mêmes routes et RLS que le Web; les médias, sondages, nouveaux contacts et fils spécialisés restent sur le Web. |
+| `CURRENT` | Progression Compte | `Compte` → `Activité et notifications` | Projection privée du serveur, méthodes de masse distinguées et graphe borné à 30 missions terminées datées UTC; aucun calcul local d'XP ou d'impact. |
 | `PLAN` | Préparation d'itinéraires | Onglet `Carte` → `Préparation d'itinéraires` | Aucun itinéraire, calcul ou stockage de route n'est implémenté. |
 | `PLAN` | Impacts et rapports | `Compte` → `Activité et notifications` → `Impacts et rapports` | Les indicateurs actuels restent ceux fournis par le serveur et ne sont pas recalculés. |
 
@@ -173,8 +174,8 @@ Lucide React Native, l'état sélectionné est exposé aux technologies
 d'assistance et la `SafeAreaView` conserve l'accessibilité de la barre sur les
 appareils à encoche ou à barre système. Le registre
 `MOBILE_DESTINATION_REGISTRY` conserve `Apprendre` comme destination planifiée.
-Les parcours Web annuaire et messagerie restent annoncés comme ponts explicites
-depuis Réseau; ils ne sont pas présentés comme une messagerie native.
+L'annuaire complet et les fonctions de messagerie hors périmètre restent des
+ponts Web explicitement libellés depuis Réseau.
 
 Les six entrées `PLAN` restantes de la roadmap sont accessibles comme sous-pages
 discrètes depuis les surfaces concernées ; elles ne deviennent pas des onglets

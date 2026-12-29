@@ -10,6 +10,7 @@ import { PlannedCapabilityMenu, type PlannedCapabilityId } from '../../navigatio
 import { TerritorialLegendConsentSetting } from '../territorial-legends/territorial-legend-consent-setting'
 import { TerritorialLegendsScreen } from '../territorial-legends/territorial-legends-screen'
 import { useTerritorialLegendsController } from '../territorial-legends/use-territorial-legends-controller'
+import { ProgressionScreen } from './progression-screen'
 
 type AccountProps = { onSignOut: () => void; onSessionExpired: () => void; onOpenWeb: (path: string) => void; onOpenPlanned?: (id: PlannedCapabilityId) => void }
 const ACCOUNT_SECTIONS: Array<{ id: AccountSection; label: string; description: string; icon: LucideIcon }> = [
@@ -123,6 +124,7 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
       <Text style={styles.helper}>Ces valeurs sont calculées par le serveur. Le mobile ne les recalcule pas.</Text>
       <TouchableOpacity style={styles.outlineButton} onPress={() => setSection('territorialLegends')} accessibilityRole="button"><Text style={styles.secondaryLabel}>Voir la progression territoriale</Text></TouchableOpacity>
     </Card>
+    <ProgressionScreen account={account} />
 
     {section === 'activity' ? <NotificationInboxScreen key={account.identity.userId} ownerId={account.identity.userId} /> : null}
     <ActivityHistoryScreen key={account.identity.userId} account={account} />

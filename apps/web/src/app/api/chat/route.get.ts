@@ -11,6 +11,7 @@ import {
 import { mergeRowGroupsById } from "@/lib/chat/postgrest";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseClerkRlsClient } from "@/lib/supabase/clerk-rls";
+import { isNativeChatRequest, nativeChatScopeSupported, resolveNativeChatSession, unsupportedNativeChatScope } from "./native-chat-session";
 import {
   CHAT_PAGE_SIZE,
   buildChatHistoryCursor,
@@ -49,6 +50,7 @@ type ChatQueryFactory = () => ChatScopedQuery;
 type ChatRequester = {
   userId: string;
   identity: NonNullable<Awaited<ReturnType<typeof getCurrentUserIdentity>>>;
+  supabase?: NonNullable<Awaited<ReturnType<typeof getSupabaseClerkRlsClient>>>;
 };
 type ParsedChatGetRequest = Extract<ReturnType<typeof parseChatGetRequest>, { ok: true }>['data'];
 type ChatPageValidation = {
@@ -336,14 +338,31 @@ function parseChatGetRequest(
   };
 }
 
-async function resolveChatIdentity(): Promise<
+async function resolveChatIdentity(request: Request): Promise<
   ChatRequester | Response
 > {
+  if (isNativeChatRequest(request)) {
+    const native = await resolveNativeChatSession(request);
+    return native.ok ? { userId: native.userId, identity: native.identity, supabase: native.supabase } : native.response;
+  }
   const { userId } = await auth();
   if (!userId) return unauthorizedJsonResponse();
   const identity = await getCurrentUserIdentity({ syncActiveRole: true });
   if (!identity) return unauthorizedJsonResponse();
   return { userId, identity };
+}
+
+function nativeScopeError(request: Request, data: ParsedChatGetRequest): Response | null {
+  if (!isNativeChatRequest(request)) return null;
+  return nativeChatScopeSupported(data.channelType, data.requestedTopicId)
+    ? null
+    : unsupportedNativeChatScope();
+}
+
+function markNativeResponsePrivate(request: Request, response: Response): Response {
+  if (isNativeChatRequest(request) && response.status < 400)
+    response.headers.set("Cache-Control", "private, no-store");
+  return response;
 }
 
 async function findChatTargetCursor(scopeQueryFactories: ChatQueryFactory[], requestedMessageId: string | null) {
@@ -442,8 +461,8 @@ async function validateChatPageRequest(data: ParsedChatGetRequest): Promise<Chat
   return { topicId: topicValidation.topicId, topicIds: getChatTopicIdsFromValidation(topicValidation) };
 }
 
-async function resolveChatPageClients(): Promise<ChatPageClients | Response> {
-  const supabase = await getSupabaseClerkRlsClient();
+async function resolveChatPageClients(request: Request, nativeSupabase?: ChatRequester["supabase"]): Promise<ChatPageClients | Response> {
+  const supabase = isNativeChatRequest(request) ? nativeSupabase : await getSupabaseClerkRlsClient();
   if (!supabase) {
     return NextResponse.json(
       {
@@ -456,15 +475,22 @@ async function resolveChatPageClients(): Promise<ChatPageClients | Response> {
   return { supabase, serviceSupabase: getSupabaseServerClient(true) };
 }
 
+async function parseSupportedChatRequest(request: Request) {
+  const parsed = parseChatGetRequest(request);
+  if (!parsed.ok) return parsed;
+  const nativeError = nativeScopeError(request, parsed.data);
+  return nativeError ? { ok: false as const, response: nativeError } : parsed;
+}
+
 export async function GET(request: Request) {
-  const requester = await resolveChatIdentity();
+  const requester = await resolveChatIdentity(request);
   if (requester instanceof Response) return requester;
   const { userId, identity } = requester;
-  const parsedRequest = parseChatGetRequest(request);
+  const parsedRequest = await parseSupportedChatRequest(request);
   if (!parsedRequest.ok) return parsedRequest.response;
   const validation = await validateChatPageRequest(parsedRequest.data);
   if ("response" in validation) return validation.response;
-  const clients = await resolveChatPageClients();
+  const clients = await resolveChatPageClients(request, requester.supabase);
   if (clients instanceof Response) return clients;
   const { channelType, recipientId, requestedMessageId, requestedActionId, requestedArrondissement, requestedZoneName, beforeCursor } = parsedRequest.data;
 
@@ -482,5 +508,21 @@ export async function GET(request: Request) {
     hasValidZone,
   } = accessContext;
 
-  return executeChatPage({ ...clients, userId, channelType, topicId: validation.topicId, topicIds: validation.topicIds, recipientId, requestedMessageId, requestedActionId, beforeCursor, hasExplicitTerritoryContext, hasValidZone, zoneContext, zoneName, activeRole: identity.activeRole });
+  const response = await executeChatPage({
+    ...clients,
+    userId,
+    channelType,
+    topicId: validation.topicId,
+    topicIds: validation.topicIds,
+    recipientId,
+    requestedMessageId,
+    requestedActionId,
+    beforeCursor,
+    hasExplicitTerritoryContext,
+    hasValidZone,
+    zoneContext,
+    zoneName,
+    activeRole: identity.activeRole,
+  });
+  return markNativeResponsePrivate(request, response);
 }

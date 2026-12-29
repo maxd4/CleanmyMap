@@ -5,6 +5,10 @@ import { getCurrentUserIdentity } from "@/lib/authz";
 import { handleApiError, validationErrorResponse } from "@/lib/http/api-errors";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { getSupabaseClerkRlsClient } from "@/lib/supabase/clerk-rls";
+import {
+  isNativeChatRequest,
+  resolveNativeChatSession,
+} from "../native-chat-session";
 import type { DmConversation, ChatUser } from "@/components/chat/chat-types";
 import { parseChatRows, parseChatSupabaseResult } from "@/lib/chat/postgrest";
 import {
@@ -24,7 +28,8 @@ const PRIVATE_NO_STORE_HEADERS = {
 function normalizeConversation(row: DmInboxRuntimeRow): DmConversation {
   const peer: ChatUser = {
     id: row.peer_id,
-    display_name: row.peer_display_name?.trim() || row.peer_handle?.trim() || "Membre",
+    display_name:
+      row.peer_display_name?.trim() || row.peer_handle?.trim() || "Membre",
     handle: row.peer_handle?.trim() || row.peer_id,
     avatar_url: row.peer_avatar_url,
   };
@@ -42,44 +47,63 @@ function normalizeConversation(row: DmInboxRuntimeRow): DmConversation {
   };
 }
 
-async function getAuthenticatedRlsClient() {
+type AuthenticatedRlsClient =
+  | {
+      ok: true;
+      supabase: NonNullable<
+        Awaited<ReturnType<typeof getSupabaseClerkRlsClient>>
+      >;
+    }
+  | { ok: false; response: Response };
+
+async function getAuthenticatedRlsClient(
+  request: Request,
+): Promise<AuthenticatedRlsClient> {
+  if (isNativeChatRequest(request)) {
+    const native = await resolveNativeChatSession(request);
+    if (!native.ok) return { ok: false, response: native.response };
+    return { ok: true, supabase: native.supabase };
+  }
   const { userId } = await auth();
   if (!userId) {
-    return { response: unauthorizedJsonResponse() } as const;
+    return { ok: false, response: unauthorizedJsonResponse() };
   }
 
   const identity = await getCurrentUserIdentity();
   if (!identity) {
-    return { response: unauthorizedJsonResponse() } as const;
+    return { ok: false, response: unauthorizedJsonResponse() };
   }
 
   const supabase = await getSupabaseClerkRlsClient();
   if (!supabase) {
     return {
+      ok: false,
       response: NextResponse.json(
         {
           error: "Connexion sécurisée indisponible",
-          hint:
-            "Activez l'intégration native Clerk/Supabase dans Supabase et vérifiez que la session Clerk est disponible.",
+          hint: "Activez l'intégration native Clerk/Supabase dans Supabase et vérifiez que la session Clerk est disponible.",
         },
         { status: 503, headers: PRIVATE_NO_STORE_HEADERS },
       ),
-    } as const;
+    };
   }
 
-  return { supabase } as const;
+  return { ok: true, supabase };
 }
 
-export async function GET() {
-  const client = await getAuthenticatedRlsClient();
-  if ("response" in client) {
+export async function GET(request: Request): Promise<Response> {
+  const client = await getAuthenticatedRlsClient(request);
+  if (!client.ok) {
     return client.response;
   }
 
   try {
-    const rawResult: unknown = await client.supabase.rpc("list_my_dm_conversations");
+    const rawResult: unknown = await client.supabase.rpc(
+      "list_my_dm_conversations",
+    );
     const result = parseChatSupabaseResult(rawResult);
-    if (result.error) return handleApiError(result.error, "GET /api/chat/inbox");
+    if (result.error)
+      return handleApiError(result.error, "GET /api/chat/inbox");
     const rows = parseChatRows(result.data, isDmInboxRuntimeRow);
     if (!rows) throw new Error("La réponse de l'inbox DM est invalide.");
 
@@ -94,9 +118,9 @@ export async function GET() {
   }
 }
 
-export async function PATCH(request: Request) {
-  const client = await getAuthenticatedRlsClient();
-  if ("response" in client) {
+export async function PATCH(request: Request): Promise<Response> {
+  const client = await getAuthenticatedRlsClient(request);
+  if (!client.ok) {
     return client.response;
   }
 
@@ -118,7 +142,8 @@ export async function PATCH(request: Request) {
       { p_peer_id: parsed.data.peerId },
     );
     const result = parseChatSupabaseResult(rawResult);
-    if (result.error) return handleApiError(result.error, "PATCH /api/chat/inbox");
+    if (result.error)
+      return handleApiError(result.error, "PATCH /api/chat/inbox");
     if (typeof result.data !== "string") {
       throw new Error("La réponse de marquage de lecture est invalide.");
     }

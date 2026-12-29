@@ -46,7 +46,7 @@ describe("/api/chat/inbox", () => {
       error: null,
     });
 
-    const response = assertResponse(await GET());
+    const response = assertResponse(await GET(new Request("http://localhost/api/chat/inbox")));
     const body = (await response.json()) as {
       conversations: Array<{
         peer: { id: string; display_name: string; handle: string };
@@ -172,7 +172,7 @@ describe("/api/chat/inbox", () => {
       error: null,
     });
 
-    const response = assertResponse(await GET());
+    const response = assertResponse(await GET(new Request("http://localhost/api/chat/inbox")));
     const body = await response.json();
 
     expect(response.status).toBe(422);

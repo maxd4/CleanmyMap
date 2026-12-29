@@ -5,6 +5,13 @@ Il ne duplique pas les seuils, badges ni règles métier détaillées.
 
 ## Sources de vérité
 
+Le Compte mobile lit la progression calculée par `loadUserProgressionStats`
+via la projection privée `/api/mobile/account`. Il affiche validation,
+couverture et masses selon les champs serveur, dont la séparation entre
+méthodes de pesée, estimation visuelle et méthodes non classées. Son graphe
+regroupe uniquement les missions terminées datées UTC parmi les 30 missions
+reçues; il ne calcule aucun XP, niveau ou impact.
+
 Ordre de confiance :
 
 1. runtime :

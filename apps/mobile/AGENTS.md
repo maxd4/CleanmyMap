@@ -101,10 +101,13 @@ grant INSERT et la policy RLS limitent l'écriture mobile à `volunteer_id` et
   projection privée `/api/mobile/account`, tandis que les surfaces web
   `/actions/map`, `/politique-confidentialite`, `/mentions-legales` et `/contact`
   restent des ponts ciblés lorsque le contrat canonique le demande ;
-le mobile ne crée pas de deuxième messagerie ni de deuxième modèle métier. Les
+  la messagerie textuelle native réutilise les routes Chat/RLS Web et le
+  contrat partagé, sans second modèle métier. Les médias, sondages et fils
+  spécialisés restent des ponts Web. Les
 trois parcours Agir sont des sous-vues : un changement d'onglet ou un retour
 arrière conserve les composants montés, leurs états et les brouillons locaux.
-Compte est un hub de sections pour le profil, l'activité et les notifications,
+Compte est un hub de sections pour le profil, l'activité, les notifications et
+la projection de progression serveur,
 les préférences, la recherche, l'aide/feedback et les informations légales ; un
 lien vers une surface web est explicitement présenté comme tel et ne devient
 pas un faux réglage natif.

@@ -11,6 +11,18 @@ Statut : `CURRENT` — orientation et cycle d'accès aux discussions. Le code so
 
 ## Transitions et invariants vérifiés
 
+La messagerie mobile textuelle réutilise GET/POST `/api/chat` et GET/PATCH
+`/api/chat/inbox`. La branche Bearer vérifie le JWT de session Clerk puis
+construit le même client Supabase RLS avec ce JWT; la branche cookie Web reste
+inchangée. Les routes gardent les contrôles d'accès, quotas, RPC et fanout
+canoniques. Le natif n'expose que les DM existants, les discussions d'action
+autorisées et les six topics communautaires explicites. Le client exige les
+accusés réels, rejette les réponses d'un autre propriétaire et efface les
+messages et le brouillon après un refus/échec jusqu'à une relecture autorisée.
+Le POST standard ne fournit pas d'idempotence générale : un résultat ambigu
+demande une décision explicite après actualisation. Aucun endpoint ni schéma
+SQL parallèle n'est introduit.
+
 - **Disponibilité d'une discussion d'action (`isActionDiscussionAvailable`)** :
   - `pre_action` future publiée (`isPublishedFuturePreAction`) et visible (`moderation_visibility !== "hidden"`) → ouverte ;
   - `post_action_*` approuvée et publiée → ouverte ;

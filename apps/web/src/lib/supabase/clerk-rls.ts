@@ -29,6 +29,14 @@ export async function getSupabaseClerkRlsClient(): Promise<SupabaseClient | null
     return null;
   }
 
+  return createSupabaseClerkRlsClient(token);
+}
+
+/** Builds the same RLS client for a previously verified native Clerk JWT. */
+export function createSupabaseClerkRlsClient(token: string): SupabaseClient | null {
+  const url = env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!isAllowedSupabaseUrl(url) || !anonKey || anonKey.length < 20 || !token.trim()) return null;
   return createClient(url!, anonKey, {
     auth: {
       persistSession: false,

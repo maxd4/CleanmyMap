@@ -68,6 +68,7 @@ vi.mock('../features/actions/mobile-harvest-service', () => ({
   loadMobileHarvest: state.loadHarvest,
   saveMobileHarvest: state.saveHarvest,
 }))
+vi.mock('../features/chat/mobile-chat-screen', () => ({ MobileChatScreen: nativeComponent('MobileChatScreen') }))
 
 import { ActionJoinScreen } from '../features/actions/action-join'
 

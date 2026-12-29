@@ -1,13 +1,11 @@
 # Mobile Strava-like : chantier de développement intégral
 
-Les tranches consolidées A/B ont été intégrées aux owners natifs : découverte
-publique, détail, Réseau, historique borné et shell à cinq destinations. Les
-artefacts A/B consommés sont retirés du manifeste. Les validations ciblées
-locales passent ; les preuves de rendu sur appareils Android/iOS restent
-`NOT_RUN`. Les tranches C-H demeurent candidates et ne sont pas activées par
-cette réception.
+Les tranches A-H ont été intégrées progressivement aux owners natifs. Les
+artefacts consommés sont retirés du manifeste. Les validations ciblées locales
+passent ; les preuves de rendu sur appareils Android/iOS et la preuve
+PostgreSQL/RLS dédiée à F/H restent `NOT_RUN`.
 
-Statut : programme mixte : A/B reçues en `DEVELOPMENT` avec limite de rendu natif ; C-H restent `CANDIDATE / PLAN`. Base historique 95166fb7c2864ccf1b8fd56dd677731aa530ce1d. Cette réception ne constitue pas une preuve de production.
+Statut : tranches A-H reçues en `DEVELOPMENT`, avec limites de validation native et de preuve DB précisées ci-dessous. Base historique 95166fb7c2864ccf1b8fd56dd677731aa530ce1d. Cette réception ne constitue pas une preuve de production.
 
 ## Architecture et réception progressive
 
@@ -68,24 +66,24 @@ La fiche publique lit uniquement `PublicActionReference.route`. Le décodeur con
 
 Le tracé d'une mission terminée n'est chargé qu'à la demande avec `getMission` et `getMissionTrack`. L'identifiant, le propriétaire et l'état terminé sont revérifiés après la lecture de mission ; l'identité est aussi vérifiée après la lecture des points. Les points doivent appartenir à la mission demandée. La projection est potentiellement partielle, sans recalcul ni écriture de métrique. Aucun GPS n'est activé, aucun tracé privé n'est partagé, et aucune permission n'est ajoutée. Les tests ciblés couvrent route publique, ligne/multiligne/polygone avec trous, géométrie refusée, rendu de carte, identité changée après lecture, refus d'un tiers, lecture à la demande et réponse obsolète du panneau. La suite PostgreSQL/RLS `gps-point-lifecycle-boundary.pgtap.sql` a passé ses 20/20 assertions dans le même run SQL éphémère `52396445201`. Le rendu Android/iOS réel et une session Clerk réelle sur appareil restent non prouvés. Le bilan de collecte éditable, l'import GPX et le moteur de préparation des itinéraires ne sont pas inclus.
 
-## Réception tranche E : organisateur et retour d’expérience
+## Réception tranche E : organisateur et retour d’expérience — reçue en DEVELOPMENT
 
 Le runtime Actions expose le retour d’expérience depuis le détail d’une action achevée, uniquement aux organisateurs autorisés. La route canonique accepte les sessions Web et le Bearer natif via `requireActionRequestAccess`, puis réutilise les RPC privés existants. Brouillon et publication restent distincts. Modifier un retour déjà publié demande une confirmation explicite et met à jour la version publique. Le client transmet la révision lue et rejette une révision déjà dépassée avant l’écriture; la comparaison applicative précède un RPC verrouillé, sans prétendre fournir un CAS atomique du brouillon. Une réponse tardive ne remplace pas l’écran courant. Les refus d’inscription requièrent un motif; l’état et l’accusé viennent du serveur. Aucun nouveau calcul de progression ou d’XP n’est ajouté.
 
-## Deuxième passe / tranche F : messagerie textuelle native
+## Deuxième passe / tranche F : messagerie textuelle native — reçue en DEVELOPMENT
 
-Le code candidat adapte les routes Web chat GET/POST et inbox au JWT de session Clerk natif vérifié par la frontière existante, et construit le client Supabase RLS avec ce même JWT ; la branche cookie historique reste intacte. Les fonctions canoniques d'autorisation, de vérification de destinataire, de quota, de résolution de discussion et d'envoi/fanout sont conservées. Le périmètre textuel mobile comprend six salons communautaires explicites (jamais le salon SPOGOMI historique), les conversations DM existantes et les discussions d'action autorisées. Le client projette uniquement le contenu textuel et l'état de lecture ; les médias, sondages, nouveaux contacts, espaces SPOGOMI et fils spécialisés gardent leur pont Web. Réseau et fiche d'action raccordent les écrans ; la pagination conserve le curseur serveur, les réponses d'une autre session sont refusées, l'envoi exige un accusé réel et un échec ambigu n'est pas automatiquement rejoué. Le serveur de messagerie standard ne fournit pas de clé idempotente générique : une décision manuelle après actualisation peut encore doubler un message. La liste DM reste la projection bornée seulement par le contrat RPC courant, le rendu est progressif. La réception exige les tests route auth/RLS, quotas, exclusion/retrait, changement de compte, historique, erreurs et absence de fuite des salons événementiels après réception du chantier messagerie-ui ; ne pas intégrer aveuglément en parallèle les candidats communs. Les preuves runtime et DB restent NOT_RUN.
+Les routes GET/POST Chat et inbox acceptent le JWT Clerk natif vérifié et utilisent ce même token pour le client Supabase RLS ; la branche cookie Web reste inchangée. Autorisations, vérification des destinataires, limites, résolution de discussion, RPC et fanout restent canoniques. Le mobile expose les six salons communautaires explicites, les DM existants et les discussions d'action autorisées. Il conserve les curseurs serveur, vérifie le propriétaire après transport, attend l'accusé d'envoi ou de lecture et efface l'affichage privé ainsi que le brouillon sur erreur jusqu'à relecture. Le POST n'a pas d'idempotence générique : un accusé ambigu n'est pas rejoué automatiquement. Réseau et détail d'action ont une entrée native. Médias, sondages, nouveaux contacts et fils spécialisés restent sur le Web. Tests ciblés simulés : contrat/session et routes de lecture/écriture (85 tests web) ; les suites mobile ciblées (43 tests) couvrent contrat, navigation/changement de compte, progression, Account, actions et erreurs privées Chat. Aucune preuve PostgreSQL/RLS dédiée ni session Android/iOS réelle n'est revendiquée.
 
-## Réception tranche G : bilan quantitatif natif
+## Réception tranche G : bilan quantitatif natif — reçu en DEVELOPMENT
 
 Le panneau mobile édite via `/api/actions/:actionId` le contrat Actions canonique reçu : `collectionDeclaration` version 1, mode simple ou détaillé, masse totale, méthode et données finales des participants. Une masse inconnue n'est jamais convertie en zéro; le serveur vérifie les limites, la cohérence de ventilation, la provenance et `finalizationEligible`. Le client envoie la révision lue; la route rejette une révision dépassée avant la préparation, et la persistance garde son CAS `updated_at`. Mégots, photos et géométrie restent sous leurs propriétaires existants et ne sont pas inclus dans le PATCH. L'accusé est suivi d'une relecture de phase, mesure et déclaration. Aucun calcul scientifique, import ou stockage hors ligne n'est ajouté.
 
-## Réception tranche H : participation exacte, progression hors périmètre
+## Réception tranche H : participation exacte et progression Compte native — reçue en DEVELOPMENT
 
-Depuis la fiche, le panneau charge la projection privée de l'action exacte par `/api/mobile/actions/:actionId`, reprend `requestFutureAction`, `cancelFutureAction` et `claimPastAction`, vérifie l'intention permise pour cette action avant écriture et exige un accusé recevable avant rafraîchissement. Les RPC et états existants restent propriétaires des décisions finales. L'ouverture du pont Web ne vaut jamais inscription. La progression, les graphes de Compte et les XP restent hors périmètre.
+Depuis la fiche, le panneau charge la projection privée de l'action exacte par `/api/mobile/actions/:actionId`, reprend `requestFutureAction`, `cancelFutureAction` et `claimPastAction`, vérifie l'intention permise pour cette action avant écriture et exige un accusé recevable avant rafraîchissement. Les RPC et états existants restent propriétaires des décisions finales. L'ouverture du pont Web ne vaut jamais inscription. Le Compte lit `loadUserProgressionStats`, distingue masse pesée, estimation visuelle et méthodes non classées, et projette le taux de validation, la couverture et jusqu'à 30 missions GPS terminées datées UTC. Le client n'ajoute aucun calcul XP ou d'impact. Aucun parcours n'écrit de progression réelle.
 
 ## Réception intégrée ciblée des contrats (2 décembre 2026)
 
 Les contrats notifications, géométrie et participation reçus précédemment sont consommés par les flux runtime existants. Pour C/D, dix suites Vitest ciblées passaient alors dans cette réception (42 tests), avec `mobile:typecheck`, `mobile:security` (31 tests) et `mobile:lint`. Aucun moteur métier, endpoint, migration, permission ou système de push n'a été ajouté. La couverture V8 reste informative.
 
-Les chiffres historiques de la réception précédente ne sont pas réutilisés comme preuve du candidat courant. Ces validations locales ne prouvent pas l'acceptation d'une session Clerk réelle ni le rendu Android/iOS. La preuve PostgreSQL/RLS C/D obtenue ensuite est consignée aux sections C et D. Les artefacts consommés des tranches E/G/H sont retirés du manifeste; les candidats de messagerie/progression restent intacts et hors de ce lot.
+Les chiffres historiques de la réception précédente ne sont pas réutilisés comme preuve du candidat courant. Les validations de F/H sont des suites locales ciblées; elles ne prouvent pas l'acceptation sur appareil ni une preuve PostgreSQL/RLS dédiée. La preuve C/D déjà consignée reste propre à ces contrats. Le manifeste conserve 3 artefacts candidats non consommés (README, règles mobile et finalisation GPS); les 16 artefacts F/H consommés ont été supprimés.

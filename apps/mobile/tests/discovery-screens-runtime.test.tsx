@@ -8,6 +8,7 @@ import { commonNativeComponents, nativeComponent } from './support/native-compon
 const state = vi.hoisted(() => ({ share: vi.fn(async () => ({ action: 'sharedAction' })), alert: vi.fn(), calls: [] as string[], fetches: [] as Array<{ url: string; init?: RequestInit }> }))
 
 vi.mock('react-native', () => ({ ...commonNativeComponents(), Alert: { alert: state.alert }, Share: { share: state.share } }))
+vi.mock('../features/chat/mobile-chat-screen', () => ({ MobileChatScreen: nativeComponent('MobileChatScreen') }))
 vi.mock('react-native-maps', () => ({ default: nativeComponent('MapView'), Marker: nativeComponent('Marker') }))
 vi.mock('../shared/ui/geometry-preview-map', () => ({ GeometryPreviewMap: nativeComponent('GeometryPreviewMap') }))
 import { HomeScreen } from '../features/discovery/home-screen'
@@ -119,7 +120,10 @@ describe('public discovery screens and request lifecycle', () => {
     expect(renderer.root.findAll(node => textContent(node).includes('Collectif Nord'))).not.toHaveLength(0)
     await act(async () => { callTestHandler(button(renderer, 'Annuaire complet sur le Web'), 'onPress') })
     expect(openWeb).toHaveBeenCalledWith('/sections/annuaire')
-    await act(async () => { callTestHandler(button(renderer, 'Messagerie sur le Web'), 'onPress') })
+    await act(async () => { callTestHandler(button(renderer, 'Messagerie native'), 'onPress') })
+    expect(renderer.root.findAll(node => String(node.type) === 'MobileChatScreen')).not.toHaveLength(0)
+    await act(async () => { callTestHandler(button(renderer, 'Retour au réseau'), 'onPress') })
+    await act(async () => { callTestHandler(button(renderer, 'Autres discussions sur le Web'), 'onPress') })
     expect(openWeb).toHaveBeenCalledWith('/sections/messagerie')
     await act(async () => { callTestHandler(button(renderer, 'Événements'), 'onPress'); await new Promise(resolve => setTimeout(resolve, 0)) })
     expect(renderer.root.findAll(node => textContent(node).includes('Atelier 1'))).not.toHaveLength(0)
