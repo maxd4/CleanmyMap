@@ -39,7 +39,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
   const localAgeBand = cookieConsentStorage.read()?.ageBand ?? "unknown";
 
   useEffect(() => {
-    if (!isClerkLoaded || !isSignedIn) return;
+    if (!hasConsent || !isClerkLoaded || isSignedIn !== true) return;
 
     let active = true;
     void fetch("/api/account/age-band", { cache: "no-store" })
@@ -66,7 +66,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [isClerkLoaded, isSignedIn, localAgeBand, user?.id]);
+  }, [hasConsent, isClerkLoaded, isSignedIn, localAgeBand, user?.id]);
 
   const optionalAnalyticsAllowed =
     hasConsent &&

@@ -13,7 +13,10 @@ vi.mock("@/components/posthog-provider", () => ({
   useOptionalAnalyticsEligibility: optionalAnalyticsEligibilityMock,
 }));
 
-import { ConditionalAnalytics } from "./conditional-analytics";
+import {
+  CONDITIONAL_ANALYTICS_CONFIG,
+  ConditionalAnalytics,
+} from "./conditional-analytics";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -25,6 +28,13 @@ afterEach(() => {
 });
 
 describe("ConditionalAnalytics", () => {
+  it("keeps Vercel tracking in production mode and samples Speed Insights", () => {
+    expect(CONDITIONAL_ANALYTICS_CONFIG).toEqual({
+      analyticsMode: "production",
+      speedInsightsSampleRate: 0.25,
+    });
+  });
+
   it("renders nothing when analytics consent is missing", () => {
     hasAnalyticsConsentMock.mockReturnValue(false);
 

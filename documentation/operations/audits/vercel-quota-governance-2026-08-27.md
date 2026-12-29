@@ -68,6 +68,52 @@ Ce guide se concentre sur les surfaces Vercel que CleanMyMap utilise réellement
 - `Fluid Memory` / mémoire provisionnée des fonctions
 - `Fast Data Transfer`
 
+## OPT-028 — mesures de build et garde-fous
+
+`npm run check:vercel-build-artifacts -w apps/web` lit les sorties du build Next Web et
+mesure les routes générées, routes prérendues/dynamiques, octets des bundles
+serveur, fichiers statiques, chunks client, assets publics, source maps et
+durée couverte par la trace Next. `npm run build -w apps/web` le lance après la
+génération Next et avant la publication des source maps par Sentry, dans la lane
+build Web CI. L'audit
+échoue si les manifests requis manquent ou sont invalides; il ne transforme pas
+une sortie absente en zéro.
+
+Le total `Deployment Storage local estimate` additionne `.next/server`,
+`.next/static` et `apps/web/public`, en retirant les source maps que le pipeline
+supprime avant déploiement. C'est un proxy local de taille de sortie,
+pas une mesure du stockage facturé Vercel : métadonnées de déploiement,
+déduplication et comptabilisation du fournisseur ne sont pas observées par ce
+checkout. La trace Next fournit une durée du build observé, pas la durée Vercel
+du déploiement. Les mesures servent de points de comparaison CI; aucun seuil
+budgétaire durable n'est établi avant de rattacher une baseline à un build du
+candidat exact.
+
+Une lecture locale du `.next` déjà présent a mesuré 366 routes générées,
+32 routes prérendues, 0 route dynamique, 43,5 MiB sous `server`, 25,9 MiB sous
+`static`, 19,2 MiB de chunks client, 26,7 MiB d'assets publics, 77,6 MiB de
+source maps sous `.next` (dont 0 map dans `server` et `static` après nettoyage)
+et 93 228 ms de trace. Le SHA source de cet artefact n'est pas
+établi : ces chiffres sont une observation de travail, pas une baseline ni une
+preuve sur le candidat publié.
+
+L'inventaire actuel de `revalidatePath` ne contient que deux chemins ciblés
+pour le répertoire publié des partenaires. Les caches `unstable_cache` ont des
+clés bornées pour les classements; le cache unifié d'actions inclut un hash des
+IDs de scope, donc ses cardinalités réelles restent à mesurer par trafic. Ne
+pas réduire ces clés sans préserver les scopes et l'isolation des résultats.
+`next.config.ts` ne fixe pas `deviceSizes` / `imageSizes`; les transformations
+peuvent donc produire plusieurs tailles et deux formats (`avif`, `webp`). Le
+volume réel de variantes n'est pas observable dans le build local et doit être
+mesuré depuis la télémétrie Vercel avant d'attribuer un coût.
+
+`ConditionalAnalytics` reste suspendu sans consentement et utilise désormais
+le mode Vercel Analytics `production` ainsi qu'un `sampleRate` Speed Insights de
+`0.25`. Le provider d'éligibilité ne demande plus la tranche d'âge serveur
+avant consentement; l'éligibilité mineur déjà en place continue de bloquer les
+trackers. `apps/web/vercel.json` conserve `git.deploymentEnabled: false` : la
+publication reste réservée au publisher canonique.
+
 ## Ce que mesure chaque quota
 
 | Quota | Ce que Vercel mesure | Pourquoi cela compte dans CleanMyMap |

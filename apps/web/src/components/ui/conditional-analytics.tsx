@@ -27,6 +27,11 @@ const DeferredSpeedInsights = dynamic(
   { ssr: false, loading: () => null },
 );
 
+export const CONDITIONAL_ANALYTICS_CONFIG = {
+  analyticsMode: "production",
+  speedInsightsSampleRate: 0.25,
+} as const;
+
 export function ConditionalAnalytics() {
   const hasConsent = useSyncExternalStore(
     subscribeAnalyticsConsent,
@@ -42,8 +47,8 @@ export function ConditionalAnalytics() {
   return (
     <>
       <DeferredProjectPageviewTracker />
-      <DeferredVercelAnalytics />
-      <DeferredSpeedInsights />
+      <DeferredVercelAnalytics mode={CONDITIONAL_ANALYTICS_CONFIG.analyticsMode} />
+      <DeferredSpeedInsights sampleRate={CONDITIONAL_ANALYTICS_CONFIG.speedInsightsSampleRate} />
     </>
   );
 }
