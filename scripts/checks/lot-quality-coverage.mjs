@@ -6,7 +6,7 @@ import path from "node:path";
 import { isInstrumentableCoveragePath } from "./coverage-policy.mjs";
 import { escapeCoverageGlobPath } from "../ci/targeted-web-coverage-command.mjs";
 
-const COVERAGE_TIMEOUT_MS = 300_000;
+const COVERAGE_TIMEOUT_MS = 600_000;
 const COVERAGE_BATCH_SIZE = 4;
 
 function runtimeEntries(files) {
@@ -47,11 +47,44 @@ function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
 }
 
+function summarizeVitestFailures(report, root) {
+  const failures = [];
+  for (const suite of report?.testResults ?? []) {
+    const failedTests = (suite.assertionResults ?? []).filter((test) => test.status === "failed");
+    for (const test of failedTests) {
+      const message = (test.failureMessages ?? []).join("\n");
+      const line = message.match(/\.(?:[cm]?[jt]sx?):(\d+):\d+/)?.[1];
+      const file = path.relative(root, suite.name).replaceAll("\\", "/");
+      const summary = message.split(/\r?\n/, 1)[0]?.trim() || "assertion failed";
+      failures.push(`${file}${line ? `:${line}` : ""} — ${test.fullName}: ${summary.slice(0, 180)}`);
+    }
+    if (failedTests.length === 0 && (suite.status === "failed" || suite.message)) {
+      const file = path.relative(root, suite.name).replaceAll("\\", "/");
+      const summary = String(suite.message ?? "suite failed").split(/\r?\n/, 1)[0]?.trim();
+      failures.push(`${file} — ${summary.slice(0, 180)}`);
+    }
+  }
+  const shown = failures.slice(0, 5);
+  if (failures.length > shown.length) shown.push(`and ${failures.length - shown.length} more failure(s)`);
+  return shown.join("; ");
+}
+
+function failedVitestDetail(result, report, root, timeout) {
+  if (result?.error) {
+    return String(result.error.message) + "; timeout=" + timeout + "ms; stdout="
+      + Buffer.byteLength(result.stdout ?? "") + "B; stderr=" + Buffer.byteLength(result.stderr ?? "") + "B";
+  }
+  const testFailures = summarizeVitestFailures(report, root);
+  if (testFailures) return testFailures;
+  const output = [result?.stderr, result?.stdout].filter(Boolean).join("\n").trim();
+  return output.slice(0, 400) || "Vitest failed without stdout or stderr";
+}
+
 function buildCommand({ root, scope, entries, reportsDirectory, reportFile, workspaceRoot }) {
   const runtimeFiles = entries.map((entry) => entry.relativePath);
   const args = [path.join(root, "node_modules", "vitest", "vitest.mjs")];
   if (scope === "mobile") args.push("--config", "vitest.config.ts", "--configLoader", "runner");
-  args.push("related", ...runtimeFiles, "--run", "--passWithNoTests", "--maxWorkers=4",
+  args.push("related", ...runtimeFiles, "--run", "--passWithNoTests", "--maxWorkers=2",
     "--coverage", "--coverage.provider=v8", "--coverage.reporter=json-summary",
     `--coverage.reportsDirectory=${reportsDirectory}`, `--reporter=json`, `--outputFile=${reportFile}`);
   for (const entry of entries) args.push(`--coverage.include=${escapeCoverageGlobPath(entry.relativePath, workspaceRoot)}`);
@@ -109,8 +142,9 @@ export async function runCoverageFloor({ root = process.cwd(), files = [], vites
           timeout: COVERAGE_TIMEOUT_MS });
         const report = readJson(reportFile);
         if (result?.error || (result?.status ?? 1) !== 0) {
-          const detail = result?.error?.message ?? String(result?.stderr ?? result?.stdout ?? "Vitest failed").trim().slice(0, 400);
-          findings.push(...batch.map(({ file }) => failedFinding(file, "NOT_MEASURED", `tests V8 échoués (${detail || "exit non nul"})`)));
+          const detail = failedVitestDetail(result, report, root, COVERAGE_TIMEOUT_MS);
+          const reason = "tests V8 échoués (" + detail + ")";
+          findings.push(...batch.map(({ file }) => failedFinding(file, "NOT_MEASURED", reason)));
           continue;
         }
         if (!report || !Array.isArray(report.testResults) || report.testResults.length === 0) {

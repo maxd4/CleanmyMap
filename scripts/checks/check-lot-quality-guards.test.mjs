@@ -166,10 +166,10 @@ test("coverage runner invokes related V8 tests for only the selected runtime fil
   assert.equal(report.status, "PASS");
   assert.deepEqual(command.files, [file]);
   assert.equal(command.args.includes("related"), true);
-  assert.equal(command.args.includes("--maxWorkers=4"), true);
+  assert.equal(command.args.includes("--maxWorkers=2"), true);
   assert.equal(command.args.some((arg) => arg.startsWith("--coverage.include=")), true);
   assert.equal(command.args.some((arg) => arg.includes("value.test.ts")), false);
-  assert.equal(command.timeout, 300_000);
+  assert.equal(command.timeout, 600_000);
 });
 
 test("coverage runner batches larger runtime lots and aggregates every measured file", async (t) => {
@@ -194,10 +194,36 @@ test("coverage runner batches larger runtime lots and aggregates every measured 
   } });
 
   assert.deepEqual(calls.map((batch) => batch.length), [4, 4, 3]);
-  assert.deepEqual(timeouts, [300_000, 300_000, 300_000]);
+  assert.deepEqual(timeouts, [600_000, 600_000, 600_000]);
   assert.deepEqual(calls.flat(), files);
   assert.equal(report.status, "PASS");
   assert.deepEqual(report.measuredFiles, files);
+});
+
+test("coverage runner reports the failed related test from Vitest JSON output", async (t) => {
+  const root = repository(t);
+  const file = "apps/web/src/lib/value.ts";
+  const failingTest = path.resolve(root, "apps/web/src/components/value.test.tsx");
+  write(root, file, "export const value = 1;\n");
+  const report = await runCoverageFloor({ root, files: [file], vitestRunner: async ({ args, cwd }) => {
+    const reportPath = args.find((arg) => arg.startsWith("--outputFile=")).slice("--outputFile=".length);
+    fs.mkdirSync(path.dirname(path.resolve(cwd, reportPath)), { recursive: true });
+    fs.writeFileSync(path.resolve(cwd, reportPath), JSON.stringify({ testResults: [{
+      name: failingTest,
+      status: "failed",
+      assertionResults: [{
+        status: "failed",
+        fullName: "value remains available",
+        failureMessages: [`AssertionError: expected 0 to be 1\n    at ${failingTest}:12:3`],
+      }],
+    }] }));
+    return { status: 1, stdout: "JSON report written", stderr: "" };
+  } });
+
+  assert.equal(report.status, "FAIL");
+  assert.match(report.findings[0].reason, /apps\/web\/src\/components\/value\.test\.tsx:12/);
+  assert.match(report.findings[0].reason, /value remains available/);
+  assert.match(report.findings[0].reason, /expected 0 to be 1/);
 });
 
 test("coverage runner returns NOT_MEASURED when no directly linked test runs", async (t) => {
