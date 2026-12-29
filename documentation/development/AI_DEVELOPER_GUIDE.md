@@ -142,24 +142,32 @@ Cet index oriente vers les sources réelles ; il ne définit pas leurs contrats
 et ne prouve pas l'exhaustivité des consommateurs.
 
 1. Identifier le workspace, le contrat, le parcours et les risques. Lire
-   intégralement les règles racine et scoped applicables. Partir de
-   [l'index lib Web](../../apps/web/src/lib/README.md) ou du
-   [README Mobile](../../apps/mobile/README.md).
+   intégralement les règles racine et scoped applicables. Les entrées principales
+   sont l'[index lib Web](../../apps/web/src/lib/README.md), le
+   [README Mobile](../../apps/mobile/README.md), les règles scoped
+   [API](../../apps/web/src/app/api/AGENTS.md),
+   [Supabase](../../apps/web/supabase/AGENTS.md),
+   [scripts](../../scripts/AGENTS.md) et
+   [documentation](../AGENTS.md).
 2. Ouvrir le README du domaine lorsqu'il existe, puis rechercher les symboles
-   propriétaires, leurs dépendances, callers et consommateurs.
-3. Réutiliser le graphe d'imports existant et ses sélecteurs bornés :
-   `npm run audit:repository -- import-graph --ref <SHA> --source git --output artifacts/architecture-import-graph.json`,
-   `npm run query:architecture-import-graph -- artifacts/architecture-import-graph.json <chemin-ou-dossier> <SHA> 20`,
-   `npm run discover:related-tests -- artifacts/architecture-import-graph.json <SHA> <cible...>`,
-   `npm run audit:mobile-api-discovery -- <SHA>` et `npm run audit:operations-discovery -- <SHA>`.
-   Ces sélecteurs exigent un SHA complet (40 hex) et une provenance Git vérifiée,
-   bornent les listes et excluent les arêtes internes d'un dossier. Limite : arêtes
-   statiques directes uniquement (hors appels HTTP/RPC par chaîne littérale).
+   propriétaires, dépendances, callers et consommateurs. Les README orientent ;
+   les contrats restent dans leurs owners spécialisés.
+3. Pour analyser un SHA donné, produire un graphe Git exact via le routeur
+   existant (la famille `repository/import-graph` délègue au générateur) :
+   `npm run audit:repository -- import-graph --ref=<SHA> --source=git --output=artifacts/architecture-import-graph.json`.
+   Puis lancer les sélecteurs :
+   `npm run query:architecture-import-graph -- artifacts/architecture-import-graph.json <chemin-ou-dossier> <SHA> 20` et
+   `npm run discover:related-tests -- artifacts/architecture-import-graph.json <SHA> <cible...>`.
+   Ils exigent le SHA de `--ref`, sa provenance Git vérifiée et le périmètre des
+   surfaces ; les candidats sont triés et bornés (20 par groupe, 20 cibles,
+   8 groupes de surface). Le graphe contient les surfaces Web et
+   Mobile, avec arêtes d'import statiques uniquement. Pour API/RPC/SQL et
+   opérations, compléter par `npm run audit:mobile-api-discovery -- <SHA>` et
+   `npm run audit:operations-discovery -- <SHA>` quand ces périmètres s'appliquent.
 4. Compléter les imports statiques par la recherche des routes HTTP, RPC,
    tables, clés de stockage, jobs, imports dynamiques et références littérales.
-   Pour découvrir les sources du checkout courant, privilégier `rg` ou
-   `git grep`, puis lire directement les owners selon la récupération
-   progressive N0→N5 de [la gouvernance mémoire](../operations/agent-memory-governance.md).
+   Pour le checkout courant, privilégier `rg` ou `git grep`, puis lire les owners
+   selon la récupération progressive N0→N5 de [la gouvernance mémoire](../operations/agent-memory-governance.md).
    QMD n'est plus maintenu ni utilisé par défaut. GitNexus reste une aide
    facultative selon TESTING.md.
 5. Lire les tests pertinents et les contrats CURRENT propriétaires. La
@@ -168,41 +176,6 @@ et ne prouve pas l'exhaustivité des consommateurs.
 
 ### Carte de découverte Web
 
-| Domaine (nom de dossier) | Point d'entrée | Orientation existante |
-|---|---|---|
-| actions | [Dossier](../../apps/web/src/lib/actions/) | [README local](../../apps/web/src/lib/actions/README.md) (cycle pré-action/post-action, publication, annulation, signalement) |
-| community | [Dossier](../../apps/web/src/lib/community/) | [README local](../../apps/web/src/lib/community/README.md) |
-| gamification | [Dossier](../../apps/web/src/lib/gamification/) | [README local](../../apps/web/src/lib/gamification/README.md) |
-| spogomi | [Dossier](../../apps/web/src/lib/spogomi/) | [README local](../../apps/web/src/lib/spogomi/README.md) (admissions, équipes, résultats, lifecycle) |
-| reports | [Dossier](../../apps/web/src/lib/reports/) | [README local](../../apps/web/src/lib/reports/README.md) (génération, historique, publication publique) |
-| route | [Dossier](../../apps/web/src/lib/route/) | [README local](../../apps/web/src/lib/route/README.md) |
-| learning | [Dossier](../../apps/web/src/lib/learning/) | [README local](../../apps/web/src/lib/learning/README.md) |
-| chat | [Dossier](../../apps/web/src/lib/chat/) | [README local](../../apps/web/src/lib/chat/README.md) (discussions d'action, canaux, sondages, DM) |
-| auth | [Dossier](../../apps/web/src/lib/auth/) | [README local](../../apps/web/src/lib/auth/README.md) |
-| supabase | [Dossier](../../apps/web/src/lib/supabase/) | [README local](../../apps/web/src/lib/supabase/README.md) |
-| geo | [Dossier](../../apps/web/src/lib/geo/) | [README local](../../apps/web/src/lib/geo/README.md) |
-| partners | [Dossier](../../apps/web/src/lib/partners/) | [README local](../../apps/web/src/lib/partners/README.md) (annuaire partenaires, onboarding) |
-| environmental-impact-estimator | [Dossier](../../apps/web/src/lib/environmental-impact-estimator/) | [README local](../../apps/web/src/lib/environmental-impact-estimator/README.md) |
-| impact | [Dossier](../../apps/web/src/lib/impact/) | Indicateurs d'impact et facteurs scientifiques (`../scientific-indicators/` et `apps/web/src/lib/impact/`) |
-| missions | [Dossier](../../apps/web/src/lib/missions/) | [README local](../../apps/web/src/lib/missions/README.md) (relai web `mission-access.ts`, owner mobile dans `apps/mobile/README.md`) |
-| notifications | [Dossier](../../apps/web/src/lib/notifications/) | Préférences et cibles de notifications in-app (`app_notifications`) |
-| pilotage | [Dossier](../../apps/web/src/lib/pilotage/) | Projections de pilotage et synthèse territoriale |
-| funding | [Dossier](../../apps/web/src/lib/funding/) | Suivi des contributions et transparence financière (`funding_contributions`) |
-| services | [Dossier](../../apps/web/src/lib/services/) | Adaptateurs de services externes (emails, webhooks) |
-| validation | [Dossier](../../apps/web/src/lib/validation/) | Schémas de validation partagés aux frontières HTTP |
-| http | [Dossier](../../apps/web/src/lib/http/) | Helpers HTTP, en-têtes cache/sécurité et réponses API |
-| persistence | [Dossier](../../apps/web/src/lib/persistence/) | Stores serveur/locaux (`runtime-store.ts`, `local-record-store.ts`) |
-| storage | [Dossier](../../apps/web/src/lib/storage/) | Contrats de stockage client/serveur |
-| time | [Dossier](../../apps/web/src/lib/time/) | Conversions UTC / `Europe/Paris` et fuseaux IANA |
-| waste | [Dossier](../../apps/web/src/lib/waste/) | Référentiel des catégories et facteurs de déchets |
-| maps | [Dossier](../../apps/web/src/components/maps/) | Utilitaires cartographiques Leaflet et tuiles |
-| pdf-export | [Dossier](../../apps/web/src/lib/pdf-export/) | Génération PDF bas niveau (`simple-pdf.ts`) consommée par `reports/` |
-| admin | [Dossier](../../apps/web/src/lib/admin/) | [README local](../../apps/web/src/lib/admin/README.md) (modération, creator-inbox, audit) |
-| account | [Dossier](../../apps/web/src/lib/account/) | Profils, rôles actifs, preuves d'engagement et suppression de compte |
-| data | [Dossier](../../apps/web/src/lib/data/) | Synchronisation locale et reprise de données historiques |
-
-Les autres domaines restent accessibles depuis l'index lib Web. Un README
-absent ne justifie pas automatiquement une nouvelle fiche. Enrichir l'owner
-documentaire si une ambiguïté réelle ne peut être levée par l'inventaire
-généré. Pour les données, partir de [Database](../database/README.md) ; pour
-les chaînes d'usage, de [la matrice de traçabilité](../architecture/traceability-matrix.md).
+Les sous-domaines et leurs README restent indexés par le seul
+[README lib Web](../../apps/web/src/lib/README.md) ; les consommateurs et tests
+réels se découvrent depuis le graphe borné ci-dessus.

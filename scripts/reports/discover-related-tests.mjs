@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { VITEST_GROUPS } from "../checks/validation-policy.mjs";
 
+const MAX_TARGETS = 20;
+const MAX_SURFACES = 8;
+
 function verifyCommitSha(root, sha) {
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("Full 40-hex Git SHA required");
   const resolved = execFileSync(gitExecutable(), ["rev-parse", "--verify", `${sha}^{commit}`], {
@@ -16,11 +19,41 @@ function verifyCommitSha(root, sha) {
   if (resolved !== sha) throw new Error(`Commit SHA mismatch: ${sha} resolved to ${resolved}`);
 }
 
-export function discoverRelatedTests(graph, sha, targets, options = {}) {
-  const { depth = 3, limit = 50 } = options;
-  if (!/^[a-f0-9]{40}$/.test(sha) || graph?.gitSha !== sha || graph?.provenance?.verified !== true || graph?.provenance?.measuredSource !== "git" || graph?.report !== "architecture-import-graph" || graph?.schemaVersion !== 1) throw new Error("Git graph provenance mismatch");
+function validateGraphProvenance(graph, sha) {
+  if (
+    !/^[a-f0-9]{40}$/.test(sha)
+    || graph?.gitSha !== sha
+    || graph?.source !== "git"
+    || graph?.provenance?.gitRef !== sha
+    || graph?.provenance?.verified !== true
+    || graph?.provenance?.measuredSource !== "git"
+    || graph?.report !== "architecture-import-graph"
+    || graph?.schemaVersion !== 1
+  ) throw new Error("Git graph provenance mismatch");
+}
+
+function validateDiscoveryBounds(depth, limit, targets) {
   if (!Number.isInteger(depth) || depth < 1 || depth > 8 || !Number.isInteger(limit) || limit < 1 || limit > 200) throw new Error("Invalid discovery bounds");
-  if (!Array.isArray(graph.nodes) || !Array.isArray(graph.edges) || !Array.isArray(targets) || !targets.length) throw new Error("Invalid graph or targets");
+  if (targets.length > MAX_TARGETS) throw new Error(`At most ${MAX_TARGETS} targets are supported`);
+}
+
+function validateGraphPerimeter(graph) {
+  if (!Array.isArray(graph.surfaces) || !graph.surfaces.length
+    || graph.surfaces.some((surface) => typeof surface.id !== "string" || typeof surface.root !== "string")) throw new Error("Invalid graph perimeter");
+  const inPerimeter = (filePath) => graph.surfaces.some(({ root }) => !root || filePath.startsWith(`${root}/`));
+  if (graph.nodes.some((node) => typeof node.path !== "string" || !inPerimeter(node.path))) throw new Error("Graph node outside declared perimeter");
+}
+
+function validateDiscoveryInputs(graph, sha, targets, depth, limit) {
+  if (!Array.isArray(graph?.nodes) || !Array.isArray(graph?.edges) || !Array.isArray(targets) || !targets.length) throw new Error("Invalid graph or targets");
+  validateGraphProvenance(graph, sha);
+  validateDiscoveryBounds(depth, limit, targets);
+  validateGraphPerimeter(graph);
+}
+
+export function discoverRelatedTests(graph, sha, targets, options = {}) {
+  const { depth = 3, limit = 20 } = options;
+  validateDiscoveryInputs(graph, sha, targets, depth, limit);
   const nodes = new Map(graph.nodes.map((n) => [n.path, n]));
   const reverse = new Map();
   for (const edge of graph.edges) {
@@ -46,18 +79,21 @@ export function discoverRelatedTests(graph, sha, targets, options = {}) {
     .sort((a, b) => a.importDistance - b.importDistance || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const runtime = graph.nodes.filter((n) => n.sourceKind === "runtime" && distances.has(n.path) && distances.get(n.path) > 0).map((n) => ({ path: n.path, surface: n.surface, importDistance: distances.get(n.path) }))
     .sort((a, b) => a.importDistance - b.importDistance || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const surfaces = [...new Set(tests.map((t) => t.surface ?? "unknown"))].sort();
   const bySurface = {};
-  for (const surface of [...new Set(tests.map((t) => t.surface ?? "unknown"))].sort()) {
+  for (const surface of surfaces.slice(0, MAX_SURFACES)) {
     const list = tests.filter((t) => (t.surface ?? "unknown") === surface);
     bySurface[surface] = { total: list.length, items: list.slice(0, limit), omitted: Math.max(0, list.length - limit) };
   }
   return {
     sourceSha: sha,
+    graphSurfaces: graph.surfaces.map(({ id, root }) => ({ id, root })),
     targets: uniqueTargets,
     missingTargets,
     depth,
     limit,
     testCandidates: bySurface,
+    testCandidateSurfaces: { total: surfaces.length, items: surfaces.slice(0, MAX_SURFACES), omitted: Math.max(0, surfaces.length - MAX_SURFACES) },
     runtimeConsumers: { total: runtime.length, items: runtime.slice(0, limit), omitted: Math.max(0, runtime.length - limit) },
     mandatoryPolicyGroups: Object.keys(VITEST_GROUPS),
     depthBoundary: [...distances.values()].some((d) => d === depth),

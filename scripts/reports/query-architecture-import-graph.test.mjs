@@ -6,8 +6,11 @@ const sha = "a".repeat(40);
 const graph = {
   "schemaVersion": 1,
   "report": "architecture-import-graph",
+  "source": "git",
   "gitSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "surfaces": [{ "id": "web", "root": "apps/web/src" }],
   "provenance": {
+    "gitRef": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "verified": true,
     "measuredSource": "git"
   },
@@ -79,4 +82,7 @@ test("rejects stale, unverified or invalid inputs", () => {
   assert.throws(() => queryGraph({...graph, provenance: {verified: false}}, "apps/web/src/lib/a", sha), /provenance/);
   assert.throws(() => queryGraph(graph, "apps/web/src/lib/a", sha, 0), /limit/);
   assert.throws(() => queryGraph(graph, "../a", sha), /relative/);
+  assert.throws(() => queryGraph({ ...graph, source: "worktree" }, "apps/web/src/lib/a", sha), /provenance/);
+  assert.throws(() => queryGraph({ ...graph, provenance: { ...graph.provenance, gitRef: "b".repeat(40) } }, "apps/web/src/lib/a", sha), /provenance/);
+  assert.throws(() => queryGraph({ ...graph, nodes: [...graph.nodes, { path: "scripts/outside.mjs", sourceKind: "runtime" }] }, "apps/web/src/lib/a", sha), /perimeter/);
 });

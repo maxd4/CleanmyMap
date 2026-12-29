@@ -5,7 +5,9 @@ import { discoverRelatedTests } from "./discover-related-tests.mjs";
 const sha = "a".repeat(40);
 const graph = {
   gitSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  provenance: { verified: true, measuredSource: "git" },
+  provenance: { gitRef: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", verified: true, measuredSource: "git" },
+  source: "git",
+  surfaces: [{ id: "web", root: "" }],
   schemaVersion: 1,
   report: "architecture-import-graph",
   nodes: [
@@ -46,4 +48,24 @@ test("rejects stale reports and invalid edges or bounds", () => {
   assert.throws(() => discoverRelatedTests(graph, "b".repeat(40), ["a.ts"]), /provenance/);
   assert.throws(() => discoverRelatedTests(graph, sha, ["a.ts"], { depth: 0 }), /bounds/);
   assert.throws(() => discoverRelatedTests({ ...graph, edges: [{ from: "absent", to: "a.ts" }] }, sha, ["a.ts"]), /edge/);
+  assert.throws(() => discoverRelatedTests({ ...graph, source: "worktree" }, sha, ["a.ts"]), /provenance/);
+  assert.throws(() => discoverRelatedTests({ ...graph, provenance: { ...graph.provenance, gitRef: "b".repeat(40) } }, sha, ["a.ts"]), /provenance/);
+  assert.throws(() => discoverRelatedTests(graph, sha, Array.from({ length: 21 }, (_, index) => `target-${index}`)), /At most 20/);
+  assert.throws(() => discoverRelatedTests({ ...graph, surfaces: [{ id: "web", root: "src" }] }, sha, ["a.ts"]), /perimeter/);
+});
+
+test("bounds and reports the number of surface groups deterministically", () => {
+  const manySurfaces = Array.from({ length: 10 }, (_, index) => ({ path: `t${index}.test.ts`, surface: `surface-${index}`, sourceKind: "test" }));
+  const expanded = {
+    ...graph,
+    surfaces: [...graph.surfaces, ...manySurfaces.map(({ surface }, index) => ({ id: surface, root: `extra${index}` }))],
+    nodes: [...graph.nodes, ...manySurfaces.map(({ path, surface, sourceKind }, index) => ({ path: `extra${index}/${path}`, surface, sourceKind }))],
+    edges: [...graph.edges, ...manySurfaces.map(({ path }, index) => ({ from: `extra${index}/${path}`, to: "a.ts" }))],
+  };
+  const first = discoverRelatedTests(expanded, sha, ["a.ts"]);
+  const second = discoverRelatedTests(expanded, sha, ["a.ts"]);
+  assert.deepEqual(first, second);
+  assert.deepEqual(first.testCandidateSurfaces, { total: 12, items: ["mobile", "surface-0", "surface-1", "surface-2", "surface-3", "surface-4", "surface-5", "surface-6"], omitted: 4 });
+  assert.equal(Object.keys(first.testCandidates).length, 8);
+  assert.equal(first.limit, 20);
 });
