@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { formatServerDistance, formatServerDuration } from './mission-summary'
 import type { Mission, MissionFinalizationStage } from './mission'
+import { HarvestReportPanel } from '../actions/harvest-report-panel'
 import { CompletedMissionTrackPanel } from './completed-mission-track-panel'
 
 export function MissionFinalizationScreen({ stage }: { stage: MissionFinalizationStage }) {
@@ -54,8 +55,9 @@ export function MissionCompletionScreen({
         <SummaryRow label="DISTANCE" value={formatServerDistance(mission.distance_m)} />
       </View>
 
-      <Text style={styles.subtitle}>Mission GPS enregistrée. L’aperçu du tracé, le bilan de collecte et la participation restent distincts.</Text>
+      <Text style={styles.subtitle}>Mission GPS enregistrée. Le bilan de collecte et la participation restent distincts.</Text>
       {ownerId && mission.status === 'completed' ? <CompletedMissionTrackPanel ownerId={ownerId} missionId={mission.id} /> : null}
+      {ownerId && mission.status === 'completed' && mission.action_id ? <HarvestReportPanel actionId={mission.action_id} /> : null}
       <TouchableOpacity accessibilityLabel="Revenir à l’accueil" accessibilityRole="button" style={styles.homeButton} onPress={onReturnHome}>
         <Text style={styles.homeButtonText}>REVENIR À L’ACCUEIL</Text>
       </TouchableOpacity>

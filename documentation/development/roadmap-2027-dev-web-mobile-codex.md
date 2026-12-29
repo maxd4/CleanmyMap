@@ -26,7 +26,7 @@ En 2027, **la fiabilité d'une action réelle prime sur l'ajout de fonctionnalit
 
 - **Web `CURRENT` :** application Next.js avec cartes, signalements, actions avant/après intervention, coordination, rapports PDF/JSON/CSV, pédagogie, réseau et gamification. Présence dans le code et validation sur le terrain sont deux preuves distinctes.
 - **Rapports :** moteur et historique existants ; les deux thèmes PDF `Impact` et `Scientifique` réutilisent la même composition. La qualité et la réutilisation effective auprès d'organisateurs externes restent à confirmer.
-- **Mobile :** application Expo/React Native en développement actif, `NOT_PRODUCTION_READY`. Le shell `Agir / Carte / Compte`, les parcours natifs Agir et le socle GPS/offline existent dans les contrats actuels ; les tests physiques, le background et la distribution nécessitent une validation distincte.
+- **Mobile :** application Expo/React Native en développement actif, `NOT_PRODUCTION_READY`. Le shell natif expose Accueil / Carte / Agir / Réseau / Compte ; GPS et reprise locale, Actions, signalement, bilan quantitatif, retour d'expérience, participation, messages texte, notifications et progression utilisent les owners existants. La réception intégrée, le lifecycle/background Android/iOS, les builds compatibles et la distribution nécessitent des preuves distinctes. Pause/reprise métier, feed personnalisé, push et partage avancé restent PLAN.
 - **Données :** Clerk comme identité principale ; Supabase/PostgreSQL et Storage comme persistance ; calculs métier, RLS, limites des proxys et gouvernance préservés.
 - **IA fonctionnelle :** aucune amélioration d'impact, de classification ou de décision n'est acquise simplement parce qu'un modèle pourrait l'estimer.
 
@@ -109,7 +109,7 @@ Les rangs indiquent la priorité métier, **pas onze chantiers à lancer simulta
 
 **Propriétaires :** `apps/mobile/AGENTS.md`, app Expo, passerelles `/api/mobile/`, identité et contrats GPS existants.
 
-- Revalider les trois destinations `Agir`, `Carte`, `Compte` et les parcours métier déjà implémentés, sans en créer une copie ni réécrire le backend web.
+- Revalider les cinq destinations `Accueil`, `Carte`, `Agir`, `Réseau`, `Compte` et les parcours métier déjà intégrés, sans en créer une copie ni réécrire le backend web.
 - Tester permissions et explication du GPS, carte/tracé, interruption d'activité, changement de compte, stockage owner-scoped, reprise offline, synchronisation, finalisation serveur et accès refusés.
 - Arbitrer le background headless à partir des usages et contraintes plateforme réellement constatés, sans présumer qu'il fonctionne.
 - Vérifier les exigences natives à la date du lot : `expo-doctor`, configuration, versions, autorisations Android/iOS, éventuels comptes stores, politique de confidentialité et tests sur appareils physiques.

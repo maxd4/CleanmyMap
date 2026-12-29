@@ -1,6 +1,6 @@
 # 06 | Découvrir et rejoindre une action
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL`. Famille visuelle : **Agir**. Lien matrice : `E01-E06`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT : demande, annulation et claim exacts via serveur; Android/iOS non prouvés`. Famille visuelle : **Agir**. Lien matrice : `E01-E06`.
 
 ## Objectif de la page
 

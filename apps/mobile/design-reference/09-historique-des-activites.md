@@ -1,6 +1,6 @@
 # 09 | Historique des activités
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT RÉSUMÉ / PLAN`. Famille visuelle : **Profil**. Lien matrice : `G02-G08`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT RÉSUMÉ / LIMITÉ : projection privée bornée, non exhaustive`. Famille visuelle : **Profil**. Lien matrice : `G02-G08`.
 
 ## Objectif de la page
 

@@ -38,8 +38,6 @@ Ce document complète le noyau impératif de [AGENTS.md](../../AGENTS.md). Les r
 | R06 clôture : implémenté/committé/publié/validé/migré/déployé/réceptionné distincts | [AGENTS.md — R06](../../AGENTS.md#r06--clôture) | Clôture partielle seulement sur obstacle concret; aucune preuve absente présentée comme réussite |
 | Périmètres spécialisés : GitHub Actions, Web/API, mobile, SQL, documentation, E2E, Python et scripts | [AGENTS.md — Périmètres sensibles](../../AGENTS.md#périmètres-sensibles) et fichiers scoped listés | Charger uniquement le boundary applicable; chaque sous-AGENTS reste owner de ses règles |
 | Instructions Antigravity : root injection contrôlée, règles scoped pertinentes seulement | [cleanmymap-governance.md](../../.agents/rules/cleanmymap-governance.md) | Pas de relecture répétée du root ni de chargement indiscriminé des règles scoped |
-| `documentation/specs/mobile-strava-like/candidates/apps/mobile/AGENTS.md` est un payload CANDIDAT, pas une frontière active | [check-agent-governance.mjs](../../scripts/checks/check-agent-governance.mjs), présent détail | Conservé et budgeté comme donnée; ne gouverne pas les agents tant qu'il n'est pas promu explicitement |
-
 Les corps R01, R03 et R05 reproduisent les obligations détaillées antérieures. Le noyau les résume sans en remplacer ni en affaiblir une protection.
 
 ## R01 — Détails de développement

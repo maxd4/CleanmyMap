@@ -1,6 +1,6 @@
 # 10 | Profil personnel
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL`. Famille visuelle : **Profil**. Lien matrice : `G01-G12`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL : hub Compte, sections et ponts Web identifiés`. Famille visuelle : **Profil**. Lien matrice : `G01-G12`.
 
 ## Objectif de la page
 

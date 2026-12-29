@@ -21,6 +21,8 @@ describe('mobile mission finalization UI contract', () => {
     expect(screenSource).toContain('mission.duration_s')
     expect(screenSource).toContain('mission.distance_m')
     expect(screenSource).not.toContain('Synchronisée avec le serveur')
+    expect(screenSource).toContain('<HarvestReportPanel actionId={mission.action_id} />')
+    expect(screenSource).toContain("mission.status === 'completed' && mission.action_id")
     expect(screenSource).toContain('REVENIR À L’ACCUEIL')
     expect(serviceSource).toContain("{\n        status: 'completed',\n        ended_at: new Date().toISOString(),\n      }")
     expect(serviceSource).not.toContain('distance_m:')

@@ -1,6 +1,6 @@
 # 04 | Fin de mission et saisie du bilan
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN`. Famille visuelle : **Agir**. Lien matrice : `B10-B11,C04-C10`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL : accès au bilan de l’action liée après mission terminée; participation distincte`. Famille visuelle : **Agir**. Lien matrice : `B10-B11,C04-C10`.
 
 ## Objectif de la page
 

@@ -54,8 +54,6 @@ Distinguer conçu, implémenté, testé, committé, publié, validé, migré, d�
 - Supabase/SQL : [apps/web/supabase/AGENTS.md](apps/web/supabase/AGENTS.md) et [runbook de convergence](documentation/operations/runbook-supabase-convergence.md).
 - Mobile : [apps/mobile/AGENTS.md](apps/mobile/AGENTS.md). Scripts/Git : [scripts/AGENTS.md](scripts/AGENTS.md). Documentation : [documentation/AGENTS.md](documentation/AGENTS.md). E2E : [e2e/AGENTS.md](e2e/AGENTS.md). Python : [maintenance/python/AGENTS.md](maintenance/python/AGENTS.md). GitHub Actions : [.github/AGENTS.md](.github/AGENTS.md).
 
-Le document [documentation/specs/mobile-strava-like/candidates/apps/mobile/AGENTS.md](documentation/specs/mobile-strava-like/candidates/apps/mobile/AGENTS.md) est une charge utile CANDIDATE référencée par son manifeste, pas une frontière active de règles; le lire seulement si ce candidat est consommé.
-
 ## Sécurité et publication externe
 
 Secrets côté serveur; appliquer moindre privilège. Déploiement, migration de production, suppression, notification et écriture distante en base exigent une demande explicite. Publication Git suit R05. Convergence automatique des migrations publiées suit les contrôles protégés du runbook. Déploiement Production est distinct du push et se fait sur un SHA publié selon [son runbook](documentation/operations/runbook-deploiement.md).

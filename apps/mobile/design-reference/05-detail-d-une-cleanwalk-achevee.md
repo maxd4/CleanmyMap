@@ -1,6 +1,6 @@
 # 05 | Détail d’une cleanwalk achevée
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PARTIEL / PLAN`. Famille visuelle : **Impact**. Lien matrice : `C01-C10`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL / PLAN : détail public, lien et trace privée; fiche complète PLAN`. Famille visuelle : **Impact**. Lien matrice : `C01-C10`.
 
 ## Objectif de la page
 

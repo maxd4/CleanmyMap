@@ -1,6 +1,6 @@
 # 03 | Enregistrement GPS et mission active
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL`. Famille visuelle : **Agir**. Lien matrice : `B01-B12`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT DEVELOPMENT : GPS, buffer et reprise en code; lifecycle Android/iOS non prouvé sur appareil`. Famille visuelle : **Agir**. Lien matrice : `B01-B12`.
 
 ## Objectif de la page
 

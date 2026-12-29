@@ -1,6 +1,6 @@
 # 21 | Hub Agir
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT`. Famille visuelle : **Agir**. Lien matrice : `B01,E01`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT : cinq destinations shell et parcours Agir natifs`. Famille visuelle : **Agir**. Lien matrice : `B01,E01`.
 
 ## Objectif de la page
 

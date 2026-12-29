@@ -1,6 +1,6 @@
 # 15 | Notifications et boîte de réception
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN`. Famille visuelle : **Profil**. Lien matrice : `F09-F12`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL : boîte native et accusés; push PLAN`. Famille visuelle : **Profil**. Lien matrice : `F09-F12`.
 
 ## Objectif de la page
 

@@ -1,6 +1,6 @@
 # 14 | Discussions et messagerie
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PONT WEB / PLAN`. Famille visuelle : **Réseau**. Lien matrice : `F01-F12`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL : texte natif; médias, sondages et fils spécialisés Web`. Famille visuelle : **Réseau**. Lien matrice : `F01-F12`.
 
 ## Objectif de la page
 

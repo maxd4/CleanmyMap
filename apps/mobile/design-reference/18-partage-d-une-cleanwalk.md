@@ -1,6 +1,6 @@
 # 18 | Partage d’une cleanwalk
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN`. Famille visuelle : **Impact**. Lien matrice : `A08,C08`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL / PLAN : lien canonique; carte image et réglages par contenu PLAN`. Famille visuelle : **Impact**. Lien matrice : `A08,C08`.
 
 ## Objectif de la page
 

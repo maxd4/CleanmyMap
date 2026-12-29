@@ -27,6 +27,12 @@ Les capacités Strava réservées à un abonnement et les disponibilités par pl
 - **Priorité cible :** `P0` = cœur du parcours, `P1` = expérience sociale et rétention, `P2` = approfondissement. Ce sont des priorités **proposées**, non une roadmap approuvée.
 - **Sources :** codes `[S01]` à `[S31]`, liens vérifiables en section 8.
 
+Les statuts `Mobile` des tableaux ci-dessous décrivent la recherche et le
+checkout observé le 3 novembre 2026. Pour l'état du runtime courant, utiliser
+la [réconciliation des 22 guides](./design-reference/README.md) et les owners
+`CURRENT` de `apps/mobile/README.md`; un état de code ne prouve pas une
+réception intégrée ou une validation Android/iOS.
+
 **Référentiel visuel associé :** [index des guides et références](./design-reference/README.md), [provenance des captures](./design-reference/REFERENCES_STRAVA.md) et [catalogue des sources complémentaires et des manques](./design-reference/REFERENCES_STRAVA_COMPLEMENTAIRES_2026.md). Ces documents complètent la matrice sans en recopier les contrats ni les priorités.
 
 ## 2. Architecture d'information et système UI cible
@@ -37,7 +43,7 @@ La navigation Strava observée repose sur cinq destinations persistantes : **Hom
 
 | Élément UI Strava | Reprise | Adaptation CleanMyMap | État mobile |
 |---|---|---|---|
-| Barre inférieure à cinq entrées, pictogramme et libellé court | R+A | **Accueil · Carte · Agir · Réseau · Profil** à étudier à terme ; `Agir` devient l'entrée de création/enregistrement de cleanwalk. | PARTIEL : `Agir · Carte · Compte` sont les trois onglets actuels. |
+| Barre inférieure à cinq entrées, pictogramme et libellé court | R+A | **Accueil · Carte · Agir · Réseau · Compte** est le shell actuel ; les parcours spécialisés et destinations non alimentées restent distincts. | CURRENT : cinq destinations natives; `Apprendre` reste PLAN. |
 | Destination centrale dédiée à l'enregistrement | R+A | Accès immédiat à **Démarrer une cleanwalk** ; distinction avec **Créer / rejoindre une action**. | PARTIEL : CTA GPS dans `Agir`. |
 | Barre haute contextualisée, recherche, messages, cloche | R+A | Recherche d'actions ou d'acteurs, messages et notifications du compte. | PARTIEL / PONT WEB. |
 | Onglets secondaires sur une page, contrôles segmentés | R | `Activités / Progrès`, `Actions / Défis / Acteurs`, `Carte / Liste` selon la surface. | PARTIEL. |
@@ -325,7 +331,7 @@ Cet ordre reste dépendant de la maturité fonctionnelle et technique du site we
 
 - `apps/mobile/AGENTS.md` : frontière web/mobile, périmètre V1, états de production, navigation et identité.
 - `apps/mobile/README.md` : état vérifié des écrans, GPS, services, appels HTTP et validations.
-- `apps/mobile/navigation/mobile-shell.tsx` et `mobile-shell-contract.ts` : 3 onglets, sous-vues `Agir`, pont carte web.
+- `apps/mobile/navigation/mobile-shell.tsx` et `mobile-shell-contract.ts` : cinq destinations persistantes, sous-vues Agir, découverte publique native et ponts Web identifiés; voir `apps/mobile/README.md` pour le statut courant.
 - `apps/mobile/features/account/account.tsx` : profil, activité, indicateurs et notifications préférentielles.
 - `apps/mobile/features/actions/action-join.tsx`, `action-create.tsx`, `apps/mobile/features/signalements/signalement.tsx` : parcours natifs existants.
 - `documentation/pages_site/INDEX.md` : inventaire canonique des surfaces web et statuts d'accès.

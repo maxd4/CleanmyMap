@@ -1,6 +1,6 @@
 # 11 | Progression et statistiques
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN`. Famille visuelle : **Impact**. Lien matrice : `G04-G13`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL : projection serveur, sans XP ou impact calculés localement`. Famille visuelle : **Impact**. Lien matrice : `G04-G13`.
 
 ## Objectif de la page
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { describe, it } from "node:test";
+import { it } from "node:test";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -84,7 +84,6 @@ function runCheck(script, cwd) {
   }
 }
 
-describe("AGENTS hierarchy governance", () => {
   it("recognizes the global publication rule in the actual AGENTS.md across equivalent inventory wording", () => {
     const actualAgents = fs.readFileSync(path.resolve(process.cwd(), "AGENTS.md"), "utf8");
     assert.equal(hasExplicitGlobalWorktreePublicationAuthorization(actualAgents), true);
@@ -160,7 +159,7 @@ describe("AGENTS hierarchy governance", () => {
 
   it("does not treat an AGENTS file inside a durable candidate payload as an active boundary", () => {
     const fixture = createValidFixture();
-    const candidateAgent = path.join(fixture, "documentation", "specs", "mobile-strava-like", "candidates", "apps", "mobile", "AGENTS.md");
+    const candidateAgent = path.join(fixture, "documentation", "specs", "fixture", "candidates", "apps", "mobile", "AGENTS.md");
     fs.mkdirSync(path.dirname(candidateAgent), { recursive: true });
     fs.writeFileSync(candidateAgent, "Candidate payload owner guidance; not active checkout policy.\n");
     try {
@@ -569,4 +568,3 @@ describe("AGENTS hierarchy governance", () => {
     assert.equal(markdownHeadingSlug("A   heading <script> with   spaces"), "a---heading--with---spaces");
     assert.equal(markdownHeadingSlug("<em>Heading</em> & details"), "heading--details");
   });
-});

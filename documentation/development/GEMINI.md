@@ -6,8 +6,6 @@ Ce guide complète [AGENTS.md](../../AGENTS.md), les [règles Antigravity](../..
 
 Lire intégralement les `AGENTS.md` des seuls sous-arbres touchés : [Web](../../apps/web/AGENTS.md), [API](../../apps/web/src/app/api/AGENTS.md), [Supabase](../../apps/web/supabase/AGENTS.md), [Mobile](../../apps/mobile/AGENTS.md), [Scripts](../../scripts/AGENTS.md), [Documentation](../AGENTS.md), [E2E](../../e2e/AGENTS.md), [Python](../../maintenance/python/AGENTS.md) et [GitHub](../../.github/AGENTS.md). Une frontière découverte en cours de lot devient applicable avant son édition.
 
-`documentation/specs/mobile-strava-like/candidates/apps/mobile/AGENTS.md` est un payload CANDIDATE, pas une frontière active; ne le lire que si le candidat correspondant est consommé.
-
 ## Skills de domaine
 
 Charger la skill pertinente avant un changement sensible :

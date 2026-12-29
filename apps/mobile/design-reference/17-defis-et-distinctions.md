@@ -1,6 +1,6 @@
 # 17 | Défis et distinctions
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN`. Famille visuelle : **Réseau**. Lien matrice : `E13,G09-G13`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN : objectifs, badges et classements ne sont pas un calcul mobile`. Famille visuelle : **Réseau**. Lien matrice : `E13,G09-G13`.
 
 ## Objectif de la page
 

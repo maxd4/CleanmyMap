@@ -1,6 +1,6 @@
 # 13 | Événements et calendrier de cleanwalks
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN / CURRENT PARTIEL`. Famille visuelle : **Réseau**. Lien matrice : `E03-E09`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL : événements et participation; calendrier enrichi PLAN`. Famille visuelle : **Réseau**. Lien matrice : `E03-E09`.
 
 ## Objectif de la page
 

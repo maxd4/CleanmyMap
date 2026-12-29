@@ -1,6 +1,6 @@
 # 22 | Hub Compte
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT`. Famille visuelle : **Profil**. Lien matrice : `G01,H01-H09`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL : compte, notifications et progression serveur; sections avancées PLAN`. Famille visuelle : **Profil**. Lien matrice : `G01,H01-H09`.
 
 ## Objectif de la page
 

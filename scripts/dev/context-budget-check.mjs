@@ -27,7 +27,6 @@ export const RULES = [
   { path: "apps/web/src/app/api/AGENTS.md", maxBytes: 13_000, required: true },
   { path: "apps/web/supabase/AGENTS.md", maxBytes: 28_000, required: true },
   { path: "documentation/AGENTS.md", maxBytes: 20_000, required: true },
-  { path: "documentation/specs/mobile-strava-like/candidates/apps/mobile/AGENTS.md", maxBytes: 15_000, required: true },
   { path: "e2e/AGENTS.md", maxBytes: 11_000, required: true },
   { path: "maintenance/python/AGENTS.md", maxBytes: 2_000, required: true },
   { path: "scripts/AGENTS.md", maxBytes: 33_000, required: true },

@@ -17,12 +17,17 @@ Les lots 1, 2A et 2B de l'ADR-004 ont raccordé l'identité Clerk, les RLS
 mobile est officiellement rouverte par le lot M0 pour reprendre son
 développement. La baseline conserve un frontend volontairement réduit et
 réutilise les surfaces web existantes lorsque cela suffit. La V1 fonctionnelle
-couvre le GPS avec carte et tracé, la reprise/offline, la finalisation serveur,
-le contact d'urgence et les trois parcours Agir natifs : participation,
-création/publication d'une action et signalement terrain.
-L'application reste non prête pour la production tant
-que le background headless, les appareils réels et les services de distribution
-ne sont pas validés.
+couvre le GPS avec carte et tracé, la reprise locale du buffer, la finalisation
+serveur, le contact d'urgence et les trois parcours Agir natifs : participation,
+création/publication d'une action et signalement terrain. Les parcours reçus
+E/G/H ajoutent le bilan quantitatif lié à l'action, le retour d'expérience, les
+décisions organisateur, la messagerie textuelle, la progression Compte et la
+boîte de notifications. Leur présence dans le code ne prouve pas une réception
+intégrée ni le rendu Android/iOS.
+L'application reste non prête pour la production tant que le cycle de vie GPS
+Android/iOS, le background et la reprise après interruption, les sessions Clerk
+réelles, les builds compatibles et les services de distribution ne sont pas
+validés.
 
 Références :
 
@@ -106,12 +111,14 @@ de build sont isolées dans la section `HISTORY` plus bas. Aucun package partag�
 mobile/web n'est requis tant qu'un consommateur réel et un owner commun ne sont
 pas démontrés.
 
-## PLAN — Évolutions mobiles différées
+## Capacités natives actuelles et PLAN mobile
 
-Les capacités ci-dessous sont des orientations produit, pas des fonctionnalités
-livrées. Elles disposent actuellement d'une page native statique marquée
-`En préparation` afin de rendre la roadmap visible sans inventer de parcours,
-données ou contrat. Toute implémentation future devra d'abord identifier le
+Les lignes `CURRENT` décrivent les capacités raccordées au runtime ; leur
+présence ne constitue pas une réception intégrée ni une preuve appareil.
+Seules les lignes `PLAN` sont des orientations produit, pas des fonctionnalités
+livrées. Elles disposent d'une page native statique marquée `En préparation`
+afin de rendre la roadmap visible sans inventer de parcours, données ou
+contrat. Toute implémentation future devra d'abord identifier le
 contrat web stabilisé, l'owner serveur, les droits, les états d'erreur et les
 preuves propres à la capacité. Les contrats d'identité, de GPS et de
 finalisation restent ceux de
@@ -128,6 +135,12 @@ cette liste ne les recopie pas.
 | `CURRENT` | Progression Compte | `Compte` → `Activité et notifications` | Projection privée du serveur, méthodes de masse distinguées et graphe borné à 30 missions terminées datées UTC; aucun calcul local d'XP ou d'impact. |
 | `PLAN` | Préparation d'itinéraires | Onglet `Carte` → `Préparation d'itinéraires` | Aucun itinéraire, calcul ou stockage de route n'est implémenté. |
 | `PLAN` | Impacts et rapports | `Compte` → `Activité et notifications` → `Impacts et rapports` | Les indicateurs actuels restent ceux fournis par le serveur et ne sont pas recalculés. |
+| `PLAN` | Pause et reprise volontaire GPS | Écran mission active | Le buffer et le suivi existants n'établissent pas les règles métier de pause, de durée ni de reprise après arrêt système. |
+| `PLAN` | Flux personnalisé et réactions | `Accueil` | L'accueil lit des actions publiques bornées; abonnements, ranking social, réactions et commentaires ne sont pas ajoutés. |
+| `PLAN` | Notifications push | `Compte` → `Activité et notifications` | La boîte native ne constitue pas un contrat de push; consentement, cycle de token, serveur et validation Android/iOS restent à décider. |
+| `PLAN` | Partage avancé | Détail public d'action ou bilan | Le partage actuel remet un lien canonique; cartes image, publication de trace et réglages par activité restent absents. |
+| `PLAN` | Historique temporel enrichi | `Compte` → `Activité et notifications` | Calendrier, graphiques et filtres exhaustifs exigent des projections serveur et une pagination adaptées. |
+| `PLAN` | Défis, distinctions et objectifs | `Compte` / `Réseau` | Aucun objectif ou classement local n'est calculé; toute évolution dépend des owners de progression et de critères vérifiables. |
 
 **Horizon indicatif : septembre 2027.** Cette date désigne un horizon de
 stabilisation attendu du Web susceptible de conditionner la reprise de ces

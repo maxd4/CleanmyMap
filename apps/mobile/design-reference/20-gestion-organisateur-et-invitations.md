@@ -1,6 +1,6 @@
 # 20 | Gestion organisateur et invitations
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL / PLAN`. Famille visuelle : **Agir**. Lien matrice : `E05-E09`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL : formalités, décisions motivées et bilan; tableau de bord étendu PLAN`. Famille visuelle : **Agir**. Lien matrice : `E05-E09`.
 
 ## Objectif de la page
 

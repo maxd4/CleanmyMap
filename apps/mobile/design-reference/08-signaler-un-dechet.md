@@ -1,6 +1,6 @@
 # 08 | Signaler un déchet
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL`. Famille visuelle : **Agir**. Lien matrice : `D08-D11`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT : signalement et média selon le contrat existant; aucune photo de mission`. Famille visuelle : **Agir**. Lien matrice : `D08-D11`.
 
 ## Objectif de la page
 

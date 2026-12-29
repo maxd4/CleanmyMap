@@ -1,6 +1,6 @@
 # 02 | Carte et exploration territoriale
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PONT WEB / PLAN`. Famille visuelle : **Cartographie**. Lien matrice : `D01-D15`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL / PONT WEB : découverte publique native; carte complète Web`. Famille visuelle : **Cartographie**. Lien matrice : `D01-D15`.
 
 ## Objectif de la page
 

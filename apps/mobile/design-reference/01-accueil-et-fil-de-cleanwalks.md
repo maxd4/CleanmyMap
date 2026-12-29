@@ -1,6 +1,6 @@
 # 01 | Accueil et fil de cleanwalks
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN`. Famille visuelle : **Accueil**. Lien matrice : `A01-A10`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL : listes publiques bornées; feed personnalisé et réactions PLAN`. Famille visuelle : **Accueil**. Lien matrice : `A01-A10`.
 
 ## Objectif de la page
 

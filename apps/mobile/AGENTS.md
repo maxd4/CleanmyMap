@@ -17,13 +17,13 @@ Le site web demeure la surface complète du produit et évolue indépendamment.
 Le frontend mobile ne cherche pas à reproduire le site ; la V1 couvre le mode
 activité GPS live avec carte et tracé temps réel, la reprise/offline, la
 finalisation serveur, les contacts d'urgence et les trois parcours métier
-natifs du bloc Agir.
+natifs du bloc Agir. E/G/H sont décrits dans le README, sans réception
+Android/iOS établie.
 
-Les textes visibles de toute nouvelle interface et de toute modification
-suivent le contrat canonique partagé :
+Les interfaces suivent le contrat canonique partagé :
 [`documentation/design-system/UI_COPY_CONCISION.md`](../../documentation/design-system/UI_COPY_CONCISION.md).
 
-Le mobile est autonome pour son runtime, son UI native et ses modules métier :
+Le mobile possède son runtime, son UI native et ses modules métier :
 shell/navigation, mission/GPS et reprise locale, participation/création d'action,
 signalement/média, compte/identité et contact d'urgence. Il réutilise les
 owners backend et les contrats partagés nécessaires, sans transférer la
@@ -48,8 +48,9 @@ de cette barre viennent exclusivement de `lucide-react-native`, avec la version
 Expo-compatible de `react-native-svg`, et l'inset de la `SafeAreaView` protège
 les appareils à zone sûre. Le registre explicite
 `MOBILE_DESTINATION_REGISTRY` conserve `Apprendre` comme destination planifiée ;
-les parcours Annuaire et Messagerie restent des ponts Web identifiés depuis
-Réseau. La navigation primaire reste plafonnée à cinq destinations. Aucune
+Réseau ouvre la messagerie textuelle native et garde l'annuaire complet, les
+médias, sondages, nouveaux contacts et fils spécialisés sur des ponts Web
+identifiés. La navigation primaire reste plafonnée à cinq destinations. Aucune
 réponse de test renderer ne vaut preuve de rendu Android/iOS sur appareil.
 
 `Agir` présente les entrées terrain `Démarrer une action`, `Rejoindre une
@@ -79,6 +80,9 @@ brouillon. Les anciens noms d'association peuvent être relus comme noms, mais
 ne constituent pas une preuve de type. L'accès `Préparer / Jour J` ne peut
 annoncer une ouverture qu'après avoir chargé et présenté la réponse autorisée
 de `/api/actions/:actionId/day`.
+Une mission GPS terminée et liée ouvre le bilan de cette action après
+confirmation serveur ; elle ne crée pas d'inscription et le bilan garde ses
+contrôles d'accès Actions.
 `Signaler un déchet` utilise `trash_spotter_spots`, les catégories, la position
 actuelle ou manuelle, `Mes observations` et les intents média canoniques. Une
 réponse partielle reste reprenable et ne devient jamais un succès métier local.
@@ -208,16 +212,18 @@ l'écriture directe de ces métriques.
 
 ## Capacités encore ouvertes et limites de production
 
-Les sujets suivants restent hors périmètre V1 et nécessitent une validation
-explicite avant toute évolution :
+À valider avant évolution :
 
 - background headless ;
+- pause/reprise métier, feed personnalisé, push et partage avancé restent
+  `PLAN` ; buffer/reprise technique, accueil public, notifications inbox et
+  partage de lien ne prouvent pas ces fonctionnalités ;
 - `mission_actions` reste hors runtime : une mission GPS liée n'est jamais une
   participation confirmée. Les photos de signalement sont prises en charge via
   le contrat média existant ; aucune photo de mission ni table `mission_actions`
   n'est réintroduite ;
-- validation opérationnelle ;
-- évolution future du produit mobile, après validation de chaque lot.
+- lifecycle, permissions, background, interruption et reprise réels sur
+  Android/iOS ;
 
 Le socle de release courant est Expo SDK 57 avec React Native 0.86.3,
 React 19.2.3, TypeScript 6.0.3 et AsyncStorage 2.2.0. Une release native exige
@@ -227,8 +233,7 @@ vérifié. Un `projectId` EAS explicitement fourni et vérifié peut être conse
 dans la configuration ; aucun certificat, résultat de build ou statut store ne
 doit être inventé ou déduit de la seule configuration du dépôt.
 
-La configuration SDK 57 cible Android API 36 par son contrat Expo. Les
-permissions doivent rester minimales : la preuve photo n'active pas le
+Les permissions restent minimales : la preuve photo n'active pas le
 microphone et `RECORD_AUDIO` est bloqué dans la configuration Expo résolue.
 La localisation background reste soumise à la déclaration Play, à la
 confidentialité et à une validation sur appareil réel.

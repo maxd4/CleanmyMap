@@ -1,6 +1,6 @@
 # 19 | Paramètres et confidentialité
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL / PLAN`. Famille visuelle : **Profil**. Lien matrice : `H01-H09`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL / PLAN : réglages reçus; masquage de trace et partage live absents`. Famille visuelle : **Profil**. Lien matrice : `H01-H09`.
 
 ## Objectif de la page
 

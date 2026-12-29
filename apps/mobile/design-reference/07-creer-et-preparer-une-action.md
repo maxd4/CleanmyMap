@@ -1,6 +1,6 @@
 # 07 | Créer et préparer une action
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL / PLAN`. Famille visuelle : **Agir**. Lien matrice : `D12,E03`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `CURRENT PARTIEL : création et publication natives; gestion avancée PLAN`. Famille visuelle : **Agir**. Lien matrice : `D12,E03`.
 
 ## Objectif de la page
 

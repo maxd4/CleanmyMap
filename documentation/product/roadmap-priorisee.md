@@ -173,10 +173,14 @@ transitions sensibles avant toute extension fonctionnelle.
 ### P2 et P3 — Mobile, UX et extensions conditionnelles
 
 Le mobile reste `CURRENT / ACTIVE DEVELOPMENT` et `NOT_PRODUCTION_READY`. Sa V1
-reste courte : mission GPS, permission, carte/tracé, synchronisation, reprise,
-flush et finalisation serveur. Background headless, `mission_actions`, appareils
-réels et distribution sont des bloqueurs à lever ; aucune parité web/mobile,
-messagerie, rapport ou gamification parallèle n'est visée.
+reste ciblée : mission GPS, permission, carte/tracé, reprise locale, finalisation
+serveur, actions, signalement, bilan quantitatif lié, retour d'expérience,
+participation exacte, messagerie textuelle, boîte de notifications et
+progression projetée par le serveur. Le shell a cinq destinations. Les preuves
+Android/iOS, le background après interruption ou kill, les builds compatibles
+et la distribution restent à établir ; pause/reprise métier, feed personnalisé,
+push et partage avancé restent `PLAN`. La parité Web/mobile et une gamification
+parallèle ne sont pas visées.
 
 Les abonnements, la facturation récurrente, les espaces multi-organisations et
 les services professionnels avancés restent `FUTURE` : ils exigent d'abord une

@@ -1,6 +1,6 @@
 # 16 | Itinéraires et préparation cartographique
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN`. Famille visuelle : **Cartographie**. Lien matrice : `D12-D15`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN : aucune préparation ou navigation d’itinéraire native`. Famille visuelle : **Cartographie**. Lien matrice : `D12-D15`.
 
 ## Objectif de la page
 

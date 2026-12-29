@@ -1,6 +1,6 @@
 # 12 | Clubs et collectifs
 
-> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PLAN / PONT WEB`. Famille visuelle : **Réseau**. Lien matrice : `E09-E16`.
+> Statut : **BENCHMARK / PLAN** (fiche UX). État mobile observé : `PONT WEB / PLAN : partenaires publics et événements; clubs natifs PLAN`. Famille visuelle : **Réseau**. Lien matrice : `E09-E16`.
 
 ## Objectif de la page
 

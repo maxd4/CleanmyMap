@@ -34,13 +34,22 @@ Le shell expose une seule barre inférieure Lucide (`Accueil`, `Carte`, `Agir`,
 `Réseau`, `Compte`). Accueil, carte publique, Réseau et historique Compte
 consomment des projections existantes et ne créent pas de modèle métier mobile.
 Le registre conserve `Apprendre` comme destination planifiée. Les liens
-Annuaire et Messagerie restent des ponts Web explicitement annoncés.
+vers l'annuaire complet, les médias, les sondages, les nouveaux contacts et les
+fils spécialisés restent des ponts Web explicitement annoncés. Le texte des
+discussions communautaires, privées et d'action est natif et utilise les routes
+Chat et RLS existantes.
 Agir navigue vers une seule sous-vue à la fois, sans démonter les parcours et
 leurs brouillons lors d'un changement d'onglet. Compte regroupe les utilitaires
 du chrome web dans ses six sections natives ou dans un pont explicitement
 étiqueté vers la surface web canonique.
 
 ## 1. Vue d'ensemble
+
+Le diagramme ci-dessous est un schéma conceptuel historique, pas une preuve du
+lifecycle natif courant : l'intervalle de cinq minutes, le deep link et le
+parcours d'affectation illustrent une proposition antérieure. Le contrat
+vérifié du runtime, ses limites de reprise et les validations Android/iOS
+restent ceux décrits dans les sections courantes et dans le README mobile.
 
 ```mermaid
 flowchart LR
@@ -344,7 +353,15 @@ sequenceDiagram
 
 ---
 
-## 4. Contraintes Android vs iOS
+## 4. Notes de plateforme historiques — à ne pas lire comme validation runtime
+
+Les tableaux et recommandations de cette section proviennent d'une proposition
+initiale. Ils ne décrivent pas les comportements garantis par Expo sur les
+versions Android/iOS actuelles, ni un résultat observé sur appareil. Le runtime
+actuel et les configurations natives sont les sources pour les capacités
+câblées ; lifecycle, permissions réelles, arrêt système, reprise et builds
+doivent encore être validés séparément sur chaque plateforme. En particulier,
+aucun intervalle GPS fixe ni résistance au kill de processus n'est garanti ici.
 
 | Aspect | Android | iOS |
 |---|---|---|

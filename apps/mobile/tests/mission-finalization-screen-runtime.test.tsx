@@ -12,8 +12,10 @@ vi.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children, ...props }: { children?: React.ReactNode; [key: string]: unknown }) => React.createElement('SafeAreaView', props, children),
 }))
 vi.mock('../features/tracking/completed-mission-track-panel', () => ({ CompletedMissionTrackPanel: (props: Record<string, unknown>) => React.createElement('CompletedMissionTrackPanel', props) }))
+vi.mock('../features/actions/harvest-report-panel', () => ({ HarvestReportPanel: (props: Record<string, unknown>) => React.createElement('HarvestReportPanel', props) }))
 
 import { MissionCompletionScreen, MissionFinalizationScreen } from '../features/tracking/mission-finalization'
+import { HarvestReportPanel } from '../features/actions/harvest-report-panel'
 
 function textContent(node: TestRenderer.ReactTestInstance): string {
   return node.children.map((child) => typeof child === 'string' ? child : textContent(child)).join('')
@@ -136,6 +138,19 @@ describe('real mission finalization screens', () => {
     expect(renderer.root.findAllByType('CompletedMissionTrackPanel' as unknown as React.ElementType)).toHaveLength(0)
     act(() => { renderer.update(<MissionCompletionScreen mission={mission()} onReturnHome={vi.fn()} />) })
     expect(renderer.root.findAllByType('CompletedMissionTrackPanel' as unknown as React.ElementType)).toHaveLength(0)
+  })
+
+  it('opens the exact action harvest report only from an owned completed linked mission', () => {
+    let renderer!: TestRenderer.ReactTestRenderer
+    act(() => { renderer = TestRenderer.create(<MissionCompletionScreen mission={mission({ action_id: 'action-1' })} ownerId="user-a" onReturnHome={vi.fn()} />) })
+    expect(renderer.root.findByType(HarvestReportPanel).props).toEqual({ actionId: 'action-1' })
+
+    act(() => { renderer.update(<MissionCompletionScreen mission={mission({ action_id: null })} ownerId="user-a" onReturnHome={vi.fn()} />) })
+    expect(renderer.root.findAllByType(HarvestReportPanel)).toHaveLength(0)
+    act(() => { renderer.update(<MissionCompletionScreen mission={mission({ action_id: 'action-1', status: 'tracking' })} ownerId="user-a" onReturnHome={vi.fn()} />) })
+    expect(renderer.root.findAllByType(HarvestReportPanel)).toHaveLength(0)
+    act(() => { renderer.update(<MissionCompletionScreen mission={mission({ action_id: 'action-1' })} onReturnHome={vi.fn()} />) })
+    expect(renderer.root.findAllByType(HarvestReportPanel)).toHaveLength(0)
   })
 
   it('formats absent and invalid server metrics as unavailable', () => {
