@@ -60,6 +60,20 @@ test("the published root skills lock is allowed while unknown root files remain 
   assert.deepEqual(result.forbidden, ["unknown-root.txt"]);
 });
 
+test("the root Gitleaks configuration is allowed while unknown root files remain rejected", () => {
+  assert.equal(versionableRootFiles.has(".gitleaks.toml"), true);
+
+  const candidateFiles = ["README.md", ".gitleaks.toml", "unknown-root.txt"];
+  const result = validateRootFileHygiene({
+    mode: "git",
+    listFiles: () => candidateFiles,
+    rootFiles: () => candidateFiles,
+    rootDirectories: () => [],
+  });
+
+  assert.deepEqual(result.forbidden, ["unknown-root.txt"]);
+});
+
 test("root GEMINI.md entry point is allowed while unknown root files remain rejected", () => {
   assert.equal(versionableRootFiles.has("GEMINI.md"), true);
 

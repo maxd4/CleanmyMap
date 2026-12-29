@@ -13,6 +13,7 @@ export const versionableRootFiles = new Set([
   ".editorconfig",
   ".git",
   ".gitattributes",
+  ".gitleaks.toml",
   ".gitignore",
   ".vercelignore",
   "AGENTS.md",

@@ -49,7 +49,7 @@ précision sur les dépôts réels.
 
 La CI télécharge l'archive Linux officielle v8.30.1 et vérifie son SHA-256
 épinglé avant exécution. Le CLI analyse uniquement la plage du candidat avec
-redaction intégrale, sans `gitleaks-action`. Le fichier [`..\\..\\.gitleaks.toml`](../../.gitleaks.toml)
+redaction intégrale, sans `gitleaks-action`. Le fichier [`../../.gitleaks.toml`](../../.gitleaks.toml)
 étend les règles par défaut et n'autorise que le préfixe public
 `sb_publishable_` pour `generic-api-key`; une règle dédiée détecte `sbp_`.
 `sb_secret_` et les autres clés restent détectables. Aucun parcours complet de l'historique n'est ajouté
