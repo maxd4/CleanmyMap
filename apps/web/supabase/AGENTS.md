@@ -458,3 +458,5 @@ justifie pas à lui seul un `repair`, un reset ou un push.
 ## Skills applicables
 
 Charger `.agents/skills/cleanmymap-supabase/SKILL.md` (inspection préalable, pgTAP et invariants RLS/migrations) et `.agents/skills/cleanmymap-security/SKILL.md` pour toute évolution sensible.
+
+Pour une question de performance PostgreSQL, consulter aussi `.agents/skills/supabase-postgres-best-practices/SKILL.md` comme référence externe d'appoint. Ce guide ne remplace jamais le contrat local ci-dessus et n'autorise ni Supabase local/Docker, ni mutation distante, ni exécution SQL hors des environnements et workflows autorisés.
