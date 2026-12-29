@@ -1,6 +1,7 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DeferredReportPdfAudit } from "@/components/reports/deferred-report-pdf-audit";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -326,6 +327,37 @@ describe("/reports page contract", () => {
     const aiContent = authenticatedAi?.props?.aiFootprintContent as React.ReactElement;
     expect((aiContent.type as { name?: string }).name).toBe("PersonalAiFootprintContent");
     expect(mocks.getReportGenerationSnapshotById).not.toHaveBeenCalled();
+  });
+
+  it("renders the PDF audit component for both visitor states when its tab is selected", async () => {
+    const anonymousPdfAudit = await renderReportsAnonymousTab("pdf-audit", true);
+    const authenticatedPdfAudit = await renderReportsAuthenticatedTab({
+      tab: "pdf-audit", detail: false, userId: "user-1", accountCompletion: null,
+      clerkReachable: true, locale: "en", role: "benevole", identity: null,
+    });
+
+    type PdfAuditLayoutProps = { activeTab: string; pdfAuditContent?: React.ReactNode };
+    if (!React.isValidElement<PdfAuditLayoutProps>(anonymousPdfAudit)
+      || !React.isValidElement<PdfAuditLayoutProps>(authenticatedPdfAudit)) {
+      throw new Error("Expected both PDF audit layouts to render as React elements.");
+    }
+    const anonymousContent = anonymousPdfAudit.props.pdfAuditContent;
+    const authenticatedContent = authenticatedPdfAudit.props.pdfAuditContent;
+    if (!React.isValidElement<{ locale: string }>(anonymousContent)
+      || !React.isValidElement<{ locale: string }>(authenticatedContent)) {
+      throw new Error("Expected both PDF audit layouts to contain the PDF audit component.");
+    }
+
+    expect(anonymousPdfAudit.props.activeTab).toBe("pdf-audit");
+    expect(authenticatedPdfAudit.props.activeTab).toBe("pdf-audit");
+    expect(anonymousContent.type).toBe(DeferredReportPdfAudit);
+    expect(authenticatedContent.type).toBe(DeferredReportPdfAudit);
+    expect(anonymousContent.props.locale).toBe("fr");
+    expect(authenticatedContent.props.locale).toBe("en");
+    expect(renderToStaticMarkup(React.createElement(DeferredReportPdfAudit, { locale: "fr" })))
+      .toContain("Chargement de l’audit PDF…");
+    expect(renderToStaticMarkup(React.createElement(DeferredReportPdfAudit, { locale: "en" })))
+      .toContain("Loading the PDF audit…");
   });
 
   it("keeps the reports context anonymous when optional profile lookups fail", async () => {
