@@ -156,6 +156,133 @@ autorisés et les protections contre l'énumération sont des paramètres distan
 Clerk. Aucun état de dashboard n'est affirmé par ce contrat sans export ou
 preuve d'instance daté, relu et attribuable à l'environnement concerné.
 
+#### Relevé daté des dashboards Clerk (29 décembre 2026, sans secrets)
+
+Relevé effectué à partir des captures fournies par le propriétaire. Aucun
+identifiant client, secret OAuth, clé API ou jeton n'est consigné dans le dépôt.
+
+**Production — paramètres observés**
+
+- Application renommée **`CleanMyMap`**.
+- `Domains` : `cleanmymap.fr` (`Verified`, `Primary`).
+- `Access mode` : `Open` (inscriptions ouvertes ; `Allowlist` désactivée, option Pro).
+- `Paths` : `Home URL` et `Unauthorized sign in URL` non renseignés ; `<SignIn />`
+  et `<SignUp />` mis à jour vers `https://cleanmymap.fr/sign-in` et
+  `https://cleanmymap.fr/sign-up` ; `Signing Out`, `OAuth consent` et
+  `OAuth device verification` pointés sur l'Account Portal
+  `https://accounts.cleanmymap.fr/...` (avertissement Clerk sur la dépréciation
+  future de la configuration dashboard).
+- `User & authentication → Email` : inscription et connexion par email activées,
+  email requis, `Verify at sign-up` activé avec `Email verification code`
+  uniquement (`Email verification link` **désactivé** pour sign-up et sign-in).
+- `User & authentication → Password` : inscription par mot de passe activée,
+  longueur minimale 8 caractères, rejet des mots de passe compromis actif,
+  force minimale imposée, aucune règle de complexité additionnelle,
+  `Device Trust` activé, révérification par mot de passe activée.
+- `User & authentication → Username` : inscription, caractère obligatoire et
+  connexion par username activés ; initialement 4 à 64 caractères, puis aligné
+  par le propriétaire sur la cible `4–30` caractères (cohérente avec
+  `MAX_HANDLE_LENGTH = 30` dans `sync-handle.ts`), caractères étendus et
+  usernames purement numériques désactivés.
+- `User & authentication → User model` : prénom/nom autorisés (non requis),
+  suppression du compte, modification de l'email et modification du username
+  autorisées par l'utilisateur.
+- `Multi-factor` : aucune stratégie MFA active (options `Add-on` désactivées,
+  MFA non exigée).
+- `Webhooks` : **0 endpoint** configuré.
+- `Protect → Sign-in security` : `Device Trust` **activé**,
+  `Lock accounts after failed sign-ins` **activé**,
+  `Prevent user enumeration` **activé**.
+- `Protect → Protections (Basic)` : `Bot sign-up protection` (Legacy,
+  Cloudflare Turnstile) **activé** ; `Block disposable email addresses`
+  **désactivé**, `Block email subaddresses` **désactivé**, `Require a minimum
+  ClerkJS version` et `Require Device Intelligence checks` non activés.
+- `SSO connections → Google OAuth` : activé pour sign-up/sign-in, `Email sync`
+  sur `Add to the user (Default)` (liaison automatique par email vérifié
+  active), `Block email subaddresses` **désactivé**, domaines email autorisés
+  non restreints, `Use custom credentials` actif, redirection
+  `https://clerk.cleanmymap.fr/v1/oauth_callback`, scopes `openid`, `email`,
+  `profile`, sélecteur de compte toujours affiché.
+- `SSO connections → LinkedIn OAuth` : activé pour sign-up/sign-in, `Email sync`
+  sur `Add to the user (Default)` (liaison automatique par email vérifié
+  active), domaines email autorisés non restreints, `Use custom credentials`
+  actif, redirection `https://clerk.cleanmymap.fr/v1/oauth_callback`, scopes
+  `openid`, `profile`, `email`, sélecteur de compte non forcé.
+
+**Development — paramètres observés**
+
+- `Domains` : `direct-leopard-28.clerk.accounts.dev` (`Verified`, domaine de
+  développement).
+- `Access mode` : `Open` (`Allowlist` désactivée).
+- `Paths` : `Fallback development host` = `http://localhost:3000`, `Home URL`
+  et `Unauthorized sign in URL` vides ; `<SignIn />` et `<SignUp />` mis à jour
+  vers `$DEVHOST/sign-in` et `$DEVHOST/sign-up` ; `Signing Out`,
+  `OAuth consent` et `OAuth device verification` sur l'Account Portal
+  `https://direct-leopard-28.accounts.dev/...`.
+- `User & authentication → Email` : inscription/connexion par email activées,
+  email requis, `Verify at sign-up` activé avec `Email verification code`
+  uniquement (`Email verification link` **désactivé** pour sign-up et sign-in).
+- `User & authentication → Password` : même politique qu'en Production (min 8,
+  rejet des mots de passe compromis, force minimale, `Device Trust` et
+  révérification actifs).
+- `User & authentication → User model` : `First and last name` **désactivé**
+  (divergence avec Production où il est activé), suppression du compte et
+  modification d'email autorisées.
+- `Protect → Sign-in security` : `Device Trust`, `Lock accounts after failed
+  sign-ins` et `Prevent user enumeration` **activés**.
+- `Protect → Protections (Basic)` : `Bot sign-up protection` (Legacy,
+  Cloudflare Turnstile) **activé** ; `Block disposable email addresses`,
+  `Block email subaddresses`, `Require a minimum ClerkJS version` et `Require
+  Device Intelligence checks` désactivés.
+- `SSO connections → Google OAuth` : activé pour sign-up/sign-in, `Email sync`
+  sur `Add to the user (Default)`, `Block email subaddresses` **activé**
+  (divergence avec Production), domaines email autorisés non restreints,
+  identifiants partagés Clerk.
+- `SSO connections → LinkedIn OAuth` : activé pour sign-up/sign-in, `Email sync`
+  sur `Add to the user (Default)`, domaines email autorisés non restreints,
+  identifiants partagés Clerk.
+
+**Statut de conformité et éléments encore `NON VÉRIFIÉS`**
+
+- Liste complète `SSO connections` (Dev et Prod, confirmation propriétaire) :
+  **Google OAuth et LinkedIn OAuth uniquement**.
+- La liaison automatique OAuth via email vérifié (`Add to the user`) est
+  explicitement **active** pour Google et LinkedIn en Development et en
+  Production. Elle ne satisfait donc pas une politique stricte exigeant une
+  liaison explicite par identité de fournisseur déjà associée.
+- Les protections anti-énumération (`Prevent user enumeration`), le verrouillage
+  après échecs (`Lock accounts after failed sign-ins`), `Device Trust` et la
+  protection anti-bot Turnstile sont désormais **confirmés actifs** en
+  Development et en Production.
+- Prérequis `Challenge suspicious sign-ups` côté code : `@clerk/clerk-js`
+  installé est en `6.50.0` (≥ `6.39.0`), la CSP report-only
+  (`apps/web/src/lib/security/csp.ts`) autorise déjà `*.protect.clerk.com` et
+  `challenges.cloudflare.com`, l'inscription Web utilise le composant
+  préconstruit `<SignUp />` (`apps/web/src/app/sign-up/[[...sign-up]]/page.tsx`)
+  sans flux mobile `useSignUp` personnalisé (`Clerk's prebuilt component`), et
+  `NEXT_PUBLIC_CLERK_JS_VERSION` est confirmée **absente** de Vercel (version
+  gérée automatiquement par le CDN Clerk). Le modèle
+  `apps/web/.env.local.example` mentionne encore `6.31.1` et devra être nettoyé.
+- Variables Vercel ajoutées sur **All Environments** :
+  `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in` et
+  `NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up` (anticipation de la dépréciation
+  future des component paths dans le dashboard Clerk).
+- Mises à jour Clerk (`Settings → Updates`) et versions SDK vérifiées en local :
+  `@clerk/nextjs` mis à jour de `7.10.0` vers `7.10.9` (`apps/web/package.json`
+  et `package-lock.json`, tests ciblés `sync-handle.test.ts` et `sync.test.ts`
+  en `PASS` : 2 fichiers, 26 tests ; modification locale à publier et
+  déployer avant activation), `@clerk/react` `6.20.0`, `@clerk/clerk-js`
+  `6.50.0`, `@clerk/expo` `4.17.7`. `Require reverification to delete an
+  organization` est compatible dès maintenant (`@clerk/clerk-js` ≥ `5.128.3`) ;
+  `Password confirmation attempt limits` sera activable après publication et
+  déploiement de `@clerk/nextjs@7.10.9`.
+- Actions manuelles / lots restants : rotation des deux secrets OAuth
+  Production (Google et LinkedIn) suite à l'exposition dans des captures hors
+  dépôt (aucun secret n'est présent dans ce fichier) ; activation de
+  `Password confirmation attempt limits` après déploiement ; et durcissement
+  SQL de `public.profiles.handle` (format ASCII, longueur, pseudonymes
+  réservés, collisions concurrentes sur lane éphémère autorisée).
+
 Préserver la distinction entre :
 
 ```txt
