@@ -33,7 +33,12 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, self: globalThis });
 
 type ButtonProps = { onClick: () => void | Promise<void> };
 type InputProps = { onChange: (event: React.ChangeEvent<HTMLInputElement>) => void };
-type ImageProps = { loading?: string; priority?: boolean; onLoad?: () => void; onError?: () => void };
+type ImageProps = {
+  loading?: string;
+  fetchPriority?: string;
+  onLoad?: () => void;
+  onError?: () => void;
+};
 type SelectProps = { onChange: (event: { target: { value: string } }) => void; disabled?: boolean };
 type TextareaProps = { onChange: (event: { target: { value: string } }) => void };
 
@@ -564,7 +569,7 @@ describe("SPOGOMI consumer components", () => {
 
     const thumbnail = renderer.root.findByType("img");
     expect(propsOf<ImageProps>(thumbnail).loading).toBe("lazy");
-    expect(propsOf<ImageProps>(thumbnail).priority).toBe(false);
+    expect(propsOf<ImageProps>(thumbnail).fetchPriority).toBe("auto");
     expect(renderer.root.findAllByProps({ role: "status" })).toHaveLength(1);
 
     act(() => { propsOf<ImageProps>(thumbnail).onLoad?.(); });
@@ -576,15 +581,18 @@ describe("SPOGOMI consumer components", () => {
     renderer.unmount();
   });
 
-  it("uses eager priority for the active photo and keeps single-photo navigation absent", async () => {
+  it("loads the active photo eagerly and keeps single-photo navigation absent", async () => {
     let renderer!: ReturnType<typeof create>;
     act(() => { renderer = create(<SpogomiPhotoGallery photos={[photo("one")]} />); });
     const thumbnail = renderer.root.findByType("button");
 
     await act(async () => { await propsOf<ButtonProps>(thumbnail).onClick(); });
-    const activeImage = renderer.root.findAllByType("img").find((node) => propsOf<ImageProps>(node).priority);
-    expect(activeImage).toBeTruthy();
-    expect(propsOf<ImageProps>(activeImage!).loading).toBe("eager");
+    const activeImage = renderer.root
+      .findAllByType("img")
+      .find((node) => propsOf<ImageProps>(node).fetchPriority === "high");
+    if (!activeImage) throw new Error("Expected the active photo to be rendered.");
+    expect(propsOf<ImageProps>(activeImage).loading).toBe("eager");
+    expect(propsOf<ImageProps>(activeImage).fetchPriority).toBe("high");
     expect(renderer.root.findAll((node) => String(node.props["aria-label"] ?? "").startsWith("Photo précédente"))).toHaveLength(0);
     expect(renderer.root.findAll((node) => String(node.props["aria-label"] ?? "").startsWith("Photo suivante"))).toHaveLength(0);
 

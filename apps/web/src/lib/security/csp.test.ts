@@ -169,4 +169,11 @@ describe("CSP report-only contract", () => {
       '{ key: "Cross-Origin-Resource-Policy", value: "same-site" }',
     );
   });
+
+  it("keeps remote image optimization and SVG pass-through disabled", () => {
+    const nextConfig = readFileSync(new URL("../../../next.config.ts", import.meta.url), "utf8");
+
+    expect(nextConfig).toMatch(/remotePatterns:\s*\[\s*\]/);
+    expect(nextConfig).not.toContain("dangerouslyAllowSVG: true");
+  });
 });

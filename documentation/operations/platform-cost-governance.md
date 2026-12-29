@@ -582,6 +582,24 @@ médias métier persistants dans Storage/CDN selon leur contrat.
   conformes aux contrats métier. Le cache public ne doit jamais rendre un
   fichier privé accessible après la perte de ses droits.
 
+Pour `next/image`, ne garder dans `remotePatterns` que les hôtes, chemins et
+requêtes utilisés par un consommateur réellement optimisé. Les URL externes
+éditoriales servies directement et les URL signées Supabase affichées avec
+`unoptimized` ou un loader passthrough ne nécessitent pas cette allowlist ; ne
+pas les faire transiter par l’optimiseur Next, ce qui changerait leur URL et
+leur frontière de cache. Le paramètre `minimumCacheTTL` ne concerne que les
+résultats de l’optimiseur : Next retient la durée la plus longue entre ce seuil
+et le cache amont, sans invalidation manuelle ; les assets optimisés qui
+changent doivent donc avoir un chemin versionné.
+
+SVG reste désactivé dans l’optimiseur. Les SVG fiables de l’application sont
+servis directement ; les SVG externes non fiables ne doivent pas être proxifiés
+sous l’origine CleanMyMap. Le Safe Mode expérimental Next reste différé tant
+que son exécution sur Vercel n’est pas validée et que les formats ne sont pas
+compatibles : dans la version installée, il ignore AVIF alors que l’application
+demande AVIF et WebP. Son activation demande une vérification dédiée des formats,
+des composants de déploiement et du coût avant d’entrer en production.
+
 ### 6.10 PDF, CSV/JSON et artefacts réutilisables
 
 Pour tout livrable lourd :

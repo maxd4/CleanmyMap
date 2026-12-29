@@ -27,7 +27,8 @@ export function BrandLogo({
       width={BRAND_ASSET_DIMENSIONS[variant].width}
       height={BRAND_ASSET_DIMENSIONS[variant].height}
       className={className}
-      priority={priority}
+      loading={priority ? "eager" : undefined}
+      fetchPriority={priority ? "high" : undefined}
       sizes={sizes}
     />
   );

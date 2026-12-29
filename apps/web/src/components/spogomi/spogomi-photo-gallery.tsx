@@ -58,7 +58,7 @@ export function SpogomiPhotoGallery({ photos }: { photos: SpogomiPublicGalleryPh
   const previousPhotoNumber = currentPhotoNumber === 1 ? photos.length : currentPhotoNumber - 1;
   const nextPhotoNumber = currentPhotoNumber === photos.length ? 1 : currentPhotoNumber + 1;
 
-  const renderPhoto = (photo: SpogomiPublicGalleryPhoto, priority: boolean) => {
+  const renderPhoto = (photo: SpogomiPublicGalleryPhoto, isActivePhoto: boolean) => {
     const isFailed = failedPhotoIds.has(photo.id);
     const isLoaded = loadedPhotoIds.has(photo.id);
     if (isFailed) {
@@ -88,15 +88,15 @@ export function SpogomiPhotoGallery({ photos }: { photos: SpogomiPublicGalleryPh
           loader={passthroughImageLoader}
           src={photo.url}
           alt={photo.alt}
-          width={priority ? photo.width ?? 1600 : photo.width ?? 1200}
-          height={priority ? photo.height ?? 1200 : photo.height ?? 800}
-          sizes={priority ? "90vw" : "(min-width: 640px) 33vw, 50vw"}
+          width={isActivePhoto ? photo.width ?? 1600 : photo.width ?? 1200}
+          height={isActivePhoto ? photo.height ?? 1200 : photo.height ?? 800}
+          sizes={isActivePhoto ? "90vw" : "(min-width: 640px) 33vw, 50vw"}
           unoptimized
-          loading={priority ? "eager" : "lazy"}
-          priority={priority}
+          loading={isActivePhoto ? "eager" : "lazy"}
+          fetchPriority={isActivePhoto ? "high" : "auto"}
           onLoad={() => markPhotoLoaded(photo.id)}
           onError={() => markPhotoFailed(photo.id)}
-          className={priority ? "max-h-[68vh] w-auto max-w-full object-contain" : "aspect-[4/3] w-full object-cover motion-reduce:transition-none"}
+          className={isActivePhoto ? "max-h-[68vh] w-auto max-w-full object-contain" : "aspect-[4/3] w-full object-cover motion-reduce:transition-none"}
         />
       </span>
     );
