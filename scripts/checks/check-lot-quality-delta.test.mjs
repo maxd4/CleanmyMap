@@ -45,6 +45,7 @@ function cleanEngines() {
     deadCodeRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
     coverageRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
     baselineRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
+    typeSafetyRunner: async () => ({ status: "PASS", findings: [] }),
   };
 }
 
@@ -165,6 +166,19 @@ test("new quality-gaming signal blocks the lot", async (t) => {
   });
   assert.equal(report.status, "FAIL");
   assert.match(report.violations[0].reason, /near blocking threshold/);
+});
+
+test("new type-safety delta blocks with a file, line, delta and correction", async (t) => {
+  const root = createRepository(t);
+  const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+    typeSafetyRunner: async () => ({ status: "FAIL", findings: [{ family: "type-safety-delta", file: assignedFile,
+      line: 12, metric: "@typescript-eslint/no-unsafe-assignment", value: "+1 finding(s)", threshold: "no increase versus baseRef",
+      reason: "use an explicit type or runtime guard to remove the new unsafe operation" }] }),
+  });
+
+  assert.equal(report.status, "FAIL");
+  assert.equal(report.typeSafety.findings.length, 1);
+  assert.equal(formatLotQualityViolation(report.violations[0]), `${assignedFile}:12 | type-safety-delta: @typescript-eslint/no-unsafe-assignment | +1 finding(s) / no increase versus baseRef | use an explicit type or runtime guard to remove the new unsafe operation`);
 });
 
 test("quality exemptions require an exact finding and file and never hide other engines", async (t) => {

@@ -60,7 +60,8 @@ export async function GET(request: Request, context: Context) {
       p_include_aggregates: access.manager,
     });
     if (result.error) throw result.error;
-    return json({ needs: result.data ?? [], manager: access.manager });
+    const needs: unknown = result.data ?? [];
+    return json({ needs, manager: access.manager });
   } catch (error) {
     return handleApiError(error, "GET /api/actions/[actionId]/equipment-needs");
   }
@@ -83,7 +84,8 @@ export async function POST(request: Request, context: Context) {
         p_quantity: parsed.data.quantity,
       });
       if (result.error) throw result.error;
-      return json({ commitment: result.data });
+      const commitment: unknown = result.data;
+      return json({ commitment });
     }
     if (!access.manager) return json({ error: "Accès refusé." }, 403);
     const result = await access.supabase.rpc("set_action_equipment_received", {
@@ -94,7 +96,8 @@ export async function POST(request: Request, context: Context) {
       p_actor_clerk_id: auth.userId,
     });
     if (result.error) throw result.error;
-    return json({ need: result.data });
+    const need: unknown = result.data;
+    return json({ need });
   } catch (error) {
     const code = (error as { code?: string })?.code;
     if (code === "42501") return json({ error: "Action introuvable." }, 404);

@@ -77,7 +77,7 @@ export async function POST(request: Request, context: Context) {
         return privateJson({ error: "Le compte Clerk n’existe pas." }, 400);
       }
     }
-    const { data, error } = await access.supabase.rpc("mutate_action_form_editor", {
+    const result = await access.supabase.rpc("mutate_action_form_editor", {
       p_action_id: access.action.id,
       p_actor_clerk_id: auth.userId,
       p_active_role: access.identity?.activeRole ?? null,
@@ -85,13 +85,14 @@ export async function POST(request: Request, context: Context) {
       p_request_id: parsed.data.requestId,
       p_operation: parsed.data.operation,
     });
-    if (error) {
-      if (error.code === "42501") return privateJson({ error: "Accès refusé." }, 403);
-      if (error.code === "P0002") return privateJson({ error: "Action introuvable." }, 404);
-      if (error.code === "22023") return privateJson({ error: "Cette demande est invalide ou son identifiant a déjà été utilisé." }, 409);
-      throw error;
+    if (result.error) {
+      if (result.error.code === "42501") return privateJson({ error: "Accès refusé." }, 403);
+      if (result.error.code === "P0002") return privateJson({ error: "Action introuvable." }, 404);
+      if (result.error.code === "22023") return privateJson({ error: "Cette demande est invalide ou son identifiant a déjà été utilisé." }, 409);
+      throw result.error;
     }
-    return privateJson({ result: data });
+    const mutationResult: unknown = result.data;
+    return privateJson({ result: mutationResult });
   } catch {
     return privateJson({ error: "La modification du privilège n’a pas abouti." }, 500);
   }

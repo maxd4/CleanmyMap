@@ -37,13 +37,17 @@ export async function GET(request: Request) {
   try {
     if (params.data.view === "directory_access") {
       if (!params.data.entryId) return json({ error: "Fiche invalide." }, 400);
-      const { data, error } = await getSupabaseServerClient(true).rpc("organization_directory_access", { p_entry: params.data.entryId, p_actor: access.userId });
-      return error ? directoryFailure(error) : json({ organizationId: data });
+      const result = await getSupabaseServerClient(true).rpc("organization_directory_access", { p_entry: params.data.entryId, p_actor: access.userId });
+      if (result.error) return directoryFailure(result.error);
+      const organizationId: unknown = result.data;
+      return json({ organizationId });
     }
     if (params.data.view === "directory_profile") {
       if (!params.data.organizationId) return json({ error: "Organisation invalide." }, 400);
-      const { data, error } = await getSupabaseServerClient(true).rpc("read_organization_directory_profile", { p_org: params.data.organizationId, p_actor: access.userId });
-      return error ? directoryFailure(error) : json({ profile: data });
+      const result = await getSupabaseServerClient(true).rpc("read_organization_directory_profile", { p_org: params.data.organizationId, p_actor: access.userId });
+      if (result.error) return directoryFailure(result.error);
+      const profile: unknown = result.data;
+      return json({ profile });
     }
     if (!params.data.organizationId) return json({ memberships: await listOrganizations(access.userId) });
     if (params.data.view === "campaign_calendar") return json({ campaigns: await readOrganizationCampaignCalendar(access.userId, params.data.organizationId) });
@@ -62,11 +66,13 @@ export async function POST(request: Request) {
     if (c.operation === "update_directory" && c.websiteUrl !== null && normalizePublicWebUrl(c.websiteUrl) !== c.websiteUrl)
       return json({ error: "Adresse web invalide." }, 400);
     const client = getSupabaseServerClient(true);
-    const { data, error } = c.operation === "claim_directory"
+    const result = c.operation === "claim_directory"
       ? await client.rpc("request_organization_directory_claim", { p_entry: c.entryId, p_actor: access.userId })
       : await client.rpc("update_organization_directory_profile", { p_org: c.organizationId, p_actor: access.userId,
         p_description: c.description, p_website: c.websiteUrl });
-    return error ? directoryFailure(error) : json({ ok: true, id: data });
+    if (result.error) return directoryFailure(result.error);
+    const id: unknown = result.data;
+    return json({ ok: true, id });
   }
   const command = organizationCommandSchema.safeParse(body);
   if (!command.success) return json({ error: "Paramètres invalides." }, 400);

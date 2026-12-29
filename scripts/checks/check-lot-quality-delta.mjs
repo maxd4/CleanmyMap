@@ -15,6 +15,7 @@ import { runUnusedVars, runLotLint } from "./lot-quality-style.mjs";
 import { detectNewDeadExports, detectNewImportCycles } from "./lot-quality-import-graph.mjs";
 import { runCoverageFloor } from "./lot-quality-coverage.mjs";
 import { runBaselineTighten } from "./lot-quality-baseline.mjs";
+import { runTypeSafetyDelta } from "./lot-quality-type-safety.mjs";
 
 function normalizedFiles(files) {
   return [...new Set(files.map((file) => file.replaceAll("\\", "/").replace(/^\.\//, "")))].sort();
@@ -202,6 +203,7 @@ export async function runLotQualityDelta({
   deadCodeRunner = defaultDeadCodeRunner,
   coverageRunner = defaultCoverageRunner,
   baselineRunner = defaultBaselineRunner,
+  typeSafetyRunner = runTypeSafetyDelta,
   qualityExemptions = [],
   qualityDeltaExemptionReason = "",
 } = {}) {
@@ -226,6 +228,7 @@ export async function runLotQualityDelta({
     deadCodeRunner({ root, files, baseRef: resolvedBase }),
     baselineRunner({ root, files, baseRef: resolvedBase }),
   ]);
+  const typeSafety = await typeSafetyRunner({ root, files: sourceFiles, baseRef: resolvedBase });
 
   const violations = [];
   for (const failure of complexity.result?.failures ?? []) {
@@ -245,13 +248,14 @@ export async function runLotQualityDelta({
   appendFindings(violations, cycles, "cycles");
   appendFindings(violations, deadCode, "dead-code-delta");
   appendFindings(violations, baselineTighten, "baseline-tighten");
+  appendFindings(violations, typeSafety, "type-safety-delta");
   const coverage = violations.length === 0
     ? await coverageRunner({ root, files, baseRef: resolvedBase })
     : { status: "NOT_RUN", findings: [], measuredFiles: [] };
   appendFindings(violations, coverage, "coverage-floor-50");
 
   return { status: violations.length ? "FAIL" : "PASS", baseRef: resolvedBase, files, measuredFiles: existingFiles, exemptedFindings,
-    complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten, coverage, violations };
+    complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten, typeSafety, coverage, violations };
 }
 
 function parseArguments(argv) {
@@ -282,7 +286,13 @@ async function main() {
     return;
   }
   const report = await runLotQualityDelta(options);
-  console.log(`LOT_QUALITY_DELTA ${report.status}: ${report.files.length} attributed file(s); complexity=${report.complexity.metrics?.length ?? 0}, top-heavy=${report.topHeavy.rows?.length ?? 0}, gaming=${report.gaming.findings?.length ?? 0}.`);
+  console.log(
+    `LOT_QUALITY_DELTA ${report.status}: ${report.files.length} attributed file(s); `
+      + `complexity=${report.complexity.metrics?.length ?? 0}, `
+      + `top-heavy=${report.topHeavy.rows?.length ?? 0}, `
+      + `gaming=${report.gaming.findings?.length ?? 0}, `
+      + `type-safety=${report.typeSafety.findings?.length ?? 0}.`,
+  );
   console.log(`LOT_QUALITY_EVIDENCE_JSON=${JSON.stringify({ exemptedFindings: report.exemptedFindings })}`);
   for (const violation of report.violations) {
     console.error(formatLotQualityViolation(violation));
