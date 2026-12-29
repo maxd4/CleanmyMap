@@ -3,14 +3,6 @@
   "allowed": [],
   "review": [
     {
-      "path": "apps/web/src/app/api/route/recommend/route.response.test.ts",
-      "kind": "test",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1316,
-      "maxBytes": 47267,
-      "status": "REVIEW"
-    },
-    {
       "path": "apps/web/src/app/learn/ressources/learn-ressources-client.data.ts",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
@@ -32,14 +24,6 @@
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
       "maxLines": 672,
       "maxBytes": 28509,
-      "status": "REVIEW"
-    },
-    {
-      "path": "apps/web/src/components/reports/personal-ai-declaration-client.test.tsx",
-      "kind": "test",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 918,
-      "maxBytes": 69684,
       "status": "REVIEW"
     },
     {
