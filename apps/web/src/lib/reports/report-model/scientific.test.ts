@@ -564,6 +564,7 @@ describe("Reports scientific model", () => {
     expect(toFrOptionalNumber(null)).toBe("Indisponible");
     expect(toFrOptionalInt(null)).toBe("Indisponible");
     expect(toFrDate("not-a-date")).toBe("not-a-date");
+    expect(toFrDate("2026-03-25")).toBe("25 mars 2026");
     expect(toFrDate("2026-03-25T00:00:00.000Z")).toContain("2026");
     expect(buildMonthRows([makeAction({ actionDate: "not-a-date" })])).toEqual([]);
     expect(buildRouteSteps([makeMapItem(makeAction({ latitude: null, longitude: null }))], 6)).toEqual([]);

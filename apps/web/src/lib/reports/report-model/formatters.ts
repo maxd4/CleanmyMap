@@ -1,3 +1,5 @@
+import { parseCivilDateAsUtc } from "@/lib/time/civil-date";
+
 export function toFrNumber(value: number, digits = 1): string {
   return new Intl.NumberFormat("fr-FR", {
     maximumFractionDigits: digits,
@@ -18,7 +20,7 @@ export function toFrOptionalInt(value: number | null): string {
 }
 
 export function toFrDate(value: string): string {
-  const parsed = new Date(value);
+  const parsed = parseCivilDateAsUtc(value) ?? new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(parsed);
+  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" }).format(parsed);
 }
