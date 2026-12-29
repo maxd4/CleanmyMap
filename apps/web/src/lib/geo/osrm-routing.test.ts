@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildOsrmRouteUrl,
   createFallbackRouteGeometry,
+  MAX_OSRM_ROUTE_POINTS,
   routePolylineThroughStreetNetwork,
 } from "./osrm-routing";
 import { routeDistanceKm } from "@/lib/route/route-planner";
@@ -125,6 +126,33 @@ describe("OSRM routing capability", () => {
       },
     ]);
     expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects provider geometries above the supported point cardinality", async () => {
+    const coordinates = Array.from({ length: MAX_OSRM_ROUTE_POINTS + 1 }, (_, index) => [
+      2.3522 + index * 0.000001,
+      48.8566,
+    ]);
+    const transport = vi.fn(async () => new Response(JSON.stringify({
+      code: "Ok",
+      routes: [{
+        distance: 2400,
+        duration: 1200,
+        geometry: { coordinates },
+        legs: [
+          { distance: 1200, duration: 600 },
+          { distance: 1200, duration: 600 },
+        ],
+      }],
+    }), { status: 200 }));
+
+    const result = await routePolylineThroughStreetNetwork(
+      [[48.8566, 2.3522], [48.8576, 2.3532], [48.8566, 2.3522]],
+      { transport },
+    );
+
+    expect(result.mode).toBe("fallback");
+    expect(result.coordinates.length).toBeLessThanOrEqual(MAX_OSRM_ROUTE_POINTS);
   });
 
   it("supports per-call endpoint and semantic metadata without changing the default", async () => {

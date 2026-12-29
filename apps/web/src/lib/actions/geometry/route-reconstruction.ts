@@ -19,7 +19,7 @@ import {
 } from "@/lib/geo/territory";
 import { findMatchingGeometry } from "@/lib/geo/geometry-reference";
 import { areCoordinatesClose } from "@/lib/geo/coordinate-comparison";
-import { haversineDistanceKm } from "@/lib/geo/geodesic-distance";
+import { routeOverlapRatio } from "./route-overlap";
 import { routePolylineThroughFossgisFoot } from "@/lib/route/fossgis-foot-routing";
 import type { RouteGeometry } from "@/lib/route/route-contract";
 import { resolvePersistedRouteGeometrySource } from "@/lib/route/route-provenance";
@@ -44,8 +44,6 @@ const LOOP_MIN_SIDE_METERS = 25;
 /** A provider detour this large is treated as geographically incoherent for candidate ranking. */
 const LOOP_MAX_TARGET_DISTANCE_FACTOR = 4;
 const LOOP_MAX_EXCESS_DISTANCE_KM = 5;
-const ROUTE_OVERLAP_THRESHOLD_KM = 0.035;
-const ROUTE_OVERLAP_SAMPLE_STEP_KM = 0.01;
 const geocodingCache = new Map<string, { expiresAt: number; value: GeoPoint | null }>();
 const geocodingInFlight = new Map<string, Promise<GeoPoint | null>>();
 
@@ -259,64 +257,6 @@ async function routeLoopHypotheses(
   }
 
   return fallbackRoute ?? routePolylineThroughFossgisFoot(hypotheses[0]!);
-}
-
-function distancePointToSegmentKm(
-  point: [number, number],
-  start: [number, number],
-  end: [number, number],
-): number {
-  const referenceLatitude = (point[0] * Math.PI) / 180;
-  const scale = 111.32;
-  const project = (coordinate: [number, number]) => [
-    coordinate[1] * Math.cos(referenceLatitude) * scale,
-    coordinate[0] * scale,
-  ] as [number, number];
-  const projectedPoint = project(point);
-  const projectedStart = project(start);
-  const projectedEnd = project(end);
-  const dx = projectedEnd[0] - projectedStart[0];
-  const dy = projectedEnd[1] - projectedStart[1];
-  const denominator = dx * dx + dy * dy;
-  const ratio = denominator === 0
-    ? 0
-    : Math.max(0, Math.min(1, ((projectedPoint[0] - projectedStart[0]) * dx + (projectedPoint[1] - projectedStart[1]) * dy) / denominator));
-  const closest: [number, number] = [
-    projectedStart[0] + ratio * dx,
-    projectedStart[1] + ratio * dy,
-  ];
-  return Math.hypot(projectedPoint[0] - closest[0], projectedPoint[1] - closest[1]);
-}
-
-function routeSegments(route: RouteGeometry): Array<[[number, number], [number, number]]> {
-  return route.coordinates.slice(1).map((end, index) => [route.coordinates[index]!, end]);
-}
-
-function routeOverlapRatio(route: RouteGeometry, selected: RouteGeometry[]): number {
-  if (selected.length === 0 || route.coordinates.length < 2) return 0;
-  const selectedSegments = selected.flatMap(routeSegments);
-  let routeLengthKm = 0;
-  let overlappedLengthKm = 0;
-  for (const [start, end] of routeSegments(route)) {
-    const segmentLengthKm = haversineDistanceKm(start, end);
-    if (segmentLengthKm <= 0) continue;
-    routeLengthKm += segmentLengthKm;
-    const sampleCount = Math.max(1, Math.ceil(segmentLengthKm / ROUTE_OVERLAP_SAMPLE_STEP_KM));
-    const sampleLengthKm = segmentLengthKm / sampleCount;
-    for (let index = 0; index < sampleCount; index += 1) {
-      const ratio = (index + 0.5) / sampleCount;
-      const sample: [number, number] = [
-        start[0] + (end[0] - start[0]) * ratio,
-        start[1] + (end[1] - start[1]) * ratio,
-      ];
-      if (selectedSegments.some(([otherStart, otherEnd]) =>
-        distancePointToSegmentKm(sample, otherStart, otherEnd) <= ROUTE_OVERLAP_THRESHOLD_KM,
-      )) {
-        overlappedLengthKm += sampleLengthKm;
-      }
-    }
-  }
-  return routeLengthKm === 0 ? 0 : overlappedLengthKm / routeLengthKm;
 }
 
 async function reconstructHypotheticalCoverage(params: {
@@ -544,36 +484,24 @@ async function resolveRouteStopPairs(
   };
 }
 
-export async function reconstructActionRoute(
+async function buildReconstructedRoute(
   params: ReconstructActionRouteParams,
+  topology: ActionRouteTopology,
+  originPair: [number, number],
 ): Promise<ReconstructedActionRoute | null> {
-  const topology = resolveTopology(params);
-  const originResolution = await resolveReconstructionOrigin(params, topology);
-  if (!originResolution || "drawing" in originResolution) return originResolution;
-
-  const originPair = originResolution.originPair;
-  const targetDistanceKm = resolveRouteTargetDistance({
-    durationMinutes: params.durationMinutes,
-    durationMinutesDeclared: params.durationMinutesDeclared,
-    routeTargetDistanceKm: params.routeTargetDistanceKm,
-    routeTargetDistanceSource: params.routeTargetDistanceSource,
-  }).distanceKm;
   const { midpointPair, arrivalPair } = await resolveRouteStopPairs(params, topology);
-  const hypothetical = topology === "loop"
-    ? await reconstructHypotheticalCoverage({
-        origin: originPair,
-        durationMinutes: params.durationMinutes,
-        participantsCount: params.participantsCount,
-        midpointPair,
-      })
-    : { reason: "la reconstruction multi-groupes est réservée aux boucles d'action." };
-  const routeGeometry = topology === "point_to_point"
-    ? await routePolylineThroughFossgisFoot([
+  const { targetDistanceKm, hypothetical } = await resolveRouteSimulation(params, topology, originPair, midpointPair);
+  let routeGeometry: RouteGeometry;
+  if (topology === "point_to_point") {
+    if (!arrivalPair) return null;
+    routeGeometry = await routePolylineThroughFossgisFoot([
         originPair,
         ...(midpointPair ? [midpointPair] : []),
-        arrivalPair!,
-      ])
-    : await routeLoopHypotheses(originPair, targetDistanceKm, midpointPair);
+        arrivalPair,
+      ]);
+  } else {
+    routeGeometry = await routeLoopHypotheses(originPair, targetDistanceKm, midpointPair);
+  }
   if (!routeGeometry.coordinates.every(isCoordinatePair) || routeGeometry.coordinates.length < 2) {
     return null;
   }
@@ -586,4 +514,36 @@ export async function reconstructActionRoute(
     ...(hypothetical.coverage ? { simulatedRouteCoverage: hypothetical.coverage } : {}),
     ...(hypothetical.reason ? { simulationUnavailableReason: hypothetical.reason } : {}),
   };
+}
+
+async function resolveRouteSimulation(
+  params: ReconstructActionRouteParams,
+  topology: ActionRouteTopology,
+  originPair: [number, number],
+  midpointPair: [number, number] | null,
+) {
+  const targetDistanceKm = resolveRouteTargetDistance({
+    durationMinutes: params.durationMinutes,
+    durationMinutesDeclared: params.durationMinutesDeclared,
+    routeTargetDistanceKm: params.routeTargetDistanceKm,
+    routeTargetDistanceSource: params.routeTargetDistanceSource,
+  }).distanceKm;
+  const hypothetical = topology === "loop"
+    ? await reconstructHypotheticalCoverage({
+        origin: originPair,
+        durationMinutes: params.durationMinutes,
+        participantsCount: params.participantsCount,
+        midpointPair,
+      })
+    : { reason: "la reconstruction multi-groupes est réservée aux boucles d'action." };
+  return { targetDistanceKm, hypothetical };
+}
+
+export async function reconstructActionRoute(
+  params: ReconstructActionRouteParams,
+): Promise<ReconstructedActionRoute | null> {
+  const topology = resolveTopology(params);
+  const originResolution = await resolveReconstructionOrigin(params, topology);
+  if (!originResolution || "drawing" in originResolution) return originResolution;
+  return buildReconstructedRoute(params, topology, originResolution.originPair);
 }

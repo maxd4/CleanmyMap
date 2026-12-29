@@ -13,6 +13,8 @@ const OSRM_PROVIDER = "osrm" as const;
 const OSRM_PROFILE = "foot" as const;
 const OSRM_BASE_URL = "https://router.project-osrm.org";
 const OSRM_MAX_COORDINATES = 100;
+/** Bounds provider response geometry used by downstream overlap and persistence work. */
+export const MAX_OSRM_ROUTE_POINTS = 10_000;
 
 type RoutingTransport = (
   input: RequestInfo | URL,
@@ -127,7 +129,7 @@ function isCoordinate(value: unknown): value is [number, number] {
 function normalizeCoordinates(
   coordinates: unknown,
 ): [number, number][] | null {
-  if (!isUnknownArray(coordinates)) {
+  if (!isUnknownArray(coordinates) || coordinates.length > MAX_OSRM_ROUTE_POINTS) {
     return null;
   }
 
