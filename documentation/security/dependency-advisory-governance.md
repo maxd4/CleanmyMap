@@ -445,11 +445,12 @@ constat local.
 
 ## Conditions de retrait — `node-forge`
 
-La release upstream `node-forge@1.4.4` publiée sur npm corrige `CVE-2026-140099` / `GHSA-w73w-hhm4-q25p`,
-`GHSA-86w9-cpqp-85rv` / `CVE-2026-85393`, `GHSA-7wch-p9px-956x` et les avis
-ultérieurs sur `<=1.4.2`, tout en restant compatible avec `@expo/cli@57.0.35` et
-`@expo/code-signing-certificates@0.0.6`. Les overrides scoped de `package.json`
-pointent désormais vers `1.4.4` sans override global, vérifiés par
+La release upstream `node-forge@1.6.0` publiée sur npm englobe les correctifs de
+`1.4.4`, `1.4.6` et `1.5.0`, ainsi que les correctifs ultérieurs de `1.6.0`.
+Elle reste compatible avec `@expo/cli@57.0.35` et
+`@expo/code-signing-certificates@0.0.6`. Les overrides cloisonnés de
+`package.json` pointent désormais vers `node-forge@1.6.0` sans override global,
+vérifiés par
 `apps/mobile/security/node-forge-security.test.mjs` (vecteur RSA forgé et smoke
 test Expo), `npm run security:dependencies` et `npm run check:lockfile-policy`.
 Le dossier historique `apps/mobile/vendor/node-forge` reste conservé pour la
