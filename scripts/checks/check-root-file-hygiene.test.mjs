@@ -73,6 +73,19 @@ test("root GEMINI.md entry point is allowed while unknown root files remain reje
   assert.deepEqual(result.forbidden, ["unknown-root.txt"]);
 });
 
+test("unsupported .codexignore is not an allowed root configuration", () => {
+  assert.equal(versionableRootFiles.has(".codexignore"), false);
+
+  const result = validateRootFileHygiene({
+    mode: "git",
+    listFiles: () => ["README.md", ".codexignore"],
+    rootFiles: () => ["README.md", ".codexignore"],
+    rootDirectories: () => [],
+  });
+
+  assert.deepEqual(result.forbidden, [".codexignore"]);
+});
+
 test("SonarQube configuration is allowed while unknown root files remain rejected in Git and filesystem views", (t) => {
   assert.equal(versionableRootFiles.has("sonar-project.properties"), true);
 

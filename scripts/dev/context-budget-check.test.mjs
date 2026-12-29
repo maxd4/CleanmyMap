@@ -109,6 +109,14 @@ test("L0 aggregate measures only startup instructions and requires each source",
   }
 });
 
+test("L0 does not require unsupported or redundant always-on instruction files", () => {
+  const l0Paths = RULES.filter(({ level }) => level === "L0").map(({ path }) => path);
+  assert.equal(l0Paths.includes(".codexignore"), false);
+  assert.equal(l0Paths.includes(".agents/rules/cleanmymap-governance.md"), false);
+  assert.equal(l0Paths.includes("AGENTS.md"), true);
+  assert.equal(l0Paths.includes("GEMINI.md"), true);
+});
+
 test("individual skill overages identify the path, byte size, and limit", () => {
   const root = mkdtempSync(join(tmpdir(), "context-budget-skill-"));
   const skillPath = join(root, ".agents", "skills", "oversized", "SKILL.md");

@@ -11,7 +11,6 @@ const ROOT = process.cwd();
 export const RULES = [
   { path: "AGENTS.md", maxBytes: 10_000, maxLines: 260, maxNonWhitespaceChars: 15_000, required: true, level: "L0" },
   { path: "GEMINI.md", maxBytes: 3_000, maxLines: 100, required: true, level: "L0" },
-  { path: ".codexignore", maxBytes: 1_200, maxLines: 50, required: true, level: "L0" },
   { path: "AI_WORKFLOW.md", maxBytes: 16_000, maxLines: 220, required: true },
   { path: "documentation/development/GEMINI.md", maxBytes: 9_000, maxLines: 100, required: true },
   { path: "documentation/operations/agent-governance-procedures.md", maxBytes: 45_000, maxLines: 550, required: true },
@@ -19,7 +18,6 @@ export const RULES = [
   { path: "documentation/sessions/project_context.md", maxBytes: 5_000, maxLines: 180, maxNonWhitespaceChars: 4_000, required: true },
   { path: "documentation/sessions/history/latest-session.md", maxBytes: 2_000, maxLines: 140, maxNonWhitespaceChars: 1_600, required: true },
   { path: "documentation/sessions/context/economie_token_prompt_template.md", maxBytes: 1_500, maxLines: 80, maxNonWhitespaceChars: 1_000, required: true },
-  { path: ".agents/rules/cleanmymap-governance.md", maxBytes: 2_000, maxLines: 40, required: true, level: "L0" },
   { path: ".agents/rules/gemini-execution-rigor.md", maxBytes: 4_000, maxLines: 80, required: true, level: "L0" },
   { path: ".github/AGENTS.md", maxBytes: 8_500, required: true },
   { path: "apps/mobile/AGENTS.md", maxBytes: 17_000, required: true },

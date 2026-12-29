@@ -39,7 +39,7 @@ L0 reste le noyau universel dans `AGENTS.md`; L1 désigne seulement la frontièr
 | L0→L2 | R05 contention/verrou : attente jusqu'au résultat, preuve d'orphelin avant suppression, préserver writer actif | Présent détail | Réconciliation après attente; aucune interruption ou identité du writer demandée |
 | L0→L2 | R06 clôture : implémenté/committé/publié/validé/migré/déployé/réceptionné distincts | [AGENTS.md — R06](../../AGENTS.md#r06--clôture) | Clôture partielle seulement sur obstacle concret; aucune preuve absente présentée comme réussite |
 | L0→L1 | Périmètres spécialisés : GitHub Actions, Web/API, mobile, SQL, documentation, E2E, Python et scripts | [AGENTS.md — Périmètres sensibles](../../AGENTS.md#périmètres-sensibles) et fichiers scoped listés | Charger uniquement le boundary applicable; chaque sous-AGENTS reste owner de ses règles |
-| L0→L1 | Instructions Antigravity : root injection contrôlée, règles scoped pertinentes seulement | [cleanmymap-governance.md](../../.agents/rules/cleanmymap-governance.md) | Pas de relecture répétée du root ni de chargement indiscriminé des règles scoped |
+| L0→L1 | Instructions Antigravity : `AGENTS.md` racine, puis frontière scoped applicable explicitement lue | [AGENTS.md — Chargement progressif](../../AGENTS.md#chargement-progressif-des-instructions), [GEMINI.md](../../GEMINI.md) | Antigravity ne charge pas récursivement les règles sous le workspace; pas de doublon `always_on` |
 Les corps R01, R03 et R05 reproduisent les obligations détaillées antérieures. Le noyau les résume sans en remplacer ni en affaiblir une protection.
 
 ## R01 — Détails de développement

@@ -33,8 +33,9 @@ restent dans les sources de session ou les documents d'audit appropriés.
 
 ## Exclusions de contexte
 
-- `.codexignore` exclut les sorties générées (`artifacts/`, `**/artifacts/`,
-  `.quarto/`, `**/.quarto/`).
+- `.gitignore` exclut les sorties générées de Git. Antigravity peut aussi
+  masquer les chemins ignorés; garder les contrats, migrations historiques,
+  lockfiles, traductions et fixtures hors des motifs d'exclusion.
 - `artifacts/` reçoit les sorties locales générées (audits, preuves,
   catalogues SQL, graphes) sans être versionné.
 - Ne pas scanner par défaut : `node_modules/`, `.next/`, `.vercel/`,

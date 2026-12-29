@@ -9,7 +9,6 @@ const repoRoot = process.cwd();
 const allowRootFileGeneration = process.env.ALLOW_ROOT_FILE_GENERATION === "1";
 
 export const versionableRootFiles = new Set([
-  ".codexignore",
   ".cursorrules",
   ".editorconfig",
   ".git",

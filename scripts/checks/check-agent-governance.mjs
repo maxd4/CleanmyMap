@@ -368,10 +368,13 @@ function validateProgressiveInstructionRouting(view, findings) {
     findings.push("L2: missing canonical detailed procedure owner documentation/operations/agent-governance-procedures.md.");
   }
 
+  if (view.exists(".codexignore")) {
+    findings.push(".codexignore is unsupported by Codex and must not be used as an indexing or access control.");
+  }
+
   const instructionSources = [
     ...canonicalAgentFiles,
     "GEMINI.md",
-    ".agents/rules/cleanmymap-governance.md",
     ".agents/rules/gemini-execution-rigor.md",
     "documentation/operations/agent-governance-procedures.md",
     "documentation/operations/COMMIT_REVIEW_PROTOCOL.md",

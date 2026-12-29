@@ -161,6 +161,17 @@ function runCheck(script, cwd) {
     }
   });
 
+  it("rejects the unsupported Codex ignore file without treating it as access control", () => {
+    const fixture = createValidFixture();
+    try {
+      assert.deepEqual(validateAgentGovernance(fixture), []);
+      fs.writeFileSync(path.join(fixture, ".codexignore"), "artifacts/\n");
+      assert.ok(validateAgentGovernance(fixture).some((finding) => finding.includes(".codexignore is unsupported by Codex")));
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
   it("does not treat an AGENTS file inside a durable candidate payload as an active boundary", () => {
     const fixture = createValidFixture();
     const candidateAgent = path.join(fixture, "documentation", "specs", "fixture", "candidates", "apps", "mobile", "AGENTS.md");
