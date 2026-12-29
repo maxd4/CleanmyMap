@@ -20,6 +20,20 @@ fichiers suivis par Git :
 | Configuration et documentation | classées et auditées, mais non soumises à une normalisation cosmétique dans ce lot |
 | Generated/vendor | exclus du contrôle de convention |
 
+## Rôle des extensions
+
+| Extension | Usage de référence |
+| --- | --- |
+| `.md` | Documentation interne canonique : gouvernance, instructions d'agents, skills, architecture, contrats métier et protocoles scientifiques. Les guides externes versionnés gardent leur format natif. |
+| `.mdx` | Contenu Web éditorial ou pédagogique futur mêlant texte et composants React. Cet usage reste `PLAN`; aucun fichier `.md` existant n'est renommé pour l'adopter. |
+| `.tsx` | Pages applicatives Next, composants React et interfaces nécessitant JSX/TSX. |
+| `.ts` | Logique métier, calculs scientifiques, services, contrats, utilitaires et configuration typée sans JSX. |
+| `.json` | Données et configurations structurées consommées selon un schéma ou un contrat explicite; pas de logique métier exécutable. |
+
+Les nouveaux fichiers `.mdx` suivent le basename `kebab-case` des autres
+fichiers documentaires. Le rôle Web, les contraintes d'exécution et le statut
+futur de MDX sont définis par les [frontières frontend/backend](../architecture/frontend-backend-boundaries.md#contenu-web-éditorial-plan).
+
 L’extension décrit le contrat de runtime ou de déclaration : `.mjs` reste ESM,
 `.cjs` reste CommonJS, `.mts` et `.cts` conservent leurs variantes TypeScript,
 et les extensions `.d.*` désignent des déclarations. `.js`, `.jsx`, `.ts` et

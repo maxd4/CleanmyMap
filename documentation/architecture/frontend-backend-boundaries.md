@@ -187,3 +187,26 @@ Toute évolution de contrat backend doit avoir :
 - Une extraction de fichier n'est pas une preuve de réduction de bundle : mesurer le build ou le diagnostic initialement motivant, puis vérifier typecheck, lint et tests de régression du périmètre.
 
 Source de performance et de coûts : [`../operations/platform-cost-governance.md`](../operations/platform-cost-governance.md). Le présent document porte la frontière d'architecture, non une mesure de bundle persistée.
+
+## Contenu Web éditorial (`PLAN`)
+
+MDX est réservé à une expérimentation future de contenu éditorial ou
+pédagogique local, fiable et versionné dans Git. Aucun MDX fourni librement par
+un utilisateur ne doit être compilé ou rendu. Les guides Next.js livrés dans
+`node_modules/next/dist/docs/` restent dans leur format Markdown natif.
+
+MDX est compilé en JavaScript/React : il n'apporte par lui-même aucun gain de
+performance, de SEO ou de capacité par rapport à TSX. Sa valeur éventuelle est
+la maintenabilité éditoriale et la séparation entre rédaction et
+implémentation. Une expérimentation doit réutiliser le design system, les
+composants, l'i18n, les données et les calculateurs TypeScript existants, sans
+dupliquer leurs responsabilités. Les Server Components restent le défaut ;
+les interactions navigateur sont isolées dans les plus petits composants
+clients nécessaires.
+
+Next.js `16.5.3` est la version déclarée par `apps/web/package.json`; ni
+`@next/mdx` ni sa configuration ne sont présents dans `apps/web/next.config.ts`.
+Le branchement d'un compilateur ou d'une dépendance MDX reste `PLAN` et exige
+une décision et une validation dédiées. Cette section ne décrit pas une
+capacité runtime actuelle. Elle n'introduit ni CMS ni base documentaire
+concurrente.

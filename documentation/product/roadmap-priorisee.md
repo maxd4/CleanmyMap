@@ -217,6 +217,31 @@ action réelle → données fiables → rapport exploitable
 → acteur qui l'utilise → valeur documentée → action suivante facilitée
 ```
 
+### Pistes de contenus éditoriaux ou pédagogiques (`PLAN`)
+
+Ces dix usages sont des pistes à évaluer, pas des fonctionnalités disponibles,
+des engagements de livraison ou une décision d'adopter MDX. L'atelier
+pédagogique interactif est le premier cas proposé pour une expérimentation
+future; il ne remplace ni le dispositif d'ateliers déjà `PLAN` dans le PRD ni
+sa validation pédagogique.
+
+| Ordre d'exploration | Usage potentiel (`PLAN`) |
+| --- | --- |
+| 1 | Ateliers pédagogiques interactifs — pilote d'expérimentation éditoriale |
+| 2 | Documentation scientifique et méthodologique publique |
+| 3 | Centre d'aide et guides pratiques |
+| 4 | Articles de sensibilisation |
+| 5 | Contextualisation des jeux de données Open Data |
+| 6 | Documentation des API publiques |
+| 7 | Bilans d'impact éditoriaux |
+| 8 | Ressources pour les organisateurs |
+| 9 | Ressources partenaires et événements |
+| 10 | Journal des nouveautés |
+
+Le format de source et les contraintes de rendu Web sont définis dans les
+[conventions de fichiers](../development/file-naming-conventions.md#rôle-des-extensions)
+et les [frontières frontend/backend](../architecture/frontend-backend-boundaries.md#contenu-web-éditorial-plan).
+
 ## 4. Non-chantiers assumés
 
 - **MongoDB :** pas de deuxième base métier ; PostgreSQL reste l'owner des données persistantes.
