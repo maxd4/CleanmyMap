@@ -211,14 +211,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "scripts/checks/reception-gate.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 869,
-      "maxBytes": 40624,
-      "status": "REVIEW"
-    },
-    {
       "path": "scripts/checks/secret-audit.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
@@ -304,14 +296,6 @@
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
       "maxLines": 726,
       "maxBytes": 38187,
-      "status": "REVIEW"
-    },
-    {
-      "path": "scripts/ci/validation-evidence.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 816,
-      "maxBytes": 29297,
       "status": "REVIEW"
     },
     {
