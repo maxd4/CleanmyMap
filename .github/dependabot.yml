@@ -46,6 +46,16 @@ updates:
           - "minor"
         patterns:
           - "react-native-*"
+      # Next.js and its ESLint config share a release and peer compatibility boundary.
+      npm-web-nextjs:
+        applies-to: "version-updates"
+        update-types:
+          - "patch"
+          - "minor"
+        patterns:
+          - "next"
+          - "eslint-config-next"
+          - "@next/*"
       npm-web-runtime:
         applies-to: "version-updates"
         update-types:
@@ -59,7 +69,6 @@ updates:
           - "@upstash/*"
           - "framer-motion"
           - "lucide-react"
-          - "next"
           - "posthog-*"
           - "resend"
           - "tailwind-merge"
@@ -92,6 +101,8 @@ updates:
           - "typescript"
           - "typescript-eslint"
           - "vitest"
+        exclude-patterns:
+          - "eslint-config-next"
       npm-security-updates:
         applies-to: "security-updates"
         patterns:

@@ -68,7 +68,6 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
-    lockDistDir: false,
     serverSourceMaps: false,
 
     optimizePackageImports: [

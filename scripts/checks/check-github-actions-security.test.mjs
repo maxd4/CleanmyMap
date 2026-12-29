@@ -34,7 +34,9 @@ test("Dependabot covers the workspace lockfile and Python requirement files with
     return new RegExp(`^${escaped}$`).test(name);
   };
   for (const name of names) {
-    assert.ok(versionGroups.filter((group) => group.patterns.some((pattern) => matches(name, pattern))).length <= 1,
+    assert.ok(versionGroups.filter((group) =>
+      group.patterns.some((pattern) => matches(name, pattern))
+      && !group["exclude-patterns"]?.some((pattern) => matches(name, pattern))).length <= 1,
       `Overlapping npm groups for ${name}`);
   }
   assert.ok(names.has("@clerk/expo") && names.has("react-native") && names.has("expo"));
