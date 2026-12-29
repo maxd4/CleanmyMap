@@ -211,35 +211,11 @@
       "status": "REVIEW"
     },
     {
-      "path": "scripts/ci/coverage-publication.test.mjs",
-      "kind": "test",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1275,
-      "maxBytes": 60267,
-      "status": "REVIEW"
-    },
-    {
       "path": "scripts/ci/deploy-validation.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
       "maxLines": 811,
       "maxBytes": 34307,
-      "status": "REVIEW"
-    },
-    {
-      "path": "scripts/ci/deploy-validation.test.mjs",
-      "kind": "test",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1230,
-      "maxBytes": 50066,
-      "status": "REVIEW"
-    },
-    {
-      "path": "scripts/ci/diagnose-supabase-start.test.mjs",
-      "kind": "test",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1219,
-      "maxBytes": 61719,
       "status": "REVIEW"
     },
     {
