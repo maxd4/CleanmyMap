@@ -354,6 +354,47 @@ function validateMigrationTrees(findings, directories) {
   }
 }
 
+function validateProgressiveInstructionRouting(view, findings) {
+  const root = readIfPresent(view, "AGENTS.md") ?? "";
+  const levels = [
+    ["L0", /\*\*L0\s+—\s+universel\*\*/i],
+    ["L1", /\*\*L1\s+—\s+périmètre\*\*/i],
+    ["L2", /\*\*L2\s+—\s+procédure spécialisée\*\*/i],
+  ];
+  for (const [level, marker] of levels) {
+    if (!marker.test(root)) findings.push(`AGENTS.md: progressive loading must define ${level} exactly at the universal boundary.`);
+  }
+  if (!view.exists("documentation/operations/agent-governance-procedures.md")) {
+    findings.push("L2: missing canonical detailed procedure owner documentation/operations/agent-governance-procedures.md.");
+  }
+
+  const instructionSources = [
+    ...canonicalAgentFiles,
+    "GEMINI.md",
+    ".agents/rules/cleanmymap-governance.md",
+    ".agents/rules/gemini-execution-rigor.md",
+    "documentation/operations/agent-governance-procedures.md",
+    "documentation/operations/COMMIT_REVIEW_PROTOCOL.md",
+  ];
+  for (const source of instructionSources) {
+    const content = readIfPresent(view, source);
+    if (!content) continue;
+    for (const [index, line] of content.split(/\r?\n/).entries()) {
+      for (const match of line.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
+        const rawTarget = match[1].replace(/^<|>$/g, "");
+        if (/^(?:https?:|mailto:|data:)/i.test(rawTarget) || rawTarget.startsWith("#")) continue;
+        const target = rawTarget.split(/[?#]/, 1)[0].replaceAll("\\", "/");
+        const resolved = target.startsWith("/")
+          ? target.slice(1)
+          : path.posix.normalize(path.posix.join(path.posix.dirname(source), target));
+        if (resolved === ".." || resolved.startsWith("../") || !view.exists(resolved)) {
+          findings.push(`${source}:${index + 1}: unresolved instruction reference ${rawTarget}.`);
+        }
+      }
+    }
+  }
+}
+
 function validateMarkers(view, findings) {
   for (const [relativePath, markers] of requiredMarkers) {
     const content = readIfPresent(view, relativePath);
@@ -387,6 +428,7 @@ function validateMarkers(view, findings) {
 
   validateCurrentCoordinatorDoctrine(view, findings);
   validateCurrentWorkflowDoctrine(view, findings);
+  validateProgressiveInstructionRouting(view, findings);
 
   const supabaseContent = readIfPresent(view, "apps/web/supabase/AGENTS.md");
   if (supabaseContent && /(?<!apps\/web\/)supabase\/migrations\//.test(supabaseContent)) {

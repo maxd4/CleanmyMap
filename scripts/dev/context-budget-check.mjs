@@ -1,4 +1,4 @@
-import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync, readdirSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { sessionMemoryStatus } from "./update-session-memory.mjs";
@@ -9,8 +9,9 @@ const ROOT = process.cwd();
 // remains below 20 KB. Line and non-whitespace character limits remain useful
 // for session context, where rewrapping must not hide growth.
 export const RULES = [
-  { path: "AGENTS.md", maxBytes: 20_000, maxLines: 260, maxNonWhitespaceChars: 15_000, required: true },
-  { path: "GEMINI.md", maxBytes: 3_000, maxLines: 100, required: true },
+  { path: "AGENTS.md", maxBytes: 10_000, maxLines: 260, maxNonWhitespaceChars: 15_000, required: true, level: "L0" },
+  { path: "GEMINI.md", maxBytes: 3_000, maxLines: 100, required: true, level: "L0" },
+  { path: ".codexignore", maxBytes: 1_200, maxLines: 50, required: true, level: "L0" },
   { path: "AI_WORKFLOW.md", maxBytes: 16_000, maxLines: 220, required: true },
   { path: "documentation/development/GEMINI.md", maxBytes: 9_000, maxLines: 100, required: true },
   { path: "documentation/operations/agent-governance-procedures.md", maxBytes: 45_000, maxLines: 550, required: true },
@@ -18,8 +19,8 @@ export const RULES = [
   { path: "documentation/sessions/project_context.md", maxBytes: 5_000, maxLines: 180, maxNonWhitespaceChars: 4_000, required: true },
   { path: "documentation/sessions/history/latest-session.md", maxBytes: 2_000, maxLines: 140, maxNonWhitespaceChars: 1_600, required: true },
   { path: "documentation/sessions/context/economie_token_prompt_template.md", maxBytes: 1_500, maxLines: 80, maxNonWhitespaceChars: 1_000, required: true },
-  { path: ".agents/rules/cleanmymap-governance.md", maxBytes: 2_000, maxLines: 40, required: true },
-  { path: ".agents/rules/gemini-execution-rigor.md", maxBytes: 7_000, maxLines: 80, required: true },
+  { path: ".agents/rules/cleanmymap-governance.md", maxBytes: 2_000, maxLines: 40, required: true, level: "L0" },
+  { path: ".agents/rules/gemini-execution-rigor.md", maxBytes: 4_000, maxLines: 80, required: true, level: "L0" },
   { path: ".github/AGENTS.md", maxBytes: 8_500, required: true },
   { path: "apps/mobile/AGENTS.md", maxBytes: 17_000, required: true },
   { path: "apps/web/AGENTS.md", maxBytes: 24_000, required: true },
@@ -34,6 +35,7 @@ export const RULES = [
 
 const MAX_SKILL_BYTES = 12_000;
 const MAX_TOTAL_SKILL_BYTES = 100_000;
+export const MAX_L0_BYTES = 16_000;
 
 function lineCount(content) {
   const normalized = content.trimEnd();
@@ -79,6 +81,7 @@ function checkRule(rule, root = ROOT) {
   ].filter(Boolean).join(", ");
   return {
     path: rule.path,
+    level: rule.level,
     ok: measured.ok || rule.warningOnly === true,
     warning: rule.warningOnly === true && !measured.ok,
     ...measured,
@@ -91,6 +94,18 @@ function checkRule(rule, root = ROOT) {
 
 export function checkContentBudgets(root = ROOT) {
   const results = RULES.map((rule) => checkRule(rule, root));
+  const l0Rules = RULES.filter((rule) => rule.level === "L0");
+  const l0Missing = l0Rules.filter((rule) => !existsSync(join(root, rule.path))).map((rule) => rule.path);
+  const l0Bytes = l0Rules.filter((rule) => existsSync(join(root, rule.path)))
+    .reduce((total, rule) => total + statSync(join(root, rule.path)).size, 0);
+  results.push({
+    path: "L0 systematic context",
+    level: "L0",
+    bytes: l0Bytes,
+    maxBytes: MAX_L0_BYTES,
+    ok: l0Bytes <= MAX_L0_BYTES && l0Missing.length === 0,
+    message: `${l0Bytes}/${MAX_L0_BYTES} bytes${l0Missing.length ? `; missing: ${l0Missing.join(", ")}` : ""}`,
+  });
   const skillRoot = join(root, ".agents", "skills");
   let totalSkillBytes = 0;
   let skillEntries;
@@ -176,8 +191,9 @@ export function formatBudgetSummary(results, { bootstrapScope, sessionMemory } =
   const warnings = results.filter((result) => result.warning);
   if (sessionMemory?.valid && sessionMemory.stale) warnings.push({ path: "latest-session.md freshness", message: `${sessionMemory.ageDays} days; threshold 14` });
   const skills = results.find((result) => result.path === ".agents/skills/*/SKILL.md (total)");
+  const l0 = results.find((result) => result.path === "L0 systematic context");
   const outcome = failures.length ? "FAIL" : "PASS";
-  const lines = [`CONTEXT_BUDGET=${outcome} checks=${results.length + 2} failures=${failures.length} warnings=${warnings.length}${skills ? ` skill_bytes=${skills.bytes}/${skills.maxBytes}` : ""}`];
+  const lines = [`CONTEXT_BUDGET=${outcome} checks=${results.length + 2} failures=${failures.length} warnings=${warnings.length}${l0 ? ` l0_bytes=${l0.bytes}/${l0.maxBytes}` : ""}${skills ? ` skill_bytes=${skills.bytes}/${skills.maxBytes}` : ""}`];
   for (const warning of warnings) lines.push(`WARN ${warning.path}: ${warning.message}`);
   for (const failure of failures) lines.push(`FAIL ${failure.path}: ${failure.message}`);
   return lines.join("\n");

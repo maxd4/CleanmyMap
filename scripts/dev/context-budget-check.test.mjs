@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { evaluateContentBudget, formatBudgetSummary, measureContent, RULES, checkContentBudgets } from "./context-budget-check.mjs";
+import { evaluateContentBudget, formatBudgetSummary, measureContent, RULES, MAX_L0_BYTES, checkContentBudgets } from "./context-budget-check.mjs";
 
 test("text volume is unchanged when the same instructions are rewrapped", () => {
   const wrapped = "one two\nthree four\nfive";
@@ -79,6 +79,31 @@ test("the three durable context files still fail their own size limits", () => {
         assert.equal(result[violation === "text" ? "textOk" : "linesOk"], false);
       }
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("L0 aggregate measures only startup instructions and requires each source", () => {
+  const root = mkdtempSync(join(tmpdir(), "context-budget-l0-"));
+  try {
+    const l0Rules = RULES.filter(({ level }) => level === "L0");
+    for (const rule of l0Rules) {
+      const file = join(root, rule.path);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, `level:${rule.path}\n`);
+    }
+    const present = checkContentBudgets(root).find(({ path }) => path === "L0 systematic context");
+    const expected = l0Rules.reduce((total, rule) => total + Buffer.byteLength(`level:${rule.path}\n`), 0);
+    assert.equal(present.bytes, expected);
+    assert.equal(present.maxBytes, MAX_L0_BYTES);
+    assert.equal(present.ok, true);
+
+    const missingRule = l0Rules.at(-1);
+    rmSync(join(root, missingRule.path));
+    const missing = checkContentBudgets(root).find(({ path }) => path === "L0 systematic context");
+    assert.equal(missing.ok, false);
+    assert.match(missing.message, new RegExp(missingRule.path.replaceAll(".", "\\.")));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
