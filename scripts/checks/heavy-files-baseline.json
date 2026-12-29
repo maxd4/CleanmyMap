@@ -195,14 +195,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "scripts/checks/check-reception.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 703,
-      "maxBytes": 33883,
-      "status": "REVIEW"
-    },
-    {
       "path": "scripts/checks/duplication-policy.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
@@ -280,14 +272,6 @@
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
       "maxLines": 905,
       "maxBytes": 39153,
-      "status": "REVIEW"
-    },
-    {
-      "path": "scripts/ci/run-dynamic-candidate-check.mjs",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 630,
-      "maxBytes": 27599,
       "status": "REVIEW"
     },
     {
