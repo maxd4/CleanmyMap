@@ -11,6 +11,36 @@ import {
   sanitizeProofFailureExcerpt,
 } from './run-supabase-sql-proof.test-support.mjs';
 
+const expectedMultiSession = [
+  "apps/web/supabase/tests/profiles-handle-concurrency.mjs",
+  "e2e/action-attendance-composition-concurrency.mjs",
+  "e2e/action-attendance-registry-concurrency.mjs",
+  "e2e/action-attendance-teams-concurrency.mjs",
+  "e2e/action-buddy-concurrency.mjs",
+  "e2e/action-collection-concurrency.mjs",
+  "e2e/action-equipment-needs-concurrency.mjs",
+  "e2e/action-media-route-reference-concurrency.mjs",
+  "e2e/action-organizer-mutation-concurrency.mjs",
+  "e2e/action-reconciliation-concurrency.mjs",
+  "e2e/action-role-attestation-concurrency.mjs",
+  "e2e/ai-beneficiary-resolution-concurrency.mjs",
+  "e2e/collection-part-distribution-concurrency.mjs",
+  "e2e/collective-environmental-action-concurrency.mjs",
+  "e2e/community-helper-skills-concurrency.mjs",
+  "e2e/enterprise-internal-action-concurrency.mjs",
+  "e2e/enterprise-organization-concurrency.mjs",
+  "e2e/environmental-goal-allocation-concurrency.mjs",
+  "e2e/external-action-sync-concurrency.mjs",
+  "e2e/gamification-reconciliation-concurrency.mjs",
+  "e2e/personal-ai-write-concurrency.mjs",
+  "e2e/quiz-progression-concurrency.mjs",
+  "e2e/reports-postgres-concurrency.mjs",
+  "e2e/security-02-two-sessions.mjs",
+  "e2e/spogomi-concurrency.mjs",
+  "e2e/spogomi-event-chat-concurrency.mjs",
+  "e2e/territorial-legend-revision-concurrency.mjs",
+];
+
 test("SQL investigation signatures keep failed proof identity and omit raw diagnostic details", () => {
   const failures = buildSqlInvestigationFailures([
     {
@@ -113,34 +143,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
   assert.equal(inventory.contracts.includes("apps/web/supabase/tests/spogomi-referee-qualification.sql"), true);
   assert.equal(inventory.contracts.includes("apps/web/supabase/tests/spogomi-team-referees.sql"), true);
   assert.equal(inventory.contracts.includes("apps/web/supabase/tests/spogomi-registration-quiz.sql"), true);
-  assert.deepEqual(inventory.multisession, [
-    "e2e/action-attendance-composition-concurrency.mjs",
-    "e2e/action-attendance-registry-concurrency.mjs",
-    "e2e/action-attendance-teams-concurrency.mjs",
-    "e2e/action-buddy-concurrency.mjs",
-    "e2e/action-collection-concurrency.mjs",
-    "e2e/action-equipment-needs-concurrency.mjs",
-    "e2e/action-media-route-reference-concurrency.mjs",
-    "e2e/action-organizer-mutation-concurrency.mjs",
-    "e2e/action-reconciliation-concurrency.mjs",
-    "e2e/action-role-attestation-concurrency.mjs",
-    "e2e/ai-beneficiary-resolution-concurrency.mjs",
-    "e2e/collection-part-distribution-concurrency.mjs",
-    "e2e/collective-environmental-action-concurrency.mjs",
-    "e2e/community-helper-skills-concurrency.mjs",
-    "e2e/enterprise-internal-action-concurrency.mjs",
-    "e2e/enterprise-organization-concurrency.mjs",
-    "e2e/environmental-goal-allocation-concurrency.mjs",
-    "e2e/external-action-sync-concurrency.mjs",
-    "e2e/gamification-reconciliation-concurrency.mjs",
-    "e2e/personal-ai-write-concurrency.mjs",
-    "e2e/quiz-progression-concurrency.mjs",
-    "e2e/reports-postgres-concurrency.mjs",
-    "e2e/security-02-two-sessions.mjs",
-    "e2e/spogomi-concurrency.mjs",
-    "e2e/spogomi-event-chat-concurrency.mjs",
-    "e2e/territorial-legend-revision-concurrency.mjs",
-  ]);
+  assert.deepEqual(inventory.multisession, expectedMultiSession);
 });
 
 test("attendance composition concurrency proof preserves consumed ordinals across two sessions", () => {

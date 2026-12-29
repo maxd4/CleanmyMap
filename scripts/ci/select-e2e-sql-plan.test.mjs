@@ -40,6 +40,19 @@ test("push E2E is explicitly suspended while SQL selection remains enabled", () 
   assert.match(plan.reason, /suspended-until-2027-03-13/);
 });
 
+test("profile handle two-session proof is selected as SQL without selecting browser E2E", () => {
+  const plan = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: ["apps/web/supabase/tests/profiles-handle-concurrency.mjs"],
+    now: "2026-12-29T12:00:00Z",
+  });
+  assert.equal(plan.sql_should_run, true);
+  assert.equal(plan.e2e_should_run, false);
+  assert.equal(plan.run_persistent_e2e, false);
+  assert.equal(plan.sql_proof_targets, "apps/web/supabase/tests/profiles-handle-concurrency.mjs");
+});
+
 test("SPOGOMI helper changes retain business integration and leave browser suspension separate", () => {
   const plan = planE2eAndSql({
     eventName: "push",

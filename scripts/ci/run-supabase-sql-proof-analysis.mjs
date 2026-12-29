@@ -15,8 +15,11 @@ export function inventorySqlProofs(root = repositoryRoot) {
   const applicationContracts = listFilesFromRoot(root, applicationContractDirectory, ".sql")
     .filter((filePath) => !filePath.endsWith(".pgtap.sql"));
   const e2eContracts = listFilesFromRoot(root, e2eContractDirectory, ".sql");
-  const multisession = listFilesFromRoot(root, e2eContractDirectory, ".mjs")
-    .filter((filePath) => filePath.endsWith("-concurrency.mjs") || filePath.endsWith("security-02-two-sessions.mjs"));
+  const multisession = [
+    ...listFilesFromRoot(root, pgtapDirectory, ".mjs").filter((filePath) => filePath.endsWith("-concurrency.mjs")),
+    ...listFilesFromRoot(root, e2eContractDirectory, ".mjs")
+      .filter((filePath) => filePath.endsWith("-concurrency.mjs") || filePath.endsWith("security-02-two-sessions.mjs")),
+  ].sort((left, right) => left.localeCompare(right));
 
   const unregistered = [
     ...applicationContracts,

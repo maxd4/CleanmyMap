@@ -140,15 +140,26 @@ actuelle des handles réduit les caractères non ASCII à `_`; elle ne fournit
 pas de défense générale contre les caractères Unicode visuellement similaires
 dans des noms affichés, qui ne doivent jamais être traités comme identité.
 
-La contrainte SQL observée est l'unicité de `profiles.handle`. Les privilèges
-accordés à `authenticated` permettent l'insertion et la mise à jour de la
-colonne handle sur le profil owner-scoped; le format ASCII et la longueur sont
-validés par les routes applicatives, mais ne sont pas imposés par la contrainte
-SQL observée. Aucun registre de pseudonymes réservés ni contrôle SQL de
-normalisation Unicode n'a été trouvé dans les migrations examinées. Ces règles
-ne sont donc pas garanties pour une écriture Data API directe. Une correction
-de ce contrat exige une migration et une preuve sur une cible Supabase de test
-explicitement autorisée; aucune preuve PostgreSQL distante n'est affirmée ici.
+Les privilèges `authenticated` permettent l'insertion et la mise à jour de la
+colonne `handle`, avec RLS owner-scoped. La migration
+`20261229000001_profiles_handle_constraints.sql` ajoute des contraintes
+PostgreSQL pour les handles ASCII minuscules de 1 à 30 caractères, avec un
+underscore simple uniquement entre des segments alphanumériques, et refuse le
+registre SQL minimal `admin`, `api`, `auth`, `cleanmymap`, `support`, `system`,
+`user`. Aucun registre canonique de pseudonymes n'existait dans le code ; cette
+liste est donc définie et documentée par cette migration. L'index unique
+existant reste l'autorité en cas de collision, y compris concurrente. Le nom
+d'affichage international demeure séparé du handle technique.
+
+Ces garanties décrivent le candidat versionné. Elles ne sont effectives sur une
+base qu'après application de la migration. L'observation distante en lecture
+seule du projet Production le 29 décembre 2026 confirme toujours l'index unique,
+les politiques owner-scoped et les privilèges `authenticated`, sans ces deux
+contraintes de handle. Un contrôle agrégé a observé 14 handles non nuls et
+aucun ne viole les règles proposées ; aucune valeur de handle n'a été exportée.
+La preuve ciblée PostgreSQL, dont la collision concurrente, doit être obtenue
+sur la lane éphémère avant convergence. Le réglage distant Clerk reste distinct
+et n'est pas inféré de cette migration.
 
 La configuration des fournisseurs OAuth activés, les exigences de vérification
 d'email, le réglage de liaison automatique par fournisseur, les domaines
@@ -279,9 +290,10 @@ identifiant client, secret OAuth, clé API ou jeton n'est consigné dans le dép
 - Actions manuelles / lots restants : rotation des deux secrets OAuth
   Production (Google et LinkedIn) suite à l'exposition dans des captures hors
   dépôt (aucun secret n'est présent dans ce fichier) ; activation de
-  `Password confirmation attempt limits` après déploiement ; et durcissement
-  SQL de `public.profiles.handle` (format ASCII, longueur, pseudonymes
-  réservés, collisions concurrentes sur lane éphémère autorisée).
+  `Password confirmation attempt limits` après déploiement ; et preuve
+  PostgreSQL éphémère des contraintes de `public.profiles.handle`, notamment la
+  collision concurrente. L'application distante reste à confirmer séparément
+  dans l'historique de convergence.
 
 Préserver la distinction entre :
 
