@@ -109,6 +109,19 @@ de conventions dans un même répertoire. Ils fournissent un motif et les
 chemins concernés pour une revue humaine ; une heuristique seule ne justifie
 ni `FAIL`, ni renommage, ni ajout d’exception.
 
+Le mode `check:file-naming --rank-candidates` ajoute, pour chaque candidat,
+le nombre de fichiers suivis qui le référencent par import statique, import
+dynamique ou mention directe de chemin. Il trie les candidats par nombre de
+consommateurs croissant ; `--rank-candidates --json` expose ce nombre dans
+`consumerCount`. Ce classement est une aide à la priorisation, pas une preuve
+qu’un renommage est sans risque : vérifier aussi les usages dynamiques,
+contrats externes et fichiers générés concernés.
+
+Traiter les noms au fil de l’eau quand le module est déjà modifié, ou par
+petits lots de candidats à faible blast radius (0 à 2 fichiers importateurs).
+Mettre à jour et valider toutes les références d’un candidat retenu. Garder
+les candidats à impact plus élevé pour une revue et un lot dédiés.
+
 Les deux contrôles sont exécutés par `checks:development`, avec une estimation de
 deux secondes pour le nommage et une seconde pour l’intégrité des chemins.
 Les fixtures déterministes couvrent les fichiers réservés Next, un fichier

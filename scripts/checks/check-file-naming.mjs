@@ -280,8 +280,69 @@ export function runNamingCheck({ root = repositoryRoot, baselinePath = DEFAULT_B
   return validateNaming({ trackedFiles: listTrackedFiles(root), baseline: loadBaseline(root, baselinePath) });
 }
 
+function readCandidateSource(sourcePath, readFile) {
+  try {
+    const source = readFile(sourcePath);
+    return Buffer.isBuffer(source) ? source.toString("utf8") : String(source);
+  } catch {
+    return null;
+  }
+}
+
+function resolveCandidateReference(specifier, sourcePath, candidateByReference) {
+  const normalizedSpecifier = specifier.replaceAll("\\", "/");
+  const directMatch = candidateByReference.get(normalizedSpecifier);
+  if (directMatch) return directMatch;
+  if (!normalizedSpecifier.startsWith("./") && !normalizedSpecifier.startsWith("../")) return null;
+  const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(sourcePath), normalizedSpecifier));
+  return candidateByReference.get(resolved)
+    ?? candidateByReference.get(resolved.replace(/\.(?:[cm]?[jt]sx?)$/i, ""))
+    ?? null;
+}
+
+function indexCandidateReferences(sourcePath, text, uniquePaths, consumers, candidateByReference) {
+  for (const candidatePath of uniquePaths) {
+    const extensionless = candidatePath.replace(/\.(?:[cm]?[jt]sx?)$/i, "");
+    if (candidatePath !== sourcePath && (text.includes(candidatePath) || text.includes(extensionless))) {
+      consumers.get(candidatePath).add(sourcePath);
+    }
+  }
+  for (const [, specifier] of text.matchAll(/["'`]([^"'`\r\n]+)["'`]/g)) {
+    const candidatePath = resolveCandidateReference(specifier, sourcePath, candidateByReference);
+    if (candidatePath && candidatePath !== sourcePath) consumers.get(candidatePath).add(sourcePath);
+  }
+}
+
+export function rankNamingReviewCandidates(reviewCandidates, trackedFiles, readFile) {
+  const uniquePaths = [...new Set(reviewCandidates.map(({ path: file }) => normalizePath(file)))];
+  const consumers = new Map(uniquePaths.map((file) => [file, new Set()]));
+  const candidateByReference = new Map();
+  for (const candidatePath of uniquePaths) {
+    const extensionless = candidatePath.replace(/\.(?:[cm]?[jt]sx?)$/i, "");
+    const forms = [candidatePath, extensionless];
+    if (candidatePath.startsWith("apps/web/src/")) {
+      forms.push(`@/${candidatePath.slice("apps/web/src/".length)}`, `@/${extensionless.slice("apps/web/src/".length)}`);
+    }
+    if (candidatePath.startsWith("apps/mobile/")) {
+      forms.push(`@/${candidatePath.slice("apps/mobile/".length)}`, `@/${extensionless.slice("apps/mobile/".length)}`);
+    }
+    for (const form of forms) candidateByReference.set(form, candidatePath);
+  }
+  for (const rawSourcePath of trackedFiles) {
+    const sourcePath = normalizePath(rawSourcePath);
+    const text = readCandidateSource(sourcePath, readFile);
+    if (text === null) continue;
+    indexCandidateReferences(sourcePath, text, uniquePaths, consumers, candidateByReference);
+  }
+  return reviewCandidates
+    .map((candidate) => ({ ...candidate, consumerCount: consumers.get(normalizePath(candidate.path))?.size ?? 0 }))
+    .sort((left, right) => left.consumerCount - right.consumerCount
+      || left.path.localeCompare(right.path, "en")
+      || left.rule.localeCompare(right.rule, "en"));
+}
+
 function parseArgs(argv) {
-  const options = { root: repositoryRoot, baselinePath: DEFAULT_BASELINE_PATH, json: false };
+  const options = { root: repositoryRoot, baselinePath: DEFAULT_BASELINE_PATH, json: false, rankCandidates: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     const next = argv[index + 1];
@@ -290,6 +351,7 @@ function parseArgs(argv) {
     else if (arg === "--baseline" && next) { options.baselinePath = next; index += 1; }
     else if (arg.startsWith("--baseline=")) options.baselinePath = arg.slice("--baseline=".length);
     else if (arg === "--json") options.json = true;
+    else if (arg === "--rank-candidates") options.rankCandidates = true;
   }
   return options;
 }
@@ -297,12 +359,25 @@ function parseArgs(argv) {
 function main() {
   const options = parseArgs(process.argv.slice(2));
   const result = runNamingCheck(options);
+  if (options.rankCandidates) {
+    result.reviewCandidates = rankNamingReviewCandidates(
+      result.reviewCandidates,
+      result.trackedFiles,
+      (file) => fs.readFileSync(path.join(options.root, ...file.split("/"))),
+    );
+  }
   if (options.json) console.log(JSON.stringify(result, null, 2));
   else {
     console.log(`File naming audit: ${result.trackedFiles.length} tracked file(s).`);
     for (const [category, count] of Object.entries(result.categories)) console.log(`- ${category}: ${count}`);
     console.log(`Historical naming exceptions accepted: ${result.accepted.length}`);
     console.log(`Non-blocking naming review candidates: ${result.reviewCandidates.length}`);
+    if (options.rankCandidates) {
+      console.log("Ranked candidates by referencing files:");
+      for (const candidate of result.reviewCandidates) {
+        console.log(`- ${candidate.consumerCount} reference(s): ${candidate.path} [${candidate.rule}]`);
+      }
+    }
   }
   const errors = [
     ...result.configurationErrors,
@@ -313,7 +388,7 @@ function main() {
     console.error("File naming check failed.");
     for (const error of errors) console.error(`- ${error}`);
     process.exitCode = 1;
-  } else console.log("File naming check passed: tracked files follow the current convention or an explicit baseline exception.");
+  } else if (!options.json) console.log("File naming check passed: tracked files follow the current convention or an explicit baseline exception.");
 }
 
 const currentFile = path.resolve(fileURLToPath(import.meta.url));

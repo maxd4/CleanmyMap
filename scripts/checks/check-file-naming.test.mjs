@@ -9,6 +9,7 @@ import {
   classifyFile,
   findNamingReviewCandidates,
   findNamingViolations,
+  rankNamingReviewCandidates,
   runNamingCheck,
   summarizeTrackedFiles,
   validateNaming,
@@ -207,4 +208,26 @@ test("findNamingReviewCandidates flags legacy test-support suffixes and summariz
   const summary = summarizeTrackedFiles(files);
   assert.equal(summary["test support"], 2);
   assert.equal(summary["TS/TSX"], 1);
+});
+
+test("rankNamingReviewCandidates counts distinct importing files and sorts by impact", () => {
+  const candidates = [
+    { path: "apps/web/src/lib/five.ts", rule: "generic-basename" },
+    { path: "apps/web/src/lib/one.ts", rule: "generic-basename" },
+    { path: "apps/web/src/lib/zero.ts", rule: "generic-basename" },
+  ];
+  const sources = new Map([
+    ["apps/web/src/lib/consumer-1.ts", 'import "./one";'],
+    ["apps/web/src/lib/consumer-2.ts", 'const module = import("./five.ts");'],
+    ["apps/web/src/lib/consumer-3.ts", 'const path = "apps/web/src/lib/five.ts";'],
+    ["apps/web/src/lib/consumer-4.ts", 'const path = "@/lib/five";'],
+    ["apps/web/src/lib/consumer-5.ts", 'export { value } from "./five";'],
+    ["apps/web/src/lib/consumer-6.ts", 'export * from "./five.ts";'],
+  ]);
+  const ranked = rankNamingReviewCandidates(candidates, [...sources.keys()], (file) => sources.get(file));
+  assert.deepEqual(ranked.map(({ path: file, consumerCount }) => [file, consumerCount]), [
+    ["apps/web/src/lib/zero.ts", 0],
+    ["apps/web/src/lib/one.ts", 1],
+    ["apps/web/src/lib/five.ts", 5],
+  ]);
 });
