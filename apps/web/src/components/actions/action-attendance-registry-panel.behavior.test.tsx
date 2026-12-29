@@ -221,6 +221,64 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     expect(mounted.textContent).toContain("Différence avec le total déclaré : 3");
   });
 
+  it("renames, marks, and retires the selected homonym by stable entry id and revision", async () => {
+    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method !== "POST") {
+        return response({ actionId: "action-1", entries: active, declared: { total: 4, adults: 2, retired: 1, children: 1 }, canMarkPresent: true });
+      }
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      requests.push(body);
+      const selected = active.find((candidate) => candidate.id === body.entryId);
+      if (!selected) return response({ error: "Entrée introuvable." }, 404);
+      const revision = selected.revision + 1;
+      if (body.operation === "rename") Object.assign(selected, { display_label: body.displayLabel, revision });
+      if (body.operation === "mark") Object.assign(selected, { attendance_status: body.attendanceStatus, observed_at: "2026-10-21T09:00:00.000Z", revision });
+      if (body.operation === "delete") Object.assign(selected, { deleted_at: "2026-10-21T09:01:00.000Z", deleted_by: "clerk-owner", revision });
+      return response({ entry: selected });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const mounted = harness.mount(<ActionAttendanceRegistryPanel actionId="action-1" mode="day" />);
+    await harness.flush();
+
+    const homonyms = [...mounted.querySelectorAll<HTMLElement>('[data-testid="action-attendance-teams"] article[aria-label="Alex Martin"]')];
+    expect(homonyms).toHaveLength(2);
+    const operations = homonyms[0]?.querySelector<HTMLDetailsElement>('details:has(summary[aria-label="Opérations pour Alex Martin"])');
+    if (!operations) throw new Error("selected homonym operations missing");
+    operations.open = true;
+    await act(async () => { [...operations.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Renommer")?.click(); });
+    const renameInput = mounted.querySelector<HTMLInputElement>('input[aria-label="Nom de Alex Martin"]');
+    if (!renameInput) throw new Error("rename input missing");
+    await setInput(renameInput, "Alexis Martin");
+    await act(async () => { [...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Enregistrer")?.click(); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(mounted.querySelector('[data-testid="action-attendance-teams"] article[aria-label="Alexis Martin"]')).not.toBeNull();
+    expect(mounted.querySelector('[data-testid="action-attendance-teams"] article[aria-label="Alex Martin"]')).not.toBeNull();
+
+    const renamed = mounted.querySelector<HTMLElement>('[data-testid="action-attendance-teams"] article[aria-label="Alexis Martin"]');
+    const renamedOperations = renamed?.querySelector<HTMLDetailsElement>('details:has(summary[aria-label="Opérations pour Alexis Martin"])');
+    if (!renamedOperations) throw new Error("renamed entry operations missing");
+    renamedOperations.open = true;
+    await act(async () => { [...renamedOperations.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Présent")?.click(); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(mounted.querySelector('[data-testid="action-attendance-teams"] article[aria-label="Alexis Martin"]')?.textContent).toContain("Présent");
+
+    const present = mounted.querySelector<HTMLElement>('[data-testid="action-attendance-teams"] article[aria-label="Alexis Martin"]');
+    const presentOperations = present?.querySelector<HTMLDetailsElement>('details:has(summary[aria-label="Opérations pour Alexis Martin"])');
+    if (!presentOperations) throw new Error("present entry operations missing");
+    presentOperations.open = true;
+    await act(async () => { [...presentOperations.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Retirer")?.click(); });
+    const confirm = mounted.querySelector<HTMLButtonElement>('div[role="group"][aria-label="Confirmation de retrait de Alexis Martin"] button');
+    await act(async () => { confirm?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    expect(requests.map(({ operation, entryId, expectedRevision }) => ({ operation, entryId, expectedRevision }))).toEqual([
+      { operation: "rename", entryId: "entry-1", expectedRevision: 1 },
+      { operation: "mark", entryId: "entry-1", expectedRevision: 2 },
+      { operation: "delete", entryId: "entry-1", expectedRevision: 3 },
+    ]);
+    expect(mounted.querySelector('[data-testid="action-attendance-teams"] article[aria-label="Alexis Martin"]')).toBeNull();
+    expect(mounted.querySelector('[data-testid="action-attendance-teams"] article[aria-label="Alex Martin"]')).not.toBeNull();
+  });
+
   it("uses one free-form identity field and never links while only typing", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       if (String(url).includes("/api/chat/users")) return response({ users: [] });
