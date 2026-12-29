@@ -77,11 +77,11 @@ function hasBytesAt(bytes: Uint8Array, offset: number, signature: readonly numbe
   return true;
 }
 
-function readUint32Le(bytes: Uint8Array, offset: number): number {
-  return (bytes[offset] ?? 0)
+export function readUint32Le(bytes: Uint8Array, offset: number): number {
+  return ((bytes[offset] ?? 0)
     | ((bytes[offset + 1] ?? 0) << 8)
     | ((bytes[offset + 2] ?? 0) << 16)
-    | ((bytes[offset + 3] ?? 0) << 24);
+    | ((bytes[offset + 3] ?? 0) << 24)) >>> 0;
 }
 
 function decodedMimeType(format: string | undefined): string | null {
@@ -105,8 +105,11 @@ function dimensionsMatch(
     && (params.height == null || height === params.height);
 }
 
-async function verifyDecodedImage(bytes: Uint8Array, params: MediaStorageVerificationParams): Promise<boolean> {
-  const { default: sharp } = await import("sharp");
+async function verifyDecodedImage(
+  bytes: Uint8Array,
+  params: MediaStorageVerificationParams,
+  sharp: typeof import("sharp")["default"],
+): Promise<boolean> {
   const options = { limitInputPixels: MAX_MEDIA_STORAGE_PIXELS, failOn: "warning" as const };
   const metadata = await sharp(Buffer.from(bytes), options).metadata();
   if (decodedMimeType(metadata.format) !== params.mimeType || !dimensionsMatch(metadata, params)) return false;
@@ -161,10 +164,17 @@ export async function verifyMediaStorageObject(
   if (initial.status !== "ready") return initial.status;
   if (storageSizeBytes(initial.data) !== params.sizeBytes || storageMimeType(initial.data) !== params.mimeType) return "invalid";
 
+  let sharp: typeof import("sharp")["default"];
+  try {
+    sharp = (await import("sharp")).default;
+  } catch {
+    return "error";
+  }
+
   const downloaded = await readVerifiedObjectBytes(storage, params, initial.version);
   if (downloaded.status !== "ready") return downloaded.status;
   try {
-    if (!await verifyDecodedImage(downloaded.bytes, params)) return "invalid";
+    if (!await verifyDecodedImage(downloaded.bytes, params, sharp)) return "invalid";
   } catch {
     return "invalid";
   }

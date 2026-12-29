@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { verifyMediaStorageObject } from "./media-storage-verification";
+import { readUint32Le, verifyMediaStorageObject } from "./media-storage-verification";
 
 let jpeg: Uint8Array;
 let png: Uint8Array;
@@ -112,6 +112,22 @@ describe("verifyMediaStorageObject", () => {
     });
 
     expect(result).toBe("invalid");
+  });
+
+  it("reads WebP RIFF lengths as unsigned and rejects a high-bit invalid size", async () => {
+    const highBitLength = Uint8Array.of(0x00, 0x00, 0x00, 0x80);
+    expect(readUint32Le(highBitLength, 0)).toBe(0x80000000);
+
+    const malformedWebp = Uint8Array.from(webp);
+    malformedWebp[7] = 0x80;
+    const supabase = makeSupabase(malformedWebp, ["version-1", "version-1"], "image/webp");
+
+    await expect(verifyMediaStorageObject(supabase.client as never, {
+      bucket: "action-photos",
+      storagePath: "action/media.webp",
+      sizeBytes: malformedWebp.byteLength,
+      mimeType: "image/webp",
+    })).resolves.toBe("invalid");
   });
 
   it("rejects an object replaced while its bytes are being validated", async () => {
