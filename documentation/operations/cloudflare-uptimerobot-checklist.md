@@ -52,13 +52,17 @@ consommation, ni une économie réelle ou financière sur Vercel.
 
 ### Ce qui a été vérifié indépendamment
 
-Le lockfile local fixe Next.js à `16.4.6`. Dans cette version, les Route
+Le lockfile local fixe Next.js à `16.5.3`. Dans cette version, les Route
 Handlers App Router qui n'exportent pas `HEAD` réutilisent leur gestionnaire
-`GET` pour une requête `HEAD` ([implémentation Next.js 16.4.6](https://github.com/vercel/next.js/blob/v16.4.6/packages/next/src/server/route-modules/app-route/helpers/auto-implement-methods.ts)).
-La route `/api/health` exporte uniquement `GET`; ce gestionnaire effectue une
-lecture Supabase. Ainsi, `HEAD /api/health` peut exécuter cette lecture après
-résolution de la route. La réponse HEAD ne transporte pas le corps de la
-réponse, mais cela ne signifie pas que le gestionnaire GET n'a pas été exécuté.
+`GET` pour une requête `HEAD` ([implémentation Next.js 16.5.3](https://github.com/vercel/next.js/blob/v16.5.3/packages/next/src/server/route-modules/app-route/helpers/auto-implement-methods.ts)).
+La route `/api/health` exporte uniquement `GET`; ce gestionnaire renvoie une
+réponse JSON non streamée et effectue une lecture Supabase. Ainsi,
+`HEAD /api/health` peut exécuter cette lecture après résolution de la route.
+La réponse HEAD ne transporte pas le corps de la réponse, mais cela ne
+signifie pas que le gestionnaire GET n'a pas été exécuté. L'avis de sécurité
+Next.js relatif à ce fallback concerne les Route Handlers GET streamés ; il a
+été corrigé en 16.5.2 et ne décrit pas le format JSON non streamé de cette
+[route santé](https://github.com/vercel/next.js/security/advisories/GHSA-88fg-wmqf-r2vf).
 
 Cette lecture de source et du lockfile ne prouve pas les réglages UptimeRobot
 enregistrés, le résultat du dernier contrôle ni un cache HIT/MISS sur Vercel.

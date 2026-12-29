@@ -9,7 +9,7 @@ tags: "[react, composition, refactoring, components, ui]"
 
 # React 19 Composition Patterns
 
-> Provenance : adapté de `https://github.com/vercel-labs/agent-skills` (`composition-patterns`) pour CleanMyMap (`react 19.2.3`, `next 16.4.6`).
+> Provenance : adapté de `https://github.com/vercel-labs/agent-skills` (`composition-patterns`) pour CleanMyMap (`react 19.2.3`, `next 16.5.3`).
 
 ## Priorité des règles
 
