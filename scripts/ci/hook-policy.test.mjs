@@ -317,7 +317,10 @@ test("CI owns complementary repository governance checks outside the local push 
 
 test("pre-push derives gates from the Git protocol candidate and keeps manual fallback separate", async () => {
   const packageJson = JSON.parse(await readRepoFile("package.json"));
-  const guard = await readRepoFile("scripts/ci/pre_push_guard.ps1");
+  const guardEntry = await readRepoFile("scripts/ci/pre_push_guard.ps1");
+  const checks = await readRepoFile("scripts/ci/pre_push_guard-checks.ps1");
+  const inputs = await readRepoFile("scripts/ci/pre_push_guard-inputs.ps1");
+  const guard = `${guardEntry}\n${inputs}\n${checks}`;
 
   assert.match(packageJson.scripts["prepush:guard"], /pre_push_guard\.ps1/);
   for (const requiredStep of [
@@ -355,6 +358,12 @@ test("pre-push derives gates from the Git protocol candidate and keeps manual fa
   assert.match(guard, /Quick PUSH_CANDIDATE checks/);
   assert.match(guard, /Pre-push essential guardrail passed/);
   assert.match(guard, /Invoke-CriticalStaticCandidateChecks/);
+  assert.match(guardEntry, /-CandidateRanges \$candidateRanges/);
+  const criticalChecks = checks.match(/function Invoke-CriticalStaticCandidateChecks[\s\S]*?function Invoke-DynamicCandidateCommand/)?.[0] ?? "";
+  assert.notEqual(criticalChecks, "", "critical candidate checks must be discoverable");
+  assert.match(criticalChecks, /select-env-contract-candidate\.mjs/);
+  assert.match(criticalChecks, /--range=\$range/);
+  assert.match(criticalChecks, /if \(\$selection\.run/);
   assert.match(guard, /if \(-not \$Full\)/);
   const quickChecks = guard.match(/if \(-not \$Full\) \{[\s\S]*?\n    \}\n\n    Write-Host ""\n    Write-Host "Full PUSH_CANDIDATE checks \(-Full\)"/)?.[0] ?? "";
   assert.notEqual(quickChecks, "", "quick PUSH_CANDIDATE block must remain discoverable");
@@ -402,7 +411,11 @@ test("pre-push derives gates from the Git protocol candidate and keeps manual fa
 
 test("pre-push leaves the complete release validation available separately", async () => {
   const packageJson = JSON.parse(await readRepoFile("package.json"));
-  const guard = await readRepoFile("scripts/ci/pre_push_guard.ps1");
+  const guard = [
+    await readRepoFile("scripts/ci/pre_push_guard.ps1"),
+    await readRepoFile("scripts/ci/pre_push_guard-inputs.ps1"),
+    await readRepoFile("scripts/ci/pre_push_guard-checks.ps1"),
+  ].join("\n");
 
   assert.match(packageJson.scripts["checks:full"], /run-validation-mode\.mjs --mode FULL/);
   assert.match(guard, /Full PUSH_CANDIDATE checks \(-Full\)/);

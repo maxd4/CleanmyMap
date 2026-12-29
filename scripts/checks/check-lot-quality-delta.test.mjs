@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { formatLotQualityViolation, identifyNewTopHeavyViolations, parseLotQualityArguments, runLotQualityDelta } from "./check-lot-quality-delta.mjs";
+import { runScriptLint } from "./lot-quality-style.mjs";
 
 const assignedFile = "apps/web/src/assigned.ts";
 
@@ -242,6 +243,56 @@ test("coverage is not run after an earlier targeted guard fails", async (t) => {
   assert.equal(report.status, "FAIL");
   assert.equal(coverageCalled, false);
   assert.equal(report.coverage.status, "NOT_RUN");
+});
+
+test("targeted script lint selects only changed script and screen mjs files and skips Markdown", async (t) => {
+  const root = createRepository(t);
+  const selectedFiles = [
+    "scripts/ci/changed.mjs",
+    "documentation/pages_site/screen/route/changed.mjs",
+    "documentation/pages_site/screen/route/README.md",
+  ];
+  for (const file of selectedFiles) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), "export const value = 1;\n");
+  }
+  let linted = [];
+  const result = await runScriptLint({
+    root,
+    files: selectedFiles,
+    eslintFactory: () => ({
+      lintFiles: async (files) => {
+        linted = files;
+        return files.map((file) => ({ filePath: path.join(root, file), messages: [] }));
+      },
+    }),
+  });
+
+  assert.equal(result.status, "PASS");
+  assert.deepEqual(linted, selectedFiles.slice(0, 2));
+  assert.deepEqual(result.measuredFiles, selectedFiles.slice(0, 2));
+
+  let markdownLintInvoked = false;
+  const markdown = await runScriptLint({
+    root,
+    files: ["README.md"],
+    eslintFactory: () => { markdownLintInvoked = true; throw new Error("must not initialize ESLint"); },
+  });
+  assert.equal(markdown.status, "NOT_APPLICABLE");
+  assert.equal(markdownLintInvoked, false);
+});
+
+test("targeted script lint reports no-unused-vars from scripts config", async (t) => {
+  const root = createRepository(t);
+  const scriptFile = "scripts/ci/unused.mjs";
+  fs.mkdirSync(path.dirname(path.join(root, scriptFile)), { recursive: true });
+  fs.writeFileSync(path.join(root, "scripts/eslint.scripts.config.mjs"), `export default [{\n  files: ["scripts/**/*.mjs"],\n  languageOptions: { ecmaVersion: 2025, sourceType: "module" },\n  rules: { "no-unused-vars": "error" },\n}];\n`);
+  fs.writeFileSync(path.join(root, scriptFile), "const unusedValue = 1;\nexport const usedValue = 2;\n");
+
+  const result = await runScriptLint({ root, files: [scriptFile] });
+
+  assert.equal(result.status, "FAIL");
+  assert.equal(result.findings.some((finding) => finding.threshold === "no-unused-vars"), true);
 });
 
 test("formats a finding on one actionable line", () => {

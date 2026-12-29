@@ -110,11 +110,21 @@
             [Parameter(Mandatory = $true)]
             [string]$CandidateRef,
             [Parameter(Mandatory = $true)]
+            [string[]]$CandidateRanges,
+            [Parameter(Mandatory = $true)]
             [string[]]$ChangedFiles
         )
 
         $criticalChecks = @()
-        if (@($ChangedFiles | Where-Object { $_ -match '(^|/)\.env(?:\.|$)|(^|/)vercel\.json$' }).Count -gt 0) {
+        $selectorArguments = @()
+        foreach ($range in $CandidateRanges) { $selectorArguments += "--range=$range" }
+        foreach ($file in $ChangedFiles) { $selectorArguments += "--file=$file" }
+        $selectionOutput = @(& node scripts/ci/select-env-contract-candidate.mjs @selectorArguments 2>&1)
+        if ($LASTEXITCODE -ne 0) {
+            throw "Could not select the targeted environment contract check: $($selectionOutput -join ' ')"
+        }
+        $selection = ($selectionOutput -join [Environment]::NewLine) | ConvertFrom-Json
+        if ($selection.run -or @($ChangedFiles | Where-Object { $_ -match '(^|/)\.env(?:\.|$)|(^|/)vercel\.json$' }).Count -gt 0) {
             $criticalChecks += "scripts/checks/check-env-contract.mjs"
         }
         if (@($ChangedFiles | Where-Object { $_ -like ".github/workflows/*" }).Count -gt 0) {

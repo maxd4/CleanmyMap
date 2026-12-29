@@ -3,6 +3,7 @@ import path from "node:path";
 import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 import { runWorkspaceLint, workspaceLintPath } from "./check-workspace-lint.mjs";
+import { selectLintFiles } from "../ci/quality-lint-sarif.mjs";
 
 const SOURCE_EXTENSION = /\.(?:[cm]?[jt]sx?)$/i;
 
@@ -65,15 +66,45 @@ export async function runUnusedVars({ root = process.cwd(), files = [], eslintFa
     measuredFiles: results.map((result) => path.relative(root, result.filePath).replaceAll("\\", "/")) };
 }
 
+export async function runScriptLint({
+  root = process.cwd(),
+  files = [],
+  eslintFactory = (directory) => new ESLint({
+    cwd: directory,
+    overrideConfigFile: path.join(directory, "scripts/eslint.scripts.config.mjs"),
+    globInputPaths: false,
+  }),
+} = {}) {
+  const selected = selectLintFiles(files.map((file) => file.replaceAll("\\", "/"))).eslint
+    .filter((file) => fs.existsSync(path.resolve(root, file)));
+  if (selected.length === 0) return { status: "NOT_APPLICABLE", findings: [], measuredFiles: [] };
+
+  const eslint = eslintFactory(root);
+  const results = await eslint.lintFiles(selected);
+  const findings = results.flatMap((result) => result.messages.map((message) =>
+    lintFinding({ ...result, cwd: root }, message, "lint")));
+  return {
+    status: findings.length ? "FAIL" : "PASS",
+    findings,
+    measuredFiles: results.map((result) => path.relative(root, result.filePath).replaceAll("\\", "/")),
+  };
+}
+
 export async function runLotLint({
   root = process.cwd(),
   files = [],
   workspaceLintRunner = runWorkspaceLint,
+  scriptLintRunner = runScriptLint,
 } = {}) {
   const selected = existingSources(root, files.filter((file) => workspaceLintPath(file) !== null));
-  if (selected.length === 0) return { status: "NOT_APPLICABLE", findings: [], measuredFiles: [] };
-  const result = await workspaceLintRunner({ root, scope: "all", files: selected });
-  const findings = (result.findings ?? []).map((finding) => ({
+  const scriptLint = await scriptLintRunner({ root, files });
+  if (selected.length === 0 && scriptLint.status === "NOT_APPLICABLE") {
+    return { status: "NOT_APPLICABLE", findings: [], measuredFiles: [] };
+  }
+  const result = selected.length > 0
+    ? await workspaceLintRunner({ root, scope: "all", files: selected })
+    : { findings: [], measuredFiles: [], excludedFiles: [] };
+  const workspaceFindings = (result.findings ?? []).map((finding) => ({
     family: "lint",
     file: finding.file,
     line: finding.line,
@@ -82,10 +113,11 @@ export async function runLotLint({
     threshold: finding.ruleId,
     reason: `${finding.workspace}: ${finding.message}`,
   }));
+  const findings = [...scriptLint.findings, ...workspaceFindings];
   return {
     status: findings.length ? "FAIL" : "PASS",
     findings,
-    measuredFiles: result.measuredFiles ?? [],
+    measuredFiles: [...new Set([...(scriptLint.measuredFiles ?? []), ...(result.measuredFiles ?? [])])],
     excludedFiles: result.excludedFiles ?? [],
   };
 }

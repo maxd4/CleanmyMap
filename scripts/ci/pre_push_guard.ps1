@@ -142,7 +142,7 @@ function Invoke-GuardStep {
         foreach ($candidateRef in @($candidates | Select-Object -ExpandProperty LocalSha -Unique)) {
             $candidateRanges = @($candidates | Where-Object { $_.LocalSha -eq $candidateRef } | Select-Object -ExpandProperty Range -Unique)
             $candidateFiles = if ($candidateRanges.Count -gt 0) { @(Get-ChangedFilesFromRanges -Ranges $candidateRanges) } else { @($changedFiles) }
-            Invoke-CriticalStaticCandidateChecks -CandidateRef $candidateRef -ChangedFiles $candidateFiles
+            Invoke-CriticalStaticCandidateChecks -CandidateRef $candidateRef -CandidateRanges $candidateRanges -ChangedFiles $candidateFiles
             Invoke-SqlSyntaxGuard -CandidateRef $candidateRef -ChangedFiles $candidateFiles
             Write-SkippedGuardStep "behavioral suites and coverage ($candidateRef)" "run through the changed-surface CI; they do not gate Git publication"
         }
