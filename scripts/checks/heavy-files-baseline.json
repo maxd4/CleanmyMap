@@ -195,14 +195,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "scripts/checks/duplication-policy.test.mjs",
-      "kind": "test",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1426,
-      "maxBytes": 70796,
-      "status": "REVIEW"
-    },
-    {
       "path": "scripts/checks/prepare-sonarqube-coverage.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
@@ -267,27 +259,11 @@
       "status": "REVIEW"
     },
     {
-      "path": "scripts/ci/run-validation-mode.test.mjs",
-      "kind": "test",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1459,
-      "maxBytes": 54820,
-      "status": "REVIEW"
-    },
-    {
       "path": "scripts/ci/select-e2e-sql-plan.mjs",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
       "maxLines": 738,
       "maxBytes": 30452,
-      "status": "REVIEW"
-    },
-    {
-      "path": "scripts/ci/select-e2e-sql-plan.test.mjs",
-      "kind": "test",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 1442,
-      "maxBytes": 66499,
       "status": "REVIEW"
     },
     {
