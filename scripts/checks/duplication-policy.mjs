@@ -5,7 +5,7 @@ import {
   DUPLICATION_SCOPES, DUPLICATION_PATH_PREFIXES,
 } from "./duplication-policy-config.mjs";
 import {
-  listGitCandidateFiles, isPathAdmissibleForDuplicationScope, canonicalizeJscpdOccurrencePath,
+  listGitCandidateFiles, listGitUntrackedFilesForScope, isPathAdmissibleForDuplicationScope, canonicalizeJscpdOccurrencePath,
   findDuplicationPathMatches, resolveDuplicationPath, duplicationRuntimeForPath,
   classifyCloneRuntimeAttribution, summarizeDuplicationByRuntime, normalizeOccurrencePath,
 } from "./duplication-policy-paths.mjs";
@@ -21,7 +21,7 @@ export {
   computeDuplicationPolicyFingerprint, validateDuplicationMetricsBaseline,
   buildJscpdArguments,
   compareDuplicationMetrics, evaluateDuplicationTarget, readJscpdMetrics, nativeBaselineFingerprintCount,
-  readJscpdFingerprints, listGitCandidateFiles, isPathAdmissibleForDuplicationScope,
+  readJscpdFingerprints, listGitCandidateFiles, listGitUntrackedFilesForScope, isPathAdmissibleForDuplicationScope,
   canonicalizeJscpdOccurrencePath, findDuplicationPathMatches, resolveDuplicationPath, duplicationRuntimeForPath,
   classifyCloneRuntimeAttribution, summarizeDuplicationByRuntime,
 };

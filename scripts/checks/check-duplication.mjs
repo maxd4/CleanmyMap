@@ -14,6 +14,7 @@ import {
   DUPLICATION_TOOL_VERSION,
   duplicationRuntimeForPath,
   listGitCandidateFiles,
+  listGitUntrackedFilesForScope,
   nativeBaselineFingerprintCount,
   readJscpdFingerprints,
   readJscpdMetrics,
@@ -94,7 +95,7 @@ export function verifyExecutedJscpdVersion({
   return { expected: DUPLICATION_TOOL_VERSION, actual, runnerPath };
 }
 
-export function runScope(scopeName, baseline, { reportDirectory = null, rootDir = repositoryRoot, candidateFiles = null } = {}) {
+export function runScope(scopeName, baseline, { reportDirectory = null, rootDir = repositoryRoot, candidateFiles = null, excludedFiles = [], excludedUntracked = 0 } = {}) {
   const baselineFileName = scopeName === "fixtures/data" ? "duplication-data-baseline.json" : `duplication-${scopeName}-baseline.json`;
   const scopeBaselineDir = path.join(rootDir, "scripts", "checks");
   const nativeBaselinePath = path.join(scopeBaselineDir, baselineFileName);
@@ -104,7 +105,7 @@ export function runScope(scopeName, baseline, { reportDirectory = null, rootDir 
 
   const outputDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-jscpd-"));
   try {
-    const result = spawnSync(process.execPath, [jscpdRunnerPath, ...buildJscpdArguments(scopeName, nativeBaselinePath, outputDirectory, "json,sarif")], {
+    const result = spawnSync(process.execPath, [jscpdRunnerPath, ...buildJscpdArguments(scopeName, nativeBaselinePath, outputDirectory, "json,sarif", rootDir, excludedFiles)], {
       cwd: rootDir,
       encoding: "utf8",
       windowsHide: true,
@@ -152,6 +153,7 @@ export function runScope(scopeName, baseline, { reportDirectory = null, rootDir 
       fingerprints,
       occurrences,
       runtimeBreakdown,
+      excludedUntracked,
       reportArtifacts,
       execution,
       executionFailures,
@@ -166,43 +168,32 @@ export function runScope(scopeName, baseline, { reportDirectory = null, rootDir 
   }
 }
 
-export function runDuplicationPolicy({
-  publicationRoot = process.env.CMM_DUPLICATION_PUBLICATION_ROOT ?? null,
-  runScopeFn = runScope,
-  scope = "all",
-  scopes = null,
-  justificationScopes = null,
-} = {}) {
-  const activeScope = normalizeQualityScope(scope);
+function selectMeasuredScopes(scopes, justificationScopes) {
+  const allScopes = Object.keys(DUPLICATION_SCOPES);
   const selectedScopes = Array.isArray(scopes) && scopes.length > 0
-    ? Object.keys(DUPLICATION_SCOPES).filter((scopeName) => scopes.includes(scopeName))
-    : Object.keys(DUPLICATION_SCOPES);
+    ? allScopes.filter((scopeName) => scopes.includes(scopeName))
+    : allScopes;
   const scopedJustificationNames = justificationScopes === null ? null : [...new Set(justificationScopes)];
   if (scopedJustificationNames?.some((scopeName) => !selectedScopes.includes(scopeName))) {
     throw new Error("Duplication justification scopes must be included in the measured scopes.");
   }
-  const baseline = JSON.parse(fs.readFileSync(metricsBaselinePath, "utf8"));
-  assertBaselineFresh(baseline);
-  const toolVersion = verifyExecutedJscpdVersion();
-  const auditedSha = git(["rev-parse", "HEAD"]);
-  const candidateFiles = listGitCandidateFiles(repositoryRoot, auditedSha);
-  const publicationDirectory = publicationRoot
-    ? path.join(path.resolve(publicationRoot), auditedSha, `run-${Date.now()}-${process.pid}`)
-    : null;
-  const results = selectedScopes.map((scopeName) => runScopeFn(scopeName, baseline, {
-    reportDirectory: publicationDirectory,
-    candidateFiles,
-  }));
-  if (!fs.existsSync(justificationsPath)) {
-    throw new Error(`duplication justifications missing: ${justificationsPath}`);
-  }
-  const nativeBaselines = Object.fromEntries(Object.keys(DUPLICATION_SCOPES).map((scopeName) => {
+  return { selectedScopes, scopedJustificationNames };
+}
+
+function collectNativeBaselines() {
+  return Object.fromEntries(Object.keys(DUPLICATION_SCOPES).map((scopeName) => {
     const fileName = scopeName === "fixtures/data" ? "duplication-data-baseline.json" : `duplication-${scopeName}-baseline.json`;
     return [scopeName, JSON.parse(fs.readFileSync(path.join(nativeBaselineDirectory, fileName), "utf8"))];
   }));
+}
+
+function buildJustificationReport({ activeScope, selectedScopes, scopedJustificationNames, auditedSha, results, nativeBaselines }) {
+  if (!fs.existsSync(justificationsPath)) {
+    throw new Error(`duplication justifications missing: ${justificationsPath}`);
+  }
+  const justifications = JSON.parse(fs.readFileSync(justificationsPath, "utf8"));
   const currentFingerprintsByScope = Object.fromEntries(results.map((result) => [result.scopeName, result.fingerprints]));
   const currentOccurrencesByScope = Object.fromEntries(results.map((result) => [result.scopeName, result.occurrences]));
-  const justifications = JSON.parse(fs.readFileSync(justificationsPath, "utf8"));
   const activeJustificationScope = activeScope === "all" && selectedScopes.length === Object.keys(DUPLICATION_SCOPES).length;
   const justificationRegistry = scopedJustificationNames === null ? justifications : {
     ...justifications,
@@ -210,9 +201,9 @@ export function runDuplicationPolicy({
       ? justifications.justifications.filter((entry) => scopedJustificationNames.includes(entry.scope))
       : justifications.justifications,
   };
-  const validateJustifications = activeJustificationScope || scopedJustificationNames !== null;
-  const justificationReport = validateJustifications
-    ? validateDuplicationJustificationsRegistry(justificationRegistry, {
+  if (!activeJustificationScope && scopedJustificationNames === null) return notAppliedJustificationReport();
+  try {
+    return validateDuplicationJustificationsRegistry(justificationRegistry, {
       nativeBaselines,
       currentFingerprintsByScope,
       currentOccurrencesByScope,
@@ -220,16 +211,26 @@ export function runDuplicationPolicy({
         auditedSha,
         gitRunner: (args) => execFileSync(gitExecutable(), args, { cwd: repositoryRoot, stdio: "ignore" }),
       },
-    })
-    : {
-      keepIntentional: 0,
-      noActionNoise: 0,
-      staleKeepIntentional: [],
-      staleNoActionNoise: [],
-      stale: [],
-      classifications: {},
-      status: "NOT_APPLIED_TO_APPLICATION_PROJECTION",
-    };
+    });
+  } catch (error) {
+    const failure = error instanceof Error ? error.message : String(error);
+    return { ...notAppliedJustificationReport(), validationFailures: [failure], status: "INVALID" };
+  }
+}
+
+function notAppliedJustificationReport() {
+  return {
+    keepIntentional: 0,
+    noActionNoise: 0,
+    staleKeepIntentional: [],
+    staleNoActionNoise: [],
+    stale: [],
+    classifications: {},
+    status: "NOT_APPLIED_TO_APPLICATION_PROJECTION",
+  };
+}
+
+function applyQualifiedFingerprints(results, justificationReport, nativeBaselines, baseline) {
   const qualifiedNewFingerprints = new Set(Object.values(justificationReport.classifications).flat());
   for (const result of results) {
     const scopeBaseline = baseline.scopes[result.scopeName];
@@ -239,68 +240,106 @@ export function runDuplicationPolicy({
       && qualifiedNewFingerprints.has(`${result.scopeName}:${fingerprint}`)
     ));
     result.qualifiedNewFingerprints = qualified;
-    result.metrics = {
-      ...result.metrics,
-      newClones: Math.max(0, result.metrics.newClones - qualified.length),
-    };
+    result.metrics = { ...result.metrics, newClones: Math.max(0, result.metrics.newClones - qualified.length) };
     const comparison = compareDuplicationMetrics(result.metrics, scopeBaseline, result.scopeName);
-    const executionFailures = result.executionFailures ?? [];
-    const failures = [...comparison.failures, ...executionFailures];
-    result.comparison = {
-      ...comparison,
-      status: failures.length > 0 ? "FAIL" : comparison.status,
-      failures,
-    };
+    const failures = [...comparison.failures, ...(result.executionFailures ?? [])];
+    result.comparison = { ...comparison, status: failures.length > 0 ? "FAIL" : comparison.status, failures };
   }
+}
+
+function applyApplicationProjection(results, nativeBaselines, attributedResults, activeScope) {
+  for (const result of results) {
+    if (activeScope === "all") continue;
+    const scopedOccurrences = (result.occurrences ?? []).filter((occurrence) => (
+      occurrencePathInQualityScope(occurrence.occurrenceA.path, activeScope)
+      || occurrencePathInQualityScope(occurrence.occurrenceB.path, activeScope)
+    ));
+    const scopedFingerprints = new Set(scopedOccurrences.map((occurrence) => occurrence.fingerprint).filter(Boolean));
+    const newFingerprints = [...scopedFingerprints].filter((fingerprint) => !Object.hasOwn(nativeBaselines[result.scopeName].fingerprints, fingerprint));
+    const diagnostics = [
+      ...(Array.isArray(result.executionFailures) ? result.executionFailures : ["jscpd execution diagnostics are unavailable"]),
+      ...(result.execution?.status === "PASS" ? [] : ["jscpd execution was not validated as successful"]),
+      ...(Array.isArray(result.occurrences) ? [] : ["jscpd occurrence measurement is unavailable"]),
+    ];
+    const failures = [...diagnostics, ...(newFingerprints.length > 0 ? [`new ${activeScope} clone fingerprints detected (${newFingerprints.length})`] : [])];
+    result.applicationComparison = {
+      status: failures.length > 0 ? "FAIL" : "PASS",
+      failures,
+      diagnostics,
+      measurementStatus: diagnostics.length === 0 ? "PASS" : "FAIL",
+      measurementValid: diagnostics.length === 0,
+      newFingerprints,
+      transverse: result.comparison,
+    };
+    attributedResults.find((entry) => entry.scopeName === result.scopeName).status = result.applicationComparison.status;
+  }
+}
+
+export function runDuplicationPolicy({
+  publicationRoot = process.env.CMM_DUPLICATION_PUBLICATION_ROOT ?? null,
+  runScopeFn = runScope,
+  scope = "all",
+  scopes = null,
+  justificationScopes = null,
+} = {}) {
+  const activeScope = normalizeQualityScope(scope);
+  const { selectedScopes, scopedJustificationNames } = selectMeasuredScopes(scopes, justificationScopes);
+  const baseline = JSON.parse(fs.readFileSync(metricsBaselinePath, "utf8"));
+  assertBaselineFresh(baseline);
+  const toolVersion = verifyExecutedJscpdVersion();
+  const auditedSha = git(["rev-parse", "HEAD"]);
+  const candidateFiles = listGitCandidateFiles(repositoryRoot, auditedSha);
+  const publicationDirectory = publicationRoot
+    ? path.join(path.resolve(publicationRoot), auditedSha, `run-${Date.now()}-${process.pid}`)
+    : null;
+  const results = selectedScopes.map((scopeName) => {
+    const excludedUntrackedFiles = listGitUntrackedFilesForScope(repositoryRoot, scopeName);
+    const result = runScopeFn(scopeName, baseline, {
+      reportDirectory: publicationDirectory,
+      candidateFiles,
+      excludedFiles: excludedUntrackedFiles,
+      excludedUntracked: excludedUntrackedFiles.length,
+    });
+    return {
+      ...result,
+      excludedUntracked: result.excludedUntracked ?? excludedUntrackedFiles.length,
+    };
+  });
+  const nativeBaselines = collectNativeBaselines();
+  const justificationReport = buildJustificationReport({ activeScope, selectedScopes, scopedJustificationNames, auditedSha, results, nativeBaselines });
+  applyQualifiedFingerprints(results, justificationReport, nativeBaselines, baseline);
   const attributedResults = results.map((result) => ({
     scopeName: result.scopeName,
     occurrencePairs: (result.occurrences ?? []).filter((occurrence) => occurrencePathInQualityScope(occurrence.occurrenceA.path, activeScope) || occurrencePathInQualityScope(occurrence.occurrenceB.path, activeScope)).length,
     status: activeScope === "all" ? result.comparison.status : "PROJECTION_ONLY",
   }));
-  for (const result of results) {
-    const attribution = attributedResults.find((entry) => entry.scopeName === result.scopeName);
-    if (activeScope === "all") continue;
-    const scopedOccurrences = (result.occurrences ?? []).filter((occurrence) => occurrencePathInQualityScope(occurrence.occurrenceA.path, activeScope) || occurrencePathInQualityScope(occurrence.occurrenceB.path, activeScope));
-    const scopedFingerprints = new Set(scopedOccurrences.map((occurrence) => occurrence.fingerprint).filter(Boolean));
-    const nativeBaseline = nativeBaselines[result.scopeName];
-    const newFingerprints = [...scopedFingerprints].filter((fingerprint) => !Object.hasOwn(nativeBaseline.fingerprints, fingerprint));
-    const measurementDiagnostics = [
-      ...(Array.isArray(result.executionFailures) ? result.executionFailures : ["jscpd execution diagnostics are unavailable"]),
-      ...(result.execution?.status === "PASS" ? [] : ["jscpd execution was not validated as successful"]),
-      ...(Array.isArray(result.occurrences) ? [] : ["jscpd occurrence measurement is unavailable"]),
-    ];
-    const measurementValid = measurementDiagnostics.length === 0;
-    const applicationFailures = [
-      ...measurementDiagnostics,
-      ...(newFingerprints.length > 0 ? [`new ${activeScope} clone fingerprints detected (${newFingerprints.length})`] : []),
-    ];
-    result.applicationComparison = {
-      status: applicationFailures.length > 0 ? "FAIL" : "PASS",
-      failures: applicationFailures,
-      diagnostics: measurementDiagnostics,
-      measurementStatus: measurementValid ? "PASS" : "FAIL",
-      measurementValid,
-      newFingerprints,
-      transverse: result.comparison,
-    };
-    attribution.status = result.applicationComparison.status;
-  }
+  applyApplicationProjection(results, nativeBaselines, attributedResults, activeScope);
   return { baseline, results, justificationReport, toolVersion, publicationDirectory, attributedResults, ...scopeMetadata(activeScope) };
 }
 
-export function formatDuplicationReport({ results, justificationReport = null, toolVersion = null, scope = "all", attributedResults = [] }) {
-  const lines = [];
-  if (toolVersion) lines.push(`JSCPD_VERSION: ${toolVersion.actual} (expected ${toolVersion.expected})`);
-  for (const result of results) {
-    const { scopeName, metrics } = result;
-    const comparison = scope === "all" ? result.comparison : result.applicationComparison;
-    const attribution = attributedResults.find((entry) => entry.scopeName === scopeName);
-    if (scope !== "all") {
-      lines.push(`${scopeName} (${scope} projection): ${attribution?.occurrencePairs ?? 0} occurrence pairs; application status=${comparison?.status ?? "NOT_MEASURED"}; transverse status=${result.comparison.status}.`);
-      lines.push(`  APPLICATION_MEASUREMENT_STATUS: ${comparison?.measurementStatus ?? "NOT_VALIDATED"}`);
-      for (const diagnostic of comparison?.diagnostics ?? []) lines.push(`  APPLICATION_DIAGNOSTIC: ${diagnostic}`);
-    }
+function appendProjectionReport(lines, result, scope, attribution, comparison) {
+  if (scope === "all") return;
+  lines.push(`${result.scopeName} (${scope} projection): ${attribution?.occurrencePairs ?? 0} occurrence pairs; application status=${comparison?.status ?? "NOT_MEASURED"}; transverse status=${result.comparison.status}.`);
+  lines.push(`  APPLICATION_MEASUREMENT_STATUS: ${comparison?.measurementStatus ?? "NOT_VALIDATED"}`);
+  for (const diagnostic of comparison?.diagnostics ?? []) lines.push(`  APPLICATION_DIAGNOSTIC: ${diagnostic}`);
+}
+
+function appendRuntimeReport(lines, runtimeBreakdown) {
+  if (!runtimeBreakdown?.byRuntime || Object.keys(runtimeBreakdown.byRuntime).length === 0) return;
+  const runtimeSummary = Object.entries(runtimeBreakdown.byRuntime)
+    .map(([runtimeName, stats]) => `${runtimeName}=${stats.clonePairs}(${stats.fingerprints}fp)`)
+    .join(" ");
+  lines.push(`  RUNTIME_BREAKDOWN: ${runtimeSummary}`);
+  const transversal = Object.entries(runtimeBreakdown.transversalPairs ?? {});
+  if (transversal.length > 0) lines.push(`  TRANSVERSAL_CLONES: ${transversal.map(([pair, stats]) => `${pair}=${stats.clonePairs}`).join(" ")}`);
+}
+
+function appendResultReport(lines, result, scope, attribution) {
+  const { scopeName, metrics } = result;
+  const comparison = scope === "all" ? result.comparison : result.applicationComparison;
+  appendProjectionReport(lines, result, scope, attribution, comparison);
     lines.push(`${scopeName}: ${metrics.clones} clones, ${metrics.duplicatedLines}/${metrics.lines} lines (${metrics.percentage.toFixed(2)}%), ${metrics.duplicatedTokens}/${metrics.tokens} tokens.`);
+    lines.push(`  EXCLUDED_UNTRACKED: ${result.excludedUntracked ?? 0}`);
     lines.push(`  DUPLICATION_STATUS: ${comparison.status}`);
     lines.push(`  NEW_CLONE_FINGERPRINTS: ${metrics.newClones}`);
     lines.push(`  QUALIFIED_NEW_CLONE_FINGERPRINTS: ${result.qualifiedNewFingerprints?.length ?? 0}`);
@@ -308,35 +347,34 @@ export function formatDuplicationReport({ results, justificationReport = null, t
     lines.push(`  DUPLICATED_TOKENS_DELTA: ${comparison.deltas?.duplicatedTokens ?? "n/a"}`);
     lines.push(`  LINE_PERCENTAGE_POINT_DELTA: ${comparison.deltas?.linePercentagePoints?.toFixed(6) ?? "n/a"}`);
     lines.push(`  TOKEN_PERCENTAGE_POINT_DELTA: ${comparison.deltas?.tokenPercentagePoints?.toFixed(6) ?? "n/a"}`);
-    if (result.runtimeBreakdown?.byRuntime && Object.keys(result.runtimeBreakdown.byRuntime).length > 0) {
-      const runtimeSummary = Object.entries(result.runtimeBreakdown.byRuntime)
-        .map(([runtimeName, stats]) => `${runtimeName}=${stats.clonePairs}(${stats.fingerprints}fp)`)
-        .join(" ");
-      lines.push(`  RUNTIME_BREAKDOWN: ${runtimeSummary}`);
-      const transversal = Object.entries(result.runtimeBreakdown.transversalPairs ?? {});
-      if (transversal.length > 0) {
-        lines.push(`  TRANSVERSAL_CLONES: ${transversal.map(([pair, stats]) => `${pair}=${stats.clonePairs}`).join(" ")}`);
-      }
-    }
+    appendRuntimeReport(lines, result.runtimeBreakdown);
     for (const failure of comparison.failures) lines.push(`  FAIL_REASON: ${failure}`);
+}
+
+function appendJustificationReport(lines, justificationReport) {
+  if (!justificationReport) return;
+  for (const failure of justificationReport.validationFailures ?? []) lines.push(`JUSTIFICATION_VALIDATION_FAILURE: ${failure}`);
+  lines.push(`KEEP_INTENTIONAL: ${justificationReport.keepIntentional}`);
+  lines.push(`NO_ACTION_NOISE: ${justificationReport.noActionNoise}`);
+  lines.push(`STALE_KEEP_INTENTIONAL: ${justificationReport.staleKeepIntentional.length}`);
+  lines.push(`STALE_NO_ACTION_NOISE: ${justificationReport.staleNoActionNoise.length}`);
+  for (const identity of justificationReport.staleKeepIntentional) lines.push(`STALE_KEEP_INTENTIONAL: ${identity}`);
+  for (const identity of justificationReport.staleNoActionNoise) lines.push(`STALE_NO_ACTION_NOISE: ${identity}`);
+}
+
+export function formatDuplicationReport({ results, justificationReport = null, toolVersion = null, scope = "all", attributedResults = [] }) {
+  const lines = [];
+  if (toolVersion) lines.push(`JSCPD_VERSION: ${toolVersion.actual} (expected ${toolVersion.expected})`);
+  for (const result of results) {
+    const attribution = attributedResults.find((entry) => entry.scopeName === result.scopeName);
+    appendResultReport(lines, result, scope, attribution);
   }
-  if (justificationReport) {
-    lines.push(`KEEP_INTENTIONAL: ${justificationReport.keepIntentional}`);
-    lines.push(`NO_ACTION_NOISE: ${justificationReport.noActionNoise}`);
-    lines.push(`STALE_KEEP_INTENTIONAL: ${justificationReport.staleKeepIntentional.length}`);
-    lines.push(`STALE_NO_ACTION_NOISE: ${justificationReport.staleNoActionNoise.length}`);
-    for (const identity of justificationReport.staleKeepIntentional) lines.push(`STALE_KEEP_INTENTIONAL: ${identity}`);
-    for (const identity of justificationReport.staleNoActionNoise) lines.push(`STALE_NO_ACTION_NOISE: ${identity}`);
-  }
+  appendJustificationReport(lines, justificationReport);
   return lines.join("\n");
 }
 
-async function main() {
-  try {
-    const scope = normalizeQualityScope(process.argv.find((argument) => argument.startsWith("--scope="))?.slice("--scope=".length) ?? "all");
-    const report = runDuplicationPolicy({ scope });
-    const candidateSha = resolveCandidateSha(repositoryRoot);
-    for (const result of report.results) {
+function writeScopeEvidence(report, scope, candidateSha) {
+  for (const result of report.results) {
       const scopeBaseline = report.baseline.scopes[result.scopeName];
       const comparison = scope === "all" ? result.comparison : result.applicationComparison;
       writeQualityEvidence({
@@ -372,33 +410,51 @@ async function main() {
         },
         details: { failures: comparison.failures, toolVersion: report.toolVersion, attribution: report.attributedResults.find((entry) => entry.scopeName === result.scopeName) },
       });
-    }
-    if (report.publicationDirectory) {
-      const publication = writeDuplicationPublicationProof({
-        repositoryRoot,
-        candidateSha,
-        results: report.results,
-        baseline: report.baseline,
-        justificationReport: report.justificationReport,
-        toolVersion: report.toolVersion,
-        publicationRoot: path.dirname(path.dirname(report.publicationDirectory)),
-        runId: path.basename(report.publicationDirectory),
-      });
-      console.log(`DUPLICATION_PUBLICATION_PROOF_WRITTEN: ${publication.proofPath}`);
-    }
+  }
+}
+
+function writePublicationProof(report, candidateSha) {
+  if (!report.publicationDirectory) return;
+  const publication = writeDuplicationPublicationProof({
+    repositoryRoot,
+    candidateSha,
+    results: report.results,
+    baseline: report.baseline,
+    justificationReport: report.justificationReport,
+    toolVersion: report.toolVersion,
+    publicationRoot: path.dirname(path.dirname(report.publicationDirectory)),
+    runId: path.basename(report.publicationDirectory),
+  });
+  console.log(`DUPLICATION_PUBLICATION_PROOF_WRITTEN: ${publication.proofPath}`);
+}
+
+function getDuplicationStatus(report, scope) {
+  const statuses = report.results.map((result) => (scope === "all" ? result.comparison.status : result.applicationComparison.status));
+  const invalidJustifications = scope === "all" && (report.justificationReport.stale.length > 0 || report.justificationReport.validationFailures?.length > 0);
+  if (statuses.includes("FAIL") || invalidJustifications) return "FAIL";
+  return statuses.includes("PASS_WITH_GRACE") ? "PASS_WITH_GRACE" : "PASS";
+}
+
+function getDuplicationFailures(report, scope) {
+  return [
+    ...report.results.flatMap((result) => result.comparison.failures),
+    ...(scope === "all" ? (report.justificationReport.validationFailures ?? []) : []),
+    ...(scope === "all" ? report.justificationReport.stale.map((identity) => `stale durable justification (${identity})`) : []),
+  ];
+}
+
+async function main() {
+  try {
+    const scope = normalizeQualityScope(process.argv.find((argument) => argument.startsWith("--scope="))?.slice("--scope=".length) ?? "all");
+    const report = runDuplicationPolicy({ scope });
+    const candidateSha = resolveCandidateSha(repositoryRoot);
+    writeScopeEvidence(report, scope, candidateSha);
+    writePublicationProof(report, candidateSha);
     console.log(formatDuplicationReport({ ...report, scope }));
-    const statuses = report.results.map((result) => (scope === "all" ? result.comparison.status : result.applicationComparison.status));
-    const status = statuses.includes("FAIL") || (scope === "all" && report.justificationReport.stale.length > 0)
-      ? "FAIL"
-      : statuses.includes("PASS_WITH_GRACE")
-        ? "PASS_WITH_GRACE"
-        : "PASS";
+    const status = getDuplicationStatus(report, scope);
     console.log(`DUPLICATION_STATUS: ${status}`);
     if (status === "FAIL") {
-      const failures = [
-        ...report.results.flatMap((result) => result.comparison.failures),
-        ...(scope === "all" ? report.justificationReport.stale.map((identity) => `stale durable justification (${identity})`) : []),
-      ];
+      const failures = getDuplicationFailures(report, scope);
       console.error(`FAIL: ${failures.length} duplication ratchet violation(s).`);
       process.exitCode = 1;
       return;

@@ -44,7 +44,7 @@ const COMPATIBLE_METRICS_BASELINE_FINGERPRINTS = new Map([
 
 const DUPLICATION_METRICS_BASELINE_SCHEMA_VERSION = 2;
 
-export function buildJscpdArguments(scopeName, baselinePath, outputDirectory, reporters = "json", repositoryRoot = null) {
+export function buildJscpdArguments(scopeName, baselinePath, outputDirectory, reporters = "json", repositoryRoot = null, excludedUntrackedFiles = []) {
   const scope = DUPLICATION_SCOPES[scopeName];
   if (!scope) throw new Error(`Unknown duplication scope: ${scopeName}`);
   if (typeof reporters !== "string" || reporters.trim().length === 0) {
@@ -60,6 +60,20 @@ export function buildJscpdArguments(scopeName, baselinePath, outputDirectory, re
   if (/[,\[\]{}*?]/.test(root)) {
     throw new Error("Duplication repository root cannot contain jscpd glob or list delimiters.");
   }
+  const untrackedIgnorePatterns = excludedUntrackedFiles.map((file) => {
+    const normalized = String(file).replaceAll("\\", "/").replace(/^\.\//, "");
+    if (!normalized || normalized.startsWith("/") || normalized.split("/").includes("..") || normalized.includes(",")) {
+      throw new Error(`Untracked duplication path cannot be represented safely: ${file}`);
+    }
+    const escaped = ["*", "?", "[", "]", "{", "}"].reduce(
+      (value, character) => value.replaceAll(character, `\\${character}`),
+      normalized,
+    );
+    return `${root}/${escaped}`;
+  });
+  const corpusIgnorePatterns = scopeName === "runtime"
+    ? [...scope.ignores, "**/*.test-support.*"]
+    : scope.ignores;
   return [
     ...scope.paths,
     "--pattern", scope.pattern,
@@ -67,8 +81,8 @@ export function buildJscpdArguments(scopeName, baselinePath, outputDirectory, re
     "--min-tokens", String(DUPLICATION_MIN_TOKENS),
     // JSCPD 5 matches ignores against absolute paths. Anchor this one to the
     // scanned root so an artifacts directory above the repository cannot hide it.
-    "--ignore", scope.ignores.map((ignore) => ignore === "**/artifacts/**"
-      ? `${root}/**/artifacts/**` : ignore).join(","),
+    "--ignore", [...corpusIgnorePatterns.map((ignore) => ignore === "**/artifacts/**"
+      ? `${root}/**/artifacts/**` : ignore), ...untrackedIgnorePatterns].join(","),
     "--baseline", baselinePath,
     "--reporters", reporters,
     "--output", outputDirectory,

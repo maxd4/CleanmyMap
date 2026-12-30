@@ -54,6 +54,21 @@ export function listGitCandidateFiles(repositoryRoot, candidateSha) {
   );
 }
 
+export function listGitUntrackedFilesForScope(repositoryRoot, scopeName) {
+  if (!repositoryRoot || !DUPLICATION_SCOPES[scopeName]) {
+    throw new Error(`listGitUntrackedFilesForScope requires a repositoryRoot and known scope (got ${scopeName ?? "<missing>"}).`);
+  }
+  const output = execFileSync(gitExecutable(), ["ls-files", "--others", "--exclude-standard", "-z"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  return output.split("\0")
+    .map((file) => file.replaceAll("\\", "/").replace(/^\.\//, "").trim())
+    .filter((file) => file && isPathAdmissibleForDuplicationScope(file, scopeName));
+}
+
 export function isPathAdmissibleForDuplicationScope(filePath, scopeName) {
   const scope = DUPLICATION_SCOPES[scopeName];
   if (!scope || typeof filePath !== "string" || filePath.length === 0) return false;

@@ -12,6 +12,7 @@ import {
   duplicationRuntimeForPath, evaluateDuplicationTarget,
   execFileSync, formatDuplicationReport,
   isPathAdmissibleForDuplicationScope, mkdirSync,
+  listGitUntrackedFilesForScope,
   mkdtempSync, os,
   parseExecutedJscpdVersion, path,
   readFileSync, readJscpdFingerprints,
@@ -21,6 +22,7 @@ import {
   validateDuplicationMetricsBaseline, verifyExecutedJscpdVersion,
   writeFileSync,
 } from "./duplication-policy.test-support.mjs";
+import { gitExecutable } from "../ci/git-executable.mjs";
 
 test("une projection de duplication scoped sépare le verdict applicatif du ratchet transverse", () => {
   const formatted = formatDuplicationReport({
@@ -301,6 +303,26 @@ test("duplication reporting exposes status, fingerprints, and deltas by scope", 
   assert.match(output, /NEW_CLONE_FINGERPRINTS: 1/);
   assert.match(output, /DUPLICATED_LINES_DELTA: 1/);
   assert.match(output, /TOKEN_PERCENTAGE_POINT_DELTA: 0\.010000/);
+});
+
+test("duplication reporting preserves invalid justification diagnostics with the complete ratchet report", () => {
+  const output = formatDuplicationReport({
+    results: [{
+      scopeName: "runtime",
+      metrics: { clones: 1, duplicatedLines: 5, lines: 100, percentage: 5, duplicatedTokens: 50, tokens: 1000, newClones: 1 },
+      comparison: { status: "FAIL", failures: ["new clone fingerprints detected (1)"], deltas: {} },
+    }],
+    justificationReport: {
+      validationFailures: ["entry 21 evidence does not cover the CURRENT occurrence pair."],
+      keepIntentional: 0,
+      noActionNoise: 0,
+      staleKeepIntentional: [],
+      staleNoActionNoise: [],
+    },
+  });
+  assert.match(output, /runtime: 1 clones/);
+  assert.match(output, /FAIL_REASON: new clone fingerprints detected/);
+  assert.match(output, /JUSTIFICATION_VALIDATION_FAILURE: entry 21 evidence does not cover the CURRENT occurrence pair/);
 });
 
 test("the executed jscpd version is accepted only when it matches the canonical version", () => {
@@ -730,6 +752,58 @@ test("jscpd measures each scope below an artifacts parent while excluding intern
 test("jscpd arguments reject roots that cannot be represented safely in its ignore list", () => {
   for (const root of ["candidate,other", "candidate[1]", "candidate*"]) {
     assert.throws(() => buildJscpdArguments("runtime", "baseline.json", "reports", "json", root), /glob or list delimiters/);
+  }
+});
+
+test("jscpd excludes untracked source clones and still detects tracked clones", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "cmm-jscpd-untracked-test-"));
+  try {
+    for (const prefix of DUPLICATION_SCOPES.runtime.paths) {
+      if (/\.(?:ts|tsx)$/i.test(prefix)) continue;
+      mkdirSync(path.join(root, prefix), { recursive: true });
+    }
+    for (const file of ["apps/web/instrumentation.ts", "apps/web/instrumentation-client.ts"]) {
+      const destination = path.join(root, file);
+      mkdirSync(path.dirname(destination), { recursive: true });
+      writeFileSync(destination, `export const ${path.basename(file, ".ts").replaceAll("-", "_")} = true;`, "utf8");
+    }
+    const trackedSource = "apps/web/src/duplication-source.ts";
+    const trackedClone = "apps/web/src/duplication-source-copy.ts";
+    const trackedTestSupport = "apps/web/src/duplication.test-support.ts";
+    const untrackedClone = "apps/web/src/untracked-duplication.ts";
+    const body = Array.from({ length: 24 }, (_, index) => `export const trackedValue${index} = ${index + 10};`).join("\n");
+    for (const file of [trackedSource, trackedClone, trackedTestSupport, untrackedClone]) {
+      const destination = path.join(root, file);
+      mkdirSync(path.dirname(destination), { recursive: true });
+      writeFileSync(destination, body, "utf8");
+    }
+    execFileSync(gitExecutable(), ["init", "--quiet"], { cwd: root, stdio: "ignore" });
+    execFileSync(gitExecutable(), ["config", "user.name", "Duplication Test"], { cwd: root, stdio: "ignore" });
+    execFileSync(gitExecutable(), ["config", "user.email", "duplication-test@example.invalid"], { cwd: root, stdio: "ignore" });
+    execFileSync(gitExecutable(), ["add", trackedSource, trackedClone, trackedTestSupport, "apps/web/instrumentation.ts", "apps/web/instrumentation-client.ts"], { cwd: root, stdio: "ignore" });
+    execFileSync(gitExecutable(), ["commit", "--quiet", "-m", "tracked duplication fixtures"], { cwd: root, stdio: "ignore" });
+
+    const excludedUntrackedFiles = listGitUntrackedFilesForScope(root, "runtime");
+    assert.deepEqual(excludedUntrackedFiles, [untrackedClone]);
+    const baseline = path.join(root, "baseline.json");
+    const output = path.join(root, "report");
+    writeFileSync(baseline, JSON.stringify({ version: 1, fingerprints: {} }), "utf8");
+    const runner = path.resolve(import.meta.dirname, "../..", "node_modules/jscpd/run-jscpd.js");
+    execFileSync(process.execPath, [runner, ...buildJscpdArguments("runtime", baseline, output, "json", root, excludedUntrackedFiles)], {
+      cwd: root,
+      stdio: "pipe",
+    });
+    const report = JSON.parse(readFileSync(path.join(output, "jscpd-report.json"), "utf8"));
+    assert.equal(report.statistics.total.sources, 2);
+    assert.ok(report.duplicates.some((clone) => {
+      const files = [clone.firstFile.name, clone.secondFile.name].map((file) => file.replaceAll("\\", "/"));
+      return files.some((file) => file.endsWith("duplication-source.ts"))
+        && files.some((file) => file.endsWith("duplication-source-copy.ts"));
+    }));
+    assert.ok(report.duplicates.every((clone) =>
+      !clone.firstFile.name.includes("untracked-duplication") && !clone.secondFile.name.includes("untracked-duplication")));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
