@@ -178,9 +178,11 @@ Pour la passation du rôle 1 à l'agent de revue (rôle 2), fournir uniquement l
 dans ce gabarit. Renseigner les résultats réels, y compris les contrôles en
 attente et les contributions étrangères préservées. Indiquer `aucun` lorsque
 le lot n'a pas de commit et `NOT_RUN` si aucun contrôle n'a été exécuté.
+Le champ `PROMPT` reprend l'identifiant et le titre exacts du prompt exécuté ;
+ne jamais les remplacer par une description générique.
 
 ```text
-LOT: <ID> — <PASS_VERIFIED | PASS_LOCAL_CI_PENDING | PASS_WITH_FOREIGN_FAIL | PARTIEL_ISOLATED | BLOQUE | FAIL>
+PROMPT: <ID | titre exact du prompt exécuté> — <PASS_VERIFIED | PASS_LOCAL_CI_PENDING | PASS_WITH_FOREIGN_FAIL | PARTIEL_ISOLATED | BLOQUE | FAIL>
 CI_RUN: <url ou run_id + statut>
 FICHIERS: <fichiers modifiés>
 CHECKS:
@@ -189,7 +191,7 @@ LIMITES / ATTENTION_REVUE:
 - <compromis, hunk dirty préservé ou cause précise ; "aucune" sinon>
 ```
 
-Signification des statuts de `LOT` (pour éviter le fourre-tout `PARTIEL`) :
+Signification des statuts de `PROMPT` (pour éviter le fourre-tout `PARTIEL`) :
 
 - `PASS_VERIFIED` : périmètre du lot 100 % publié sur `origin/main`, checks locaux verts, et CI/CodeQL du SHA (ou descendant compatible) en `success`.
 - `PASS_LOCAL_CI_PENDING` : périmètre du lot 100 % publié sur `origin/main` et checks locaux verts, mais CI/CodeQL encore `in_progress` ou `queued` (ne bloque pas la clôture du lot ; suivi en revue).

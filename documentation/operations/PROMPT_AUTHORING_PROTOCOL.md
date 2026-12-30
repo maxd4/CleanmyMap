@@ -138,7 +138,7 @@ lignes dans `4. CLÔTURE` du Format B (sans recopier le texte de
 
 Exiger la passation finale selon le
 [gabarit de AI_WORKFLOW.md](../../AI_WORKFLOW.md#validation-et-compte-rendu), avec
-`LOT`, `CI_RUN`, `FICHIERS`, `CHECKS` et `LIMITES / ATTENTION_REVUE`. Appliquer
+`PROMPT`, `CI_RUN`, `FICHIERS`, `CHECKS` et `LIMITES / ATTENTION_REVUE`. Appliquer
 R02 et ne recopier aucun identifiant, lien ou contenu privé dans Git.
 
 ## Assertions et limites
