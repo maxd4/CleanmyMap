@@ -5,7 +5,7 @@ export {
   MANUAL_MEETING_POINT_MAX_DISTANCE_METERS,
   projectMeetingPointFromGeometry,
 } from "./route-operational-meeting-point";
-import type { RouteCalibrationContext } from "./route-calibration";
+import type { RouteCalibrationContext } from "./route-calibration-types";
 import type { RoutePlannerProof } from "./route-planner-proof-contract";
 import type {
   RouteGeometry,
@@ -39,47 +39,37 @@ import type { ActionPreparationData } from "@/lib/actions/types";
 import { resolveRouteTargetDistance } from "@/lib/actions/route-target-distance";
 import { normalizeActionPreparationContract } from "@/lib/actions/preparation-contract";
 import type { RoutePlannerRiskContext } from "./route-risk-heatmap-contract";
+import type { RoutePollutionPotential } from "./route-pollution-potential";
+import type { RoutePollutionRelevanceAssessment } from "./route-pollution-relevance";
 import {
   isRoutePollutionPotential,
-  type RoutePollutionPotential,
 } from "./route-pollution-potential";
 import {
   isRoutePollutionRelevanceAssessment,
-  type RoutePollutionRelevanceAssessment,
 } from "./route-pollution-relevance";
 
 const OPERATIONAL_ROUTE_VERSION = "operational-route-v1" as const;
-
 type OperationalRouteState = "planner_copy" | "edited";
 export type OperationalRouteZoneKey = "departure" | "midpoint" | "arrival";
-
 export type OperationalRouteZone = {
   label: string | null;
   coordinate: [number, number] | null;
   provenance?: "final_geometry_midpoint" | "manual_midpoint" | "legacy_midpoint";
 };
-
-type PlannerTechnicalStop = Pick<
-  RouteStop,
-  "id" | "label" | "latitude" | "longitude"
->;
-
+type PlannerTechnicalStop = Pick<RouteStop, "id" | "label" | "latitude" | "longitude">;
 type OperationalRouteLoop = {
   routeId: string;
   groupIndex: number;
   label?: string;
   volunteerCount?: number;
   geometry: RouteGeometry;
-  /** Planner provenance only; never an observed or public marker source. */
   plannerTechnicalStops: PlannerTechnicalStop[];
-  /** Guided planning context; separate from observed/predicted planner stops. */
   plannedSector?: RouteGuidedSector;
   plannedWaypoints?: RoutePlannedWaypoint[];
   guidedBudget?: RouteGuidedBudget;
   guidedSegments?: RouteGuidedSegment[];
   guidedRouting?: RouteGuidedRoutingAudit;
 };
-
 export type OperationalRoute = {
   version: typeof OPERATIONAL_ROUTE_VERSION;
   initializedAt: string;
@@ -87,23 +77,16 @@ export type OperationalRoute = {
   source: "planner";
   state: OperationalRouteState;
   plannerGroupCount: number;
-  /** Historical rows omit this and are interpreted as closed loops. */
   routeTopology?: RouteTopology;
-  /** Optional departure mode/provenance; omitted on historical routes. */
   startLocation?: RouteStartSelection;
   routes: OperationalRouteLoop[];
   zones: Record<OperationalRouteZoneKey, OperationalRouteZone>;
-  /** Optional guided context added to the existing operational-route-v1 shape. */
   guidedBudget?: RouteGuidedBudget;
   plannerWarnings?: string[];
-  /** Predictive provenance only; observed trip geometry remains separate. */
   plannerRiskContext?: RoutePlannerRiskContext;
-  /** Relative theoretical pollution potential; historical scores are separate. */
   pollutionPotential?: RoutePollutionPotential;
   pollutionRelevance?: RoutePollutionRelevanceAssessment;
 };
-
-
 
 export type PlannerActionHandoff = {
   /** Existing pre-action to enrich; absent means create a new one. */

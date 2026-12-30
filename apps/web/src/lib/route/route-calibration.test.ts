@@ -11,6 +11,7 @@ import {
   preserveHistoricalRouteCalibrationContext,
   type RouteCalibrationContext,
 } from "./route-calibration";
+import { ROUTE_CALIBRATION_DATASET_VERSION } from "./route-calibration-contract";
 import { hashRoutePlannerSnapshot } from "./route-planner-snapshot-hash";
 import { createRoutePlannerProof } from "./route-planner-proof";
 import { createRoutePlannerSnapshotInput } from "./route-calibration-test-fixtures";
@@ -576,6 +577,7 @@ describe("route calibration preservation and readiness", () => {
     const dataset = buildCalibrationDataset([]);
     const readiness = dataset.readiness;
 
+    expect(dataset.version).toBe(ROUTE_CALIBRATION_DATASET_VERSION);
     expect(readiness.calibrationStatus).toBe("data_insufficient");
     expect(readiness.reasons).toEqual([
       "no_samples",

@@ -11,6 +11,8 @@ export const ROUTE_CALIBRATION_CONTEXT_LEGACY_VERSION =
   "action-route-calibration-v1" as const;
 export const ROUTE_PLANNER_SNAPSHOT_VERSION =
   "route-planner-snapshot-v1" as const;
+export const ROUTE_CALIBRATION_DATASET_VERSION =
+  "route-calibration-dataset-v1" as const;
 
 export const ROUTE_CALIBRATION_STATUSES = [
   "calibrated",

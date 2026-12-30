@@ -623,6 +623,17 @@ n’exclut donc pas l’analyse des mégots, et l’inverse est également vrai.
 valeurs absentes restent `null` et leur absence est portée par la qualité de la
 ligne ; un zéro explicitement mesuré reste une observation disponible.
 
+L’enveloppe produite porte `route-calibration-dataset-v1` pour versionner le
+contrat de sélection, d’exclusion et de qualité du dataset. Cette version ne
+désigne ni un jeu de données figé, ni une empreinte de dataset, ni un artefact
+calibré : ces preuves ne sont disponibles qu’après constitution d’un jeu
+admissible et validation indépendante.
+
+REP-003 versionne ce contrat de dataset. La constitution de données
+d’observation admissibles, leur comparaison à un protocole planner vs
+organisateur indépendant et toute validation empirique relèvent de REP-004 ;
+aucune campagne ni observation n’est créée par ce lot.
+
 Chaque ligne conserve, lorsque ces éléments existent, le snapshot planner
 original, le `operationalRoute` prévu et mutable, les distances recommandée et
 opérationnelle prévue, le
