@@ -482,6 +482,17 @@ borné et prêt à exécuter (bloc `text`) :
   imputable** (contrat code/doc/tests contradictoire, exception manquante,
   `quality:gaming` bloquant, échec CI causé par le lot) : rédiger un prompt
   correctif minimal ciblant la cause racine.
+- **Prompt bloqué ou sous-livraison suspecte (0 à 3 fichiers modifiés)** :
+  lorsqu'un prompt revient `BLOQUE` (ou qu'un lot substantiel ne modifie que
+  0 à 3 fichiers, ce qui signale par défaut un problème : arrêt prématuré,
+  blocage artificiel sur l'absence d'un module à créer ou périmètre trop
+  large), ne pas conclure `OK`. Réécrire une version plus précise et plus
+  actionnable en **1 ou 2 prompts autonomes** (en précisant explicitement ce
+  qui doit être créé et en découpant si nécessaire). Si le prompt d'origine
+  n'est pas présent en mémoire dans la conversation, **demander explicitement
+  à l'utilisateur de le renvoyer** avant de le réécrire. Seul un correctif
+  très ciblé ou documentaire dont la `STOP CONDITION` est démontrée atteinte
+  échappe à cette alerte.
 
 Si plusieurs déclencheurs partagent le même owner et la même cause, les
 consolider dans un seul prompt. Les preuves `in_progress` sur un lot déjà

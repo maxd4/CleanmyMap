@@ -16,6 +16,7 @@ import { detectNewDeadExports, detectNewImportCycles } from "./lot-quality-impor
 import { runCoverageFloor } from "./lot-quality-coverage.mjs";
 import { runBaselineTighten } from "./lot-quality-baseline.mjs";
 import { runTypeSafetyDelta } from "./lot-quality-type-safety.mjs";
+import { withLotQualityLock } from "./lot-quality-queue.mjs";
 
 function normalizedFiles(files) {
   return [...new Set(files.map((file) => file.replaceAll("\\", "/").replace(/^\.\//, "")))].sort();
@@ -299,7 +300,17 @@ async function main() {
     console.log("Usage: npm run check:lot-quality -- --files=<path,...> [--base-ref=<ref>] [--quality-exemption=<code>|<file>|<reason>] [--top-heavy-review-margin-exemption=<reason>]");
     return;
   }
-  const report = await runLotQualityDelta(options);
+  const report = await withLotQualityLock(
+    {
+      fileCount: options.files.length,
+      onWait: ({ ownerPid, ownerFileCount, waitedSeconds }) => {
+        console.error(
+          `LOT_QUALITY_QUEUE waiting: pid=${ownerPid} (${ownerFileCount} file(s)) active; waited ${waitedSeconds}s.`,
+        );
+      },
+    },
+    () => runLotQualityDelta(options),
+  );
   console.log(
     `LOT_QUALITY_DELTA ${report.status}: ${report.files.length} attributed file(s); `
       + `complexity=${report.complexity.metrics?.length ?? 0}, `

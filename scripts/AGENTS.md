@@ -158,10 +158,9 @@ Pour les gros lots, garder `--files` limité à l’inventaire attribué, sans a
 - **Priorité aux cycles et erreurs TypeScript** : tout cycle d'import ou toute
   erreur `typecheck` présente dans un sous-lot attribué est corrigée dans ce
   même sous-lot avant publication, jamais reportée ni contournée.
-- **Gate** : un seul `check:lot-quality` par checkout ; attendre sa fin avant
-  tout gate/worker typé.
+- **Gate** : un seul `check:lot-quality` par checkout (queue auto) ; pas de double run avant `publish:main`.
 - **Sous-lots PASS** : publier via `npm run publish:main` après PASS du gate et
-  des tests directs, avant le suivant.
+  des tests directs.
 - **Tests** : TS/TSX Web via `npm run test -w apps/web -- <chemins>` ;
   `node --test` réservé aux `.mjs` de `scripts/`.
 
