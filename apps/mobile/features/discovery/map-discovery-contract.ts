@@ -41,16 +41,15 @@ export function regionToBounds(region: MapRegion): MapBounds | null {
   const { latitude, longitude, latitudeDelta, longitudeDelta } = region
   if (![latitude, longitude, latitudeDelta, longitudeDelta].every(Number.isFinite)
     || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
-    || latitudeDelta <= 0 || longitudeDelta <= 0) return null
+    || latitudeDelta <= 0 || latitudeDelta >= 180 || longitudeDelta <= 0 || longitudeDelta >= 360) return null
+  const normalizeLongitude = (value: number) => ((value + 180) % 360 + 360) % 360 - 180
   const bounds = {
     south: Math.max(-90, latitude - latitudeDelta / 2),
-    west: longitude - longitudeDelta / 2,
+    west: normalizeLongitude(longitude - longitudeDelta / 2),
     north: Math.min(90, latitude + latitudeDelta / 2),
-    east: longitude + longitudeDelta / 2,
+    east: normalizeLongitude(longitude + longitudeDelta / 2),
   }
-  // The server only accepts non-wrapping viewports. Never silently request a global snapshot.
-  return bounds.west < -180 || bounds.east > 180 || bounds.south >= bounds.north
-    || bounds.west >= bounds.east ? null : bounds
+  return bounds.south >= bounds.north || bounds.west === bounds.east ? null : bounds
 }
 
 function record(value: unknown): Record<string, unknown> | null {

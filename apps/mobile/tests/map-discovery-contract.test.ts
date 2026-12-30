@@ -37,9 +37,12 @@ describe('map discovery public projection', () => {
     expect(() => decodeDiscoverySnapshot({ ...payload([]), count: 1 })).toThrow()
     expect(() => decodeDiscoverySnapshot(payload(Array.from({ length: DISCOVERY_LIMIT + 1 }, (_, i) => row(String(i), 'spot'))))).toThrow()
   })
-  it('rejects wrapping and invalid viewports instead of falling back to global', () => {
+  it('represents an antimeridian viewport as a bounded wrapped interval', () => {
     expect(regionToBounds(INITIAL_DISCOVERY_REGION)).not.toBeNull()
-    expect(regionToBounds({ latitude: 0, longitude: 179, latitudeDelta: 2, longitudeDelta: 4 })).toBeNull()
+    const wrapped = regionToBounds({ latitude: 0, longitude: 179, latitudeDelta: 2, longitudeDelta: 4 })
+    expect(wrapped?.west).toBeGreaterThan(170)
+    expect(wrapped?.west).toBeLessThan(180)
+    expect(wrapped?.east).toBeLessThanOrEqual(-179)
     expect(regionToBounds({ ...INITIAL_DISCOVERY_REGION, latitudeDelta: NaN })).toBeNull()
     expect(regionToBounds({ ...INITIAL_DISCOVERY_REGION, longitudeDelta: 0 })).toBeNull()
     expect(regionToBounds({ latitude: 89, longitude: 0, latitudeDelta: 4, longitudeDelta: 2 })?.north).toBe(90)

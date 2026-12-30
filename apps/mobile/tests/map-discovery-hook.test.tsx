@@ -52,14 +52,18 @@ describe('map discovery request lifecycle', () => {
     state.requests.length = 0
     state.load.mockReset().mockResolvedValue({ points: [], partial: false, truncated: false })
   })
-  it('rejects an anti-meridian viewport before making another request', async () => {
+  it('passes an anti-meridian viewport to the map loader for split transport', async () => {
     let renderer!: TestRenderer.ReactTestRenderer
     await act(async () => { renderer = TestRenderer.create(React.createElement(HookView)); await Promise.resolve() })
     expect(state.load).toHaveBeenCalledTimes(1)
     const buttons = renderer.root.findAll(node => String(node.type) === 'TouchableView')
     await act(async () => { callTestHandler(buttons[0], 'onPress'); callTestHandler(buttons[1], 'onPress'); await Promise.resolve() })
-    expect(state.load).toHaveBeenCalledTimes(1)
-    expect(renderer.root.findAll(node => node.children.includes('Recentrez ou rapprochez la carte pour rechercher cette zone.'))).not.toHaveLength(0)
+    expect(state.load).toHaveBeenCalledTimes(2)
+    expect(state.load).toHaveBeenLastCalledWith(
+      { south: -1, west: 177, north: 1, east: -179 },
+      expect.any(AbortSignal),
+    )
+    expect(renderer.root.findAll(node => node.children.includes('Recentrez ou rapprochez la carte pour rechercher cette zone.'))).toHaveLength(0)
     act(() => renderer.unmount())
   })
 

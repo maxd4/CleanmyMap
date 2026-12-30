@@ -62,4 +62,33 @@ describe('public mobile transport', () => {
     expect(query.get('east')).toBe('9')
     expect(query.get('limit')).toBe('80')
   })
+  it('splits an antimeridian map query into two bounded public requests', async () => {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (value: string | URL | Request) => {
+      const url = new URL(String(value))
+      calls.push(url.href)
+      const easternSide = Number(url.searchParams.get('west')) > 0
+      const id = easternSide ? 'east' : 'west'
+      const longitude = easternSide ? 179.5 : -179.5
+      return new Response(JSON.stringify({
+        status: 'ok', count: 1, partialSource: false, isTruncated: false,
+        items: [{ id, source: 'actions', status: 'approved', latitude: 0, longitude,
+          location_label: id, action_date: '2026-12-01',
+          contract: { type: 'action', metadata: { actionPhase: 'post_action_complete' } } }],
+      }), { status: 200 })
+    }))
+
+    const snapshot = await loadDiscoveryMap(
+      { south: -1, west: 179, north: 1, east: -179 },
+      new AbortController().signal,
+    )
+    const requests = calls.map((value) => new URL(value).searchParams)
+    expect(calls).toHaveLength(2)
+    expect(requests.map((query) => [query.get('west'), query.get('east')])).toEqual([
+      ['179', '180'], ['-180', '-179'],
+    ])
+    expect(snapshot.points.map((point) => point.key)).toEqual([
+      JSON.stringify(['actions', 'east']), JSON.stringify(['actions', 'west']),
+    ])
+  })
 })
