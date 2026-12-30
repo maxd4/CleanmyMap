@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireMobileAuthenticatedAccess } from "@/lib/auth/mobile-bearer";
 import { sendCreatorInboxEmail } from "@/lib/community/creator-inbox-email";
+import { requestAccountErasure } from "@/lib/account-erasure/server";
 import { appendContactRequest, updateContactRequestStatus } from "@/lib/contact/contact-requests-store";
 import { handleApiError, validationErrorResponse } from "@/lib/http/api-errors";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
@@ -34,6 +35,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Une adresse email est requise pour traiter cette demande." }, { status: 422 });
     }
 
+    const erasureRequest = await requestAccountErasure({
+      userClerkId: access.userId,
+      source: "mobile",
+    });
+
     const created = await appendContactRequest({
       submittedByUserId: access.userId,
       input: {
@@ -41,7 +47,7 @@ export async function POST(request: Request) {
         requestType: "erasure",
         subject: "Demande de suppression du compte depuis l’application mobile",
         message:
-          `L'utilisateur Clerk ${access.userId} confirme la demande de suppression complète de son compte et des données associées. ` +
+          `La demande d'effacement ${erasureRequest.requestId} a été confirmée par le compte authentifié. ` +
           "Demande enregistrée : la suppression n’est pas automatique et doit être traitée selon le workflow RGPD.",
         pagePath: "/compte/suppression",
       },
@@ -50,12 +56,11 @@ export async function POST(request: Request) {
     try {
       await sendCreatorInboxEmail({
         actorUserId: access.userId,
-        subject: `[CleanMyMap] Demande de suppression ${created.id}`,
+        subject: `[CleanMyMap] Demande d'effacement ${erasureRequest.requestId}`,
         title: "Demande de suppression de compte",
         intro: "Une demande authentifiée de suppression de compte mobile doit être traitée.",
         lines: [
-          { label: "Identifiant de demande", value: created.id },
-          { label: "Compte Clerk", value: access.userId },
+          { label: "Identifiant de demande", value: erasureRequest.requestId },
           { label: "Email de suivi", value: email.trim().toLowerCase() },
           { label: "Page d’origine", value: "/compte/suppression" },
         ],
@@ -65,7 +70,7 @@ export async function POST(request: Request) {
       const updated = await updateContactRequestStatus({ requestId: created.id, status: "sent" });
       return NextResponse.json({
         status: "queued",
-        requestId: created.id,
+        requestId: erasureRequest.requestId,
         notificationStatus: "sent",
         deletionProcessed: false,
         message: "Demande enregistrée. La suppression sera traitée séparément.",
@@ -78,10 +83,10 @@ export async function POST(request: Request) {
         status: "failed",
         notificationError: message,
       }).catch(() => undefined);
-      logWarning("Account deletion", "Notification failed", { requestId: created.id, reason: message });
+      logWarning("Account deletion", "Notification failed", { requestId: erasureRequest.requestId, reason: message });
       return NextResponse.json({
         status: "queued",
-        requestId: created.id,
+        requestId: erasureRequest.requestId,
         notificationStatus: "failed",
         deletionProcessed: false,
         message: "Demande enregistrée, mais la notification a échoué et nécessite un traitement manuel.",

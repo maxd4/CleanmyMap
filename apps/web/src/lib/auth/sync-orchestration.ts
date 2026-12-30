@@ -18,6 +18,7 @@ import {
   upsertSyncedProfile,
 } from "./sync-persistence";
 import type { SyncClerkUserOptions } from "./sync";
+import { assertAccountNotFrozen } from "@/lib/account-erasure/server";
 
 /**
  * Syncs a Clerk user profile to the Supabase 'profiles' table.
@@ -31,6 +32,9 @@ export async function syncClerkUserToSupabase(
 
   const supabase = await resolveWritableClient(options.allowServiceRoleFallback ?? true);
   if (!supabase) return null;
+
+  // Check before profile reads, avatar mirroring, handle resolution, or upsert.
+  await assertAccountNotFrozen(user.id);
 
   const { role: profile, activeRole } = resolveSyncRoleContext(user);
   const profileMetadata = extractProfileMetadata(user);

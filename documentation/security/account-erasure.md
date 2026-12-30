@@ -1,6 +1,6 @@
 # Suppression de compte : contrat canonique cible
 
-**État : `PLAN / TARGET`, décision produit validée le 28 novembre 2026.** Ce contrat fixe le comportement à implémenter ; il ne prouve ni l'effacement automatique, ni la conformité opérationnelle actuelle. Owner : cycle de vie de l'identité, AuthN/AuthZ et données personnelles. Web et Mobile utilisent un seul owner serveur. Le contrat runtime actuel reste [authz-authn-donnees.md](./authz-authn-donnees.md) et la [gouvernance des données](../architecture/data-governance.md).
+**État : `MIXTE`.** `CURRENT` : demande serveur durable unique par compte, transitions contrôlées, gel des écritures de profil et raccordement à la synchronisation Clerk. `PLAN / TARGET` : inventaire exhaustif, traitements de domaine, révocation des accès tiers, purge des rapports/objets, vérification, restauration et suppression réelle de Clerk. La décision produit date du 28 novembre 2026. Ce socle ne prouve ni l'effacement automatique complet ni la conformité opérationnelle. Owner : cycle de vie de l'identité, AuthN/AuthZ et données personnelles. Web et Mobile utilisent un seul owner serveur. Le contrat runtime général reste [authz-authn-donnees.md](./authz-authn-donnees.md) et la [gouvernance des données](../architecture/data-governance.md).
 
 ## 1. Invariants
 
@@ -28,6 +28,32 @@
 | Fournisseurs, caches, objets et sauvegardes | Purge ou traitement documenté selon capacité, finalité et rétention ; vérifier les restaurations |
 
 La matrice d'exécution doit recenser toutes les relations réelles, clés d'identité, FK, JSON, textes, vues, caches, jobs, fournisseurs et fichiers. Catégories : DELETE, ANONYMIZE, RETAIN_JUSTIFIED, NOT_APPLICABLE. Une relation non classée ou une obligation non résolue interdit de déclarer l'effacement complet. La matrice peut être générée ou contrôlée contre le schéma ; ne pas figer ici un compteur de tables.
+
+### Matrice initiale des familles connues
+
+Cette matrice fixe la destination de traitement; elle ne signifie pas que le
+handler existe ni que la preuve d'effacement est acquise. `ERASURE-BASE` ne
+traite aucune famille destructive. Les relations indirectes, références
+partagées et objets manquants restent à inventorier dans les lots de domaine.
+
+| Famille / owner observé | Classification cible | État d'intégration |
+|---|---|---|
+| `account_erasure_requests` (nouvel owner serveur) | `RETAIN_JUSTIFIED` — état minimal et borné de demande/gel; aucune donnée de domaine | `CURRENT` — accès service-role, une demande non terminale par compte |
+| `profiles` et avatar du compte (`avatars`) | `DELETE` | `PLAN / TARGET` — le gel empêche les écritures; aucune suppression |
+| `contact_requests` de type `erasure` | `ANONYMIZE` après reprise du dossier et retrait des coordonnées/identifiants non nécessaires | `PLAN / TARGET` — la notification reste distincte de l'état métier |
+| `reports`, `report_generations`, `report_generation_pdf_artifacts`, `report_generation_pdf_shares`, `report_generation_publications`, bucket `reports` | `DELETE` pour toutes les portées et variantes appartenant au compte | `PLAN / TARGET` — révocation, FK, Storage et vérification non raccordés |
+| `community_bug_reports` et contenus de contact | `ANONYMIZE` après examen des textes, pièces jointes et références de traitement | `PLAN / TARGET` — aucun handler |
+| `app_messages` et `chat-attachments` | `ANONYMIZE` l'identité; `RETAIN_JUSTIFIED` seulement pour l'échange admissible, après contrôle de confidentialité et des droits des destinataires | `PLAN / TARGET` — FK et pièces jointes non traitées |
+| `signalement-evidence` | `DELETE` si l'objet est propre au compte; `RETAIN_JUSTIFIED` uniquement si une base et une référence partagée sont prouvées | `PLAN / TARGET` — ownership et références à inventorier |
+| `action-photos` et autres médias d'actions | `ANONYMIZE` l'attribution personnelle; `RETAIN_JUSTIFIED` les preuves collectives admissibles sans identité indirecte | `PLAN / TARGET` — partage/réidentification non vérifiés |
+| Actions terminées, mesures, résultats collectifs et récompenses | `RETAIN_JUSTIFIED` les faits collectifs; `DELETE` les relations, droits et projections individuelles | `PLAN / TARGET` — aucun traitement de domaine |
+| Inscriptions, événements, équipes, organisations, mandats et actions futures | `DELETE` ou transfert/suspension selon l'owner autorisé; jamais d'attribution automatique | `PLAN / TARGET` — dernier responsable et dépendances à traiter |
+| Sessions, fournisseurs, caches, jobs et sauvegardes | `DELETE` ou `RETAIN_JUSTIFIED` selon la rétention et la preuve de non-réapparition | `PLAN / TARGET` — pas de convergence fournisseur/restauration |
+
+La liste ci-dessus couvre les familles déjà nommées par ce contrat; elle ne
+remplace pas encore le rapprochement exhaustif au catalogue distant, aux
+références JSON/texte, aux jobs et à chaque clé d'identité. Tant que ce
+rapprochement n'est pas publié, la matrice globale reste incomplète.
 
 ## 3. Contributions conservées et auteur supprimé
 
@@ -64,7 +90,22 @@ Le serveur impose une confirmation liée à l'identité authentifiée, à la ses
 
 ## 7. Orchestration, sécurité et restauration
 
-Le store de demandes RGPD existant est le point d'entrée. Les états de notification queued/sent/failed de contact_requests ne prouvent pas un effacement. Distinguer l'état métier durable : demande, gel, inventaire/dry-run, traitement, attente ou exception justifiée, reprise, vérification et clôture. Une seule demande active par compte ; opérations bornées, concurrence revalidée et idempotence.
+Le POST mobile authentifié crée ou réutilise maintenant un état durable côté
+serveur. Le store `contact_requests` ne sert qu'à la notification; ses états
+`queued`/`sent`/`failed` ne prouvent pas un effacement. La table métier porte
+`requested`, `frozen`, `inventoried`, `processing`, `awaiting_exception`,
+`retrying`, `verifying`, `closed` ou `cancelled`; une demande est gelée dès sa
+création. Une contrainte partielle et un verrou transactionnel par compte
+sérialisent les demandes; les transitions valident l'état attendu. Les rôles
+navigateur ne lisent ni ne mutent cette table. Le sync Clerk et les écritures
+de `profiles` échouent fermé pendant tout état non terminal.
+
+Les interfaces `dryRun`, `execute` et `verify` des handlers idempotents sont
+définies, mais aucun handler de purge n'est raccordé. L'exécution destructive
+reste explicitement désactivée. Le garde réutilisable protège le profil et la
+synchronisation; il ne constitue pas encore un intercepteur universel de tous
+les handlers de domaine, jobs ou fournisseurs. Ces intégrations restent
+obligatoires avant de déclarer le gel global complet.
 
 Dès engagement effectif, bloquer écritures, permissions et synchronisations du compte sur Web, Mobile, Data API et jobs, révoquer les sessions et empêcher les anciennes sessions ou requêtes tardives de recréer un profil. La suppression Clerk est une étape de clôture, pas le déclencheur unique. Traiter aussi les suppressions externes à l'application et les comptes critiques, sans rendre l'effacement impossible. Une nouvelle inscription avec la même adresse ne doit pas récupérer les anciennes données, droits ou récompenses.
 
@@ -74,7 +115,7 @@ Recenser les fournisseurs effectivement utilisés (Clerk, Supabase, PostHog, Ver
 
 ## 8. Séquencement et réception
 
-- ERASURE-BASE : inventaire et classification, orchestration durable, garde de gel et de concurrence, identité et droits. Mutation destructive désactivée.
+- ERASURE-BASE : `CURRENT` couvre l'état durable unique, le gel de profil, la sérialisation des demandes et l'interface de handlers; le catalogue complet et les gardes de chaque domaine restent `PLAN / TARGET`. Mutation destructive désactivée.
 - ERASURE-PRIVATE et ERASURE-REPORTS : traitements personnels et rapports, révoquer les accès ; ne supprimer ni le profil ni Clerk avant résolution des dépendances collectives.
 - ERASURE-COLLECTIVE : messages, retours, contacts, actions, organisations, responsabilités, SPOGOMI, projections et anonymisation ; adapter la FK de messagerie avant suppression de profil.
 - ERASURE-FINAL et ERASURE-UI : fournisseurs, sauvegardes, double confirmation et points d'entrée, suppression finale et vérification.

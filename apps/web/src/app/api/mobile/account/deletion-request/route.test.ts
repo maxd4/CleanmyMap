@@ -3,13 +3,18 @@ import { z } from "zod";
 import { createPublicValidationModule, createServerRateLimitModule } from "@/app/api/test-route-setup";
 
 type RateLimitResult = { allowed: boolean; retryAfter?: number };
-type ContactRequestInput = { requestType: "erasure"; pagePath: string };
+type ContactRequestInput = {
+  requestType: "erasure";
+  pagePath: string;
+  message: string;
+};
 type ContactRequestRecord = { submittedByUserId: string; input: ContactRequestInput };
 type NotificationRecord = { actorUserId: string };
 
 const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   clerkClient: vi.fn(),
+  requestErasure: vi.fn(),
   append: vi.fn<(record: ContactRequestRecord) => Promise<{ id: string; status: string }>>(),
   update: vi.fn<(record: { requestId: string; status: string }) => Promise<unknown>>(),
   email: vi.fn<(record: NotificationRecord) => Promise<boolean>>(),
@@ -30,6 +35,7 @@ vi.mock("@/lib/contact/contact-requests-store", () => ({
   appendContactRequest: mocks.append,
   updateContactRequestStatus: mocks.update,
 }));
+vi.mock("@/lib/account-erasure/server", () => ({ requestAccountErasure: mocks.requestErasure }));
 vi.mock("@/lib/community/creator-inbox-email", () => ({ sendCreatorInboxEmail: mocks.email }));
 vi.mock("@/lib/rate-limit/server", () => ({
   ...createServerRateLimitModule({ verifyRateLimit: mocks.verifyRateLimit, createServerRateLimitResponse: mocks.rateResponse }),
@@ -62,6 +68,7 @@ describe("POST /api/mobile/account/deletion-request", () => {
       emailAddresses: [{ emailAddress: "a@example.com" }],
     }) } });
     mocks.append.mockResolvedValue({ id: "request-1", status: "queued" });
+    mocks.requestErasure.mockResolvedValue({ requestId: "erasure-1", state: "requested", created: true });
     mocks.update.mockResolvedValue({ id: "request-1", status: "sent" });
     mocks.email.mockResolvedValue(true);
   });
@@ -98,11 +105,14 @@ describe("POST /api/mobile/account/deletion-request", () => {
     const response = await POST(authenticatedDeletionRequest());
     const body = deletionResponseSchema.parse(await response.json());
     expect(response.status).toBe(201);
-    expect(body).toMatchObject({ status: "queued", requestId: "request-1", notificationStatus: "sent", deletionProcessed: false });
-    expect(mocks.append.mock.calls.at(-1)?.[0]).toMatchObject({
-      submittedByUserId: "user_a",
-      input: { requestType: "erasure", pagePath: "/compte/suppression" },
-    });
+    expect(body).toMatchObject({ status: "queued", requestId: "erasure-1", notificationStatus: "sent", deletionProcessed: false });
+    expect(mocks.requestErasure).toHaveBeenCalledWith({ userClerkId: "user_a", source: "mobile" });
+    const request = mocks.append.mock.calls.at(-1)?.[0];
+    expect(request?.submittedByUserId).toBe("user_a");
+    expect(request?.input.requestType).toBe("erasure");
+    expect(request?.input.pagePath).toBe("/compte/suppression");
+    expect(request?.input.message).toContain("erasure-1");
+    expect(request?.input.message).not.toContain("user_a");
     expect(mocks.email.mock.calls.at(-1)?.[0]).toMatchObject({ actorUserId: "user_a" });
   });
 
@@ -112,7 +122,7 @@ describe("POST /api/mobile/account/deletion-request", () => {
     const response = await POST(authenticatedDeletionRequest());
     const body = deletionResponseSchema.parse(await response.json());
     expect(response.status).toBe(201);
-    expect(body).toMatchObject({ requestId: "request-1", notificationStatus: "failed", deletionProcessed: false });
+    expect(body).toMatchObject({ requestId: "erasure-1", notificationStatus: "failed", deletionProcessed: false });
     expect(mocks.update.mock.calls.at(-1)?.[0]).toMatchObject({ requestId: "request-1", status: "failed" });
   });
 });

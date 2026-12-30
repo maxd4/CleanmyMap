@@ -3,6 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const getSupabaseAdminClientMock = vi.hoisted(() => vi.fn());
 const getSupabaseClerkRlsClientMock = vi.hoisted(() => vi.fn(async () => null));
 const requestAllowedServerResourceMock = vi.hoisted(() => vi.fn());
+const assertAccountNotFrozenMock = vi.hoisted(() => vi.fn(async () => undefined));
+
+vi.mock("@/lib/account-erasure/server", () => ({
+  assertAccountNotFrozen: assertAccountNotFrozenMock,
+}));
 
 vi.mock("@/lib/supabase/clerk-rls", () => ({
   getSupabaseClerkRlsClient: getSupabaseClerkRlsClientMock,
@@ -155,6 +160,19 @@ describe("syncClerkUserToSupabase", () => {
       }),
     ).resolves.toBeNull();
     expect(getSupabaseAdminClientMock).not.toHaveBeenCalled();
+    expect(assertAccountNotFrozenMock).not.toHaveBeenCalled();
+  });
+
+  it("checks the durable freeze before profile or avatar writes", async () => {
+    const frozen = new Error("frozen");
+    assertAccountNotFrozenMock.mockRejectedValueOnce(frozen);
+    const { supabase, upsert, upload } = createSupabaseMock({ existingProfile: null });
+    getSupabaseAdminClientMock.mockReturnValue(supabase);
+
+    await expect(syncClerkUserToSupabase(clerkUser({ id: "user_frozen" }) as never)).rejects.toBe(frozen);
+    expect(assertAccountNotFrozenMock).toHaveBeenCalledWith("user_frozen");
+    expect(upsert).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it("preserves an existing handle on update", async () => {
