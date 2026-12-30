@@ -122,7 +122,7 @@ export function GamificationSection() {
           if (tab === "active") return <GamificationCatalogPanel {...catalogProps} view="active" />;
           if (tab === "discover") return <>
             <GamificationCatalogPanel {...catalogProps} view="discover" />
-            <div className="flex flex-wrap gap-2"><CmmButton href="/sections/rejoindre-une-action" tone="primary" size="sm">{fr ? "Rejoindre une action" : "Join an action"}</CmmButton><CmmButton href="/actions/new" tone="secondary" size="sm">{fr ? "Créer une action" : "Create an action"}</CmmButton><CmmButton href="/learn/sentrainer" tone="secondary" size="sm">{fr ? "S’entraîner" : "Practice"}</CmmButton></div>
+            <div className="flex flex-wrap gap-2"><CmmButton href="/sections/rejoindre-une-action" tone="primary" size="sm">{fr ? "Rejoindre une action" : "Join an action"}</CmmButton><CmmButton href="/actions/new" tone="secondary" size="sm">{fr ? "Créer une action" : "Create an action"}</CmmButton><CmmButton href="/learn/s-entrainer" tone="secondary" size="sm">{fr ? "S’entraîner" : "Practice"}</CmmButton></div>
           </>;
           if (tab === "community") return <>
             <RecognitionPanel {...panelProps} />

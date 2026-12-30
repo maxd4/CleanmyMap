@@ -147,7 +147,7 @@ export function GamificationBrigadeVerteAvailablePanel({
               L&apos;identité du bénéficiaire peut être renseignée directement lors de l&apos;impression sans transmission réseau.
             </p>
             <Link
-              href="/prints/brigade-verte"
+              href="/impressions/brigade-verte"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs px-4 py-2.5 transition shadow-sm"

@@ -11,7 +11,7 @@ import {
 import type { CigaretteButtsLotDraft, FormState } from "../model";
 import type { ActionManualInvitationStatusRecord, ActionRegistrationProjectionRecord } from "@/lib/actions/participation/registration-records";
 import { parseOrganizerAccounts } from "../payload";
-import { inferCigaretteButtsInputSource } from "@/lib/waste/cigarette-butts";
+import { inferCigaretteButtsInputSource } from "../../../../lib/waste/cigarette-butts-user-normalization";
 import {
   ACTION_WASTE_CHARACTERIZATION_SLUGS,
   normalizeActionWasteCharacterization,

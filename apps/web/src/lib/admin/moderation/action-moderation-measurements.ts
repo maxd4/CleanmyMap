@@ -1,8 +1,5 @@
-import {
-  normalizeCigaretteButtsMeasurements,
-  type ActionCigaretteButtsMeasurements,
-  type CigaretteButtsMeasurementInput,
-} from "@/lib/waste/cigarette-butts";
+import { normalizeCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts-lot-normalization";
+import type { ActionCigaretteButtsMeasurements, CigaretteButtsMeasurementInput } from "@/lib/waste/cigarette-butts";
 
 type ModerationMeasurementEdits = {
   cigaretteButtsMeasurements?: CigaretteButtsMeasurementInput | null;

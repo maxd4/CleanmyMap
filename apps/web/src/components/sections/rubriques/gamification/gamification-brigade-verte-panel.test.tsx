@@ -204,7 +204,7 @@ describe("GamificationBrigadeVertePanel", () => {
     expect(html).toContain("Félicitations ! Vos deux preuves de participation sont réunies.");
 
     // Lien vers l'impression A4 strict sans query param ?name=
-    expect(html).toContain('href="/prints/brigade-verte"');
+    expect(html).toContain('href="/impressions/brigade-verte"');
     expect(html).not.toContain("?name=");
 
     // Mention obligatoire exacte
