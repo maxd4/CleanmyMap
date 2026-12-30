@@ -31,7 +31,7 @@ insert into public.profiles (
 values (
   'security-01-owner',
   'Security 01 owner',
-  'security-01-owner',
+  'security_01_owner',
   'https://example.invalid/security-01.png',
   'admin',
   'admin',

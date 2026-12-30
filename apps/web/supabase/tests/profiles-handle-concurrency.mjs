@@ -34,13 +34,13 @@ const setup = `
 `;
 
 const cleanup = `
-  set role service_role;
-  select set_config('request.jwt.claims', '{"role":"service_role","sub":"profiles-handle-race-cleanup"}', false);
   delete from public.profiles where id = any(array['${ownerA}', '${ownerB}']::text[]);
 `;
 
 let writerA;
 let writerB;
+let writerAOutcome;
+let writerBOutcome;
 try {
   await query(setup);
 
@@ -53,6 +53,10 @@ try {
     select pg_sleep(${pauseMs / 1000});
     commit;
   `);
+  writerAOutcome = writerA.then(
+    (value) => ({ status: "fulfilled", value }),
+    (reason) => ({ status: "rejected", reason }),
+  );
 
   await waitForActivity(
     `select count(*)::text from pg_stat_activity where application_name = '${applicationA}' and state = 'active' and query ilike '%pg_sleep%'`,
@@ -67,14 +71,22 @@ try {
     update public.profiles set handle = '${handle}' where id = '${ownerB}';
     commit;
   `);
+  writerBOutcome = writerB.then(
+    (value) => ({ status: "fulfilled", value }),
+    (reason) => ({ status: "rejected", reason }),
+  );
 
   await waitForActivity(
     `select count(*)::text from pg_stat_activity where application_name = '${applicationB}' and state = 'active' and wait_event_type = 'Lock'`,
     "second writer unique-index wait",
   );
 
-  await writerA;
-  await assert.rejects(writerB, /ERROR:\s+23505:/u);
+  const firstWriter = await writerAOutcome;
+  assert.equal(firstWriter.status, "fulfilled", firstWriter.reason?.message);
+  const secondWriter = await writerBOutcome;
+  assert.equal(secondWriter.status, "rejected", "the second writer must lose the unique-handle race");
+  assert.match(secondWriter.reason.message, /ERROR:\s+23505:/u);
+  assert.match(secondWriter.reason.message, /profiles_handle_key/u);
 
   const persisted = await query(
     `select id || ':' || coalesce(handle, '<null>') from public.profiles where id = any(array['${ownerA}', '${ownerB}']::text[]) order by id`,
@@ -86,5 +98,6 @@ try {
   ]);
   console.log("EXECUTED_DB_CONTRACT: profiles.handle authenticated two-session uniqueness race preserved both profile identities.");
 } finally {
+  await Promise.allSettled([writerA, writerB].filter(Boolean));
   await query(cleanup);
 }

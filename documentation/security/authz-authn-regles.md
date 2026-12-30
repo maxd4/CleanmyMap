@@ -151,15 +151,21 @@ liste est donc définie et documentée par cette migration. L'index unique
 existant reste l'autorité en cas de collision, y compris concurrente. Le nom
 d'affichage international demeure séparé du handle technique.
 
-Ces garanties décrivent le candidat versionné. Elles ne sont effectives sur une
-base qu'après application de la migration. L'observation distante en lecture
-seule du projet Production le 29 décembre 2026 confirme toujours l'index unique,
-les politiques owner-scoped et les privilèges `authenticated`, sans ces deux
-contraintes de handle. Un contrôle agrégé a observé 14 handles non nuls et
-aucun ne viole les règles proposées ; aucune valeur de handle n'a été exportée.
-La preuve ciblée PostgreSQL, dont la collision concurrente, doit être obtenue
-sur la lane éphémère avant convergence. Le réglage distant Clerk reste distinct
-et n'est pas inféré de cette migration.
+Le 30 décembre 2026, l'observation distante en lecture seule du projet
+Production confirme que `20261229000001_profiles_handle_constraints` est dans
+l'historique appliqué, que les contraintes de format et de pseudonyme réservé
+sont validées, et que l'index unique `profiles_handle_key` est présent. Les
+grants de colonnes observés pour `authenticated` autorisent `handle` dans les
+insertions et mises à jour owner-scoped ; ils n'autorisent pas l'insertion de
+`role_label` ni de `leaderboard_public_opt_in`. Les preuves d'insertion
+utilisent uniquement les colonnes accordées et leurs valeurs par défaut ; ces
+constats ne justifient aucun élargissement de privilèges.
+
+L'observation du schéma distant ne prouve pas le comportement concurrent. La
+preuve pgTAP et la course à deux sessions doivent passer sur la lane PostgreSQL
+éphémère ; elles ne sont pas déduites de la présence des contraintes en
+Production. Le réglage distant Clerk reste distinct et n'est pas inféré de
+cette migration.
 
 La configuration des fournisseurs OAuth activés, les exigences de vérification
 d'email, le réglage de liaison automatique par fournisseur, les domaines

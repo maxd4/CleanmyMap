@@ -73,8 +73,8 @@ select is(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"profiles-handle-owner-c"}', true);
 select lives_ok(
-  $$insert into public.profiles (id, display_name, role_label, display_name_mode, metadata, leaderboard_public_opt_in, handle)
-    values ('profiles-handle-owner-c', 'Handle Owner C', 'benevole', 'full_name', '{}'::jsonb, false, 'charlie_3')$$,
+  $$insert into public.profiles (id, display_name, handle)
+    values ('profiles-handle-owner-c', 'Handle Owner C', 'charlie_3')$$,
   'authenticated owner can insert a profile with a valid handle directly'
 );
 
