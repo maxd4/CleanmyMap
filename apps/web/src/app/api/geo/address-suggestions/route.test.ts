@@ -12,10 +12,35 @@ describe("/api/geo/address-suggestions", () => {
   });
 
   it("merges a geolocated postal result and separates it from language-specific cache entries", async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [{ x: 2.3562, y: 48.8557, fulltext: "12 Rue de Rivoli, 75004 Paris", names: ["Rue de Rivoli"], city: "Paris", zipcode: "75004", classification: 1 }] }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [{ geometry: { coordinates: [2.3562, 48.8557] }, properties: { name: "Rue de Rivoli", street: "Rue de Rivoli", housenumber: "12", postcode: "75004", city: "Paris", country: "France", countrycode: "fr" } }] }) });
-    vi.stubGlobal("fetch", fetchMock as typeof fetch);
+    const geoplateformeResponse = {
+      results: [{
+        x: 2.3562,
+        y: 48.8557,
+        fulltext: "12 Rue de Rivoli, 75004 Paris",
+        names: ["Rue de Rivoli"],
+        city: "Paris",
+        zipcode: "75004",
+        classification: 1,
+      }],
+    };
+    const photonResponse = {
+      features: [{
+        geometry: { coordinates: [2.3562, 48.8557] },
+        properties: {
+          name: "Rue de Rivoli",
+          street: "Rue de Rivoli",
+          housenumber: "12",
+          postcode: "75004",
+          city: "Paris",
+          country: "France",
+          countrycode: "fr",
+        },
+      }],
+    };
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(geoplateformeResponse)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(photonResponse)));
+    vi.stubGlobal("fetch", fetchMock);
 
     const response = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Rue%20de%20Rivoli&limit=4", { headers: { "Accept-Language": "fr-FR,fr;q=0.9" } }));
     const body = (await response.json()) as {
@@ -55,7 +80,7 @@ describe("/api/geo/address-suggestions", () => {
     vi.stubGlobal("fetch", fetchMock as typeof fetch);
 
     const response = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Tour%20Eiffel&country=FR&lat=48.856634&lon=2.352221"));
-    const body = await response.json();
+    const body = await response.json() as { items: Array<{ label: string; subtitle: string }> };
     const ignUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
     const photonUrl = new URL(String(fetchMock.mock.calls[1]?.[0]));
 
@@ -98,6 +123,44 @@ describe("/api/geo/address-suggestions", () => {
 
     expect(body.items[0].label).toMatch(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")},`));
     expect(body.items[0].subtitle).toContain(type);
+  });
+
+  it("returns the exact unnumbered Place Jacques Rueff ahead of similarly named streets", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [
+        { x: -2.790918, y: 47.667793, fulltext: "Rue Jacques Rueff, 56000 Vannes", kind: "street" },
+      ] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [{
+        geometry: { coordinates: [2.298048, 48.8558413] },
+        properties: { name: "Place Jacques Rueff", type: "other", osm_value: "place", city: "Paris", postcode: "75007", country: "France", countrycode: "fr" },
+      }] }) });
+    vi.stubGlobal("fetch", fetchMock as typeof fetch);
+
+    const response = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Place%20Jacques%20Rueff%2C%2075007%20Paris&country=FR"));
+    const body = await response.json();
+
+    expect(body.items[0]).toMatchObject({
+      label: "Place Jacques Rueff, 75007 Paris",
+      latitude: 48.8558413,
+      longitude: 2.298048,
+      kind: "place",
+    });
+  });
+
+  it("does not return unrelated provider results for a place name that was not found", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [
+        { x: 2.35, y: 48.85, fulltext: "Paris, 75000 Paris", city: "Paris" },
+      ] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [{
+        geometry: { coordinates: [2.35, 48.85] },
+        properties: { name: "Paris", country: "France", countrycode: "fr" },
+      }] }) });
+    vi.stubGlobal("fetch", fetchMock as typeof fetch);
+
+    const response = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Place%20Not%20A%20Real%20Name%2C%2075007%20Paris&country=FR"));
+
+    expect((await response.json()).items).toEqual([]);
   });
 
   it("returns empty results for short queries", async () => {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { getLocalGeoAddressSuggestions, mergeGeoAddressSuggestions } from "./address-suggestions";
 
-const suggestion = (label: string, matchName: string, latitude: number, importance: number | null = null) => ({
+const suggestion = (label: string, matchName: string, latitude: number, importance: number | null = null, longitude = 2.35) => ({
   label,
   matchName,
   subtitle: "Paris · parc",
   latitude,
-  longitude: 2.35,
+  longitude,
   importance,
 });
 
@@ -31,6 +31,29 @@ describe("geographic address suggestions", () => {
     ], 6, "Champ de Mras");
 
     expect(results[0]?.matchName).toBe("Champ de Mars");
+  });
+
+  it("ranks an exact place name with postcode and city above similarly named streets", () => {
+    const results = mergeGeoAddressSuggestions([], [
+      suggestion("Rue Jacques Rueff, 56000 Vannes", "Rue Jacques Rueff", 47.667793),
+      { ...suggestion("Place Jacques Rueff, 75007 Paris", "Place Jacques Rueff", 48.8558413, null, 2.298048), kind: "place" },
+    ], 6, "Placé Jacques Rueff, 75007 Paris");
+
+    expect(results[0]).toMatchObject({
+      label: "Place Jacques Rueff, 75007 Paris",
+      latitude: 48.8558413,
+      longitude: 2.298048,
+      kind: "place",
+    });
+  });
+
+  it("drops provider candidates that do not meaningfully match the requested place", () => {
+    const results = mergeGeoAddressSuggestions([], [
+      suggestion("Paris, France", "Paris", 48.8566),
+      suggestion("Rue Jacques Rueff, Vannes", "Rue Jacques Rueff", 47.667793),
+    ], 6, "Place Jacques Rueff, 75007 Paris");
+
+    expect(results).toEqual([]);
   });
 
   it("deduplicates nearby provider copies while keeping the same-named place elsewhere", () => {

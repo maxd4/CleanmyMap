@@ -95,6 +95,17 @@ function formatGeoplateformeImportance(result: GeoplateformeCompletionResult): n
     : null;
 }
 
+function classifyAddressSuggestion(values: Array<string | undefined>): GeoAddressSuggestion["kind"] {
+  const normalized = values.filter(Boolean).join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\b(square|squares)\b/.test(normalized)) return "square";
+  if (/\b(park|parc|jardin)\b/.test(normalized)) return "park";
+  if (/\b(place|plaza|piazza)\b/.test(normalized)) return "place";
+  if (/\b(locality|localite|lieu dit|hamlet|neighbourhood|suburb)\b/.test(normalized)) return "locality";
+  if (/\b(street|road|avenue|boulevard|quai|rue|route|chemin|impasse)\b/.test(normalized)) return "street";
+  if (normalized) return "poi";
+  return undefined;
+}
+
 function buildGeoplateformeCompletionUrl(query: string, limit: number, bias?: GeoAddressBias): string {
   const params = new URLSearchParams({
     text: query,
@@ -130,6 +141,7 @@ async function loadFranceAddressSuggestions(query: string, limit: number, langua
       return [{
         label,
         matchName: cleanLabelPart(result.names?.[0]) || label.split(",")[0],
+        kind: classifyAddressSuggestion([result.kind, ...(result.poiType ?? []), result.names?.[0]]),
         subtitle: formatGeoplateformeSubtitle(result),
         latitude: result.y,
         longitude: result.x,
@@ -210,9 +222,11 @@ async function loadPhotonAddressSuggestions(
       if (!coordinates) return [];
       const properties = feature.properties ?? {};
       const matchName = asText(properties.name) || asText(properties.street) || asText(properties.housenumber);
+      const kind = classifyAddressSuggestion([asText(properties.osm_value), asText(properties.type), matchName]);
       return [{
         label: formatPhotonLabel(feature),
         matchName,
+        kind,
         subtitle: formatPhotonSubtitle(feature),
         latitude: coordinates.latitude,
         longitude: coordinates.longitude,

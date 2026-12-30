@@ -5,24 +5,40 @@ export type GeoAddressSuggestion = {
   longitude: number;
   importance: number | null;
   matchName?: string;
+  kind?: "place" | "square" | "park" | "street" | "locality" | "poi";
 };
+
+const GEO_ADDRESS_SUGGESTION_KINDS = new Set<NonNullable<GeoAddressSuggestion["kind"]>>([
+  "place",
+  "square",
+  "park",
+  "street",
+  "locality",
+  "poi",
+]);
 
 export function isGeoAddressSuggestion(value: unknown): value is GeoAddressSuggestion {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const candidate = value as Partial<GeoAddressSuggestion>;
-  return typeof candidate.label === "string"
-    && typeof candidate.subtitle === "string"
-    && typeof candidate.latitude === "number"
-    && Number.isFinite(candidate.latitude)
-    && candidate.latitude >= -90
-    && candidate.latitude <= 90
-    && typeof candidate.longitude === "number"
-    && Number.isFinite(candidate.longitude)
-    && candidate.longitude >= -180
-    && candidate.longitude <= 180
-    && (candidate.importance === null
-      || (typeof candidate.importance === "number" && Number.isFinite(candidate.importance)))
-    && (candidate.matchName === undefined || typeof candidate.matchName === "string");
+  if (!hasSuggestionText(candidate)) return false;
+  if (typeof candidate.latitude !== "number" || !Number.isFinite(candidate.latitude)
+    || candidate.latitude < -90 || candidate.latitude > 90) return false;
+  if (typeof candidate.longitude !== "number" || !Number.isFinite(candidate.longitude)
+    || candidate.longitude < -180 || candidate.longitude > 180) return false;
+  return hasValidSuggestionMetadata(candidate);
+}
+
+function hasSuggestionText(candidate: Partial<GeoAddressSuggestion>): boolean {
+  if (typeof candidate.label !== "string") return false;
+  if (typeof candidate.subtitle !== "string") return false;
+  return true;
+}
+
+function hasValidSuggestionMetadata(candidate: Partial<GeoAddressSuggestion>): boolean {
+  if (candidate.importance !== null
+    && (typeof candidate.importance !== "number" || !Number.isFinite(candidate.importance))) return false;
+  if (candidate.matchName !== undefined && typeof candidate.matchName !== "string") return false;
+  return candidate.kind === undefined || GEO_ADDRESS_SUGGESTION_KINDS.has(candidate.kind);
 }
 
 function normalizeSearchText(value: string): string {
@@ -75,9 +91,26 @@ function nameMatchScore(query: string, suggestion: GeoAddressSuggestion): number
   const normalizedName = normalizeSearchText(suggestion.matchName ?? "");
   const normalizedLabel = normalizeSearchText(suggestion.label);
   if (!normalizedQuery) return 0;
-  if (normalizedName === normalizedQuery) return 1000;
-  if (normalizedName.startsWith(normalizedQuery)) return 900;
-  if (normalizedName.includes(normalizedQuery)) return 800;
+  const exactScore = exactNameMatchScore(normalizedQuery, normalizedName, normalizedLabel);
+  if (exactScore > 0) return exactScore;
+  return tokenNameMatchScore(normalizedQuery, normalizedName, normalizedLabel);
+}
+
+function exactNameMatchScore(query: string, name: string, label: string): number {
+  if (name === query) return 1000;
+  if (name.startsWith(query)) return 900;
+  if (name.includes(query)) return 800;
+  if (label === query) return 980;
+  if (label.startsWith(`${query} `)) return 940;
+  if (name && query.startsWith(`${name} `)) return 920;
+  if (label.includes(name) && name.length >= 5) {
+    const remainingQuery = query.replace(name, " ").trim();
+    if (!remainingQuery || label.includes(remainingQuery)) return 850;
+  }
+  return 0;
+}
+
+function tokenNameMatchScore(normalizedQuery: string, normalizedName: string, normalizedLabel: string): number {
   const queryTokens = normalizedQuery.split(" ").filter(Boolean);
   const nameTokens = normalizedName.split(" ").filter(Boolean);
   const matchedNameTokens = queryTokens.filter((queryToken) => nameTokens.some((nameToken) =>
@@ -87,6 +120,7 @@ function nameMatchScore(query: string, suggestion: GeoAddressSuggestion): number
   const matchedLabelTokens = queryTokens.filter((token) => labelTokens.has(token)).length;
   const tokenCoverage = queryTokens.length ? matchedNameTokens / queryTokens.length : 0;
   const labelCoverage = queryTokens.length ? matchedLabelTokens / queryTokens.length : 0;
+  if (tokenCoverage < 0.5 && labelCoverage < 0.75) return 0;
   const addressNumberPenalty = /^\d+\s/.test(normalizedLabel) ? 250 : 0;
   return Math.round(tokenCoverage * 600 + labelCoverage * 200 - addressNumberPenalty);
 }
@@ -130,8 +164,12 @@ export function mergeGeoAddressSuggestions(
   query?: string,
   bias?: GeoAddressBias,
 ): GeoAddressSuggestion[] {
-  const candidates = [...localSuggestions, ...remoteSuggestions];
+  let candidates = [...localSuggestions, ...remoteSuggestions];
   if (query) {
+    const isSpecificAddressQuery = normalizeSearchText(query).split(" ").filter(Boolean).length >= 4;
+    if (isSpecificAddressQuery) {
+      candidates = candidates.filter((candidate) => nameMatchScore(query, candidate) > 0);
+    }
     candidates.sort((left, right) => {
       return nameMatchScore(query, right) + proximityScore(right, bias)
         - nameMatchScore(query, left) - proximityScore(left, bias);
