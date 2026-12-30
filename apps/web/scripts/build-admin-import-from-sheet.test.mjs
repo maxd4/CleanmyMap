@@ -51,4 +51,6 @@ assert.match(
   /readFileImpl\(paths\.rawPath/,
   "the existing local snapshot remains available as a fallback",
 );
+assert.match(importerSource, /MAX_SHEET_CSV_BYTES = 16 \* 1024 \* 1024/);
+assert.match(importerSource, /response\.body\.getReader\(\)/);
 });

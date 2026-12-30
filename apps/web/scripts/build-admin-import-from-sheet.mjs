@@ -36,6 +36,7 @@ const OUT_CLEAN_PLACES_PATH = join(APP_DIR, "data", "raw", "google-sheet-clean-p
 const OUT_CLEAN_PLACES_FORM_CSV_PATH = join(APP_DIR, "data", "raw", "google-sheet-clean-places-form-like.csv");
 const ASSOCIATION_OPTIONS_PATH = join(APP_DIR, "src", "lib", "actions", "association-options.ts");
 const USER_AGENT = "cleanmymap-web-admin-import/1.0 (contact: admin@cleanmymap.local)";
+const MAX_SHEET_CSV_BYTES = 16 * 1024 * 1024;
 const DEFAULT_PATHS = Object.freeze({
   rawPath: RAW_PATH,
   outPath: OUT_PATH,
@@ -55,6 +56,39 @@ function isLikelyHtmlPayload(contentType, bodyText) {
   );
 }
 
+async function readBoundedResponseText(response) {
+  const declaredLength = response.headers.get("content-length");
+  if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > MAX_SHEET_CSV_BYTES) {
+    throw new Error("Google Sheet CSV exceeds the 16 MiB download limit.");
+  }
+  if (!response.body) return "";
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let byteLength = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      byteLength += value.byteLength;
+      if (byteLength > MAX_SHEET_CSV_BYTES) {
+        throw new Error("Google Sheet CSV exceeds the 16 MiB download limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(byteLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 async function fetchUsableSheetCsv(sheetUrl, fetchImpl = fetch) {
   const attempts = [];
 
@@ -70,7 +104,7 @@ async function fetchUsableSheetCsv(sheetUrl, fetchImpl = fetch) {
         continue;
       }
 
-      const bodyText = await response.text();
+      const bodyText = await readBoundedResponseText(response);
       const rows = parseCsv(bodyText);
       const looksHtml = isLikelyHtmlPayload(response.headers.get("content-type"), bodyText);
       const hasData = rows.length >= 2;

@@ -29,18 +29,7 @@ function csv(headers, rows) {
 }
 
 function response(body, { status = 200, contentType = "text/csv" } = {}) {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    headers: {
-      get(name) {
-        return name.toLowerCase() === "content-type" ? contentType : null;
-      },
-    },
-    async text() {
-      return body;
-    },
-  };
+  return new Response(body, { status, headers: { "content-type": contentType } });
 }
 
 const fullHeaders = [
@@ -282,6 +271,24 @@ test("uses the next Google CSV candidate after HTTP or HTML responses", async ()
     );
     assert.equal(fallbackCalls.length, 2);
     assert.match(fallbackCalls[1], /gviz\/tq\?tqx=out:csv&gid=7/);
+  });
+});
+
+test("rejects declared and streamed Google Sheet CSV responses over the byte limit", async () => {
+  await withHarness({}, async ({ paths }) => {
+    await assert.rejects(
+      main(mainOptions(paths, async () => new Response("too large", {
+        headers: { "content-length": String(16 * 1024 * 1024 + 1), "content-type": "text/csv" },
+      }))),
+      /Google Sheet CSV exceeds the 16 MiB download limit/,
+    );
+  });
+
+  await withHarness({}, async ({ paths }) => {
+    await assert.rejects(
+      main(mainOptions(paths, async () => response("a".repeat(16 * 1024 * 1024 + 1)))),
+      /Google Sheet CSV exceeds the 16 MiB download limit/,
+    );
   });
 });
 
