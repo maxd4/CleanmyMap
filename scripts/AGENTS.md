@@ -160,6 +160,22 @@ Pour les gros lots, garder `--files` limité à l’inventaire attribué, sans a
 - Les sessions concurrentes attendent le verrou de finalisation avec une borne
   explicite et un message de diagnostic. Ne jamais supprimer ni déplacer un
   verrou détenu par un processus actif.
+- **Zéro résidu dirty abandonné en fin de lot** : corriger les findings qualité
+  (`cycles`, `top-heavy`, `quality-gaming`, `unused-vars`, `lint`, TypeScript)
+  de ses propres fichiers avant clôture au lieu de les laisser en attente dans
+  le worktree. Laisser un fichier attribué non publié exige un blocage concret
+  et démontré, consigné avec sa signature exacte.
+- **Isolation stricte de l'inventaire initial** : tout fichier devenu dirty
+  ou non suivi après l'ouverture d'un lot est étranger à ce lot ; ne jamais
+  l'ajouter au `--files` de `check:lot-quality` ni l'inclure dans le commit.
+- **Découpage immédiat sur échec ou lenteur d'un gros lot** : lorsqu'un lot de
+  plus d'environ 10 fichiers échoue sur `check:lot-quality`, le découper sans
+  attendre par sous-famille fonctionnelle (3 à 8 fichiers), corriger chaque
+  cause racine (sans contournement ni affaiblissement de seuil) et publier
+  chaque sous-lot conforme dès qu'il est vert.
+- **Priorité aux cycles et erreurs TypeScript** : tout cycle d'import ou toute
+  erreur `typecheck` présente dans un sous-lot attribué est corrigée dans ce
+  même sous-lot avant publication, jamais reportée ni contournée.
 
 - Les candidats documentaires durables utilisent `CANDIDATE.manifest.json` sous
   `documentation/specs/<chantier>/` . Les validations restent sous `artifacts/validation/` . Pour les
