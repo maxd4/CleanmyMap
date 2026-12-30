@@ -50,6 +50,8 @@ export const contractedApiRoutes = new Set([
   "collection-distribution",
   "environmental-goals",
   "organizations/[organizationId]/collection-distribution",
+  "funding/aggregate",
+  "funding/checkout-status",
 ]);
 
 export const apiRoot = dirname(fileURLToPath(import.meta.url));

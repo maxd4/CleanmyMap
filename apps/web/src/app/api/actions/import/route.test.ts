@@ -159,6 +159,23 @@ describe("POST /api/actions/import", () => {
     }));
   });
 
+  it("rejects and audits an oversized import body before parsing or writing", async () => {
+    const { POST } = await import("./route");
+    const response = await POST(new Request("http://localhost/api/actions/import", {
+      method: "POST",
+      body: " ".repeat(8_000_001),
+    }));
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ code: "payload_too_large" });
+    expect(createActionMock).not.toHaveBeenCalled();
+    expect(appendAdminOperationAuditMock).toHaveBeenCalledWith(expect.objectContaining({
+      operationType: "import_confirm",
+      outcome: "error",
+      details: { code: "payload_too_large" },
+    }));
+  });
+
   it("requires a proof and an exact confirmation before the write path", async () => {
     const { POST } = await import("./route");
     verifyDryRunProofMock.mockReturnValueOnce({ ok: false, code: "invalid" } as never);

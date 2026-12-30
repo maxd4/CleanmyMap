@@ -24,9 +24,11 @@ import { isIsoDateString } from "@/lib/security/validation";
 import { ACTION_WASTE_MEASUREMENT_METHODS } from "@/lib/waste/measurement";
 import { hasUnsupportedCigaretteButtsVisionEstimate } from "@/lib/actions/metadata";
 import { declaredActivitySummaryFieldsSchema } from "@/lib/validation/action-preparation";
+import { readBoundedRequestJson, RequestBodyTooLargeError } from "@/lib/http/bounded-request-body";
 
 export const runtime = "nodejs";
 const IMPORT_CONFIRM_PHRASE = "CONFIRMER IMPORT";
+const MAX_IMPORT_BODY_BYTES = 8_000_000;
 
 const importActionSchema = z.object({
   actorName: z.string().trim().min(1).max(200).optional(),
@@ -285,8 +287,18 @@ async function validateImportConfirmation(params: {
 async function parseImportPayload(request: Request, operationId: string, userId: string, dryRun: boolean): Promise<ParsedImportPayload | Response> {
   let payload: unknown;
   try {
-    payload = await request.json();
-  } catch {
+    payload = await readBoundedRequestJson(request, MAX_IMPORT_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      await auditImportFailure({ operationId, userId, dryRun, code: "payload_too_large" });
+      return adminErrorResponse({
+        status: 413,
+        code: "payload_too_large",
+        message: "Import trop volumineux.",
+        hint: "Réduis l’import à 8 Mo maximum puis relance la prévisualisation.",
+        operationId,
+      });
+    }
     await auditImportFailure({ operationId, userId, dryRun, code: "invalid_json" });
     return adminErrorResponse({
       status: 400,
