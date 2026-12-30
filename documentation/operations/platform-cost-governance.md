@@ -285,6 +285,76 @@ route métier exige d'abord un environnement autorisé et isolé, puis une
 référence de latence et de débit adaptée à son budget de ressources. Les
 contrôles structurels Vercel restent séparés de ces mesures runtime.
 
+### 3.3 Observabilité IA et impacts environnementaux
+
+**État courant.** Le code Web/Mobile ne contient pas de client d'inférence LLM
+serveur ni d'appel de génération à un fournisseur. Le brief Markdown est
+produit par CleanMyMap puis remis à l'utilisateur, qui peut le transmettre à
+un service externe. Les imports Personal AI lisent des exports de consommation
+déclarés par les fournisseurs; ils n'appellent pas ces fournisseurs. EcoLogits
+calcule des scénarios à partir de paramètres fournis et de facteurs versionnés,
+ce n'est pas une télémétrie de requêtes exécutées par CleanMyMap. Le workflow
+du catalogue vérifie des identités de modèles et des sources de prix; il ne
+mesure pas une inférence utilisateur.
+
+PostHog, activé après consentement, sert aux événements produit explicitement
+autorisés; Vercel Analytics et Speed Insights sont également conditionnés au
+consentement. Sentry sert aux erreurs et à la sécurité si configuré. Ces outils
+ne constituent pas une mesure de tokens ou de coût LLM. Leurs événements,
+traces, durées et tableaux de bord ne doivent donc pas être interprétés comme
+une comptabilité d'inférence.
+
+**Décision Langfuse : `DIFFÉRER`.** Le cœur auto-hébergé est sous licence MIT,
+mais le déploiement documenté comprend les conteneurs web et worker, PostgreSQL,
+ClickHouse, Redis/Valkey et un stockage objet. Langfuse Cloud éviterait cette
+exploitation locale mais introduirait un sous-traitant, une rétention et un
+budget à examiner; aucun tarif ou coût d'hébergement n'est retenu ici. La
+documentation de migration indique que v3 reçoit des correctifs de sécurité
+jusqu'à fin janvier 2027 et que v4 exige une migration de modèle de données et
+de SDK; un backfill historique demande environ trois fois l'espace ClickHouse
+courant. Cette charge n'est pas justifiée sans inférence serveur significative.
+Sources : [architecture d'auto-hébergement Langfuse](https://langfuse.com/self-hosting),
+[migration officielle v3 vers v4](https://langfuse.com/self-hosting/upgrade/upgrade-guides/upgrade-v3-to-v4),
+[licence du dépôt Langfuse](https://github.com/langfuse/langfuse/blob/main/LICENSE).
+
+**Contrat minimal si une inférence serveur est ajoutée.** Instrumenter une
+seule fois à la frontière d'appel, après décision d'architecture et revue de
+confidentialité. Mesurer directement la durée et les compteurs d'appels côté
+CleanMyMap. Consigner, quand le fournisseur les renvoie, les tokens d'entrée,
+sortie, cache et raisonnement comme `PROVIDER_DECLARATION`; conserver le coût
+fourni par lui avec devise, date/version de tarif et provenance. Si le coût est
+recalculé depuis les tokens, classer le résultat `CALCULATED_ESTIMATE` et
+versionner la grille tarifaire. Qualifier séparément le résultat fonctionnel
+(`QUALIFIED`/`UNQUALIFIED`) sans le déduire d'une durée ou d'un statut HTTP.
+Une donnée issue d'un export utilisateur demeure déclarée par l'utilisateur
+ou le fournisseur, jamais mesurée par CleanMyMap.
+
+N'enregistrer ni prompt, ni réponse, ni pièce jointe, ni identifiant personnel,
+`actionId` privé, secret ou contenu de rapport dans les traces. Utiliser un
+identifiant technique aléatoire non rattachable à un compte, des catégories
+d'erreur bornées et des agrégats nécessaires au suivi; limiter l'accès et la
+rétention au minimum documenté. Les valeurs absentes restent inconnues, jamais
+zéro. Appliquer le consentement et les obligations de protection des données
+de l'owner concerné; ne pas présumer que le masquage d'un SDK remplace une
+analyse de données.
+
+Pour CO₂e, énergie et eau, garder la classe par métrique :
+`INSTRUMENTED_MEASUREMENT`, `PROVIDER_DECLARATION`, `CALCULATED_ESTIMATE`,
+`CONVENTIONAL_ESTIMATE`, `AI_PRODUCED_ESTIMATE` ou `UNKNOWN`. EcoLogits est un
+calcul de modèle dépendant de tokens, d'architecture et d'hypothèses de
+déploiement/région; ses résultats restent des estimations tant qu'une mesure
+indépendante ne qualifie pas la frontière. Séparer eau directe et indirecte,
+et ne pas additionner des postes qui se recouvrent. Les détails et limites du
+brief sont décrits dans [l'owner de l'export IA](../features/reports/ai-markdown-export.md#empreinte-de-production-et-limites-de-mesure).
+
+Réévaluer cette décision lorsqu'un appel LLM serveur est effectivement
+approuvé et déployé, ou lorsqu'un volume récurrent de production ne peut plus
+être suivi par des compteurs agrégés à la frontière. Comparer alors, avec
+volume et rétention attendus, la télémétrie minimale interne, Langfuse Cloud
+et l'auto-hébergement; chiffrer stockage, exploitation, licences, coûts
+variables et charge de migration. Exiger une décision de budget et de
+confidentialité avant toute collecte de prompts ou adoption d'un SDK de traces.
+
 ## 4. Soutenabilité préventive des offres gratuites
 
 CleanMyMap doit pouvoir rester sur les offres gratuites de Vercel, Supabase et

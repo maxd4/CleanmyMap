@@ -246,6 +246,14 @@ chiffrée du fournisseur, distincte d'une mesure instrumentée par CleanMyMap.
 Il sert de repère propre à ce service et à ce workload. Il ne décrit pas
 l'export Markdown ni le PDF d'un fournisseur inconnu et n'entre pas dans un
 total CleanMyMap.
+
+La stratégie transversale de mesure, de confidentialité et de réévaluation des
+outils d'observabilité IA est définie dans la [gouvernance des coûts de
+plateforme](../../operations/platform-cost-governance.md#33-observabilit%C3%A9-ia-et-impacts-environnementaux).
+Le suivi de métriques LLM serveur y reste conditionnel à l'apparition d'une
+inférence serveur réellement déployée; les exports d'usage fournis par une
+personne ou un fournisseur ne sont pas des mesures de requêtes CleanMyMap.
+
 L'instruction demande au modèle externe d'identifier fournisseur, modèle,
 tokens et outils, puis de séparer l'inférence des outils ou de la compilation
 non déjà incluses. Elle lui demande une section finale « Empreinte
