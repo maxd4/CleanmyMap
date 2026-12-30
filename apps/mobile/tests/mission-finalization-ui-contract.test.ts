@@ -6,6 +6,7 @@ const appSource = readFileSync(resolve(__dirname, '../mobile-app.tsx'), 'utf8') 
 const controllerSource = readFileSync(resolve(__dirname, '../features/tracking/use-companion-mission-controller.ts'), 'utf8')
 const screenSource = readFileSync(resolve(__dirname, '../features/tracking/mission-finalization.tsx'), 'utf8')
 const serviceSource = readFileSync(resolve(__dirname, '../features/tracking/tracking-service.ts'), 'utf8')
+const serviceDataSource = readFileSync(resolve(__dirname, '../features/tracking/tracking-service-data.ts'), 'utf8')
 
 describe('mobile mission finalization UI contract', () => {
   it('confirms before stopping and exposes the ordered finalization states', () => {
@@ -24,8 +25,10 @@ describe('mobile mission finalization UI contract', () => {
     expect(screenSource).toContain('<HarvestReportPanel actionId={mission.action_id} />')
     expect(screenSource).toContain("mission.status === 'completed' && mission.action_id")
     expect(screenSource).toContain('REVENIR À L’ACCUEIL')
-    expect(serviceSource).toContain("{\n        status: 'completed',\n        ended_at: new Date().toISOString(),\n      }")
-    expect(serviceSource).not.toContain('distance_m:')
-    expect(serviceSource).not.toContain('duration_s:')
+    expect(serviceSource).toContain('updateMissionTerminalStatus(')
+    expect(serviceSource).toContain('    "completed",')
+    expect(serviceDataSource).toContain('.update({ status, ended_at: new Date().toISOString() })')
+    expect(serviceDataSource).not.toContain('distance_m:')
+    expect(serviceDataSource).not.toContain('duration_s:')
   })
 })
