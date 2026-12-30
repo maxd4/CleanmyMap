@@ -24,7 +24,7 @@ test("keeps the Linux Rolldown binding optional and platform-restricted", () => 
 });
 
 test("keeps the three dependency surfaces on their selected compatible versions", () => {
-  assert.equal(webPackageJson.dependencies["@clerk/nextjs"], "7.10.0");
+  assert.equal(webPackageJson.dependencies["@clerk/nextjs"], "7.10.9");
   assert.equal(webPackageJson.dependencies["@sentry/nextjs"], "11.13.0");
   assert.equal(webPackageJson.dependencies.next, "16.5.3");
   assert.equal(webPackageJson.devDependencies["eslint-config-next"], "16.5.3");
@@ -39,7 +39,7 @@ test("keeps the three dependency surfaces on their selected compatible versions"
   assert.equal(rootLockPackage.devDependencies.knip, packageJson.devDependencies.knip);
   assert.equal(rootLockPackage.devDependencies["@playwright/test"], packageJson.devDependencies["@playwright/test"]);
   assert.equal(lockfile.packages["node_modules/@clerk/testing"].version, "2.3.0");
-  assert.equal(lockfile.packages["node_modules/@clerk/nextjs"].version, "7.10.0");
+  assert.equal(lockfile.packages["node_modules/@clerk/nextjs"].version, "7.10.9");
   assert.equal(lockfile.packages["node_modules/@playwright/test"].version, "1.65.2");
   assert.equal(lockfile.packages["node_modules/playwright"].version, "1.65.2");
   assert.equal(lockfile.packages["node_modules/knip"].version, "6.45.1");

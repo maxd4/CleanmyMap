@@ -188,6 +188,7 @@ export async function GET(
       const needs = normalizeSupportNeeds(new URL(request.url).searchParams.getAll("need"));
       const facts = await deriveActionFormalitiesFactsFromAction(current);
       if (facts.territory.countryCode !== "FR") {
+        // Private, user-specific support data must not be shared by an HTTP cache.
         return NextResponse.json({
           countryCode: facts.territory.countryCode,
           coverage: {
@@ -203,6 +204,7 @@ export async function GET(
         }, { headers: { "Cache-Control": "private, no-store" } });
       }
       const contacts = await loadMetropolitanContacts(current, needs);
+      // Private, user-specific support data must not be shared by an HTTP cache.
       return NextResponse.json({ ...contacts, countryCode: facts.territory.countryCode, resources: nationalSupportResources(needs) }, { headers: { "Cache-Control": "private, no-store" } });
     }
     const facts = await deriveActionFormalitiesFactsFromAction(current);
