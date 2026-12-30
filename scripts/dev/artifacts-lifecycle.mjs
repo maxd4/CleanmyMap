@@ -6,9 +6,10 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
-import { ARTIFACT_FAMILY_POLICIES, ARTIFACT_STORAGE_LIMITS, CANDIDATE_MARKER, candidateOwnerStatus, getArtifactReservationSummary, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
+import { ARTIFACT_STORAGE_LIMITS, CANDIDATE_MARKER, candidateOwnerStatus, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { assertSafeDirectoryRoot, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { pruneArtifactRetention, resolveReferencedArtifacts } from "./artifact-retention.mjs";
+import { inventoryArtifactFamilyBudgets } from "./artifact-retention-managed.mjs";
 
 const directScriptPath = process.argv[1] && path.basename(path.resolve(process.argv[1])) === "artifacts-lifecycle.mjs"
   && path.basename(path.dirname(path.resolve(process.argv[1]))) === "dev"
@@ -25,6 +26,8 @@ function pathKind(relativePath) {
   const normalized = relativePath.replaceAll("\\", "/");
   if (/^(quality-audits|backups|exports|deploy)(\/|$)/.test(normalized)) return "PROTECTED";
   if (/(^|\/)\.[^/]+\.remove-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/|$)/i.test(normalized)) return "REGENERABLE";
+  if (/^(quality-analysis-cache|quality-structure|audit-runs|architecture-import-graph|repository-inventory|audit-exports|quality-hardening|classification-comparison)(\/|$)/.test(normalized)) return "REGENERABLE";
+  if (/^(?:architecture-import-graph.*\.(?:json|mjs|txt|patch)|sql-proof-.+|supabase-proof-.+|lot.*-.+|ci-run-.+|ci-evidence-.+|tmp)$/i.test(normalized)) return "REGENERABLE";
   if (/^(validation\/(prepush-candidate|playwright-next))(\/|$)/.test(normalized)) return "REGENERABLE";
   if (/^validation\/(?:playwright-.+-next|(?:visual-pilot|compatibility)-next|cross-platform-compat-next(?:-target)?)(\/|$)/i.test(normalized)) return "REGENERABLE";
   if (/^(coverage-publication|duplication-publication|ci\/public-evidence|ci\/security-evidence|ci\/quality-evidence)(\/|$)/.test(normalized)) return "EVIDENCE";
@@ -628,30 +631,12 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
     diagnostics.push(`CLASSIFICATION_SCAN_DRIFT:${classificationDriftBytes}`);
   }
   const rows = [...groups.values()].map(({ _ids, ...row }) => row);
-  const allowedFamilies = new Set(Object.keys(ARTIFACT_FAMILY_POLICIES));
-  const familyBudgets = Object.entries(ARTIFACT_FAMILY_POLICIES).map(([family, policy]) => {
-    const members = rows.filter((row) => family === "validation" ? row.path.startsWith("validation/") : row.path === family);
-    let reservations = { reservedBytes: 0, reservations: 0 };
-    try { reservations = getArtifactReservationSummary(root, family); }
-    catch (error) { diagnostics.push(`ARTIFACT_RESERVATION_SCAN_AMBIGUOUS:${family}:${error.message}`); }
-    const activeBytes = family === "validation" ? categoryBytes.activeRunBytes : 0;
-    const uniqueBytes = members.reduce((sum, row) => sum + row.uniqueBytes, 0);
-    const inactiveBytes = Math.max(0, uniqueBytes - activeBytes);
-    return { family, maximumRetainedBytes: policy.maximumRetainedBytes,
-      uniqueBytes, inactiveBytes,
-      logicalBytes: members.reduce((sum, row) => sum + row.logicalBytes, 0),
-      files: members.reduce((sum, row) => sum + row.files, 0),
-      activeRuns: family === "validation" ? activeRunPaths.size : 0, activeBytes,
-      reservations: reservations.reservations, reservedBytes: reservations.reservedBytes,
-      removableBytes: candidates.filter((candidate) => family === "validation" ? candidate.path.startsWith("artifacts/validation/") : candidate.family === family).reduce((sum, candidate) => sum + candidate.bytes, 0),
-      retention: { days: policy.retentionDays, maximumRunsPerType: policy.maximumRunsPerType ?? null,
-        retainRecentShaCount: policy.retainRecentShaCount ?? null, retainLatestComplete: policy.retainLatestComplete ?? false,
-        protected: policy.protected ?? false },
-      overBudget: inactiveBytes > policy.maximumRetainedBytes };
-  });
+  const familyBudgets = inventoryArtifactFamilyBudgets({ root, rows, categoryBytes, candidates, activeRunPaths, diagnostics });
+  const allowedFamilies = new Set(familyBudgets.map(({ family }) => family));
   const controlFiles = rows.filter((row) => /^\.\.lifecycle\.lock\.(?:remove|quarantine)-/i.test(row.path));
   const unclassifiedRoots = rows.filter((row) => !controlFiles.includes(row)
     && !allowedFamilies.has(row.path.split("/")[0])
+    && !/^(?:architecture-import-graph.*\.(?:json|mjs|txt|patch)|sql-proof-.+|supabase-proof-.+|lot.*-.+|ci-run-.+|ci-evidence-.+|tmp)$/i.test(row.path)
     && row.path !== "validation" && !row.path.startsWith("validation/"));
   return {
     artifactRoot,
@@ -832,7 +817,9 @@ function main(argv = process.argv.slice(2), { root = defaultRoot } = {}) {
   if (candidateFamilies && (!candidateFamilies.length || candidateFamilies.some((family) => !["prepush-candidate", "playwright-next"].includes(family)))) throw new Error("Unsupported candidate family scope.");
   const retainedCandidates = argv.includes("--retained-candidates");
   const summaryOnly = argv.includes("--summary");
-  const unknownFlags = argv.filter((arg) => arg !== "--apply" && arg !== "--verbose" && arg !== "--retained-candidates" && arg !== "--summary" && arg !== familyFlag);
+  const dryRun = argv.includes("--dry-run");
+  if (dryRun && argv.includes("--apply")) throw new Error("Choisir --dry-run (simulation) ou --apply (purge), pas les deux.");
+  const unknownFlags = argv.filter((arg) => arg !== "--apply" && arg !== "--dry-run" && arg !== "--verbose" && arg !== "--retained-candidates" && arg !== "--summary" && arg !== familyFlag);
   if (unknownFlags.length) throw new Error(`Unsupported option: ${unknownFlags.join(" ")}`);
   if (summaryOnly) {
     const report = inventoryArtifacts(root, hasActiveNextProcess(root));
@@ -850,7 +837,7 @@ function main(argv = process.argv.slice(2), { root = defaultRoot } = {}) {
     process.stdout.write(`${JSON.stringify(inventoryRetainedCandidates({ root, families: candidateFamilies ?? undefined }), null, 2)}\n`);
     return;
   }
-  runArtifactsLifecycle({ root, apply: argv.includes("--apply"), candidateFamilies, onProgress: (progress) => {
+  runArtifactsLifecycle({ root, apply: argv.includes("--apply") && !dryRun, candidateFamilies, onProgress: (progress) => {
     console.log(`[artifacts] progress phase=${progress.phase} entries=${progress.entries} files=${progress.files} directories=${progress.directories} logicalBytes=${progress.logicalBytes} elapsedMs=${progress.elapsedMs} rssBytes=${progress.rssBytes} peakRssBytes=${progress.peakRssBytes}`);
   } });
 }

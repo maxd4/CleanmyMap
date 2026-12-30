@@ -6,8 +6,6 @@ import * as gitTools from "../ci/git-executable.mjs";
 import {
   DIAGNOSTIC_MAX_RUNS_PER_TYPE,
   DIAGNOSTIC_RETENTION_MS,
-  PUBLICATION_ARCHIVE_KEEP_RECENT_SHA_COUNT,
-  PUBLICATION_ARCHIVE_RETENTION_MS,
   RAW_RETENTION_MS,
 } from "../ci/artifact-storage-policy.mjs";
 import { resolveReferencedArtifacts } from "../ci/artifact-references.mjs";
@@ -15,25 +13,25 @@ import * as candidateLifecycle from "../ci/candidate-lifecycle.mjs";
 import * as safePathTools from "../ci/safe-paths.mjs";
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
 import { validateDuplicationPublicationProof } from "../ci/duplication-publication.mjs";
+import {
+  architectureAuditPlans,
+  compactDiagnosticType,
+  managedArtifactPlans,
+  ordinaryLogPlans,
+  publicationArchivePlans,
+  rawPlaywrightTargets,
+} from "./artifact-retention-managed.mjs";
 
 const gitExecutable = gitTools.gitExecutable ?? gitTools.default?.gitExecutable;
 const withArtifactLifecycleLock = candidateLifecycle.withArtifactLifecycleLock
   ?? candidateLifecycle.default?.withArtifactLifecycleLock;
-const getArtifactReservationSummary = candidateLifecycle.getArtifactReservationSummary
-  ?? candidateLifecycle.default?.getArtifactReservationSummary;
 const reserveArtifactFamily = candidateLifecycle.reserveArtifactFamily
   ?? candidateLifecycle.default?.reserveArtifactFamily;
 const assertSafeDirectoryRoot = safePathTools.assertSafeDirectoryRoot ?? safePathTools.default?.assertSafeDirectoryRoot;
 const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot ?? safePathTools.default?.resolvePathWithinRoot;
-
-const RAW_PLAYWRIGHT_PATHS = Object.freeze([
-  "artifacts/playwright/results",
-  "artifacts/playwright/report",
-  "artifacts/playwright/results.json",
-]);
+const retentionHelpers = { treeInfo, isTracked, pathStatus, assertSafeDirectoryRoot, resolvePathWithinRoot, gitExecutable };
 const DIAGNOSTIC_ROOT = "artifacts/ci/playwright-diagnostics";
 const LEGACY_DIAGNOSTICS = Object.freeze(["artifacts/ci/playwright-diagnostic.json", "artifacts/ci/playwright-diagnostic-measure.json"]);
-const MAX_DIAGNOSTIC_BYTES = 8 * 1024 * 1024;
 
 function normalized(value) { return value.replaceAll("\\", "/"); }
 
@@ -73,181 +71,6 @@ function pathStatus(root, relativePath) {
   } catch (error) {
     if (error?.code === "ENOENT") return { exists: false, unsafe: false };
     return { exists: false, unsafe: true };
-  }
-}
-
-function rawPlaywrightTargets(root, scope) {
-  if (scope === "compact-diagnostics") return [];
-  const targets = [];
-  for (const relative of RAW_PLAYWRIGHT_PATHS) {
-    const status = pathStatus(root, relative);
-    if (!status.exists) continue;
-    if (status.unsafe) { targets.push([relative, status]); continue; }
-    const absolute = resolvePathWithinRoot(root, relative, { label: "Playwright report root" });
-    const stat = fs.lstatSync(absolute);
-    if (!stat.isDirectory()) { targets.push([relative, status]); continue; }
-    let entries;
-    try { entries = fs.readdirSync(absolute, { withFileTypes: true }); }
-    catch { targets.push([relative, { exists: true, unsafe: true }]); continue; }
-    if (!entries.length) continue;
-    for (const entry of entries) {
-      const child = `${relative}/${entry.name}`;
-      targets.push([child, { exists: true, unsafe: entry.isSymbolicLink() }]);
-    }
-  }
-  return targets;
-}
-
-function publicationArchivePlans(root, now, tracked, references, diagnostics, proofValidators) {
-  const protectedShas = new Set();
-  for (const ref of ["HEAD", "refs/remotes/origin/main"]) {
-    try { protectedShas.add(execFileSync(gitExecutable(), ["rev-parse", "--verify", ref + "^{commit}"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().toLowerCase()); }
-    catch { /* an absent remote ref is not a proof owner */ }
-  }
-  const plans = [];
-  for (const family of ["coverage-publication", "duplication-publication"]) {
-    const relativeRoot = "artifacts/" + family;
-    const absoluteRoot = path.join(root, relativeRoot);
-    if (!fs.existsSync(absoluteRoot)) continue;
-    try { assertSafeDirectoryRoot(absoluteRoot, { label: family + " archive root" }); }
-    catch (error) { diagnostics.push("PUBLICATION_ARCHIVES_PRESERVED:" + family + ":" + error.message); continue; }
-    const archives = [];
-    for (const entry of fs.readdirSync(absoluteRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory() || entry.isSymbolicLink() || !/^[a-f0-9]{40}$/i.test(entry.name)) {
-        diagnostics.push("PUBLICATION_ARCHIVE_UNKNOWN_ENTRY:" + relativeRoot + "/" + entry.name);
-        continue;
-      }
-      const relative = relativeRoot + "/" + entry.name;
-      if (isTracked(relative, tracked)) {
-        diagnostics.push("PUBLICATION_ARCHIVE_TRACKED:" + relative);
-        continue;
-      }
-      if (references?.includes(relative)) {
-        diagnostics.push("PUBLICATION_ARCHIVE_REFERENCED:" + relative);
-        continue;
-      }
-      try {
-        const tree = treeInfo(root, relative);
-        let validProof = false;
-        if (family === "coverage-publication") {
-          let foreignProofSha = null;
-          for (const scope of ["web", "mobile", "node", "python"]) {
-            try {
-              const validated = proofValidators.coverage({ repositoryRoot: root, candidateSha: entry.name, scope, publicationRoot: path.join(root, relativeRoot) });
-              const proofSha = String(validated?.proof?.candidateSha ?? "").toLowerCase();
-              const proofRoot = path.resolve(validated?.root ?? "");
-              const archiveRoot = path.resolve(root, relative);
-              if (proofSha !== entry.name.toLowerCase() || !proofRoot.startsWith(`${archiveRoot}${path.sep}`)) {
-                foreignProofSha = proofSha || "UNKNOWN";
-                continue;
-              }
-              validProof = true;
-              break;
-            } catch { /* absent or invalid scope proofs do not establish an archive contract */ }
-          }
-          if (!validProof && foreignProofSha) diagnostics.push(`PUBLICATION_ARCHIVE_PROOF_OUTSIDE_ARCHIVE:${relative}:${foreignProofSha}`);
-        } else {
-          try {
-            proofValidators.duplication({ repositoryRoot: root, candidateSha: entry.name, publicationRoot: path.join(root, relativeRoot) });
-            validProof = true;
-          } catch { /* malformed or unknown proof archives are preserved */ }
-        }
-        if (!validProof) {
-          diagnostics.push("PUBLICATION_ARCHIVE_UNVERIFIED:" + relative);
-          continue;
-        }
-        archives.push({ relative, sha: entry.name.toLowerCase(), bytes: tree.bytes, fingerprint: tree.fingerprint, newestMtime: tree.newestMtime });
-      } catch (error) { diagnostics.push("PUBLICATION_ARCHIVE_PRESERVED:" + relative + ":" + error.message); }
-    }
-    const newest = archives.toSorted((left, right) => right.newestMtime - left.newestMtime);
-    const recent = new Set(newest.slice(0, PUBLICATION_ARCHIVE_KEEP_RECENT_SHA_COUNT).map((archive) => archive.sha));
-    for (const archive of archives) {
-      if (protectedShas.has(archive.sha)) diagnostics.push("PUBLICATION_ARCHIVE_CURRENT_SHA:" + archive.relative);
-      else if (recent.has(archive.sha)) diagnostics.push("PUBLICATION_ARCHIVE_RECENT:" + archive.relative);
-      else if (now - archive.newestMtime < PUBLICATION_ARCHIVE_RETENTION_MS) diagnostics.push("PUBLICATION_ARCHIVE_YOUNGER_THAN_30D:" + archive.relative);
-      else plans.push({ kind: family + "-archive", paths: [archive.relative], bytes: archive.bytes, fingerprints: [archive.fingerprint], files: null });
-    }
-  }
-  return plans;
-}
-
-function architectureAuditPlans(root, now, tracked, references, diagnostics, keepRecentShaCount = 3) {
-  const relativeRoot = "artifacts/reports/architecture";
-  const absoluteRoot = path.join(root, relativeRoot);
-  if (!fs.existsSync(absoluteRoot)) return [];
-  try { assertSafeDirectoryRoot(absoluteRoot, { label: "architecture audit root" }); }
-  catch (error) { diagnostics.push(`ARCHITECTURE_AUDITS_PRESERVED:${error.message}`); return []; }
-  let reservations;
-  try {
-    reservations = getArtifactReservationSummary(root, "reports").reservationRecords
-      .filter((record) => record.type === "architecture");
-  } catch (error) {
-    diagnostics.push(`ARCHITECTURE_AUDITS_RESERVATIONS_AMBIGUOUS:${error.message}`);
-    return [];
-  }
-  const protectedShas = new Set();
-  for (const ref of ["HEAD", "refs/remotes/origin/main"]) {
-    try { protectedShas.add(execFileSync(gitExecutable(), ["rev-parse", "--verify", `${ref}^{commit}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().toLowerCase()); }
-    catch { /* absent ref */ }
-  }
-  const candidates = [];
-  for (const entry of fs.readdirSync(absoluteRoot, { withFileTypes: true })) {
-    const relative = `${relativeRoot}/${entry.name}`;
-    if (!entry.isDirectory() || entry.isSymbolicLink() || !/^[a-f0-9]{40}$/i.test(entry.name)) {
-      diagnostics.push(`ARCHITECTURE_AUDIT_UNKNOWN_ENTRY:${relative}`);
-      continue;
-    }
-    if (isTracked(relative, tracked)) { diagnostics.push(`ARCHITECTURE_AUDIT_TRACKED:${relative}`); continue; }
-    if (references.includes(relative)) { diagnostics.push(`ARCHITECTURE_AUDIT_REFERENCED:${relative}`); continue; }
-    if (reservations.some((record) => record.runId.toLowerCase() === entry.name.toLowerCase())) {
-      diagnostics.push(`ARCHITECTURE_AUDIT_RESERVED:${relative}`);
-      continue;
-    }
-    try {
-      const children = fs.readdirSync(path.join(root, relative), { withFileTypes: true });
-      if (children.length !== 1 || children[0].name !== "architecture.json"
-        || !children[0].isFile() || children[0].isSymbolicLink()) {
-        throw new Error("UNKNOWN_CONTENT_PRESERVED");
-      }
-      const reportPath = `${relative}/architecture.json`;
-      const absoluteReport = resolvePathWithinRoot(root, reportPath, { label: "architecture audit report" });
-      const report = JSON.parse(safePathTools.readFileNoFollowSync(absoluteReport, { maxBytes: Number.MAX_SAFE_INTEGER, label: "architecture audit report" }).bytes.toString("utf8"));
-      if (report?.schemaVersion !== 3 || String(report?.sourceSha ?? "").toLowerCase() !== entry.name.toLowerCase()) throw new Error("REPORT_IDENTITY_INVALID");
-      const tree = treeInfo(root, relative);
-      candidates.push({ relative, sha: entry.name.toLowerCase(), newestMtime: tree.newestMtime, tree });
-    } catch (error) { diagnostics.push(`ARCHITECTURE_AUDIT_UNVERIFIED:${relative}:${error.message}`); }
-  }
-  const recent = new Set(candidates.toSorted((a, b) => b.newestMtime - a.newestMtime).slice(0, keepRecentShaCount).map((item) => item.sha));
-  return candidates.filter((item) => {
-    if (protectedShas.has(item.sha)) { diagnostics.push(`ARCHITECTURE_AUDIT_CURRENT_SHA:${item.relative}`); return false; }
-    if (recent.has(item.sha)) { diagnostics.push(`ARCHITECTURE_AUDIT_RECENT:${item.relative}`); return false; }
-    if (now - item.newestMtime < PUBLICATION_ARCHIVE_RETENTION_MS) { diagnostics.push(`ARCHITECTURE_AUDIT_YOUNGER_THAN_30D:${item.relative}`); return false; }
-    return true;
-  }).map((item) => ({ kind: "architecture-audit", paths: [item.relative], bytes: item.tree.bytes, fingerprints: [item.tree.fingerprint], files: item.tree.files.length }));
-}
-
-function compactDiagnosticType(root, relativePath) {
-  try {
-    const absolute = resolvePathWithinRoot(root, relativePath, { label: "compact diagnostic metadata" });
-    const parsed = JSON.parse(safePathTools.readFileNoFollowSync(absolute, { maxBytes: MAX_DIAGNOSTIC_BYTES, label: "compact diagnostic" }).bytes.toString("utf8"));
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { valid: false, reason: "DIAGNOSTIC_JSON_NOT_OBJECT" };
-    }
-    const explicitType = typeof parsed.diagnosticType === "string" && parsed.diagnosticType.trim()
-      ? parsed.diagnosticType.trim()
-      : typeof parsed.type === "string" && parsed.type.trim()
-        ? parsed.type.trim()
-        : null;
-    if (explicitType) return { valid: true, type: explicitType };
-    if (typeof parsed.kind === "string" && parsed.kind.trim()) {
-      const scope = typeof parsed.execution?.scope === "string" && parsed.execution.scope.trim()
-        ? parsed.execution.scope.trim()
-        : "default";
-      return { valid: true, type: `${parsed.kind.trim()}:${scope}` };
-    }
-    return { valid: false, reason: "DIAGNOSTIC_TYPE_MISSING" };
-  } catch (error) {
-    return { valid: false, reason: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -499,19 +322,67 @@ function recordDeploymentProof(root, proof, { reserve = reserveArtifactFamily, f
   }
 }
 
+function compactDiagnosticPlans(root, now, tracked, references, helpers) {
+  const plans = [];
+  const diagnostics = [];
+  const targets = [];
+  const rootStatus = helpers.pathStatus(root, DIAGNOSTIC_ROOT);
+  if (rootStatus.unsafe) diagnostics.push("COMPACT_DIAGNOSTICS_UNSAFE_ROOT");
+  if (rootStatus.exists && !rootStatus.unsafe) {
+    try {
+      const absoluteRoot = path.join(root, DIAGNOSTIC_ROOT);
+      helpers.assertSafeDirectoryRoot(absoluteRoot, { label: "compact diagnostics root" });
+      for (const sha of fs.readdirSync(absoluteRoot, { withFileTypes: true })) {
+        if (!sha.isDirectory() || sha.isSymbolicLink() || !/^[0-9a-f]{40}$/i.test(sha.name)) { diagnostics.push(`COMPACT_DIAGNOSTIC_UNKNOWN_ENTRY:${sha.name}`); continue; }
+        const shaPath = `${DIAGNOSTIC_ROOT}/${sha.name}`;
+        helpers.assertSafeDirectoryRoot(path.join(root, shaPath), { label: "compact diagnostic SHA root" });
+        for (const entry of fs.readdirSync(path.join(root, shaPath), { withFileTypes: true })) {
+          if (!entry.isFile() || entry.isSymbolicLink() || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.json$/.test(entry.name)) { diagnostics.push(`COMPACT_DIAGNOSTIC_UNKNOWN_ENTRY:${sha.name}/${entry.name}`); continue; }
+          targets.push(`${shaPath}/${entry.name}`);
+        }
+      }
+    } catch (error) { diagnostics.push(`COMPACT_DIAGNOSTICS_PRESERVED:${error.message}`); }
+  }
+  const roots = [...targets, ...LEGACY_DIAGNOSTICS.filter((item) => helpers.pathStatus(root, item).exists && !helpers.pathStatus(root, item).unsafe)];
+  const unreferenced = [];
+  for (const relative of roots) {
+    try {
+      const tree = helpers.treeInfo(root, relative);
+      if (!tree.files.length) continue;
+      if (helpers.isTracked(relative, tracked)) diagnostics.push(`COMPACT_DIAGNOSTIC_TRACKED:${relative}`);
+      else if (references.includes(relative)) diagnostics.push(`COMPACT_DIAGNOSTIC_REFERENCED:${relative}`);
+      else {
+        const typeInfo = compactDiagnosticType(root, relative, helpers);
+        if (!typeInfo.valid) diagnostics.push(`COMPACT_DIAGNOSTIC_UNVERIFIED:${relative}:${typeInfo.reason}`);
+        else unreferenced.push({ relative, tree, type: typeInfo.type });
+      }
+    } catch (error) { diagnostics.push(`COMPACT_DIAGNOSTIC_PRESERVED:${relative}:${error.message}`); }
+  }
+  const byType = new Map();
+  for (const item of unreferenced) byType.set(item.type, [...(byType.get(item.type) ?? []), item]);
+  for (const items of byType.values()) items.toSorted((a, b) => b.tree.newestMtime - a.tree.newestMtime || a.relative.localeCompare(b.relative))
+    .forEach((item, index) => {
+      if (index < DIAGNOSTIC_MAX_RUNS_PER_TYPE && now - item.tree.newestMtime < DIAGNOSTIC_RETENTION_MS) diagnostics.push(`COMPACT_DIAGNOSTIC_YOUNGER_THAN_30D:${item.relative}`);
+      else plans.push({ kind: "compact-diagnostic", paths: [item.relative], bytes: item.tree.bytes, fingerprints: [item.tree.fingerprint], files: item.tree.files.length });
+    });
+  return { plans, diagnostics };
+}
+
+
+
 function inspectPlans({ root, now, tracked, references, processState, scope = "all", proofValidators, keepRecentShaCount = 3 }) {
   const plans = [];
   const diagnostics = [];
-  if (scope === "architecture") return { plans: architectureAuditPlans(root, now, tracked, references, diagnostics, keepRecentShaCount), diagnostics };
+  if (scope === "architecture") return { plans: architectureAuditPlans(root, now, tracked, references, diagnostics, keepRecentShaCount, retentionHelpers), diagnostics };
   const processSafe = processState?.known && !processState.active;
   if (!processSafe && scope !== "compact-diagnostics") {
     diagnostics.push(!processState?.known ? "PROCESS_STATE_UNKNOWN" : "PLAYWRIGHT_PROCESS_ACTIVE");
   }
-  const rawStatuses = !processSafe ? [] : rawPlaywrightTargets(root, scope);
+  const rawStatuses = !processSafe ? [] : rawPlaywrightTargets(root, scope, retentionHelpers);
   const unsafeRaw = rawStatuses.filter(([, status]) => status.unsafe);
   if (unsafeRaw.length) diagnostics.push(`PLAYWRIGHT_REPORTS_UNSAFE_PATH:${unsafeRaw.map(([relative]) => relative).join(",")}`);
   const rawTargets = rawStatuses.filter(([, status]) => status.exists && !status.unsafe).map(([relative]) => relative);
-  if (processSafe && scope !== "compact-diagnostics") plans.push(...publicationArchivePlans(root, now, tracked, references, diagnostics, proofValidators));
+  if (processSafe && scope !== "compact-diagnostics") plans.push(...publicationArchivePlans(root, tracked, references, diagnostics, proofValidators, retentionHelpers));
   for (const relative of rawTargets) {
     try {
       const tree = treeInfo(root, relative);
@@ -522,89 +393,15 @@ function inspectPlans({ root, now, tracked, references, processState, scope = "a
     } catch (error) { diagnostics.push(`PLAYWRIGHT_REPORTS_PRESERVED:${error.message}`); }
   }
 
-  const diagnosticTargets = [];
-  const diagnosticRootStatus = pathStatus(root, DIAGNOSTIC_ROOT);
-  if (diagnosticRootStatus.unsafe) diagnostics.push("COMPACT_DIAGNOSTICS_UNSAFE_ROOT");
-  if (diagnosticRootStatus.exists && !diagnosticRootStatus.unsafe) {
-    try {
-      const shaRoot = path.join(root, DIAGNOSTIC_ROOT);
-      assertSafeDirectoryRoot(shaRoot, { label: "compact diagnostics root" });
-      for (const sha of fs.readdirSync(shaRoot, { withFileTypes: true })) {
-        if (!sha.isDirectory() || sha.isSymbolicLink() || !/^[0-9a-f]{40}$/i.test(sha.name)) { diagnostics.push(`COMPACT_DIAGNOSTIC_UNKNOWN_ENTRY:${sha.name}`); continue; }
-        const shaPath = `${DIAGNOSTIC_ROOT}/${sha.name}`;
-        assertSafeDirectoryRoot(path.join(root, shaPath), { label: "compact diagnostic SHA root" });
-        for (const item of fs.readdirSync(path.join(root, shaPath), { withFileTypes: true })) {
-          if (!item.isFile() || item.isSymbolicLink() || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.json$/.test(item.name)) { diagnostics.push(`COMPACT_DIAGNOSTIC_UNKNOWN_ENTRY:${sha.name}/${item.name}`); continue; }
-          diagnosticTargets.push(`${shaPath}/${item.name}`);
-        }
-      }
-    } catch (error) { diagnostics.push(`COMPACT_DIAGNOSTICS_PRESERVED:${error.message}`); }
-  }
-  const unreferencedDiagnostics = [];
-  for (const relative of [...diagnosticTargets, ...LEGACY_DIAGNOSTICS.filter((item) => pathStatus(root, item).exists && !pathStatus(root, item).unsafe)]) {
-    try {
-      const tree = treeInfo(root, relative);
-      if (!tree.files.length) continue;
-      if (isTracked(relative, tracked)) diagnostics.push(`COMPACT_DIAGNOSTIC_TRACKED:${relative}`);
-      else if (references.includes(relative)) diagnostics.push(`COMPACT_DIAGNOSTIC_REFERENCED:${relative}`);
-      else {
-        const typeInfo = compactDiagnosticType(root, relative);
-        if (!typeInfo.valid) diagnostics.push(`COMPACT_DIAGNOSTIC_UNVERIFIED:${relative}:${typeInfo.reason}`);
-        else unreferencedDiagnostics.push({ relative, tree, type: typeInfo.type });
-      }
-    } catch (error) { diagnostics.push(`COMPACT_DIAGNOSTIC_PRESERVED:${relative}:${error.message}`); }
-  }
-  const diagnosticsByType = new Map();
-  for (const item of unreferencedDiagnostics) {
-    const list = diagnosticsByType.get(item.type) ?? [];
-    list.push(item);
-    diagnosticsByType.set(item.type, list);
-  }
-  for (const items of diagnosticsByType.values()) {
-    const sorted = items.toSorted((a, b) => b.tree.newestMtime - a.tree.newestMtime || a.relative.localeCompare(b.relative));
-    sorted.forEach((item, index) => {
-      if (index < DIAGNOSTIC_MAX_RUNS_PER_TYPE && now - item.tree.newestMtime < DIAGNOSTIC_RETENTION_MS) {
-        diagnostics.push(`COMPACT_DIAGNOSTIC_YOUNGER_THAN_30D:${item.relative}`);
-      } else {
-        plans.push({ kind: "compact-diagnostic", paths: [item.relative], bytes: item.tree.bytes, fingerprints: [item.tree.fingerprint], files: item.tree.files.length });
-      }
-    });
-  }
-  const logFiles = [];
-  const artifactsRoot = path.join(root, "artifacts");
-  const collectLogs = (absolute, relative, depth) => {
-    const stat = fs.lstatSync(absolute);
-    if (stat.isSymbolicLink()) { diagnostics.push(`ORDINARY_LOG_LINK_PRESERVED:${relative}`); return; }
-    if (stat.isFile()) {
-      if (/\.log$/i.test(path.basename(relative))) logFiles.push(relative);
-      return;
-    }
-    if (!stat.isDirectory() || depth < 0) return;
-    for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
-      if (entry.isSymbolicLink()) { diagnostics.push(`ORDINARY_LOG_LINK_PRESERVED:${relative}/${entry.name}`); continue; }
-      if (relative === "artifacts" && entry.isDirectory() && !["qa", "logs", "reports"].includes(entry.name)) continue;
-      if (relative === "artifacts/reports" && entry.isDirectory() && entry.name !== "quality") continue;
-      if (relative === "artifacts/reports/quality" && entry.isDirectory() && entry.name !== "qa") continue;
-      collectLogs(path.join(absolute, entry.name), `${relative}/${entry.name}`, depth - 1);
-    }
-  };
+  const compact = compactDiagnosticPlans(root, now, tracked, references, retentionHelpers);
+  plans.push(...compact.plans);
+  diagnostics.push(...compact.diagnostics);
+  if (scope === "compact-diagnostics" || !processSafe) return { plans, diagnostics };
   try {
-    if (scope === "compact-diagnostics") return { plans, diagnostics };
-    if (!processSafe) return { plans, diagnostics };
-    assertSafeDirectoryRoot(artifactsRoot, { label: "artifacts root" });
-    for (const entry of fs.readdirSync(artifactsRoot, { withFileTypes: true })) {
-      if (entry.isSymbolicLink()) { diagnostics.push(`ORDINARY_LOG_LINK_PRESERVED:${entry.name}`); continue; }
-      if (entry.isFile() && /\.log$/i.test(entry.name)) logFiles.push(`artifacts/${entry.name}`);
-      else if (entry.isDirectory() && ["qa", "logs", "reports"].includes(entry.name)) collectLogs(path.join(artifactsRoot, entry.name), `artifacts/${entry.name}`, 7);
-    }
-    for (const relative of logFiles) {
-      const tree = treeInfo(root, relative);
-      if (isTracked(relative, tracked)) diagnostics.push(`ORDINARY_LOG_TRACKED:${relative}`);
-      else if (references.includes(relative)) diagnostics.push(`ORDINARY_LOG_REFERENCED:${relative}`);
-      else if (now - tree.newestMtime < RAW_RETENTION_MS) diagnostics.push(`ORDINARY_LOG_YOUNGER_THAN_7D:${relative}`);
-      else plans.push({ kind: "ordinary-log", paths: [relative], bytes: tree.bytes, fingerprints: [tree.fingerprint], files: tree.files.length });
-    }
-  } catch (error) { diagnostics.push(`ORDINARY_LOGS_PRESERVED:${error.message}`); }
+    const ordinaryLogs = ordinaryLogPlans({ root, now, tracked, references, retentionMs: RAW_RETENTION_MS, helpers: retentionHelpers });
+    plans.push(...ordinaryLogs.plans, ...managedArtifactPlans(root, now, tracked, references, diagnostics, retentionHelpers));
+    diagnostics.push(...ordinaryLogs.diagnostics);
+  } catch (error) { diagnostics.push(`ARTIFACT_RETENTION_PLANNING_PRESERVED:${error.message}`); }
   return { plans, diagnostics };
 }
 

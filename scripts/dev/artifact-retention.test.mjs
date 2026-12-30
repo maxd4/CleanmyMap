@@ -6,10 +6,17 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { pruneArtifactRetention, RAW_RETENTION_MS, DIAGNOSTIC_RETENTION_MS, recordDeploymentProof, resolveReferencedArtifacts } from "./artifact-retention.mjs";
+import { runArtifactsLifecycleCli } from "./artifacts-lifecycle.mjs";
+import { ARTIFACT_STORAGE_LIMITS } from "../ci/artifact-storage-policy.mjs";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
+const DAY_MS = 24 * 60 * 60 * 1000;
 const processState = { known: true, active: false };
 const deploymentProof = (digit) => ({ verified: true, sha: digit.repeat(40), deploymentId: "dpl_" + digit });
+
+test("heavy artifact blocking threshold matches the inactive retention target", () => {
+  assert.equal(ARTIFACT_STORAGE_LIMITS.blockInactiveBytes, ARTIFACT_STORAGE_LIMITS.targetInactiveBytes);
+});
 
 function seedDeploymentProofPair(root) {
   recordDeploymentProof(root, deploymentProof("1"));
@@ -200,6 +207,10 @@ test("publication archives expire beyond the protected recent window but preserv
   const root = fixture();
   const now = Date.now();
   try {
+    write(root, "seed.txt", "fixture head\n");
+    execFileSync("git", ["add", "seed.txt"], { cwd: root });
+    execFileSync("git", ["-c", "user.name=Artifact retention test", "-c", "user.email=artifact-retention@example.invalid", "commit", "--quiet", "-m", "seed"], { cwd: root });
+    const currentSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
     const coverageShas = [
       "1000000000000000000000000000000000000001",
       "1000000000000000000000000000000000000002",
@@ -224,6 +235,7 @@ test("publication archives expire beyond the protected recent window but preserv
       return write(root, relative, JSON.stringify(document), ageMs);
     };
     for (const [index, sha] of coverageShas.entries()) writeProof("coverage-publication", sha, (60 - index * 8) * 24 * 60 * 60 * 1000);
+    writeProof("coverage-publication", currentSha, 90 * 24 * 60 * 60 * 1000);
     for (const [index, sha] of duplicationShas.entries()) writeProof("duplication-publication", sha, (60 - index * 8) * 24 * 60 * 60 * 1000);
     writeProof("duplication-publication", trackedSha, 60 * 24 * 60 * 60 * 1000);
     write(root, `artifacts/duplication-publication/${trackedSha}/tracked-source.json`, "versioned\n");
@@ -236,6 +248,8 @@ test("publication archives expire beyond the protected recent window but preserv
     const proofValidators = createFixtureProofValidators(root);
     const dry = pruneArtifactRetention({ root, now, proofValidators, getProcessState: () => processState, logger: () => {} });
     assert.equal(dry.plans.some((plan) => plan.paths.includes("artifacts/coverage-publication/" + coverageShas[0])), false);
+    assert.equal(dry.plans.some((plan) => plan.paths.includes(`artifacts/coverage-publication/${currentSha}`)), false);
+    assert.equal(dry.diagnostics.includes(`PUBLICATION_ARCHIVE_CURRENT_SHA:artifacts/coverage-publication/${currentSha}`), true);
     assert.equal(dry.diagnostics.some((entry) => entry === "PUBLICATION_ARCHIVE_REFERENCED:artifacts/coverage-publication/" + coverageShas[0]), true);
     assert.equal(dry.plans.some((plan) => plan.paths.includes("artifacts/duplication-publication/" + duplicationShas[0])), true);
     assert.equal(dry.plans.some((plan) => plan.paths.includes("artifacts/coverage-publication/3000000000000000000000000000000000000001")), false);
@@ -249,6 +263,108 @@ test("publication archives expire beyond the protected recent window but preserv
     assert.equal(fs.existsSync(path.join(root, "artifacts/duplication-publication", duplicationShas[0])), false);
     assert.equal(fs.existsSync(path.join(root, "artifacts/coverage-publication", coverageShas[3])), true);
     assert.equal(fs.existsSync(path.join(root, "artifacts/duplication-publication", trackedSha)), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("bounded artifact retention simulates then purges expired generated entries without touching protected data", () => {
+  const root = fixture();
+  const oldAge = 45 * 24 * 60 * 60 * 1000;
+  const references = new Set(["artifacts/validation/targeted-coverage/node-referenced", "artifacts/sql-proof-referenced.json"]);
+  const getReferences = () => ({ includes: (relative) => [...references].some((item) => item === relative || item.startsWith(`${relative}/`) || relative.startsWith(`${item}/`)) });
+  const writeCompleteAudit = (sha, runId, ageMs) => {
+    const generatedAt = new Date(Date.now() - ageMs).toISOString();
+    const auditReport = { status: "PASS", audits: [{ audit: "complexity", status: "PASS" }] };
+    const files = [
+      [`all--${runId}--manifest.json`, { schemaVersion: 1, audit: "all", auditedHead: sha, runId, generatedAt, status: "PASS" }],
+      [`all--${runId}--report.json`, auditReport],
+      [`all--${runId}--summary.md`, "# complete\n"],
+      [`complexity--${runId}--manifest.json`, { schemaVersion: 1, audit: "complexity", auditedHead: sha, runId, generatedAt, status: "PASS" }],
+      [`complexity--${runId}--report.json`, { status: "PASS" }],
+      [`complexity--${runId}--summary.md`, "# complexity\n"],
+    ];
+    for (const [name, content] of files) write(root, `artifacts/quality-audits/${sha}/${name}`, typeof content === "string" ? content : JSON.stringify(content), ageMs);
+  };
+  try {
+    const cachePaths = Array.from({ length: 4 }, (_, index) => {
+      const digest = String(index + 1).repeat(64);
+      return `artifacts/quality-analysis-cache/import-graph-${digest}.json`;
+    });
+    cachePaths.forEach((relative, index) => write(root, relative, `cache-${index}`, index * 1_000));
+
+    const oldAuditSha = "a".repeat(40);
+    const latestAuditSha = "b".repeat(40);
+    writeCompleteAudit(oldAuditSha, "run-old", oldAge);
+    writeCompleteAudit(latestAuditSha, "run-latest", 60 * 60 * 1000);
+
+    write(root, "artifacts/validation/targeted-coverage/node-old/coverage.json", "old", oldAge);
+    write(root, "artifacts/validation/targeted-coverage/node-new/coverage.json", "new");
+    write(root, "artifacts/validation/targeted-coverage/node-referenced/coverage.json", "referenced", oldAge);
+
+    const sqlOld = "artifacts/sql-proof-old.json";
+    const sqlReferenced = "artifacts/sql-proof-referenced.json";
+    const lotOld = "artifacts/lot02-old/summary.json";
+    const tracked = "artifacts/ci-evidence-tracked.txt";
+    const backup = "artifacts/backups/quality-full-old.log";
+    const oldRemove = "artifacts/..lifecycle.lock.remove-12345678-1234-1234-1234-123456789abc";
+    const recentRemove = "artifacts/..lifecycle.lock.remove-22345678-1234-1234-1234-123456789abc";
+    write(root, sqlOld, "expired", oldAge);
+    write(root, sqlReferenced, "referenced", oldAge);
+    write(root, lotOld, "expired", oldAge);
+    write(root, tracked, "tracked", oldAge);
+    write(root, backup, "backup", oldAge);
+    write(root, oldRemove, "orphan", oldAge);
+    write(root, recentRemove, "recent orphan", 60 * 60 * 1000);
+    write(root, "artifacts/logs/quality-full-old.log", "expired log", oldAge);
+    const symlinkTarget = path.join(root, "outside-target.txt");
+    const symlinkPath = path.join(root, "artifacts", "sql-proof-linked");
+    fs.writeFileSync(symlinkTarget, "outside");
+    try { fs.symlinkSync(symlinkTarget, symlinkPath); } catch { /* symlink creation may be unavailable on this host */ }
+    const hasSymlink = fs.existsSync(symlinkPath) || (() => { try { fs.lstatSync(symlinkPath); return true; } catch { return false; } })();
+    execFileSync("git", ["add", "--", tracked], { cwd: root });
+
+    const dry = pruneArtifactRetention({ root, now: Date.now(), getProcessState: () => processState, getReferences, logger: () => {} });
+    assert.ok(dry.plans.some((plan) => plan.paths.includes(cachePaths[3])));
+    assert.ok(dry.plans.some((plan) => plan.paths.includes(`artifacts/quality-audits/${oldAuditSha}`)));
+    assert.ok(dry.plans.some((plan) => plan.paths.includes("artifacts/validation/targeted-coverage/node-old")));
+    assert.ok(dry.plans.some((plan) => plan.paths.includes(sqlOld)));
+    assert.ok(dry.plans.some((plan) => plan.paths.includes(lotOld.split("/").slice(0, 2).join("/"))));
+    assert.ok(dry.plans.some((plan) => plan.paths.includes(oldRemove)));
+    assert.ok(dry.plans.some((plan) => plan.paths.includes("artifacts/logs/quality-full-old.log")));
+    assert.equal(dry.plans.some((plan) => plan.paths.includes(sqlReferenced)), false);
+    assert.equal(dry.plans.some((plan) => plan.paths.includes(tracked)), false);
+    assert.equal(dry.plans.some((plan) => plan.paths.includes(backup)), false);
+    assert.equal(dry.plans.some((plan) => plan.paths.includes(recentRemove)), false);
+    if (hasSymlink) assert.equal(dry.plans.some((plan) => plan.paths.includes("artifacts/sql-proof-linked")), false);
+    assert.equal(fs.existsSync(path.join(root, cachePaths[0])), true);
+
+    const applied = pruneArtifactRetention({ root, now: Date.now(), apply: true, getProcessState: () => processState, getReferences, logger: () => {} });
+    assert.ok(applied.deleted.some((plan) => plan.paths.includes(cachePaths[3])));
+    assert.ok(applied.deleted.some((plan) => plan.paths.includes(`artifacts/quality-audits/${oldAuditSha}`)));
+    assert.ok(applied.deleted.some((plan) => plan.paths.includes("artifacts/validation/targeted-coverage/node-old")));
+    assert.ok(applied.deleted.some((plan) => plan.paths.includes(oldRemove)));
+    assert.equal(fs.existsSync(path.join(root, cachePaths[0])), true);
+    assert.equal(fs.existsSync(path.join(root, cachePaths[3])), false);
+    assert.equal(fs.existsSync(path.join(root, `artifacts/quality-audits/${latestAuditSha}`)), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/validation/targeted-coverage/node-new")), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/validation/targeted-coverage/node-referenced")), true);
+    assert.equal(fs.existsSync(path.join(root, sqlReferenced)), true);
+    assert.equal(fs.existsSync(path.join(root, tracked)), true);
+    assert.equal(fs.existsSync(path.join(root, backup)), true);
+    assert.equal(fs.existsSync(path.join(root, recentRemove)), true);
+
+    const active = pruneArtifactRetention({ root, now: Date.now(), getProcessState: () => ({ known: true, active: true }), getReferences, logger: () => {} });
+    assert.equal(active.plans.length, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("artifact cleaner dry-run is explicit and cannot be combined with apply", () => {
+  const root = fixture();
+  const target = "artifacts/sql-proof-expired.json";
+  try {
+    write(root, target, "preserve during simulation", 45 * DAY_MS);
+    assert.throws(() => runArtifactsLifecycleCli(["--dry-run", "--apply"], { root }), /Choisir --dry-run/);
+    runArtifactsLifecycleCli(["--dry-run"], { root });
+    assert.equal(fs.existsSync(path.join(root, target)), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

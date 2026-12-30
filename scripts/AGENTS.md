@@ -102,6 +102,8 @@ Si `publish:main` échoue à cause d'un commit local concurrent absent de `origi
 
 Avant toute création d’un commit attribué, lancer `npm run check:lot-quality -- --base-ref=<base> --files=<chemins-exacts>` sur les seuls fichiers du lot, corriger les nouvelles violations complexity/functionLength et top-heavy, puis corriger chaque signal quality-gaming ou démontrer et consigner son faux positif. `commitCandidate` relance systématiquement ce contrôle sur son candidat isolé et bloque le commit si une violation subsiste. Les exemptions quality-gaming sont ciblées par code de finding et chemin exact, exigent une raison non vide et ne s’appliquent qu’au finding réellement observé; `gate-owner-modified` et `active-doc-exclusion` ne sont jamais exemptibles. L’ancienne `qualityDeltaExemptionReason` ne vise que la marge de refactor top-heavy REVIEW et reste dans la preuve d’attribution. Aucune exemption ne contourne complexity, seuils/top-heavy ou les autres moteurs. Les hooks Git restent inchangés et ne lancent aucun de ces moteurs.
 
+Pour les gros lots, garder `--files` limité à l’inventaire attribué, sans ajouter les fichiers devenus dirty ensuite; `LOT_QUALITY_TIMINGS=1` affiche les durées des moteurs sans changer le verdict ni la sortie par défaut. Les moteurs ESLint ciblés peuvent tourner en parallèle, mais l’analyse typée différentielle s’exécute après eux et ne relit la base que pour les fichiers modifiés qui ont encore un finding `TYPE_SAFETY` après changement.
+
 - Distinguer `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`, `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE`. Réutiliser une preuve uniquement si ses entrées correspondent.
 - `run-validation-mode --auto-publish` exige `--candidate-patch-file` avec les seuls hunks attribués et
   `--candidate-file` avec leurs chemins exacts. Construire l'index isolé depuis `HEAD` . Le patch seul ne
@@ -422,7 +424,7 @@ intent neuf préalable et passe par `publish:main`.
 
 ## Contrat de quotas par famille (artifacts v2)
 
-Les nouvelles écritures utilisent exclusivement les dix familles canoniques
+Les nouvelles écritures utilisent exclusivement les familles canoniques
 déclarées par `ARTIFACT_FAMILY_POLICIES` dans
 `scripts/ci/candidate-lifecycle.mjs`. Toute sortie persistante réserve sa
 taille maximale avant création avec `reserveArtifactFamily`, sous
@@ -435,19 +437,21 @@ supprimer manuellement une réservation, contourner ce contrat par un autre
 chemin ou déplacer une sortie hors famille.
 
 Plafonds d'admission : validation 1 024 Mio; CI 768 Mio; Playwright 512 Mio;
-quality-audits 512 Mio; coverage-publication 768 Mio; duplication-publication
-256 Mio; reports 768 Mio; logs 512 Mio; backups 1 024 Mio; exports 1 024 Mio.
-Le plafond couvre les fichiers conservés, preuves protégées incluses; les runs
-actifs ont leur monitor séparé. Les rétentions sont : temporaires validation
-supprimés en fin de run, résidus après 24 h; CI 7 jours/2 runs, diagnostics
-compacts 30 jours/10 runs; Playwright 7 jours/2 runs; audits 3 SHA/2 runs par
-type/SHA; publications au moins 30 jours, SHA courant et trois SHA récents,
-observations de couverture 2 par scope/SHA; rapports 30 jours/3 runs par
-domaine/type; logs 7 jours, 32 Mio par fichier et 128 Mio par type; backups
-sans effacement générique; exports 30 jours/3 par type uniquement si leur owner
-les qualifie de régénérables. La rétention est une borne maximale, pas une
-permission de supprimer une preuve, un chemin suivi, une donnée liée ou un
-owner ambigu.
+quality-analysis-cache 80 Mio/3 fichiers; quality-audits 1 024 Mio;
+coverage-publication 384 Mio; duplication-publication 128 Mio; reports 768 Mio;
+logs 512 Mio; backups 1 024 Mio; exports 1 024 Mio.
+Le plafond couvre les preuves gardées; les runs actifs ont leur monitor.
+Rétention : validation temporaire fin de run/résidus 24 h; CI 7 j/2, diagnostics
+30 j/2; Playwright 7 j/2; cache 3 j/3/80 Mio; audits dernier complet+SHA courant
++références, max 1 024 Mio; couverture SHA courant+3/384 Mio; duplication
+2 SHA/128 Mio; rapports 30 j/3; logs 7 j, 32 Mio/fichier, 128 Mio/type;
+backups sans purge; exports 30 j/3 si régénérables. Racines historiques bornées :
+`quality-structure`, `audit-runs`, `architecture-import-graph`,
+`repository-inventory`, `audit-exports`, `quality-hardening`,
+`classification-comparison`. `sql-proof-*`, `supabase-proof-*`, `lot*-*`,
+`ci-run-*`, `ci-evidence-*` expirent à 7 j; `tmp` et `.remove-*` à 24 h.
+
+`artifacts:clean -- --dry-run` simule; `--apply` purge. `prepareHeavyArtifactBudget` purge sous verrou et bloque au-delà de 3 Gio inactifs. Les chemins suivis, référencés, actifs, ambigus, symboliques et `backups/` restent protégés.
 Le générateur `assemble-impact-report.mjs` écrit uniquement sous
 `artifacts/reports/product/current/` et réserve jusqu'à 16 Mio avant de créer
 ou remplacer le rapport.
