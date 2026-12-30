@@ -2,13 +2,14 @@
 
 ## Fiche canonique
 
-- **Route** : `/admin/godmode`
+- **Route** : `/admin/console`
 - **Fichier(s) source(s)** :
-- `apps/web/src/app/(app)/admin/godmode/page.tsx`
+- `apps/web/src/app/(app)/admin/console/page.tsx`
 - **Type fonctionnel** : administration
 - **Famille / bloc fonctionnel** : Admin & Super-admin (hors bloc)
 - **Statut** : technique
 - **Contexte nécessaire** : Compte connecté, profil `max` uniquement
+- **Compatibilité** : `/admin/godmode` redirige en `308` vers `/admin/console` ; la cible conserve le contrôle serveur du rôle actif `max`.
 - **Objectif utilisateur principal** : Accéder à la sous-partie cachée de l'administration pour les arbitrages sensibles.
 - **Action principale attendue** : Consulter la console avancée ou agir sur une ressource critique.
 - **Palette attendue** : amber / brun sombre
@@ -52,5 +53,5 @@ conserve sa garde max côté serveur.
 
 ## Notes d'audit
 
-- Cette fiche est la source de vérité canonique pour la sous-partie cachée `/admin/godmode`.
+- Cette fiche est la source de vérité canonique pour la sous-partie cachée `/admin/console`.
 - Les dossiers legacy de `documentation/pages_site/` restent lisibles pour transition, mais ils ne sont plus la référence principale.

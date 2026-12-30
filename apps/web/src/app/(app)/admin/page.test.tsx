@@ -194,7 +194,7 @@ describe("/admin selective loading and role boundaries", () => {
     ]) {
       expect(adminMarkup).toContain(`href="${href}"`);
     }
-    expect(adminMarkup).not.toContain('href="/admin/godmode"');
+    expect(adminMarkup).not.toContain('href="/admin/console"');
     expect(adminMarkup).not.toContain('href="/admin/brigade-verte"');
 
     mocks.getCurrentUserIdentity.mockResolvedValueOnce({
@@ -207,7 +207,7 @@ describe("/admin selective loading and role boundaries", () => {
     );
     expect(maxMarkup).toContain('href="/admin/forms"');
     expect(maxMarkup).toContain('href="/partners/dashboard"');
-    expect(maxMarkup).not.toContain('href="/admin/godmode"');
+    expect(maxMarkup).not.toContain('href="/admin/console"');
     expect(maxMarkup).not.toContain('href="/admin/brigade-verte"');
   });
 });

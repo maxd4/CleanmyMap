@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AdminCreatorConsole } from "@/components/admin/admin-creator-console";
 import { getCurrentUserIdentity, getCurrentUserActiveRole } from "@/lib/authz";
 
-export default async function GodModeAdminPage() {
+export default async function AdminConsolePage() {
   const [identity, role] = await Promise.all([
     getCurrentUserIdentity().catch(() => null),
     getCurrentUserActiveRole().catch(() => "anonymous"),

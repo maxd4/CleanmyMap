@@ -38,7 +38,7 @@ utilisateur non connecté ou d'un autre rôle reçoit `notFound()`.
 
 ### Godmode
 
-`/admin/godmode` reste réservé au profil actif `max` et son CTA apparaît dans
+`/admin/console` reste réservé au profil actif `max` et son CTA apparaît dans
 Administration avancée.
 
 ## Snapshots

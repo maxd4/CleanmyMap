@@ -49,7 +49,7 @@
 
 ### Administration avancée
 
-Dans Outils (`/admin?tab=tools`), admin et max ont les CTA Feature flags, XP Audit, Relations institutionnelles, Revue des partenaires, Banque de quiz et Services & santé. Dans Avancé (`/admin?tab=advanced`), les CTA Contrôle système et Brigade Verte sont réservés au rôle actif max. Chaque destination conserve son propre contrôle serveur ; ces liens ne confèrent aucune permission. Le cockpit vérifie session puis rôle actif avant de lire les sources propres à l'onglet. `/admin/godmode` autonome n'est pas modifié par ce lot.
+Dans Outils (`/admin?tab=tools`), admin et max ont les CTA Feature flags, XP Audit, Relations institutionnelles, Revue des partenaires, Banque de quiz et Services & santé. Dans Avancé (`/admin?tab=advanced`), les CTA Contrôle système et Brigade Verte sont réservés au rôle actif max. Chaque destination conserve son propre contrôle serveur ; ces liens ne confèrent aucune permission. Le cockpit vérifie session puis rôle actif avant de lire les sources propres à l'onglet. L'accès autonome `/admin/console` reste réservé au rôle actif `max`; l'ancienne URL `/admin/godmode` redirige définitivement vers cette cible.
 
 ### Boîte créateur unifiée et réponse privée
 
