@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireAuthenticatedAccessMock = vi.hoisted(() => vi.fn());
-const getCurrentUserActiveRoleMock = vi.hoisted(() => vi.fn());
 const getSupabaseServerClientMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/authz", () => ({
-  getCurrentUserActiveRole: getCurrentUserActiveRoleMock,
   requireAuthenticatedAccess: requireAuthenticatedAccessMock,
 }));
 
@@ -92,7 +90,6 @@ describe("readAuthorizedMission", () => {
       ok: true,
       userId: "owner-1",
     });
-    getCurrentUserActiveRoleMock.mockResolvedValue("benevole");
   });
 
   it("refuse un anonyme avant toute résolution de rôle ou lecture Supabase", async () => {
@@ -107,7 +104,6 @@ describe("readAuthorizedMission", () => {
       status: 401,
       error: "Unauthorized",
     });
-    expect(getCurrentUserActiveRoleMock).not.toHaveBeenCalled();
     expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
   });
 
@@ -149,24 +145,9 @@ describe("readAuthorizedMission", () => {
     expect(supabase.missionBuilder.select.mock.calls[0][0]).not.toContain("created_by");
   });
 
-  it.each(["admin", "max"] as const)(
-    "autorise le profil privilégié %s après lecture de volunteer_id",
-    async (role) => {
-      getCurrentUserActiveRoleMock.mockResolvedValue(role);
-      installSupabaseFixture({
-        mission: { ...missionFixture, volunteer_id: "other-user" },
-      });
-
-      await expect(readAuthorizedMission("mission-1")).resolves.toMatchObject({
-        kind: "ok",
-      });
-    },
-  );
-
-  it.each(["benevole", "coordinateur", "scientifique", "entreprise", "elu"] as const)(
-    "refuse le profil ordinaire %s d'une mission tierce sans lire les GPS",
-    async (role) => {
-      getCurrentUserActiveRoleMock.mockResolvedValue(role);
+  it.each(["benevole", "coordinateur", "scientifique", "entreprise", "elu", "admin", "max"] as const)(
+    "refuse %s sur une mission tierce sans lire les GPS",
+    async () => {
       const supabase = installSupabaseFixture({
         mission: { ...missionFixture, volunteer_id: "other-user" },
       });

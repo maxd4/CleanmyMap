@@ -1,5 +1,4 @@
-import { getCurrentUserActiveRole, requireAuthenticatedAccess } from "@/lib/authz";
-import { isAdminLikeProfile, toProfile } from "@/lib/profiles";
+import { requireAuthenticatedAccess } from "@/lib/authz";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { MissionStatus } from "@/components/missions/mission-page-contract";
 
@@ -58,9 +57,6 @@ export async function readAuthorizedMission(
     };
   }
 
-  const role = await getCurrentUserActiveRole();
-  const isPrivileged =
-    role !== "anonymous" && isAdminLikeProfile(toProfile(role));
   const supabase = getSupabaseServerClient(true);
 
   const missionResult = await supabase
@@ -81,7 +77,7 @@ export async function readAuthorizedMission(
   }
 
   const isOwner = missionRecord.volunteer_id === authentication.userId;
-  if (!isOwner && !isPrivileged) {
+  if (!isOwner) {
     return { kind: "forbidden" };
   }
 
