@@ -1,6 +1,6 @@
 begin;
 
-select plan(14);
+select plan(16);
 
 create function pg_temp.policy_query_has_auth_initplan(p_query text)
 returns boolean
@@ -47,6 +47,12 @@ select ok(pg_temp.policy_query_has_auth_initplan(
 select ok(pg_temp.policy_query_has_auth_initplan(
   'delete from public.personal_ai_declarations'),
   'personal_ai_declarations delete policy evaluates its Clerk JWT through an initplan');
+select ok(pg_temp.policy_query_has_auth_initplan(
+  'select * from public.personal_ai_monthly_budgets limit 1'),
+  'personal_ai_monthly_budgets owner policy evaluates its Clerk JWT through an initplan');
+select ok(pg_temp.policy_query_has_auth_initplan(
+  'select * from public.personal_ai_scientific_revisions limit 1'),
+  'personal_ai_scientific_revisions owner policy evaluates its Clerk JWT through an initplan');
 
 select ok(
   not has_table_privilege('authenticated', 'public.personal_ai_declarations', 'insert'),

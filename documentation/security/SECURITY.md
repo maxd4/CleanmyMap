@@ -194,6 +194,44 @@ sont exclus de la production. Une fonction conservée est soumise aux contrôles
 AuthN/AuthZ, secrets, requêtes sortantes et défaillance bornée applicables ;
 le catalogue distant et les sources sont vérifiés sans appel de test en production.
 
+Les six RPC `SECURITY DEFINER` signalées par les lints Supabase `0028` et `0029`
+sont des exceptions documentées, car leur contrat expose une projection filtrée
+ou une lecture d'identité explicitement autorisée :
+
+- `actions_map_feed(...)` est exécutable par `anon` et `authenticated`. Sa
+  fonction fixe `search_path` à `public, pg_catalog`, limite les lignes aux
+  actions publiques visibles/admissibles et aux lieux validés/nettoyés, borne
+  la taille de page et passe notes et données de préparation par des
+  projections publiques explicites. Le `SECURITY DEFINER` permet de servir
+  cette projection sans accorder aux clients un accès direct aux tables sources.
+- `action_pollution_score_references_v2()`,
+  `action_collection_reference_averages_v1()` et
+  `action_collection_reference_averages_v2()` sont accessibles aux mêmes rôles
+  et publient uniquement des agrégats issus de versions courantes admissibles
+  d'actions publiques, avec bornes de valeurs et masquage des échantillons
+  insuffisants selon chaque contrat.
+- `action_collection_context_reference_averages_v1()` est accessible à ces
+  rôles comme wrapper sans argument qui délègue à l'implémentation datée,
+  non exécutable par `anon` ni `authenticated`. Le wrapper fixe
+  `search_path` à `pg_catalog, public`; la version datée conserve
+  `SECURITY INVOKER` et reste réservée au `service_role`.
+- `list_authorized_action_discussions(p_before_updated_at, p_before_id,
+  p_limit)` est exécutable par `authenticated` seulement et fixe
+  `search_path` à `pg_catalog`. Elle requiert un rôle `authenticated` et un
+  `sub` Clerk, puis délègue à la projection privée avec `is_admin = false`;
+  l'absence d'identité retourne une page vide. Le rôle profilé ne confère pas
+  de privilège administrateur à cet appel.
+
+Les lints [`0028`](https://supabase.com/docs/guides/observability/advisors?queryGroups=lint&lint=0028_anon_security_definer_function_executable)
+(`anon`) et [`0029`](https://supabase.com/docs/guides/observability/advisors?queryGroups=lint&lint=0029_authenticated_security_definer_function_executable)
+(`authenticated`) signalent l'exposition d'une fonction `SECURITY DEFINER`;
+ils ne prouvent pas seuls une vulnérabilité, mais ne sont pas supprimés par
+une justification documentaire. Pour ces RPC conçues comme surfaces publiques,
+l'exposition reste intentionnelle tant que les filtres, limites, projections,
+privilèges et `search_path` ci-dessus restent vérifiés. Ne pas révoquer un
+grant ou convertir en `SECURITY INVOKER` sans réexaminer les consommateurs et
+la frontière de données.
+
 ## API
 
 Chaque route sensible doit vérifier son propre contrat d'accès.
