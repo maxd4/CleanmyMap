@@ -2,9 +2,10 @@
 
 ## Fiche canonique
 
-- **Route** : `/prints/report`
+- **Route** : `/impressions/rapport`
+- **Compatibilité** : `/prints/report` redirige en `308` vers cette route. La cible reste protégée par session Clerk et non indexable.
 - **Fichier(s) source(s)** :
-- `apps/web/src/app/(app)/prints/report/page.tsx`
+- `apps/web/src/app/(app)/impressions/rapport/page.tsx`
 - **Type fonctionnel** : rapport / export
 - **Famille / bloc fonctionnel** : Print & Export (hors bloc)
 - **Statut** : standalone

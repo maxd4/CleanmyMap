@@ -8,12 +8,13 @@
 
 ## Fiche canonique
 
-- **Route** : `/prints/brigade-verte`
+- **Route** : `/impressions/brigade-verte`
+- **Compatibilité** : `/prints/brigade-verte` redirige en `308` vers cette route. La cible reste protégée par session Clerk, éligibilité et `noindex`.
 - **Famille documentaire** : `10-print-export`
 - **Famille visuelle** : impression
 - **Accès runtime** : `protected` par le Proxy Clerk et la page serveur ;
   deux preuves vérifiées requises, `X-Robots-Tag: noindex, nofollow, noarchive`
-- **Source principale** : `apps/web/src/app/(app)/prints/brigade-verte/page.tsx`
+- **Source principale** : `apps/web/src/app/(app)/impressions/brigade-verte/page.tsx`
 - **Preuve** : lecture statique du runtime publié au SHA `d205aff9f34c99a10969ee64fff5e7fcff47e098`, 29 novembre 2026 ; rendu navigateur non exécuté.
 
 ## Utilité et accès

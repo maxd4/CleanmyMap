@@ -82,7 +82,7 @@ function MonthlyResults({ data }: { data: MonthlyAnalyticsPoint[] }) {
 
 export default async function PrintReportPage() {
   const { userId } = await getSafeAuthSession();
-  const pageFamily = resolvePageFamily("/prints/report");
+  const pageFamily = resolvePageFamily("/impressions/rapport");
   const heading = <div className="print:hidden"><PageHeader family={pageFamily} title="Rapport d'impact imprimable" subtitle="Synthèse documentaire des données disponibles, distincte du PDF officiel généré dans Rapports." /></div>;
 
   if (!userId) {
