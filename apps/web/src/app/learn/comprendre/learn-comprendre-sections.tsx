@@ -68,7 +68,7 @@ export function LearnScaleSection({ locale }: { locale: Locale }) {
           <p className="cmm-text-body">{fr ? "Cette estimation illustre un risque de pollution, pas une économie d’eau." : "This estimate illustrates a pollution risk, not water savings."}</p>
           <div className="flex flex-wrap gap-2">
             <CmmButton href="/methodologie" tone="secondary" size="sm">{fr ? "Facteurs et limites" : "Factors and limitations"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
-            <CmmButton href="/learn/sentrainer?mode=tri-securite" tone="secondary" size="sm">{fr ? "Réviser le tri et l’eau" : "Review sorting and water"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
+            <CmmButton href="/learn/s-entrainer?mode=tri-securite" tone="secondary" size="sm">{fr ? "Réviser le tri et l’eau" : "Review sorting and water"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
           </div>
         </CmmCard>
         <CmmCard tone="family" className="space-y-3">
@@ -77,7 +77,7 @@ export function LearnScaleSection({ locale }: { locale: Locale }) {
           <p className="cmm-text-body">{fr ? "Une consommation électrique et les émissions associées dépendent d'unités et d'hypothèses distinctes. Explorez le calculateur d'empreinte IA et ses incertitudes." : "Electricity use and associated emissions depend on different units and assumptions. Explore the AI footprint calculator and its uncertainties."}</p>
           <div className="flex flex-wrap gap-2">
             <CmmButton href="/reports?tab=empreinte-ia" tone="secondary" size="sm">{fr ? "Ouvrir le calculateur d'empreinte IA" : "Open the AI footprint calculator"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
-            <CmmButton href="/learn/sentrainer?mode=donnees-scientifiques" tone="secondary" size="sm">{fr ? "Réviser les repères scientifiques" : "Review scientific concepts"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
+            <CmmButton href="/learn/s-entrainer?mode=donnees-scientifiques" tone="secondary" size="sm">{fr ? "Réviser les repères scientifiques" : "Review scientific concepts"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
           </div>
         </CmmCard>
       </div>

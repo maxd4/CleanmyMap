@@ -88,4 +88,4 @@ La vue `Graphiques` réutilise exclusivement les engagements et classifications 
 ## Accès contextuel
 
 La carte « Ordres de grandeur » fournit un accès à Climat et planète (/sections/climate).
-Les cartes sur l’eau et le recyclage et sur l’énergie et l’IA renvoient aussi aux modes existants de révision Tri & sécurité (`/learn/sentrainer?mode=tri-securite`) et Données scientifiques (`/learn/sentrainer?mode=donnees-scientifiques`).
+Les cartes sur l’eau et le recyclage et sur l’énergie et l’IA renvoient aussi aux modes existants de révision Tri & sécurité (`/learn/s-entrainer?mode=tri-securite`) et Données scientifiques (`/learn/s-entrainer?mode=donnees-scientifiques`).

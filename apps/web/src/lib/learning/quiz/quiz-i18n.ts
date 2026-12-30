@@ -471,7 +471,7 @@ const QUIZ_SOURCE_TYPE_COPY: Record<string, QuizUiCopyKey> = {
 
 const QUIZ_REVIEW_TARGET_COPY: Record<string, { label: QuizUiCopyKey; reason: QuizUiCopyKey }> = {
   "/learn/comprendre": { label: "reviewTarget.understand", reason: "reviewReason.understand" },
-  "/learn/sentrainer": { label: "reviewTarget.practice", reason: "reviewReason.practice" },
+  "/learn/s-entrainer": { label: "reviewTarget.practice", reason: "reviewReason.practice" },
   "/sections/recycling": { label: "reviewTarget.sortingGuide", reason: "reviewReason.sortingGuide" },
   "/methodologie": { label: "reviewTarget.methodology", reason: "reviewReason.methodology" },
 };

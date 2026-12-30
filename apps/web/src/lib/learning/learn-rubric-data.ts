@@ -86,7 +86,7 @@ const LEARN_OVERVIEW_CARD_DEFINITIONS: LearnCardDefinition[] = [
   },
   {
     id: "learn-sentrainer",
-    href: "/learn/sentrainer",
+    href: "/learn/s-entrainer",
     tone: "cyan",
     motif: "quiz",
     copy: {

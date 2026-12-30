@@ -5,7 +5,7 @@ import { LEARN_OVERVIEW_CARDS, LEARN_PRACTICE_LINKS } from "./learn-rubric-data"
 
 const EXPECTED_OVERVIEW_ROUTES = [
   "/learn/comprendre",
-  "/learn/sentrainer",
+  "/learn/s-entrainer",
   "/learn/bonnes-pratiques",
 ];
 

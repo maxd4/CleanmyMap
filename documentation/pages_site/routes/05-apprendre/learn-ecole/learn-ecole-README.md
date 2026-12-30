@@ -71,12 +71,12 @@ Ces valeurs viennent du code actuel et doivent être mises à jour si le contrat
 ## CTA principaux
 
 ```txt
-/learn/sentrainer?mode=ecole&level=6e&format=quiz-30
-/learn/sentrainer?mode=ecole&level=5e&format=quiz-30
-/learn/sentrainer?mode=ecole&level=4e&format=quiz-30
-/learn/sentrainer?mode=ecole&level=3e&format=quiz-30
-/learn/sentrainer?mode=ecole&level=4e&format=atelier-60
-/learn/sentrainer?mode=demo
+/learn/s-entrainer?mode=ecole&level=6e&format=quiz-30
+/learn/s-entrainer?mode=ecole&level=5e&format=quiz-30
+/learn/s-entrainer?mode=ecole&level=4e&format=quiz-30
+/learn/s-entrainer?mode=ecole&level=3e&format=quiz-30
+/learn/s-entrainer?mode=ecole&level=4e&format=atelier-60
+/learn/s-entrainer?mode=demo
 ```
 
 Le lien de retour du kit utilise `/learn/bonnes-pratiques`, la page publique

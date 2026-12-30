@@ -105,7 +105,7 @@ describe("quiz bank contract", () => {
         const derivedTarget = getQuizReviewTarget(question.category, question.reviewTarget ?? question.review, question.reasoningType);
         return [
           "/learn/comprendre",
-          "/learn/sentrainer",
+          "/learn/s-entrainer",
           "/learn/bonnes-pratiques",
           "/methodologie",
           "/sections/recycling",

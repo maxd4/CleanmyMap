@@ -29,7 +29,7 @@ export const QUIZ_REVIEW_TARGETS = {
   },
   sentrainer: {
     label: "S'entraîner",
-    href: "/learn/sentrainer",
+    href: "/learn/s-entrainer",
   },
   bonnes_pratiques: {
     label: "Bonnes pratiques",
@@ -57,7 +57,7 @@ const REVIEW_TARGET_FOLLOW_UP_BY_HREF: Record<
     modeId: "donnees-scientifiques",
     reason: "Cette rubrique remet le cadre avant de repartir sur des questions plus ciblées.",
   },
-  "/learn/sentrainer": {
+  "/learn/s-entrainer": {
     modeId: "mixte",
     reason: "Une session mêlée permet de vérifier si le réflexe tient sans indice.",
   },

@@ -28,7 +28,7 @@ export default function LearnComprendrePageContent({ publishedPolicies, presiden
       backLabel={{ fr: "Retour au sommaire", en: "Back to summary" }}
       accent="yellow"
       showVisualPanel={false}
-      cta={{ href: "/learn/sentrainer", label: { fr: "S'entraîner", en: "Practise" }, tone: "primary" }}
+      cta={{ href: "/learn/s-entrainer", label: { fr: "S'entraîner", en: "Practise" }, tone: "primary" }}
     >
       <LearnPageVisitTracker pageId="comprendre" />
       <LearnComprendreTabs locale={locale} publishedPolicies={publishedPolicies} presidentialArchive={presidentialArchive} />

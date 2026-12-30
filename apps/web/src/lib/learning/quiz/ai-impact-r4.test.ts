@@ -99,7 +99,7 @@ describe("R4 scientific learning questions", () => {
     expect(aiQuestions.every((question) => matchesQuizAccessType("donnees-scientifiques", question))).toBe(true);
     expect(scientificQuestions.every((question) => matchesQuizAccessType("donnees-scientifiques", question))).toBe(true);
     for (const question of r4Questions) {
-      expect(["/learn/comprendre", "/learn/sentrainer", "/learn/bonnes-pratiques", "/sections/recycling"], question.id).toContain(
+      expect(["/learn/comprendre", "/learn/s-entrainer", "/learn/bonnes-pratiques", "/sections/recycling"], question.id).toContain(
         getQuizReviewTarget(question.category, question.reviewTarget, question.reasoningType).href,
       );
     }

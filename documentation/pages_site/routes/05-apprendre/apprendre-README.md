@@ -31,7 +31,7 @@ Le runtime possède des pages :
 /learn/bonnes-pratiques
 /learn/comprendre
 /learn/ecole
-/learn/sentrainer
+/learn/s-entrainer
 /learn/empreinte-ia
 ```
 
