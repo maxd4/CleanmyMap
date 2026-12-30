@@ -26,10 +26,11 @@ function producerMetadata(producers) {
 }
 
 export function qualitySummaryFindingLines(result) {
-  const findingsAvailable = Array.isArray(result?.findings);
-  const findings = findingsAvailable ? result.findings : [];
+  const findings = Array.isArray(result?.findings) ? result.findings
+    : Array.isArray(result?.qualityFindings) ? result.qualityFindings : null;
+  const findingsAvailable = findings !== null;
   const byFile = new Map();
-  for (const finding of findings) {
+  for (const finding of findings ?? []) {
     const file = finding.file ?? finding.path ?? finding.folder;
     if (typeof file === "string" && file) byFile.set(file, (byFile.get(file) ?? 0) + 1);
   }
@@ -104,18 +105,66 @@ function compactActionableFindings(findings, findingsAvailable) {
   return document;
 }
 
-function buildTriageMarkdown(summary, actionableFindings) {
-  const top = summary.priorityFiles.slice(0, 10).map(([file, counts]) =>
-    `- ${file} — ${counts.blocking} bloquant(s), ${counts.informational} informatif(s), ${counts.total} total`);
+function findingArea(file) {
+  if (file === "apps/mobile" || file.startsWith("apps/mobile/")) return "apps/mobile";
+  for (const area of ["apps/web/src/app", "apps/web/src/components", "apps/web/src/lib", "scripts"]) {
+    if (file === area || file.startsWith(`${area}/`)) return area;
+  }
+  return "autre";
+}
+
+function uniqueFindingValues(findings, key) {
+  const values = new Set();
+  for (const finding of findings) {
+    const value = finding[key];
+    if (Array.isArray(value)) {
+      for (const entry of value) if (typeof entry === "string" && entry) values.add(entry);
+    } else if (typeof value === "string" && value) values.add(value);
+  }
+  return [...values].sort((a, b) => a.localeCompare(b));
+}
+
+function truncateUtf8(value, maxBytes, suffix) {
+  const suffixBytes = Buffer.byteLength(suffix);
+  let output = "";
+  let bytes = 0;
+  for (const character of value) {
+    const characterBytes = Buffer.byteLength(character);
+    if (bytes + characterBytes > maxBytes - suffixBytes) break;
+    output += character;
+    bytes += characterBytes;
+  }
+  return output + suffix;
+}
+
+function buildTriageMarkdown(summary, actionableFindings, findings) {
+  const detailsByFile = new Map();
+  const areaCounts = new Map(["apps/mobile", "apps/web/src/app", "apps/web/src/components", "apps/web/src/lib", "scripts", "autre"]
+    .map((area) => [area, 0]));
+  for (const finding of findings) {
+    const file = findingFile(finding);
+    areaCounts.set(findingArea(file), areaCounts.get(findingArea(file)) + 1);
+    if (!detailsByFile.has(file)) detailsByFile.set(file, []);
+    detailsByFile.get(file).push(finding);
+  }
+  const top = summary.priorityFiles.slice(0, 10).map(([file, counts]) => {
+    const entries = detailsByFile.get(file) ?? [];
+    const producers = uniqueFindingValues(entries, "sources");
+    const rules = uniqueFindingValues(entries, "rule").concat(uniqueFindingValues(entries, "cause"))
+      .filter((value, index, values) => values.indexOf(value) === index).sort((a, b) => a.localeCompare(b));
+    return `- ${file} — ${counts.blocking} bloquant(s), ${counts.informational} informatif(s), ${counts.total} total`
+      + ` — producteurs: ${producers.join(", ") || "inconnus"} — règles: ${rules.join(", ") || "inconnues"}`;
+  });
   const lines = ["# Triage des findings qualité", "", `- Findings consolidés : ${summary.findingCount ?? "NOT_MEASURED"}`,
     `- Findings actionnables : ${actionableFindings.findingsAvailable ? actionableFindings.totalActionableFindings : "NOT_MEASURED"}`,
     `- Fichiers actionnables inclus : ${actionableFindings.files.length}`,
     `- Findings omis du JSON compact : ${actionableFindings.omittedFindings}`,
     `- Mesure de progression de dette : ${summary.debtProgress.status ?? "NOT_MEASURED"}`,
+    "", "## Répartition par grand lot", "", ...[...areaCounts].map(([area, count]) => `- ${area} — ${count}`),
     "", "## Fichiers prioritaires", "", ...(top.length ? top : ["- Aucun finding disponible"]),
     "", "Les exports findings.json et findings.csv conservent tous les findings, y compris historiques et informatifs.", ""];
   let markdown = lines.join("\n");
-  if (Buffer.byteLength(markdown) > MAX_TRIAGE_BYTES) markdown = markdown.slice(0, MAX_TRIAGE_BYTES - 40) + "\n\n[Résumé tronqué]\n";
+  if (Buffer.byteLength(markdown) > MAX_TRIAGE_BYTES) markdown = truncateUtf8(markdown, MAX_TRIAGE_BYTES, "\n\n[Résumé tronqué]\n");
   return markdown;
 }
 
@@ -166,7 +215,7 @@ export function qualityExportProjection(report, metadata = {}) {
       blocking: blockingFiles[file] ?? 0, informational: informationalFiles[file] ?? 0 }])
       .sort((a, b) => b[1].blocking - a[1].blocking || b[1].total - a[1].total || a[0].localeCompare(b[0])).slice(0, 20) };
   const actionableFindings = compactActionableFindings(findings, findingsAvailable);
-  const triageMarkdown = buildTriageMarkdown(summary, actionableFindings);
+  const triageMarkdown = buildTriageMarkdown(summary, actionableFindings, findings);
   const columns = QUALITY_FINDING_CSV_COLUMNS;
   const csv = [columns.join(","), ...findings.map((finding) => columns.map((key) => csvCell(finding[key])).join(","))].join("\n") + "\n";
   const table = (values) => Object.entries(values).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))

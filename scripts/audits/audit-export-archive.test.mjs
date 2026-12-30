@@ -241,6 +241,10 @@ test("producer diagnostics are compact by default with exact omission counts and
 
 test("archive pruning evicts the largest raw artifact before the selected quality report", (t) => {
   const directory = fixture(t);
+  const legacyArgs = ["all", "--scope=mobile"];
+  const legacyIdentity = "quality-all-mobile-legacyhash";
+  const legacy = publish(directory, { identity: legacyIdentity, args: legacyArgs });
+  const legacyBytes = fs.readFileSync(legacy.path);
   const largeRaw = write(directory, "artifacts/reports/z-large-raw.log", "r".repeat(32 * 1024 * 1024));
   const smallRaw = write(directory, "artifacts/reports/a-small-raw.log", "s".repeat(3 * 1024 * 1024));
   const criticalSummary = write(directory, "artifacts/reports/profile-code--fixture--summary.md", "summary must remain");
@@ -249,7 +253,8 @@ test("archive pruning evicts the largest raw artifact before the selected qualit
     findings: [], producers: [{ id: "complexity", measurementStatus: "MEASURED", detail: "p".repeat(31 * 1024 * 1024) }],
     executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE",
   }));
-  const archive = publish(directory, { identity: "quality-code", files: [largeRaw, smallRaw, criticalSummary, criticalManifest, report],
+  const archive = publish(directory, { identity: "quality-all-web", args: ["all", "--scope=web"],
+    files: [largeRaw, smallRaw, criticalSummary, criticalManifest, report], qualityReport: report,
     stdout: "stdout evidence", stderr: "stderr evidence", exitCode: 0 });
   const manifest = verifyAuditArchive(fs.readFileSync(archive.path));
   const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
@@ -268,6 +273,9 @@ test("archive pruning evicts the largest raw artifact before the selected qualit
   assert.ok(!manifest.omissions.some(({ path: omitted }) => omitted === "artifacts/quality/profile-code--fixture--report.json"));
   assert.ok(entries.has("artifacts/quality/profile-code--fixture--report.json"));
   assert.ok(entries.has("audit-export/producers.json"));
+  assert.ok(entries.has("manifest.json"));
+  assert.deepEqual(fs.readFileSync(legacy.path), legacyBytes, "an obsolete non-equivalent hash archive is retained intact");
+  assert.doesNotMatch(JSON.stringify(manifest.omissions), /quality-all-mobile-legacyhash/);
 });
 
 test("quality exports project large and partial reports with consistent counts", (t) => {

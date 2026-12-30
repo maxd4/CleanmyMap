@@ -151,6 +151,15 @@ les autres sélections et les archives illisibles sont conservées. Un verdict d
 politique `FAIL` peut être exporté et remplacer son équivalent si l’exécution
 et l’export sont valides. `AUDIT_EXPORT_REPLACED` indique les archives retirées.
 
+Les anciens fichiers `quality-*-<hash>.zip` dont l'identité ou la sélection ne
+correspond pas à un nouvel export complet et vérifié restent conservés. Le
+plafond `MAX_TOTAL` évince seulement des entrées du ZIP en cours; chaque
+omission conserve son chemin, sa taille et son SHA-256 dans le manifeste. Il ne
+supprime jamais une archive active, référencée par une autre sélection,
+illisible, symbolique ou modifiée concurremment. Seule la rotation vérifiée
+d'une archive équivalente, après écriture durable du remplacement, peut la
+retirer.
+
 ### QUALITY-03 — réception des audits
 
 Pour les audits demandés dans ce chantier, utiliser les commandes npm
@@ -566,7 +575,7 @@ cognitive, les défauts locaux et leurs relations avec la complexité
 cyclomatique et la longueur de fonction. `type-safety` sépare strictement les
 findings `TYPE_SAFETY` et `ASYNC_SAFETY`, sans double comptage dans l'index.
 Les analyses typées Web et Mobile utilisent des workers bornés qui conservent
-les programmes du parseur entre quatre lots au maximum. Le budget RSS est fixé
+les programmes du parseur entre seize lots au maximum. Le budget RSS est fixé
 au début de l'audit à 90 % de la mémoire libre, plafonné à 4 Gio, avec un
 minimum de 256 Mio. Le tas V8 est limité à 85 % de ce budget. La taille des
 lots est plafonnée à 256 fichiers et réduite selon ce budget. Un worker qui

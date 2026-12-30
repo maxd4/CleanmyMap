@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { consolidateQualityResults, normalizeQualityFinding, producerFindings, qualifyNativeQualityResult } from "./quality-audit-producers.mjs";
+import { makeSummary } from "./quality-audit-aggregate.mjs";
 import { qualityCsvValue, qualityExportProjection, qualitySummaryFindingLines, QUALITY_FINDING_CSV_COLUMNS } from "./quality-export-projection.mjs";
 import { exportAuditArchive, verifyAuditArchive } from "./audit-export-archive.mjs";
 import { readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
@@ -141,6 +142,42 @@ test("individual summaries show distinct files, inline findings, and explicit un
     "- Inline findings (3): scripts/a.mjs — RULE_A; scripts/a.mjs — RULE_B; apps/web/src/features — finding",
   ]);
   assert.deepEqual(qualitySummaryFindingLines({}), ["- Distinct finding files: NOT_MEASURED", "- Top finding files: NOT_MEASURED"]);
+  assert.deepEqual(qualitySummaryFindingLines({ qualityFindings: [{ file: "scripts/a.mjs", rule: "RULE_A" },
+    { file: "scripts/a.mjs", rule: "RULE_B" }, { folder: "apps/web/src/features" }] }), [
+    "- Distinct finding files: 2", "- Top finding files: scripts/a.mjs (2); apps/web/src/features (1)",
+    "- Inline findings (3): scripts/a.mjs — RULE_A; scripts/a.mjs — RULE_B; apps/web/src/features — finding",
+  ]);
+});
+
+test("individual audit summaries label stale and unmeasured verdicts without showing PASS", () => {
+  for (const measurementStatus of ["NOT_MEASURED", "STALE"]) {
+    const markdown = makeSummary({ audit: "coverage", result: { measurementStatus },
+      manifest: { auditedHead: "HEAD", readProvenance: "TEST", resultClass: "AUXILIARY", status: "PASS", attentionRequired: false },
+      paths: { summary: "/audit/summary.md", report: "/audit/report.json" } });
+    assert.match(markdown, new RegExp(`Status: \\*\\*${measurementStatus} \\(verdict non évalué\\)\\*\\*`));
+    assert.doesNotMatch(markdown, /Status: \*\*PASS\*\*/);
+  }
+});
+
+test("triage groups large lots and deduplicates producers and rules while keeping both output caps", () => {
+  const findings = [
+    { id: "one", file: "apps/mobile/features/a.ts", rule: "RULE_A", sources: ["producer-a", "producer-b"], classification: "POLICY_VIOLATION" },
+    { id: "two", file: "apps/mobile/features/a.ts", rule: "RULE_A", sources: ["producer-a"], classification: "POLICY_VIOLATION" },
+    { id: "three", file: "apps/web/src/app/page.tsx", rule: "RULE_B", sources: ["producer-c"], classification: "POLICY_VIOLATION" },
+    { id: "four", file: "apps/web/src/components/card.tsx", rule: "RULE_C", sources: ["producer-d"], classification: "POLICY_VIOLATION" },
+    { id: "five", file: "apps/web/src/lib/service.ts", rule: "RULE_D", sources: ["producer-e"], classification: "POLICY_VIOLATION" },
+    { id: "six", file: "scripts/audit.mjs", rule: "RULE_E", sources: ["producer-f"], classification: "POLICY_VIOLATION" },
+  ];
+  const projection = qualityExportProjection({ findings });
+  assert.ok(Buffer.byteLength(projection.triageMarkdown) <= 15 * 1024);
+  assert.ok(Buffer.byteLength(JSON.stringify(projection.actionableFindings, null, 2)) <= 250 * 1024);
+  assert.match(projection.triageMarkdown, /apps\/mobile — 2/);
+  assert.match(projection.triageMarkdown, /apps\/web\/src\/app — 1/);
+  assert.match(projection.triageMarkdown, /apps\/web\/src\/components — 1/);
+  assert.match(projection.triageMarkdown, /apps\/web\/src\/lib — 1/);
+  assert.match(projection.triageMarkdown, /scripts — 1/);
+  assert.match(projection.triageMarkdown, /producteurs: producer-a, producer-b — règles: RULE_A/);
+  assert.equal(projection.actionableFindings.files.find(({ file }) => file === "apps/mobile/features/a.ts").count, 2);
 });
 
 test("missing and unknown fields remain distinct without invented measurements", () => {

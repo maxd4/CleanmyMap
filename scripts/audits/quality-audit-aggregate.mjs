@@ -36,16 +36,19 @@ const ATTENTION_EXPLANATIONS = Object.freeze({
   "ui-density": "This summary is a generated projection of non-blocking static text heuristics. It does not establish rendered visual density or alter historical quality gates.",
 });
 
-function makeSummary({ audit, manifest, result, paths }) {
+export function makeSummary({ audit, manifest, result, paths }) {
   const explanation = ATTENTION_EXPLANATIONS[audit]
     ?? `This summary is a generated projection of the ${audit} audit result.`;
+  const measurementStatus = result?.measurementStatus ?? "NOT_MEASURED";
+  const status = ["NOT_MEASURED", "STALE"].includes(measurementStatus)
+    ? `${measurementStatus} (verdict non évalué)` : manifest.status;
   const lines = [
     `# Quality audit — ${audit}`,
     "",
     `- Audited HEAD: \`${manifest.auditedHead}\``,
     `- Read provenance: **${manifest.readProvenance}**`,
     `- Result class: **${manifest.resultClass}**`,
-    `- Status: **${manifest.status}** ; measurement: **${result?.measurementStatus ?? "NOT_MEASURED"}**`,
+    `- Status: **${status}** ; measurement: **${measurementStatus}**`,
     `- Attention required: **${manifest.attentionRequired ? "yes" : "no"}**`,
     `- Raw report: \`${path.relative(path.dirname(paths.summary), paths.report).replaceAll("\\", "/")}\``,
     explanation,
