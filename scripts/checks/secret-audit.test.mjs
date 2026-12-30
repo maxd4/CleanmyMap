@@ -9,6 +9,7 @@ import { copyCandidateLifecycleFixture } from "../ci/candidate-lifecycle-test-fi
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const AUDIT_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "checks", "secret-audit.mjs"), "utf8");
+const SCANNER_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "checks", "secret-audit-scanner.mjs"), "utf8");
 const QUALITY_EVIDENCE_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "checks", "quality-evidence.mjs"), "utf8");
 const QUALITY_AUDIT_POLICY_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "audits", "quality-audit-policy.mjs"), "utf8");
 
@@ -40,6 +41,7 @@ function runAudit({
   mkdirSync(ciRoot, { recursive: true });
   mkdirSync(devRoot, { recursive: true });
   writeFileSync(join(scriptsRoot, "secret-audit.mjs"), AUDIT_SOURCE);
+  writeFileSync(join(scriptsRoot, "secret-audit-scanner.mjs"), SCANNER_SOURCE);
   writeFileSync(join(scriptsRoot, "quality-evidence.mjs"), QUALITY_EVIDENCE_SOURCE);
   writeFileSync(join(auditsRoot, "quality-audit-policy.mjs"), QUALITY_AUDIT_POLICY_SOURCE);
   copyCandidateLifecycleFixture({ repositoryRoot: REPO_ROOT, fixtureRoot: testRoot });
