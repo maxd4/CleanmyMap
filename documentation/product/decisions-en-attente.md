@@ -60,6 +60,49 @@ dénominateur, classement ou lien causal implicite n'est admissible ; `NULL` et
 préserver les contrôles d'accès, l'historique, les quotas et les KPI existants,
 sans nouvelle persistance de comparaison.
 
+## Identité et branding vérifiés des structures (STR-001, S1/S2) — PLAN
+
+La capacité résiduelle de branding n'est pas activée. Les owners existants ne
+doivent pas être reconstruits : l'Annuaire conserve l'identité canonique et
+ses états de vérification; Organisations conserve les adhésions, mandats,
+établissements et coorganisations; Actions conserve ses relations
+d'organisateur; Reports conserve ses scopes, projections et snapshots. Une
+référence `organizerDirectoryId` ou une identité affichée n'établit jamais à
+elle seule un mandat, une adhésion, une représentation autorisée ou un
+partenariat réalisé.
+
+L'Annuaire projette déjà les canaux publics structurés (site et réseaux) et
+les entrées persistées passent par la validation de publication existante.
+Le registre local de logos documenté dans
+[`public-network-identity-media.ts`](../../apps/web/src/lib/partners/public-network-identity-media.ts)
+ne fournit actuellement qu'un asset de marque CleanMyMap; il n'existe pas de
+logo de structure versionné dans le contrat Annuaire. L'onboarding conserve
+les coordonnées de contact dans son périmètre privé et ne rend le site public
+qu'avec consentement explicite. La projection publique Annuaire n'expose pas
+de contact direct privé. Actions et Reports ne consomment pas de projection
+de branding structurelle vérifiée commune.
+
+Faute de décision spécifique sur l'autorité compétente, les attributs
+admissibles et les surfaces concernées, aucun branding S1/S2 n'est publié ou
+ajouté au runtime. Le besoin restant est `PLAN` : si l'activation est décidée,
+elle devra réutiliser l'identifiant canonique Annuaire et sa projection
+publique; relier une proposition privée aux parcours d'onboarding ou feedback
+existants; faire valider puis révoquer les attributs par l'autorité canonique
+compétente; et ne conserver que les attributs nécessaires, avec provenance et
+version. Un éventuel logo devra passer par le stockage média sécurisé, avec
+MIME réel JPEG/PNG/WebP, taille bornée et restitution autorisée; aucune
+récupération serveur depuis une URL arbitraire. Un site destiné au branding
+sera HTTPS; les réseaux resteront facultatifs et les coordonnées ne seront
+publiques qu'après consentement explicite.
+
+Toute projection future devra distinguer une structure simplement référencée
+d'un organisateur ou coorganisateur vérifié. Un co-branding collectif ne sera
+admissible que si chaque action pertinente le justifie. La révocation devra
+bloquer les nouvelles restitutions publiques selon les règles de partage
+existantes, sans réécrire les snapshots historiques ni recalculer les KPI.
+Cette décision PLAN ne crée ni boîte IMU concurrente, ni rôle, ni mandat, ni
+adhésion.
+
 ## Arbitrages territoriaux (`PLAN`)
 
 Un pilote borné ne sera cadré qu’après confirmation d’un territoire et
