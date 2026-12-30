@@ -60,6 +60,7 @@ const qualificationResponse: MobileActionFormalities = {
 }
 
 const contactResponse: MobileActionFormalitiesContacts = {
+  countryCode: 'FR',
   status: 'partial',
   coverage: { status: 'partial', communeCodes: ['75056'], reason: 'Certaines communes restent à résoudre.' },
   unresolvedCommuneCodes: ['75056'],
@@ -209,9 +210,27 @@ describe('ActionFormalitiesPanel', () => {
     await act(async () => { renderer = TestRenderer.create(<ActionFormalitiesPanel actionId="action-1" />) })
     await act(async () => { callTestHandler(findButton(renderer, 'Rechercher les contacts'), 'onPress') })
     expect(textContent(renderer)).toContain('Annuaire indisponible')
+    expect(textContent(renderer)).not.toContain('Annuaire officiel des services publics')
     await act(async () => { callTestHandler(findButton(renderer, 'Réessayer'), 'onPress') })
     expect(textContent(renderer)).toContain('Aucun service trouvé pour cette recherche.')
+    expect(textContent(renderer)).toContain('Annuaire officiel des services publics')
     expect(textContent(renderer)).not.toContain('Service de propreté')
+  })
+
+  it('does not present the French public directory for a foreign territory', async () => {
+    mocks.loadContacts.mockResolvedValueOnce({
+      ...contactResponse,
+      countryCode: 'BE',
+      status: 'not_applicable',
+      coverage: { status: 'unknown', communeCodes: [], reason: 'Cet annuaire couvre les communes françaises ; vérifiez les services auprès de l’autorité compétente du lieu.' },
+      contacts: [],
+      resources: [],
+    })
+    let renderer!: TestRenderer.ReactTestRenderer
+    await act(async () => { renderer = TestRenderer.create(<ActionFormalitiesPanel actionId="action-1" />) })
+    await act(async () => { callTestHandler(findButton(renderer, 'Rechercher les contacts'), 'onPress') })
+    expect(textContent(renderer)).toContain('Réglementation locale non documentée')
+    expect(textContent(renderer)).not.toContain('Annuaire officiel des services publics')
   })
 
   it('announces a failed attempt to open an official contact link', async () => {

@@ -419,10 +419,13 @@ function FormalitiesListSection({ title, items, data, busy, expandedDetails, set
 }
 
 function FormalitiesContactsSection({ actionId, searching, contacts, error, search, visibleCount, setVisibleCount, selectedNeeds, onLinkError }: { actionId: string | null; searching: boolean; contacts: MobileActionFormalitiesContacts | null; error: string | null; search: () => Promise<void>; visibleCount: number; setVisibleCount: Dispatch<SetStateAction<number>>; selectedNeeds: readonly SelectedNeed[]; onLinkError: (message: string | null) => void }) {
+  const retrySearch = () => {
+    search().catch(() => onLinkError('Impossible de rechercher les services du territoire. Réessayez.'))
+  }
   return <View style={styles.section}>
     <Text accessibilityRole="header" style={styles.sectionTitle}>Services du territoire</Text>
     {!actionId ? <Text style={styles.caption}>Enregistrez l’action pour rechercher les services des communes concernées.</Text> : <Pressable onPress={() => void search()} disabled={searching} accessibilityRole="button" accessibilityState={{ disabled: searching }} style={[styles.button, searching && styles.disabled]}><Text style={styles.buttonText}>{searching ? 'Recherche en cours…' : contacts ? 'Actualiser les contacts' : 'Rechercher les contacts'}</Text></Pressable>}
-    {error ? <View accessibilityRole="alert" style={styles.state}><Text style={styles.error}>{error}</Text><Pressable onPress={() => void search()} accessibilityRole="button" style={styles.button}><Text style={styles.buttonText}>Réessayer</Text></Pressable><ExternalLink label="Annuaire officiel des services publics" url="https://lannuaire.service-public.gouv.fr/" onError={message => onLinkError(message)} /></View> : null}
+    {error ? <View accessibilityRole="alert" style={styles.state}><Text style={styles.error}>{error}</Text><Pressable onPress={retrySearch} accessibilityRole="button" style={styles.button}><Text style={styles.buttonText}>Réessayer</Text></Pressable></View> : null}
     {contacts ? <FormalitiesContactResults contacts={contacts} visibleCount={visibleCount} setVisibleCount={setVisibleCount} selectedNeeds={selectedNeeds} onLinkError={onLinkError} /> : null}
   </View>
 }
@@ -436,13 +439,13 @@ function FormalitiesContactResults({ contacts, visibleCount, setVisibleCount, se
     {contacts.contacts.length ? <>
       {contacts.contacts.slice(0, visibleCount).map(contact => <ContactRow key={contact.id} contact={contact} onLinkError={message => onLinkError(message)} />)}
       {visibleCount < contacts.contacts.length ? <Pressable onPress={() => setVisibleCount(count => count + 6)} accessibilityRole="button" style={styles.detailToggle}><Text style={styles.link}>Afficher d’autres services ({contacts.contacts.length - visibleCount})</Text></Pressable> : null}
-    </> : <Text style={styles.caption}>Aucun service trouvé pour cette recherche. Essayez l’annuaire officiel.</Text>}
+    </> : <Text style={styles.caption}>{contacts.countryCode === 'FR' ? 'Aucun service trouvé pour cette recherche. Consultez l’annuaire officiel des services publics.' : 'Aucun service du territoire n’est référencé ici. Vérifiez auprès de l’autorité compétente du lieu.'}</Text>}
     {contacts.resources?.length ? <View style={styles.resourceList}>
       <Text accessibilityRole="header" style={styles.sectionTitle}>Ressources d’orientation et documentaires</Text>
       <Text style={styles.caption}>Ces liens ne sont pas des contacts vérifiés compétents pour l’action.</Text>
       {contacts.resources.map(resource => <View key={resource.id} style={styles.resource}><Text style={styles.contactName}>{resource.label}</Text><Text style={styles.caption}>{resource.guidance}</Text><Text style={styles.caption}>Pour : {resource.needs.map(id => selectedNeeds.find(need => need.id === id)?.label).filter(Boolean).join(', ')}</Text><ExternalLink label={`Ouvrir ${resource.label}`} url={resource.url} onError={message => onLinkError(message)} /></View>)}
     </View> : null}
-    <ExternalLink label="Annuaire officiel des services publics" url="https://lannuaire.service-public.gouv.fr/" onError={message => onLinkError(message)} />
+    {contacts.countryCode === 'FR' ? <ExternalLink label="Annuaire officiel des services publics" url="https://lannuaire.service-public.gouv.fr/" onError={message => onLinkError(message)} /> : <Text style={styles.attentionText}>Réglementation locale non documentée : vérifiez les démarches auprès de l’autorité compétente du lieu.</Text>}
   </View>
 }
 

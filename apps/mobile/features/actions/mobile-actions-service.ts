@@ -258,6 +258,7 @@ export type MobileFormalitiesContact = {
 }
 
 export type MobileActionFormalitiesContacts = {
+  countryCode?: string | null
   status: 'complete' | 'partial' | 'unavailable' | 'not_applicable'
   coverage: { status: 'resolved_point' | 'intersections' | 'partial' | 'unknown'; communeCodes: string[]; reason?: string }
   contacts: MobileFormalitiesContact[]
@@ -267,7 +268,7 @@ export type MobileActionFormalitiesContacts = {
 }
 
 export type MobileActionFormalitiesFacts = {
-  territory: { countryCode: 'FR'; jurisdictionEvidence?: 'metropolitan_point'; code: string; label: string }
+  territory: { countryCode: string | null; locationStatus?: 'unknown' | 'country_selected' | 'administrative_area_resolved' | 'uncertain'; jurisdictionEvidence?: 'metropolitan_point'; code: string; label: string; administrativeAreas?: Array<{ source: 'organizer_selected' | 'geo.api.gouv.fr' | 'persisted_department'; type: 'country' | 'region' | 'department' | 'commune' | 'epci' | 'arrondissement'; code: string; label: string; parentCode: string | null }> }
   publicSpace: 'public_domain' | 'private_domain' | 'unknown'
   manager: { kind: 'paris_city' | 'state' | 'sncf' | 'haropa' | 'other_public' | 'private' | 'unknown'; label: string | null }
   isCleanwalk: boolean

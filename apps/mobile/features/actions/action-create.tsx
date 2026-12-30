@@ -2,7 +2,9 @@ import React from 'react'
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { MobileFormField } from '../../shared/ui/mobile-form-field'
-import { MOBILE_FORMALITIES_SUPPORT_NEEDS, SECTIONS, useActionCreateController, type Draft, type MobileFormalitySupportNeed } from './use-action-create-controller'
+import { MOBILE_FORMALITIES_SUPPORT_NEEDS, SECTIONS, useActionCreateController } from './use-action-create-controller'
+import type { Draft, MobileFormalitySupportNeed } from './action-create-types'
+import { ActionCountryField } from './action-create-territory'
 import { ActionFormalitiesPanel } from './action-formalities-panel'
 import { MOBILE_ORGANIZER_TYPE_OPTIONS, SPONTANEOUS_PENDING_ORGANIZER_LABEL, type MobileActionDay, type MobileOrganizerType } from './mobile-actions-service'
 
@@ -42,7 +44,139 @@ export function ActionCreateScreen({ onSessionExpired, onStartAction }: ActionCr
 }
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) { return <View style={styles.card}><Text style={styles.cardTitle}>{title}</Text>{children}</View> }
-function Essentiel({ draft, update, updateOrganizerType, onPosition }: { draft: Draft; update: (key: keyof Draft, value: string) => void; updateOrganizerType: (value: MobileOrganizerType) => void; onPosition: () => void }) { return <Card title="Identité et rendez-vous"><MobileFormField label="Titre de l’action" value={draft.title} onChangeText={(value) => update('title', value)} placeholder="Nettoyage du parc..." /><MobileFormField label="Objectif" value={draft.description} onChangeText={(value) => update('description', value)} placeholder="Ce que les bénévoles vont faire" multiline /><Text style={styles.label}>Type d’organisateur</Text><View style={styles.row}>{MOBILE_ORGANIZER_TYPE_OPTIONS.map((option) => <TouchableOpacity key={option.value} style={[styles.outlineButton, draft.organizerType === option.value && styles.topologySelected]} onPress={() => updateOrganizerType(option.value)} accessibilityRole="radio" accessibilityState={{ checked: draft.organizerType === option.value }}><Text style={styles.secondaryLabel}>{option.label}</Text></TouchableOpacity>)}</View>{draft.organizerType === 'spontaneous' ? <><Text style={styles.helper}>Sans compte identifié, choisissez explicitement l’organisateur en attente. Un nom libre ne crée ni ne remplace un compte.</Text><TouchableOpacity style={[styles.outlineButton, draft.organizerName === SPONTANEOUS_PENDING_ORGANIZER_LABEL && styles.topologySelected]} onPress={() => update('organizerName', SPONTANEOUS_PENDING_ORGANIZER_LABEL)} accessibilityRole="radio" accessibilityState={{ checked: draft.organizerName === SPONTANEOUS_PENDING_ORGANIZER_LABEL }}><Text style={styles.secondaryLabel}>{SPONTANEOUS_PENDING_ORGANIZER_LABEL}</Text></TouchableOpacity></> : null}<MobileFormField label={draft.organizerType === 'spontaneous' ? 'Organisateur (compte identifié ou attente)' : 'Nom de la structure'} value={draft.organizerName} onChangeText={(value) => update('organizerName', value)} placeholder={draft.organizerType === 'spontaneous' ? 'Choisissez un compte ou l’attente' : 'Nom selon le type choisi'} /><MobileFormField label="Date (AAAA-MM-JJ)" value={draft.date} onChangeText={(value) => update('date', value)} placeholder="2026-10-25" /><View style={styles.row}><MobileFormField label="Début (HH:MM)" value={draft.start} onChangeText={(value) => update('start', value)} placeholder="10:00" /><MobileFormField label="Fin (HH:MM)" value={draft.end} onChangeText={(value) => update('end', value)} placeholder="12:00" /></View><MobileFormField label="Lieu" value={draft.location} onChangeText={(value) => update('location', value)} placeholder="Parc ou commune" /><MobileFormField label="Point de rendez-vous" value={draft.meetingPoint} onChangeText={(value) => update('meetingPoint', value)} placeholder="Entrée principale" /><TouchableOpacity style={styles.outlineButton} onPress={onPosition} accessibilityRole="button"><Ionicons name="navigate-outline" size={18} color="#a7f3d0" /><Text style={styles.secondaryLabel}>Utiliser ma position actuelle</Text></TouchableOpacity></Card> }
+function Essentiel({
+  draft,
+  update,
+  updateOrganizerType,
+  onPosition,
+}: {
+  draft: Draft;
+  update: (key: keyof Draft, value: string) => void;
+  updateOrganizerType: (value: MobileOrganizerType) => void;
+  onPosition: () => void;
+}) {
+  return (
+    <Card title="Identité et rendez-vous">
+      <MobileFormField
+        label="Titre de l’action"
+        value={draft.title}
+        onChangeText={(value) => update("title", value)}
+        placeholder="Nettoyage du parc..."
+      />
+      <ActionCountryField
+        countryCode={draft.countryCode}
+        onChange={(value) => update("countryCode", value)}
+      />
+      <MobileFormField
+        label="Objectif"
+        value={draft.description}
+        onChangeText={(value) => update("description", value)}
+        placeholder="Ce que les bénévoles vont faire"
+        multiline
+      />
+      <Text style={styles.label}>Type d’organisateur</Text>
+      <View style={styles.row}>
+        {MOBILE_ORGANIZER_TYPE_OPTIONS.map((option) => (
+          <TouchableOpacity
+            key={option.value}
+            style={[
+              styles.outlineButton,
+              draft.organizerType === option.value && styles.topologySelected,
+            ]}
+            onPress={() => updateOrganizerType(option.value)}
+            accessibilityRole="radio"
+            accessibilityState={{
+              checked: draft.organizerType === option.value,
+            }}
+          >
+            <Text style={styles.secondaryLabel}>{option.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {draft.organizerType === "spontaneous" ? (
+        <>
+          <Text style={styles.helper}>
+            Sans compte identifié, choisissez explicitement l’organisateur en
+            attente. Un nom libre ne crée ni ne remplace un compte.
+          </Text>
+          <TouchableOpacity
+            style={[
+              styles.outlineButton,
+              draft.organizerName === SPONTANEOUS_PENDING_ORGANIZER_LABEL &&
+                styles.topologySelected,
+            ]}
+            onPress={() =>
+              update("organizerName", SPONTANEOUS_PENDING_ORGANIZER_LABEL)
+            }
+            accessibilityRole="radio"
+            accessibilityState={{
+              checked:
+                draft.organizerName === SPONTANEOUS_PENDING_ORGANIZER_LABEL,
+            }}
+          >
+            <Text style={styles.secondaryLabel}>
+              {SPONTANEOUS_PENDING_ORGANIZER_LABEL}
+            </Text>
+          </TouchableOpacity>
+        </>
+      ) : null}
+      <MobileFormField
+        label={
+          draft.organizerType === "spontaneous"
+            ? "Organisateur (compte identifié ou attente)"
+            : "Nom de la structure"
+        }
+        value={draft.organizerName}
+        onChangeText={(value) => update("organizerName", value)}
+        placeholder={
+          draft.organizerType === "spontaneous"
+            ? "Choisissez un compte ou l’attente"
+            : "Nom selon le type choisi"
+        }
+      />
+      <MobileFormField
+        label="Date (AAAA-MM-JJ)"
+        value={draft.date}
+        onChangeText={(value) => update("date", value)}
+        placeholder="2026-10-25"
+      />
+      <View style={styles.row}>
+        <MobileFormField
+          label="Début (HH:MM)"
+          value={draft.start}
+          onChangeText={(value) => update("start", value)}
+          placeholder="10:00"
+        />
+        <MobileFormField
+          label="Fin (HH:MM)"
+          value={draft.end}
+          onChangeText={(value) => update("end", value)}
+          placeholder="12:00"
+        />
+      </View>
+      <MobileFormField
+        label="Lieu"
+        value={draft.location}
+        onChangeText={(value) => update("location", value)}
+        placeholder="Parc ou commune"
+      />
+      <MobileFormField
+        label="Point de rendez-vous"
+        value={draft.meetingPoint}
+        onChangeText={(value) => update("meetingPoint", value)}
+        placeholder="Entrée principale"
+      />
+      <TouchableOpacity
+        style={styles.outlineButton}
+        onPress={onPosition}
+        accessibilityRole="button"
+      >
+        <Ionicons name="navigate-outline" size={18} color="#a7f3d0" />
+        <Text style={styles.secondaryLabel}>Utiliser ma position actuelle</Text>
+      </TouchableOpacity>
+    </Card>
+  );
+}
 function Terrain({ draft, update, onPosition }: { draft: Draft; update: (key: keyof Draft, value: string) => void; onPosition: () => void }) { return <Card title="Carte et terrain"><Text style={styles.helper}>La localisation manuelle reste possible. La géométrie et l’itinéraire sont validés et calculés par les contrats Actions.</Text><View style={styles.row}><MobileFormField label="Latitude" value={draft.latitude} onChangeText={(value) => update('latitude', value)} keyboardType="numeric" placeholder="48.8566" /><MobileFormField label="Longitude" value={draft.longitude} onChangeText={(value) => update('longitude', value)} keyboardType="numeric" placeholder="2.3522" /></View><TouchableOpacity style={styles.outlineButton} onPress={onPosition} accessibilityRole="button"><Ionicons name="locate-outline" size={18} color="#a7f3d0" /><Text style={styles.secondaryLabel}>Actualiser la position</Text></TouchableOpacity><Text style={styles.label}>Topologie du parcours</Text><View style={styles.row}><TouchableOpacity style={[styles.outlineButton, draft.routeTopology === 'loop' && styles.topologySelected]} onPress={() => update('routeTopology', 'loop')} accessibilityRole="radio" accessibilityState={{ checked: draft.routeTopology === 'loop' }}><Text style={styles.secondaryLabel}>Boucle</Text></TouchableOpacity><TouchableOpacity style={[styles.outlineButton, draft.routeTopology === 'point_to_point' && styles.topologySelected]} onPress={() => update('routeTopology', 'point_to_point')} accessibilityRole="radio" accessibilityState={{ checked: draft.routeTopology === 'point_to_point' }}><Text style={styles.secondaryLabel}>Point à point</Text></TouchableOpacity></View><MobileFormField label="Départ" value={draft.departure} onChangeText={(value) => update('departure', value)} placeholder="Point de départ" />{draft.routeTopology === 'point_to_point' ? <MobileFormField label="Arrivée" value={draft.arrival} onChangeText={(value) => update('arrival', value)} placeholder="Point d'arrivée" /> : null}<MobileFormField label="Consignes de sécurité" value={draft.safety} onChangeText={(value) => update('safety', value)} multiline placeholder="Risques connus et consignes" /></Card> }
 function Equipe({ draft, update, toggleFormalitiesSupportNeed }: { draft: Draft; update: (key: keyof Draft, value: string) => void; toggleFormalitiesSupportNeed: (need: MobileFormalitySupportNeed) => void }) { return <Card title="Équipe, matériel et accessibilité"><MobileFormField label="Bénévoles attendus" value={draft.participants} onChangeText={(value) => update('participants', value)} keyboardType="numeric" /><MobileFormField label="Durée (minutes)" value={draft.duration} onChangeText={(value) => update('duration', value)} keyboardType="numeric" /><MobileFormField label={draft.organizerType === 'spontaneous' ? 'Comptes organisateurs (identifiants séparés par des virgules)' : 'Coorganisateurs (identifiants séparés par des virgules)'} value={draft.coorganizers} onChangeText={(value) => update('coorganizers', value)} placeholder="compte-1, compte-2" /><MobileFormField label="Invitations (identifiants séparés par des virgules)" value={draft.invitees} onChangeText={(value) => update('invitees', value)} placeholder="compte-3" /><MobileFormField label="Matériel fourni" value={draft.materials} onChangeText={(value) => update('materials', value)} multiline placeholder="Gants, sacs..." /><MobileFormField label="Matériel recommandé" value={draft.recommendedMaterials} onChangeText={(value) => update('recommendedMaterials', value)} multiline /><MobileFormField label="Accessibilité" value={draft.accessibility} onChangeText={(value) => update('accessibility', value)} multiline placeholder="Informations utiles" /><MobileFormField label="Logistique et checklist (une ligne par item)" value={draft.checklist} onChangeText={(value) => update('checklist', value)} multiline /><MobileFormField label="Notes logistiques" value={draft.logistics} onChangeText={(value) => update('logistics', value)} multiline /><Text style={styles.label}>Demandes d’accompagnement (facultatif)</Text><Text style={styles.helper}>Choisissez les demandes à préciser avec les interlocuteurs. Aucun soutien n’est présumé.</Text>{MOBILE_FORMALITIES_SUPPORT_NEEDS.map(item => <TouchableOpacity key={item.id} style={styles.outlineButton} onPress={() => toggleFormalitiesSupportNeed(item.id)} accessibilityRole="checkbox" accessibilityState={{ checked: draft.formalitiesSupportNeeds.includes(item.id) }}><Text style={styles.secondaryLabel}>{draft.formalitiesSupportNeeds.includes(item.id) ? '✓ ' : ''}{item.label}</Text></TouchableOpacity>)}<MobileFormField label="Message aux participants" value={draft.notes} onChangeText={(value) => update('notes', value)} multiline /></Card> }
 function BriefingLine({ label, value }: { label: string; value?: string | null }) { return value ? <Text style={styles.briefingLine}>{label} : {value}</Text> : null }
