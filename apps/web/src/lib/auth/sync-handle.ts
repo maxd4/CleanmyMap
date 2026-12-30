@@ -34,7 +34,7 @@ async function isHandleAvailable(
 
 export async function resolveUniqueHandle(
   supabase: ReturnType<typeof getSupabaseAdminClient>,
-  user: User,
+  user: Pick<User, "id" | "username">,
   existingHandle: string | null,
 ): Promise<string> {
   const preservedHandle = existingHandle?.trim() ?? "";

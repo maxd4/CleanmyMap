@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { calculatePersonalAiDeclaration, parsePersonalAiNormalizedDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
 import { hashPersonalAiImportValue, personalAiImportIdentityHash } from "@/lib/environmental-impact-estimator/ai-personal-import-hash";
+import { readBoundedRequestJson, RequestBodyTooLargeError } from "@/lib/http/bounded-request-body";
 
 const MAX_IMPORT_BODY_BYTES = 16_000_000;
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -28,36 +29,6 @@ const requestSchema = z.object({ rows: z.array(importRow).min(1).max(20_000) }).
 // no-store: owner-scoped usage and billing metadata must never enter a shared cache.
 const noStore = { "Cache-Control": "private, no-store" };
 
-class ImportBodyTooLargeError extends Error {}
-
-async function readBoundedBody(request: Request): Promise<string> {
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let byteLength = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      byteLength += value.byteLength;
-      if (byteLength > MAX_IMPORT_BODY_BYTES) {
-        await reader.cancel().catch(() => undefined);
-        throw new ImportBodyTooLargeError();
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(byteLength);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-}
-
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: noStore });
 }
@@ -65,15 +36,12 @@ function json(body: unknown, status = 200) {
 export async function POST(request: Request) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) return json({ error: "Connexion requise" }, 401);
-  const declaredLength = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_IMPORT_BODY_BYTES) return json({ error: "Import trop volumineux" }, 413);
 
   let payload: unknown;
   try {
-    const text = await readBoundedBody(request);
-    payload = JSON.parse(text) as unknown;
+    payload = await readBoundedRequestJson(request, MAX_IMPORT_BODY_BYTES);
   } catch (error) {
-    if (error instanceof ImportBodyTooLargeError) return json({ error: "Import trop volumineux" }, 413);
+    if (error instanceof RequestBodyTooLargeError) return json({ error: "Import trop volumineux" }, 413);
     return json({ error: "Import invalide" }, 400);
   }
 

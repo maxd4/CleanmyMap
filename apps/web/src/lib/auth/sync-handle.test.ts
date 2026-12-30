@@ -1,3 +1,4 @@
+import type { User } from "@clerk/nextjs/server";
 import { describe, expect, it, vi } from "vitest";
 import { resolveUniqueHandle } from "./sync-handle";
 
@@ -18,8 +19,8 @@ function makeSupabase(occupiedHandles: ReadonlySet<string>) {
   return supabase as never;
 }
 
-function clerkUser(id: string, username: string | null) {
-  return { id, username } as never;
+function clerkUser(id: string, username: string | null): Pick<User, "id" | "username"> {
+  return { id, username };
 }
 
 describe("resolveUniqueHandle", () => {
@@ -49,11 +50,10 @@ describe("resolveUniqueHandle", () => {
   });
 
   it("does not use email as the handle identity input", async () => {
-    const resolveForEmail = (email: string) => resolveUniqueHandle(
-      makeSupabase(new Set(["same_name"])),
-      { ...clerkUser("user_stable", "same_name"), emailAddresses: [{ emailAddress: email }] } as never,
-      null,
-    );
+    const resolveForEmail = (email: string) => {
+      const user = { ...clerkUser("user_stable", "same_name"), emailAddresses: [{ emailAddress: email }] };
+      return resolveUniqueHandle(makeSupabase(new Set(["same_name"])), user, null);
+    };
 
     await expect(resolveForEmail("first@example.test")).resolves.toBe(
       await resolveForEmail("changed@example.test"),
