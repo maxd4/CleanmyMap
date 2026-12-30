@@ -92,6 +92,19 @@ describe("serializeActionGeometryToGpx", () => {
     );
   });
 
+  it("exports both sides of the antimeridian in latitude/longitude GPX attributes", () => {
+    const geometry = {
+      kind: "polyline" as const,
+      coordinates: [[0, 179.999], [0, -179.999]] as [number, number][],
+    };
+    const xml = serializeActionGeometryToGpx(
+      simpleInput(geometry, "manual", "point_to_point"),
+    );
+
+    expect(xml).toContain('lat="0" lon="179.999"');
+    expect(xml).toContain('lat="0" lon="-179.999"');
+  });
+
   it("uses the normative namespace without performing network access", () => {
     const fetchSpy = vi.fn(() => {
       throw new Error("network access is not part of GPX serialization");

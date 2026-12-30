@@ -8,6 +8,7 @@ import {
   mapItemCityLabel,
   resolveInitialPublicMapViewport,
   resolveInitialMapViewport,
+  type InitialPublicActionFetcher,
   selectMostRecentPublicAction,
   selectMapReferencePoint,
   selectNearestActivePollution,
@@ -364,6 +365,18 @@ describe("actions map initial viewport", () => {
       RUNTIME_REFERENCES,
       20,
     )?.id).toBe("five-point-five-km");
+  });
+
+  it("keeps initial radial search bounds narrow when they cross the antimeridian", async () => {
+    const fetchActions = vi.fn<InitialPublicActionFetcher>(async () => ({ items: [] }));
+    await resolveInitialPublicMapViewport({
+      reference: { latitude: 0, longitude: 179.99 },
+      fetchActions,
+    });
+
+    const firstSearch = fetchActions.mock.calls[0]?.[0].viewport;
+    expect(firstSearch?.bounds.west).toBeGreaterThan(179);
+    expect(firstSearch?.bounds.east).toBeLessThan(-179);
   });
 
   it("excludes actions, clean places, cleaned spots and zero-score spots", () => {

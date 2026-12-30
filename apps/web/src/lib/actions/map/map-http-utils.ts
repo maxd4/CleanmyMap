@@ -1,6 +1,7 @@
 import type { ActionMapItem, ActionRecordType, ActionStatus } from "@/lib/actions/types";
 import { toNullableFiniteNumber } from "@/lib/data/number-normalization";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
+import { longitudeArcsIntersect, smallestWrappedLongitudeBounds } from "@/lib/geo/longitude-bounds";
 import { mapItemCoordinates, mapItemDrawing } from "../contracts/contract-mappers";
 
 export type ActionTypeFilter = ActionRecordType | "all" | ActionRecordType[];
@@ -88,19 +89,23 @@ export function filterMapItemsByViewport(
   viewport: MapViewportState | null | undefined,
 ): ActionMapItem[] {
   if (!viewport) return items;
+  const longitudeInBounds = (longitude: number) => viewport.bounds.west <= viewport.bounds.east
+    ? longitude >= viewport.bounds.west && longitude <= viewport.bounds.east
+    : longitude >= viewport.bounds.west || longitude <= viewport.bounds.east;
   return items.filter((item) => {
     const { latitude, longitude } = mapItemCoordinates(item);
     if (latitude !== null && longitude !== null &&
       latitude >= viewport.bounds.south && latitude <= viewport.bounds.north &&
-      longitude >= viewport.bounds.west && longitude <= viewport.bounds.east) return true;
+      longitudeInBounds(longitude)) return true;
     const drawing = mapItemDrawing(item);
     if (!drawing) return false;
     const points = drawing.coordinates;
     const minLatitude = Math.min(...points.map(([lat]) => lat));
     const maxLatitude = Math.max(...points.map(([lat]) => lat));
-    const minLongitude = Math.min(...points.map(([, lon]) => lon));
-    const maxLongitude = Math.max(...points.map(([, lon]) => lon));
-    return maxLatitude >= viewport.bounds.south && minLatitude <= viewport.bounds.north &&
-      maxLongitude >= viewport.bounds.west && minLongitude <= viewport.bounds.east;
+    const longitudeIntersects = longitudeArcsIntersect(
+      smallestWrappedLongitudeBounds(points.map(([, lon]) => lon)),
+      { west: viewport.bounds.west, east: viewport.bounds.east },
+    );
+    return maxLatitude >= viewport.bounds.south && minLatitude <= viewport.bounds.north && longitudeIntersects;
   });
 }

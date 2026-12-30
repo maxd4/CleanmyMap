@@ -325,11 +325,14 @@ function buildMapSearchViewport(
   const latitudeDelta = radiusKm / 111.32;
   const longitudeDelta = radiusKm /
     (111.32 * Math.max(0.2, Math.cos((reference.latitude * Math.PI) / 180)));
+  const normalizeLongitude = (longitude: number) => ((longitude + 180) % 360 + 360) % 360 - 180;
+  const west = longitudeDelta >= 180 ? -180 : normalizeLongitude(reference.longitude - longitudeDelta);
+  const east = longitudeDelta >= 180 ? 180 : normalizeLongitude(reference.longitude + longitudeDelta);
   const bounds: ActionMapViewportQuery = {
     south: Math.max(-90, reference.latitude - latitudeDelta),
-    west: Math.max(-180, reference.longitude - longitudeDelta),
+    west,
     north: Math.min(90, reference.latitude + latitudeDelta),
-    east: Math.min(180, reference.longitude + longitudeDelta),
+    east,
     zoom: 10,
   };
 

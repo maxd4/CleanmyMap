@@ -47,6 +47,26 @@ describe("filterMapItemsByViewport", () => {
     expect(filterMapItemsByViewport(items, viewport).map(({ id }) => id)).toEqual(["inside"]);
   });
 
+  it("matches markers and geometries in a wrapped viewport around the antimeridian", () => {
+    const wrapped: MapViewportState = {
+      center: [0, -180], zoom: 8,
+      bounds: { south: -1, west: 179, north: 1, east: -179 },
+    };
+    const route = item("route", null, null);
+    route.contract = buildActionDataContract({
+      id: "route", type: "action", status: "approved", source: "actions",
+      observedAt: "2026-11-26T12:00:00.000Z", locationLabel: "Route",
+      latitude: null, longitude: null, derivedGeometryKind: "polyline",
+      derivedGeometryGeoJson: JSON.stringify({
+        type: "LineString", coordinates: [[179.5, 0], [-179.5, 0]],
+      }), geometryConfidence: 1, geometrySource: "manual",
+    });
+
+    expect(filterMapItemsByViewport([
+      item("east", 0, 179.5), item("west", 0, -179.5), item("outside", 0, 0), route,
+    ], wrapped).map(({ id }) => id)).toEqual(["east", "west", "route"]);
+  });
+
   it("keeps a declared zone without point coordinates when its extent overlaps the viewport", () => {
     const area = item("area", null, null);
     area.contract = buildActionDataContract({

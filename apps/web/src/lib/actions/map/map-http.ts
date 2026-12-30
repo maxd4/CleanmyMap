@@ -127,9 +127,63 @@ export function buildMapActionsQueryString(
   return query.toString();
 }
 
+function isWrappedViewport(viewport: MapViewportState | null | undefined): viewport is MapViewportState {
+  return Boolean(viewport && viewport.bounds.west > viewport.bounds.east);
+}
+
+function splitWrappedViewport(viewport: MapViewportState): MapViewportState[] {
+  return [
+    { ...viewport, bounds: { ...viewport.bounds, east: 180 } },
+    { ...viewport, bounds: { ...viewport.bounds, west: -180 } },
+  ];
+}
+
+function mergeWrappedMapResponses(
+  responses: ActionMapResponse[],
+  limit: number,
+): ActionMapResponse {
+  const [baseResponse] = responses;
+  if (!baseResponse) throw new Error("La lecture cartographique découpée n'a produit aucune réponse.");
+  const seen = new Set<string>();
+  const mergedItems = responses.flatMap((response) => response.items)
+    .filter((item) => {
+      const key = `${item.source ?? ""}:${item.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((left, right) => right.action_date.localeCompare(left.action_date));
+  const items = mergedItems.slice(0, limit);
+  const sourceHealth = baseResponse.sourceHealth
+    ? {
+      ...baseResponse.sourceHealth,
+      partial: responses.some((response) => response.sourceHealth?.partial),
+    }
+    : undefined;
+
+  return {
+    ...baseResponse,
+    count: items.length,
+    items,
+    isTruncated: responses.some((response) => response.isTruncated) || mergedItems.length > limit,
+    partialSource: responses.some((response) => response.partialSource),
+    sourceHealth,
+  };
+}
+
+async function fetchWrappedMapActions(params: FetchMapActionsParams): Promise<ActionMapResponse> {
+  const viewport = params.viewport;
+  if (!viewport) throw new Error("Une fenêtre cartographique est requise pour la lecture découpée.");
+  const responses = await Promise.all(splitWrappedViewport(viewport).map((bounds) =>
+    fetchMapActions({ ...params, viewport: bounds }),
+  ));
+  return mergeWrappedMapResponses(responses, Math.max(1, params.limit ?? 80));
+}
+
 export async function fetchMapActions(
   params: FetchMapActionsParams = {},
 ): Promise<ActionMapResponse> {
+  if (isWrappedViewport(params.viewport)) return fetchWrappedMapActions(params);
   const query = buildMapActionsQueryString(params);
   try {
     const response = await fetch(`/api/actions/map?${query}`, {

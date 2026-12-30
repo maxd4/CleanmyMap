@@ -69,6 +69,14 @@ describe("GPX track parsing", () => {
     expect(result.drawing.coordinates.at(-1)).toEqual([48.87, 2.37]);
   });
 
+  it("imports a short route across the antimeridian without inflating its distance", () => {
+    const result = parseGpxText(gpx(`${point(0, 179.999)}${point(0, -179.999)}`));
+
+    expect(result.drawing.coordinates).toEqual([[0, 179.999], [0, -179.999]]);
+    expect(result.metadata.observedDistanceKm).toBeLessThan(0.3);
+    expect(result.metadata.observedDistanceKm).toBeGreaterThan(0.2);
+  });
+
   it("rejects malformed XML, external declarations and underspecified tracks", () => {
     expect(() => parseGpxText("<gpx><trk><trkseg></gpx>")).toThrow(GpxImportError);
     expect(() => parseGpxText("<!DOCTYPE gpx SYSTEM 'evil'><gpx />")).toThrow(

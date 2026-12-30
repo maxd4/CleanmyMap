@@ -120,4 +120,42 @@ describe("fetchMapActions observed-only contract", () => {
     await expect(fetchMapActions({ observedOnly: true, limit: 220, days: 365, types: "action" }))
       .rejects.toThrow("eligibility lookup failed");
   });
+
+  it("splits a wrapped viewport into two bounded reads and merges the seam results", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(String(input), "https://cleanmymap.test");
+      calls.push(url.href);
+      const easternSide = Number(url.searchParams.get("west")) > 0;
+      const id = easternSide ? "east" : "west";
+      return {
+        ok: true,
+        json: async () => ({ status: "ok", count: 1, items: [{
+          ...publicMapItem(id, "post_action_complete"),
+          action_date: "2026-03-01",
+          latitude: 0,
+          longitude: easternSide ? 179.5 : -179.5,
+          contract: {
+            ...publicMapItem(id, "post_action_complete").contract,
+            location: { label: id, latitude: 0, longitude: easternSide ? 179.5 : -179.5 },
+          },
+        }], isTruncated: false, partialSource: false,
+          sourceHealth: { partial: false, failedSources: [], availableSources: [], warnings: [] } }),
+      } as Response;
+    }));
+
+    const response = await fetchMapActions({
+      limit: 20,
+      viewport: {
+        center: [0, -180], zoom: 8,
+        bounds: { south: -1, west: 179, north: 1, east: -179 },
+      },
+    });
+    const segments = calls.map((call) => new URL(call).searchParams);
+
+    expect(segments.map((query) => [query.get("west"), query.get("east")])).toEqual([
+      ["179", "180"], ["-180", "-179"],
+    ]);
+    expect(response.items.map((item) => item.id)).toEqual(["east", "west"]);
+  });
 });
