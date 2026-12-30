@@ -9,11 +9,8 @@ import {
   resolveActionWasteKgSource,
   sumActionImpactKpis,
 } from "./impact-calculators";
-import {
-  aggregateCigaretteButtsLots,
-  normalizeCigaretteButtsMeasurements,
-  type ActionCigaretteButtsMeasurements,
-} from "@/lib/waste/cigarette-butts";
+import { aggregateCigaretteButtsLots, type ActionCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts";
+import { normalizeCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts-lot-normalization";
 
 function makeContract(
   overrides: Partial<Parameters<typeof buildActionDataContract>[0]> = {},

@@ -7,10 +7,8 @@ import {
 import { buildActionUpdateNotes } from "./action-update-notes";
 import { extractActionMetadataFromNotes } from "./metadata";
 import { buildPersistedNotes } from "./persistence/notes";
-import {
-  CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V1,
-  normalizeCigaretteButtsMeasurements,
-} from "@/lib/waste/cigarette-butts";
+import { CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V1 } from "@/lib/waste/cigarette-butts";
+import { normalizeCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts-lot-normalization";
 import { CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V1 } from "@/lib/impact/impact-terrain-2026";
 
 function buildCurrent(notes: string | null): ActionRow {

@@ -4,10 +4,8 @@ import type {
 } from "@/lib/actions/types";
 import { DRAWING_NOTE_PREFIX } from "@/lib/actions/geometry/drawing";
 import { appendActionMetadataToNotes } from "@/lib/actions/metadata";
-import {
-  normalizeCigaretteButtsMeasurementsFromUserInput,
-  type ActionCigaretteButtsMeasurements,
-} from "@/lib/waste/cigarette-butts";
+import { normalizeCigaretteButtsMeasurementsFromUserInput } from "@/lib/waste/cigarette-butts-user-normalization";
+import type { ActionCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts";
 import {
   normalizeVolunteerParticipation,
   type ActionVolunteerParticipation,

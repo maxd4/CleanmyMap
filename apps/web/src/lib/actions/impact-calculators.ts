@@ -3,10 +3,8 @@ import type {
   ActionCigaretteButtsMeasurements,
   CigaretteButtsRecalculationStatus,
 } from "@/lib/waste/cigarette-butts";
-import {
-  isPersistedCigaretteButtsLotSnapshotForInputs,
-  resolveCigaretteButtsLotsMassProvenance,
-} from "@/lib/waste/cigarette-butts";
+import { isPersistedCigaretteButtsLotSnapshotForInputs } from "@/lib/waste/cigarette-butts-lot-snapshot";
+import { resolveCigaretteButtsLotsMassProvenance } from "@/lib/waste/cigarette-butts";
 import { IMPACT_PROXY_CONFIG } from "@/lib/gamification/progression/impact-proxy-config";
 import {
   BUTTS_PER_KG_REFERENCE,

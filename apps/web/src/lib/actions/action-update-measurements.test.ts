@@ -9,7 +9,7 @@ import { CigaretteButtsLotsTotalLimitError } from "@/lib/waste/cigarette-butts";
 import { extractActionMetadataFromNotes } from "./metadata";
 import { buildActionUpdateNotes } from "./action-update-notes";
 import { buildPersistedNotes } from "./persistence/notes";
-import { normalizeCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts";
+import { normalizeCigaretteButtsMeasurements } from "../waste/cigarette-butts-lot-normalization";
 import { normalizeVolunteerParticipation } from "./volunteer-participation";
 
 function buildCurrent(notes: string | null): ActionRow {

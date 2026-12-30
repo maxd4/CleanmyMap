@@ -12,11 +12,8 @@ import {
   resolveReportQuery,
 } from "./csv";
 import { buildActionDataContract } from "@/lib/actions/contracts/contract-model";
-import {
-  aggregateCigaretteButtsLots,
-  normalizeCigaretteButtsMeasurements,
-  type ActionCigaretteButtsMeasurements,
-} from "@/lib/waste/cigarette-butts";
+import { aggregateCigaretteButtsLots, type ActionCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts";
+import { normalizeCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts-lot-normalization";
 
 describe("report csv helpers", () => {
   it("parses status safely", () => {

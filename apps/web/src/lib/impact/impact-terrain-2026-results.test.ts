@@ -8,10 +8,8 @@ import {
   CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V1,
   CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V2,
 } from "./impact-terrain-2026";
-import {
-  aggregateCigaretteButtsLots,
-  normalizeCigaretteButtsMeasurements,
-} from "@/lib/waste/cigarette-butts";
+import { aggregateCigaretteButtsLots } from "@/lib/waste/cigarette-butts";
+import { normalizeCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts-lot-normalization";
 
 describe("Impact terrain 2026 public results", () => {
   it("converts waste into 50 L bags and mechanical Vélib' equivalents", () => {

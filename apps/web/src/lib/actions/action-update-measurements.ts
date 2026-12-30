@@ -1,7 +1,5 @@
-import {
-  normalizeCigaretteButtsMeasurementsFromUserInput,
-  type ActionCigaretteButtsMeasurements,
-} from "@/lib/waste/cigarette-butts";
+import { normalizeCigaretteButtsMeasurementsFromUserInput } from "@/lib/waste/cigarette-butts-user-normalization";
+import type { ActionCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts";
 import type { ActionMetadata, ActionUpdateInput } from "./action-update-audit";
 import {
   normalizeActionVolunteerParticipationFromTotal,

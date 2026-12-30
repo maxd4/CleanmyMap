@@ -7,10 +7,8 @@ import {
   setActionGroupJoinEnabledInNotes,
 } from "./metadata";
 import { buildMetadataPayload, hasActionMetadata } from "./metadata-payload";
-import {
-  normalizeCigaretteButtsMeasurements,
-  normalizeCigaretteButtsMeasurementsFromUserInput,
-} from "@/lib/waste/cigarette-butts";
+import { normalizeCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts-lot-normalization";
+import { normalizeCigaretteButtsMeasurementsFromUserInput } from "@/lib/waste/cigarette-butts-user-normalization";
 
 describe("action metadata notes", () => {
   it("derives a title from the first available non-blank source", () => {

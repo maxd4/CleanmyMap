@@ -4,7 +4,7 @@ import {
   type ActionVolunteerParticipation,
 } from "@/lib/actions/volunteer-participation";
 import type { ActionRow } from "@/types/database";
-import { hasCigaretteButtsMeasurement } from "@/lib/waste/cigarette-butts";
+import { hasCigaretteButtsMeasurement } from "../../waste/cigarette-butts-user-normalization";
 import {
   hasDocumentedSorting,
   hasTraceableMeasurement,

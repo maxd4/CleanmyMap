@@ -3,7 +3,7 @@ import { isRenderableDrawing, parseDrawingFromGeoJson } from "@/lib/actions/geom
 import { parseDrawingFromNotes } from "@/lib/actions/geometry/drawing";
 import type { ActionFormalitiesWorkflowState } from "@/lib/actions/formalities/workflow";
 import type { ActionPreparationData, ActionWasteBreakdown } from "@/lib/actions/types";
-import { hasCigaretteButtsMeasurement } from "@/lib/waste/cigarette-butts";
+import { hasCigaretteButtsMeasurement } from "../../waste/cigarette-butts-user-normalization";
 import type { ActionQualityGrade } from "@/lib/actions/quality/quality-rules";
 import { ECONOMY_MILESTONE_XP } from "./economy-calibration";
 import type { ActionRow, ProgressionEventType } from "./progression-types";

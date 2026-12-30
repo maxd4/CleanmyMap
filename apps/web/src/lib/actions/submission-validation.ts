@@ -2,7 +2,7 @@ import { validateCollectionDeclaration } from "@/lib/waste/collection-declaratio
 import { z } from "zod";
 import type { CreateActionPayload } from "./types";
 import { actionMeasurementSchemaFields } from "@/lib/validation/action-measurements";
-import { hasCigaretteButtsMeasurement } from "@/lib/waste/cigarette-butts";
+import { hasCigaretteButtsMeasurement } from "../waste/cigarette-butts-user-normalization";
 import { compareWasteCharacterizationToTotal } from "@/lib/waste/measurement";
 import {
   deriveAdultCountFromTotal,
@@ -191,12 +191,7 @@ export function getVolunteerActionValidationIssues(
     });
   }
 
-  if (
-    !measurements.hasWasteMeasurement &&
-    !measurements.hasAnyCigaretteButtsMeasurement &&
-    !measurements.hasCigaretteButtsWeightMeasurement &&
-    !measurements.hasLegacyCigaretteButtsWeightMeasurement
-  ) {
+  if (hasNoWasteMeasurement(measurements)) {
     issues.push({
       field: "wasteKg",
       message:
@@ -205,6 +200,10 @@ export function getVolunteerActionValidationIssues(
   }
 
   return issues;
+}
+
+function hasNoWasteMeasurement(measurements: ReturnType<typeof getVolunteerMeasurementFlags>): boolean {
+  return !Object.values(measurements).some(Boolean);
 }
 
 function hasInconsistentAdultCount(
