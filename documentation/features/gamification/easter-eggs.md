@@ -24,15 +24,19 @@ Un joueur peut tomber sur une pièce par hasard avant d’avoir trouvé les pré
 
 ## 3. Raccordement à la gamification existante
 
-La quête s’appuie sur l’infrastructure gamification existante sans créer de moteur parallèle ni de nouvelle monnaie :
+La quête s’appuie sur l’infrastructure gamification existante sans créer de moteur parallèle ni rendre l’XP dépensable :
 
 - **Récompenses XP et badge** :
-  - **XP à chaque easter egg trouvé** (montant exact à calibrer côté serveur).
+  - **XP à chaque easter egg trouvé** (montant exact à calibrer côté serveur ; l’XP reste **strictement non dépensable** conformément au contrat CURRENT).
   - **Progression de badge dédiée** qui évolue au fil des découvertes (`1..10`).
   - **XP supplémentaire pour la résolution de l’énigme finale** (le mode de soumission reste à arbitrer : saisie texte, fichier ou autre mécanisme vérifié côté serveur).
-- **Collection séparée** : sur le même principe que la collection SPOGOMI, les pièces et la progression d’enquête restent dans une **collection séparée**, **hors `badgeTotal`** et **hors `/sections/leaderboard`** afin de ne pas fausser la comparaison d’engagement terrain.
+- **Système de clés d’indice (distinct de l’XP)** :
+  - Des **clés d’enquête** séparées de l’XP peuvent être récupérées puis **consommées** pour débloquer le niveau d’indice suivant (localisation ou énigme finale).
+  - Les clés ne sont **ni achetables**, **ni liées à un don**, **ni convertibles en XP** ou en avantage de classement.
+  - Leur attribution et leur consommation sont strictement `server-only`, atomiques et idempotentes afin d’aider un utilisateur bloqué tout en valorisant celui qui résout directement et économise ses clés pour la suite.
+- **Collection séparée** : sur le même principe que la collection SPOGOMI, les pièces, les clés et la progression d’enquête restent dans une **collection séparée**, **hors `badgeTotal`** et **hors `/sections/leaderboard`** afin de ne pas fausser la comparaison d’engagement terrain.
 - **Persistance** : validation et écriture exclusivement côté serveur (`server-only` / `service_role`), de manière idempotente par compte utilisateur.
-- **Zéro fuite dans `/api/gamification/me`** : la projection utilisateur ne renvoie que le nombre total cible (`10`), le compteur acquis (`k / 10`), la progression de badge et les seules pièces déjà découvertes. Les pièces non trouvées ne sont jamais détaillées dans le JSON réseau.
+- **Zéro fuite dans `/api/gamification/me`** : la projection utilisateur ne renvoie que le nombre total cible (`10`), le compteur acquis (`k / 10`), la progression de badge, le solde de clés, les métadonnées neutres des emplacements et les seules pièces déjà découvertes. Les indices de localisation non ouverts et **tous** les indices de l’énigme finale des pièces non trouvées restent absents du JSON initial.
 
 ## 4. Visibilité, accès et règles d’apparition
 
@@ -49,19 +53,30 @@ La quête s’appuie sur l’infrastructure gamification existante sans créer d
 - **Fenêtre de première découverte** : au **premier** easter egg trouvé (quel qu’il soit), une fenêtre simple présente :
   1. à quoi sert cette quête (curiosité optionnelle, sans obligation ni impact sur les droits) ;
   2. combien d’easter eggs il y a à récolter (`1 / 10`) ;
-  3. un indice pour le prochain.
-- **Fenêtre de découverte suivante** : affiche le symbole/nom de la pièce trouvée, un court texte narratif, l’avancement (`k / 10`), le gain XP et la progression de badge associée, ainsi que son indice (re-consultable après fermeture).
-- **Page d’explication dédiée dans la gamification** : une page rattachée à l’univers gamification explique les règles générales de la quête, son caractère optionnel et non compétitif, la progression (`k / 10`) et permet de retrouver les pièces déjà découvertes ainsi que leurs indices déjà obtenus. Les pièces non trouvées restent muettes (sans titre, lieu ni indice spoiler).
-- **Visibilité progressive** : avant la première trouvaille, l’accès peut rester discret afin de préserver la surprise et de ne pas encombrer les parcours terrain.
+  3. un indice pour le prochain (et le rappel du système de clés si applicable).
+- **Fenêtre de découverte suivante** : affiche le symbole/nom de la pièce trouvée, un court texte narratif, l’avancement (`k / 10`), le gain XP, la progression de badge associée, le rappel de l’endroit où était la pièce et l’accès à son indice pour l’énigme finale.
+- **Zone dédiée dans la gamification (10 emplacements)** : une page/zone rattachée à l’univers gamification explique les règles générales de la quête, affiche le compteur `k / 10` et le solde de clés, et liste les **10 emplacements** :
+  - **Emplacement disponible (non trouvé)** : au clic, révèle l’**indice de localisation** (chargé à la demande côté serveur) **lorsque la pièce en possède un** — certains easter eggs peuvent volontairement n’avoir **aucun indice de localisation**. Plusieurs niveaux d’indices successifs peuvent être débloqués en consommant des clés.
+  - **Easter egg trouvé** : apparaît comme acquis dans la liste ; au clic, affiche à la fois :
+    1. l’**indice pour l’énigme finale** (avec éventuels niveaux supplémentaires déblocables via clés) ;
+    2. un **rappel de l’endroit où se trouvait l’easter egg** (les deux informations pouvant servir pour la résolution finale).
+  - **Double étiquetage de chaque indice de localisation** (lorsqu’il existe) :
+    - **Rapport à l’IA** (indication de fair-play et de difficulté, pas un blocage technique côté client) : *IA trouvera directement* / *IA peut aider* / *IA ne peut pas trouver*.
+    - **Terrain de recherche** : *Code GitHub* (piste assumée dans le dépôt public) / *Site Web* (observation et interactions sur l’application) / *Hybride / multi-étapes* (aller-retour entre les deux).
+- **Énigme finale et niveaux d’indices** : plusieurs niveaux d’indices progressifs peuvent aussi aider à résoudre l’énigme finale en consommant des clés.
+- **Visibilité progressive** : avant la première trouvaille, l’accès à la zone peut rester discret ou sobre afin de préserver la surprise et de ne pas encombrer les parcours terrain.
 - **Design system et accessibilité** : grammaire 2D « patch / rosette » cohérente avec [GAMIFICATION_BADGES_VISUAL_DIRECTION.md](../../design-system/GAMIFICATION_BADGES_VISUAL_DIRECTION.md), compatibilité avec les modes `exhaustif`, `minimaliste` et `sobre`, respect de `prefers-reduced-motion`, navigation clavier complète (`Tab`, `Esc`, gestion du focus) et copie FR/EN chargée depuis le serveur après déblocage. Aucun raccourci caché ne doit perturber les lecteurs d’écran ni la navigation clavier.
 
 ## 6. Architecture anti-fuite et sécurité
 
-- **Secrets hors dépôt et hors client** : définitions d’énigmes, textes narratifs, indices, solutions et vérificateurs (hashes/HMAC salés) résident uniquement côté serveur (base `server-only` non lisible par `anon`/`authenticated` et/ou configuration serveur).
-- **Validation serveur bornée** : chaque soumission passe par un endpoint dédié avec authentification, validation stricte et rate-limit anti-force-brute.
-- **Nommage neutre dans le code futur** : éviter les noms de fichiers, routes, classes CSS ou commentaires qui dévoilent les emplacements ou mécanismes.
+- **Secrets hors dépôt et hors client** : définitions d’énigmes, textes narratifs, indices de localisation (niveaux 1..n), indices finaux, solutions et vérificateurs (hashes/HMAC salés) résident uniquement côté serveur (base `server-only` non lisible par `anon`/`authenticated` et/ou configuration serveur). Les pistes volontairement placées dans le dépôt GitHub public (catégorie *Code GitHub*) ne doivent jamais contenir ni la validation, ni l’indice de l’énigme finale, ni la solution finale.
+- **Chargement à la demande et validation serveur bornée** :
+  - les indices de localisation ne sont retournés qu’au clic sur un emplacement (et après débit atomique de clé si un niveau supérieur est demandé) ;
+  - les indices de l’énigme finale ne sont retournés **qu’après** validation serveur de la pièce ;
+  - chaque soumission (découverte, déblocage d’indice par clé, résolution finale) passe par un endpoint authentifié avec validation stricte, idempotence et rate-limit anti-force-brute.
+- **Nommage neutre dans le code futur** : éviter les noms de fichiers, routes, classes CSS ou commentaires qui dévoilent les emplacements ou mécanismes non assumés publics.
 - **Tests sans spoiler** : les tests unitaires et d’intégration utilisent uniquement des fixtures fictives.
-- **Limite assumée** : cette architecture empêche une IA lisant le dépôt public ou un inspecteur réseau passif d’extraire les solutions et indices. Elle ne peut pas empêcher définitivement le partage communautaire humain ni l’exploration manuelle du site publié.
+- **Limite assumée** : cette architecture empêche une IA lisant le dépôt public ou un inspecteur réseau passif d’extraire les solutions, clés et indices des pièces classées *IA ne peut pas trouver*. Sur le web, « autoriser ou non l’IA » reste une règle de fair-play affichée (on ne peut pas empêcher techniquement le copier-coller d’un indice dans une IA externe), ni le partage communautaire humain.
 
 ## 7. Séparation documentation publique / privée
 
@@ -82,12 +97,21 @@ La quête s’appuie sur l’infrastructure gamification existante sans créer d
 - **Étant donné** un utilisateur effectuant la première action sur une page ou ouvrant une page par défaut.
 - **Quand** il n’a pas satisfait la condition différée ou non immédiate.
 - **Alors** l’easter egg n’apparaît pas.
+- **Étant donné** un utilisateur authentifié ouvrant un emplacement disponible dans la zone dédiée gamification.
+- **Quand** il clique sur l’emplacement (et, si un palier supérieur est demandé, dépense une clé disponible).
+- **Alors** le serveur renvoie uniquement l’indice de localisation correspondant (avec ses tags IA et terrain de recherche) — ou l’indication qu’aucun indice de localisation n’existe pour cette pièce — sans jamais divulguer l’indice de l’énigme finale ni la solution.
+- **Étant donné** un utilisateur consommant une clé sur un palier d’indice déjà débloqué ou en double clic concurrent.
+- **Quand** le serveur traite la requête.
+- **Alors** la transaction est idempotente et une seule clé au maximum est consommée, sans jamais modifier le solde XP.
+- **Étant donné** un utilisateur cliquant sur un easter egg déjà trouvé dans la liste gamification.
+- **Quand** la fiche s’ouvre.
+- **Alors** elle affiche à la fois l’indice pour l’énigme finale (avec ses éventuels niveaux supérieurs déblocables par clés) et le rappel de l’endroit où se trouvait l’easter egg.
 - **Étant donné** un utilisateur trouvant une pièce hors ordre.
 - **Quand** le serveur valide cette pièce.
 - **Alors** la découverte réussit sans blocage, son XP et son avancée de badge sont enregistrés, un indice vers la suite est restitué et la page d’explication gamification reflète le nouveau compteur `k / 10`.
-- **Étant donné** une réponse réseau ou une inspection du dépôt public.
-- **Quand** un tiers lit le code source ou la projection de `/api/gamification/me`.
-- **Alors** aucune solution, aucun déclencheur, aucune surface cible et aucun indice d’une pièce non découverte ne sont exposés.
+- **Étant donné** une réponse réseau initiale ou une inspection du dépôt public.
+- **Quand** un tiers lit le code source ou la projection initiale de `/api/gamification/me`.
+- **Alors** aucune solution, aucun déclencheur privé et aucun indice d’une pièce non découverte ne sont exposés (seules les pistes assumées publiques de la catégorie *Code GitHub* peuvent exister dans le dépôt).
 - **Étant donné** une tentative de `git add -f` dans `documentation/features/gamification/easter-eggs-private/`.
 - **Quand** `secret-audit.mjs` s’exécute au `pre-commit`, au `pre-push` ou en CI.
 - **Alors** le contrôle échoue en `BLOCKING/critical` et empêche la publication dans l’historique Git.
@@ -95,9 +119,12 @@ La quête s’appuie sur l’infrastructure gamification existante sans créer d
 ## 9. Arbitrages ouverts avant implémentation
 
 - Fixer les montants d’XP (par easter egg trouvé et pour la résolution de l’énigme finale) ainsi que les seuils de la progression de badge dédiée.
-- Choisir le mode de soumission et de vérification de la résolution de l’énigme finale (champ texte dans une case, dépôt de fichier, ou autre).
+- Définir l’économie des **clés d’indice** : nombre de clés de départ, règles d’obtention (ex. par découverte sans indice ou à certains paliers de la quête), coût par niveau d’indice (localisation vs énigme finale) et éventuel filet de sécurité anti-blocage définitif.
+- Fixer quels emplacements n’ont **aucun** indice de localisation et quel nombre de niveaux d’indices (ex. 2 ou 3) est prévu pour les autres et pour l’énigme finale.
+- Fixer la distinction affichée pour le tag IA *« trouverait directement »* (déconseillée en fair-play vs explicitement interdite par la charte de jeu) et les règles d’éthique des pistes *Code GitHub*.
+- Choisir le mode de soumission et de vérification de la résolution de l’énigme finale (champ texte dans une case, dépôt de fichier, combinaison interactive ou autre).
 - Choisir entre un **indice fixe en boucle** (`A → B → … → A`, plus narratif pour la méta-énigme) et un **indice dynamique** vers la prochaine pièce non encore découverte par le joueur.
-- Fixer l’URL exacte et la visibilité initiale (discrète avant `1 / 10` ou toujours accessible) de la page d’explication dans la gamification.
+- Fixer l’URL exacte et la visibilité initiale (discrète avant `1 / 10` ou toujours accessible) de la zone/page d’explication dans la gamification.
 - Finaliser localement les 10 énigmes et la méta-énigme dans la documentation privée avant tout développement runtime.
 
 ## Références
