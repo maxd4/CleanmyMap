@@ -103,6 +103,50 @@ existantes, sans réécrire les snapshots historiques ni recalculer les KPI.
 Cette décision PLAN ne crée ni boîte IMU concurrente, ni rôle, ni mandat, ni
 adhésion.
 
+## Contributions démontrées dans l'Annuaire (Q4) — PLAN / NOT_PROVEN
+
+Le besoin d'afficher dans une fiche associative des collectes CleanMyMap
+individuelles comme contributions de cette structure reste `PLAN` et
+`NOT_PROVEN`. Les capacités `CURRENT` ne ferment pas le gate de publication :
+Organisations possède des liens d'action et des coorganisations vérifiés ainsi
+que des bilans privés; Reports possède des contributions et des publications
+de bilans avec leurs propres droits. Ces relations ne prouvent pas le
+consentement à publier l'historique d'actions sur la fiche publique de
+l'Annuaire.
+
+Dans Actions, `action_organizations` porte la relation à l'organisation et
+peut établir une coorganisation selon son contrat. Le résolveur
+[`collection-directory.server.ts`](../../apps/web/src/lib/actions/participation/collection-directory.server.ts)
+réutilise le lien Annuaire accepté pour résoudre une identité; cette
+projection ne restitue ni actions ni leurs mesures. La projection publique
+[`public-entity-projection.ts`](../../apps/web/src/lib/partners/public-entity-projection.ts)
+utilise les IDs explicites et les propriétaires publics existants, sans
+projection canonique des actions attribuées à une fiche.
+
+Le consentement public décrit dans le contrat Organisations concerne les
+contributions à un bilan et les agrégats admissibles. La table
+`environmental_contributions` porte des contributions de bilan personnel ou
+organisationnel; elle ne constitue pas un lien de contribution d'action vers
+une fiche associative. Le consentement du site dans l'onboarding Annuaire ne
+vaut pas consentement à publier des collectes. Aucun contrat CURRENT consulté
+ne démontre ensemble, pour chaque action, un lien organisateur ou
+coorganisateur canonique vérifié, l'admissibilité publique de l'action, le
+consentement spécifique du titulaire et le droit de restituer ces détails
+dans l'Annuaire. Le gate complet est donc `NOT_PROVEN`; aucune projection
+d'action n'est activée.
+
+Si une décision d'activation est prise ultérieurement et si le gate est prouvé
+par les owners compétents, le rendu devra réutiliser les projections Actions
+et l'identité Annuaire existantes. Il affichera un bloc distinct de
+`pastActions` et `impactHistory`, avec une seule ligne par action, sa date, un
+territoire admissible, le rôle vérifié, les mesures effectivement disponibles
+et leur provenance/statut. Les actions privées, quantités personnelles et
+historiques IA resteront exclus. Aucun partenariat, affiliation,
+certification, classement ou résultat RSE ne sera déduit. Pagination,
+couverture, retrait, révocation et déduplication devront conserver les
+contrats actuels; le retrait ou la révocation devra bloquer les nouvelles
+restitutions sans altérer les snapshots historiques.
+
 ## Arbitrages territoriaux (`PLAN`)
 
 Un pilote borné ne sera cadré qu’après confirmation d’un territoire et
