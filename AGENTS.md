@@ -36,21 +36,33 @@ Choisir des preuves discriminantes selon l’impact transitif, commencer ciblé 
 
 ### R04 — Contrats et documentation
 
-Chaque comportement a un owner canonique. Modifier contrats et fiches CURRENT seulement si leur contenu change; distinguer CURRENT, PLAN, AUDIT, HISTORY et LEGACY. Une note ou un candidat ne remplace jamais le contrat. Pas de documentation redondante. Appliquer [documentation/AGENTS.md](documentation/AGENTS.md).
+Chaque comportement a un owner canonique. Mettre à jour contrats/fiches CURRENT seulement si leur contenu change; distinguer CURRENT, PLAN, AUDIT, HISTORY et LEGACY. Notes et candidats ne remplacent pas le contrat. Pas de docs redondantes. Appliquer [documentation/AGENTS.md](documentation/AGENTS.md).
 
 ### R05 — Git partagé et publication
 
-MAIN-ONLY sur le checkout canonique : pas de branche, clone, worktree, commit direct, push direct local, force-push, bypass ni staging global. Noter `SESSION_START_SHA`, périmètre et STOP CONDITION; réconcilier `origin/main` à l’ouverture, avant commit, après refus du publisher et à la clôture. Attribuer et publier chaque lot conforme avec `npm run publish:main`; inventorier et préserver les hunks étrangers. Une demande explicite de publier tout le worktree ou de publication globale autorise l'agent à prendre en charge les modifications préexistantes destinées au dépôt après inventaire et inspection. L'unique exception de récupération d'une chaîne locale non publiable est `npm run recover:unpublished-chain -- --manifest=<json>`; toute demande d'implémentation ou de publication autorise ce rejeu exact si manifeste stable et `--dry-run` le prouvent. Toute demande d'implémentation ou de publication autorise la récupération contrôlée nécessaire à sa réalisation; aucune confirmation supplémentaire n'est demandée lorsque le manifeste stable et le `--dry-run` prouvent le rejeu exact. Préserver les commits et objets originaux sous ref dédiée, l'index brut, staging et fichiers dirty/untracked; conserver les attestations originales sans les valider ni les réutiliser; préparer une nouvelle intention authentique liée au parent reconstruit avant chaque nouveau commit. Le publisher et le hook pre-push vérifient l'attestation contre les objets Git. Seul `npm run publish:main` peut publier le préfixe vérifié en fast-forward; en cas d'ambiguïté, conflit ou preuve insuffisante, garder le backup et isoler la chaîne bloquée. Voir [procédure R05](documentation/operations/agent-governance-procedures.md#r05--détails-git-attribution-et-publication) et [owner scripts](scripts/AGENTS.md). Vérifier `origin/main` et les checks CI; publication Git, migration et déploiement sont distincts. Une revue seule n’autorise pas de modification.
+MAIN-ONLY sur le checkout canonique : pas de branche, clone, worktree, commit/push direct, force-push, bypass ni staging global. Noter `SESSION_START_SHA`, périmètre, STOP CONDITION; réconcilier `origin/main` à l'ouverture, avant commit, après refus du publisher et à la clôture. Publier chaque lot conforme uniquement par `npm run publish:main`, en préservant les hunks étrangers. Une demande explicite de publier tout le worktree ou de publication globale autorise l'agent à prendre en charge les modifications préexistantes destinées au dépôt après inventaire et inspection. L'unique exception de récupération d'une chaîne locale non publiable est `npm run recover:unpublished-chain -- --manifest=<json>`; toute demande d'implémentation ou de publication autorise la récupération contrôlée nécessaire à sa réalisation; aucune confirmation supplémentaire n'est demandée lorsque le manifeste stable et le `--dry-run` prouvent le rejeu exact. Préserver les commits et objets originaux sous ref dédiée, ainsi que l'index brut, staging et fichiers dirty/untracked; conserver les attestations originales sans les valider ni les réutiliser; préparer une nouvelle intention authentique liée au parent reconstruit avant chaque nouveau commit. Le publisher et le hook pre-push vérifient l'attestation contre les objets Git. Seul `npm run publish:main` peut publier le préfixe vérifié en fast-forward; en cas d'ambiguïté, conflit ou preuve insuffisante, garder le backup et isoler la chaîne bloquée. Vérifier SHA distant et checks CI; publication Git, migration et déploiement sont distincts. Une revue seule n'autorise pas de modification. Voir [procédure R05](documentation/operations/agent-governance-procedures.md#r05--détails-git-attribution-et-publication) et [owner scripts](scripts/AGENTS.md).
 
 ### R06 — Clôture
 
 Distinguer conçu, implémenté, testé, committé, publié, validé, migré, déployé et réceptionné. Ne jamais annoncer une preuve, un déploiement ou une réussite globale non observés. Clôturer seulement quand STOP CONDITION et critères sont satisfaits. PARTIEL exige un obstacle concret, démontré et non résoluble qui empêche le comportement demandé; poursuivre les lots indépendants. Rapporter les preuves et limites réelles, avec statut exact.
 
-## Discipline transversale
+## Discipline transversale d'exécution et de communication
 
-R01–R06 et les contrats scoped priment. Lire les owners; distinguer faits, déductions et inconnus. Avant écriture, établir owner, état, consommateurs, invariants et preuve. Lire voisins et versions; livrer le minimum complet sans API inventée, dépendance injustifiée, refonte ni formatage étranger. Ne pas supprimer ou modifier test, assertion ou attendu pour masquer un défaut, ni ajouter de `catch` silencieux. Après échec, établir la cause; relancer après correction ou nouvel indice vérifiable.
+### Vérité et contexte
 
-Rapporter changements, checks, publication, limites et seules preuves observées. Avant mutation Git, vérifier refs/index/worktree/diff, préserver les hunks étrangers et construire un candidat exact sans staging global. Vérifier `origin/main` et l'état initial des checks distants; ne pas attendre un run `queued`/`in_progress`.
+R01–R06 et les contrats scoped priment. Lire les owners; distinguer faits, déductions et inconnus. Avant écriture, établir owner, état, consommateurs, invariants et preuve.
+
+### Code et débogage
+
+Lire voisins et versions; livrer le minimum complet sans API inventée, dépendance injustifiée, refonte ni formatage étranger. Ne pas supprimer ou modifier test, assertion ou attendu pour masquer un défaut, ni ajouter de `catch` silencieux. Après échec, établir la cause; relancer après correction ou nouvel indice vérifiable.
+
+### Communication
+
+Rapporter changements, checks, publication, limites et seules preuves observées.
+
+### Git et publication
+
+Avant mutation Git, vérifier refs/index/worktree/diff, préserver les hunks étrangers et construire un candidat exact sans staging global. Vérifier `origin/main` et l'état initial des checks distants; ne pas attendre un run `queued`/`in_progress`.
 
 ## Périmètres sensibles
 
