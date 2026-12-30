@@ -1,45 +1,26 @@
 import type { UnifiedSourceHealth } from "@/lib/actions/unified-source/types";
-import type {
-  RouteDataLayers,
-  RouteDataStatus,
-  RouteRecommendationStatus,
-} from "./route-data-status";
+import type { RouteDataLayers, RouteDataStatus, RouteRecommendationStatus } from "./route-data-status";
 import type { RoutePredictionSummary } from "./route-predicted-targets";
 import type { RouteGeometry, RouteStop, RouteTopology } from "./route-contract";
 import type { RouteRecommendationTrace } from "./route-trace";
 import type { RouteDistanceAllocation } from "./route-distance-allocation";
-import type {
-  RouteGuidedBudget,
-  RoutePlanningMode,
-} from "./route-planning-mode";
-import type {
-  RouteGroupAssignment,
-  RoutePartitionAudit,
-  RoutePartitionMetrics,
-} from "./route-group-partition";
+import type { RouteGuidedBudget, RoutePlanningMode } from "./route-planning-mode";
+import type { RouteGroupAssignment, RoutePartitionAudit, RoutePartitionMetrics } from "./route-group-partition";
 import type { RoutePickupPreference } from "./route-pickup-preference";
 import type { RouteCalibrationContext } from "./route-calibration";
 import type { RoutePlannerProof } from "./route-planner-proof-contract";
 import type { RouteOperationalBudget } from "./route-operational-budget";
 import type { PlannerWeatherContext } from "@/lib/weather/planner-weather";
 import type { StreetCleaningCorridorHandoff } from "./street-cleaning-corridor";
-import type {
-  MeetingOpportunity,
-  MeetingOpportunityTrace,
-} from "./route-meeting-opportunities";
-import type { SegmentRouteSelectionMetrics } from "./pedestrian-segment-route-planner";
+import type { MeetingOpportunity, MeetingOpportunityTrace } from "./route-meeting-opportunities";
+import type { SegmentRouteSelectionMetrics } from "./pedestrian-segment-route-contract";
 import type { RouteObservedEnrichmentMetrics } from "./route-observed-enrichment";
-import type {
-  RoutePlannerRiskContext,
-  RouteRiskHeatmap,
-} from "./route-risk-heatmap-contract";
+import type { RoutePlannerRiskContext, RouteRiskHeatmap } from "./route-risk-heatmap-contract";
 import type { RoutePollutionPotential } from "./route-pollution-potential";
 import type { RoutePollutionRelevanceAssessment } from "./route-pollution-relevance";
 import type { RouteNearestRelevantSearch } from "./route-nearest-relevant";
 
-export {
-  isRoutePickupPreference,
-} from "./route-pickup-preference";
+export { isRoutePickupPreference } from "./route-pickup-preference";
 export type { RoutePickupPreference } from "./route-pickup-preference";
 
 /** Shared HTTP input contract for the route recommendation boundary. */
