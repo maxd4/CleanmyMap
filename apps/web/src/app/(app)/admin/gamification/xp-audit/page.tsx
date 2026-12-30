@@ -37,7 +37,7 @@ function clampInteger(
   return Math.min(max, Math.max(min, Math.trunc(value)));
 }
 
-export default async function Page({
+async function Page({
   searchParams,
 }: {
   searchParams?: Promise<XpAuditSearchParams>;
@@ -136,3 +136,5 @@ export default async function Page({
     </div>
   );
 }
+
+export default Page;

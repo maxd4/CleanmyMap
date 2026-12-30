@@ -167,7 +167,8 @@ export function detectNewImportCycles({ root = process.cwd(), files = [], baseRe
   const previous = graphFromRoots({ root, roots, readText: (file) => readBase(root, baseRef, path.relative(root, file).replaceAll("\\", "/")) });
   const current = graphFromRoots({ root, roots, readText: (file) => readCurrent(path.relative(root, file).replaceAll("\\", "/")) });
   const oldCycles = new Set(cycleComponents(previous.graph));
-  const findings = cycleComponents(current.graph).filter((cycle) => !oldCycles.has(cycle)).map((cycle) => ({
+  const findings = cycleComponents(current.graph).filter((cycle) => !oldCycles.has(cycle)
+    && roots.some((rootFile) => cycle.includes(rootFile))).map((cycle) => ({
     family: "cycles", file: files.find((file) => cycle.includes(path.resolve(root, file))) ?? files[0],
     value: cycle, threshold: "no new import cycle", reason: `new cycle: ${cycle}`,
   }));

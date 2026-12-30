@@ -14,6 +14,24 @@ type Application = {
 };
 type Claim = { claimId: string; entryId: string; name: string; type: string; legalIdentity: string | null; email: string | null; accountAvailable: boolean };
 
+function isClaim(value: unknown): value is Claim {
+  if (!value || typeof value !== "object") return false;
+  const claim = value as Record<string, unknown>;
+  return typeof claim.claimId === "string"
+    && typeof claim.entryId === "string"
+    && typeof claim.name === "string"
+    && typeof claim.type === "string"
+    && (typeof claim.legalIdentity === "string" || claim.legalIdentity === null)
+    && (typeof claim.email === "string" || claim.email === null)
+    && typeof claim.accountAvailable === "boolean";
+}
+
+function isClaimsResponse(value: unknown): value is { claims: Claim[] } {
+  if (!value || typeof value !== "object" || !("claims" in value)) return false;
+  const claims = value.claims;
+  return Array.isArray(claims) && claims.every(isClaim);
+}
+
 function DirectoryClaimReview({ locale }: { locale: "fr" | "en" }) {
   const fr = locale === "fr";
   const [claims, setClaims] = useState<Claim[]>([]);
@@ -25,10 +43,10 @@ function DirectoryClaimReview({ locale }: { locale: "fr" | "en" }) {
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/admin/organizations/bootstrap?view=claims", { cache: "no-store", signal: controller.signal })
-      .then(r => { if (!r.ok) throw Error(); return r.json(); })
+      .then(async (r): Promise<unknown> => { if (!r.ok) throw Error(); return r.json(); })
       .then(data => {
-        if (!data || !Array.isArray(data.claims)) throw Error();
-        setClaims(data.claims as Claim[]);
+        if (!isClaimsResponse(data)) throw Error();
+        setClaims(data.claims);
       }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, []);
@@ -111,6 +129,54 @@ function ApplicationReviewForm(props: ApplicationReviewFormProps) {
   );
 }
 
+function getOrganizationReviewCopy(isEn: boolean) {
+  return isEn
+    ? {
+      title: "Accepted applications",
+      loading: "Loading…",
+      empty: "No accepted application awaits organization activation.",
+      partial: "Only the first 100 applications are shown.",
+      unavailable: "Applications are temporarily unavailable.",
+      verify: "I reviewed the mandate and confirmed the applicant account.",
+      organizer: "Organizer reference",
+      activate: "Verify and activate",
+      success: "Organization activated. Its applicant can now access the workspace.",
+      partialRecovery: "Organization activated, but the 2027 environmental report remains uninitialized. The request stays in the queue for recovery.",
+      unknownReportState: "Organization activated, but the persisted 2027 report status could not be verified.",
+      refreshFailed: "Organization activated, but refreshing the queue failed. Reload the page.",
+      refused: "Verification or activation was refused. Reload and review the sources.",
+      identity: "Declared legal identity",
+      applicant: "Applicant account",
+      missing: "Account unavailable",
+      none: "Not declared",
+      type: "Type",
+      choose: "Select an application",
+      heading: "Mandate review",
+    }
+    : {
+      title: "Demandes acceptées",
+      loading: "Chargement…",
+      empty: "Aucune demande acceptée n’attend l’activation d’une organisation.",
+      partial: "Les 100 premières demandes sont affichées.",
+      unavailable: "Demandes temporairement indisponibles.",
+      verify: "J’ai vérifié le mandat et le compte déposant.",
+      organizer: "Référence d’organisateur",
+      activate: "Vérifier et activer",
+      success: "Organisation activée. Le déposant peut accéder à l’espace.",
+      partialRecovery: "Organisation activée, mais le bilan environnemental 2027 reste non initialisé. La demande reste dans la file pour reprise.",
+      unknownReportState: "Organisation activée, mais l’état persisté du bilan 2027 n’a pas pu être vérifié.",
+      refreshFailed: "Organisation activée, mais l’actualisation de la file a échoué. Rechargez la page.",
+      refused: "Vérification ou activation refusée. Actualisez et contrôlez les sources.",
+      identity: "Identité légale déclarée",
+      applicant: "Compte déposant",
+      missing: "Compte indisponible",
+      none: "Non renseignée",
+      type: "Type",
+      choose: "Sélectionner une demande",
+      heading: "Vérification du mandat",
+    };
+}
+
 export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "fr" | "en" }) {
   const isEn = locale === "en";
   const [applications, setApplications] = useState<Application[]>([]);
@@ -123,9 +189,7 @@ export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  const copy = isEn
-    ? { title: "Accepted applications", loading: "Loading…", empty: "No accepted application awaits organization activation.", partial: "Only the first 100 applications are shown.", unavailable: "Applications are temporarily unavailable.", verify: "I reviewed the mandate and confirmed the applicant account.", organizer: "Organizer reference", activate: "Verify and activate", success: "Organization activated. Its applicant can now access the workspace.", partialRecovery: "Organization activated, but the 2027 environmental report remains uninitialized. The request stays in the queue for recovery.", unknownReportState: "Organization activated, but the persisted 2027 report status could not be verified.", refreshFailed: "Organization activated, but refreshing the queue failed. Reload the page.", refused: "Verification or activation was refused. Reload and review the sources.", identity: "Declared legal identity", applicant: "Applicant account", missing: "Account unavailable", none: "Not declared", type: "Type", choose: "Select an application", heading: "Mandate review" }
-    : { title: "Demandes acceptées", loading: "Chargement…", empty: "Aucune demande acceptée n’attend l’activation d’une organisation.", partial: "Les 100 premières demandes sont affichées.", unavailable: "Demandes temporairement indisponibles.", verify: "J’ai vérifié le mandat et le compte déposant.", organizer: "Référence d’organisateur", activate: "Vérifier et activer", success: "Organisation activée. Le déposant peut accéder à l’espace.", partialRecovery: "Organisation activée, mais le bilan environnemental 2027 reste non initialisé. La demande reste dans la file pour reprise.", unknownReportState: "Organisation activée, mais l’état persisté du bilan 2027 n’a pas pu être vérifié.", refreshFailed: "Organisation activée, mais l’actualisation de la file a échoué. Rechargez la page.", refused: "Vérification ou activation refusée. Actualisez et contrôlez les sources.", identity: "Identité légale déclarée", applicant: "Compte déposant", missing: "Compte indisponible", none: "Non renseignée", type: "Type", choose: "Sélectionner une demande", heading: "Vérification du mandat" };
+  const copy = getOrganizationReviewCopy(isEn);
 
   async function fetchApplications(signal?: AbortSignal): Promise<{ applications: Application[]; hasMore: boolean }> {
     const response = await fetch("/api/admin/organizations/bootstrap", { cache: "no-store", signal });

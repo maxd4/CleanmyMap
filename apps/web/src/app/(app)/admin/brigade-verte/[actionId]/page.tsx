@@ -9,7 +9,7 @@ export const metadata = {
   title: "Décision Qualification Brigade Verte | CleanMyMap",
 };
 
-export default async function ActionDetailPage({
+async function ActionDetailPage({
   params,
 }: {
   params: Promise<{ actionId: string }>;
@@ -129,3 +129,5 @@ export default async function ActionDetailPage({
     </div>
   );
 }
+
+export default ActionDetailPage;

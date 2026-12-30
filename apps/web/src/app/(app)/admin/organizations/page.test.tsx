@@ -1,3 +1,4 @@
+import { Children, isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ requireAdminAccess: vi.fn(), redirect: vi.fn(), getServerLocale: vi.fn() }));
@@ -24,6 +25,14 @@ describe("admin organization mandate page", () => {
     mocks.getServerLocale.mockResolvedValue("en");
     const { default: page } = await import("./page");
     const result = await page();
-    expect(result.props.children[1].props.locale).toBe("en");
+    if (!isValidElement<{ children: ReactNode }>(result)) throw new Error("Expected the admin page to render an element.");
+    const reviewPanel = Children.toArray(result.props.children).at(1);
+    expect(isValidElement<{ locale: string }>(reviewPanel) ? reviewPanel.props.locale : undefined).toBe("en");
+  });
+
+  it("keeps private route metadata and dynamic rendering enabled", async () => {
+    const { dynamic, metadata } = await import("./page");
+    expect(dynamic).toBe("force-dynamic");
+    expect(metadata.robots).toEqual({ index: false, follow: false });
   });
 });

@@ -14,7 +14,7 @@ type SearchParams = {
   page?: string;
 };
 
-export default async function Page({
+async function Page({
   searchParams,
 }: {
   searchParams?: Promise<SearchParams>;
@@ -154,3 +154,5 @@ export default async function Page({
     </div>
   );
 }
+
+export default Page;
