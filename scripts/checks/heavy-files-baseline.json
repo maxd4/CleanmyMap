@@ -11,14 +11,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "apps/web/src/components/account/account-identity-chip.tsx",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 619,
-      "maxBytes": 20968,
-      "status": "REVIEW"
-    },
-    {
       "path": "apps/web/src/components/actions/action-declaration/hooks/use-harvest-logic.ts",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
