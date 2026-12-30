@@ -132,9 +132,9 @@ describe("personal AI declaration client", () => {
     const recalculatedProfile = requireTestValue([...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Profil représentatif")));
     expect(recalculatedProfile.value).toBe("U3");
     await click(requireTestValue([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")));
-    const savedDeclaration = (requireTestValue(stored).declaration as ReturnType<typeof parsePersonalAiDeclaration>);
+    const savedDeclaration = (requireTestValue<Record<string, unknown>>(stored).declaration as ReturnType<typeof parsePersonalAiDeclaration>);
     expect(savedDeclaration.scenarioSelection).toMatchObject({ usageProfileId: "U3", usageProfileQualification: "ASSUMPTION", nativeReasoningLevel: "high", nativeReasoningQualification: "DOCUMENTED", pue: 1.15, pueQualification: "ASSUMPTION" });
-    const savedSnapshot = requireTestValue(stored).snapshot as ReturnType<typeof calculatePersonalAiDeclaration>["snapshot"];
+    const savedSnapshot = requireTestValue<Record<string, unknown>>(stored).snapshot as ReturnType<typeof calculatePersonalAiDeclaration>["snapshot"];
     expect(savedSnapshot.physicalTotals).toEqual(calculatePersonalAiDeclaration(savedDeclaration).snapshot.physicalTotals);
     const collectionTarget = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.includes("Source de la cible"))?.textContent;
     expect(collectionTarget).toContain(`CO₂e IA : ${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(requireTestValue(savedSnapshot.physicalTotals.operationalKgCo2e))} kg`);
@@ -143,8 +143,8 @@ describe("personal AI declaration client", () => {
     await mount(<PersonalAiDeclarationClient />);
     await click(requireTestValue([...requireTestValue(container.querySelector('[data-declaration-id="scenario-roundtrip"]')).querySelectorAll("button")].find((button) => button.textContent?.trim() === "Modifier")));
     await click(requireTestValue([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification")));
-    expect((requireTestValue(stored).declaration as ReturnType<typeof parsePersonalAiDeclaration>).scenarioSelection).toEqual(savedDeclaration.scenarioSelection);
-    expect((requireTestValue(stored).snapshot as ReturnType<typeof calculatePersonalAiDeclaration>["snapshot"]).physicalTotals).toEqual(calculatePersonalAiDeclaration(requireTestValue(stored).declaration as ReturnType<typeof parsePersonalAiDeclaration>).snapshot.physicalTotals);
+    expect((requireTestValue<Record<string, unknown>>(stored).declaration as ReturnType<typeof parsePersonalAiDeclaration>).scenarioSelection).toEqual(savedDeclaration.scenarioSelection);
+    expect((requireTestValue<Record<string, unknown>>(stored).snapshot as ReturnType<typeof calculatePersonalAiDeclaration>["snapshot"]).physicalTotals).toEqual(calculatePersonalAiDeclaration(requireTestValue<Record<string, unknown>>(stored).declaration as ReturnType<typeof parsePersonalAiDeclaration>).snapshot.physicalTotals);
   });
 
   it("preserves the local default PUE and its assumption qualification through edit and recalculation", async () => {
@@ -166,7 +166,7 @@ describe("personal AI declaration client", () => {
     await enterText(requireTestValue(container.querySelector<HTMLInputElement>("[data-token-volume] input")), "1000");
     await awaitPreview();
     await click(requireTestValue([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")));
-    const saved = requireTestValue(stored).declaration as ReturnType<typeof parsePersonalAiDeclaration>;
+    const saved = requireTestValue<Record<string, unknown>>(stored).declaration as ReturnType<typeof parsePersonalAiDeclaration>;
     expect(saved.scenarioSelection).toMatchObject({ pue: 1, pueQualification: "ASSUMPTION" });
 
     await click(requireTestValue([...requireTestValue(container.querySelector('[data-declaration-id="local-pue"]')).querySelectorAll("button")].find((button) => button.textContent?.trim() === "Modifier")));
@@ -175,7 +175,7 @@ describe("personal AI declaration client", () => {
     await act(async () => { requireTestValue(requireTestValue(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")).set).call(count, "2"); count.dispatchEvent(new Event("input", { bubbles: true })); });
     await awaitPreview();
     await click(requireTestValue([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification")));
-    expect((requireTestValue(stored).declaration as ReturnType<typeof parsePersonalAiDeclaration>).scenarioSelection).toMatchObject({ pue: 1, pueQualification: "ASSUMPTION" });
+    expect((requireTestValue<Record<string, unknown>>(stored).declaration as ReturnType<typeof parsePersonalAiDeclaration>).scenarioSelection).toMatchObject({ pue: 1, pueQualification: "ASSUMPTION" });
   });
 
   it("offers reimport instead of generic editing for a stored import", async () => {
