@@ -1,0 +1,132 @@
+{
+  "candidateStatus": "readyForImport",
+  "remoteWritePerformed": false,
+  "title": "Ellipse Montessori Academy x CleanMyMap — Champ-de-Mars",
+  "recordType": "action",
+  "actionPhase": "post_action_complete",
+  "duplicateCheck": {
+    "checkedReadOnly": true,
+    "actionDate": "2026-12-04",
+    "matchingActionCount": 0,
+    "terms": ["Ellipse", "Champ-de-Mars", "Amélie", "Rueff"]
+  },
+  "coOrganizers": ["La Brigade Verte Paris", "Ellipse Montessori Academy"],
+  "referentAccounts": [
+    { "handle": "eliott", "verifiedReadOnly": true },
+    { "handle": "maxence_drm", "verifiedReadOnly": true }
+  ],
+  "accountLinkage": {
+    "status": "resolve_by_handle_during_authorized_import",
+    "activeRoleAssignmentsCreated": false,
+    "roleCodes": []
+  },
+  "participantStructure": {
+    "total": 60,
+    "teams": 5,
+    "studentsPerTeam": 11,
+    "studentsTotal": 55,
+    "teacherReferents": 5,
+    "teacherReferentsPerTeam": 1,
+    "note": "1 professeur référent par équipe ; mélange de participants fin collège et primaire."
+  },
+  "measurements": {
+    "totalKg": 65,
+    "recyclableTotalKg": 45,
+    "glassKg": 5,
+    "recyclableExcludingGlassKg": 40,
+    "householdKg": 20,
+    "cigaretteButts": 10000,
+    "massAggregationKg": 65
+  },
+  "geography": {
+    "coordinateSystem": "WGS84",
+    "departure": {
+      "label": "Ellipse Montessori Academy, 3 rue Amélie, 75007 Paris",
+      "longitude": 2.30748,
+      "latitude": 48.8594,
+      "source": "https://data.geopf.fr/geocodage/search/?q=3%20rue%20Am%C3%A9lie%2C%2075007%20Paris&limit=1",
+      "verification": "BAN/Géoplateforme exact housenumber result; postcode 75007; citycode 75107"
+    },
+    "arrival": {
+      "label": "Place Jacques Rueff, 75007 Paris",
+      "longitude": 2.2978802180512843,
+      "latitude": 48.856057814517335,
+      "source": "https://opendata.paris.fr/explore/dataset/voie/",
+      "verification": "Official Paris Filaire de voies record; representative point of the named place line geometry; commune code 75056",
+      "role": "reference_point_only"
+    },
+    "routeGeometry": "not_generated_from_the_reference_image"
+  },
+  "schedule": {
+    "date": "2026-12-04",
+    "timezone": "Europe/Paris",
+    "start": "10:00",
+    "end": "11:15",
+    "durationMinutes": 75
+  },
+  "plannedRoutes": [
+    {
+      "group": 1,
+      "color": "orange",
+      "status": "planned",
+      "description": "3 rue Amélie → Rue de l'Université → Quai Jacques Chirac (Musée du quai Branly) → Tour Eiffel / Stade Émile Anthoine → Place Jacques Rueff."
+    },
+    {
+      "group": 2,
+      "color": "pink",
+      "status": "planned",
+      "description": "3 rue Amélie → Rue Saint-Dominique → Passage Landrieu → Rue de l'Université → Avenue Rapp → Rue Saint-Dominique / Rue de Monttessuy → Avenue de la Bourdonnais → traversée du Champ-de-Mars → Place Jacques Rueff."
+    },
+    {
+      "group": 3,
+      "color": "violet",
+      "status": "planned",
+      "description": "3 rue Amélie → Rue de Grenelle → Avenue Bosquet → Rue de l'Exposition → Rue Saint-Dominique → boucle près de la Tour Eiffel → Place Jacques Rueff."
+    },
+    {
+      "group": 4,
+      "color": "light_blue",
+      "status": "planned",
+      "description": "3 rue Amélie → La Tour-Maubourg → Rue de Grenelle → Avenue Bosquet → École Militaire → Monument des Droits de l'Homme / boucle du Champ-de-Mars → Place Jacques Rueff."
+    },
+    {
+      "group": 5,
+      "color": "green",
+      "status": "planned",
+      "description": "3 rue Amélie → Boulevard de la Tour-Maubourg → Avenue de la Motte-Picquet → École Militaire → Avenue Duquesne → Place Joffre → Avenue de Suffren / Avenue Charles Floquet → Place Jacques Rueff."
+    }
+  ],
+  "formInput": {
+    "actionTitle": "Ellipse Montessori Academy x CleanMyMap — Champ-de-Mars",
+    "shortDescription": "Action historique de collecte au Champ-de-Mars, organisée par La Brigade Verte Paris et Ellipse Montessori Academy.",
+    "organizerType": "association",
+    "organizerName": "La Brigade Verte Paris",
+    "associationName": "La Brigade Verte Paris",
+    "actionContext": "school",
+    "schoolContextConfirmed": true,
+    "organizationalRelations": { "expectedTeamCount": 5 },
+    "actionDate": "2026-12-04",
+    "actionTimezone": "Europe/Paris",
+    "eventStartTime": "10:00",
+    "eventEndTime": "11:15",
+    "durationMinutes": "75",
+    "locationLabel": "Place Jacques Rueff, Champ-de-Mars, 75007 Paris",
+    "departureLocationLabel": "Ellipse Montessori Academy, 3 rue Amélie, 75007 Paris",
+    "arrivalLocationLabel": "Place Jacques Rueff, 75007 Paris",
+    "routeTopology": "point_to_point",
+    "latitude": "48.856057814517335",
+    "longitude": "2.2978802180512843",
+    "wasteKg": "65",
+    "wasteRecyclablesKg": "40",
+    "wasteGlassKg": "5",
+    "wasteHouseholdKg": "20",
+    "wasteOtherKg": "0",
+    "cigaretteButtsCount": "10000",
+    "volunteersCount": "60",
+    "childrenCount": "55",
+    "adultCount": "5",
+    "retiredCount": "0",
+    "notes": "1 professeur référent par équipe ; mélange de participants fin collège et primaire. Co-organisation : La Brigade Verte Paris et Ellipse Montessori Academy.",
+    "plannedRouteDescription": "Groupe 1 (orange) : 3 rue Amélie → Rue de l'Université → Quai Jacques Chirac (Musée du quai Branly) → Tour Eiffel / Stade Émile Anthoine → Place Jacques Rueff.\nGroupe 2 (rose) : 3 rue Amélie → Rue Saint-Dominique → Passage Landrieu → Rue de l'Université → Avenue Rapp → Rue Saint-Dominique / Rue de Monttessuy → Avenue de la Bourdonnais → traversée du Champ-de-Mars → Place Jacques Rueff.\nGroupe 3 (violet) : 3 rue Amélie → Rue de Grenelle → Avenue Bosquet → Rue de l'Exposition → Rue Saint-Dominique → boucle près de la Tour Eiffel → Place Jacques Rueff.\nGroupe 4 (bleu clair) : 3 rue Amélie → La Tour-Maubourg → Rue de Grenelle → Avenue Bosquet → École Militaire → Monument des Droits de l'Homme / boucle du Champ-de-Mars → Place Jacques Rueff.\nGroupe 5 (vert) : 3 rue Amélie → Boulevard de la Tour-Maubourg → Avenue de la Motte-Picquet → École Militaire → Avenue Duquesne → Place Joffre → Avenue de Suffren / Avenue Charles Floquet → Place Jacques Rueff."
+  }
+}
