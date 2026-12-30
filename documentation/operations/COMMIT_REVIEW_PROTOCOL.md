@@ -456,6 +456,37 @@ extraction métier cohésive, vrai typage ou suppression vérifiée).
 
 ### 15. Prompts correctifs, consolidation et tests
 
+#### 15.1 Déclencheurs obligatoires d'un prompt de correction ou de continuation
+
+Ne jamais conclure `OK` ni se limiter à un simple constat passif lorsque l'un
+des cas suivants est observé sur l'état courant — émettre un prompt autonome,
+borné et prêt à exécuter (bloc `text`) :
+
+- **Mission du lot non terminée** (`PARTIEL`, sous-lot publié puis arrêt
+  prématuré, `STOP CONDITION` non atteinte alors que des éléments restent non
+  bloqués) : rédiger immédiatement un prompt de continuation couvrant **les
+  seuls éléments restants**, avec consigne d'exécution continue jusqu'à la
+  `STOP CONDITION`. Ne pas réécrire les sous-lots déjà propres et publiés.
+- **Déficit de couverture ou absence de test discriminant** sur un périmètre
+  runtime modifié ou corrigé (branches critiques non exercées, absence de
+  preuve positive/négative, test mocké qui ne prouve pas le contrat) :
+  rédiger un prompt de renforcement des tests ciblant les fichiers, branches
+  et scénarios exacts manquants, sans inventer de seuil.
+- **Migration Supabase non exécutée, non convergée ou non attestée** (fichier
+  SQL présent dans Git sans preuve de replay éphémère/convergence, ou divergence
+  non vérifiée entre schéma Git et cible) : rédiger un prompt de vérification
+  ou d'exécution contrôlée conforme au runbook Supabase (sans mutation
+  destructive ni déploiement non autorisé), ou isoler l'étape humaine
+  indispensable.
+- **Défaut transversal, régression, signal anti-maquillage ou CI en échec
+  imputable** (contrat code/doc/tests contradictoire, exception manquante,
+  `quality:gaming` bloquant, échec CI causé par le lot) : rédiger un prompt
+  correctif minimal ciblant la cause racine.
+
+Si plusieurs déclencheurs partagent le même owner et la même cause, les
+consolider dans un seul prompt. Les preuves `in_progress` sur un lot déjà
+complet restent `EN ATTENTE DE PREUVES` sans relance inutile.
+
 Avant rédaction, vérifier qu'une action reste nécessaire sur l'état actuel et
 consulter owners, contrats, consommateurs, travaux déjà réalisés et preuves
 réutilisables. Ne pas demander de refaire une analyse causale déjà établie ni

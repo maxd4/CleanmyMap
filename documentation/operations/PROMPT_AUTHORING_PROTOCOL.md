@@ -15,12 +15,19 @@ périmètre touché. Adapter la profondeur au risque. Pour un lot exclusivement
 documentaire, utiliser des contrôles de contrat documentaire pertinents, sans
 créer de tests runtime artificiels.
 
+Rédiger la prose en français clair : préférer `responsable` / `fichier de
+référence` à `owner`, `cloisonné` / `propre au périmètre` à `scoped`, `note de
+synthèse` à `brief`, `exécutions` à `runs` et `Étant donné / Quand / Alors` à
+`Given / When / Then`. Conserver en anglais uniquement les littéraux techniques
+exacts entre backticks (statuts d'API comme `queued` ou `in_progress`, chemins,
+symboles, identifiants et commandes).
+
 1. **OBJECTIF** — résultat et invariants à conserver.
 2. **CONSTATS VÉRIFIÉS** — faits observés, chemins et preuves ciblées.
    Identifier séparément les hypothèses à vérifier. Ne pas inclure de SHA ni
    de statut de vérification Git dans le prompt, conformément à
    [le workflow IA](../../AI_WORKFLOW.md#prompts-et-comptes-rendus).
-3. **PÉRIMÈTRE** — owners et consommateurs concernés, exclusions explicites.
+3. **PÉRIMÈTRE** — responsables et consommateurs concernés, exclusions explicites.
 4. **IMPLÉMENTATION** — actions ordonnées par cause racine et contrats à raccorder.
 5. **VALIDATION** — assertions attendues, commandes exactes et résultats qui
    distinguent le défaut de la correction.
@@ -60,10 +67,10 @@ Dans la section 6, inclure systématiquement les clauses suivantes.
   Aucun `FULL`, scan global, `RELEASE` ou déploiement sans autorisation
   explicite dédiée. Aucun commit vide. Publier les changements versionnés
   via `npm run publish:main`; vérifier en interne leur présence sur
-  `origin/main`, puis relever l'identifiant et le statut initial des runs CI
-  et CodeQL déclenchés, conformément à [AGENTS.md](../../AGENTS.md). Si un run
-  est `queued` ou `in_progress`, conclure immédiatement en
-  `PASS_LOCAL_CI_PENDING` sans attente passive; le rôle 2 suit son état
+  `origin/main`, puis relever l'identifiant et le statut initial des exécutions
+  CI et CodeQL déclenchées, conformément à [AGENTS.md](../../AGENTS.md). Si une
+  exécution renvoie le statut `queued` ou `in_progress`, conclure immédiatement
+  en `PASS_LOCAL_CI_PENDING` sans attente passive; le rôle 2 suit son état
   terminal en revue indépendante. Ne pas inclure de numéro de SHA ni de statut
   de vérification Git dans le prompt. Tout sous-lot conforme, validé et isolable
   doit être publié immédiatement via `npm run publish:main`, même si d'autres
@@ -74,8 +81,8 @@ Dans la section 6, inclure systématiquement les clauses suivantes.
   impactée (viser environ 3 à 8 fichiers). Scinder seulement des domaines
   indépendants, pour isoler un fichier bloqué par un hunk étranger ou une
   suppression staged fantôme, ou pour un refactor volumineux (plus d'environ
-  10 fichiers). Éviter les micro-commits artificiels qui multiplient les runs
-  CI/CodeQL et leurs annulations.
+  10 fichiers). Éviter les micro-commits artificiels qui multiplient les
+  exécutions CI/CodeQL et leurs annulations.
 - `E2E HORS PÉRIMÈTRE` interdit de demander de créer, modifier, maintenir,
   réparer, exécuter ou relancer des tests E2E, dont Playwright et les
   campagnes navigateur locales ou CI. Le déclenchement automatique d'un
@@ -90,17 +97,17 @@ R02 et ne recopier aucun identifiant, lien ou contenu privé dans Git.
 
 ## Assertions et limites
 
-Pour les états complexes, écrire les assertions sous la forme `Given / When /
-Then`, avec état initial, action et résultat observable. Indiquer les cas
-positifs et négatifs pertinents et les commandes exécutables depuis le
+Pour les états complexes, écrire les assertions sous la forme `Étant donné /
+Quand / Alors`, avec état initial, action et résultat observable. Indiquer les
+cas positifs et négatifs pertinents et les commandes exécutables depuis le
 répertoire indiqué. Un résultat attendu demeure une attente jusqu'à son
 exécution.
 
 Exemple pour une modification documentaire préparée dans l'index
 
-- Given les fichiers du lot sont indexés.
-- When exécuter `git diff --cached --check` à la racine.
-- Then le code de sortie est nul et aucune erreur d'espacement n'est signalée.
+- Étant donné que les fichiers du lot sont indexés.
+- Quand exécuter `git diff --cached --check` à la racine.
+- Alors le code de sortie est nul et aucune erreur d'espacement n'est signalée.
 
 Pour les correctifs de couverture du rôle 2, suivre la
 [règle canonique de regroupement](../development/testing-quality-coverage.md#regroupement-des-correctifs-de-couverture-après-revue).
@@ -109,7 +116,7 @@ Pour les bilans, suivre la
 Réutiliser l'identifiant canonique du lot ou celui explicitement attribué.
 Ne pas créer de sous-identifiant présenté comme un lot du backlog.
 
-Regrouper les symptômes d'une même cause et référencer l'owner de chaque
+Regrouper les symptômes d'une même cause et référencer le responsable de chaque
 contrat. Éviter de recopier les règles d'AGENTS ou les procédures spécialisées.
 Ne pas produire de prompt pour une question de clarification, une revue sans
 défaut démontré ou un travail déjà validé dont aucune action nouvelle n'est
@@ -121,7 +128,7 @@ Décrire le travail restant, l'état de publication, les preuves acquises et les
 limites, sans numéro de SHA ni statut de vérification Git. Pour un lot
 fonctionnel, prévoir ensemble le comportement consommé, les tests et la
 documentation `CURRENT` affectée.
-Identifier les owners, consommateurs, invariants et validations nécessaires.
+Identifier les responsables, consommateurs, invariants et validations nécessaires.
 Appliquer le [renforcement post-revue](./COMMIT_REVIEW_PROTOCOL.md#renforcement-tests-post-revue)
 aux correctifs runtime justifiés. Réutiliser les preuves compatibles.
 

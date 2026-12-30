@@ -93,6 +93,28 @@ catalogues reste une erreur de contenu à corriger. Les substitutions de
 variables sont littérales et non récursives. Le test de parité des catalogues
 vérifie les clés terminales et noms de variables sans figer leur nombre.
 
+La préférence de langue est réconciliée au montage dans cet ordre : cookie
+valide (source lue par les composants serveur), valeur locale valide conservée
+historiquement dans `localStorage`, locale initiale fournie par la page, puis
+français. Une valeur invalide est ignorée. Si un stockage est inaccessible,
+l'autre reste utilisable ; une bascule reste immédiate côté client, et le
+rafraîchissement des composants serveur n'est demandé que si le cookie a pu
+être écrit et relu. Les écritures locales sont des améliorations de
+persistance, pas un prérequis à la bascule en mémoire.
+
+Le montage commence avec le français afin de garder une hydratation stable et
+le layout racine statique. La préférence cookie/localStorage est appliquée
+après hydratation ; les effets sont idempotents sous StrictMode. Une bascule
+met à jour le contexte client, puis regroupe les demandes rapprochées en un
+seul `router.refresh()` pour les consommateurs serveur. App Router conserve
+l'état des îlots clients et la position de défilement lors de ce refresh ; les
+pages qui lisent le cookie restent dynamiques à leur frontière actuelle. Le
+layout ne lit pas le cookie et ne rend pas les routes publiques globalement
+dynamiques. Le document racine reste `lang="fr"`, langue principale du site ;
+une préférence EN ne certifie pas la traduction complète d'une page mixte et
+ne change pas ses routes. Les contenus bilingues complets doivent porter leur
+propre attribut `lang` lorsqu'ils sont qualifiés comme tels.
+
 ## 5. Qualité des états et interactions UI
 
 Les règles visuelles et interactives ne vivent pas dans un guide qualité

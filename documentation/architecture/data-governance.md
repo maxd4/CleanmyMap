@@ -1053,3 +1053,31 @@ collecte est maintenu dans la section [Effectif présent et collecte réellement
 effectuée — CURRENT](../product/methodologie-carte-actions.md#effectif-présent-et-collecte-réellement-effectuée--current).
 Les facteurs et règles de calcul scientifiques restent définis dans
 [`SCIENTIFIC_PROTOCOL.md`](../product/SCIENTIFIC_PROTOCOL.md).
+
+Le pays du lieu d'action est un champ explicite distinct du pays de résidence, du lieu de travail, du
+fuseau et de la langue. Les actions historiques sans code pays d'action restent inconnues : aucun
+code postal ni libellé ne les requalifie. Une identité administrative française conserve la
+source, le type, le code et le parent des niveaux disponibles (dont les codes INSEE, EPCI et
+arrondissements résolus). Les règles françaises et parisiennes nécessitent toujours la preuve
+existante d'un point métropolitain. Pour les autres pays, les territoires français hors de cette
+preuve et les juridictions inconnues, le produit indique « Réglementation locale non documentée »
+et demande de vérifier auprès de l'autorité compétente ; il ne crée ni obligation, ni dispense, ni
+démarche. Une incohérence entre pays choisi et géocodage rend la localisation incertaine et retire
+les identifiants administratifs contradictoires.
+
+### Périmètres des données géographiques — CURRENT
+
+| Capacité | Périmètre vérifié dans le code ou les instantanés | Limite de présentation |
+|---|---|---|
+| Carte publique d'actions et de signalements | Lignes publiées retournées par la projection publique et bornées par la fenêtre demandée | L'acceptation de coordonnées mondiales ne prouve aucune couverture mondiale ; une zone sans ligne reste vide |
+| Recherche de lieu de préférence | Résultats Photon retenus seulement si le code pays de la réponse correspond au pays demandé | En l'absence de réponse conforme, le fallback de carte reste indisponible ; aucun centre français n'est substitué |
+| Géocodage d'adresse d'action et enrichissement Géoplateforme | API Adresse et sonde Géoplateforme sous emprise française définie par `geo/territory.ts` | Les localités hors emprise métropolitaine peuvent ne pas être enrichies ; conserver pays/juridiction inconnus si l'identité n'est pas prouvée |
+| Réseau piéton local importé et projections de risque de marche | Réseau et instantanés géographiques décrits dans les sections de gouvernance dédiées, notamment Île-de-France | Hors de la zone/version disponible, aucune donnée du réseau local ne doit être extrapolée |
+| Infrastructures logistiques et points d'apport | Instantané logistique Cleanwalk limité à Paris ; les jeux nationaux sources ne rendent pas l'instantané mondial | Hors du périmètre de l'instantané, ne pas afficher de lieu substitué ni de corbeille fictive |
+| Prévisions météorologiques | Requête Open-Meteo avec coordonnées du lieu et cache de requête existant | La réponse du fournisseur est la seule preuve de disponibilité ; une absence ou erreur reste indisponible |
+| Références de pollution | La référence globale suit la population réellement admissible ; la référence départementale n'existe que pour un département/composante admissible selon les règles actuelles | Le runtime courant offre Global/Département ; aucun statut de réception d'ACT-016 ou référence Global/Région n'est établi dans les contrats CURRENT consultés |
+
+Une emprise traversant l'antiméridien est représentée comme deux intervalles
+longitude bornés pour ses lectures publiques. Les deux appels restent limités
+au viewport et à la limite de lignes demandée ; ils ne constituent pas une
+lecture de toutes les données du monde.

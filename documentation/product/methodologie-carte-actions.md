@@ -1149,6 +1149,33 @@ policy d'action à `1 km/h`, avec `uniqueNetworkDistanceKm` et
 reste une longueur réseau hypothétique par groupe, jamais la cible ni une
 observation.
 
+### Emprises et données géographiques — CURRENT
+
+Les coordonnées des points sont validées dans les plages mondiales latitude
+`[-90, 90]` et longitude `[-180, 180]`. Les fenêtres de carte et les géométries
+qui traversent l'antiméridien conservent une emprise circulaire courte ; leur
+lecture est découpée en deux requêtes bornées sur les deux côtés de la limite.
+Cela garantit le traitement géométrique de ces coordonnées, pas la présence de
+données, de fonds de carte ni de fournisseurs partout dans le monde.
+
+La carte publique affiche les enregistrements publiés qui existent dans la
+projection et le périmètre de la requête. La recherche d'adresse française via
+api-adresse.data.gouv.fr et les réponses Geoplateforme filtrées sur l'emprise
+de la France restent des capacités françaises. Les suggestions Photon de
+préférence de territoire sont filtrées par le code pays attendu ; une absence
+de résultat conforme ne reçoit pas de centre français de remplacement.
+Les données d'infrastructure Paris/France et les réseaux piétons importés
+restent limités à leurs instantanés et zones documentés dans le contrat de
+gouvernance des données. Une absence de données ou de route est indisponible ;
+elle ne devient ni une corbeille, ni une pollution, ni un trajet réel supposé.
+
+Les prévisions météo proviennent du fournisseur et de la position demandée ;
+la sélection d'une langue, d'un fuseau ou d'un pays ne constitue pas une preuve
+de couverture. Une réponse manquante ou en erreur demeure indisponible. Les
+références de pollution visibles dans le runtime courant restent celles
+effectivement servies par les références globales et départementales ; aucun
+changement vers une référence régionale n'est déduit de cette fiche.
+
 Pour la remédiation des cinq actions historiques départ-arrivée, le dry-run
 relit les lignes et leurs extrémités persistées, exclut toute action possédant
 une preuve GPS/GPX observée, puis demande d'abord le plus court chemin piéton
