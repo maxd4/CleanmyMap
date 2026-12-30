@@ -148,8 +148,9 @@ export function parseTerritoryCoordinates(
   if (latitude === null || longitude === null) {
     return null;
   }
-
-  return { latitude, longitude };
+  return isWithinTerritoryBounds(latitude, longitude)
+    ? { latitude, longitude }
+    : null;
 }
 
 export function isWithinTerritoryBounds(

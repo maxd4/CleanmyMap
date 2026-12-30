@@ -6,6 +6,7 @@ import {
   isWithinTerritoryBounds,
   matchesPhotonCountry,
   parsePhotonCoordinates,
+  parseTerritoryCoordinates,
 } from "./territory";
 
 describe("territory geography", () => {
@@ -39,6 +40,14 @@ describe("territory geography", () => {
     expect(parsePhotonCoordinates({ geometry: { coordinates: [0, 0] } })).toEqual({ latitude: 0, longitude: 0 });
   });
 
+  it("rejects provider coordinates outside world latitude and longitude ranges", () => {
+    expect(parseTerritoryCoordinates({ lat: "91", lon: "0" })).toBeNull();
+    expect(parseTerritoryCoordinates({ lat: "0", lon: "181" })).toBeNull();
+    expect(parseTerritoryCoordinates({ lat: "-17.5516", lon: "-149.5585" })).toEqual({
+      latitude: -17.5516, longitude: -149.5585,
+    });
+  });
+
   it("requires explicit country evidence from Photon", () => {
     expect(matchesPhotonCountry({ properties: {} }, "CA")).toBe(false);
     expect(matchesPhotonCountry({ properties: { countrycode: "ca" } }, "CA")).toBe(true);
@@ -47,5 +56,25 @@ describe("territory geography", () => {
     expect(matchesPhotonCountry({ geometry: { coordinates: [6.6323, 46.5197] }, properties: {} }, "FR")).toBe(false);
     expect(matchesPhotonCountry({ geometry: { coordinates: [-73.56, 45.5] }, properties: {} }, "FR")).toBe(false);
     expect(matchesPhotonCountry({ properties: { countrycode: "be" } }, "FR")).toBe(false);
+  });
+
+  it.each([
+    ["Paris", "fr", 48.8566, 2.3522],
+    ["Bruxelles", "be", 50.8466, 4.3528],
+    ["Lausanne", "ch", 46.5197, 6.6323],
+    ["Montréal", "ca", 45.5019, -73.5674],
+    ["Dakar", "sn", 14.7167, -17.4677],
+    ["Réunion", "re", -21.1151, 55.5364],
+    ["Papeete", "pf", -17.5516, -149.5585],
+  ])("accepts world coordinates with explicit country identity for %s", (_label, countryCode, latitude, longitude) => {
+    const photon = {
+      geometry: { coordinates: [longitude, latitude] },
+      properties: { countrycode: countryCode },
+    };
+
+    expect(matchesPhotonCountry(photon, countryCode)).toBe(true);
+    expect(parsePhotonCoordinates(photon)).toEqual({ latitude, longitude });
+    expect(parseTerritoryCoordinates({ lat: String(latitude), lon: String(longitude) }))
+      .toEqual({ latitude, longitude });
   });
 });

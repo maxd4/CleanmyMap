@@ -18,9 +18,13 @@ export type MapReferencePoint = {
 export function deriveReferenceFromBounds(
   bounds: ActionMapViewportQuery,
 ): MapReferencePoint {
+  const longitudeSpan = bounds.east >= bounds.west
+    ? bounds.east - bounds.west
+    : bounds.east + 360 - bounds.west;
+  const longitude = ((bounds.west + longitudeSpan / 2 + 180) % 360 + 360) % 360 - 180;
   return {
     latitude: (bounds.south + bounds.north) / 2,
-    longitude: (bounds.west + bounds.east) / 2,
+    longitude,
   };
 }
 

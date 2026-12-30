@@ -6,6 +6,11 @@ import {
 import type { TerritoryLocationPreference } from "@/lib/user-location-preference";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
 import {
+  longitudeBoundsSpan,
+  normalizeLongitude,
+  smallestWrappedLongitudeBounds,
+} from "@/lib/geo/longitude-bounds";
+import {
   getArrondissementCityCenter,
   type ArrondissementCity,
   getTerritoryArrondissementCenter,
@@ -31,32 +36,39 @@ function normalize(value: number): number {
 }
 
 export function buildViewportFromPoints(points: GeoPoint[]): MapViewportState | null {
-  if (points.length === 0) {
+  const validPoints = points.filter(({ latitude, longitude }) =>
+    Number.isFinite(latitude) && Number.isFinite(longitude) &&
+    latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180,
+  );
+  if (validPoints.length === 0) {
     return null;
   }
 
-  const latitudes = points.map((point) => point.latitude);
-  const longitudes = points.map((point) => point.longitude);
+  const latitudes = validPoints.map((point) => point.latitude);
+  const longitudes = validPoints.map((point) => point.longitude);
   const minLat = Math.min(...latitudes);
   const maxLat = Math.max(...latitudes);
-  const minLng = Math.min(...longitudes);
-  const maxLng = Math.max(...longitudes);
   const latSpan = Math.max(maxLat - minLat, 0.06);
-  const lngSpan = Math.max(maxLng - minLng, 0.08);
+  const rawLongitudeBounds = smallestWrappedLongitudeBounds(longitudes);
+  const lngSpan = Math.max(
+    longitudeBoundsSpan(rawLongitudeBounds),
+    0.08,
+  );
   const latPadding = Math.max(latSpan * 0.18, 0.02);
   const lngPadding = Math.max(lngSpan * 0.18, 0.02);
+  const longitudeBounds = smallestWrappedLongitudeBounds(longitudes, lngPadding);
 
   const bounds = {
     south: normalize(clamp(minLat - latPadding, -90, 90)),
-    west: normalize(clamp(minLng - lngPadding, -180, 180)),
+    west: longitudeBounds.west,
     north: normalize(clamp(maxLat + latPadding, -90, 90)),
-    east: normalize(clamp(maxLng + lngPadding, -180, 180)),
+    east: longitudeBounds.east,
   };
 
   const centerLat = (bounds.south + bounds.north) / 2;
-  const centerLng = (bounds.west + bounds.east) / 2;
+  const centerLng = normalizeLongitude(bounds.west + longitudeBoundsSpan(bounds) / 2);
   const adjustedLngSpan =
-    (bounds.east - bounds.west) * Math.max(0.6, Math.cos(toRadians(centerLat)));
+    longitudeBoundsSpan(bounds) * Math.max(0.6, Math.cos(toRadians(centerLat)));
   const effectiveSpan = Math.max(bounds.north - bounds.south, adjustedLngSpan);
 
   const zoom =

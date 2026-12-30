@@ -57,25 +57,30 @@ async function loadCanonicalSpotRows(
   supabase: SupabaseClient,
   bounds: ActionMapViewportQuery,
 ): Promise<CanonicalSpotRow[]> {
-  return loadAllInitialPollutionPages(async (offset, pageSize) => {
-    const result = await supabase
-      .from("trash_spotter_spots")
-      .select(CANONICAL_SPOT_SELECT)
-      .eq("status", "validated")
-      .not("latitude", "is", null)
-      .not("longitude", "is", null)
-      .gte("latitude", bounds.south)
-      .lte("latitude", bounds.north)
-      .gte("longitude", bounds.west)
-      .lte("longitude", bounds.east)
-      .order("id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
+  const longitudeRanges = bounds.west <= bounds.east
+    ? [[bounds.west, bounds.east] as const]
+    : [[bounds.west, 180] as const, [-180, bounds.east] as const];
+  const pages = await Promise.all(longitudeRanges.map(([west, east]) =>
+    loadAllInitialPollutionPages(async (offset, pageSize) => {
+      const result = await supabase
+        .from("trash_spotter_spots")
+        .select(CANONICAL_SPOT_SELECT)
+        .eq("status", "validated")
+        .not("latitude", "is", null)
+        .not("longitude", "is", null)
+        .gte("latitude", bounds.south)
+        .lte("latitude", bounds.north)
+        .gte("longitude", west)
+        .lte("longitude", east)
+        .order("id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
 
-    if (result.error) {
-      throw result.error;
-    }
-    return (result.data ?? []) as CanonicalSpotRow[];
-  });
+      if (result.error) throw result.error;
+      return (result.data ?? []) as CanonicalSpotRow[];
+    }),
+  ));
+  const unique = new Map(pages.flat().map((row) => [row.id, row]));
+  return [...unique.values()];
 }
 
 export async function loadInitialPollutionItems(

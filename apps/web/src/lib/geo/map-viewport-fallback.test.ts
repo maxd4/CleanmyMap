@@ -21,6 +21,28 @@ describe("map viewport fallback", () => {
     expect(viewport?.zoom).toBeGreaterThanOrEqual(9);
   });
 
+  it("fits nearby points across the antimeridian in a narrow wrapped viewport", () => {
+    const viewport = buildViewportFromPoints([
+      { latitude: 0.1, longitude: 179.8 },
+      { latitude: -0.1, longitude: -179.8 },
+    ]);
+
+    expect(viewport).not.toBeNull();
+    expect(viewport?.bounds.west).toBeGreaterThan(179);
+    expect(viewport?.bounds.east).toBeLessThan(-179);
+    expect(viewport?.center[1]).toBeCloseTo(-180, 5);
+    expect(viewport ? (viewport.bounds.east + 360 - viewport.bounds.west) : Infinity).toBeLessThan(1);
+  });
+
+  it("ignores out-of-range coordinates and returns no viewport when every point is invalid", () => {
+    expect(buildViewportFromPoints([
+      { latitude: 91, longitude: 2 },
+      { latitude: 48, longitude: 181 },
+      { latitude: 48, longitude: 2 },
+    ])?.center).toEqual([48, 2]);
+    expect(buildViewportFromPoints([{ latitude: Number.NaN, longitude: 2 }])).toBeNull();
+  });
+
   it("resolves a strict local fallback viewport from a geocoded territory label", async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
