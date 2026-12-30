@@ -320,15 +320,16 @@ export const platformAuthorizationContract = {
   },
   "reports/elus-dossier": {
     GET: {
-      expected: "Any authenticated user may generate the bounded dossier export, subject to the server quota/cache contract",
-      dimensions: ["authentication"],
-      actual: "requireAuthenticatedAccess + authenticated distributed rate limit before the bounded aggregate export; PDF requests never sign a legacy Storage path and keep the browser export flow",
-      evidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "buildCachedPdfResponse"],
+      expected: "Authenticated users retain the existing bounded aggregate export; active elu users require a current canonical assignment matching the requested Paris arrondissement",
+      dimensions: ["authentication", "business permission"],
+      actual: "requireAuthenticatedAccess + active-role elu territorial assignment lookup before dossier data access + authenticated rate limit; elu responses are private no-store; PDF requests never sign a legacy Storage path",
+      evidence: ["requireAuthenticatedAccess", "getCurrentUserActiveRole", "resolveTerritorialScopeAccess", "enforceServerRateLimitForAuthenticatedUser", "buildCachedPdfResponse"],
       evidenceScope: "module",
       handlerEvidence: [
         "requireAuthenticatedAccess",
-        "enforceServerRateLimitForAuthenticatedUser",
-        "executeDossierExport",
+        "getCurrentUserActiveRole",
+        "resolveTerritorialScopeAccess",
+        "executeOrRateLimitDossier",
       ],
     },
   },

@@ -1,6 +1,30 @@
 # Rôles, scopes et ownership
 
-> Module associé à [authorization-capabilities.md](./authorization-capabilities.md). Statut : PLAN / TARGET.
+> Module associé à [authorization-capabilities.md](./authorization-capabilities.md). État : socle d'attribution territoriale courant pour le dossier élus; le pilotage territorial reste TARGET.
+
+## 1. Attribution territoriale — état courant
+
+`public.territorial_assignments` est la relation canonique serveur entre un
+identifiant de compte Clerk et un arrondissement parisien. Une attribution
+consigne son acteur, sa période de validité et, lors de sa révocation, l'acteur
+et l'horodatage. L'historique révoqué n'est pas réactivable ni supprimable.
+RLS est activée et les rôles navigateur n'ont aucun privilège direct; le
+résolveur serveur échoue fermé si la lecture est indisponible.
+
+Sur `/api/reports/elus-dossier`, un compte dont le rôle actif est `elu` doit
+demander explicitement un arrondissement qui lui est attribué, encore valide
+et non révoqué. Le rôle seul, le scope global, un autre type de scope et un
+arrondissement voisin ne suffisent pas. L'autorisation est revérifiée avant
+chaque réponse et les réponses élu sont `private, no-store`. Le PDF historique
+ne livre aucun cache privé et conserve la réponse `409` du flux d'export
+navigateur.
+
+Le dossier renvoie des agrégats du corpus public chargé, sans lignes d'action
+ni notes. L'affectation ne rend pas privées des données déjà publiques. La
+création ou révocation d'un mandat reste une opération de serveur autorisé;
+aucune surface de gestion UI n'est introduite ici. Les scopes organisationnels
+et les autres rôles gardent leur contrat existant.
+
 
 ## 2. Vocabulaire canonique
 
@@ -166,7 +190,7 @@ Le rôle et le scope sont deux dimensions distinctes. Le contrat de la surface
 | ACTIVE_ROLE | Scope métier | État |
 |---|---|---|
 | `coordinateur` | actions organisées par relation canonique `creator`, `organizer` ou `coorganizer` | courant |
-| `elu` | territoire attribué canoniquement | `TARGET / NOT_IMPLEMENTED` |
+| `elu` | territoire attribué canoniquement pour `/api/reports/elus-dossier` | courant pour le dossier; `/pilotage` reste `TARGET / NOT_IMPLEMENTED` |
 | `admin` | supervision et modération globale via `/admin` | pas de pilotage métier |
 | `max` | administration de plateforme ; rôle métier à activer explicitement pour piloter | pas de pilotage implicite |
 

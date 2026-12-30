@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireAuthenticatedAccessMock = vi.hoisted(() => vi.fn());
+const getCurrentUserActiveRoleMock = vi.hoisted(() => vi.fn());
+const resolveTerritorialScopeAccessMock = vi.hoisted(() => vi.fn());
 const getSupabaseServerClientMock = vi.hoisted(() => vi.fn());
 const fetchUnifiedActionContractsMock = vi.hoisted(() => vi.fn());
 const filterActionContractsByScopeMock = vi.hoisted(() => vi.fn());
@@ -56,6 +58,10 @@ function createSupabaseMock(options?: {
 
 vi.mock("@/lib/authz", () => ({
   requireAuthenticatedAccess: requireAuthenticatedAccessMock,
+  getCurrentUserActiveRole: getCurrentUserActiveRoleMock,
+}));
+vi.mock("@/lib/authz/territorial-scope", () => ({
+  resolveTerritorialScopeAccess: resolveTerritorialScopeAccessMock,
 }));
 vi.mock("@/lib/rate-limit/server", () => ({
   enforceServerRateLimitForAuthenticatedUser: enforceServerRateLimitForAuthenticatedUserMock,
@@ -115,6 +121,12 @@ describe("GET /api/reports/elus-dossier", () => {
     vi.resetModules();
     vi.clearAllMocks();
     requireAuthenticatedAccessMock.mockResolvedValue({ ok: true, userId: "user-1" });
+    getCurrentUserActiveRoleMock.mockResolvedValue("benevole");
+    resolveTerritorialScopeAccessMock.mockResolvedValue({
+      ok: true,
+      scope: { kind: "arrondissement", value: "4" },
+      privateResponse: false,
+    });
     enforceServerRateLimitForAuthenticatedUserMock.mockResolvedValue(null);
     getSupabaseServerClientMock.mockReturnValue(createSupabaseMock());
     fetchUnifiedActionContractsMock.mockResolvedValue({
@@ -161,6 +173,73 @@ describe("GET /api/reports/elus-dossier", () => {
 
     expect(response.status).toBe(401);
     expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
+  it("denies an elu without an active territory before opening the dossier source", async () => {
+    getCurrentUserActiveRoleMock.mockResolvedValueOnce("elu");
+    resolveTerritorialScopeAccessMock.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+    });
+
+    const { GET } = await import("./route");
+    const response = await GET(
+      new Request(
+        "http://localhost/api/reports/elus-dossier?scopeKind=arrondissement&scopeValue=4",
+      ),
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+    expect(fetchUnifiedActionContractsMock).not.toHaveBeenCalled();
+  });
+
+  it("returns an elu dossier only after the requested arrondissement is authorized", async () => {
+    getCurrentUserActiveRoleMock.mockResolvedValueOnce("elu");
+    resolveTerritorialScopeAccessMock.mockResolvedValueOnce({
+      ok: true,
+      scope: { kind: "arrondissement", value: "4" },
+      privateResponse: true,
+    });
+
+    const { GET } = await import("./route");
+    const response = await GET(
+      new Request(
+        "http://localhost/api/reports/elus-dossier?scopeKind=arrondissement&scopeValue=4",
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(resolveTerritorialScopeAccessMock).toHaveBeenCalledWith({
+      clerkUserId: "user-1",
+      activeRole: "elu",
+      requestedScope: { kind: "arrondissement", value: "4" },
+    });
+    expect(filterActionContractsByScopeMock).toHaveBeenCalledWith(
+      [contract],
+      { kind: "arrondissement", value: "4" },
+    );
+  });
+
+  it.each([
+    ["a different arrondissement", { ok: false, status: 403 }],
+    ["a revoked mandate", { ok: false, status: 403 }],
+  ])("denies an elu request for %s before loading report data", async (_case, decision) => {
+    getCurrentUserActiveRoleMock.mockResolvedValueOnce("elu");
+    resolveTerritorialScopeAccessMock.mockResolvedValueOnce(decision);
+
+    const { GET } = await import("./route");
+    const response = await GET(
+      new Request(
+        "http://localhost/api/reports/elus-dossier?scopeKind=arrondissement&scopeValue=5",
+      ),
+    );
+
+    expect(response.status).toBe(403);
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+    expect(fetchUnifiedActionContractsMock).not.toHaveBeenCalled();
   });
 
   it("returns markdown deliverables with coherent headers", async () => {
