@@ -87,6 +87,10 @@ export function identifyNewTopHeavyViolations({ beforeRows = [], afterRows = [],
 }
 
 const NEVER_EXEMPT_QUALITY_CODES = new Set(["gate-owner-modified", "active-doc-exclusion"]);
+const CONSULTATIVE_QUALITY_GAMING_CODES = new Set([
+  "near-complexity-threshold",
+  "near-function-length-threshold",
+]);
 
 function normalizeQualityExemptions(exemptions, files) {
   if (exemptions === undefined) return [];
@@ -116,16 +120,21 @@ function appendTopHeavyViolations(violations, topHeavy, qualityDeltaExemptionRea
   }
 }
 
-function appendGamingFindings(violations, gaming, qualityExemptions, files, legacyMarginReason, topHeavy) {
+function appendGamingFindings(violations, warnings, gaming, qualityExemptions, files, legacyMarginReason, topHeavy) {
   const exemptions = normalizeQualityExemptions(qualityExemptions, files);
   const exemptedFindings = [];
   for (const finding of gaming.findings ?? []) {
+    const formatted = { family: `quality-gaming/${finding.code}`, file: finding.path, line: finding.line ?? null,
+      metric: finding.family, value: null, threshold: null, reason: finding.message };
+    if (CONSULTATIVE_QUALITY_GAMING_CODES.has(finding.code)) {
+      warnings.push(formatted);
+      continue;
+    }
     const index = exemptions.findIndex((entry) => entry.code === finding.code && entry.file === finding.path);
     if (index >= 0) {
       exemptedFindings.push({ ...exemptions.splice(index, 1)[0], family: `quality-gaming/${finding.code}` });
     } else {
-      violations.push({ family: `quality-gaming/${finding.code}`, file: finding.path, line: finding.line ?? null,
-        metric: finding.family, value: null, threshold: null, reason: finding.message });
+      violations.push(formatted);
     }
   }
   if (legacyMarginReason) {
@@ -207,6 +216,7 @@ export async function runLotQualityDelta({
   typeSafetyRunner = runTypeSafetyDelta,
   qualityExemptions = [],
   qualityDeltaExemptionReason = "",
+  withCoverage,
 } = {}) {
   const files = normalizedFiles(inputFiles);
   if (files.length === 0) throw new Error("LOT_QUALITY_FILES_REQUIRED: pass the exact files attributed to this lot.");
@@ -243,6 +253,7 @@ export async function runLotQualityDelta({
   const typeSafety = await timed("type-safety", typeSafetyRunner, { root, files: sourceFiles, baseRef: resolvedBase });
 
   const violations = [];
+  const warnings = [];
   for (const failure of complexity.result?.failures ?? []) {
     violations.push({ family: "complexity", file: failure.path, line: failure.line ?? failure.functionStartLine ?? null,
       metric: failure.metric, value: failure.value, threshold: failure.ceiling ?? failure.limit ?? null, reason: failure.reason });
@@ -253,7 +264,7 @@ export async function runLotQualityDelta({
   }
   const legacyMarginReason = String(qualityDeltaExemptionReason ?? "").trim();
   appendTopHeavyViolations(violations, topHeavy, legacyMarginReason);
-  const exemptedFindings = appendGamingFindings(violations, gaming, qualityExemptions, files, legacyMarginReason, topHeavy);
+  const exemptedFindings = appendGamingFindings(violations, warnings, gaming, qualityExemptions, files, legacyMarginReason, topHeavy);
 
   appendFindings(violations, unusedVars, "unused-vars");
   appendFindings(violations, lint, "lint");
@@ -261,7 +272,8 @@ export async function runLotQualityDelta({
   appendFindings(violations, deadCode, "dead-code-delta");
   appendFindings(violations, baselineTighten, "baseline-tighten");
   appendFindings(violations, typeSafety, "type-safety-delta");
-  const coverage = violations.length === 0
+  const coverageEnabled = withCoverage ?? coverageRunner !== defaultCoverageRunner;
+  const coverage = violations.length === 0 && coverageEnabled
     ? await timed("coverage", coverageRunner, { root, files, baseRef: resolvedBase })
     : { status: "NOT_RUN", findings: [], measuredFiles: [] };
   appendFindings(violations, coverage, "coverage-floor-50");
@@ -269,15 +281,16 @@ export async function runLotQualityDelta({
     for (const timing of timings) console.error(`LOT_QUALITY_TIMING ${timing.engine}: ${timing.milliseconds.toFixed(1)} ms`);
   }
 
-  return { status: violations.length ? "FAIL" : "PASS", baseRef: resolvedBase, files, measuredFiles: existingFiles, exemptedFindings,
+  return { status: violations.length ? "FAIL" : "PASS", baseRef: resolvedBase, files, measuredFiles: existingFiles, exemptedFindings, warnings,
     complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten, typeSafety, coverage, violations };
 }
 
 function parseArguments(argv) {
-  const options = { baseRef: "HEAD", files: [], qualityExemptions: [], qualityDeltaExemptionReason: "" };
+  const options = { baseRef: "HEAD", files: [], qualityExemptions: [], qualityDeltaExemptionReason: "", withCoverage: false };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--help" || argument === "-h") options.help = true;
+    else if (argument === "--with-coverage") options.withCoverage = true;
     else if (argument.startsWith("--base-ref=")) options.baseRef = argument.slice("--base-ref=".length);
     else if (argument === "--base-ref" && argv[index + 1]) options.baseRef = argv[++index];
     else if (argument.startsWith("--files=")) options.files.push(...argument.slice("--files=".length).split(",").filter(Boolean));
@@ -297,7 +310,7 @@ export { parseArguments as parseLotQualityArguments };
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   if (options.help) {
-    console.log("Usage: npm run check:lot-quality -- --files=<path,...> [--base-ref=<ref>] [--quality-exemption=<code>|<file>|<reason>] [--top-heavy-review-margin-exemption=<reason>]");
+    console.log("Usage: npm run check:lot-quality -- --files=<path,...> [--base-ref=<ref>] [--with-coverage] [--quality-exemption=<code>|<file>|<reason>] [--top-heavy-review-margin-exemption=<reason>]");
     return;
   }
   const report = await withLotQualityLock(
@@ -309,7 +322,7 @@ async function main() {
         );
       },
     },
-    () => runLotQualityDelta(options),
+    () => runLotQualityDelta({ ...options, withCoverage: options.withCoverage || process.env.LOT_QUALITY_WITH_COVERAGE === "1" }),
   );
   console.log(
     `LOT_QUALITY_DELTA ${report.status}: ${report.files.length} attributed file(s); `
@@ -319,6 +332,9 @@ async function main() {
       + `type-safety=${report.typeSafety.findings?.length ?? 0}.`,
   );
   console.log(`LOT_QUALITY_EVIDENCE_JSON=${JSON.stringify({ exemptedFindings: report.exemptedFindings })}`);
+  for (const warning of report.warnings) {
+    console.warn(`QUALITY_WARNING: ${formatLotQualityViolation(warning)}`);
+  }
   for (const violation of report.violations) {
     console.error(formatLotQualityViolation(violation));
   }

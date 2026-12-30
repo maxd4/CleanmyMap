@@ -41,7 +41,7 @@ Statut : `CURRENT` (relevé le 30 décembre 2026). Ce document est un guide synt
 
 | Ordre | Commande | Fonctionnement | Fichiers / dossiers impliqués | Petit lot | Grand lot | Importance | État |
 |---:|---|---|---|---:|---:|---:|---|
-| 14 | `npm run check:lot-quality -- --base-ref=<ref> --files=<liste>` | Orchestrateur différentiel protégé par une file d'attente séquentielle locale (`<git-common-dir>/cleanmymap-lot-quality.lock`). Enchaîne les contrôles ci-dessous uniquement sur les fichiers attribués, mais plusieurs moteurs chargent le graphe global du dépôt. | Fichiers du lot + lecture du graphe `apps/web/`, `scripts/` et baselines sous `scripts/checks/`. | ~30–90 s (doc/scripts) | ~3–8 min (code Web) | 4/5 | `ACTIVÉE` (et relancé par le publisher) |
+| 14 | `npm run check:lot-quality -- --base-ref=<ref> --files=<liste>` | Orchestrateur différentiel protégé par une file d'attente séquentielle locale (`<git-common-dir>/cleanmymap-lot-quality.lock`). Les garde-fous statiques restent bloquants; les alertes `near-*` sont consultatives et la couverture V8 est opt-in en local. | Fichiers du lot + lecture du graphe `apps/web/`, `scripts/` et baselines sous `scripts/checks/`. | ~30–90 s (doc/scripts) | ~3–8 min (code Web) | 4/5 | `ACTIVÉE` (et relancé par le publisher) |
 
 Détail interne des sous-moteurs exécutés par `check:lot-quality` :
 
@@ -49,16 +49,24 @@ Détail interne des sous-moteurs exécutés par `check:lot-quality` :
 |---|---|---:|---:|
 | `complexity` | Empêche l'augmentation de complexité cyclomatique ou de longueur des fonctions modifiées. | ~36–47 s | 3/5 |
 | `top-heavy` | Bloque le dépassement des seuils lignes/octets ou la croissance des baselines historiques. | ~36–47 s | 3/5 |
-| `quality-gaming` | Détecte les contournements (compressions de lignes, fonctions proches des seuils, exemptions abusives). | ~36–47 s | 3/5 |
+| `quality-gaming` | Bloque compressions de lignes, exemptions abusives et autres contournements; les alertes de proximité des seuils de complexité/longueur sont affichées comme avertissements consultatifs. | ~36–47 s | 3/5 |
 | `cycles` | Détecte tout nouveau cycle d'imports introduit par le lot. | ~36–47 s | 4/5 |
 | `dead-code` / `unused-vars` | Repère nouveaux exports morts, imports et variables inutilisés. | ~5–20 s | 3/5 |
 | `lint` | Exécute ESLint ciblé uniquement sur les fichiers modifiés du lot. | ~5–25 s | 3/5 |
 | `baseline-tighten` | Empêche l'assouplissement injustifié des baselines qualité. | ~2–10 s | 4/5 |
 | `type-safety` | Lance ESLint en mode typé (`ts.Program` complet en worker V8 borné par la RAM libre via `os.freemem()`). | ~53–58 s | 4/5 |
-| `coverage` (V8 ciblé + `Vitest related`) | Exécute les tests liés et vérifie le plancher de couverture V8 (exécuté seulement si les moteurs précédents passent). | ~10 s à ~5 min | 4/5 |
+| `coverage` (V8 ciblé + `Vitest related`) | N'est pas lancé par défaut par le gate local. `--with-coverage` ou `LOT_QUALITY_WITH_COVERAGE=1` l'active; la CI conserve son runner ciblé pour les changements Web concernés. | ~10 s à ~5 min | 4/5 |
 
 > [!NOTE]
 > Un seul `check:lot-quality` doit tourner à la fois sur le checkout. La queue séquentielle locale (`scripts/checks/lot-quality-queue.mjs`) sérialise automatiquement les exécutions concurrentes pour éviter l'effondrement du plafond mémoire V8 (`os.freemem()`) et les crashs OOM (`exit 134`).
+
+Les contrôles locaux gardent les seuils et tests directs. Les deux alertes
+`near-complexity-threshold` et `near-function-length-threshold` sont visibles
+dans la sortie sous `QUALITY_WARNING` et ne font pas échouer le lot. Pour
+mesurer le plancher V8 ciblé localement, ajouter `--with-coverage` à
+`check:lot-quality` ou définir `LOT_QUALITY_WITH_COVERAGE=1`. Le workflow
+`ci.yml` continue de lancer `run-targeted-web-coverage.mjs` pour les lots
+Web dont le scope active `web-coverage`.
 
 ### Phase 3 — Contrôles rapides et réception `DEVELOPMENT`
 
@@ -125,7 +133,7 @@ Voici les seuls leviers réalistes pour accélérer les lots multi-writer sans c
 
 | Commande / étape | Action temporaire possible | Ce qu'on y gagne | Ce qu'on y perd / risques | Recommandation |
 |---|---|---|---|---|
-| **Sous-moteur `coverage` (Vitest `related` + V8) dans `check:lot-quality`** | Ne pas l'exécuter localement en double quand les tests directs passent déjà (laisser `ci.yml` mesurer la couverture à distance). | **Gain majeur** : -2 à -5 min et -1 à -2 Go de RAM par lot partagé (`actions`, `waste`, `route`). Supprime la majorité des `STACK_TRACE_ERROR` V8. | Un déficit de couverture ou une régression sur un test *indirect* n'est détecté qu'après le push, dans la CI distante. | **Meilleur compromis** si la vitesse locale redevient critique (conserver les tests directs `npm run test -w apps/web -- <chemins>`). |
+| **Sous-moteur `coverage` (Vitest `related` + V8) dans `check:lot-quality`** | Désactivé par défaut en local; l'activer ponctuellement avec `--with-coverage` ou `LOT_QUALITY_WITH_COVERAGE=1`. | Évite les relances V8 locales de 2 à 5 min et 1 à 2 Go de RAM pour chaque candidat. | Pour les changements Web, le plancher V8 local n'est pas mesuré sauf opt-in; la CI conserve son runner ciblé. | Garder les tests directs locaux; utiliser l'option quand une mesure V8 locale est nécessaire. |
 | **Sous-moteur `type-safety` (ESLint typé) en local** | Passer uniquement en CI distante (`web-static` / `quality-sarif.yml`) pour les lots purement locaux ou documentaires, ou ne l'activer que sur les fichiers `.ts`/`.tsx` modifiés. | **Gain fort** : -50 à -60 s et **-1,2 à -2,5 Go de RAM** (supprime le principal moteur des OOM `exit 134`). | Risque de découvrir une erreur `no-unsafe-*` / `no-floating-promises` seulement en CI après publication. | **Recommandé en secours uniquement** ; préférer la queue séquentielle locale qui est déjà en place. |
 | **Analyseurs `complexity` / `top-heavy` / `quality-gaming` en double run** | Ne pas relancer manuellement `check:lot-quality` juste avant `publish:main` sur un lot déjà prêt : laisser le publisher exécuter **une seule fois** son contrôle intégré. | **Gain immédiat** : divise par 2 le temps local (~2 à 4 min gagnées par commit). | Aucune perte de sécurité réelle si le publisher relance exactement le même contrôle au moment du commit. | **À appliquer tout de suite** (gain net sans risque). |
 | **`checks:development` / `check:reception`** | Sur les petits lots purement documentaires ou de refactor interne déjà couverts par tests directs + `check:lot-quality`, ne pas doubler avec `checks:development`. | **Gain moyen** : -1 à -5 min par lot. | Moins de vérification de scénarios transversaux avant publication (ces derniers restent couverts en CI). | Acceptable pour doc / outillage simple ; **à conserver** pour les lots runtime critiques. |

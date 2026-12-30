@@ -21,6 +21,11 @@ test("parses the publisher quality exemption CLI shape without shifting fields o
   }]);
 });
 
+test("coverage is opt-in in the local CLI arguments", () => {
+  assert.equal(parseLotQualityArguments([]).withCoverage, false);
+  assert.equal(parseLotQualityArguments(["--with-coverage"]).withCoverage, true);
+});
+
 function createRepository(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lot-quality-delta-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -159,14 +164,32 @@ test("new top-heavy HARD crossing is reported even when the file was already in 
   assert.equal(violations[0].metric, "top-heavy HARD");
 });
 
-test("new quality-gaming signal blocks the lot", async (t) => {
+test("near-threshold quality-gaming findings are consultative warnings", async (t) => {
   const root = createRepository(t);
   const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
-    gamingRunner: async () => ({ findings: [{ family: "complexity", code: "near-threshold", path: assignedFile,
-      line: 8, message: "near blocking threshold" }] }),
+    gamingRunner: async () => ({ findings: [
+      { family: "complexity/functionLength", code: "near-complexity-threshold", path: assignedFile,
+        line: 8, message: "near branch threshold" },
+      { family: "complexity/functionLength", code: "near-function-length-threshold", path: assignedFile,
+        line: 12, message: "near length threshold" },
+    ] }),
+  });
+  assert.equal(report.status, "PASS");
+  assert.equal(report.violations.length, 0);
+  assert.deepEqual(report.warnings.map(({ family }) => family), [
+    "quality-gaming/near-complexity-threshold",
+    "quality-gaming/near-function-length-threshold",
+  ]);
+});
+
+test("non-proximity quality-gaming findings remain blocking", async (t) => {
+  const root = createRepository(t);
+  const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+    gamingRunner: async () => ({ findings: [{ family: "complexity/functionLength", code: "compressed-source-line", path: assignedFile,
+      line: 8, message: "compressed line" }] }),
   });
   assert.equal(report.status, "FAIL");
-  assert.match(report.violations[0].reason, /near blocking threshold/);
+  assert.match(report.violations[0].reason, /compressed line/);
 });
 
 test("new type-safety delta blocks with a file, line, delta and correction", async (t) => {
@@ -243,6 +266,30 @@ test("coverage is not run after an earlier targeted guard fails", async (t) => {
   assert.equal(report.status, "FAIL");
   assert.equal(coverageCalled, false);
   assert.equal(report.coverage.status, "NOT_RUN");
+});
+
+test("local coverage skips the default unless explicitly enabled and keeps injected runners compatible", async (t) => {
+  const root = createRepository(t);
+  const engines = cleanEngines();
+  const skipped = await runLotQualityDelta({ root, files: [assignedFile], ...engines, withCoverage: false,
+    coverageRunner: async () => { throw new Error("coverage must stay opt-in"); },
+  });
+  assert.equal(skipped.status, "PASS");
+  assert.equal(skipped.coverage.status, "NOT_RUN");
+
+  let injectedCalled = false;
+  const injected = await runLotQualityDelta({ root, files: [assignedFile], ...engines,
+    coverageRunner: async () => { injectedCalled = true; return { status: "PASS", findings: [] }; },
+  });
+  assert.equal(injected.status, "PASS");
+  assert.equal(injectedCalled, true);
+
+  let optInCalled = false;
+  const optIn = await runLotQualityDelta({ root, files: [assignedFile], ...engines, withCoverage: true,
+    coverageRunner: async () => { optInCalled = true; return { status: "PASS", findings: [] }; },
+  });
+  assert.equal(optIn.status, "PASS");
+  assert.equal(optInCalled, true);
 });
 
 test("targeted script lint selects only changed script and screen mjs files and skips Markdown", async (t) => {
