@@ -232,6 +232,31 @@ privilèges et `search_path` ci-dessus restent vérifiés. Ne pas révoquer un
 grant ou convertir en `SECURITY INVOKER` sans réexaminer les consommateurs et
 la frontière de données.
 
+Les ACL structurelles PostgreSQL (`TRUNCATE`, `TRIGGER`, `REFERENCES` et
+`MAINTAIN`) sont retirées des rôles `anon` et `authenticated` sur les relations
+`public`. Les tables à usage exclusivement serveur n'accordent aucun privilège
+direct aux rôles navigateur ; les lectures owner de `signalement_media` et
+`user_visited_places` restent limitées à `authenticated`. La table interne
+`territorial_legend_fact_revision_state` applique RLS sans policy client et
+reste accessible au seul `service_role`.
+
+Pour les objets `public` créés par `postgres`, les droits par défaut des rôles
+navigateur sont retirés. `service_role` conserve ses defaults existants ; les
+fonctions nouvelles ne reçoivent plus l'`EXECUTE` global de `PUBLIC`, et cette
+permission héritée a été retirée des fonctions existantes. Les grants explicites
+des RPC et helpers restent inchangés ; toute surface publique future doit être
+accordée explicitement. Les ACL directes des objets existants sont durcies
+séparément par la migration.
+
+Les defaults de `supabase_admin` restent provider-managed : le rôle `postgres`
+du projet n'en est pas membre et ne peut pas les modifier. Le catalogue distant
+observé pour ce lot ne montre aucun objet `public` détenu par `supabase_admin`.
+Les vues exposées observées utilisent `security_invoker` ; la projection
+matérialisée `xp_audit_daily` n'est pas
+lisible par les rôles client. `pg_graphql` n'est pas installé dans le projet
+observé et n'a aucun consommateur runtime dans le dépôt ; la configuration
+locale n'expose donc plus `graphql_public`.
+
 ## API
 
 Chaque route sensible doit vérifier son propre contrat d'accès.

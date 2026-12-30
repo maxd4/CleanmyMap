@@ -26,7 +26,7 @@ describe("private action chat RLS migration contract", () => {
       "revoke all on schema private from public, anon, authenticated;",
     );
     expect(migration).toContain("grant usage on schema private to authenticated;");
-    expect(supabaseConfig).toContain('schemas = ["public", "graphql_public"]');
+    expect(supabaseConfig).toContain('schemas = ["public"]');
 
     for (const functionName of [
       "can_insert_action_message_reference",
