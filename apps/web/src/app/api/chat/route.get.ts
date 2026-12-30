@@ -482,7 +482,7 @@ async function parseSupportedChatRequest(request: Request) {
   return nativeError ? { ok: false as const, response: nativeError } : parsed;
 }
 
-export async function GET(request: Request) {
+export async function GET(request: Request): Promise<Response> {
   const requester = await resolveChatIdentity(request);
   if (requester instanceof Response) return requester;
   const { userId, identity } = requester;

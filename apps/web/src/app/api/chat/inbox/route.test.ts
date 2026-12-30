@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/clerk-rls", () => ({
   getSupabaseClerkRlsClient: getSupabaseClerkRlsClientMock,
 }));
 
-function assertResponse(response: Response | undefined): Response {
+function assertResponse(response: Response): Response {
   if (!response) {
     throw new Error("Expected a route response");
   }
