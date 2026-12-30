@@ -1,6 +1,6 @@
 import type { Locale } from "@/lib/ui/preferences";
 import type { Parcours } from "@/lib/domain-language";
-import { ADMIN_GODMODE_ROUTE, ADMIN_ROUTE, DASHBOARD_ROUTE, REPORTS_ROUTE, SPONSOR_PORTAL_ROUTE } from "@/lib/accueil-pilotage-routes";
+import { ADMIN_CONSOLE_ROUTE, ADMIN_ROUTE, DASHBOARD_ROUTE, REPORTS_ROUTE, SPONSOR_PORTAL_ROUTE } from "@/lib/accueil-pilotage-routes";
 
 type Localized = Record<Locale, string>;
 
@@ -119,7 +119,7 @@ export const PROFILE_CTA_CONFIG: Record<Parcours, ProfileCtaConfig> = {
         },
       },
       {
-        href: "/prints/report",
+        href: "/impressions/rapport",
         label: { fr: "Exporter le rapport", en: "Export report" },
         description: {
           fr: "Ouvrir la version imprimable consolidée",
@@ -197,7 +197,7 @@ export const PROFILE_CTA_CONFIG: Record<Parcours, ProfileCtaConfig> = {
         },
       },
       {
-        href: "/prints/report",
+        href: "/impressions/rapport",
         label: { fr: "Télécharger le dossier", en: "Download the dossier" },
         description: {
           fr: "Partager un document clair et imprimable",
@@ -239,7 +239,7 @@ export const PROFILE_CTA_CONFIG: Record<Parcours, ProfileCtaConfig> = {
   },
   max: {
     primaryCTA: {
-      href: ADMIN_GODMODE_ROUTE,
+      href: ADMIN_CONSOLE_ROUTE,
       label: {
         fr: "Arbitrer les cas sensibles",
         en: "Arbitrate sensitive cases",
@@ -267,7 +267,7 @@ export const PROFILE_CTA_CONFIG: Record<Parcours, ProfileCtaConfig> = {
         },
       },
       {
-        href: "/prints/report",
+        href: "/impressions/rapport",
         label: { fr: "Audit et exports", en: "Audit and exports" },
         description: {
           fr: "Ouvrir la synthèse imprimable et les rapports",

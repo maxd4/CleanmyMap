@@ -1,7 +1,7 @@
 import type { NavigationGridItem } from "@/components/ui/navigation-grid";
 import type { AppProfile } from "@/lib/profiles";
 import {
-  ADMIN_GODMODE_ROUTE,
+  ADMIN_CONSOLE_ROUTE,
   ADMIN_ROUTE,
   DASHBOARD_ROUTE,
   REPORTS_ROUTE,
@@ -175,7 +175,7 @@ export function buildAccessLinks(profile: AppProfile, locale: PilotageLocale): N
       accent: "from-[#3A2516] to-[#6B4524]",
       ring: "ring-amber-100/30",
       dot: "bg-amber-200",
-      href: ADMIN_GODMODE_ROUTE,
+      href: ADMIN_CONSOLE_ROUTE,
     });
   }
 

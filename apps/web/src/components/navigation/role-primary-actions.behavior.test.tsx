@@ -137,7 +137,7 @@ describe("RolePrimaryActions behavior", () => {
     expect(host.textContent).toContain("Act now");
     expect(host.textContent).toContain("Priority");
     expect(host.textContent).toContain("Creator inbox");
-    expect(host.querySelector('a[href="/admin/godmode"]')).toBeNull();
+    expect(host.querySelector('a[href="/admin/console"]')).toBeNull();
 
     const links = host.querySelectorAll<HTMLAnchorElement>("a");
     act(() => links[1]?.click());
@@ -164,11 +164,11 @@ describe("RolePrimaryActions behavior", () => {
       expect(links[index]?.textContent).toContain(action.description[locale]);
     }
     if (profile === "admin") {
-      expect(host.querySelector('a[href="/admin/godmode"]')).toBeNull();
+      expect(host.querySelector('a[href="/admin/console"]')).toBeNull();
       expect(host.querySelector('a[href="/admin/brigade-verte"]')).toBeNull();
       expect(links.some((link) => link.getAttribute("href") === "/admin")).toBe(true);
     } else {
-      expect(host.querySelectorAll('a[href="/admin/godmode"]')).toHaveLength(1);
+      expect(host.querySelectorAll('a[href="/admin/console"]')).toHaveLength(1);
       expect(host.querySelector('a[href="/admin"]')).not.toBeNull();
     }
   });

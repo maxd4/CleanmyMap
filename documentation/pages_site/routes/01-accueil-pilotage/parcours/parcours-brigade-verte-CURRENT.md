@@ -84,7 +84,7 @@ Le composant `GamificationBrigadeVertePanel` s'insère dans la section Gamificat
 
 ---
 
-## 4. Justificatif Personnel A4 Imprimable (`/prints/brigade-verte`)
+## 4. Justificatif Personnel A4 Imprimable (`/impressions/brigade-verte`)
 
 Route accessible uniquement aux utilisateurs authentifiés réunissant leurs deux preuves vérifiées (`count === 2`).
 

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const { getSupabaseAdminClientMock } = vi.hoisted(() => ({
   getSupabaseAdminClientMock: vi.fn(),
 }));
-
 vi.mock("@/lib/supabase/server", () => ({
   getSupabaseAdminClient: getSupabaseAdminClientMock,
 }));
@@ -81,4 +80,5 @@ describe("syncActiveRoleProjectionToSupabase", () => {
     await expect(syncActiveRoleProjectionToSupabase(null)).resolves.toBeNull();
     expect(getSupabaseAdminClientMock).not.toHaveBeenCalled();
   });
+
 });

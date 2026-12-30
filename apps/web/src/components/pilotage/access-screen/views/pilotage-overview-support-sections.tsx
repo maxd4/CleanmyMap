@@ -1,6 +1,6 @@
 import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmButton } from "@/components/ui/cmm-button";
-import { ADMIN_GODMODE_ROUTE, ADMIN_ROUTE, DASHBOARD_ROUTE } from "@/lib/accueil-pilotage-routes";
+import { ADMIN_CONSOLE_ROUTE, ADMIN_ROUTE, DASHBOARD_ROUTE } from "@/lib/accueil-pilotage-routes";
 import type { PilotageLocale } from "../access-screen-constants";
 import type { PilotageOverview } from "@/lib/pilotage/overview";
 import type { NavigationGridItem } from "@/components/ui/navigation-grid";
@@ -15,7 +15,7 @@ type PilotageOverviewSupportSectionsProps = {
 
 export function PilotageOverviewSupportSections({ locale, overview, overviewLinks }: PilotageOverviewSupportSectionsProps) {
   const fr = locale === "fr";
-  const links = overviewLinks.filter(link => link.href !== ADMIN_ROUTE && link.href !== ADMIN_GODMODE_ROUTE);
+  const links = overviewLinks.filter(link => link.href !== ADMIN_ROUTE && link.href !== ADMIN_CONSOLE_ROUTE);
   return (
     <section className="space-y-4">
       <h2 className="text-xl font-bold cmm-text-primary">{fr ? "Outils et rapports" : "Tools and reports"}</h2>
