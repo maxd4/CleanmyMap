@@ -1,0 +1,71 @@
+{
+  "candidateStatus": "pending_exact_address_geocode",
+  "readyForImport": false,
+  "remoteWritePerformed": false,
+  "duplicateCheck": {
+    "observedRows": 0,
+    "result": "no_matching_action_on_2026-06-30",
+    "scope": "read-only Production SELECT on public.actions, filtered by action_date and Orillon/L'Oréal terms"
+  },
+  "action": {
+    "action_date": "2026-06-30",
+    "action_date_status": "owner_confirmed",
+    "title": "Citizen Day L'Oréal 2026 — 9 bis rue de l'Orillon",
+    "organizer": "L'Oréal",
+    "association": "La Brigade Verte Paris",
+    "actor": "Fatna",
+    "support_and_recycling_partner": "Tchao-mégot",
+    "start_time": "13:30",
+    "timezone": "Europe/Paris",
+    "location_label": "9 bis rue de l'Orillon, 75011 Paris",
+    "latitude": null,
+    "longitude": null,
+    "location_provenance": "exact house-number coordinates not verified; no street-level point is used as the action location",
+    "participants": {
+      "team_count": 2,
+      "participants_per_team": 15,
+      "total": 30,
+      "provenance": "confirmed by the owner for ACT-011"
+    },
+    "cigarette_butts": {
+      "value": 50000,
+      "provenance": "declared",
+      "source": "owner confirmation in ACT-011"
+    },
+    "other_waste": null,
+    "other_waste_provenance": "not_provided; never coerce to zero",
+    "route": {
+      "topology": "point_to_point",
+      "departure_label": "9 bis rue de l'Orillon, 75011 Paris",
+      "arrival_label": "9 bis rue de l'Orillon, 75011 Paris",
+      "geometry": null,
+      "geometry_status": "no_trace_or_surface_supplied"
+    },
+    "runtime_projection": {
+      "organizer_type": "company",
+      "organizer_name": "L'Oréal",
+      "action_context": "company",
+      "volunteers_count": 30,
+      "expected_team_count": 2,
+      "waste_kg": null,
+      "cigarette_butts": 50000,
+      "event_start_time": "13:30",
+      "action_timezone": "Europe/Paris",
+      "departure_location_label": "9 bis rue de l'Orillon, 75011 Paris",
+      "arrival_location_label": "9 bis rue de l'Orillon, 75011 Paris",
+      "latitude": null,
+      "longitude": null,
+      "geometry": null
+    },
+    "geocoding_check": {
+      "source": "IGN Géoplateforme geocoding service / Base Adresse Nationale",
+      "query": "9 bis rue de l'Orillon 75011 Paris",
+      "returned_label": "Rue de l'Orillon 75011 Paris",
+      "returned_type": "street",
+      "returned_coordinates_lon_lat": [2.375938, 48.870083],
+      "selected_for_action_geometry": false,
+      "status": "verify_exact_house_number_before_import",
+      "reason": "the official geocoder returned a street feature without the requested house number 9 bis"
+    }
+  }
+}
