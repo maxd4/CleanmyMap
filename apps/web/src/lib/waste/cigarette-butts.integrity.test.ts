@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { aggregateCigaretteButtsLots, CIGARETTE_BUTTS_MASS_CONVERSION_VERSION, type CigaretteButtsLotInput } from "./cigarette-butts";
 import {
-  aggregateCigaretteButtsLots,
-  CIGARETTE_BUTTS_MASS_CONVERSION_VERSION,
   hasCigaretteButtsMeasurement,
-  normalizeCigaretteButtsMeasurements,
+  inferCigaretteButtsInputSource,
   normalizeCigaretteButtsMeasurementsFromUserInput,
-  type CigaretteButtsLotInput,
-} from "./cigarette-butts";
+} from "@/lib/waste/cigarette-butts-user-normalization";
+import { normalizeCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts-lot-normalization";
+import { isPersistedCigaretteButtsLotSnapshotForInputs } from "@/lib/waste/cigarette-butts-lot-snapshot";
 
 const lot = (source: CigaretteButtsLotInput["source"], value: number, id: string): CigaretteButtsLotInput => ({
   id,
@@ -16,6 +16,34 @@ const lot = (source: CigaretteButtsLotInput["source"], value: number, id: string
 });
 
 describe("cigarette-butt lot integrity", () => {
+  it("validates complete persisted lot snapshots through the snapshot adapter", () => {
+    const persistedLot = lot("count", 42, "persisted-lot");
+    const lots = [persistedLot];
+    const snapshot = aggregateCigaretteButtsLots(lots);
+    const persisted = {
+      cigaretteButtsLotResults: snapshot.results,
+      cigaretteButtsLotsSummary: snapshot.summary,
+    };
+
+    expect(isPersistedCigaretteButtsLotSnapshotForInputs(lots, persisted)).toBe(true);
+    expect(
+      isPersistedCigaretteButtsLotSnapshotForInputs(
+        [{ ...persistedLot, id: "different-lot" }],
+        persisted,
+      ),
+    ).toBe(false);
+  });
+
+  it("keeps explicit scalar source inference available through the user adapter", () => {
+    const measurements = normalizeCigaretteButtsMeasurementsFromUserInput({
+      cigaretteButtsCount: 42,
+      cigaretteButtsCondition: "propre",
+      cigaretteButtsInputSource: "count",
+    });
+
+    expect(inferCigaretteButtsInputSource(measurements)).toBe("count");
+  });
+
   it("distinguishes empty lots, null, and an explicit zero", () => {
     const zero = normalizeCigaretteButtsMeasurements({ cigaretteButtsLots: [lot("count", 0, "zero")] });
     const empty = normalizeCigaretteButtsMeasurements({ cigaretteButtsLots: [] });

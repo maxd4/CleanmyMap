@@ -10,8 +10,8 @@ import {
   calculateCigaretteButtsLot,
   aggregateCigaretteButtsLots,
   estimateCigaretteButtsVolumeLiters,
-  normalizeCigaretteButtsMeasurements,
 } from "./cigarette-butts";
+import { normalizeCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts-lot-normalization";
 import {
   CIGARETTE_BUTTS_CONVERSION_RESOLUTION_POLICY_VERSION,
   CIGARETTE_BUTTS_PER_VOLUME_LITER_V3,

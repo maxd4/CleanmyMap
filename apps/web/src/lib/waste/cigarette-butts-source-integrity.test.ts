@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V1,
-  calculateCigaretteButtsMeasurementFromSource,
-  normalizeCigaretteButtsMeasurementsFromUserInput,
-  type ActionCigaretteButtsMeasurements,
-} from "./cigarette-butts";
+import { CIGARETTE_BUTTS_VOLUME_CONVERSION_VERSION_V1, type ActionCigaretteButtsMeasurements } from "./cigarette-butts";
+import { calculateCigaretteButtsMeasurementFromSource } from "@/lib/waste/cigarette-butts-lot-normalization";
+import { normalizeCigaretteButtsMeasurementsFromUserInput } from "@/lib/waste/cigarette-butts-user-normalization";
 import { CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V1 } from "@/lib/impact/impact-terrain-2026";
 
 function buildExistingMeasurements(

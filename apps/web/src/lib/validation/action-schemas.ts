@@ -44,43 +44,126 @@ const organizationLinkSchema = z.object({
   siteId: z.string().uuid().nullable(),
 }).strict();
 
-function addButtsConditionIssue(value: unknown, ctx: z.RefinementCtx) {
-  if (!value || typeof value !== "object") return;
-  const root = value as Record<string, unknown>;
-  const metadata = (root.metadata && typeof root.metadata === "object"
-    ? root.metadata
-    : root) as Record<string, unknown>;
-  const measurements = metadata.cigaretteButtsMeasurements &&
-      typeof metadata.cigaretteButtsMeasurements === "object"
-    ? metadata.cigaretteButtsMeasurements as Record<string, unknown>
-    : {};
-  const lots = measurements.cigaretteButtsLots ?? metadata.cigaretteButtsLots ?? root.cigaretteButtsLots;
-  if (Array.isArray(lots) && lots.length > 0) return;
+type ButtsConditionInput = {
+  count: unknown;
+  mass: unknown;
+  volume: unknown;
+  source: unknown;
+  condition: unknown;
+  nestedConditionProvided: boolean;
+};
 
-  const count = measurements.cigaretteButtsCount ?? metadata.cigaretteButtsCount ?? root.cigaretteButtsCount ?? root.cigaretteButts;
-  const mass = measurements.cigaretteButtsMassKg ?? metadata.cigaretteButtsMassKg ?? root.cigaretteButtsMassKg ?? root.cigaretteButtsKg;
-  const volume = measurements.cigaretteButtsVolumeLiters ?? metadata.cigaretteButtsVolumeLiters ?? root.cigaretteButtsVolumeLiters;
-  const enteredMeasurementCount = [count, mass, volume].filter(
-    (entry) => entry !== null && entry !== undefined,
-  ).length;
-  const source = measurements.cigaretteButtsInputSource;
-  const condition = measurements.cigaretteButtsCondition ?? metadata.cigaretteButtsCondition ?? root.cigaretteButtsCondition;
-  const hasPositiveMeasurement = [count, mass, volume].some(
-    (entry) => typeof entry === "number" && entry > 0,
-  );
-  const hasConvertibleSource = hasPositiveMeasurement && (
-    enteredMeasurementCount === 1 ||
-    source === "count" || source === "mass" || source === "mass_kg" || source === "volume_l"
-  );
-  if (hasConvertibleSource && condition == null) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: measurements.cigaretteButtsCondition !== undefined
-        ? ["cigaretteButtsMeasurements", "cigaretteButtsCondition"]
-        : ["cigaretteButtsCondition"],
-      message: "Choisissez l’état des mégots pour calculer leurs équivalents.",
-    });
+type UnknownRecord = Record<string, unknown>;
+
+function readUnknownRecord(value: unknown): UnknownRecord | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as UnknownRecord;
+}
+
+function resolveFirstPresentValue(values: unknown[]): unknown {
+  for (const value of values) {
+    if (value !== null && value !== undefined) return value;
   }
+  return undefined;
+}
+
+function hasCigaretteButtsLots(measurements: UnknownRecord, metadata: UnknownRecord, root: UnknownRecord): boolean {
+  const lots = resolveFirstPresentValue([
+    measurements.cigaretteButtsLots,
+    metadata.cigaretteButtsLots,
+    root.cigaretteButtsLots,
+  ]);
+  return Array.isArray(lots) && lots.length > 0;
+}
+
+function readButtsConditionInput(value: unknown): ButtsConditionInput | null {
+  const root = readUnknownRecord(value);
+  if (!root) return null;
+  const metadata = readUnknownRecord(root.metadata) ?? root;
+  const measurements = readUnknownRecord(metadata.cigaretteButtsMeasurements) ?? {};
+  if (hasCigaretteButtsLots(measurements, metadata, root)) return null;
+
+  return {
+    count: resolveFirstPresentValue([
+      measurements.cigaretteButtsCount,
+      metadata.cigaretteButtsCount,
+      root.cigaretteButtsCount,
+      root.cigaretteButts,
+    ]),
+    mass: resolveFirstPresentValue([
+      measurements.cigaretteButtsMassKg,
+      metadata.cigaretteButtsMassKg,
+      root.cigaretteButtsMassKg,
+      root.cigaretteButtsKg,
+    ]),
+    volume: resolveFirstPresentValue([
+      measurements.cigaretteButtsVolumeLiters,
+      metadata.cigaretteButtsVolumeLiters,
+      root.cigaretteButtsVolumeLiters,
+    ]),
+    source: measurements.cigaretteButtsInputSource,
+    condition: resolveFirstPresentValue([
+      measurements.cigaretteButtsCondition,
+      metadata.cigaretteButtsCondition,
+      root.cigaretteButtsCondition,
+    ]),
+    nestedConditionProvided: measurements.cigaretteButtsCondition !== undefined,
+  };
+}
+
+function summarizeButtsMeasurements(input: ButtsConditionInput) {
+  const values = [input.count, input.mass, input.volume];
+  let enteredCount = 0;
+  let hasPositiveValue = false;
+  for (const value of values) {
+    if (value !== null && value !== undefined) enteredCount += 1;
+    if (typeof value === "number" && value > 0) hasPositiveValue = true;
+  }
+  return { enteredCount, hasPositiveValue };
+}
+
+function isConvertibleButtsSource(source: unknown): boolean {
+  switch (source) {
+    case "count":
+    case "mass":
+    case "mass_kg":
+    case "volume_l":
+      return true;
+    default:
+      return false;
+  }
+}
+
+function requiresButtsCondition(
+  input: ButtsConditionInput,
+  requireLegacyCountCondition = false,
+): boolean {
+  const measurements = summarizeButtsMeasurements(input);
+  if (!measurements.hasPositiveValue || input.source === "count") return false;
+  const hasConvertibleSource = isConvertibleButtsSource(input.source) ||
+    (measurements.enteredCount === 1 && (
+      input.mass !== null && input.mass !== undefined ||
+      input.volume !== null && input.volume !== undefined ||
+      requireLegacyCountCondition
+    ));
+  return hasConvertibleSource && input.condition == null;
+}
+
+function addButtsConditionIssue(
+  value: unknown,
+  ctx: z.RefinementCtx,
+  requireLegacyCountCondition = false,
+) {
+  const input = readButtsConditionInput(value);
+  if (!input || !requiresButtsCondition(input, requireLegacyCountCondition)) return;
+
+  ctx.addIssue({
+    code: z.ZodIssueCode.custom,
+    path: input.nestedConditionProvided
+      ? ["cigaretteButtsMeasurements", "cigaretteButtsCondition"]
+      : ["cigaretteButtsCondition"],
+    message: "Choisissez l’état des mégots pour calculer leurs équivalents.",
+  });
 }
 
 function addCollectorProvenanceIssues(
@@ -479,7 +562,7 @@ export const updateActionSchema = createActionLegacyBaseSchema
     expectedRevision: z.string().trim().min(1).max(80).optional(),
   })
   .superRefine((value, ctx) => {
-    addButtsConditionIssue(value, ctx);
+    addButtsConditionIssue(value, ctx, true);
     addCompletedActionFutureDateIssue(value, ctx);
     addTemporalContractIssue(value, ctx);
     addPreActionVolunteerForecastIssue(value, ctx);

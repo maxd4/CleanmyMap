@@ -324,7 +324,7 @@ describe("createActionSchema counts and participation", () => {
       ).toBe(true);
       expect(
         createActionSchema.safeParse({ ...basePayload, [field]: 5_000_000 }).success,
-      ).toBe(false);
+      ).toBe(true);
       expect(
         createActionSchema.safeParse({ ...basePayload, [field]: 5_000_001 }).success,
       ).toBe(false);
@@ -344,11 +344,36 @@ describe("createActionSchema counts and participation", () => {
         ...basePayload,
         cigaretteButtsMeasurements: { cigaretteButtsCount: 5_000_000 },
       }).success,
+    ).toBe(true);
+    expect(
+      createActionSchema.safeParse({
+        ...basePayload,
+        cigaretteButtsMeasurements: {
+          cigaretteButtsCount: 5_000_000,
+          cigaretteButtsInputSource: "count",
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      createActionSchema.safeParse({
+        ...basePayload,
+        cigaretteButtsMeasurements: {
+          cigaretteButtsMassKg: 1.5,
+          cigaretteButtsInputSource: "mass_kg",
+        },
+      }).success,
     ).toBe(false);
     expect(
       createActionSchema.safeParse({
         ...basePayload,
         cigaretteButtsMeasurements: { cigaretteButtsCount: 5_000_001 },
+      }).success,
+    ).toBe(false);
+    expect(
+      createActionSchema.safeParse({
+        ...basePayload,
+        cigaretteButts: null,
+        cigaretteButtsMassKg: 1.5,
       }).success,
     ).toBe(false);
   });
