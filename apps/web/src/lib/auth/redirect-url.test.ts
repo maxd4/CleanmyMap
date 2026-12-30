@@ -15,6 +15,12 @@ describe("buildSignInRedirectHref", () => {
     );
   });
 
+  it("omits redundant root redirect_url for clean auth URLs", () => {
+    expect(buildSignInRedirectHref("/")).toBe("/sign-in");
+    expect(buildSignUpRedirectHref("/")).toBe("/sign-up");
+    expect(buildSignInRedirectHref("/", { referralCode: "INVITE" })).toBe("/sign-in?ref=INVITE");
+  });
+
   it("does not include an unsafe redirect target", () => {
     expect(buildSignInRedirectHref("https://evil.example")).toBe("/sign-in");
     expect(buildSignInRedirectHref("//evil.example")).toBe("/sign-in");

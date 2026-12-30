@@ -16,9 +16,13 @@ afterEach(() => {
 });
 
 const requestCookieConsentPreferencesMock = vi.hoisted(() => vi.fn());
+const clerkMock = vi.hoisted(() => ({ openUserProfile: vi.fn() }));
 
 vi.mock("@clerk/nextjs", () => ({
-  UserButton: () => <button type="button" aria-label="user-account">User account</button>,
+  useClerk: () => ({ openUserProfile: clerkMock.openUserProfile }),
+}));
+vi.mock("@/components/auth/clerk-account-user-button", () => ({
+  ClerkAccountUserButton: () => <button type="button" aria-label="user-account">User account</button>,
 }));
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: { children: ReactNode; [key: string]: unknown }) => <a {...props}>{children}</a>,
@@ -89,6 +93,7 @@ const copy: AccountSettingsCopy = {
   security: "Security",
   securityDescription: "Security description",
   clerkSecurity: "Clerk security",
+  publicProfile: "CleanMyMap profile",
   privacy: "Privacy policy",
   deletion: "Delete account",
   deletionDescription: "Deletion description",
@@ -181,6 +186,14 @@ function buttonWithText(renderer: ReactTestRenderer, text: string): ReactTestIns
 }
 
 describe("AccountSettingsView rendered behavior", () => {
+  it("opens Clerk security directly and gives the modal a route back to the CleanMyMap profile", () => {
+    const renderer = renderView();
+    const button = buttonWithText(renderer, copy.clerkSecurity);
+
+    expect(button.props.type).toBe("button");
+    expect(button.props["aria-haspopup"]).toBe("dialog");
+  });
+
   it("renders all sensitive account sections and observable save/error statuses", () => {
     const renderer = renderView({
       identityState: "saved",

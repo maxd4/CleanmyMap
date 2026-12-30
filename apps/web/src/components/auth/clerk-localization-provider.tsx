@@ -33,6 +33,7 @@ export function ClerkLocalizationProvider({
         "Adresse e-mail ou pseudo",
       formFieldLabel__username: "Pseudo",
       formFieldInputPlaceholder__username: "Pseudo",
+      formFieldInputPlaceholder__password: "Mot de passe",
       form_identifier_not_found:
         "Adresse ou mot de passe incorrect. Vérifiez vos identifiants puis réessayez.",
       form_password_incorrect:

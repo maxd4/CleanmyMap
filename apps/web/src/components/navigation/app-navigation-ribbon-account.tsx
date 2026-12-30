@@ -1,6 +1,6 @@
 "use client";
 
-import { UserButton, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 import { LogIn, UserPlus } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 
@@ -11,6 +11,7 @@ import {
   useAccountIdentityController,
 } from "@/components/account/account-identity-chip";
 import { NotificationBell } from "@/components/navigation/notification-bell";
+import { ClerkAccountUserButton } from "@/components/auth/clerk-account-user-button";
 import { CmmButton } from "@/components/ui/cmm-button";
 import type { ActivityStatus } from "@/lib/account/activity-status";
 import type { Locale } from "@/lib/ui/preferences";
@@ -50,6 +51,7 @@ export function AccountUserBubble({
   activityStatusError,
   onActivityStatusChange,
   showDetails = false,
+  locale = "fr",
 }: {
   user: ClerkUserLike;
   identity: UserIdentity;
@@ -58,6 +60,7 @@ export function AccountUserBubble({
   activityStatusError: string | null;
   onActivityStatusChange: () => void;
   showDetails?: boolean;
+  locale?: Locale;
 }) {
   const username = user.username?.trim() || identity.handle;
   const fullName = [user.firstName?.trim(), user.lastName?.trim()]
@@ -77,7 +80,8 @@ export function AccountUserBubble({
       )}
     >
       <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-700/80 xl:h-8 xl:w-8">
-        <UserButton
+        <ClerkAccountUserButton
+          locale={locale}
           appearance={{
             elements: {
               userButtonTrigger: "h-10 w-10 rounded-full xl:h-8 xl:w-8",
@@ -243,6 +247,7 @@ function AuthenticatedAccountActions({
                     activityStatusError={activityStatusError}
                     onActivityStatusChange={triggerActivityToggle}
                     showDetails
+                    locale={locale}
                   />
                 ) : (
                   <div
@@ -284,6 +289,7 @@ function AuthenticatedAccountActions({
             isUpdatingActivityStatus={isUpdatingActivityStatus}
             activityStatusError={activityStatusError}
             onActivityStatusChange={triggerActivityToggle}
+            locale={locale}
           />
         ) : null}
       </div>

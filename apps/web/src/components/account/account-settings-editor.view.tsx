@@ -1,11 +1,15 @@
 "use client";
 
-import { UserButton } from "@clerk/nextjs";
+import { useClerk } from "@clerk/nextjs";
 import { KeyRound, Save, Shield } from "lucide-react";
 import Link from "next/link";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
 import { GreaterParisSelect } from "@/components/account/greater-paris-select";
+import {
+  ClerkAccountUserButton,
+  openCleanMyMapUserProfile,
+} from "@/components/auth/clerk-account-user-button";
 import { CommunityHelperSkillsSetting } from "@/components/account/community-helper-skills-setting";
 import { NotificationPreferencesSetting } from "@/components/account/notification-preferences-setting";
 import { LeaderboardOptInSetting } from "@/components/sections/rubriques/gamification/leaderboard-opt-in-setting";
@@ -98,7 +102,7 @@ function IdentitySection({ props }: { props: AccountSettingsViewProps }) {
       <div className="mt-4 grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3">
         <div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{copy.email}</p><p className="mt-1 break-words text-sm text-slate-900">{initialData.email || "—"}</p></div>
         <div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{copy.avatar}</p><p className="mt-1 text-sm text-slate-900">{initialData.imageUrl ? "Photo Clerk active" : "—"}</p></div>
-        <div className="flex items-center justify-start sm:justify-end"><UserButton /></div>
+        <div className="flex items-center justify-start sm:justify-end"><ClerkAccountUserButton locale={props.locale} /></div>
       </div>
       <p className="mt-3 text-sm text-slate-600">{copy.nativeAccount}</p>
       <div className="mt-4 flex flex-wrap items-center gap-3"><button type="button" onClick={onSaveIdentity} disabled={identityState === "saving"} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-sky-600 px-4 py-2 text-sm font-bold text-white hover:bg-sky-700 disabled:cursor-wait disabled:opacity-60"><Save className="h-4 w-4" aria-hidden="true" />{identityState === "saving" ? copy.saving : copy.save}</button><SaveStatus state={identityState} copy={copy} /></div>
@@ -145,7 +149,34 @@ function PreferencesSection({ props }: { props: AccountSettingsViewProps }) {
 }
 
 function SecuritySection({ copy }: { copy: AccountSettingsCopy }) {
-  return <SectionCard title={copy.security} description={copy.securityDescription}><div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4"><KeyRound className="h-5 w-5 text-sky-700" aria-hidden="true" /><span className="text-sm text-slate-700">{copy.clerkSecurity}</span><UserButton /></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><Link href="/politique-confidentialite" className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm font-bold text-sky-800 hover:bg-sky-100"><Shield className="mb-2 h-5 w-5" aria-hidden="true" />{copy.privacy}</Link><div className="rounded-2xl border border-rose-200 bg-rose-50 p-4"><p className="font-bold text-slate-900">{copy.deletion}</p><p className="mt-1 text-sm text-slate-700">{copy.deletionDescription}</p><Link href="/contact" className="mt-3 inline-flex rounded-full bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700">{copy.requestDeletion}</Link></div></div></SectionCard>;
+  const { openUserProfile } = useClerk();
+  return (
+    <SectionCard title={copy.security} description={copy.securityDescription}>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <KeyRound className="h-5 w-5 text-sky-700" aria-hidden="true" />
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => openCleanMyMapUserProfile(openUserProfile, copy.publicProfile)}
+          className="inline-flex min-h-11 items-center rounded-full bg-sky-700 px-4 py-2 text-sm font-bold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-2"
+        >
+          {copy.clerkSecurity}
+        </button>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Link href="/politique-confidentialite" className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm font-bold text-sky-800 hover:bg-sky-100">
+          <Shield className="mb-2 h-5 w-5" aria-hidden="true" />{copy.privacy}
+        </Link>
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
+          <p className="font-bold text-slate-900">{copy.deletion}</p>
+          <p className="mt-1 text-sm text-slate-700">{copy.deletionDescription}</p>
+          <Link href="/contact" className="mt-3 inline-flex rounded-full bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700">
+            {copy.requestDeletion}
+          </Link>
+        </div>
+      </div>
+    </SectionCard>
+  );
 }
 
 function InclusionSection({ copy }: { copy: AccountSettingsCopy }) {

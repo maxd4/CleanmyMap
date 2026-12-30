@@ -5,7 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { UserIdentity } from "@/lib/authz";
 
 vi.mock("@clerk/nextjs", () => ({
-  UserButton: () => React.createElement("button", { "aria-label": "Compte Clerk" }),
+  UserButton: Object.assign(
+    ({ children }: { children?: React.ReactNode }) => React.createElement("button", { "aria-label": "Compte Clerk" }, children),
+    {
+      UserProfileLink: ({ url, label }: { url: string; label: string }) => React.createElement("a", { href: url }, label),
+    },
+  ),
   useUser: () => ({ user: null }),
 }));
 vi.mock("next/navigation", () => ({

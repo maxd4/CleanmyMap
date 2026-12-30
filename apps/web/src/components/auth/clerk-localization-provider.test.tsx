@@ -43,6 +43,7 @@ describe("ClerkLocalizationProvider", () => {
 
     expect(localization.formFieldLabel__username).toBe("Pseudo");
     expect(localization.formFieldInputPlaceholder__username).toBe("Pseudo");
+    expect(localization.formFieldInputPlaceholder__password).toBe("Mot de passe");
     expect(localization.formFieldLabel__emailAddress_username).toBe("Adresse e-mail ou pseudo");
     expect(localization.formFieldInputPlaceholder__emailAddress_username).toBe("Adresse e-mail ou pseudo");
     expect(localization.formFieldLabel__emailAddress).toBe("Adresse e-mail");

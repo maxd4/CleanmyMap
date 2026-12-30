@@ -63,6 +63,7 @@ export type AccountSettingsCopy = {
   security: string;
   securityDescription: string;
   clerkSecurity: string;
+  publicProfile: string;
   privacy: string;
   deletion: string;
   deletionDescription: string;
@@ -123,8 +124,9 @@ const COPY: Record<Locale, AccountSettingsCopy> = {
     activity: "Disponible pour l’activité",
     activityDescription: "Ce statut indique votre disponibilité dans le produit ; il ne suspend pas votre authentification.",
     security: "Sécurité et données",
-    securityDescription: "Utilisez les contrôles natifs Clerk pour votre session et vos méthodes de connexion.",
-    clerkSecurity: "Ouvrir les options de compte Clerk",
+    securityDescription: "Email, mot de passe, connexions Google ou LinkedIn, appareils actifs et suppression du compte se gèrent dans Clerk. Le handle public, le nom affiché et la localisation restent dans le profil CleanMyMap.",
+    clerkSecurity: "Sécurité & connexion",
+    publicProfile: "Profil CleanMyMap",
     privacy: "Politique de confidentialité",
     deletion: "Demande de suppression du compte",
     deletionDescription: "La suppression est une demande traitée, pas une suppression immédiate.",
@@ -183,8 +185,9 @@ const COPY: Record<Locale, AccountSettingsCopy> = {
     activity: "Available for activity",
     activityDescription: "This status describes product availability; it does not suspend authentication.",
     security: "Security and data",
-    securityDescription: "Use Clerk’s native controls for your session and sign-in methods.",
-    clerkSecurity: "Open Clerk account options",
+    securityDescription: "Email, password, Google or LinkedIn connections, active devices and account deletion are managed in Clerk. Your public handle, display name and location stay in your CleanMyMap profile.",
+    clerkSecurity: "Security & sign-in",
+    publicProfile: "CleanMyMap profile",
     privacy: "Privacy policy",
     deletion: "Account deletion request",
     deletionDescription: "Deletion is a request to be processed, not an immediate deletion.",

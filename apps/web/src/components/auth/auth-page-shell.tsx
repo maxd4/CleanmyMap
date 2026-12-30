@@ -45,6 +45,10 @@ const AUTH_PALETTES: Record<AuthPageVariant, AuthPalette> = {
 function buildClerkAppearance(variant: AuthPageVariant) {
   const palette = AUTH_PALETTES[variant];
   return {
+    layout: {
+      socialButtonsPlacement: "top",
+      socialButtonsVariant: "blockButton",
+    },
     variables: {
       colorPrimary: palette.primary,
       colorText: "#0f172a",
@@ -53,15 +57,17 @@ function buildClerkAppearance(variant: AuthPageVariant) {
     elements: {
       rootBox: "!w-full !min-w-0",
       cardBox: "!w-full !max-w-none !min-w-0 !border-0 !bg-transparent !shadow-none",
-      card: "!w-full !max-w-none !min-w-0 !border-0 !bg-transparent !py-0 !px-1 !shadow-none",
-      main: "!w-full !min-w-0",
-      form: "!w-full !min-w-0",
+      card: "!w-full !max-w-none !min-w-0 !border-0 !bg-transparent !py-0 !px-0.5 !shadow-none",
+      main: "!w-full !min-w-0 !gap-4",
+      form: "!w-full !min-w-0 !gap-3.5",
       logoBox: "!hidden",
-      header: "mb-5 text-left",
-      headerTitle: "text-2xl font-bold tracking-tight text-slate-950 sm:text-[1.75rem]",
-      headerSubtitle: "mt-1.5 text-sm text-slate-600",
-      socialButtonsBlockButton: `min-h-11 w-full rounded-xl border ${palette.border} bg-white text-slate-800 shadow-none transition-colors ${palette.hoverBorder} ${palette.hoverSurface} focus-visible:outline-none focus-visible:ring-2 ${palette.ring}`,
+      header: "mb-1 text-left",
+      headerTitle: "text-xl font-bold tracking-tight text-slate-950 sm:text-2xl",
+      headerSubtitle: "mt-1 text-sm text-slate-600",
+      socialButtons: "gap-2.5",
+      socialButtonsBlockButton: `relative min-h-11 w-full rounded-xl border ${palette.border} bg-white text-slate-800 shadow-none transition-colors ${palette.hoverBorder} ${palette.hoverSurface} focus-visible:outline-none focus-visible:ring-2 ${palette.ring}`,
       socialButtonsBlockButtonText: "font-medium text-slate-800",
+      lastAuthenticationStrategyBadge: "!top-0 !right-3 !-translate-y-1/2 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 shadow-sm",
       dividerLine: "bg-slate-200",
       dividerText: "text-xs font-medium text-slate-500",
       formFieldLabel: "text-sm font-medium text-slate-800",
@@ -70,7 +76,9 @@ function buildClerkAppearance(variant: AuthPageVariant) {
       formFieldAction: `font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 ${palette.ring}`,
       formButtonPrimary: `min-h-11 w-full rounded-xl border font-semibold text-white shadow-none transition-colors ${palette.button} ${palette.buttonHover} focus-visible:outline-none focus-visible:ring-2 ${palette.ring} focus-visible:ring-offset-2 focus-visible:ring-offset-white`,
       footerAction: "!hidden",
-      footer: "mt-4 !bg-transparent",
+      footer: "!mt-3 !border-0 !bg-none !bg-transparent !shadow-none",
+      footerPages: "!bg-transparent",
+      footerItem: "!bg-transparent",
       alert: "rounded-xl border border-red-200 bg-red-50 text-red-800",
     },
   } as const;
@@ -78,6 +86,14 @@ function buildClerkAppearance(variant: AuthPageVariant) {
 
 export const AUTH_CLERK_SIGN_IN_APPEARANCE = buildClerkAppearance("sign-in");
 export const AUTH_CLERK_SIGN_UP_APPEARANCE = buildClerkAppearance("sign-up");
+
+export const AUTH_CLERK_USER_PROFILE_APPEARANCE = {
+  variables: {
+    colorPrimary: "#047857",
+    colorText: "#0f172a",
+    borderRadius: "0.75rem",
+  },
+} as const;
 
 type AuthPageShellProps = {
   children: ReactNode;
@@ -139,12 +155,12 @@ export function AuthPageShell({ children, variant, switchHref }: AuthPageShellPr
 
   return (
     <main
-      className={`min-h-screen px-4 py-6 sm:px-6 sm:py-10 lg:px-8 ${classes.canvas}`}
+      className={`px-4 py-6 sm:px-6 sm:py-8 lg:px-8 ${classes.canvas}`}
       data-auth-page={variant}
     >
-      <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[1060px] items-center justify-center">
+      <div className="mx-auto flex w-full max-w-[1060px] items-center justify-center py-2 sm:py-4">
         <div className={`w-full max-w-md overflow-hidden rounded-3xl border bg-white lg:grid lg:max-w-none lg:grid-cols-[minmax(0,38fr)_minmax(0,62fr)] ${classes.card}`}>
-          <aside className={`hidden flex-col justify-between p-8 text-white lg:flex xl:p-10 ${classes.editorial}`}>
+          <aside className={`hidden flex-col justify-between p-7 text-white lg:flex xl:p-8 ${classes.editorial}`}>
             <BrandLogo
               variant="darkSurface"
               alt="CleanMyMap"
@@ -163,9 +179,9 @@ export function AuthPageShell({ children, variant, switchHref }: AuthPageShellPr
             </div>
           </aside>
 
-          <section className="flex min-w-0 flex-col justify-between bg-white p-5 text-slate-950 sm:p-8 lg:p-10">
+          <section className="flex min-w-0 flex-col justify-between bg-white p-5 text-slate-950 sm:p-7 lg:p-8">
             <div>
-              <div className="mb-6 flex items-center justify-between gap-3">
+              <div className="mb-4 flex items-center justify-between gap-3">
                 <div className="flex items-center lg:hidden">
                   <BrandLogo
                     variant="compact"

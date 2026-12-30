@@ -20,7 +20,7 @@ export function buildSignInRedirectHref(
   options?: AuthRedirectOptions,
 ): string {
   const safeRoute = resolveSafeAuthRedirect(internalRoute);
-  const href = safeRoute
+  const href = safeRoute && safeRoute !== "/"
     ? `/sign-in?redirect_url=${encodeURIComponent(safeRoute)}`
     : "/sign-in";
   return appendReferralCode(href, options?.referralCode);
@@ -31,7 +31,7 @@ export function buildSignUpRedirectHref(
   options?: AuthRedirectOptions,
 ): string {
   const safeRoute = resolveSafeAuthRedirect(internalRoute);
-  const href = safeRoute
+  const href = safeRoute && safeRoute !== "/"
     ? `/sign-up?redirect_url=${encodeURIComponent(safeRoute)}`
     : "/sign-up";
   return appendReferralCode(href, options?.referralCode);

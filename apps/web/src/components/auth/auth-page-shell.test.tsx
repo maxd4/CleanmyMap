@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   AUTH_CLERK_SIGN_IN_APPEARANCE,
   AUTH_CLERK_SIGN_UP_APPEARANCE,
+  AUTH_CLERK_USER_PROFILE_APPEARANCE,
   AuthPageShell,
 } from "./auth-page-shell";
 
@@ -67,7 +68,9 @@ describe("AuthPageShell", () => {
     expect(AUTH_CLERK_SIGN_UP_APPEARANCE.elements.formButtonPrimary).toContain("bg-emerald-600");
     expect(AUTH_CLERK_SIGN_IN_APPEARANCE.elements.formFieldInput).toContain("border-amber-300");
     expect(AUTH_CLERK_SIGN_UP_APPEARANCE.elements.formFieldInput).toContain("border-slate-200");
+    expect(AUTH_CLERK_USER_PROFILE_APPEARANCE.variables.borderRadius).toBe("0.75rem");
     expect(contrastRatio(AUTH_CLERK_SIGN_IN_APPEARANCE.variables.colorPrimary, "#ffffff")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(AUTH_CLERK_SIGN_UP_APPEARANCE.variables.colorPrimary, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(AUTH_CLERK_USER_PROFILE_APPEARANCE.variables.colorPrimary, "#ffffff")).toBeGreaterThanOrEqual(4.5);
   });
 });
