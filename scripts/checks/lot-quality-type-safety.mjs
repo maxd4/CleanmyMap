@@ -102,13 +102,20 @@ export async function runTypeSafetyDelta({
   const baseView = createBaseView({ root, ref: baseRef });
   const beforeEntries = collectSnapshotSources({ root, files: selectedFiles, readText: (file) => baseView.isFile(file) ? baseView.readText(file) : null });
   const afterEntries = collectSnapshotSources({ root, files: selectedFiles, readText: readCurrent });
-  const [before, after] = await Promise.all([
-    beforeEntries.length ? analyze({ root, files: beforeEntries, scope: "all" }) : Promise.resolve({ findings: [], diagnostics: [], summary: { filesMeasured: 0, measuredFilePaths: [] } }),
-    afterEntries.length ? analyze({ root, files: afterEntries, scope: "all" }) : Promise.resolve({ findings: [], diagnostics: [], summary: { filesMeasured: 0, measuredFilePaths: [] } }),
-  ]);
+  const beforeByFile = new Map(beforeEntries.map((entry) => [entry.path, entry]));
+  const changedAfterEntries = afterEntries.filter((entry) => beforeByFile.get(entry.path)?.source !== entry.source);
+  const emptyReport = () => ({ findings: [], diagnostics: [], summary: { filesMeasured: 0, measuredFilePaths: [] } });
+  const after = changedAfterEntries.length
+    ? await analyze({ root, files: changedAfterEntries, scope: "all" })
+    : emptyReport();
+  const afterFilesWithFindings = findingsByFile(after);
+  const relevantBeforeEntries = beforeEntries.filter((entry) => afterFilesWithFindings.has(entry.path));
+  const before = relevantBeforeEntries.length
+    ? await analyze({ root, files: relevantBeforeEntries, scope: "all" })
+    : emptyReport();
   const findings = [
-    ...measurementFindings(before, beforeEntries),
-    ...measurementFindings(after, afterEntries),
+    ...measurementFindings(before, relevantBeforeEntries),
+    ...measurementFindings(after, changedAfterEntries),
     ...regressionFindings(before, after),
   ];
   return { status: findings.length ? "FAIL" : "PASS", findings, files: selectedFiles,

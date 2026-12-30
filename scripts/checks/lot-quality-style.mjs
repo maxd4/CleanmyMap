@@ -97,13 +97,15 @@ export async function runLotLint({
   scriptLintRunner = runScriptLint,
 } = {}) {
   const selected = existingSources(root, files.filter((file) => workspaceLintPath(file) !== null));
-  const scriptLint = await scriptLintRunner({ root, files });
+  const [scriptLint, result] = await Promise.all([
+    scriptLintRunner({ root, files }),
+    selected.length > 0
+      ? workspaceLintRunner({ root, scope: "all", files: selected })
+      : Promise.resolve({ findings: [], measuredFiles: [], excludedFiles: [] }),
+  ]);
   if (selected.length === 0 && scriptLint.status === "NOT_APPLICABLE") {
     return { status: "NOT_APPLICABLE", findings: [], measuredFiles: [] };
   }
-  const result = selected.length > 0
-    ? await workspaceLintRunner({ root, scope: "all", files: selected })
-    : { findings: [], measuredFiles: [], excludedFiles: [] };
   const workspaceFindings = (result.findings ?? []).map((finding) => ({
     family: "lint",
     file: finding.file,

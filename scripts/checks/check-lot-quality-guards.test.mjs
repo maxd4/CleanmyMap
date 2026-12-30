@@ -50,6 +50,16 @@ test("unused-vars passes a used import, destructuring and local", async (t) => {
   assert.deepEqual(report.findings, []);
 });
 
+test("unused-vars applies TypeScript rules to .mts configuration files", async (t) => {
+  const root = repository(t);
+  const file = "apps/web/vitest.config.mts";
+  write(root, file, "const unusedConfig = true;\nexport const config = {};\n");
+  const report = await runUnusedVars({ root, files: [file] });
+  assert.equal(report.status, "FAIL");
+  assert.match(report.findings.map((item) => item.reason).join(" "), /unusedConfig/);
+  assert.deepEqual(report.measuredFiles, [file]);
+});
+
 test("targeted lint reports errors and ignores paths outside workspace lint scope", async (t) => {
   const root = repository(t);
   write(root, "apps/web/src/value.ts", "export const value = 1;\n");
@@ -61,6 +71,35 @@ test("targeted lint reports errors and ignores paths outside workspace lint scop
   assert.equal(errors.findings[0].family, "lint");
   const notApplicable = await runLotLint({ root, files: ["scripts/checks/tool.mjs"] });
   assert.equal(notApplicable.status, "NOT_APPLICABLE");
+});
+
+test("runs script and workspace lint concurrently for a mixed selected lot", async (t) => {
+  const root = repository(t);
+  const runtimeFile = "apps/web/src/value.ts";
+  const scriptFile = "scripts/checks/tool.mjs";
+  write(root, runtimeFile, "export const value = 1;\n");
+  write(root, scriptFile, "export const tool = 1;\n");
+  let scriptStarted = false;
+  let workspaceStarted = false;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const resultPromise = runLotLint({ root, files: [runtimeFile, scriptFile],
+    scriptLintRunner: async () => {
+      scriptStarted = true;
+      await gate;
+      return { status: "PASS", findings: [], measuredFiles: [scriptFile] };
+    },
+    workspaceLintRunner: async () => {
+      workspaceStarted = true;
+      await gate;
+      return { findings: [], measuredFiles: [runtimeFile] };
+    },
+  });
+  await Promise.resolve();
+  assert.equal(scriptStarted, true);
+  assert.equal(workspaceStarted, true);
+  release();
+  assert.equal((await resultPromise).status, "PASS");
 });
 
 test("targeted lint and V8 coverage skip deleted runtime paths", async (t) => {
