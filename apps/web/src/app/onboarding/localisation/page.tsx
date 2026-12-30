@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 import { resolveSafeAuthRedirect } from "@/lib/auth/redirect-url";
 
 type LocalisationOnboardingPageProps = {
@@ -21,7 +21,7 @@ export default async function LocalisationOnboardingPage({
   const referralQuery = resolvedSearchParams.ref?.trim()
     ? `&ref=${encodeURIComponent(resolvedSearchParams.ref.trim())}`
     : "";
-  redirect(
+  permanentRedirect(
     nextPath === "/onboarding"
       ? `/onboarding${referralQuery ? `?${referralQuery.slice(1)}` : ""}`
       : `/onboarding?next=${encodeURIComponent(nextPath)}${referralQuery}`,
