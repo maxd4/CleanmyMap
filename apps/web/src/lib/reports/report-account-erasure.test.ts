@@ -31,6 +31,12 @@ function makeRepository(): ReportErasureRepository & { calls: string[] } {
   } as ReportErasureRepository & { calls: string[] };
 }
 
+const allowSyntheticExecution = () => undefined;
+
+function executeWithSyntheticRepository(repository: ReportErasureRepository, targetClerkId = "user-a") {
+  return executeReportAccountErasure({ targetClerkId, repository, testExecutionGuard: allowSyntheticExecution });
+}
+
 describe("Reports account erasure handler", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -44,10 +50,24 @@ describe("Reports account erasure handler", () => {
     await expect(dryRunReportAccountErasure({ targetClerkId: "user-a", limit: 101, repository })).rejects.toThrow(RangeError);
   });
 
+  it.each([0, -1, 1.5])("rejects dry-run limit %s with RangeError", async (limit) => {
+    await expect(dryRunReportAccountErasure({ targetClerkId: "user-a", limit })).rejects.toBeInstanceOf(RangeError);
+  });
+
+  it("keeps destructive execution disabled by default before reading or mutating", async () => {
+    const repository = makeRepository();
+
+    await expect(executeReportAccountErasure({ targetClerkId: "user-a", repository })).rejects.toThrow(/destructive execution is disabled/i);
+
+    expect(repository.listGenerationIds).not.toHaveBeenCalled();
+    expect(repository.deleteGenerations).not.toHaveBeenCalled();
+    expect(removeReportPdfArtifactsMock).not.toHaveBeenCalled();
+  });
+
   it("revokes and cancels before Storage, then deletes in FK order", async () => {
     const repository = makeRepository();
     removeReportPdfArtifactsMock.mockImplementation(async () => { repository.calls.push("storage"); });
-    const result = await executeReportAccountErasure({ targetClerkId: "user-a", repository });
+    const result = await executeWithSyntheticRepository(repository);
     expect(repository.calls).toEqual([
       "revoke-publications", "revoke-shares", "cancel-rendering", "storage", "storage",
       "delete-publications", "delete-shares", "delete-artifacts", "delete-generations", "delete-reports",
@@ -62,22 +82,65 @@ describe("Reports account erasure handler", () => {
   it("retains metadata after a transient Storage error so execute can resume", async () => {
     const repository = makeRepository();
     removeReportPdfArtifactsMock.mockRejectedValueOnce(new Error("temporary Storage outage"));
-    const result = await executeReportAccountErasure({ targetClerkId: "user-a", repository });
+    const result = await executeWithSyntheticRepository(repository);
     expect(result.complete).toBe(false);
     expect(result.retryableErrors).toEqual(["temporary Storage outage"]);
     expect(result.remainingStoragePaths).toEqual(["report-generations/gen-a/file.pdf"]);
     expect(repository.deleteArtifacts).not.toHaveBeenCalled();
     expect(repository.deleteGenerations).not.toHaveBeenCalled();
-    await executeReportAccountErasure({ targetClerkId: "user-a", repository });
+    await executeWithSyntheticRepository(repository);
     expect(repository.deleteArtifacts).toHaveBeenCalledTimes(1);
     await expect(verifyReportAccountErasure({ targetClerkId: "user-a", repository })).resolves.toMatchObject({ complete: true });
   });
 
   it("preserves a Storage object still referenced by another report owner", async () => {
     const repository = makeRepository();
-    vi.mocked(repository.listForeignReportPaths).mockResolvedValue(["old/a.pdf"]);
-    await executeReportAccountErasure({ targetClerkId: "user-a", repository });
-    expect(removeReportPdfArtifactsMock).toHaveBeenCalledTimes(1);
-    expect(repository.deleteReports).toHaveBeenCalledWith("user-a", ["report-a"]);
+    vi.mocked(repository.listReports).mockResolvedValue([{ id: "report-a", file_path: "shared/a.pdf", file_kind: "pdf" }]);
+    vi.mocked(repository.listArtifacts).mockResolvedValue([{ id: "artifact-a", storage_path: "shared/a.pdf", status: "ready" }]);
+    vi.mocked(repository.listForeignReportPaths).mockResolvedValue(["shared/a.pdf"]);
+
+    const result = await executeWithSyntheticRepository(repository);
+
+    expect(result.complete).toBe(false);
+    expect(result.retryableErrors).not.toHaveLength(0);
+    expect(result.remainingStoragePaths).toContain("shared/a.pdf");
+    expect(removeReportPdfArtifactsMock).not.toHaveBeenCalled();
+    expect(repository.deletePublications).not.toHaveBeenCalled();
+    expect(repository.deleteShares).not.toHaveBeenCalled();
+    expect(repository.deleteArtifacts).not.toHaveBeenCalled();
+    expect(repository.deleteGenerations).not.toHaveBeenCalled();
+    expect(repository.deleteReports).not.toHaveBeenCalled();
+  });
+
+  it("completes an empty batch without Storage or delete calls", async () => {
+    const repository = makeRepository();
+    vi.mocked(repository.listGenerationIds).mockResolvedValue([]);
+    vi.mocked(repository.listReports).mockResolvedValue([]);
+    vi.mocked(repository.listArtifacts).mockResolvedValue([]);
+
+    const result = await executeWithSyntheticRepository(repository);
+
+    expect(result).toMatchObject({ generations: 0, reports: 0, storageRemoved: 0, complete: true, retryableErrors: [], remainingStoragePaths: [] });
+    expect(removeReportPdfArtifactsMock).not.toHaveBeenCalled();
+    expect(repository.deletePublications).not.toHaveBeenCalled();
+    expect(repository.deleteShares).not.toHaveBeenCalled();
+    expect(repository.deleteArtifacts).not.toHaveBeenCalled();
+    expect(repository.deleteGenerations).not.toHaveBeenCalled();
+    expect(repository.deleteReports).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [true, false, true, false],
+    [false, true, false, true],
+  ])("reports residual data when hasGeneration=%s and hasReport=%s", async (hasGeneration, hasReport, residualGenerations, residualReports) => {
+    const repository = makeRepository();
+    vi.mocked(repository.hasGeneration).mockResolvedValue(hasGeneration);
+    vi.mocked(repository.hasReport).mockResolvedValue(hasReport);
+
+    await expect(verifyReportAccountErasure({ targetClerkId: "user-a", repository })).resolves.toEqual({
+      complete: false,
+      residualGenerations,
+      residualReports,
+    });
   });
 });

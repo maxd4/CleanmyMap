@@ -1,4 +1,5 @@
 import "server-only";
+import { assertDestructiveExecutionDisabled } from "@/lib/account-erasure/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { removeReportPdfArtifacts } from "./report-generation-pdf-artifact-store";
 
@@ -151,6 +152,33 @@ function normalizedOwner(owner: string): string {
   return value;
 }
 
+function assertReportErasureExecutionAllowed(params: {
+  repository?: ReportErasureRepository;
+  testExecutionGuard?: () => void;
+}): void {
+  if (params.testExecutionGuard && !params.repository) {
+    throw new TypeError("A synthetic report erasure repository is required for the test execution guard.");
+  }
+  (params.testExecutionGuard ?? assertDestructiveExecutionDisabled)();
+}
+
+async function deleteReportErasureRows(params: {
+  repository: ReportErasureRepository;
+  owner: string;
+  generationIds: string[];
+  artifacts: ArtifactRow[];
+  reports: ReportRow[];
+}): Promise<void> {
+  const { repository, owner, generationIds, artifacts, reports } = params;
+  if (generationIds.length) {
+    await repository.deletePublications(generationIds);
+    await repository.deleteShares(generationIds);
+  }
+  if (artifacts.length) await repository.deleteArtifacts(artifacts.map((artifact) => artifact.id));
+  if (generationIds.length) await repository.deleteGenerations(owner, generationIds);
+  if (reports.length) await repository.deleteReports(owner, reports.map((report) => report.id));
+}
+
 export async function dryRunReportAccountErasure(params: {
   targetClerkId: string;
   limit?: number;
@@ -170,9 +198,12 @@ export async function executeReportAccountErasure(params: {
   targetClerkId: string;
   limit?: number;
   repository?: ReportErasureRepository;
+  /** Test-only seam; use only with a fully synthetic repository, never from a request handler. */
+  testExecutionGuard?: () => void;
 }): Promise<ReportErasureBatch> {
   const owner = normalizedOwner(params.targetClerkId);
   const limit = validLimit(params.limit);
+  assertReportErasureExecutionAllowed(params);
   const repository = params.repository ?? createRepository();
   const generationIds = await repository.listGenerationIds(owner, limit);
   const reports = await repository.listReports(owner, limit);
@@ -203,13 +234,7 @@ export async function executeReportAccountErasure(params: {
       retryableErrors.push(error instanceof Error ? error.message : "Report PDF Storage removal failed.");
     }
   }
-  if (retryableErrors.length === 0) {
-    await repository.deletePublications(generationIds);
-    await repository.deleteShares(generationIds);
-    await repository.deleteArtifacts(artifacts.map((artifact) => artifact.id));
-    await repository.deleteGenerations(owner, generationIds);
-    await repository.deleteReports(owner, reports.map((report) => report.id));
-  }
+  if (retryableErrors.length === 0) await deleteReportErasureRows({ repository, owner, generationIds, artifacts, reports });
   const [hasGeneration, hasReport] = await Promise.all([repository.hasGeneration(owner), repository.hasReport(owner)]);
   return {
     generations: generationIds.length,
