@@ -102,7 +102,9 @@ test("each publication lot commits and pushes when complementary proof is unavai
     assert.match(document, /sécurité|intégrité|risque/i);
   }
   assert.match(repoSkill, /R01–R06[\s\S]{0,120}AGENTS\.md/);
-  assert.match(scripts, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
+  assert.match(scripts, /`AGENTS\.md` est l'owner unique du workflow général \(R01–R06\)/i);
+  assert.match(scripts, /\[procédure R05\]\(\.\.\/documentation\/operations\/agent-governance-procedures\.md#r05--détails-git-attribution-et-publication\)/i);
+  assert.match(scripts, /Utiliser `npm run publish:main`, jamais `git commit` direct/i);
   assert.match(workflow, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   assert.match(canonicalGovernance, /Publier tout préfixe conforme que le\s+publisher peut isoler/i);
   assert.match(canonicalGovernance, /fichiers et hunks dirty étrangers/);
@@ -122,8 +124,8 @@ test("each publication lot commits and pushes when complementary proof is unavai
   assert.match(documentationRules, /ni promu en/);
   assert.match(documentationRules, /`CURRENT`/);
   assert.match(executionGuide, /changements\s+étrangers\s+staged, unstaged ou untracked restent intacts/i);
-  assert.match(publicationRules, /pas de branche, clone, worktree, `git commit` direct/i);
-  assert.match(publicationRules, /Chaque lot conforme est attribué, commité et publié par `npm run publish:main`/);
+  assert.match(publicationRules, /pas de branche, clone, worktree, commit\/push direct/i);
+  assert.match(publicationRules, /Publier chaque lot conforme uniquement par `npm run publish:main`/);
   assert.match(canonicalGovernance, /validation non impérative `BLOCKED`, `PENDING` ou `NOT_RUN`/);
   assert.match(canonicalGovernance, /Plan ou difficulté ne suspend pas l'implémentation; blocage doit être concret et non résoluble/);
   assert.match(publisher, /publishMain\(\{/);
@@ -514,7 +516,7 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(testingGuide, /Tout lot conforme est commité et poussé immédiatement/);
   assert.doesNotMatch(scriptsAgents, /sans filtrage d['’]attribution/);
   assert.doesNotMatch(testingGuide, /tous les chemins tracked staged\/unstaged et untracked du snapshot initial/);
-  assert.match(rootAgents, /Chaque lot conforme est attribué, commité et publié par `npm run publish:main`/);
+  assert.match(rootAgents, /Publier chaque lot conforme uniquement par `npm run publish:main`/);
   assert.match(canonicalGovernance, /inventorier les commits locaux en attente/);
   assert.match(canonicalGovernance, /publier immédiatement tous les commits en attente éligibles/);
   assert.match(canonicalGovernance, /même s'ils\s+sont indépendants du chantier courant/);
@@ -524,7 +526,9 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   const publicationRules = rootAgents.split("### R05 —")[1]?.split("### R06 —")[0];
   assert.ok(publicationRules, "R05 must define publication rules");
   assert.match(canonicalGovernance, /Publier tout préfixe conforme que le\s+publisher peut isoler/i);
-  assert.match(scriptsAgents, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
+  assert.match(scriptsAgents, /`AGENTS\.md` est l'owner unique du workflow général \(R01–R06\)/i);
+  assert.match(scriptsAgents, /\[procédure R05\]\(\.\.\/documentation\/operations\/agent-governance-procedures\.md#r05--détails-git-attribution-et-publication\)/i);
+  assert.match(scriptsAgents, /Utiliser `npm run publish:main`, jamais `git commit` direct/i);
   assert.match(workflow, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   assert.match(testingGuide, /Les hooks\s+bloquent les invariants critiques/);
   assert.match(releaseSkill, /AGENTS\.md/);

@@ -15,6 +15,7 @@ function deniedTerritorialResponse(status: 403 | 503): Response {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
+      // Justification no-store: a denied territorial dossier response is private to this access check.
       "Cache-Control": "private, no-store",
     },
   });
@@ -22,6 +23,7 @@ function deniedTerritorialResponse(status: 403 | 503): Response {
 
 function applyTerritorialCache(response: Response, isTerritoriallyScoped: boolean) {
   if (isTerritoriallyScoped) {
+    // Justification no-store: scoped dossier exports must not be shared or reused across territorial access contexts.
     response.headers.set("Cache-Control", "private, no-store");
   }
   return response;
