@@ -63,4 +63,16 @@ describe("handleApiError with validated Supabase errors", () => {
       spy.mockRestore();
     }
   });
+
+  it("maps explicit frozen-account status to HTTP 403 before message matching", async () => {
+    const response = handleApiError(Object.assign(new Error("This account is frozen for erasure processing."), { status: 403 }));
+
+    expect(response.status).toBe(403);
+  });
+
+  it("maps explicit erasure conflict status to HTTP 409 before invalid-message validation", async () => {
+    const response = handleApiError(Object.assign(new Error("Invalid account erasure state transition."), { status: 409 }));
+
+    expect(response.status).toBe(409);
+  });
 });

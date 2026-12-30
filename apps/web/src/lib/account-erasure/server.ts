@@ -37,6 +37,8 @@ export class AccountErasureUnavailableError extends Error {
 }
 
 export class AccountErasureConflictError extends Error {
+  readonly status = 409;
+
   constructor(message = "Account erasure state transition conflict.") {
     super(message);
     this.name = "AccountErasureConflictError";

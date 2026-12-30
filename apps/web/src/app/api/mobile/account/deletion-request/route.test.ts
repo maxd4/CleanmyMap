@@ -35,7 +35,15 @@ vi.mock("@/lib/contact/contact-requests-store", () => ({
   appendContactRequest: mocks.append,
   updateContactRequestStatus: mocks.update,
 }));
-vi.mock("@/lib/account-erasure/server", () => ({ requestAccountErasure: mocks.requestErasure }));
+vi.mock("@/lib/account-erasure/server", () => ({
+  requestAccountErasure: mocks.requestErasure,
+  AccountErasureUnavailableError: class extends Error {
+    constructor() {
+      super("Account erasure state is unavailable; profile writes are blocked.");
+      this.name = "AccountErasureUnavailableError";
+    }
+  },
+}));
 vi.mock("@/lib/community/creator-inbox-email", () => ({ sendCreatorInboxEmail: mocks.email }));
 vi.mock("@/lib/rate-limit/server", () => ({
   ...createServerRateLimitModule({ verifyRateLimit: mocks.verifyRateLimit, createServerRateLimitResponse: mocks.rateResponse }),
@@ -98,6 +106,28 @@ describe("POST /api/mobile/account/deletion-request", () => {
     const response = await POST(authenticatedDeletionRequest());
     expect(response.status).toBe(429);
     expect(mocks.append).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing email before creating an erasure request or notification", async () => {
+    mocks.clerkClient.mockResolvedValue({ users: { getUser: vi.fn().mockResolvedValue({ emailAddresses: [] }) } });
+    const { POST } = await import("./route");
+    const response = await POST(authenticatedDeletionRequest());
+
+    expect(response.status).toBe(422);
+    expect(mocks.requestErasure).not.toHaveBeenCalled();
+    expect(mocks.append).not.toHaveBeenCalled();
+    expect(mocks.email).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 when the durable erasure request cannot be stored", async () => {
+    const { AccountErasureUnavailableError } = await import("@/lib/account-erasure/server");
+    mocks.requestErasure.mockRejectedValue(new AccountErasureUnavailableError());
+    const { POST } = await import("./route");
+    const response = await POST(authenticatedDeletionRequest());
+
+    expect(response.status).toBe(500);
+    expect(mocks.append).not.toHaveBeenCalled();
+    expect(mocks.email).not.toHaveBeenCalled();
   });
 
   it("returns the request id and keeps deletion explicitly unprocessed", async () => {

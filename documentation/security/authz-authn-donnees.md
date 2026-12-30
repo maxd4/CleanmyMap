@@ -88,11 +88,13 @@ explicite.
 `POST /api/mobile/account/deletion-request` est une capacité de compte, pas un
 endpoint public et pas une suppression directe. Le handler exige le Bearer
 Clerk validé par `requireMobileAuthenticatedAccess`, utilise exclusivement le
-`userId` issu du JWT, applique un quota par identité, valide la confirmation
-explicite et réutilise `contact_requests`. L'identifiant retourné prouve
-l'enregistrement de la demande ; `notificationStatus` décrit uniquement la
-notification et `deletionProcessed=false` interdit d'afficher une suppression
-effectuée. Le traitement et l'audit restent dans le workflow RGPD canonique.
+`userId` issu du JWT, applique un quota par identité et valide la confirmation
+explicite. Il enregistre d'abord la demande durable et le gel du profil dans
+`account_erasure_requests` via la RPC serveur ; le `requestId` retourné provient
+de cette table. `contact_requests` sert ensuite uniquement de trace de
+notification (`queued`/`sent`/`failed`). `deletionProcessed=false` interdit
+d'afficher une suppression effectuée. Le traitement et l'audit restent dans le
+workflow RGPD canonique.
 La page publique `/contact` conserve le même type de demande pour une personne
 ayant désinstallé l'application.
 

@@ -55,12 +55,14 @@ function matchesAny(message: string, patterns: RegExp[]): boolean {
   return patterns.some((pattern) => pattern.test(message));
 }
 
-function extractErrorDetails(error: unknown): { message: string; code: string | null } {
+function extractErrorDetails(error: unknown): { message: string; code: string | null; status: number | null } {
   if (error instanceof Error) {
     const codeValue = "code" in error && typeof (error as { code?: unknown }).code === "string"
       ? (error as { code: string }).code
       : null;
-    return { message: error.message, code: codeValue };
+    const statusValue = "status" in error ? (error as Error & { status?: unknown }).status : null;
+    const status = typeof statusValue === "number" ? statusValue : null;
+    return { message: error.message, code: codeValue, status };
   }
   if (typeof error === "object" && error !== null) {
     const record = error as Record<string, unknown>;
@@ -70,19 +72,22 @@ function extractErrorDetails(error: unknown): { message: string; code: string | 
     const code = typeof record.code === "string" && record.code.trim().length > 0
       ? record.code
       : null;
-    return { message, code };
+    const status = typeof record.status === "number" ? record.status : null;
+    return { message, code, status };
   }
-  return { message: String(error), code: null };
+  return { message: String(error), code: null, status: null };
 }
 
 /**
  * Determine error category based on error type/message
  */
 function categorizeError(error: unknown): ErrorCategory {
-  const { message, code } = extractErrorDetails(error);
+  const { message, code, status } = extractErrorDetails(error);
   if ((code === "PT409" || code === "40001")) {
     return "conflict";
   }
+  if (status === 403) return "forbidden";
+  if (status === 409) return "conflict";
   const normalized = message.toLowerCase();
 
   for (const rule of ERROR_CATEGORY_RULES) {

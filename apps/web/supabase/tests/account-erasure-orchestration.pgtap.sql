@@ -1,6 +1,6 @@
 begin;
 
-select plan(15);
+select plan(29);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"account-erasure-test-setup"}', true);
@@ -27,6 +27,16 @@ select is(
   (select created from public.request_account_erasure('account-erasure-test-other', 'mobile')),
   true,
   'a second synthetic account receives its own isolated workflow'
+);
+select throws_ok(
+  $$select * from public.request_account_erasure('account-erasure-test-invalid-source', 'invalid')$$,
+  '22023', null,
+  'the request RPC rejects an unsupported source'
+);
+select throws_ok(
+  $$select * from public.request_account_erasure('   ', 'mobile')$$,
+  '22023', null,
+  'the request RPC rejects a blank Clerk id'
 );
 select throws_ok(
   $$insert into public.profiles (id, display_name, role_label) values ('account-erasure-test-other', 'Late Recreated Profile', 'benevole')$$,
@@ -59,10 +69,32 @@ select throws_ok(
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"account-erasure-test-service"}', true);
+set local role postgres;
+select throws_ok(
+  $$update public.account_erasure_requests set request_source = 'web' where user_clerk_id = 'account-erasure-test-owner'$$,
+  '23514', null,
+  'the original request source is immutable'
+);
+select throws_ok(
+  $$update public.account_erasure_requests set user_clerk_id = 'account-erasure-test-renamed' where user_clerk_id = 'account-erasure-test-owner'$$,
+  '23514', null,
+  'the original Clerk identity is immutable'
+);
+set local role service_role;
+select throws_ok(
+  $$update public.account_erasure_requests set state = 'requested' where user_clerk_id = 'account-erasure-test-owner'$$,
+  'PT409', null,
+  'a transition to the same state is rejected as a conflict'
+);
 select throws_ok(
   $$update public.profiles set display_name = 'Late Service Sync' where id = 'account-erasure-test-owner'$$,
   '42501', null,
   'a privileged profile synchronizer cannot write a frozen profile'
+);
+select throws_ok(
+  $$delete from public.profiles where id = 'account-erasure-test-owner'$$,
+  '42501', null,
+  'a frozen profile cannot be deleted'
 );
 select throws_ok(
   $$update public.account_erasure_requests set state = 'closed' where user_clerk_id = 'account-erasure-test-owner'$$,
@@ -76,6 +108,39 @@ select lives_ok(
 select lives_ok(
   $$update public.account_erasure_requests set state = 'cancelled' where user_clerk_id = 'account-erasure-test-owner' and state = 'frozen'$$,
   'an authorized pre-processing cancellation is a valid transition'
+);
+select ok(
+  (select cancelled_at is not null from public.account_erasure_requests where user_clerk_id = 'account-erasure-test-owner'),
+  'cancellation records its terminal timestamp'
+);
+select is(
+  (select created from public.request_account_erasure('account-erasure-test-terminal', 'web')),
+  true,
+  'a synthetic terminal-transition account receives a durable workflow'
+);
+select lives_ok(
+  $$update public.account_erasure_requests set state = 'frozen' where user_clerk_id = 'account-erasure-test-terminal' and state = 'requested'$$,
+  'the terminal workflow advances from requested to frozen'
+);
+select lives_ok(
+  $$update public.account_erasure_requests set state = 'inventoried' where user_clerk_id = 'account-erasure-test-terminal' and state = 'frozen'$$,
+  'the terminal workflow advances from frozen to inventoried'
+);
+select lives_ok(
+  $$update public.account_erasure_requests set state = 'processing' where user_clerk_id = 'account-erasure-test-terminal' and state = 'inventoried'$$,
+  'the terminal workflow advances from inventoried to processing'
+);
+select lives_ok(
+  $$update public.account_erasure_requests set state = 'verifying' where user_clerk_id = 'account-erasure-test-terminal' and state = 'processing'$$,
+  'the terminal workflow advances from processing to verifying'
+);
+select lives_ok(
+  $$update public.account_erasure_requests set state = 'closed' where user_clerk_id = 'account-erasure-test-terminal' and state = 'verifying'$$,
+  'the terminal workflow closes after verification'
+);
+select ok(
+  (select closed_at is not null from public.account_erasure_requests where user_clerk_id = 'account-erasure-test-terminal'),
+  'closure records its terminal timestamp'
 );
 
 set local role authenticated;
