@@ -880,3 +880,69 @@ test("allows legitimate 40-char Git SHA/blob references in specs without masking
   assert.equal(secretHashResult.status, 1);
   assert.match(secretHashResult.stderr, /Hash digest/);
 });
+
+test("blocks private easter-egg documentation paths across staged, ref, and candidate scopes without allowlist bypass", () => {
+  const repo = mkdtempSync(join(tmpdir(), "cmm-secret-private-doc-"));
+  const privateMd = "documentation/features/gamification/easter-eggs-private/catalog.md";
+  const privateBin = "documentation/features/gamification/easter-eggs-private/diagram.bin";
+  const publicMd = "documentation/features/gamification/easter-eggs.md";
+
+  try {
+    runGit(repo, ["init", "-q"]);
+    runGit(repo, ["config", "user.email", "codex@example.com"]);
+    runGit(repo, ["config", "user.name", "Codex"]);
+    writeFixture(repo, ".gitignore", "/documentation/features/gamification/easter-eggs-private/\n");
+    writeFixture(
+      repo,
+      "scripts/checks/secret-audit.allowlist.json",
+      JSON.stringify({
+        allow: [
+          {
+            path: privateMd,
+            category: "Forbidden private documentation path",
+            contains: privateMd,
+            reason: "Allowlist must never bypass forbidden private documentation.",
+          },
+        ],
+      }),
+    );
+    writeFixture(repo, publicMd, "# Public truncated documentation\n");
+    runGit(repo, ["add", ".gitignore", "scripts/checks/secret-audit.allowlist.json", publicMd]);
+    runGit(repo, ["commit", "-m", "baseline"]);
+    const base = runGit(repo, ["rev-parse", "HEAD"]);
+
+    const run = (args) =>
+      spawnSync(process.execPath, [resolve("scripts/checks/secret-audit.mjs"), ...args], {
+        cwd: repo,
+        encoding: "utf8",
+      });
+
+    // Ignored local file must NOT block worktree scan
+    writeFixture(repo, privateMd, "local secret clues\n");
+    writeFixture(repo, privateBin, "local binary note\n");
+    assert.equal(run([]).status, 0);
+
+    // Force-adding markdown file is blocked in staged, ref, and PUSH_CANDIDATE scopes even with allowlist entry
+    runGit(repo, ["add", "-f", privateMd]);
+    const stagedMd = run(["--staged-only"]);
+    assert.equal(stagedMd.status, 1);
+    assert.match(stagedMd.stderr, /Forbidden private documentation path/);
+
+    runGit(repo, ["commit", "-m", "force-added private markdown"]);
+    const mdSha = runGit(repo, ["rev-parse", "HEAD"]);
+    assert.equal(run([`--ref=${mdSha}`]).status, 1);
+    assert.equal(run([`--candidate-ref=${mdSha}`, `--candidate-range=${base}..${mdSha}`]).status, 1);
+
+    // Force-adding non-scanned extension (.bin) is also blocked
+    runGit(repo, ["add", "-f", privateBin]);
+    const stagedBin = run(["--staged-only"]);
+    assert.equal(stagedBin.status, 1);
+    assert.match(stagedBin.stderr, /diagram\.bin/);
+    runGit(repo, ["commit", "-m", "force-added private binary"]);
+    const binSha = runGit(repo, ["rev-parse", "HEAD"]);
+    assert.equal(run([`--ref=${binSha}`]).status, 1);
+    assert.equal(run([`--candidate-ref=${binSha}`, `--candidate-range=${mdSha}..${binSha}`]).status, 1);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});

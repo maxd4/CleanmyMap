@@ -5,6 +5,7 @@ export {
   UNTRACKED_PATHSPEC_EXCLUDES,
   IGNORED_SEGMENTS,
   IGNORED_FILENAMES,
+  isForbiddenPrivateDocPath,
   isSyntheticOrPlaceholderEmail,
 };
 
@@ -30,6 +31,9 @@ const SCANNED_EXTENSIONS = new Set([
   ".ps1",
 ]);
 const EXACT_SCANNED_FILES = new Set([".env.example", ".env.local.example"]);
+const FORBIDDEN_PRIVATE_DOC_PATTERNS = [
+  /^documentation\/features\/gamification\/easter-eggs-private(?:\/|$)/i,
+];
 const GENERATED_UNTRACKED_PATHS = [
   /(^|\/)\.next-codex-[^/]+(?:\/|$)/,
   /(^|\/)artifacts\/apps-web-node_modules-incomplete-0830(?:\/|$)/,
@@ -244,6 +248,11 @@ function isSuspiciousEmail(value) {
 
 function isSuspiciousSupabaseUrl(value) {
   return !PUBLIC_SUPABASE_URLS.has(value.toLowerCase());
+}
+
+function isForbiddenPrivateDocPath(relativePath) {
+  const normalized = relativePath.replace(/\\/g, "/").replace(/^\.\//, "");
+  return FORBIDDEN_PRIVATE_DOC_PATTERNS.some((pattern) => pattern.test(normalized));
 }
 
 function isSyntheticOrPlaceholderEmail(value) {

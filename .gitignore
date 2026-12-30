@@ -72,6 +72,9 @@ CleanmyMap-sync/
 .gitnexus/
 .codex-remote-attachments/
 
+# Private easter-egg solutions and clues stay local-only and are blocked by secret-audit.
+/documentation/features/gamification/easter-eggs-private/
+
 # Next-generated local agent instructions
 /apps/web/AGENTS.md
 /apps/web/CLAUDE.md

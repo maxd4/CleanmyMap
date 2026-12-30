@@ -12,6 +12,7 @@ import {
   IGNORED_SEGMENTS,
   SCANNED_EXTENSIONS,
   UNTRACKED_PATHSPEC_EXCLUDES,
+  isForbiddenPrivateDocPath,
   isSyntheticOrPlaceholderEmail,
   scanContent,
 } from "./secret-audit-scanner.mjs";
@@ -261,7 +262,23 @@ function isValidStructuredEmailEntry(entry) {
   );
 }
 
+const FORBIDDEN_PRIVATE_PATH_CATEGORY = "Forbidden private documentation path";
+
+function createForbiddenPathFinding(relativePath) {
+  return {
+    file: relativePath,
+    line: 1,
+    category: FORBIDDEN_PRIVATE_PATH_CATEGORY,
+    severity: "critical",
+    raw: relativePath,
+    excerpt: `${relativePath} (private documentation must never enter Git history)`,
+  };
+}
+
 function isAllowed(finding, allowlist) {
+  if (finding.category === FORBIDDEN_PRIVATE_PATH_CATEGORY) {
+    return false;
+  }
   return allowlist.some((entry) => {
     if (typeof entry.path !== "string" || entry.path.trim().length === 0 || entry.path !== finding.file) {
       return false;
@@ -399,30 +416,40 @@ function main() {
     let findings;
     if (options.scope === "staged") {
       const allowlist = loadAllowlist(options.allowlistPath, ":", { explicit: explicitAllowlist });
-      files = listStagedFiles().filter(shouldScan);
-      findings = scanGitFiles(files, ":").filter((finding) => !isAllowed(finding, allowlist)).map(classifyFinding);
+      const rawFiles = listStagedFiles();
+      const forbidden = rawFiles.filter(isForbiddenPrivateDocPath).map(createForbiddenPathFinding);
+      files = rawFiles.filter(shouldScan);
+      findings = [...forbidden, ...scanGitFiles(files, ":").filter((finding) => !isAllowed(finding, allowlist))].map(classifyFinding);
     } else if (options.scope === "ref") {
       const allowlist = loadAllowlist(options.allowlistPath, options.ref, { explicit: explicitAllowlist });
-      files = listRefFiles(options.ref).filter(shouldScan);
-      findings = scanGitFiles(files, options.ref).filter((finding) => !isAllowed(finding, allowlist)).map(classifyFinding);
+      const rawFiles = listRefFiles(options.ref);
+      const forbidden = rawFiles.filter(isForbiddenPrivateDocPath).map(createForbiddenPathFinding);
+      files = rawFiles.filter(shouldScan);
+      findings = [...forbidden, ...scanGitFiles(files, options.ref).filter((finding) => !isAllowed(finding, allowlist))].map(classifyFinding);
     } else if (options.scope === "candidate") {
       const candidates = options.candidateRefs.map((ref, index) => ({
         ref,
         range: options.candidateRanges[index],
       }));
-      const filesByCandidate = candidates.map(({ ref, range }) => ({
-        ref,
-        files: listCandidateFiles([{ range }]).filter(shouldScan),
-      }));
+      const filesByCandidate = candidates.map(({ ref, range }) => {
+        const rawFiles = listCandidateFiles([{ range }]);
+        return {
+          ref,
+          forbidden: rawFiles.filter(isForbiddenPrivateDocPath).map(createForbiddenPathFinding),
+          files: rawFiles.filter(shouldScan),
+        };
+      });
       files = [...new Set(filesByCandidate.flatMap(({ files: candidateFiles }) => candidateFiles))];
-      findings = filesByCandidate.flatMap(({ ref, files: candidateFiles }) => {
+      findings = filesByCandidate.flatMap(({ ref, forbidden, files: candidateFiles }) => {
         const allowlist = loadAllowlist(options.allowlistPath, ref, { explicit: explicitAllowlist });
-        return scanGitFiles(candidateFiles, ref).filter((finding) => !isAllowed(finding, allowlist)).map(classifyFinding);
+        return [...forbidden, ...scanGitFiles(candidateFiles, ref).filter((finding) => !isAllowed(finding, allowlist))].map(classifyFinding);
       });
     } else {
       const allowlist = loadAllowlist(options.allowlistPath, null, { explicit: explicitAllowlist });
-      files = listRepoFiles().filter(shouldScan);
-      findings = files.flatMap(scanFile).filter((finding) => !isAllowed(finding, allowlist)).map(classifyFinding);
+      const rawFiles = listRepoFiles();
+      const forbidden = rawFiles.filter(isForbiddenPrivateDocPath).map(createForbiddenPathFinding);
+      files = rawFiles.filter(shouldScan);
+      findings = [...forbidden, ...files.flatMap(scanFile).filter((finding) => !isAllowed(finding, allowlist))].map(classifyFinding);
     }
     writeSecretEvidence({ options, findings, scannedCount: files.length });
 
