@@ -48,3 +48,37 @@ test("blocks a new cycle that includes an attributed file", (t) => {
   assert.equal(report.findings.length, 1);
   assert.match(report.findings[0].reason, /new cycle/);
 });
+
+test("ignores a cycle created only by a non-attributed worktree dependency", (t) => {
+  const root = createRepository(t, {
+    "src/entry.ts": 'import "./dependency-a";\nexport const selected = false;\n',
+    "src/dependency-a.ts": "export const value = 1;\n",
+  });
+  fs.writeFileSync(path.join(root, "src/entry.ts"), 'import "./dependency-a";\nexport const selected = true;\n');
+  fs.writeFileSync(path.join(root, "src/dependency-a.ts"), 'import "./entry";\nexport const value = 1;\n');
+
+  const report = detectNewImportCycles({ root, files: ["src/entry.ts"], baseRef: "HEAD" });
+
+  assert.equal(report.status, "PASS");
+  assert.deepEqual(report.findings, []);
+});
+
+test("blocks a candidate cycle even when unrelated worktree files also contain a cycle", (t) => {
+  const root = createRepository(t, {
+    "src/entry.ts": 'import "./module-a";\nexport const value = 1;\n',
+    "src/module-a.ts": "export const value = 1;\n",
+    "src/foreign-a.ts": "export const foreignA = 1;\n",
+    "src/foreign-b.ts": "export const foreignB = 2;\n",
+  });
+  fs.writeFileSync(path.join(root, "src/entry.ts"), 'import "./module-a";\nexport const value = 2;\n');
+  fs.writeFileSync(path.join(root, "src/module-a.ts"), 'import "./entry";\nexport const value = 1;\n');
+  fs.writeFileSync(path.join(root, "src/foreign-a.ts"), 'import "./foreign-b";\nexport const foreignA = 1;\n');
+  fs.writeFileSync(path.join(root, "src/foreign-b.ts"), 'import "./foreign-a";\nexport const foreignB = 2;\n');
+
+  const report = detectNewImportCycles({ root, files: ["src/entry.ts", "src/module-a.ts"], baseRef: "HEAD" });
+
+  assert.equal(report.status, "FAIL");
+  assert.equal(report.findings.length, 1);
+  assert.match(report.findings[0].reason, /new cycle/);
+  assert.ok(report.findings[0].value.includes(path.join(root, "src", "entry.ts")));
+});

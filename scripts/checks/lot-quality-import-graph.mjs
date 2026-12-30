@@ -1,8 +1,10 @@
-import { gitExecutable } from "../ci/git-executable.mjs";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import ts from "typescript";
+import { createRepositoryView } from "./repository-view.mjs";
+import { gitExecutable, trustedCommandEnvironment } from "../ci/git-executable.mjs";
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/i;
 const SEARCH_GLOBS = ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx"];
@@ -17,6 +19,112 @@ function within(root, file) {
 
 function normalized(file) {
   return path.normalize(file).replaceAll("\\", "/");
+}
+
+function normalizedSelection(file) {
+  return String(file).replaceAll("\\", "/").replace(/^\.\//, "");
+}
+
+function gitText(root, args, env = process.env) {
+  const result = spawnSync(gitExecutable(), args, { cwd: root, encoding: "utf8", env: trustedCommandEnvironment(env),
+    stdio: ["ignore", "pipe", "pipe"], maxBuffer: 16 * 1024 * 1024, windowsHide: true });
+  if (result.error || result.status !== 0) {
+    throw new Error(`git ${args[0]} failed: ${result.error?.message ?? result.stderr?.trim() ?? `exit ${result.status}`}`);
+  }
+  return result.stdout ?? "";
+}
+
+export function createIsolatedCandidateTree({ root = process.cwd(), baseRef, files = [] } = {}) {
+  if (!baseRef) throw new Error("quality candidate tree requires a base ref.");
+  const selected = [...new Set(files.map(normalizedSelection))].sort();
+  if (process.env.GIT_INDEX_FILE) {
+    const candidateRef = gitText(root, ["write-tree"]).trim();
+    const changed = gitText(root, ["diff", "--name-only", "--no-renames", "-z", baseRef, candidateRef, "--"])
+      .split("\0").filter(Boolean).map(normalizedSelection).sort();
+    if (JSON.stringify(changed) === JSON.stringify(selected)) return { candidateRef, cleanup() {} };
+  }
+
+  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-lot-quality-candidate-"));
+  const temporaryIndex = path.join(temporaryDirectory, "index");
+  const isolatedEnv = { ...process.env, GIT_INDEX_FILE: temporaryIndex };
+  try {
+    gitText(root, ["read-tree", baseRef], isolatedEnv);
+    const existing = [];
+    const missing = [];
+    for (const file of selected) {
+      const absolute = path.join(root, ...file.split("/"));
+      (fs.existsSync(absolute) && fs.statSync(absolute).isFile() ? existing : missing).push(file);
+    }
+    if (existing.length) gitText(root, ["add", "--force", "--", ...existing], isolatedEnv);
+    for (const file of missing) gitText(root, ["update-index", "--force-remove", "--", file], isolatedEnv);
+    const candidateRef = gitText(root, ["write-tree"], isolatedEnv).trim();
+    return { candidateRef, cleanup: () => fs.rmSync(temporaryDirectory, { recursive: true, force: true }) };
+  } catch (error) {
+    fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+function findGitRenames({ root = process.cwd(), baseRef, candidateRef, files = [] } = {}) {
+  if (!baseRef || !candidateRef || files.length < 2) return [];
+  const output = gitText(root, ["diff", "--find-renames=50%", "--name-status", "-z", baseRef, candidateRef, "--", ...files]);
+  const tokens = output.split("\0").filter(Boolean);
+  const renames = [];
+  for (let index = 0; index < tokens.length;) {
+    const status = tokens[index++];
+    if (status.startsWith("R") || status.startsWith("C")) {
+      const from = normalizedSelection(tokens[index++]);
+      const to = normalizedSelection(tokens[index++]);
+      if (status.startsWith("R") && files.includes(from) && files.includes(to)) {
+        const diff = gitText(root, ["diff", "--no-ext-diff", "--unified=0", "--find-renames=50%", baseRef, candidateRef, "--", from, to]);
+        renames.push({ from, to, diff });
+      }
+    } else index++;
+  }
+  return renames;
+}
+
+export function parseGitDiffLines(diffText) {
+  const addedBlocks = [];
+  const addedLines = [];
+  const deletedLines = [];
+  let added = [];
+  let inHunk = false;
+  for (const line of diffText.split(/\r?\n/)) {
+    if (line.startsWith("@@")) {
+      if (added.length) addedBlocks.push(added);
+      added = [];
+      inHunk = true;
+    } else if (line.startsWith("+") && inHunk) {
+      added.push(line.slice(1));
+      addedLines.push(line.slice(1));
+    } else if (line.startsWith("-") && !line.startsWith("---") && inHunk) {
+      deletedLines.push(line.slice(1));
+    }
+  }
+  if (added.length) addedBlocks.push(added);
+  return { addedBlocks, addedLines, deletedLines };
+}
+
+export function collectRenamedCandidateRecords({ root = process.cwd(), baseRef, candidateRef, files = [], beforeBlobs, afterBlobs,
+  maxFileBytes, maxTotalBytes } = {}) {
+  const renames = findGitRenames({ root, baseRef, candidateRef, files });
+  const renamedPaths = new Set(renames.flatMap(({ from, to }) => [from, to]));
+  let totalBytes = 0;
+  const records = [];
+  for (const { from, to, diff } of renames) {
+    const beforeText = beforeBlobs.get(from) ?? "";
+    const afterText = afterBlobs?.get(to) ?? "";
+    const delta = parseGitDiffLines(diff);
+    const sourceBytes = Buffer.byteLength(beforeText, "utf8") + Buffer.byteLength(afterText, "utf8");
+    if (sourceBytes > maxFileBytes) throw new Error(`quality-gaming file exceeds ${maxFileBytes} bytes: ${to}`);
+    totalBytes += sourceBytes;
+    if (totalBytes > maxTotalBytes) throw new Error("quality-gaming diff exceeds its bounded text budget.");
+    if (delta.addedLines.length || delta.deletedLines.length) {
+      records.push({ path: to, status: "R", beforeText, afterText, sourceBytes, ...delta });
+    }
+  }
+  return { records, renamedPaths, totalBytes };
 }
 
 function isNextAppPage(file) {
@@ -42,13 +150,44 @@ function configOptions(root, importer) {
   return options;
 }
 
-function resolveImport(root, importer, specifier) {
+function resolveImport(root, importer, specifier, view = null) {
   if (!specifier || specifier.startsWith("node:") || /^[a-z][a-z\d+.-]*:/i.test(specifier)) return null;
   const options = configOptions(root, importer);
-  const result = ts.resolveModuleName(specifier, importer, options, ts.sys).resolvedModule?.resolvedFileName;
+  const inView = (absolute) => {
+    const relative = path.relative(root, path.resolve(absolute));
+    if (!within(root, path.resolve(absolute))) return null;
+    return normalized(relative);
+  };
+  const host = view ? {
+    ...ts.sys,
+    fileExists(fileName) {
+      const relative = inView(fileName);
+      return relative === null ? ts.sys.fileExists(fileName) : view.isFile(relative);
+    },
+    readFile(fileName) {
+      const relative = inView(fileName);
+      if (relative === null) return ts.sys.readFile(fileName);
+      return view.isFile(relative) ? view.readText(relative) : undefined;
+    },
+    directoryExists(directoryName) {
+      const relative = inView(directoryName);
+      return relative === null ? ts.sys.directoryExists?.(directoryName) ?? false : view.isDirectory(relative);
+    },
+    getDirectories(directoryName) {
+      const relative = inView(directoryName);
+      if (relative === null) return ts.sys.getDirectories?.(directoryName) ?? [];
+      return view.listDirectories(relative).filter((directory) => path.dirname(directory) === relative).map((directory) => path.basename(directory));
+    },
+    realpath(fileName) {
+      const relative = inView(fileName);
+      return relative === null ? ts.sys.realpath?.(fileName) ?? fileName : path.resolve(root, relative);
+    },
+  } : ts.sys;
+  const result = ts.resolveModuleName(specifier, importer, options, host).resolvedModule?.resolvedFileName;
   if (!result) return null;
   const absolute = path.resolve(result);
-  if (!within(root, absolute) || /[\\/]node_modules[\\/]/i.test(absolute) || !fs.existsSync(absolute)) return null;
+  const relative = within(root, absolute) ? normalized(path.relative(root, absolute)) : null;
+  if (!relative || /(?:^|\/)node_modules(?:\/|$)/i.test(relative) || !(view ? view.isFile(relative) : fs.existsSync(absolute))) return null;
   return absolute;
 }
 
@@ -97,7 +236,7 @@ function readBase(root, ref, file) {
   return result.status === 0 ? result.stdout : null;
 }
 
-function graphFromRoots({ root, roots, readText }) {
+function graphFromRoots({ root, roots, readText, view = null }) {
   const graph = new Map();
   const unresolved = new Set();
   const visited = new Set();
@@ -112,7 +251,7 @@ function graphFromRoots({ root, roots, readText }) {
     const source = sourceFile(file, text);
     const targets = new Set();
     for (const entry of moduleSpecifiers(source)) {
-      const target = resolveImport(root, file, entry.specifier);
+      const target = resolveImport(root, file, entry.specifier, view);
       if (!target) {
         if (isInternalSpecifier(root, file, entry.specifier)) unresolved.add(`${file}\0${entry.specifier}`);
         continue;
@@ -158,14 +297,19 @@ function cycleComponents(graph) {
   return cycles.map((cycle) => cycle.join(" -> ")).sort();
 }
 
-export function detectNewImportCycles({ root = process.cwd(), files = [], baseRef = "HEAD", readCurrent = (file) => {
-  const absolute = path.resolve(root, file);
-  return fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : null;
-} } = {}) {
+export function detectNewImportCycles({ root = process.cwd(), files = [], baseRef = "HEAD", candidateRef = null, readCurrent = null } = {}) {
   const roots = files.filter((file) => CODE_FILE.test(file)).map((file) => path.resolve(root, file));
   if (!roots.length) return { status: "NOT_APPLICABLE", findings: [] };
-  const previous = graphFromRoots({ root, roots, readText: (file) => readBase(root, baseRef, path.relative(root, file).replaceAll("\\", "/")) });
-  const current = graphFromRoots({ root, roots, readText: (file) => readCurrent(path.relative(root, file).replaceAll("\\", "/")) });
+  const isolated = candidateRef ? null : createIsolatedCandidateTree({ root, baseRef, files });
+  const resolvedCandidateRef = candidateRef ?? isolated.candidateRef;
+  try {
+    const previousView = createRepositoryView({ root, ref: baseRef });
+    const currentView = createRepositoryView({ root, ref: resolvedCandidateRef });
+    const relative = (file) => path.relative(root, file).replaceAll("\\", "/");
+    const previous = graphFromRoots({ root, roots, view: previousView,
+      readText: (file) => previousView.isFile(relative(file)) ? previousView.readText(relative(file)) : null });
+    const current = graphFromRoots({ root, roots, view: readCurrent ? null : currentView,
+      readText: readCurrent ?? ((file) => currentView.isFile(relative(file)) ? currentView.readText(relative(file)) : null) });
   const oldCycles = new Set(cycleComponents(previous.graph));
   const findings = cycleComponents(current.graph).filter((cycle) => !oldCycles.has(cycle)
     && roots.some((rootFile) => cycle.includes(rootFile))).map((cycle) => ({
@@ -180,6 +324,9 @@ export function detectNewImportCycles({ root = process.cwd(), files = [], baseRe
   }
   return { status: findings.length ? "FAIL" : "PASS", findings,
     measuredFiles: [...new Set([...previous.graph.keys(), ...current.graph.keys()])].length };
+  } finally {
+    isolated?.cleanup();
+  }
 }
 
 function bindingNames(name, result = []) {

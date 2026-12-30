@@ -9,6 +9,7 @@ import ts from "typescript";
 import { compareBaselineTightening, isQualityBaselinePath } from "./lot-quality-baseline.mjs";
 import { gitExecutable, trustedCommandEnvironment } from "../ci/git-executable.mjs";
 import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
+import { collectRenamedCandidateRecords, createIsolatedCandidateTree, parseGitDiffLines } from "./lot-quality-import-graph.mjs";
 import {
   classifyComplexityCategory,
   getComplexityTarget,
@@ -27,11 +28,11 @@ const SOURCE_EXTENSIONS = /\.(?:[cm]?[jt]sx?)$/i;
 const COMMENT_OR_BLANK = /^\s*(?:\/\/.*|\/\*.*\*\/|\*.*)?\s*$/;
 const INTEGRITY_PATH = /(?:^|\/)scripts\/checks\/[^/]*(?:baseline|justifications)\.json$|(?:^|\/)scripts\/checks\/(?:complexity-policy|top-heavy[^/]*)\.(?:mjs|js|json)$/i;
 
-function runGit(args, { cwd = ROOT } = {}) {
+function runGit(args, { cwd = ROOT, env = process.env } = {}) {
   const result = spawnSync(gitExecutable(), args, {
     cwd,
     encoding: "utf8",
-    env: trustedCommandEnvironment(),
+    env: trustedCommandEnvironment(env),
     shell: false,
     windowsHide: true,
     maxBuffer: 16 * 1024 * 1024,
@@ -88,32 +89,6 @@ function safeRepositoryPath(file, root = ROOT) {
   return { normalized, absolute };
 }
 
-function parseDiffLines(diffText) {
-  const addedBlocks = [];
-  let added = [];
-  let addedLines = [];
-  let deletedLines = [];
-  let inHunk = false;
-  for (const line of diffText.split(/\r?\n/)) {
-    if (line.startsWith("@@")) {
-      if (added.length) addedBlocks.push(added);
-      added = [];
-      inHunk = true;
-      continue;
-    }
-    if (!inHunk && (line.startsWith("+++") || line.startsWith("---"))) continue;
-    if (line.startsWith("+")) {
-      const content = line.slice(1);
-      added.push(content);
-      addedLines.push(content);
-    } else if (line.startsWith("-") && !line.startsWith("---")) {
-      deletedLines.push(line.slice(1));
-    }
-  }
-  if (added.length) addedBlocks.push(added);
-  return { addedBlocks, addedLines, deletedLines };
-}
-
 function getChangedPaths(baseRef, candidateRef, explicitFiles) {
   if (explicitFiles?.length) return [...new Set(explicitFiles.map(normalizePath))].sort();
   const args = ["diff", "--name-only", "--diff-filter=ACDMRT", "-z"];
@@ -150,7 +125,7 @@ function readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef, r
   const afterText = readAfterText(absolute, afterBlobs, normalized, candidateRef);
   const sourceBytes = Buffer.byteLength(beforeText, "utf8") + Buffer.byteLength(afterText, "utf8");
   if (sourceBytes > MAX_FILE_BYTES) throw new Error(`quality-gaming file exceeds ${MAX_FILE_BYTES} bytes: ${normalized}`);
-  const delta = parseDiffLines(diffForFile(normalized, beforeText, afterText, baseRef, candidateRef, root, isAdded));
+  const delta = parseGitDiffLines(diffForFile(normalized, beforeText, afterText, baseRef, candidateRef, root, isAdded));
   return delta.addedLines.length || delta.deletedLines.length
     ? { path: normalized, status: isAdded ? "A" : undefined, beforeText, afterText, sourceBytes, ...delta }
     : null;
@@ -159,18 +134,32 @@ function readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef, r
 function readChangedFiles({ baseRef = null, candidateRef = null, files = null } = {}, root = ROOT) {
   const paths = getChangedPaths(baseRef, candidateRef, files);
   if (paths.length > MAX_FILES) throw new Error(`quality-gaming scope exceeds ${MAX_FILES} files.`);
+  if (baseRef && !candidateRef && files?.length) {
+    const isolated = createIsolatedCandidateTree({ root, baseRef, files: paths });
+    try { return readChangedFiles({ baseRef, candidateRef: isolated.candidateRef, files: paths }, root); }
+    finally { isolated.cleanup(); }
+  }
   const normalizedPaths = paths.map((file) => safeRepositoryPath(file, root).normalized);
   const indexedPaths = candidateRef
     ? new Set()
     : new Set(runGit(["ls-files", "-z", "--", ...normalizedPaths], { cwd: root }).split("\0").filter(Boolean));
+  const basePaths = baseRef
+    ? new Set(runGit(["ls-tree", "-r", "--name-only", baseRef, "--", ...normalizedPaths], { cwd: root }).split(/\r?\n/).filter(Boolean).map(normalizePath))
+    : new Set();
   const beforeBlobs = readGitBlobs(baseRef ?? "HEAD", normalizedPaths, { cwd: root });
   const afterBlobs = candidateRef ? readGitBlobs(candidateRef, normalizedPaths, { cwd: root }) : null;
-  let totalBytes = 0;
-  const records = [];
+  const renamed = collectRenamedCandidateRecords({ root, baseRef, candidateRef, files: normalizedPaths, beforeBlobs, afterBlobs,
+    maxFileBytes: MAX_FILE_BYTES, maxTotalBytes: MAX_TOTAL_BYTES });
+  const renamedPaths = renamed.renamedPaths;
+  let totalBytes = renamed.totalBytes;
+  const records = renamed.records;
   for (const file of paths) {
     const normalized = normalizePath(file);
+    if (renamedPaths.has(normalized)) continue;
     const absolute = safeRepositoryPath(normalized, root).absolute;
-    const isAdded = !candidateRef && !indexedPaths.has(normalized) && fs.existsSync(absolute);
+    const isAdded = candidateRef
+      ? !basePaths.has(normalized) && afterBlobs?.has(normalized)
+      : !indexedPaths.has(normalized) && fs.existsSync(absolute);
     const record = readChangedFile(file, beforeBlobs, afterBlobs, baseRef, candidateRef, root, isAdded);
     if (!record) continue;
     totalBytes += record.sourceBytes;

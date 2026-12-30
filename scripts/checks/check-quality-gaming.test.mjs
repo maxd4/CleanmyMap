@@ -110,6 +110,68 @@ test("quality gaming includes explicitly selected untracked files as additions",
   assert.equal(has(analyzeQualityGaming(records), "complexity/functionLength", "compressed-source-line"), true);
 });
 
+test("a renamed file only analyzes its actual content delta", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-gaming-rename-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["config", "user.name", "Quality fixture"], { cwd: root });
+  execFileSync("git", ["config", "user.email", "quality@example.invalid"], { cwd: root });
+  const from = "src/legacy.ts";
+  const to = "src/canonical.ts";
+  const legacy = [
+    "export async function legacyRead() {",
+    "  try {",
+    "    return await Promise.resolve(1);",
+    "  } catch {",
+    "    return undefined;",
+    "  }",
+    "}",
+  ].join("\n") + "\n";
+  fs.mkdirSync(path.dirname(path.join(root, from)), { recursive: true });
+  fs.writeFileSync(path.join(root, from), legacy);
+  execFileSync("git", ["add", "--all"], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "base"], { cwd: root });
+  const baseRef = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  fs.renameSync(path.join(root, from), path.join(root, to));
+
+  const records = collectChangedRecords({ baseRef, files: [from, to] }, root);
+
+  assert.deepEqual(records, []);
+});
+
+test("a new quality-gaming pattern remains blocking inside a renamed file", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-gaming-rename-addition-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["config", "user.name", "Quality fixture"], { cwd: root });
+  execFileSync("git", ["config", "user.email", "quality@example.invalid"], { cwd: root });
+  const from = "src/legacy.ts";
+  const to = "src/canonical.ts";
+  const before = [
+    "export async function legacyRead() {",
+    "  return await Promise.resolve(1);",
+    "}",
+    "export const note = 'keep this source stable';",
+    "export const marker = 1;",
+    "export const anotherMarker = 2;",
+    "export const finalMarker = 3;",
+  ].join("\n") + "\n";
+  fs.mkdirSync(path.dirname(path.join(root, from)), { recursive: true });
+  fs.writeFileSync(path.join(root, from), before);
+  execFileSync("git", ["add", "--all"], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "base"], { cwd: root });
+  const baseRef = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  fs.renameSync(path.join(root, from), path.join(root, to));
+  fs.appendFileSync(path.join(root, to), "export const hidden = Promise.resolve(1).catch(() => undefined);\n");
+
+  const records = collectChangedRecords({ baseRef, files: [from, to] }, root);
+  const report = analyzeQualityGaming(records);
+
+  assert.equal(records.length, 1);
+  assert.equal(records[0].status, "R");
+  assert.equal(has(report, "type-safety/ASYNC_SAFETY", "swallowed-catch"), true);
+});
+
 test("detects net top-heavy displacement into a neighbor approaching REVIEW", () => {
   const sourceBefore = Array.from({ length: 120 }, (_, index) => `const sourceLine${index} = ${index};`).join("\n");
   const sourceAfter = Array.from({ length: 90 }, (_, index) => `const sourceLine${index} = ${index};`).join("\n");
