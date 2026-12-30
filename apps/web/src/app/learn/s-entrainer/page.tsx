@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { buildPageMetadata } from "@/lib/metadata";
 import LearnSentrainerClient from "./client";
 
-export const metadata: Metadata = buildPageMetadata("/learn/sentrainer", {
+export const metadata: Metadata = buildPageMetadata("/learn/s-entrainer", {
   title: "S'entraîner",
   description:
     "Sessions courtes et questions mélangées pour ancrer les repères écologiques.",
