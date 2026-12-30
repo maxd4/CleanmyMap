@@ -88,6 +88,12 @@ end if;
 return v_sqlstate is not distinct from p_expected;
 end;
 $$;
+grant execute on function
+  pg_temp.personal_ai_confirm_test(jsonb),
+  pg_temp.personal_ai_save_test(uuid, jsonb, jsonb, jsonb, text, text, text, text),
+  pg_temp.personal_ai_status_test(uuid, text),
+  pg_temp.personal_ai_expect_sqlstate(text, text)
+  to authenticated;
 with fixture as (
   select
     jsonb_build_object(

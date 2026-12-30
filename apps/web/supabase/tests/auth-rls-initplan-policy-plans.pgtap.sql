@@ -14,6 +14,9 @@ begin
 end;
 $$;
 
+grant execute on function pg_temp.policy_query_has_auth_initplan(text)
+  to authenticated;
+
 set local role authenticated;
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"clerk:rls-plan-owner"}', true);
 
