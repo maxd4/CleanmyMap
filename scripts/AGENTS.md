@@ -98,6 +98,8 @@ par le gate ciblé canonique de `AGENTS.md`.
 
 Utiliser `npm run publish:main`, jamais `git commit` direct. Le hook `.githooks/commit-msg` exige un trailer UUID `CleanMyMap-Attribution-Intent`; publisher/recovery créent leurs commits avec `commit-tree` et l'intention préalable.
 
+Tout titre de commit rattaché à un lot doit inclure explicitement son identifiant/nom (ex. `fix(route): [ROUTE-ALG-01] refill budget after 2-opt` ou `ROUTE-ALG-01: fix(route) refill budget after 2-opt`) afin d'assurer la traçabilité directe entre prompts, commits et revues.
+
 Si un commit local concurrent bloque `publish:main`, fetcher `origin main`, réconcilier et retenter une fois le seul périmètre attribué avant `BLOQUE`.
 
 Avant commit, lancer `npm run check:lot-quality -- --base-ref=<base> --files=<chemins-exacts>` sur le lot; corriger complexity/functionLength, top-heavy et quality-gaming, ou consigner le faux positif démontré. `commitCandidate` relance le gate sur candidat isolé. Une exemption quality-gaming exige finding/code et chemin exacts plus une raison; `gate-owner-modified` et `active-doc-exclusion` sont inexemptibles. `qualityDeltaExemptionReason` ne couvre que la marge top-heavy REVIEW et reste dans l'attribution. Aucun seuil/moteur n'est contournable; les hooks ne lancent pas ce gate.

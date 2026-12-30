@@ -204,14 +204,32 @@ function stringModule(node) {
   return node && ts.isStringLiteralLike(node) ? node.text : null;
 }
 
+function isTypeOnlyImport(node) {
+  const clause = node.importClause;
+  if (!clause) return false;
+  if (clause.isTypeOnly) return true;
+  const bindings = clause.namedBindings;
+  return !clause.name && bindings && ts.isNamedImports(bindings)
+    && bindings.elements.length > 0 && bindings.elements.every((element) => element.isTypeOnly);
+}
+
+function isTypeOnlyExport(node) {
+  if (node.isTypeOnly) return true;
+  const clause = node.exportClause;
+  return Boolean(clause && ts.isNamedExports(clause)
+    && clause.elements.length > 0 && clause.elements.every((element) => element.isTypeOnly));
+}
+
 function moduleSpecifiers(source) {
   const specs = [];
-  const add = (specifier, kind = "module") => { if (specifier) specs.push({ specifier, kind }); };
+  const add = (specifier, kind = "module", runtime = true) => { if (specifier) specs.push({ specifier, kind, runtime }); };
   const visit = (node) => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
-      add(stringModule(node.moduleSpecifier), "declaration");
+    if (ts.isImportDeclaration(node) && node.moduleSpecifier) {
+      add(stringModule(node.moduleSpecifier), "declaration", !isTypeOnlyImport(node));
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+      add(stringModule(node.moduleSpecifier), "declaration", !isTypeOnlyExport(node));
     } else if (ts.isImportTypeNode(node)) {
-      add(stringModule(node.argument.literal), "import-type");
+      add(stringModule(node.argument.literal), "import-type", false);
     } else if (ts.isCallExpression(node) && node.arguments.length === 1) {
       const specifier = stringModule(node.arguments[0]);
       if (specifier && (node.expression.kind === ts.SyntaxKind.ImportKeyword
@@ -238,6 +256,7 @@ function readBase(root, ref, file) {
 
 function graphFromRoots({ root, roots, readText, view = null }) {
   const graph = new Map();
+  const runtimeGraph = new Map();
   const unresolved = new Set();
   const visited = new Set();
   const queue = [...roots].sort();
@@ -250,6 +269,7 @@ function graphFromRoots({ root, roots, readText, view = null }) {
     if (text === null) continue;
     const source = sourceFile(file, text);
     const targets = new Set();
+    const runtimeTargets = new Set();
     for (const entry of moduleSpecifiers(source)) {
       const target = resolveImport(root, file, entry.specifier, view);
       if (!target) {
@@ -257,11 +277,13 @@ function graphFromRoots({ root, roots, readText, view = null }) {
         continue;
       }
       targets.add(target);
+      if (entry.runtime) runtimeTargets.add(target);
       if (!visited.has(target)) queue.push(target);
     }
     graph.set(file, targets);
+    runtimeGraph.set(file, runtimeTargets);
   }
-  return { graph, unresolved: [...unresolved].sort() };
+  return { graph, runtimeGraph, unresolved: [...unresolved].sort() };
 }
 
 function cycleComponents(graph) {
@@ -310,8 +332,8 @@ export function detectNewImportCycles({ root = process.cwd(), files = [], baseRe
       readText: (file) => previousView.isFile(relative(file)) ? previousView.readText(relative(file)) : null });
     const current = graphFromRoots({ root, roots, view: readCurrent ? null : currentView,
       readText: readCurrent ?? ((file) => currentView.isFile(relative(file)) ? currentView.readText(relative(file)) : null) });
-  const oldCycles = new Set(cycleComponents(previous.graph));
-  const findings = cycleComponents(current.graph).filter((cycle) => !oldCycles.has(cycle)
+  const oldCycles = new Set(cycleComponents(previous.runtimeGraph));
+  const findings = cycleComponents(current.runtimeGraph).filter((cycle) => !oldCycles.has(cycle)
     && roots.some((rootFile) => cycle.includes(rootFile))).map((cycle) => ({
     family: "cycles", file: files.find((file) => cycle.includes(path.resolve(root, file))) ?? files[0],
     value: cycle, threshold: "no new import cycle", reason: `new cycle: ${cycle}`,

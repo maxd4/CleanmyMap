@@ -49,6 +49,33 @@ test("blocks a new cycle that includes an attributed file", (t) => {
   assert.match(report.findings[0].reason, /new cycle/);
 });
 
+test("does not report a cycle made only of explicit type imports", (t) => {
+  const root = createRepository(t, {
+    "src/entry.ts": 'import type { ModuleValue } from "./module-a";\nexport type EntryValue = ModuleValue;\n',
+    "src/module-a.ts": 'import type { EntryValue } from "./entry";\nexport type ModuleValue = EntryValue;\n',
+  });
+  fs.writeFileSync(path.join(root, "src/entry.ts"), 'import type { ModuleValue } from "./module-a";\nexport type EntryValue = ModuleValue | null;\n');
+
+  const report = detectNewImportCycles({ root, files: ["src/entry.ts"], baseRef: "HEAD" });
+
+  assert.equal(report.status, "PASS");
+  assert.deepEqual(report.findings, []);
+});
+
+test("blocks a runtime cycle even when its imports also carry type specifiers", (t) => {
+  const root = createRepository(t, {
+    "src/entry.ts": 'import { type ModuleType, moduleValue } from "./module-a";\nexport const selected = moduleValue;\nexport type EntryType = ModuleType;\n',
+    "src/module-a.ts": 'export type ModuleType = string;\nexport const moduleValue = 1;\n',
+  });
+  fs.writeFileSync(path.join(root, "src/module-a.ts"), 'import { type EntryType, selected } from "./entry";\nexport type ModuleType = EntryType;\nexport const moduleValue = selected;\n');
+
+  const report = detectNewImportCycles({ root, files: ["src/entry.ts", "src/module-a.ts"], baseRef: "HEAD" });
+
+  assert.equal(report.status, "FAIL");
+  assert.equal(report.findings.length, 1);
+  assert.match(report.findings[0].reason, /new cycle/);
+});
+
 test("ignores a cycle created only by a non-attributed worktree dependency", (t) => {
   const root = createRepository(t, {
     "src/entry.ts": 'import "./dependency-a";\nexport const selected = false;\n',
