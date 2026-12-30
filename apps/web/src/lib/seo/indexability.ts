@@ -42,6 +42,7 @@ export const PRIVATE_APP_ROUTE_PREFIXES = [
   "/partners/dashboard",
   "/partners/onboarding",
   PILOTAGE_ROUTE,
+  "/prints/brigade-verte",
   "/prints/report",
   PROFIL_ROUTE,
   "/reglages",
@@ -89,7 +90,6 @@ export const SEO_REDIRECT_TARGETS = {
   "/sections/rejoindre-un-formulaire": "/sections/rejoindre-une-action",
   "/partners/network": "/sections/annuaire",
   "/partners/network/pepite": "/sections/annuaire",
-  "/onboarding/localisation": "/onboarding",
 } as const;
 
 export const PUBLIC_INDEXABLE_SECTION_IDS: ReadonlySet<string> = new Set([
@@ -118,7 +118,7 @@ export type SeoRedirectSource = keyof typeof SEO_REDIRECT_TARGETS;
 
 export const SEO_HTTP_REDIRECT_SOURCES = Object.keys(
   SEO_REDIRECT_TARGETS,
-).filter((source): source is SeoRedirectSource => source !== "/onboarding/localisation");
+) as SeoRedirectSource[];
 
 type SeoRedirectSearchParams =
   | URLSearchParams

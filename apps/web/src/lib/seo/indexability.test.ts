@@ -64,6 +64,8 @@ describe("indexability helpers", () => {
     expect(isPrivateAppPath("/reglages")).toBe(true);
     expect(isPrivateAppPath("/actions/new")).toBe(false);
     expect(isPrivateAppPath("/partners/dashboard")).toBe(true);
+    expect(isPrivateAppPath("/prints/brigade-verte")).toBe(true);
+    expect(isPrivateAppPath("/prints/brigade-verte/preview")).toBe(true);
     expect(isPrivateAppPath(DASHBOARD_ROUTE)).toBe(true);
 
     expect(isPrivateAppPath("/actions/map")).toBe(false);
