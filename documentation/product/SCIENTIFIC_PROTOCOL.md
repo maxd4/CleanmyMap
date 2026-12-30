@@ -49,6 +49,30 @@ flowchart LR
 - un changement de coefficient doit etre trace dans la documentation technique partagee ;
 - les indicateurs doivent aider a comparer des actions, pas a pretendre mesurer tout l'impact environnemental du monde.
 
+### Extension Q5 — comparaisons contextualisées (`PLAN`)
+
+Les comparaisons de l'analyse détaillée Rapports et du workspace Organisations
+restent sous leurs owners `CURRENT` ; elles ne sont pas remplacées ni
+dupliquées par Q5. Le détail Rapports est décrit dans la
+[fiche canonique Rapports](../pages_site/routes/03-cartographie-impact/reports/reports-README.md)
+et les comparaisons organisationnelles dans le
+[contrat Organisations](../features/enterprise-organizations-CURRENT.md). Q5
+ne décide ni d'une nouvelle vue, ni d'un moteur, ni d'une persistance.
+
+Toute comparaison future doit d'abord établir la compatibilité de l'identité
+de l'indicateur, de l'unité, de la méthode/version, du statut de mesure, de la
+période, du scope, de la catégorie et de l'agrégation. Le résultat doit rendre
+visibles les valeurs, périmètres, échantillons, couverture, provenance et
+limites. Si une dimension est incompatible, si le dénominateur est inconnu ou
+si la couverture est insuffisante, la comparaison est indisponible et sa raison
+est explicitée.
+
+Pesées, estimations, comptages, conversions et proxys ne sont pas
+interchangeables. Ne pas inventer de benchmark externe, publier de taux sans
+dénominateur, classer les résultats ou suggérer une causalité. `NULL` et `NA`
+restent inconnus, jamais zéro. Toute extension doit conserver les accès,
+l'historique, les quotas et KPI existants, sans persistance supplémentaire.
+
 ## Indicateurs retenus
 
 ### Convention de lecture des proxys terrain

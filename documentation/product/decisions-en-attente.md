@@ -34,6 +34,32 @@ engagement acquis.
    et les relier à une baseline comparable. Maintenir les invariants de
    sécurité, AuthZ et intégrité, sans seuil numérique global arbitraire.
 
+## Comparaisons environnementales contextualisées (Q5) — PLAN
+
+Le besoin général est déjà couvert par les capacités `CURRENT` : l'analyse
+détaillée de [`/reports?tab=analysis&detail=1`](../pages_site/routes/03-cartographie-impact/reports/reports-README.md)
+réutilise le modèle d'analyse, ses périodes, filtres, scopes et comparaisons
+secondaires ; le workspace Organisations compare déjà des périodes ou des
+établissements selon ses scopes et filtres. Q5 n'autorise donc ni moteur ni vue
+concurrents. Aucune persistance propre aux comparaisons n'est décidée.
+
+Le résiduel reste **PLAN conditionnel** tant qu'un cas d'usage distinct et une
+décision d'activation ne sont pas définis. Toute extension décidée devra
+réutiliser les owners d'analyse, les périodes et les scopes existants. Elle ne
+comparera que des indicateurs de même identité, unité, méthode/version, statut
+de mesure, période, scope, catégorie et agrégation. Chaque résultat devra
+exposer les valeurs et périmètres comparés, l'échantillon, la couverture, la
+provenance et les limites. En cas d'incompatibilité, de dénominateur inconnu
+ou de couverture insuffisante, afficher « Comparaison non disponible » avec la
+raison.
+
+Une pesée, une estimation, un comptage, une conversion et un proxy restent des
+mesures distinctes. Aucun benchmark externe non sourcé, taux sans
+dénominateur, classement ou lien causal implicite n'est admissible ; `NULL` et
+`NA` restent inconnus et ne deviennent jamais zéro. Toute extension doit
+préserver les contrôles d'accès, l'historique, les quotas et les KPI existants,
+sans nouvelle persistance de comparaison.
+
 ## Arbitrages territoriaux (`PLAN`)
 
 Un pilote borné ne sera cadré qu’après confirmation d’un territoire et
