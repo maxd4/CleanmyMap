@@ -9,6 +9,62 @@ import { actionReferenceAuthorizationContract } from "./api-authorization-contra
 
 import { coreActionAuthorizationContract } from "./api-authorization-contract.actions.core";
 export const actionsAuthorizationContract = {
+  "organizations/[organizationId]/action-templates": {
+    GET: {
+      expected: "Active organization owners and managers read only their own active sanitized action templates",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "requireAuthenticatedAccess + authenticated rate limit + active owner/manager membership + private no-store projection",
+      evidence: ["requireOrganizationManager", "listOrganizations", "sanitizeActionTemplateConfig"],
+      handlerEvidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "listActionTemplates", "private, no-store"],
+      evidenceScope: "module",
+    },
+    POST: {
+      expected: "Active organization owners and managers create a strict blank template or derive one only from an action they manage in the same organization",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "strict Zod discriminated union + authenticated rate limit + owner/manager membership + canonical action manager and organization-link checks + shared sanitizer",
+      evidence: ["requireOrganizationManager", "canManageAction", "sanitizeActionTemplateConfig", "action_organizations"],
+      handlerEvidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "createBlankActionTemplate", "createActionTemplateFromAction", "safeParse", "private, no-store"],
+      evidenceScope: "module",
+    },
+  },
+  "organizations/[organizationId]/action-templates/[templateId]": {
+    PATCH: {
+      expected: "Active organization owners and managers update only an active template in their organization using strict sanitized configuration",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "requireAuthenticatedAccess + authenticated rate limit + organization-scoped template lookup + strict Zod patch + shared sanitizer + private no-store response",
+      evidence: ["requireOrganizationManager", "loadTemplate", "sanitizeActionTemplateConfig"],
+      handlerEvidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "updateActionTemplate", "safeParse", "private, no-store"],
+      evidenceScope: "module",
+    },
+    DELETE: {
+      expected: "Active organization owners and managers archive only an active template in their organization without changing actions",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "requireAuthenticatedAccess + authenticated rate limit + organization-scoped soft archive + private no-store response",
+      evidence: ["requireOrganizationManager", "archiveActionTemplate", "archived_at"],
+      handlerEvidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "archiveActionTemplate", "private, no-store"],
+      evidenceScope: "module",
+    },
+  },
+  "organizations/[organizationId]/action-templates/[templateId]/duplicate": {
+    POST: {
+      expected: "Active organization owners and managers duplicate only a current template inside that same organization",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "strict Zod name + authenticated rate limit + organization-scoped source lookup + sanitized copied configuration + private no-store response",
+      evidence: ["requireOrganizationManager", "loadTemplate", "sanitizeActionTemplateConfig"],
+      handlerEvidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "duplicateActionTemplate", "safeParse", "private, no-store"],
+      evidenceScope: "module",
+    },
+  },
+  "organizations/[organizationId]/action-templates/[templateId]/prefill": {
+    GET: {
+      expected: "Active organization owners and managers receive an independent sanitized create-form prefill for a current template in their organization",
+      dimensions: ["authentication", "business permission", "ownership"],
+      actual: "authenticated rate limit + organization-scoped current-template lookup + fresh sanitized projection + private no-store response",
+      evidence: ["requireOrganizationManager", "loadTemplate", "readActionTemplatePrefill", "sanitizeActionTemplateConfig"],
+      handlerEvidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "readActionTemplatePrefill", "private, no-store"],
+      evidenceScope: "module",
+    },
+  },
   ...coreActionAuthorizationContract,
   "actions/[actionId]/equipment-needs": {
     GET: {
