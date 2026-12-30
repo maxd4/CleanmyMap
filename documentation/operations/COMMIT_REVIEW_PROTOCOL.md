@@ -605,25 +605,30 @@ Sans demande explicite de rapport détaillé, sélectionner une seule forme :
   déclarer `OK` ou une revue complète ; ne pas s'arrêter si une voie sûre et
   justifiée reste disponible.
 
-Si un rapport détaillé est explicitement demandé, respecter son format et
-distinguer portée, preuves, statuts, limites et décisions. Ne pas inclure de
-raisonnement interne.
+Si un rapport détaillé est demandé, distinguer portée, preuves, statuts, limites et décisions (sans raisonnement interne).
 
 ### 18. Scénarios de décision
 
-| Situation | Conduite déterminée |
+| Situation | Conduite |
 |---|---|
-| Protocole transmis seul | Activation immédiate ; aucun commit ni prompt inventé. |
-| Bilan IA transmis sans question | `SUIVI_CODEX` immédiat ; `REVUE_COMMITS` si un commit est concerné. |
-| Worktree sale ou changements étrangers | Inventorier et préserver ; poursuivre les passages read-only sur le scope épinglé. |
-| Commit ou publication concurrente | Garder le périmètre initial ; examiner les changements ultérieurs touchant le scope ou ses preuves. |
-| Bilan ou SHA ancien | Vérifier les objets et l'état courant ; retirer les constats déjà corrigés et réutiliser seulement les preuves compatibles. |
-| Grande série de commits ou fichiers volumineux | Examiner chaque commit et chaque chemin ; mutualiser les identités exactes et utiliser des méthodes adaptées sans exception arbitraire. |
-| CI en cours | Attendre seulement si cette preuve est indispensable ; rapporter le run et le SHA, ne pas relancer. |
-| CI en échec | Lire l'échec réel, comparer au parent/référence et distinguer cause du lot, préexistante, environnementale ou inconnue. |
-| Preuve distante facultative inaccessible | Poursuivre ; la qualifier si elle change la décision. |
-| Preuve indispensable inaccessible | Tenter d'autres sources/outils autorisés, puis signaler l'obstacle exact si aucune voie sûre ne reste. |
-| Lot correctement livré, aucun travail immédiat | `OK` seul, sous réserve de la vérification finale et de l'état de preuve requis. |
+| Protocole seul | Activation immédiate ; aucun commit ni prompt. |
+| Bilan IA transmis | `SUIVI_CODEX` (+ `REVUE_COMMITS` si commit). |
+| Worktree sale / concurrent | Préserver ; poursuivre read-only sur le scope épinglé. |
+| Bilan / SHA ancien | Vérifier l'état courant ; retirer les constats corrigés. |
+| CI en cours / en échec | Reporter run+SHA (pas de relance) ; en échec, attribuer la cause. |
+| Preuve indispensable absente | Tenter d'autres sources read-only, sinon signaler l'obstacle exact. |
+| Lot propre, rien à faire | `OK` seul (avec état de preuve requis). |
+
+### Grille des angles de revue (selon périmètre)
+
+- **Logique / science** : cause racine ; cas limites (`null`/vide/`0`/`NaN`/doublons/inconnu≠`0`) ; idempotence, concurrence, rollback ; provenance (*mesuré/estimé/déclaré/absent*), facteurs versionnés, unités.
+- **Sécurité (R02)** : AuthN/AuthZ, ownership, isolation multi-org/territoriale ; RLS, moindre privilège, `SECURITY DEFINER` ; validation serveur bornée ; `private, no-store`, zéro PII/secret en log/URL ; XSS/SQLi/SSRF/traversal/open redirect/CSRF/CSP ; frontière LLM.
+- **Architecture / contrats** : owner unique, consommateurs alignés, compatibilité types/HTTP/redirections ; zéro cycle, `top-heavy`, code mort ; `CURRENT`/`PLAN` ; erreurs explicites (pas de `catch` silencieux).
+- **DB / Storage** : migrations sous `apps/web/supabase/migrations/` compatibles pré/post-déploiement ; FK/CHECK/UNIQUE/index ; Storage sûr (MIME, signature, taille, nettoyage) ; code publié ≠ migration convergée.
+- **Perf / coûts** : bundle, prefetch, re-renders, N+1, pagination, timeouts, quotas Vercel Image Optimization, RAM/CPU/CI.
+- **UX / a11y / i18n / SEO** : états UI, clavier/focus/ARIA/contraste/responsive/`prefers-reduced-motion` ; i18n FR/EN ; `noindex`, canonical, `308`, sitemap/robots.
+- **Tests (R03)** : positif + négatif discriminants ; zéro anti-maquillage ; reproductibilité ; statuts exacts (`PASS`/`FAIL`/`BLOCKED`/`PENDING`/`NOT_RUN`/`SUSPENDED`).
+- **Git / doc (R04–R06)** : diff sans hunk étranger, `origin/main` + checks distants, doc `CURRENT` à jour, clôture distinguant conçu/testé/publié/migré/déployé/réceptionné.
 
 ## Contrôle final de cohérence
 

@@ -147,3 +147,25 @@ Voici les seuls leviers réalistes pour accélérer les lots multi-writer sans c
 2. Vérifier `typecheck` ciblé si lot Web, et `git diff --check -- <chemins>`.
 3. Lancer `npm run publish:main` **sans doubler** un `check:lot-quality` manuel identique juste avant (la file d'attente séquentielle intégrée protège la RAM en multi-writer).
 4. Relever `ci` et `CodeQL` en `PASS_LOCAL_CI_PENDING` sans attente passive, puis fermer par `session:close`.
+
+## 4. Filtrage GitHub Code Scanning (SARIF) et règle de réactivation
+
+L'exporteur `scripts/ci/quality-audit-sarif.mjs` (`quality-sarif.yml`, catégorie `cleanmymap-quality`) n'envoie vers GitHub Code Scanning que les signaux **actionnables et à faible bruit** :
+
+- **Actifs dans `cleanmymap-quality`** : `cycles`, `top-heavy`, `type-safety`, `quality-gaming` (hors alertes de proximité), `dead-code`, `architecture-boundary`, `public-facades`, `root-hygiene`, `file-naming`, `path-integrity`, `stack-doc-drift`, `route-drift`, et `complexity` **uniquement** pour les nouveaux findings ou violations de ratchet (`baselineStatus !== "HISTORICAL"` ou `ratchetViolation === true`).
+- **Exclus temporairement (bruit élevé)** : `duplication` (587 runtime / 94 SQL / 1 584 tests en baseline), `complexity` historique (740 entrées), `documentation-maintainability`, et les alertes stylistiques `near-complexity-threshold` / `near-function-length-threshold`.
+- **Règle de réactivation progressive** : dès qu'une catégorie exclue (`duplication`, `complexity` historique, etc.) redescend proche de **0 finding** (ou ne remonte plus que des régressions nouvelles vérifiées), elle peut être réintégrée dans `includedProducers` de `scripts/ci/quality-audit-sarif.mjs` sans noyer l'onglet Security.
+
+### Carte des autres audits CI
+
+- **Upload SARIF dédié** : `ci.yml` (`quality-eslint-changed`, `quality-ruff-changed`, `quality-ruff-global`), `codeql.yml` (analyse sémantique native), `quality-sarif.yml` (`cleanmymap-quality`).
+- **Jobs Pass/Fail (hors SARIF, adaptés à leur rôle)** : `secret-audit` et `dependency-audit` (`ci.yml`), `audit:gitnexus` (`ci.yml`), `audit:vercel -- ci` (`ci.yml`), `audit:supabase-migration-trees` (`e2e-supabase.yml`, `supabase-sql-proof.yml`), `audit:repository-tree:self-test` (`script-portability.yml`), `zizmor.yml` (sécurité workflows).
+- **Hors CI automatique** : `audit:security`, `audit:supabase`, `audit:product`, `audit:repository`, `audit:science`, `audit:sql-catalog`, `audit:mobile-api-discovery` et `sonarqube-manual.yml` restent des audits à la demande.
+
+### Dimensionnement de la file séquentielle (poste 16 Go)
+
+- **Conserver `1` seul slot actif** dans `cleanmymap-lot-quality.lock` (`scripts/checks/lot-quality-queue.mjs`). Sur un poste à `16 Go` de RAM (`~15,3 Go` visibles), l'exécution d'un seul `check:lot-quality` en contexte multi-agents ne laisse qu'environ `2,3 Go` libres (mesure locale du 2026-12-30). Ne pas passer à `2` slots en parallèle sans preuve mémoire : les pics ESLint typé / Vitest / V8 provoquent swap SSD ou OOM et ralentissent tous les lots.
+- **Accélérer par la taille et la mesure plutôt que par le parallélisme** :
+  - utiliser `LOT_QUALITY_TIMINGS=1` pour identifier le sous-moteur dominant avant toute optimisation ;
+  - garder `--files` strictement limité aux fichiers attribués et découper les lots de plus d'environ 10 fichiers ;
+  - sur un lot purement documentaire (`.md`), privilégier les contrôles documentaires et éviter tout lancement manuel redondant des sous-moteurs runtime (`coverage`, `type-safety`, graphe complet) avant `publish:main`.

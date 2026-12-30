@@ -8,9 +8,13 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const includedProducers = new Set([
-  "dead-code", "complexity", "top-heavy", "cycles", "duplication", "documentation-maintainability",
+  "dead-code", "complexity", "top-heavy", "cycles", "type-safety", "quality-gaming",
   "file-naming", "path-integrity", "architecture-boundary", "public-facades", "root-hygiene",
   "stack-doc-drift", "route-drift",
+]);
+const NOISY_PROXIMITY_RULES = new Set([
+  "near-complexity-threshold",
+  "near-function-length-threshold",
 ]);
 
 function normalizedUri(file) {
@@ -19,8 +23,13 @@ function normalizedUri(file) {
   return value.split("/").map(encodeURIComponent).join("/");
 }
 
-function findingLevel(finding) {
+function findingLevel(finding, producer) {
   if (["JUSTIFIED", "FALSE_POSITIVE", "INFORMATIONAL"].includes(finding.disposition)) return null;
+  const nativeRule = String(finding.rule ?? finding.finding?.rule ?? finding.finding?.type ?? "");
+  if (NOISY_PROXIMITY_RULES.has(nativeRule)) return null;
+  if (producer === "complexity" && finding.baselineStatus === "HISTORICAL" && finding.ratchetViolation !== true) {
+    return null;
+  }
   if (finding.policyImpact === "BLOCKING" || finding.ratchetViolation === true) return "error";
   if (["WARNING", "warning"].includes(finding.severity) || finding.policyImpact === "WARNING") return "warning";
   if (["ACTIONABLE", "UNCLASSIFIED"].includes(finding.disposition)) return "warning";
@@ -38,10 +47,10 @@ function findingMessage(finding) {
 export function toQualitySarif(findings) {
   const results = [];
   for (const finding of findings ?? []) {
-    const level = findingLevel(finding);
-    if (level !== "error" && level !== "warning") continue;
     const producer = finding.sources?.find((source) => includedProducers.has(source));
     if (!producer) continue;
+    const level = findingLevel(finding, producer);
+    if (level !== "error" && level !== "warning") continue;
     const file = normalizedUri(finding.file ?? finding.locations?.[0]);
     if (!file) continue;
     const line = Number(finding.line ?? finding.finding?.line ?? finding.finding?.startLine ?? 1);

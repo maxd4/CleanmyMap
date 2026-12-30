@@ -15,16 +15,20 @@ const finding = (overrides = {}) => ({
   ...overrides,
 });
 
-test("exports active errors and warnings and excludes all note or informational findings", () => {
+test("exports active errors and warnings and excludes all note, noisy or informational findings", () => {
   const sarif = toQualitySarif([
     finding(),
     finding({ id: "warning", disposition: "ACTIONABLE", policyImpact: "WARNING", severity: "WARNING", rule: "reviews" }),
+    finding({ id: "type-safety", disposition: "UNCLASSIFIED", policyImpact: "UNKNOWN", sources: ["type-safety"], rule: "no-unsafe-assignment" }),
+    finding({ id: "gaming", disposition: "ACTIONABLE", policyImpact: "BLOCKING", sources: ["quality-gaming"], rule: "test-deleted" }),
     finding({ id: "note-a", disposition: "INFORMATIONAL", policyImpact: "INFORMATIONAL" }),
     finding({ id: "note-b", disposition: "JUSTIFIED", policyImpact: "INFORMATIONAL" }),
-    finding({ id: "unknown", disposition: "UNCLASSIFIED", policyImpact: "UNKNOWN", sources: ["type-safety"] }),
+    finding({ id: "dup", disposition: "ACTIONABLE", policyImpact: "WARNING", sources: ["duplication"], rule: "clone" }),
+    finding({ id: "doc-maint", disposition: "ACTIONABLE", policyImpact: "WARNING", sources: ["documentation-maintainability"], rule: "length" }),
+    finding({ id: "near", disposition: "ACTIONABLE", policyImpact: "WARNING", sources: ["quality-gaming"], rule: "near-complexity-threshold" }),
   ]);
   assert.equal(sarif.version, "2.1.0");
-  assert.deepEqual(sarif.runs[0].results.map((result) => result.level), ["error", "warning"]);
+  assert.deepEqual(sarif.runs[0].results.map((result) => result.level), ["error", "warning", "error", "warning"]);
   for (const result of sarif.runs[0].results) {
     assert.ok(result.ruleId.startsWith("cleanmymap/"));
     assert.ok(result.message.text);
@@ -34,12 +38,13 @@ test("exports active errors and warnings and excludes all note or informational 
   }
 });
 
-test("maps historical active and ratcheted findings to warning and error", () => {
+test("excludes historical non-ratchet complexity and keeps ratcheted complexity as error", () => {
   const sarif = toQualitySarif([
     finding({ id: "historical", baselineStatus: "HISTORICAL", policyImpact: "INFORMATIONAL", ratchetViolation: false }),
     finding({ id: "ratchet", baselineStatus: "HISTORICAL", policyImpact: "BLOCKING", ratchetViolation: true }),
+    finding({ id: "cycles-historical", sources: ["cycles"], rule: "import-cycle", baselineStatus: "HISTORICAL", policyImpact: "INFORMATIONAL", ratchetViolation: false }),
   ]);
-  assert.deepEqual(sarif.runs[0].results.map((result) => result.level), ["warning", "error"]);
+  assert.deepEqual(sarif.runs[0].results.map((result) => result.level), ["error", "warning"]);
 });
 
 test("normalizes paths and missing or invalid lines and fingerprints deterministically", () => {
