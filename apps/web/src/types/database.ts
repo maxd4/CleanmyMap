@@ -163,6 +163,7 @@ export type ActionRow = {
   organizer_type?: OrganizerType | null;
   organizer_id?: string | null;
   organizer_name?: string | null;
+  template_id?: string | null;
   action_context?: ActionContext | null;
   action_context_source?: ActionContextSource | null;
   school_context_confirmed?: boolean | null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildActionDuplicatePrefill } from "./action-duplication";
+import { buildActionDuplicatePrefill, sanitizeActionTemplateConfig } from "./action-duplication";
 import type { ActionRow } from "@/types/database";
 import {
   buildRoutePlannerSnapshot,
@@ -169,5 +169,34 @@ describe("action duplication contract", () => {
 
     expect(prefill.operationalRoute).toEqual(activeRoute);
     expect(prefill.routeCalibrationContext).toBeNull();
+  });
+
+  it("sanitizes reusable templates and always clears source identity and route proof", () => {
+    const source = buildActionDuplicatePrefill(action({
+      organizer_id: "private-organizer-ref",
+      organizer_name: "Private organizer label",
+      preparation_data: {
+        actionTitle: "Nettoyage régulier",
+        actionDate: "2020-01-01",
+        routeCalibrationContext: { plannerProof: "source-proof" } as never,
+        volunteerParticipation: { participantsCount: 8 } as never,
+        recommendedMaterials: "Gants",
+      },
+    }));
+
+    const template = sanitizeActionTemplateConfig(source);
+
+    expect(template).toMatchObject({ title: "Nettoyage régulier", recommendedMaterials: "Gants" });
+    expect(template.routeCalibrationContext).toBeNull();
+    expect(template).not.toHaveProperty("organizerId");
+    expect(template).not.toHaveProperty("organizerName");
+    expect(template).not.toHaveProperty("actionDate");
+    expect(template).not.toHaveProperty("volunteerParticipation");
+    expect(template).not.toHaveProperty("notes");
+  });
+
+  it("rejects unknown fields and malformed route configuration at the template boundary", () => {
+    expect(() => sanitizeActionTemplateConfig({ title: "T", participants: [{ id: "private" }] })).toThrow();
+    expect(() => sanitizeActionTemplateConfig({ title: "T", operationalRoute: { secret: "token" } })).toThrow();
   });
 });

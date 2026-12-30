@@ -1,11 +1,12 @@
+import { z } from "zod";
+import { isWasteCategorySlug, type WasteCategorySlug } from "@/lib/waste";
 import type { ActionRow } from "@/types/database";
 import type { ActionPreparationData } from "./types";
 import type { ActionContext } from "./action-context";
-import { normalizeActionPreparationData, normalizeOperationalRoute } from "@/lib/route/route-operational";
+import { isOperationalRoute, normalizeActionPreparationData, normalizeOperationalRoute } from "@/lib/route/route-operational";
 import { isRouteCalibrationContext } from "@/lib/route/route-calibration";
 import { hasCryptographicallyVerifiedPlannerRouteInPreparation } from "@/lib/route/route-provenance-server";
 import { isActionRouteVersioning } from "@/lib/route/route-active-version";
-import { isOperationalRoute } from "@/lib/route/route-operational";
 
 export type ActionDuplicatePrefill = {
   title: string;
@@ -47,6 +48,114 @@ export type ActionDuplicatePrefill = {
   associationName: string;
   actionContext: ActionContext | null;
 };
+
+const templateConfigInputSchema = z.strictObject({
+  title: z.string().trim().max(120).default(""),
+  shortDescription: z.string().trim().max(1200).default(""),
+  locationLabel: z.string().trim().max(255).default(""),
+  communeZoneLabel: z.string().trim().max(255).default(""),
+  meetingPoint: z.string().trim().max(255).default(""),
+  departureLocationLabel: z.string().trim().max(255).default(""),
+  midRouteLocationLabel: z.string().trim().max(255).default(""),
+  arrivalLocationLabel: z.string().trim().max(255).default(""),
+  latitude: z.number().finite().min(-90).max(90).nullable().default(null),
+  longitude: z.number().finite().min(-180).max(180).nullable().default(null),
+  // Source route checkpoints are deliberately discarded; only the primary
+  // point and validated operational route may be reused.
+  arrivalCoordinates: z.unknown().optional(),
+  midRouteCoordinates: z.unknown().optional(),
+  interventionMode: z.strictObject({ version: z.literal("intervention-mode-v1"), mode: z.enum(["fixed_area", "itinerary", "multi_zone"]) }).optional(),
+  plogging: z.boolean().default(false),
+  routeTopology: z.enum(["loop", "point_to_point"]).optional(),
+  routeTargetDistanceKm: z.number().finite().min(0).max(1000).nullable().default(null),
+  routeTargetDistanceSource: z.enum(["derived", "manual"]).optional(),
+  plannedObjective: z.enum(["repérage", "nettoyage", "collecte_mégots", "action_mixte", "sensibilisation", "autre"]).optional(),
+  placeType: z.string().trim().max(80).default(""),
+  estimatedDifficulty: z.enum(["facile", "moderee", "soutenue"]).optional(),
+  accessibility: z.string().trim().max(1200).default(""),
+  accessibilityStatus: z.enum(["not_evaluated", "conditions_reported", "obstacles_identified", "to_confirm"]).optional(),
+  safetyInstructions: z.string().trim().max(4000).default(""),
+  recommendedMaterials: z.string().trim().max(2000).default(""),
+  materialsProvided: z.string().trim().max(2000).default(""),
+  suggestedMaterials: z.array(z.enum(["gloves", "bags", "grabbers", "visibility_vest"])).max(4).default([]),
+  equipmentInventory: z.strictObject({
+    glovesPairs: z.number().int().min(0).max(10000).optional(),
+    garbageBags: z.number().int().min(0).max(10000).optional(),
+    cigaretteButtBags: z.number().int().min(0).max(10000).optional(),
+    grabbers: z.number().int().min(0).max(10000).optional(),
+    highVisibilityVests: z.number().int().min(0).max(10000).optional(),
+    luggageScaleAvailable: z.boolean().optional(),
+    firstAidKitAvailable: z.boolean().optional(),
+  }).default({}),
+  refreshmentsProvided: z.strictObject({
+    waterDuringAction: z.boolean().optional(),
+    drinksAfterAction: z.boolean().optional(),
+    snackAfterAction: z.boolean().optional(),
+  }).default({}),
+  participantMessage: z.string().trim().max(2000).default(""),
+  logisticsNotes: z.string().trim().max(4000).default(""),
+  expectedWasteCategories: z.array(z.string().refine(isWasteCategorySlug).transform((slug) => slug as WasteCategorySlug)).max(32).default([]),
+  operationalRoute: z.unknown().optional(),
+  routeCalibrationContext: z.unknown().optional(),
+  // Source organizer identity is accepted only to discard it during reuse.
+  organizerType: z.string().nullable().optional(),
+  organizerId: z.string().nullable().optional(),
+  organizerName: z.string().optional(),
+  associationName: z.string().optional(),
+  actionContext: z.unknown().optional(),
+}).superRefine((value, context) => {
+  if (value.operationalRoute === undefined || value.operationalRoute === null) return;
+  const route = normalizeOperationalRoute(value.operationalRoute);
+  if (!route || !isOperationalRoute(route)) {
+    context.addIssue({ code: "custom", path: ["operationalRoute"], message: "Invalid reusable route" });
+  }
+});
+
+export type ActionTemplateConfig = Omit<
+  ActionDuplicatePrefill,
+  "organizerType" | "organizerId" | "organizerName" | "associationName" | "actionContext" | "routeCalibrationContext"
+> & { routeCalibrationContext: null };
+
+/** Projects only reusable form configuration and always removes source proof and identity. */
+export function sanitizeActionTemplateConfig(value: unknown): ActionTemplateConfig {
+  const parsed = templateConfigInputSchema.parse(value);
+  const operationalRoute = normalizeOperationalRoute(parsed.operationalRoute);
+  return {
+    title: parsed.title,
+    shortDescription: parsed.shortDescription,
+    locationLabel: parsed.locationLabel,
+    communeZoneLabel: parsed.communeZoneLabel,
+    meetingPoint: parsed.meetingPoint,
+    departureLocationLabel: parsed.departureLocationLabel,
+    midRouteLocationLabel: parsed.midRouteLocationLabel,
+    arrivalLocationLabel: parsed.arrivalLocationLabel,
+    latitude: parsed.latitude,
+    longitude: parsed.longitude,
+    arrivalCoordinates: null,
+    midRouteCoordinates: null,
+    interventionMode: parsed.interventionMode,
+    plogging: parsed.plogging,
+    routeTopology: parsed.routeTopology,
+    routeTargetDistanceKm: parsed.routeTargetDistanceKm,
+    routeTargetDistanceSource: parsed.routeTargetDistanceSource,
+    plannedObjective: parsed.plannedObjective,
+    placeType: parsed.placeType,
+    estimatedDifficulty: parsed.estimatedDifficulty,
+    accessibility: parsed.accessibility,
+    accessibilityStatus: parsed.accessibilityStatus,
+    safetyInstructions: parsed.safetyInstructions,
+    recommendedMaterials: parsed.recommendedMaterials,
+    materialsProvided: parsed.materialsProvided,
+    suggestedMaterials: parsed.suggestedMaterials,
+    equipmentInventory: parsed.equipmentInventory,
+    refreshmentsProvided: parsed.refreshmentsProvided,
+    participantMessage: parsed.participantMessage,
+    logisticsNotes: parsed.logisticsNotes,
+    expectedWasteCategories: parsed.expectedWasteCategories,
+    operationalRoute: operationalRoute && isOperationalRoute(operationalRoute) ? operationalRoute : null,
+    routeCalibrationContext: null,
+  };
+}
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
