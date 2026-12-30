@@ -103,3 +103,15 @@ def test_malformed_observation_rows_fail_closed(row: str) -> None:
             source_id="fixture:invalid",
             document_sha256="d" * 64,
         )
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
+def test_non_finite_observation_values_fail_closed(value: str) -> None:
+    row = f"OBSERVATION|CO2E|{value}|kgCO2e|MESURÉ|2026-06-01|méthode"
+
+    with pytest.raises(ValueError, match="finite"):
+        simulate_extraction(
+            row,
+            source_id="fixture:non-finite",
+            document_sha256="e" * 64,
+        )

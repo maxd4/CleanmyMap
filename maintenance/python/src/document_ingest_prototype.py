@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from dataclasses import dataclass, replace
 from datetime import date
@@ -100,6 +101,8 @@ def simulate_extraction(
                     value = float(raw_value)
                 except ValueError as error:
                     raise ValueError("observation value must be numeric") from error
+                if not math.isfinite(value):
+                    raise ValueError("observation value must be finite")
                 if value < 0:
                     raise ValueError("observation value must be non-negative")
             observed_on = None
