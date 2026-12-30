@@ -88,7 +88,7 @@ describe("team challenge route confidentiality", () => {
     mocks.rate.mockResolvedValue(new Response("limited", { status: 429 }));
     expect((await POST(new Request("https://example.test", { method: "POST" }), params)).status).toBe(429);
     mocks.rate.mockResolvedValue(null);
-    expect((await POST(new Request("https://example.test", { method: "POST", headers: { "content-length": "9000000" }, body: details() }), params)).status).toBe(422);
+    expect((await POST(new Request("https://example.test", { method: "POST", headers: { "content-length": "9000000" }, body: details() }), params)).status).toBe(413);
     expect((await POST(new Request("https://example.test", { method: "POST", body: details() }), { params: Promise.resolve({ eventId: "bad", teamId }) })).status).toBe(422);
     const client = makeClient({ spogomi_participants: { data: { id: "member" }, error: null } });
     mocks.supabase.mockReturnValue(client.client);

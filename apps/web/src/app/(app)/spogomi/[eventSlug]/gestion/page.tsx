@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Gestion SPOGOMI", robots: { index: f
 export default async function SpogomiManagementPage({ params }: Props) {
   const { eventSlug } = await params;
   const access = await requireAuthenticatedAccess();
-  if (!access.ok) redirect(buildSignInRedirectHref(`/spogomi/${eventSlug}/espace`));
+  if (!access.ok) redirect(buildSignInRedirectHref(`/spogomi/${encodeURIComponent(eventSlug)}/espace`));
   const event = await loadSpogomiEventBySlugForOrganizer(getSupabaseServerClient(true), eventSlug, access.userId);
   if (event === false || !event) notFound();
   redirect(`/spogomi/${encodeURIComponent(event.event_slug ?? eventSlug)}/espace`);

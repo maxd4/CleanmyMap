@@ -44,7 +44,7 @@ const context = { params: Promise.resolve({ eventId: "event-1" }) };
 function makeGpxFormRequest(fields: Record<string, string | File>) {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  return { formData: async () => form } as unknown as Request;
+  return new Request("http://localhost", { method: "POST", body: form });
 }
 
 describe("SPOGOMI planned route API", () => {

@@ -77,7 +77,7 @@ describe("team application applicant route confidentiality", () => {
     expect((await POST(new Request("https://example.test", { method: "POST" }), params())).status).toBe(429);
     mocks.rate.mockResolvedValue(null);
     const oversized = new Request("https://example.test", { method: "POST", headers: { "content-length": "9000000" }, body: formData() });
-    expect((await POST(oversized, params())).status).toBe(422);
+    expect((await POST(oversized, params())).status).toBe(413);
     expect((await POST(new Request("https://example.test", { method: "POST", body: formData() }), params("bad"))).status).toBe(422);
     const malformed = new FormData();
     malformed.set("members", "{");

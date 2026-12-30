@@ -20,8 +20,33 @@ describe("legacy SPOGOMI management route", () => {
 
   it("keeps the authentication redirect pointed at the canonical space", async () => {
     mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: false, status: 401 });
+    const expectedDigest = [
+      "NEXT_REDIRECT",
+      "replace",
+      `/sign-in?redirect_url=${encodeURIComponent("/spogomi/paris-2026/espace")}`,
+      "307",
+      "",
+    ].join(";");
     await expect(SpogomiManagementPage({ params: Promise.resolve({ eventSlug: "paris-2026" }) })).rejects.toMatchObject({
-      digest: expect.stringContaining(encodeURIComponent("/spogomi/paris-2026/espace")),
+      digest: expectedDigest,
+    });
+    expect(mocks.loadSpogomiEventBySlugForOrganizer).not.toHaveBeenCalled();
+  });
+
+  it("encodes special event slug characters in the sign-in return route", async () => {
+    const eventSlug = "été & amis";
+    mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: false, status: 401 });
+    const safeRoute = `/spogomi/${encodeURIComponent(eventSlug)}/espace`;
+    const expectedDigest = [
+      "NEXT_REDIRECT",
+      "replace",
+      `/sign-in?redirect_url=${encodeURIComponent(safeRoute)}`,
+      "307",
+      "",
+    ].join(";");
+
+    await expect(SpogomiManagementPage({ params: Promise.resolve({ eventSlug }) })).rejects.toMatchObject({
+      digest: expectedDigest,
     });
     expect(mocks.loadSpogomiEventBySlugForOrganizer).not.toHaveBeenCalled();
   });

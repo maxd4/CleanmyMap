@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { oversizedMultipartRequest } from "../../../../oversized-multipart-request.test-support";
 
 const requireAuthenticatedAccessMock = vi.hoisted(() => vi.fn());
 const getSupabaseServerClientMock = vi.hoisted(() => vi.fn());
@@ -65,6 +66,15 @@ describe("SPOGOMI measurement import API boundaries", () => {
     expect((await confirm(jsonRequest({ divisionId }), context())).status).toBe(422);
     expect(previewMock).not.toHaveBeenCalled();
     expect(confirmMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects an oversized chunked workbook request before invoking the parser", async () => {
+    const { POST } = await import("./preview/route");
+    const request = oversizedMultipartRequest(`http://localhost/api/spogomi/events/${eventId}/field-operations/import/preview`);
+
+    expect((await POST(request, context())).status).toBe(413);
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+    expect(previewMock).not.toHaveBeenCalled();
   });
 
   it("checks operational access and preserves the actor and division in preview", async () => {

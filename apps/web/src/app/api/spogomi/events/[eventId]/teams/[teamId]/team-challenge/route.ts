@@ -7,6 +7,7 @@ import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/ser
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { buildStorageBusinessMetadata } from "@/lib/supabase/storage-business-classification";
 import { verifyMediaStorageObject } from "@/lib/actions/media/media-storage-verification";
+import { readBoundedRequestFormData, RequestBodyTooLargeError } from "@/lib/http/bounded-request-body";
 import { validateMediaUploadInput } from "@/lib/actions/media/media-upload-validation";
 import { ACTION_MEDIA_ALLOWED_MIME_TYPES, ACTION_MEDIA_MAX_SIZE_BYTES } from "@/lib/actions/action-media/action-media-contract";
 import { assertSpogomiTeamChallengeSubmissionAccess, submitSpogomiTeamChallenge, decideSpogomiTeamChallenge, SpogomiTeamValidationError } from "@/lib/spogomi/team-validation-service";
@@ -148,10 +149,8 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
   const limited = await enforceServerRateLimitForAuthenticatedUser(request, access.userId, { limit: 5, window: 60 });
   if (limited) return limited;
   try {
-    const declaredLength = Number(request.headers.get("content-length"));
-    if (Number.isFinite(declaredLength) && declaredLength > ACTION_MEDIA_MAX_SIZE_BYTES + 64 * 1024) return validationErrorResponse({ body: ["La photo dépasse la taille autorisée."] });
+    const form = await readBoundedRequestFormData(request, ACTION_MEDIA_MAX_SIZE_BYTES + 64 * 1024);
     const { eventId, teamId } = await context.params;
-    const form = await request.formData();
     const challenge = parseTeamChallengeForm(eventId, teamId, form);
     if (challenge instanceof Response) return challenge;
     const supabase = getSupabaseServerClient(true);
@@ -162,7 +161,10 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
     const challengePhoto = await decodeTeamChallengePhoto(details.photo);
     if (challengePhoto instanceof Response) return challengePhoto;
     return await storeTeamChallenge({ supabase, eventId, divisionId: challenge.divisionId, teamId, userId: access.userId, photo: details.photo, challengePhoto, comment: details.comment, challengeVersion: details.challengeVersion });
-  } catch (error) { return failure(error); }
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) return NextResponse.json({ error: "La photo dépasse la taille autorisée." }, { status: 413 });
+    return failure(error);
+  }
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ eventId: string; teamId: string }> }) {

@@ -4,8 +4,10 @@ import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { handleApiError } from "@/lib/http/api-errors";
 import { attachOfficialGpx } from "@/lib/spogomi/preparation-service";
 import { loadAuthorizedSpogomiEvent } from "@/lib/spogomi/route-auth";
+import { readBoundedRequestFormData, RequestBodyTooLargeError } from "@/lib/http/bounded-request-body";
 
 export const runtime = "nodejs";
+const MAX_SPOGOMI_GPX_REQUEST_BYTES = 6 * 1024 * 1024;
 // Justification Vercel: the official route reference can be replaced and must be resolved dynamically.
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,7 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
     const { supabase, authorized } = await loadAuthorizedSpogomiEvent((await context.params).eventId, access.userId);
     if ("response" in authorized) return authorized.response;
     const { event } = authorized;
-    const form = await request.formData();
+    const form = await readBoundedRequestFormData(request, MAX_SPOGOMI_GPX_REQUEST_BYTES);
     const file = form.get("file");
     if (!(file instanceof File)) return NextResponse.json({ error: "Fichier GPX requis." }, { status: 422 });
     const divisionId = form.get("divisionId");
@@ -41,6 +43,7 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
       expectedRevision: parsedRevision,
     }), { status: 201 });
   } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) return NextResponse.json({ error: "Fichier ou formulaire trop volumineux." }, { status: 413 });
     return handleApiError(error, "spogomi.route.attach");
   }
 }

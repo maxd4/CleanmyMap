@@ -8,6 +8,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { buildStorageBusinessMetadata } from "@/lib/supabase/storage-business-classification";
 import { verifyMediaStorageObject } from "@/lib/actions/media/media-storage-verification";
 import { validateMediaUploadInput } from "@/lib/actions/media/media-upload-validation";
+import { readBoundedRequestFormData, RequestBodyTooLargeError } from "@/lib/http/bounded-request-body";
 import { ACTION_MEDIA_ALLOWED_MIME_TYPES, ACTION_MEDIA_MAX_SIZE_BYTES } from "@/lib/actions/action-media/action-media-contract";
 import { SpogomiTeamSelectionError, loadSpogomiTeamSelectionConfig, submitSpogomiTeamApplication, withdrawSpogomiTeamApplication } from "@/lib/spogomi/team-selection-service";
 
@@ -116,11 +117,10 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
   const limited = await enforceServerRateLimitForAuthenticatedUser(request, access.userId, { limit: 3, window: 60 });
   if (limited) return limited;
   try {
-    const declaredLength = Number(request.headers.get("content-length"));
-    if (Number.isFinite(declaredLength) && declaredLength > ACTION_MEDIA_MAX_SIZE_BYTES + 96 * 1024) return validationErrorResponse({ body: ["La photo dépasse la taille autorisée."] });
+    const formData = await readBoundedRequestFormData(request, ACTION_MEDIA_MAX_SIZE_BYTES + 96 * 1024);
     const { eventId } = await context.params;
     if (!/^[0-9a-f-]{36}$/i.test(eventId)) return validationErrorResponse({ params: ["Édition invalide."] });
-    const form = parseTeamApplicationForm(await request.formData());
+    const form = parseTeamApplicationForm(formData);
     if (form instanceof Response) return form;
     const supabase = getSupabaseServerClient(true);
     const config = await loadSpogomiTeamSelectionConfig(supabase, eventId);
@@ -140,7 +140,10 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
       await supabase.storage.from(BUCKET).remove([path]).catch(() => undefined);
       throw error;
     }
-  } catch (error) { return failure(error); }
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) return NextResponse.json({ error: "La photo dépasse la taille autorisée." }, { status: 413 });
+    return failure(error);
+  }
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ eventId: string }> }) {
