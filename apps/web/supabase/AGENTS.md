@@ -167,9 +167,11 @@ npm run test:security -w apps/web
 npm run typecheck -w apps/web
 ```
 
-Ajouter les tests de contrat SQL/RPC directement concernés. Toute application
-distante d'une migration reste une opération explicitement autorisée et
-distincte de la validation locale.
+Ajouter les tests de contrat SQL/RPC directement concernés. Les migrations
+canoniques conformes suivent l'application automatique bornée par
+`supabase-convergence.yml` et le [runbook](../../../documentation/operations/runbook-supabase-convergence.md);
+la validation locale ne prouve pas leur application. Les autres mutations
+distantes restent soumises à une demande explicite.
 
 Pour une correction sensible qui doit converger avec un historique déjà
 appliqué, vérifier séparément la reconstruction complète et la mise à niveau
@@ -183,7 +185,7 @@ une migration ordinaire.
 - Priorité : `supabase_mcp` pour les diagnostics en lecture seule; `npx supabase` lié pour le préflight et la convergence protégée; GitHub Actions pour les preuves éphémères et le postflight.
 - Si l'authentification CLI échoue, diagnostiquer via MCP puis demander une reconnexion humaine; ne transmettre aucun token ni code.
 - Vérifier localement l'orthographe `SUPABASE_DB_PASSWORD`; ne jamais afficher ni committer sa valeur.
-- Toute écriture ou migration de production exige l'autorisation explicite du propriétaire selon R02; détails dans le [runbook](../../../documentation/operations/runbook-supabase-convergence.md#ordre-de-priorité-de-connexion-supabase).
+- Les migrations canoniques conformes suivent l'application automatique bornée décrite dans le [runbook](../../../documentation/operations/runbook-supabase-convergence.md); toute écriture distante hors de cette file exige une demande explicite du propriétaire selon R02.
 
 ### Contrat Codex d'accès et d'audit
 

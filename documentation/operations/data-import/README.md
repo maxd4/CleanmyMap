@@ -55,13 +55,15 @@ SQL depuis un poste, ni accès service-role local, ni mutation d'autres tables.
 Le [runbook de convergence Supabase](../runbook-supabase-convergence.md) précise
 la frontière entre diagnostic, import de données et migrations.
 
-L'outil doit être utilisé dans une session du compte administrateur dédié aux
-agents, identifié par le seul handle public `@maxence_drm`. Le compte personnel
-`@maxence_deroome` est interdit aux agents. Ne jamais stocker dans Git une
-adresse e-mail personnelle, un mot de passe, une session ou un jeton. Avant une
-écriture, vérifier que l'identité réellement utilisée est le compte autorisé;
-un rôle SQL privilégié ou un `auth.uid()` nul ne prouve pas cette identité et
-ne permet pas de lui attribuer l'action.
+Le compte personnel `@maxence_deroome` est interdit aux agents. Pour les
+rattachements d'identité, résoudre le handle public `@maxence_drm` par
+`public.profiles.handle` en lecture seule et vérifier qu'une seule ligne
+correspond avant d'utiliser son identifiant de profil. Dans `supabase_mcp`,
+`current_user = postgres` et `auth.uid() = null` sont des valeurs normales du
+contexte SQL : elles n'identifient pas l'acteur applicatif, mais ne justifient
+pas non plus de bloquer sur une reconnexion MCP. Une recherche de handle absente
+ou ambiguë bloque le rattachement. Ne jamais stocker dans Git une adresse
+e-mail personnelle, un mot de passe, une session ou un jeton.
 
 Ne jamais importer une projection partielle comme complète. Si le contrat de
 stockage ne conserve pas un champ, sa valeur `null`, sa provenance ou le statut

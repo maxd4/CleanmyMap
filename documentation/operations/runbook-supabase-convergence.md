@@ -3,11 +3,11 @@
 La **CLI Supabase liée** (`npx supabase db push --linked --yes`) est l'unique
 voie canonique d'application des migrations de `apps/web/supabase/migrations/`
 vers le projet cible `trktzkgujgpgsgkoyndn`. Son application est automatique
-dans le même lot après l'autorisation explicite du propriétaire exigée par
-R02, dès que la file publiée est `READY_TO_APPLY` et que les preuves
-obligatoires, le backup requis par le risque, l'identité et la cible sont
-conformes ; aucune confirmation supplémentaire n'est demandée pour les étapes
-internes de ce lot autorisé. Une précondition manquante ou une erreur
+dès que le préflight est `READY_TO_APPLY`, que les preuves obligatoires et le
+backup requis par le risque sont conformes et que la cible configurée est
+correcte, sans demande ni confirmation par migration. Le workflow protégé
+exécute la CLI liée avec `npx supabase db push --linked --yes`, commande
+canonique d'application. Une précondition manquante ou une erreur
 d'application maintient uniquement la file concernée en attente jusqu'à
 résolution, puis le cycle reprend automatiquement.
 
@@ -28,15 +28,31 @@ prolonge pas cette réception : rapporter séparément
 autre statut du préflight). Ne pas appliquer manuellement un sous-ensemble ni
 relancer la convergence à la main pour poursuivre les migrations étrangères;
 la file complète et le workflow protégé en restent responsables. Les preuves,
-backups, séquencement, autorisations et contrôles obligatoires s'appliquent
+backups, préconditions, séquencement et contrôles obligatoires s'appliquent
 toujours à l'ensemble de la file.
 
 ## Ordre de priorité de connexion Supabase
 
-1. **`supabase_mcp` pour le diagnostic en lecture seule** : l'utiliser en
+1. **`supabase_mcp` pour le diagnostic en lecture seule et l'import autorisé** : l'utiliser en
    premier pour inspecter schéma, contraintes, clés étrangères, politiques RLS,
    Advisors et comptages agrégés. Son authentification est indépendante de la
-   CLI. Ne pas l'utiliser comme voie de migration ou pour une écriture distante.
+   CLI. Une exception distincte autorise l'écriture ciblée dans `public.actions`
+   pour les imports complets de `documentation/operations/data-import/`, après
+   autorisation explicite du propriétaire, contrôle anti-doublon récent,
+   vérification des valeurs et provenances, puis relecture de la ligne et de
+   ses relations. Cette exception n'autorise aucune migration, écriture d'une
+   autre table ni autre mutation de production; elle ne remplace pas la CLI
+   liée comme voie d'application des migrations.
+
+   Pour les rattachements d'identité, résoudre le handle public `@maxence_drm`
+   par `public.profiles.handle` en lecture seule et vérifier qu'une seule ligne
+   correspond. `current_user = postgres` et `auth.uid() = null` sont des valeurs
+   normales du contexte SQL MCP : elles ne prouvent ni ne contredisent
+   l'identité applicative et ne justifient pas de bloquer sur une reconnexion
+   MCP. Une recherche de handle absente ou ambiguë bloque le rattachement.
+   Ne jamais inscrire d'adresse e-mail personnelle, mot de passe, session ou
+   jeton dans Git. La procédure complète est dans
+   [le contrat d'import](./data-import/README.md#décision-dimport-direct-en-production).
 2. **CLI liée pour les opérations propres à la CLI** : `npx supabase` utilise
    notamment le stockage natif `NATIVE_CREDENTIAL_STORE`; sa session peut
    expirer. Elle sert au préflight
@@ -55,8 +71,9 @@ toujours à l'ensemble de la file.
 
 Pour les opérations de CLI qui requièrent le mot de passe de base,
 vérifier localement le nom exact `SUPABASE_DB_PASSWORD` dans
-`apps/web/.env.local`. Ne jamais afficher ni committer sa valeur. Toute écriture
-ou migration de production reste soumise à l'autorisation explicite du
+`apps/web/.env.local`. Ne jamais afficher ni committer sa valeur. Les migrations
+canoniques suivent l'application automatique bornée ci-dessus. Toute écriture
+distante hors de cette file reste soumise à l'autorisation explicite du
 propriétaire et aux contrôles R02, quel que soit le canal d'accès.
 
 Les workflows `.github/workflows/supabase-sql-proof.yml`
