@@ -94,49 +94,33 @@ par le gate ciblé canonique de `AGENTS.md`.
 
 ## Mécanismes Git et validation
 
-[AGENTS.md](../AGENTS.md) R05 porte les règles universelles de publication, d'attribution et de réconciliation. Les mécanismes propres aux scripts restent les suivants.
+[AGENTS.md](../AGENTS.md) et la [procédure R05](../documentation/operations/agent-governance-procedures.md#r05--détails-git-attribution-et-publication) portent les invariants universels; conserver ici les gates et mécanismes propres aux scripts.
 
-Ne jamais exécuter `git commit` directement; utiliser `npm run publish:main` pour le flux attribué du lot. Le hook `.githooks/commit-msg` rejette tout message sans un unique trailer UUID `CleanMyMap-Attribution-Intent`; les commits créés par les chemins publisher/recovery utilisent `commit-tree` et y ajoutent leur intention avant création.
+Utiliser `npm run publish:main`, jamais `git commit` direct. Le hook `.githooks/commit-msg` exige un trailer UUID `CleanMyMap-Attribution-Intent`; publisher/recovery créent leurs commits avec `commit-tree` et l'intention préalable.
 
-Si `publish:main` échoue à cause d'un commit local concurrent absent de `origin/main`, réconcilier via `git fetch origin main` puis retenter une fois la publication de son seul périmètre avant de conclure `BLOQUE`.
+Si un commit local concurrent bloque `publish:main`, fetcher `origin main`, réconcilier et retenter une fois le seul périmètre attribué avant `BLOQUE`.
 
-Avant toute création d’un commit attribué, lancer `npm run check:lot-quality -- --base-ref=<base> --files=<chemins-exacts>` sur les seuls fichiers du lot, corriger les nouvelles violations complexity/functionLength et top-heavy, puis corriger chaque signal quality-gaming ou démontrer et consigner son faux positif. `commitCandidate` relance systématiquement ce contrôle sur son candidat isolé et bloque le commit si une violation subsiste. Les exemptions quality-gaming sont ciblées par code de finding et chemin exact, exigent une raison non vide et ne s’appliquent qu’au finding réellement observé; `gate-owner-modified` et `active-doc-exclusion` ne sont jamais exemptibles. L’ancienne `qualityDeltaExemptionReason` ne vise que la marge de refactor top-heavy REVIEW et reste dans la preuve d’attribution. Aucune exemption ne contourne complexity, seuils/top-heavy ou les autres moteurs. Les hooks Git restent inchangés et ne lancent aucun de ces moteurs.
+Avant commit, lancer `npm run check:lot-quality -- --base-ref=<base> --files=<chemins-exacts>` sur le lot; corriger complexity/functionLength, top-heavy et quality-gaming, ou consigner le faux positif démontré. `commitCandidate` relance le gate sur candidat isolé. Une exemption quality-gaming exige finding/code et chemin exacts plus une raison; `gate-owner-modified` et `active-doc-exclusion` sont inexemptibles. `qualityDeltaExemptionReason` ne couvre que la marge top-heavy REVIEW et reste dans l'attribution. Aucun seuil/moteur n'est contournable; les hooks ne lancent pas ce gate.
 
-Si un autre `check:lot-quality` est déjà actif sur le checkout, ne jamais l’interrompre ni demander l’autorisation de le tuer : avancer sur une vérification légère non concurrente ou attendre sa fin avant de lancer le sien.
+Ne jamais interrompre un `check:lot-quality` actif; avancer sur des checks légers ou attendre sa fin.
 
-Si check:lot-quality échoue sur un lot volumineux pour pression mémoire, OOM,
-timeout ou sortie V8 vide (sans finding de code/test réel), scinder de sa propre
-initiative le lot en sous-lots cohérents autonomes (par exemple 6 à 15 fichiers)
-et publier chaque sous-lot uniquement après PASS complet de son propre
-check:lot-quality. Aucun gate, contrôle de sécurité ou vrai échec de test ne
-peut être contourné.
+Sur pression mémoire, OOM, timeout ou sortie V8 vide sans finding réel, scinder
+un gros lot en sous-lots cohérents (p. ex. 6–15 fichiers) et publier chacun
+seulement après son PASS `check:lot-quality`. Aucun gate ni vrai échec ne se
+contourne.
 
 Pour les gros lots, garder `--files` limité à l’inventaire attribué, sans ajouter les fichiers devenus dirty ensuite; `LOT_QUALITY_TIMINGS=1` affiche les durées des moteurs sans changer le verdict ni la sortie par défaut. Les moteurs ESLint ciblés peuvent tourner en parallèle, mais l’analyse typée différentielle s’exécute après eux et ne relit la base que pour les fichiers modifiés qui ont encore un finding `TYPE_SAFETY` après changement.
 
-- Distinguer `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`, `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE`. Réutiliser une preuve uniquement si ses entrées correspondent.
-- `run-validation-mode --auto-publish` exige `--candidate-patch-file` avec les seuls hunks attribués et
-  `--candidate-file` avec leurs chemins exacts. Construire l'index isolé depuis `HEAD` . Le patch seul ne
-  prouve pas l'attribution.
-- Inventorier avec `--no-renames` et construire les patches `--binary --full-index` pour conserver modes, octets et deux chemins des renommages.
-- `publish-commit-attribution.mjs` , `remote-commit-attribution.mjs` et `publish-main.mjs` vérifient
-  intentions et attestations. Le circuit distant lie base, arbre, chemins, scope et preuves dans une paire
-  intention/candidat linéaire. Les objets Git prouvent l'attribution, pas l'exécution des tests. Les mises à
-  jour distantes restent conditionnelles au SHA attendu et au fast-forward sans force, selon R05.
-- Avant une récupération d'index, utiliser le snapshot vérifié du publisher, marqué `UNKNOWN_PREEXISTING` .
-  Toute réconciliation ciblée exige des entrées stables et les preuves de chemins correspondantes. L'exception
-  de reconstruction d'une chaîne non publiée suit
-  [UNPUBLISHED_CHAIN_RECOVERY.md](ci/UNPUBLISHED_CHAIN_RECOVERY.md) .
+- Distinguer `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`, `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE`; réutiliser une preuve seulement si ses entrées correspondent.
+- `run-validation-mode --auto-publish` exige le patch exact des hunks attribués, leurs chemins `--candidate-file` et un index isolé depuis `HEAD`; le patch seul ne prouve pas l'attribution.
+- Inventorier `--no-renames`; produire les patches `--binary --full-index`. Les vérificateurs publisher/remote lient intentions, arbres, chemins, scope, preuves et attestation; ils ne prouvent pas l'exécution des tests. Mise à jour distante : SHA attendu, fast-forward sans force.
+- Avant récupération d'index, utiliser le snapshot vérifié `UNKNOWN_PREEXISTING`. Réconciliation exige entrées stables et preuves de chemins; reconstruction suit [UNPUBLISHED_CHAIN_RECOVERY.md](ci/UNPUBLISHED_CHAIN_RECOVERY.md).
 - Le verrou d'index attend au plus 120 secondes, avec intervalle de 40 à 500 ms. À acquisition, revérifier
   refs, candidat et index. Ne réessayer que la contention explicite, sans supprimer un verrou actif.
   Après expiration, si `.git/index.lock` est prouvé orphelin (métadonnées inchangées, aucun processus
   `git`/`node`/publisher actif le détenant), l'agent supprime lui-même le verrou orphelin après journalisation
   de sa taille, de son `mtime` et du contrôle de processus, puis revérifie refs, index et worktree avant reprise.
-- En cas de conflit d’index partagé déjà sauvegardé, vérifier le manifeste,
-  les empreintes de l’index brut, du patch et des octets de travail avant toute
-  récupération. Consigner le diagnostic et ne réappliquer que les hunks dont
-  la compatibilité est démontrée. Préserver tout hunk étranger non sauvegardé
-  ou incompatible selon R05. Le diagnostic du verrou orphelin ci-dessus
-  reste obligatoire avant suppression du seul verrou prouvé orphelin.
+- Pour un conflit d'index sauvegardé, vérifier manifeste et empreintes index/patch/travail; consigner, réappliquer seulement les hunks compatibles et préserver les autres selon R05. La preuve d'orphelin reste obligatoire avant suppression d'un lock.
 - Pour les deux paliers et la réutilisation des scans, suivre
   [le guide de validation](../documentation/development/validation-execution-guardrails.md).
 
@@ -209,31 +193,24 @@ Les contrôles Git des scripts distinguent les portées suivantes.
   c’est l’état partagé et évolutif du checkout, qui peut inclure le dirty state
   et les untracked étrangers ; ce scope n’autorise pas à modifier un chemin
   étranger et ne constitue pas une preuve de commit ou de publication ;
-- le contrôle de pré-commit doit utiliser exclusivement la portée `STAGED`,
-  c’est-à-dire le contenu exact issu de `git diff --cached`, en ignorant le
-  dirty state et les untracked étrangers ;
-- le contrôle de pré-push réel doit utiliser exclusivement la portée
-  `PUSH_CANDIDATE`, c’est-à-dire les références et commits effectivement
-  transmis par le protocole pre-push Git ; il doit scanner les ranges réellement
-  envoyés plutôt que `HEAD`, `origin/main` ou le checkout courant ;
-- chaque check statique du pre-push doit recevoir `--ref=<local-sha>` et lire
-  l'arbre Git exact correspondant, sans staged, unstaged, untracked ni commit
-  local étranger. Les SHA identiques sont dédupliqués ; une ref supprimée n'a
-  pas d'arbre candidat ;
+- le pré-commit utilise exclusivement le contenu exact de `git diff --cached`
+  (`STAGED`), sans dirty state ni untracked étrangers ;
+- le pre-push scanne exclusivement les références/commits du protocole
+  (`PUSH_CANDIDATE`) et leurs ranges, jamais `HEAD`, `origin/main` ou le checkout ;
+- chaque check statique reçoit `--ref=<local-sha>` et lit son arbre exact, sans
+  index, worktree ni commit étranger. Dédupliquer les SHA; une ref supprimée
+  n'a pas d'arbre candidat ;
 - le pre-push bloque les vérifications de protocole/fast-forward, whitespace,
   secrets, syntaxe SQL et les contrôles de configuration sensible directement
   touchés par le PUSH_CANDIDATE exact. Les audits de dépôt généraux, suites
   comportementales complémentaires, lint/typecheck globaux, V8 et duplication
   sont transférés à la CI; ils ne conditionnent pas la publication Git ;
-- les gates dynamiques lourdes du pre-push complet (`test:scripts`, lint,
-  typecheck, Vitest et build) utilisent `DYNAMIC_CANDIDATE` et un arbre
-  éphémère construit exclusivement depuis le SHA candidat sous
-  `artifacts/validation/prepush-candidate/<sha>/`. Elles ne doivent jamais
-  lire le WORKTREE ni ses fichiers étrangers ; les gates compatibles invoquent
-  le matérialiseur avec `--dependency-mode=reuse`, tandis que les builds
-  npm/Vercel utilisent explicitement `--dependency-mode=isolated`. Cette voie
-  complète est opt-in avec `npm run prepush:guard -- -Full`; les validations
-  larges restent disponibles via les commandes de release canoniques ;
+- les gates lourdes `-Full` (`test:scripts`, lint, typecheck, Vitest, build)
+  utilisent un `DYNAMIC_CANDIDATE` éphémère sous
+  `artifacts/validation/prepush-candidate/<sha>/`, construit depuis le seul SHA
+  candidat et isolé du WORKTREE. Gates compatibles : `--dependency-mode=reuse`;
+  builds npm/Vercel : `isolated`. Opt-in par `npm run prepush:guard -- -Full` ;
+  les validations larges restent dans les commandes release canoniques ;
 - les tests comportementaux et mesures V8 complémentaires sont lancés par la CI
   selon les chemins concernés; `-Full` reste une voie d'audit explicitement
   demandée et ne conditionne jamais un push ordinaire ;
