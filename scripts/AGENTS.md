@@ -139,8 +139,7 @@ Pour les gros lots, garder `--files` limité à l’inventaire attribué, sans a
   fichiers visés. Scinder uniquement les domaines indépendants, un fichier
   bloqué par un hunk étranger ou une suppression staged fantôme, ou un refactor
   volumineux de plus d'environ 10 fichiers. Éviter les micro-commits artificiels
-  qui multiplient les runs CI/CodeQL annulés; publier les unités indépendantes
-  dès qu'elles sont conformes.
+  qui multiplient les runs CI/CodeQL annulés.
 - Les sessions concurrentes attendent le verrou de finalisation avec une borne
   explicite et un message de diagnostic. Ne jamais supprimer ni déplacer un
   verrou détenu par un processus actif.
@@ -155,11 +154,16 @@ Pour les gros lots, garder `--files` limité à l’inventaire attribué, sans a
 - **Découpage immédiat sur échec ou lenteur d'un gros lot** : lorsqu'un lot de
   plus d'environ 10 fichiers échoue sur `check:lot-quality`, le découper sans
   attendre par sous-famille fonctionnelle (3 à 8 fichiers), corriger chaque
-  cause racine (sans contournement ni affaiblissement de seuil) et publier
-  chaque sous-lot conforme dès qu'il est vert.
+  cause racine (sans contournement ni affaiblissement de seuil).
 - **Priorité aux cycles et erreurs TypeScript** : tout cycle d'import ou toute
   erreur `typecheck` présente dans un sous-lot attribué est corrigée dans ce
   même sous-lot avant publication, jamais reportée ni contournée.
+- **Gate** : un seul `check:lot-quality` par checkout ; attendre sa fin avant
+  tout gate/worker typé.
+- **Sous-lots PASS** : publier via `npm run publish:main` après PASS du gate et
+  des tests directs, avant le suivant.
+- **Tests** : TS/TSX Web via `npm run test -w apps/web -- <chemins>` ;
+  `node --test` réservé aux `.mjs` de `scripts/`.
 
 - Les candidats documentaires durables utilisent `CANDIDATE.manifest.json` sous
   `documentation/specs/<chantier>/` . Les validations restent sous `artifacts/validation/` . Pour les

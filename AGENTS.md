@@ -72,4 +72,4 @@ Avant mutation Git, vérifier refs/index/worktree/diff, préserver les hunks ét
 
 ## Sécurité et publication externe
 
-Secrets côté serveur, moindre privilège. Diagnostics Supabase/Vercel en lecture seule et Preview pertinents sont permis; écriture distante, migration production, suppression, notification ou promotion Vercel Production exigent une demande explicite. Git suit R05, migrations le runbook protégé; Production reste distincte du push et suit [son runbook](documentation/operations/runbook-deploiement.md) depuis un SHA publié.
+Secrets côté serveur, moindre privilège. Diagnostics Supabase/Vercel en lecture seule et Preview pertinents sont permis; écriture distante, migration production, suppression, notification ou promotion Vercel Production exigent une demande explicite. CLI Supabase en échec (jeton invalide/projet non lié) : si disponible, consulter `supabase_mcp` en lecture seule (schéma, contraintes, FK) avant `BLOQUE`; aucune écriture de production. Git suit R05, migrations le runbook protégé; Production reste distincte du push et suit [son runbook](documentation/operations/runbook-deploiement.md) depuis un SHA publié.
