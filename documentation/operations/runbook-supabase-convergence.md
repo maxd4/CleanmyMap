@@ -3,11 +3,13 @@
 La **CLI Supabase liée** (`npx supabase db push --linked --yes`) est l'unique
 voie canonique d'application des migrations de `apps/web/supabase/migrations/`
 vers le projet cible `trktzkgujgpgsgkoyndn`. Son application est automatique
-dans le même lot dès que la file publiée est `READY_TO_APPLY` et que les
-preuves obligatoires, le backup requis par le risque, l'identité et la cible
-sont conformes ; aucune confirmation supplémentaire n'est demandée. Une
-précondition manquante ou une erreur d'application maintient uniquement la file
-concernée en attente jusqu'à résolution, puis le cycle reprend automatiquement.
+dans le même lot après l'autorisation explicite du propriétaire exigée par
+R02, dès que la file publiée est `READY_TO_APPLY` et que les preuves
+obligatoires, le backup requis par le risque, l'identité et la cible sont
+conformes ; aucune confirmation supplémentaire n'est demandée pour les étapes
+internes de ce lot autorisé. Une précondition manquante ou une erreur
+d'application maintient uniquement la file concernée en attente jusqu'à
+résolution, puis le cycle reprend automatiquement.
 
 Le workflow `.github/workflows/supabase-convergence.yml` applique la file
 canonique publiée dans l'environnement protégé `supabase-production`. Il se
@@ -28,6 +30,34 @@ relancer la convergence à la main pour poursuivre les migrations étrangères;
 la file complète et le workflow protégé en restent responsables. Les preuves,
 backups, séquencement, autorisations et contrôles obligatoires s'appliquent
 toujours à l'ensemble de la file.
+
+## Ordre de priorité de connexion Supabase
+
+1. **`supabase_mcp` pour le diagnostic en lecture seule** : l'utiliser en
+   premier pour inspecter schéma, contraintes, clés étrangères, politiques RLS,
+   Advisors et comptages agrégés. Son authentification est indépendante de la
+   CLI. Ne pas l'utiliser comme voie de migration ou pour une écriture distante.
+2. **CLI liée pour les opérations propres à la CLI** : `npx supabase` utilise
+   notamment le stockage natif `NATIVE_CREDENTIAL_STORE`; sa session peut
+   expirer. Elle sert au préflight
+   `npm run supabase:migration:preflight -- --dry-run` et à la voie de
+   migration protégée décrite ci-dessous. Si elle
+   renvoie `Invalid access token` ou si le projet n'est pas lié, ne pas répéter
+   les tentatives : poursuivre les diagnostics possibles via MCP, puis demander
+   une reconnexion humaine avec `npx supabase login` et
+   `npx supabase link --project-ref trktzkgujgpgsgkoyndn`. Ne jamais demander,
+   afficher ou committer un token ou un code de session.
+3. **GitHub Actions pour les preuves et la convergence** :
+   `.github/workflows/supabase-sql-proof.yml` est la source canonique des
+   preuves PostgreSQL éphémères exigées par `SENSITIVE_PROOF_STATUS` pour les
+   migrations sensibles; `.github/workflows/supabase-convergence.yml` porte le
+   contrôle protégé de convergence après publication.
+
+Pour les opérations de CLI qui requièrent le mot de passe de base,
+vérifier localement le nom exact `SUPABASE_DB_PASSWORD` dans
+`apps/web/.env.local`. Ne jamais afficher ni committer sa valeur. Toute écriture
+ou migration de production reste soumise à l'autorisation explicite du
+propriétaire et aux contrôles R02, quel que soit le canal d'accès.
 
 Les workflows `.github/workflows/supabase-sql-proof.yml`
 (`supabase-sql-proof-ephemeral`), `.github/workflows/e2e-supabase.yml`

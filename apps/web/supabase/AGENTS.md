@@ -180,6 +180,11 @@ une migration ordinaire.
 
 ## Workflow distant lié et diagnostic d'accès
 
+- Priorité : `supabase_mcp` pour les diagnostics en lecture seule; `npx supabase` lié pour le préflight et la convergence protégée; GitHub Actions pour les preuves éphémères et le postflight.
+- Si l'authentification CLI échoue, diagnostiquer via MCP puis demander une reconnexion humaine; ne transmettre aucun token ni code.
+- Vérifier localement l'orthographe `SUPABASE_DB_PASSWORD`; ne jamais afficher ni committer sa valeur.
+- Toute écriture ou migration de production exige l'autorisation explicite du propriétaire selon R02; détails dans le [runbook](../../../documentation/operations/runbook-supabase-convergence.md#ordre-de-priorité-de-connexion-supabase).
+
 ### Contrat Codex d'accès et d'audit
 
 1. `CLI_AUTH` vaut `PASS` dès qu'une commande authentifiée prouve l'accès,
