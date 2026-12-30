@@ -54,7 +54,7 @@ export function SingleActionPopupContent({
   const scores = useActionPopupScores({
     item,
     hasPollution: details.metrics.hasPollution,
-    wasteKg: details.metrics.wasteKg,
+    wasteKg: details.metrics.wasteKg ?? 0,
     cigaretteButts: details.metrics.butts,
     volunteersCount: details.metrics.volunteers,
     scoreScope,

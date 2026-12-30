@@ -36,7 +36,7 @@ type GeometryConfidence = ReturnType<typeof resolveActionMapGeometryViewModel>["
 
 function buildSingleActionPopupMetrics(item: ActionMapItem) {
   const rawWasteKg = mapItemWasteKg(item);
-  const wasteKg = rawWasteKg ?? 0;
+  const wasteKg = rawWasteKg ?? null;
   const butts = mapItemCigaretteButts(item) ?? 0;
   const isAction = isActionMapItem(item);
 
@@ -47,7 +47,7 @@ function buildSingleActionPopupMetrics(item: ActionMapItem) {
     butts,
     volunteers: mapItemVolunteersCount(item),
     durationMinutes: Number(item.contract?.metadata.durationMinutes ?? 0),
-    hasPollution: wasteKg > 0 || butts > 0,
+    hasPollution: (wasteKg ?? 0) > 0 || butts > 0,
   };
 }
 

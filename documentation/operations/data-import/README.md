@@ -31,8 +31,9 @@ runtime. Il ne remplace pas la gouvernance des données.
 4. [Exécution, commandes et dépannage](./pipeline-import.md#sequence-dexecution-recommandee).
 5. [Parcours d'import administrateur](./google-sheet-admin-import.md).
 
-Les écritures `public.actions` et `public.trash_spotter_spots` passent exclusivement par les
-contrats applicatifs autorisés. `public.spots` reste une archive legacy
+Les écritures `public.actions` et `public.trash_spotter_spots` passent par les
+contrats applicatifs autorisés, sous réserve de l'exception d'import direct
+`public.actions` ci-dessous. `public.spots` reste une archive legacy
 **read-only** ; aucune nouvelle écriture, modération ou restitution runtime ne
 la cible. Voir la [gouvernance des données](../../architecture/data-governance.md)
 pour la définition complète de cette frontière.
@@ -46,14 +47,25 @@ Il n'est pas nécessaire de redemander une approbation par fiche. Cette règle
 autorise l'import, mais ne remplace ni l'authentification applicative ni les
 contrôles du contrat d'écriture.
 
-L'import se fait par le parcours serveur canonique qui accepte et persiste les
-champs de la candidate, sous une identité authentifiée et autorisée. Une
-insertion SQL directe, un accès service-role depuis un poste ou une écriture via
-le MCP Supabase ne sont pas des parcours d'import autorisés. Le MCP sert aux
-lectures de diagnostic; voir le [runbook de convergence Supabase](../runbook-supabase-convergence.md).
-Si le contrat disponible ne préserve pas un champ ou sa provenance, ne pas
-écrire une projection partielle en la présentant comme complète : conserver la
-candidate en attente et documenter le champ et le raccordement nécessaires.
+Pour les candidates de ce dossier qui sont complètes et validées, le propriétaire
+autorise explicitement l'insertion directe en production dans `public.actions`
+via `supabase_mcp`. Cette exception est limitée aux imports décrits ici et ne
+modifie pas R02 pour les autres mutations de production. Elle n'autorise ni
+SQL depuis un poste, ni accès service-role local, ni mutation d'autres tables.
+Le [runbook de convergence Supabase](../runbook-supabase-convergence.md) précise
+la frontière entre diagnostic, import de données et migrations.
+
+L'outil doit être utilisé dans une session du compte administrateur dédié aux
+agents, identifié par le seul handle public `@maxence_drm`. Le compte personnel
+`@maxence_deroome` est interdit aux agents. Ne jamais stocker dans Git une
+adresse e-mail personnelle, un mot de passe, une session ou un jeton. Avant une
+écriture, vérifier que l'identité réellement utilisée est le compte autorisé;
+un rôle SQL privilégié ou un `auth.uid()` nul ne prouve pas cette identité et
+ne permet pas de lui attribuer l'action.
+
+Ne jamais importer une projection partielle comme complète. Si le contrat de
+stockage ne conserve pas un champ, sa valeur `null`, sa provenance ou le statut
+de sa géométrie, laisser la candidate en attente jusqu'à résolution.
 
 Avant chaque import, relire la fiche et vérifier en lecture seule `public.actions`
 par date, lieu, organisateur et titre. Un résultat ambigu bloque l'écriture;
@@ -70,9 +82,9 @@ non vérifiée laisse ces champs inchangés.
 
 | Candidate | État observé | Élément restant et action de déblocage |
 | --- | --- | --- |
-| `citizen-day-loreal-2026-belleville-candidate.json` | `readyForImport: true`; centroïde approximatif et emprise officielle explicitement qualifiés de référence. | Vérifier qu'un parcours canonique persiste le point et la géométrie avec `geometry_source: reference`. Si ce contrat ne le permet pas, adapter le parcours avant toute écriture; ne pas transformer le centroïde en point observé. |
+| `citizen-day-loreal-2026-belleville-candidate.json` | `readyForImport: true`; centroïde approximatif et emprise officielle explicitement qualifiés de référence; pas encore importée. | Vérifier que l'insertion directe et la relecture conservent le point et la géométrie avec `geometry_source: reference`. Ne pas transformer le centroïde en point observé. |
 | `citizen-day-loreal-2026-orillon-candidate.json` | `readyForImport: false`. | Géocoder et vérifier exactement le numéro `9 bis`, puis enregistrer les coordonnées sourcées. Le résultat actuel est seulement au niveau de la rue; ne pas le promouvoir en point d'action. |
-| `ellipse-champ-de-mars-2026-candidate.json` | `readyForImport: true`; routes qualifiées de prévues, arrivée qualifiée de point de référence. | Qualifier la provenance des valeurs `wasteOtherKg: "0"` et `retiredCount: "0"`, et confirmer un chemin applicatif qui conserve les références de comptes sans créer de rôles actifs. Tant que ces contrats ne sont pas établis, préserver les valeurs sans les interpréter et garder la candidate non écrite. |
+| `ellipse-champ-de-mars-2026-candidate.json` | `readyForImport: true`; routes qualifiées de prévues, arrivée qualifiée de point de référence; pas encore importée. | Établir la provenance de `wasteOtherKg: "0"` et `retiredCount: "0"`, puis vérifier les comptes référents par handle et la relecture des rattachements sans créer de rôles actifs. Tant que ces points ne sont pas établis, garder la candidate non écrite. |
 
 Un refus ou l'absence de session applicative authentifiée est un blocage
 opérationnel, pas une autorisation de contourner le parcours canonique. Les

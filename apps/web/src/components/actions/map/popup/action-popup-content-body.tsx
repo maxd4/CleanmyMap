@@ -18,7 +18,7 @@ import { SpogomiContextLink } from "@/components/spogomi/spogomi-context-link";
 import type { ActionNavigationLinks } from "@/lib/actions/navigation-links";
 
 type ActionPopupContentBodyProps = {
-  wasteKg: number;
+  wasteKg: number | null;
   butts: number;
   volunteers: number | null;
   durationMinutes: number;
@@ -51,13 +51,24 @@ function ActionPopupMetricGrid({ compact, wasteLabel, buttsLabel, metricCellClas
   metricCellClass: string;
   metricLabelClass: string;
   metricValueClass: string;
-  wasteKg: number;
+  wasteKg: number | null;
   butts: number;
   volunteers: number | null;
   durationMinutes: number;
 }) {
   return <div className={compact ? "grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800" : "grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800"}>
-    <div className={metricCellClass}><div className="flex items-center gap-2 text-slate-600"><Trash2 size={12} /><span className={metricLabelClass}>{wasteLabel}</span></div><p className={metricValueClass}>{formatNumber(wasteKg)} <span className="cmm-text-caption font-semibold text-slate-500">kg</span></p></div>
+    <div className={metricCellClass}>
+      <div className="flex items-center gap-2 text-slate-600">
+        <Trash2 size={12} />
+        <span className={metricLabelClass}>{wasteLabel}</span>
+      </div>
+      <p className={metricValueClass}>
+        {wasteKg === null ? "Non renseignée" : <>
+          {formatNumber(wasteKg)}{" "}
+          <span className="cmm-text-caption font-semibold text-slate-500">kg</span>
+        </>}
+      </p>
+    </div>
     <div className={metricCellClass}><div className="flex items-center gap-2 text-slate-600"><Sparkles size={12} className="text-amber-500" /><span className={metricLabelClass}>{buttsLabel}</span></div><p className={metricValueClass}>{formatNumber(butts)}</p></div>
     <div className={metricCellClass}><div className="flex items-center gap-2 text-slate-600"><Users size={12} /><span className={metricLabelClass}>Équipe</span></div><p className={metricValueClass}>{volunteers === null ? "n/a" : formatNumber(volunteers)} {volunteers === null ? null : <span className="cmm-text-caption font-semibold text-slate-500">pers.</span>}</p></div>
     <div className={metricCellClass}><div className="flex items-center gap-2 text-slate-600"><Clock size={12} /><span className={metricLabelClass}>Temps</span></div><p className={metricValueClass}>{formatNumber(durationMinutes)} <span className="cmm-text-caption font-semibold text-slate-500">min</span></p></div>

@@ -21,7 +21,7 @@ export type ActionPopupContentActionHeaderProps = {
   geometryConfidenceLabel: string | null;
   geometryMetricLabel: string | null;
   observedAt: string;
-  wasteKg: number;
+  wasteKg: number | null;
   wasteMeasurement?: { massKnown: boolean; method: ActionWasteMeasurementMethod | null };
   butts: number;
   actionProjection: ActionPollutionProjectionPresentation | null;

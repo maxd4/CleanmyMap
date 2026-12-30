@@ -290,7 +290,7 @@ export function ActionPopupContentActionResults({
           <div className="rounded-xl border border-sky-100 bg-white/80 px-3 py-2 dark:border-sky-900/60 dark:bg-slate-950/40">
             <p className="cmm-text-caption text-slate-500">Déchets</p>
             <p className="text-sm font-bold text-slate-900 dark:text-slate-50">
-              {formatNumber(wasteKg, " kg")}
+              {wasteKg === null ? "Non renseignée" : formatNumber(wasteKg, " kg")}
             </p>
             {wasteMeasurement ? (
               <WasteMeasurementDisclosure method={wasteMeasurement.method} className="mt-1 cmm-text-caption font-semibold text-slate-700 dark:text-slate-300" />
