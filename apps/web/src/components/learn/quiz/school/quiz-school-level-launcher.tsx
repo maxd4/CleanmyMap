@@ -16,7 +16,7 @@ import {
 } from "@/lib/learning/quiz/school/quiz-school-types";
 
 export function getQuizSchoolLaunchHref(level: QuizSchoolLevel, format: QuizSchoolFormat): string {
-  return `/learn/sentrainer?mode=ecole&level=${level}&format=${format}`;
+  return `/learn/s-entrainer?mode=ecole&level=${level}&format=${format}`;
 }
 
 export function getQuizSchoolLaunchFormatFacts(format: QuizSchoolFormat, locale: SupportedLocale) {
@@ -96,7 +96,7 @@ export function QuizSchoolLevelLauncher({ locale }: { locale: SupportedLocale })
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {selectedLevel ? <CmmButton href={getQuizSchoolLaunchHref(selectedLevel, selectedFormat)} tone="primary">{getQuizUiCopy(locale, "school.format.cta")}<ArrowRight size={16} aria-hidden="true" /></CmmButton> : <CmmButton tone="primary" disabled>{getQuizUiCopy(locale, "school.format.cta")}</CmmButton>}
-          <CmmButton href="/learn/sentrainer?mode=demo" tone="secondary"><PlayCircle size={16} aria-hidden="true" />{fr ? "Lancer la démo" : "Launch the demo"}</CmmButton>
+          <CmmButton href="/learn/s-entrainer?mode=demo" tone="secondary"><PlayCircle size={16} aria-hidden="true" />{fr ? "Lancer la démo" : "Launch the demo"}</CmmButton>
           {!selectedLevel ? <span className="cmm-text-small cmm-text-secondary">{fr ? "Sélectionnez d’abord une classe." : "Select a grade first."}</span> : null}
         </div>
       </CmmCard>

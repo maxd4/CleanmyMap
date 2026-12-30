@@ -13,7 +13,7 @@ const baseSummary: QuizSessionSummary = {
   totalQuestions: 3,
   totalAnswered: 3,
   themesSucceeded: [{ label: "Comprendre", href: "/learn/comprendre", total: 2, correct: 2, accuracy: 1 }],
-  themesToReview: [{ label: "S’entraîner", href: "/learn/sentrainer", total: 1, correct: 0, accuracy: 0 }],
+  themesToReview: [{ label: "S’entraîner", href: "/learn/s-entrainer", total: 1, correct: 0, accuracy: 0 }],
   frequentErrorTypes: [{ label: "erreur de sécurité", count: 1 }],
   recommendedMode: {
     id: "terrain",

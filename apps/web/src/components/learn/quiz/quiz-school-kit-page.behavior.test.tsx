@@ -39,24 +39,28 @@ describe("QuizSchoolKitPage interactions", () => {
 
   it("preserves class and format selection across tabs while keeping URL and storage free of answers", async () => {
     await mount();
-    const levelGroup = container!.querySelectorAll<HTMLElement>('[role="group"]')[0];
-    const formatGroup = container!.querySelectorAll<HTMLElement>('[role="group"]')[1];
+    const mountedContainer = container;
+    if (!mountedContainer) throw new Error("Quiz school kit did not mount");
+    const [levelGroup, formatGroup] = mountedContainer.querySelectorAll<HTMLElement>('[role="group"]');
+    if (!levelGroup || !formatGroup) throw new Error("Quiz level and format groups were not rendered");
     const levels = ["6e", "5e", "4e", "3e"];
 
     for (const level of levels) {
       const classButton = [...levelGroup.querySelectorAll<HTMLButtonElement>("button")]
         .find((button) => button.textContent?.trim().startsWith(level));
       expect(classButton, `class ${level}`).toBeDefined();
-      act(() => classButton!.click());
+      if (!classButton) throw new Error(`Class button not found: ${level}`);
+      act(() => classButton.click());
 
       for (const [formatLabel, format] of [["Quiz 30 min", "quiz-30"], ["Atelier 60 min", "atelier-60"]] as const) {
         const formatButton = [...formatGroup.querySelectorAll<HTMLButtonElement>("button")]
           .find((button) => button.textContent?.includes(formatLabel));
         expect(formatButton, formatLabel).toBeDefined();
-        act(() => formatButton!.click());
+        if (!formatButton) throw new Error(`Format button not found: ${formatLabel}`);
+        act(() => formatButton.click());
 
-        const launch = container!.querySelector<HTMLAnchorElement>('a[href^="/learn/sentrainer?mode=ecole"]');
-        expect(launch?.getAttribute("href")).toBe(`/learn/sentrainer?mode=ecole&level=${level}&format=${format}`);
+        const launch = mountedContainer.querySelector<HTMLAnchorElement>('a[href^="/learn/s-entrainer?mode=ecole"]');
+        expect(launch?.getAttribute("href")).toBe(`/learn/s-entrainer?mode=ecole&level=${level}&format=${format}`);
         expect(launch?.getAttribute("href")).not.toMatch(/answer|response|student|name/i);
       }
     }
@@ -65,7 +69,7 @@ describe("QuizSchoolKitPage interactions", () => {
     expect(window.location.search).toBe("?source=bonnes-pratiques");
     expect(window.location.hash).toBe("#fiche-enseignant");
     expect(tab("fiche-enseignant").getAttribute("aria-selected")).toBe("true");
-    expect(container!.querySelector<HTMLElement>("#school-panel-launch")?.hidden).toBe(true);
+    expect(mountedContainer.querySelector<HTMLElement>("#school-panel-launch")?.hidden).toBe(true);
 
     act(() => tab("choisir-niveau").click());
     expect(tab("choisir-niveau").getAttribute("aria-selected")).toBe("true");

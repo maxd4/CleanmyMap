@@ -19,13 +19,13 @@ describe("QuizSchoolKitPage", () => {
     expect(
       ["6e", "5e", "4e", "3e"].map((level) => getQuizSchoolLaunchHref(level as "6e" | "5e" | "4e" | "3e", "quiz-30")),
     ).toEqual([
-      "/learn/sentrainer?mode=ecole&level=6e&format=quiz-30",
-      "/learn/sentrainer?mode=ecole&level=5e&format=quiz-30",
-      "/learn/sentrainer?mode=ecole&level=4e&format=quiz-30",
-      "/learn/sentrainer?mode=ecole&level=3e&format=quiz-30",
+      "/learn/s-entrainer?mode=ecole&level=6e&format=quiz-30",
+      "/learn/s-entrainer?mode=ecole&level=5e&format=quiz-30",
+      "/learn/s-entrainer?mode=ecole&level=4e&format=quiz-30",
+      "/learn/s-entrainer?mode=ecole&level=3e&format=quiz-30",
     ]);
     expect(getQuizSchoolLaunchHref("3e", "atelier-60")).toBe(
-      "/learn/sentrainer?mode=ecole&level=3e&format=atelier-60",
+      "/learn/s-entrainer?mode=ecole&level=3e&format=atelier-60",
     );
     expect(getQuizSchoolLaunchHref("3e", "atelier-60")).not.toContain("answer");
   });
@@ -39,7 +39,7 @@ describe("QuizSchoolKitPage", () => {
     expect(new Set(links).size).toBe(8);
     for (const level of levels) {
       for (const format of formats) {
-        expect(links).toContain(`/learn/sentrainer?mode=ecole&level=${level}&format=${format}`);
+        expect(links).toContain(`/learn/s-entrainer?mode=ecole&level=${level}&format=${format}`);
       }
     }
     expect(links.join("\n")).not.toMatch(/answer|response|student|name/i);
@@ -66,8 +66,8 @@ describe("QuizSchoolKitPage", () => {
     expect(markup).toContain("Atelier 60 min");
     expect(markup).toContain("Sélectionnez d’abord une classe.");
     expect(markup).toContain("Lancer la séance");
-    expect(markup).not.toContain('href="/learn/sentrainer?mode=ecole');
-    expect(markup.match(/href="\/learn\/sentrainer\?mode=demo"/g)).toHaveLength(1);
+    expect(markup).not.toContain('href="/learn/s-entrainer?mode=ecole');
+    expect(markup.match(/href="\/learn\/s-entrainer\?mode=demo"/g)).toHaveLength(1);
     expect(markup).toContain('href="/learn/bonnes-pratiques"');
     expect(markup).not.toContain("3 repères rapides");
     expect(markup).toContain("20 questions de support");

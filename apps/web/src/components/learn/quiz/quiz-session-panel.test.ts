@@ -197,7 +197,7 @@ describe("QuizSessionPanel", () => {
       themesToReview: [
         {
           label: "S'entraîner",
-          href: "/learn/sentrainer",
+          href: "/learn/s-entrainer",
           total: 3,
           correct: 2,
           accuracy: 0.66,
@@ -214,11 +214,11 @@ describe("QuizSessionPanel", () => {
       },
       recommendedLearningTarget: {
         label: "S'entraîner",
-        href: "/learn/sentrainer",
+        href: "/learn/s-entrainer",
       },
       nextReviewTarget: {
         label: "S'entraîner",
-        href: "/learn/sentrainer",
+        href: "/learn/s-entrainer",
       },
     };
 
@@ -244,7 +244,7 @@ describe("QuizSessionPanel", () => {
     expect(markup).toContain("S&#x27;entraîner");
     expect(markup).toContain("Revoir cette notion");
     expect(markup).toContain("Mode conseillé :");
-    expect(markup).toContain("/learn/sentrainer");
+    expect(markup).toContain("/learn/s-entrainer");
     expect(markup).toContain("Types d&#x27;erreurs fréquentes");
     expect(markup).toContain("Mode à rejouer");
     expect(markup).toContain("Terrain");

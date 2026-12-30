@@ -16,7 +16,7 @@ describe("LearnComprendreVisualIntro", () => {
         question: "Vulgariser avant d'agir",
         clue: "Repères, ordres de grandeur et méthode se lisent ensemble avant de passer au geste.",
         action: {
-          href: "/learn/sentrainer",
+          href: "/learn/s-entrainer",
           label: "Passer au quiz",
         },
       }),
@@ -37,7 +37,7 @@ describe("LearnComprendreVisualIntro", () => {
         card: LEARN_OVERVIEW_CARDS.en[0],
         question: "Explain before acting",
         clue: "Read the context and assumptions first.",
-        action: { href: "/learn/sentrainer", label: "Open quiz" },
+        action: { href: "/learn/s-entrainer", label: "Open quiz" },
       }),
     );
 

@@ -38,7 +38,7 @@ describe("quiz access mode", () => {
     const reset = vi.fn();
     const sequenceReset = vi.fn();
     const replaceState = vi.fn();
-    vi.stubGlobal("window", { location: { search: "?keep=1", pathname: "/learn/sentrainer" }, history: { replaceState } });
+    vi.stubGlobal("window", { location: { search: "?keep=1", pathname: "/learn/s-entrainer" }, history: { replaceState } });
     act(() => { renderer = create(<Harness />); });
     act(() => mode.handleSelectTrapLevel(null, reset));
     act(() => mode.startMiniChallenge(null, sequenceReset));
@@ -48,7 +48,7 @@ describe("quiz access mode", () => {
     act(() => mode.startMiniChallenge("estimation", sequenceReset));
     expect(sequenceReset).toHaveBeenCalledOnce();
     act(() => mode.handleLaunchSchoolSession("4e", "atelier-60", reset));
-    expect(replaceState).toHaveBeenCalledWith(null, "", "/learn/sentrainer?keep=1&mode=ecole&level=4e&format=atelier-60");
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/learn/s-entrainer?keep=1&mode=ecole&level=4e&format=atelier-60");
     expect(mode.selectedSchoolLevel).toBe("4e");
     expect(mode.selectedSchoolFormat).toBe("atelier-60");
     act(() => mode.chooseSchoolFormat(reset));
