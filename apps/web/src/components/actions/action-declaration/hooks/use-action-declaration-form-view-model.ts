@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { getBlockClasses } from "@/lib/ui/block-accents";
-import { DEFAULT_COUNTRY_CODE, type CountryCode } from "@/lib/user-location-preference";
+import { DEFAULT_COUNTRY_CODE, parseCountryCode, type CountryCode } from "@/lib/user-location-preference";
 import {
   ActionDeclarationFormOverlays,
   ActionDeclarationFormSurface,
@@ -104,9 +104,14 @@ export function useActionDeclarationFormViewModel(
     initialActionId: props.initialActionId,
     loadedActionPhase,
   });
+  const effectiveSearchCountry = parseCountryCode(form.actionCountryCode) ?? searchCountryCode;
   const draftRecoveryBlocked = !props.initialActionId && state.draftStorageReadError;
   const isCompletionBlocked = !props.isAuthenticated || draftRecoveryBlocked;
-  const sections = buildActionDeclarationSectionProps(props, state, presentation, searchCountryCode);
+  const sections = buildActionDeclarationSectionProps(props, state, presentation, effectiveSearchCountry);
+  const onCountryCodeChange = (countryCode: CountryCode) => {
+    setSearchCountryCode(countryCode);
+    state.updateField("actionCountryCode", countryCode);
+  };
 
   function onSubmit(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -151,8 +156,8 @@ export function useActionDeclarationFormViewModel(
       signUpHref: props.signUpHref,
     } satisfies React.ComponentProps<typeof ActionDeclarationFormOverlays>,
     surface: {
-      countryCode: searchCountryCode,
-      onCountryCodeChange: setSearchCountryCode,
+    countryCode: effectiveSearchCountry,
+      onCountryCodeChange,
       actClasses: getBlockClasses("act"),
       showDraftBanner: state.showDraftBanner,
       draftStorageReadError: state.draftStorageReadError,

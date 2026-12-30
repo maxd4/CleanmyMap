@@ -21,7 +21,7 @@ describe("ActionSearchCountryField", () => {
     expect(optionLabels).toEqual(expect.arrayContaining(["France (FR)", "Îles Malouines (FK)", "Sénégal (SN)"]));
   });
 
-  it("changes only the local search scope", async () => {
+  it("changes the action location country selection", async () => {
     const onChange = vi.fn();
     let renderer!: ReturnType<typeof create>;
     act(() => {

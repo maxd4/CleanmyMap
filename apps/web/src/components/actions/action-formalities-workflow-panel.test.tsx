@@ -10,20 +10,40 @@ import {
   ActionFormalitiesQualificationView,
   ActionFormalitiesWorkflowPanel,
 } from "./action-formalities-workflow-panel";
+import { resolvedParisTerritory } from "@/lib/actions/formalities/formalities-territory.test-fixtures";
 
 const verifiedParisFacts = () => deriveActionFormalitiesFacts({
+  actionCountryCode: "FR",
   departmentCode: "75",
   departmentName: "Paris",
   plannedObjective: "nettoyage",
   resolvedPoint: true,
+  resolvedTerritory: resolvedParisTerritory(),
+});
+
+const verifiedFrenchDepartmentFacts = () => deriveActionFormalitiesFacts({
+  actionCountryCode: "FR",
+  resolvedPoint: true,
   resolvedTerritory: {
-    commune: { code: "75056", name: "Paris" },
-    department: { code: "75", name: "Paris" },
-    region: { code: "11", name: "Île-de-France" },
-    specialTerritory: { code: "FR-PARIS", name: "Paris" },
+    commune: { code: "69123", name: "Lyon" },
+    department: { code: "69", name: "Rhône" },
+    region: { code: "84", name: "Auvergne-Rhône-Alpes" },
+    specialTerritory: null,
     source: "geo.api.gouv.fr",
   },
 });
+
+function renderQualificationView(facts: ReturnType<typeof deriveActionFormalitiesFacts> & { publicSpace: "public_domain" }) {
+  const qualification = qualifyActionFormalities(facts);
+  const workflow = buildFormalitiesWorkflowState({ facts, qualification });
+  const markup = renderToStaticMarkup(React.createElement(ActionFormalitiesQualificationView, {
+    qualification,
+    workflow,
+    isSaving: false,
+    onTransition: () => undefined,
+  }));
+  return { qualification, markup };
+}
 
 describe("ActionFormalitiesQualificationView", () => {
   it("clarifies the difference between an ordinary itinerant cleanwalk and a cortège in the preparation questions", () => {
@@ -56,16 +76,7 @@ describe("ActionFormalitiesQualificationView", () => {
       localCustomaryUse: false,
       largeCrowdOrComplexInstallations: false,
     };
-    const qualification = qualifyActionFormalities(facts);
-    const workflow = buildFormalitiesWorkflowState({ facts, qualification });
-    const markup = renderToStaticMarkup(
-      React.createElement(ActionFormalitiesQualificationView, {
-        qualification,
-        workflow,
-        isSaving: false,
-        onTransition: () => undefined,
-      }),
-    );
+    const { markup } = renderQualificationView(facts);
 
     expect(markup).toContain('data-testid="action-formalities-qualification"');
     expect(markup).toContain("Obligatoire selon la règle");
@@ -105,27 +116,40 @@ describe("ActionFormalitiesQualificationView", () => {
     expect(withNeeds).toContain("Ouvrir le formulaire officiel Paris.fr");
   });
 
-  it("presents an unknown national fallback without suggesting a local obligation", () => {
+  it("keeps a department without an explicit country unknown", () => {
     const facts = {
       ...deriveActionFormalitiesFacts({ departmentCode: "69", departmentName: "Rhône" }),
       publicSpace: "public_domain" as const,
     };
-    const qualification = qualifyActionFormalities(facts);
-    const workflow = buildFormalitiesWorkflowState({ facts, qualification });
-    const markup = renderToStaticMarkup(
-      React.createElement(ActionFormalitiesQualificationView, {
-        qualification,
-        workflow,
-        isSaving: false,
-        onTransition: () => undefined,
-      }),
-    );
+    const { qualification, markup } = renderQualificationView(facts);
 
     expect(markup).toContain("Formalités et accompagnement");
-    expect(markup).toContain("Cadre national disponible");
-    expect(markup).toContain("règle locale suffisamment vérifiée");
-    expect(markup).toContain("https://www.service-public.gouv.fr/particuliers/vosdroits/F21899");
+    expect(facts.territory.countryCode).toBeNull();
+    expect(qualification.formalities).toEqual([
+      expect.objectContaining({
+        requirementStatus: "unknown",
+        source: null,
+        scope: "Réglementation locale non documentée.",
+      }),
+    ]);
+    expect(markup).not.toContain("Cadre national disponible");
+    expect(markup).toContain("Réglementation locale non documentée.");
+    expect(markup).not.toContain("https://www.service-public.gouv.fr/particuliers/vosdroits/F21899");
     expect(markup).toContain("À confirmer");
+  });
+
+  it("shows the national source when French territory is explicitly proved", () => {
+    const facts = {
+      ...verifiedFrenchDepartmentFacts(),
+      publicSpace: "public_domain" as const,
+    };
+    const { markup } = renderQualificationView(facts);
+
+    expect(facts.territory.countryCode).toBe("FR");
+    expect(facts.territory.jurisdictionEvidence).toBe("metropolitan_point");
+    expect(markup).toContain("Cadre national disponible");
+    expect(markup).toContain("Organisation de manifestations, défilés ou rassemblements sur la voie publique");
+    expect(markup).toContain("https://www.service-public.gouv.fr/particuliers/vosdroits/F21899");
   });
 
   it("keeps optional details and persisted workflow statuses visible for each requirement kind", () => {

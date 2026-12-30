@@ -4,6 +4,16 @@ import { buildBaseForm } from "./payload.test-fixtures";
 import { resolveActionExpectedParticipants } from "@/lib/actions/preparation-contract";
 
 describe("action declaration payload données de préparation", () => {
+  it("persists only an explicitly selected action country and restores it when editing", () => {
+    const form = createInitialFormState("Alice", "action");
+    expect(buildPreparationDataFromForm(form)).not.toHaveProperty("actionCountryCode");
+
+    form.actionCountryCode = "BE";
+    const saved = buildPreparationDataFromForm(form);
+    expect(saved.actionCountryCode).toBe("BE");
+    expect(applyPreparationDataToForm(createInitialFormState("Alice", "action"), saved).actionCountryCode).toBe("BE");
+  });
+
   it("persists an explicit plogging selection and keeps old actions unselected", () => {
     const form = { ...createInitialFormState("Alice", "action"), plogging: true };
     const saved = buildPreparationDataFromForm(form);

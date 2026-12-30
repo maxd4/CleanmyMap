@@ -67,6 +67,8 @@ export type FormState = {
  meetingTime: string;
  departureTime: string;
  locationLabel: string;
+ /** Country selected for this action location; undefined means jurisdiction is unknown. */
+ actionCountryCode?: string;
  departureLocationLabel: string;
  midRouteLocationLabel?: string;
  arrivalLocationLabel: string;

@@ -1,9 +1,12 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 import { buildCreateActionPayload, createInitialFormState } from "../payload";
+import type { ActionDeclarationFormProps } from "../action-declaration-form.types";
+import type { CountryCode } from "@/lib/user-location-preference";
 import { useActionDeclarationForm } from "./use-action-declaration-form";
+import { useActionDeclarationFormViewModel } from "./use-action-declaration-form-view-model";
 import { useActionDeclarationFormUpdates } from "./use-action-declaration-form-updates";
 import { useActionDeclarationSubmission } from "./use-action-declaration-submission";
 
@@ -32,6 +35,22 @@ function HookProbe() {
     },
     value.form.associationName,
   );
+}
+
+function callCountryHandler(button: ReactTestInstance, countryCode: CountryCode) {
+  const props: unknown = Reflect.get(button, "props");
+  if (typeof props !== "object" || props === null) throw new Error("Country selection handler is not available.");
+  const handler: unknown = Reflect.get(props, "onClick");
+  if (typeof handler !== "function") throw new Error("Country selection handler is not available.");
+  Reflect.apply(handler, undefined, [countryCode]);
+}
+
+function callSubmitHandler(button: ReactTestInstance) {
+  const props: unknown = Reflect.get(button, "props");
+  if (typeof props !== "object" || props === null) throw new Error("Submit handler is not available.");
+  const handler: unknown = Reflect.get(props, "onClick");
+  if (typeof handler !== "function") throw new Error("Submit handler is not available.");
+  Reflect.apply(handler, undefined, []);
 }
 
 describe("useActionDeclarationForm public facade", () => {
@@ -78,6 +97,54 @@ describe("useActionDeclarationForm public facade", () => {
     renderer.unmount();
     fetchSpy.mockRestore();
     vi.unstubAllGlobals();
+  });
+
+  it("keeps the selected action country in the form view-model", () => {
+    const props = {
+      actorNameOptions: ["Fixture QA"],
+      defaultActorName: "Fixture QA",
+      isAuthenticated: false,
+      userMetadata: { userId: "synthetic-qa" },
+      countryCode: "FR",
+      qaPreview: true,
+    } satisfies ActionDeclarationFormProps;
+    function CountryProbe() {
+      const state = useActionDeclarationForm(props);
+      const viewModel = useActionDeclarationFormViewModel(props, state);
+      return React.createElement("button", { onClick: viewModel.surface.onCountryCodeChange }, viewModel.surface.countryCode);
+    }
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(React.createElement(CountryProbe)); });
+    expect(renderer.root.findByType("button").children).toEqual(["FR"]);
+    act(() => { callCountryHandler(renderer.root.findByType("button"), "BE"); });
+    expect(renderer.root.findByType("button").children).toEqual(["BE"]);
+    renderer.unmount();
+  });
+
+  it("opens the restriction dialog when an unauthenticated visitor submits", () => {
+    const props = {
+      actorNameOptions: ["Fixture QA"],
+      defaultActorName: "Fixture QA",
+      isAuthenticated: false,
+      userMetadata: { userId: "synthetic-qa" },
+      countryCode: "FR",
+      qaPreview: true,
+    } satisfies ActionDeclarationFormProps;
+    function RestrictionProbe() {
+      const state = useActionDeclarationForm(props);
+      const viewModel = useActionDeclarationFormViewModel(props, state);
+      return React.createElement(
+        "button",
+        { onClick: viewModel.surface.onSubmit },
+        String(viewModel.overlays.showRestrictionDialog),
+      );
+    }
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(React.createElement(RestrictionProbe)); });
+    expect(renderer.root.findByType("button").children).toEqual(["false"]);
+    act(() => { callSubmitHandler(renderer.root.findByType("button")); });
+    expect(renderer.root.findByType("button").children).toEqual(["true"]);
+    renderer.unmount();
   });
 
   it("invalidates a successful local validation when a business field changes", () => {

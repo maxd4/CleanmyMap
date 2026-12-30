@@ -182,6 +182,7 @@ function buildPreparationIdentityFields(form: FormState) {
     observedRouteDescription: form.observedRouteDescription?.trim() || undefined,
     routeReferenceImageMediaId: form.routeReferenceImageMediaId ?? null,
     communeZoneLabel: form.communeZoneLabel.trim() || undefined,
+    ...(form.actionCountryCode ? { actionCountryCode: form.actionCountryCode } : {}),
     pointDeRendezVous: form.departureLocationLabel.trim() || undefined,
     midRouteLocationLabel: form.midRouteLocationLabel?.trim() || undefined,
     ...(form.plannedObjective ? { plannedObjective: form.plannedObjective } : {}),
@@ -292,6 +293,7 @@ function buildHydratedLocationFields(
 ) {
   return {
     organizerReferenceStatus: preparationData.organizerReferenceStatus ?? form.organizerReferenceStatus,
+    actionCountryCode: preparationData.actionCountryCode ?? form.actionCountryCode,
     actionTitle: preparationData.actionTitle ?? form.actionTitle,
     shortDescription: preparationData.shortDescription ?? form.shortDescription,
     communeZoneLabel: preparationData.communeZoneLabel ?? form.communeZoneLabel,

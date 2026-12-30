@@ -11,7 +11,7 @@ import {
 } from "./form-status-views";
 import { ActionBeforeFormView } from "./action-before-form-view";
 import { ActionBeforePersistenceStatus } from "./persistence-status";
-import { DEFAULT_COUNTRY_CODE, type CountryCode } from "@/lib/user-location-preference";
+import { DEFAULT_COUNTRY_CODE, parseCountryCode, type CountryCode } from "@/lib/user-location-preference";
 import { attachPlannerRecommendation } from "./planner-form-attachment";
 
 const BEFORE_VALIDATION_FIELD_IDS: Record<string, string> = {
@@ -28,6 +28,12 @@ const BEFORE_VALIDATION_FIELD_IDS: Record<string, string> = {
   eventEndTime: "before-action-event-end",
   volunteersCount: "before-volunteers-count",
 };
+
+function resolveActionSearchCountry(countryCode: string | null | undefined, preferredCountry: string | null | undefined): CountryCode {
+  const selectedCountry = parseCountryCode(countryCode);
+  if (selectedCountry) return selectedCountry;
+  return parseCountryCode(preferredCountry) ?? DEFAULT_COUNTRY_CODE;
+}
 
 type BeforeFormControllerState = ReturnType<typeof useBeforeActionForm>;
 
@@ -200,6 +206,7 @@ export function ActionBeforeDeclarationForm(props: ActionBeforeDeclarationFormPr
   const [searchCountryCode, setSearchCountryCode] = useState<CountryCode>(props.countryCode ?? DEFAULT_COUNTRY_CODE);
   const [shareActionId, setShareActionId] = useState<string | null>(null);
   const controller = useBeforeFormController(props);
+  const effectiveSearchCountry = resolveActionSearchCountry(controller.form.actionCountryCode, searchCountryCode);
   const planner = renderBeforePlanner(props, controller);
   const validationIssueFields = controller.validationIssueFields ?? [];
   useBeforeValidationIssueFocus(validationIssueFields);
@@ -213,6 +220,9 @@ export function ActionBeforeDeclarationForm(props: ActionBeforeDeclarationFormPr
     guidedWorkflow={props.guidedWorkflow ?? false} guidedReadiness={props.guidedReadiness ?? "unknown"}
     shareActionId={shareActionId} onShare={setShareActionId} />;
   return <ActionBeforeRegularView props={props} state={controller} planner={planner}
-    searchCountryCode={searchCountryCode} onCountryCodeChange={setSearchCountryCode}
+    searchCountryCode={effectiveSearchCountry} onCountryCodeChange={(countryCode) => {
+      setSearchCountryCode(countryCode);
+      controller.updateField("actionCountryCode", countryCode);
+    }}
     shareActionId={shareActionId} onShare={setShareActionId} onEditField={onEditField} />;
 }

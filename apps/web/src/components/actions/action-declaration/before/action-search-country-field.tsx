@@ -24,7 +24,7 @@ export function ActionSearchCountryField({
     <div className="w-full min-w-32">
       <CmmField
         id="action-search-country"
-        label="Pays"
+        label="Pays du lieu de l’action"
       >
         <CmmSelect
           value={countryCode}

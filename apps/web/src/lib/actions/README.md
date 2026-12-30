@@ -150,3 +150,16 @@ L'orientation ne prouve aucune incorporation de matière. Le prix des mégots
 reste dans le stockage privé accessible aux responsables autorisés par
 `action_collection_private_price` ; il ne fait pas partie des métadonnées
 publiques. Les mesures historiques de mégots et leurs provenances restent lisibles.
+
+## Territoire des formalités
+
+Le pays d'une action est distinct des préférences de résidence/travail et de la langue.
+Seul `preparation_data.actionCountryCode`, saisi pour le lieu de l'action, établit un pays déclaré ;
+les actions historiques sans cette valeur restent inconnues jusqu'à une preuve de géocodage existante.
+Les formalités conservent les identifiants français INSEE et les niveaux administratifs disponibles
+avec source, type et parent. Les règles françaises/parisiennes restent limitées à une preuve serveur
+d'un point métropolitain ; un pays ou territoire sans couverture qualifiée affiche
+« Réglementation locale non documentée » et invite à vérifier auprès de l'autorité compétente, sans
+déduire obligation, dispense ou autorisation. Le changement de pays du lieu fait partie des
+dépendances de qualification et invalide les démarches précédentes comme tout autre changement de
+territoire.
