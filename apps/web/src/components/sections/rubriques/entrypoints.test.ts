@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SEO_HTTP_REDIRECT_SOURCES } from "@/lib/seo/indexability";
 
 const packageRoot = existsSync(join(process.cwd(), "src"))
   ? process.cwd()
@@ -9,7 +10,6 @@ const packageRoot = existsSync(join(process.cwd(), "src"))
 const rubriquesRoot = join(packageRoot, "src/components/sections/rubriques");
 const rendererPath = join(rubriquesRoot, "section-renderer.tsx");
 const recyclingSectionPath = join(rubriquesRoot, "recycling-section.tsx");
-const routePagePath = join(packageRoot, "src/app/(app)/sections/route/page.tsx");
 const routeEntrypointPath = join(rubriquesRoot, "route/index.tsx");
 const legacyRoutePaths = [
   join(rubriquesRoot, "route-section.tsx"),
@@ -59,14 +59,10 @@ describe("rubrique entrypoints STATIC_CONTRACT", () => {
     expect(recyclingSection).toContain('from "./recycling-question-assistant/index"');
   });
 
-  it("keeps the route engine behind the canonical facade and redirects its old page", () => {
-    const routePage = readFileSync(routePagePath, "utf8");
+  it("keeps the route engine behind the canonical facade and proxy redirect", () => {
     const routeEntrypoint = readFileSync(routeEntrypointPath, "utf8");
 
-    expect(routePage).toContain('from "next/navigation"');
-    expect(routePage).toContain("buildSeoRedirectTarget");
-    expect(routePage).toContain('"/sections/route"');
-    expect(routePage).not.toContain('from "@/components/sections/rubriques/route"');
+    expect(SEO_HTTP_REDIRECT_SOURCES).toContain("/sections/route");
     expect(routeEntrypoint).toContain('export { RouteSection } from "./route-section";');
 
     for (const legacyRoutePath of legacyRoutePaths) {

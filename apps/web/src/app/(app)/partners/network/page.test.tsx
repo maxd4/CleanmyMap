@@ -1,16 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import { SEO_HTTP_REDIRECT_SOURCES } from "@/lib/seo/indexability";
 
-const redirectMock = vi.hoisted(() =>
-  vi.fn((target: string) => {
-    throw new Error(`NEXT_REDIRECT:${target}`);
-  }),
-);
 const getSafeAuthSessionMock = vi.hoisted(() => vi.fn());
 const loadGateMock = vi.hoisted(() => vi.fn());
-
-vi.mock("next/navigation", () => ({
-  permanentRedirect: redirectMock,
-}));
 
 vi.mock("@/lib/auth/safe-session", () => ({
   getSafeAuthSession: getSafeAuthSessionMock,
@@ -28,19 +20,12 @@ vi.mock("@/components/account/account-completion-gate", () => ({
   AccountCompletionGate: ({ children }: { children: unknown }) => children,
 }));
 
-import PartnersNetworkPage from "./page";
-import PartnersNetworkPepitePage from "./pepite/page";
 import PartnerOnboardingPage from "../onboarding/page";
 
 describe("partners network & onboarding pages", () => {
-  it("redirects /partners/network and /partners/network/pepite with canonical SEO target", async () => {
-    await expect(
-      PartnersNetworkPage({ searchParams: Promise.resolve({ tab: "all" }) }),
-    ).rejects.toThrow("NEXT_REDIRECT:");
-
-    await expect(
-      PartnersNetworkPepitePage({ searchParams: Promise.resolve({}) }),
-    ).rejects.toThrow("NEXT_REDIRECT:");
+  it("keeps both historical network URLs in the proxy redirect registry", () => {
+    expect(SEO_HTTP_REDIRECT_SOURCES).toContain("/partners/network");
+    expect(SEO_HTTP_REDIRECT_SOURCES).toContain("/partners/network/pepite");
   });
 
   it("renders unauthenticated and authenticated states on /partners/onboarding", async () => {

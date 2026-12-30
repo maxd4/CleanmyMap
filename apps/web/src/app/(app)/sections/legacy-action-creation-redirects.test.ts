@@ -1,21 +1,22 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { buildSeoRedirectTarget } from "@/lib/seo/indexability";
 
-const routePage = readFileSync(
-  new URL("./route/page.tsx", import.meta.url),
-  "utf8",
-);
 const dynamicPage = readFileSync(
   new URL("./[sectionId]/page.tsx", import.meta.url),
   "utf8",
 );
 
 describe("legacy action creation surfaces", () => {
-  it("redirects the old route page to the route panel", () => {
-    expect(routePage).toContain("buildSeoRedirectTarget");
-    expect(routePage).toContain('"/sections/route"');
-    expect(routePage).toContain("permanentRedirect(");
-    expect(routePage).not.toContain("RouteSection");
+  it("keeps the legacy route target and useful query parameters", () => {
+    const target = new URL(
+      buildSeoRedirectTarget("/sections/route", { source: "legacy" }),
+      "http://localhost",
+    );
+
+    expect(target.pathname).toBe("/actions/new");
+    expect(target.searchParams.get("panel")).toBe("itineraire");
+    expect(target.searchParams.get("source")).toBe("legacy");
   });
 
   it("redirects weather and guide aliases to the weather panel", () => {
