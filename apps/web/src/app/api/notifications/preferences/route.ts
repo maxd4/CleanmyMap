@@ -23,6 +23,23 @@ const preferencesPatchSchema = z.object({
   "Une préférence de notification est requise.",
 );
 
+class ActionReferenceMissingError extends Error {
+  constructor() {
+    super("Action reference no longer exists.");
+    this.name = "ActionReferenceMissingError";
+  }
+}
+
+async function ensureActionReferenceExists(actionId: string): Promise<void> {
+  const { data, error } = await getSupabaseServerClient(true)
+    .from("actions")
+    .select("id")
+    .eq("id", actionId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new ActionReferenceMissingError();
+}
+
 async function preferenceRateLimitResponse(request: Request, options: { limit: number; window: number }) {
   const rateLimit = await verifyRateLimit(request, options);
   return createServerRateLimitResponse(rateLimit.allowed, rateLimit.retryAfter, rateLimit);
@@ -44,6 +61,7 @@ async function persistActionMutePreference(
         .delete()
         .eq("user_id", userId)
         .eq("action_id", actionId);
+  if (result.error?.code === "23503") throw new ActionReferenceMissingError();
   if (result.error) throw result.error;
 }
 
@@ -84,6 +102,7 @@ export async function PATCH(request: Request) {
 
   try {
     const supabase = getSupabaseServerClient(true);
+    if (parsed.data.actionId) await ensureActionReferenceExists(parsed.data.actionId);
     const values = {
       user_id: userId,
       ...(parsed.data.informationalEnabled === undefined
@@ -98,17 +117,19 @@ export async function PATCH(request: Request) {
       if (error) throw error;
     }
     if (parsed.data.actionId && parsed.data.muted !== undefined) {
-      await persistActionMutePreference(
-        userId,
-        parsed.data.actionId,
-        parsed.data.muted,
-      );
+      await persistActionMutePreference(userId, parsed.data.actionId, parsed.data.muted);
     }
     // Cache justification: preference mutations must never be cached or shared.
     return NextResponse.json(await loadNotificationPreferences(userId), {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
+    if (error instanceof ActionReferenceMissingError) {
+      return NextResponse.json(
+        { error: "Action introuvable." },
+        { status: 404, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
     return handleApiError(error, "PATCH /api/notifications/preferences");
   }
 }

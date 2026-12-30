@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from"next/server";
 import { z } from"zod";
+import { hasClerkSessionSignal } from "@/lib/auth/clerk-session-signal";
 import { getSupabaseServerClient } from"@/lib/supabase/server";
 import { verifyRateLimit, createServerRateLimitResponse } from"@/lib/rate-limit/server";
 import { requireBotIdHuman } from "@/lib/botid/server";
@@ -13,6 +14,8 @@ const subscribeSchema = z.object({
   ageBand: z.enum(["under_15", "15_or_over", "unknown"]),
  source: z.string().optional().default("landing"),
 });
+
+const SUBSCRIPTION_ACKNOWLEDGEMENT = "Votre demande a bien été prise en compte.";
 
 export async function POST(request: Request) {
   try {
@@ -49,7 +52,17 @@ export async function POST(request: Request) {
 
     const { email, gdprConsent, ageBand, source } = validated.data;
 
-    const userId = await auth().then(({ userId: currentUserId }) => currentUserId).catch(() => null);
+    let userId: string | null = null;
+    if (hasClerkSessionSignal(request.headers)) {
+      try {
+        userId = (await auth()).userId;
+      } catch {
+        return NextResponse.json(
+          { error: "Vérification de la session indisponible." },
+          { status: 503 },
+        );
+      }
+    }
     const optionalTreatmentAllowed = await isOptionalConsentTreatmentAllowedForUser(
       userId,
       parseAgeBand(ageBand),
@@ -81,7 +94,7 @@ export async function POST(request: Request) {
     if (existing?.status === "active") {
       return NextResponse.json({
         status:"ok",
-        message:"Vous êtes déjà inscrit à la newsletter.",
+        message: SUBSCRIPTION_ACKNOWLEDGEMENT,
       });
     }
 
@@ -102,7 +115,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       status:"ok",
-      message:"Inscription réussie (Sobriété numérique activée : aucun mail envoyé)",
+      message: SUBSCRIPTION_ACKNOWLEDGEMENT,
     });
   } catch (error) {
     console.error("[Newsletter API] Runtime error:", error);

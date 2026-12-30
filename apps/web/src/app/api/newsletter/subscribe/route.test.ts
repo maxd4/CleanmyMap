@@ -46,10 +46,10 @@ function makeSupabase(options: {
   return { supabase, upsert };
 }
 
-function request(overrides: Record<string, unknown> = {}) {
+function request(overrides: Record<string, unknown> = {}, headers: HeadersInit = {}) {
   return new Request("http://localhost/api/newsletter/subscribe", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...Object.fromEntries(new Headers(headers)) },
     body: JSON.stringify({
       email: "Person@Example.org",
       gdprConsent: true,
@@ -118,9 +118,22 @@ describe("POST /api/newsletter/subscribe", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       status: "ok",
-      message: "Vous êtes déjà inscrit à la newsletter.",
+      message: "Votre demande a bien été prise en compte.",
     });
     expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("returns the same acknowledgement for a new subscription", async () => {
+    const { supabase } = makeSupabase({});
+    getSupabaseServerClientMock.mockReturnValue(supabase);
+    const { POST } = await import("./route");
+
+    const response = await POST(request());
+
+    expect(await response.json()).toEqual({
+      status: "ok",
+      message: "Votre demande a bien été prise en compte.",
+    });
   });
 
   it.each([
@@ -176,6 +189,30 @@ describe("POST /api/newsletter/subscribe", () => {
     const response = await POST(request({ ageBand }));
 
     expect(response.status).toBe(403);
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
+  it("reads the Clerk identity for a signed-in minor before the consent decision", async () => {
+    authMock.mockResolvedValue({ userId: "clerk-minor" });
+    optionalTreatmentAllowedMock.mockResolvedValue(false);
+    const { POST } = await import("./route");
+
+    const response = await POST(request({ ageBand: "under_15" }, { cookie: "__session=session-signal" }));
+
+    expect(authMock).toHaveBeenCalledTimes(1);
+    expect(optionalTreatmentAllowedMock).toHaveBeenCalledWith("clerk-minor", "under_15");
+    expect(response.status).toBe(403);
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when Clerk is unavailable for a request carrying a session signal", async () => {
+    authMock.mockRejectedValue(new Error("Clerk unavailable"));
+    const { POST } = await import("./route");
+
+    const response = await POST(request({}, { cookie: "__session=session-signal" }));
+
+    expect(response.status).toBe(503);
+    expect(optionalTreatmentAllowedMock).not.toHaveBeenCalled();
     expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
   });
 });
