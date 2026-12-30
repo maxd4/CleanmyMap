@@ -183,6 +183,8 @@ export type ActionPreparationData = {
   actionTitle?: string;
   shortDescription?: string;
   communeZoneLabel?: string;
+  /** Explicit country selection for the action location; absent on legacy actions. */
+  actionCountryCode?: string;
   pointDeRendezVous?: string;
   zoneCiblePrevue?: string;
   actionDate?: string;

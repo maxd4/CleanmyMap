@@ -186,8 +186,24 @@ export async function GET(
     if (new URL(request.url).searchParams.get("contacts") === "1") {
       // Private action responses and organizer-declared workflow are user-specific; the no-store cache directive prevents cross-user disclosure.
       const needs = normalizeSupportNeeds(new URL(request.url).searchParams.getAll("need"));
+      const facts = await deriveActionFormalitiesFactsFromAction(current);
+      if (facts.territory.countryCode !== "FR") {
+        return NextResponse.json({
+          countryCode: facts.territory.countryCode,
+          coverage: {
+            status: "unknown",
+            communeCodes: [],
+            reason: "Cet annuaire couvre les communes françaises ; vérifiez les services auprès de l’autorité compétente du lieu.",
+          },
+          contacts: [],
+          unresolvedCommuneCodes: [],
+          status: "not_applicable",
+          lookupBudget: { requestsUsed: 0, requestsAllowed: 48 },
+          resources: [],
+        }, { headers: { "Cache-Control": "private, no-store" } });
+      }
       const contacts = await loadMetropolitanContacts(current, needs);
-      return NextResponse.json({ ...contacts, resources: nationalSupportResources(needs) }, { headers: { "Cache-Control": "private, no-store" } });
+      return NextResponse.json({ ...contacts, countryCode: facts.territory.countryCode, resources: nationalSupportResources(needs) }, { headers: { "Cache-Control": "private, no-store" } });
     }
     const facts = await deriveActionFormalitiesFactsFromAction(current);
     const qualification = qualifyActionFormalities(facts);

@@ -36,6 +36,7 @@ import type {
 import { isOrganizerType } from "@/lib/actions/organizer-type";
 import type { OrganizerType } from "@/lib/actions/organizer-type";
 import { ACTION_INTERVENTION_MODES } from "@/lib/actions/intervention-mode";
+import { parseCountryCode } from "@/lib/user-location-preference";
 
 export const routeCalibrationContextSchema = z.custom<RouteCalibrationContext>(
   isRouteCalibrationContext,
@@ -139,6 +140,7 @@ export const preparationDataSchema = z
       mode: z.enum(ACTION_INTERVENTION_MODES),
     }).strict().optional(),
     actionTitle: z.string().max(200).optional(),
+    actionCountryCode: z.string().transform((value) => parseCountryCode(value)).pipe(z.string()).optional(),
     shortDescription: z.string().max(1000).optional(),
     communeZoneLabel: z.string().max(200).optional(),
     pointDeRendezVous: z.string().max(200).optional(),

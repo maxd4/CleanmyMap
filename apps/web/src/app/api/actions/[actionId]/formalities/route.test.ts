@@ -319,6 +319,26 @@ describe("/api/actions/:actionId/formalities", () => {
     expect(body.resources.some(resource => resource.id === "insurance")).toBe(false);
   });
 
+  it("does not search or return French directories for a foreign action", async () => {
+    loadActionMock.mockResolvedValueOnce({
+      ...action(),
+      preparation_data: { ...action().preparation_data, actionCountryCode: "BE" },
+    });
+    const response = await GET(new Request("http://localhost/api/actions/action-42/formalities?contacts=1&need=pickup"), {
+      params: Promise.resolve({ actionId: "action-42" }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(loadMetropolitanContactsMock).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({
+      countryCode: "BE",
+      status: "not_applicable",
+      contacts: [],
+      resources: [],
+      coverage: { status: "unknown", communeCodes: [] },
+    });
+  });
+
   it("refuses a GET when the authenticated user cannot manage the action", async () => {
     authMock.mockResolvedValueOnce({ ok: true, userId: "other-user" });
     identityMock.mockResolvedValueOnce(identity("other-user"));
@@ -521,9 +541,7 @@ describe("/api/actions/:actionId/formalities", () => {
     const body = await readFormalitiesResponse(response);
 
     expect(response.status).toBe(200);
-    expect(body.facts.territory).toEqual(
-      expect.objectContaining({ code: "FR-92", label: "Hauts-de-Seine" }),
-    );
+    expect(body.facts.territory).toMatchObject({ countryCode: null, code: "unknown", label: "Territoire à préciser" });
     expect(body.facts.publicSpace).toBe("public_domain");
     expect(body.qualification.formalities).not.toEqual(
       expect.arrayContaining([
@@ -536,7 +554,7 @@ describe("/api/actions/:actionId/formalities", () => {
     expect(persisted).toMatchObject({
       preparation_data: {
         formalitiesContext: {
-          territory: { code: "FR-92" },
+          territory: { countryCode: null, code: "unknown" },
           publicSpace: "public_domain",
         },
       },
@@ -568,8 +586,9 @@ describe("/api/actions/:actionId/formalities", () => {
     const body = await readFormalitiesResponse(response);
 
     expect(response.status).toBe(200);
-    expect(body.facts.territory).toEqual({
+    expect(body.facts.territory).toMatchObject({
       countryCode: "FR",
+      locationStatus: "administrative_area_resolved",
       code: "FR-92",
       label: "Nanterre",
       commune: { codeInsee: "92050", label: "Nanterre" },
@@ -579,6 +598,10 @@ describe("/api/actions/:actionId/formalities", () => {
       specialTerritory: null,
       arrondissement: null,
     });
+    expect(body.facts.territory.administrativeAreas).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: "geo.api.gouv.fr", type: "department", code: "92", parentCode: "11" }),
+      expect.objectContaining({ source: "geo.api.gouv.fr", type: "commune", code: "92050", parentCode: "92" }),
+    ]));
   });
 
   it("preserves obligations from the last verified point when geography is temporarily unavailable", async () => {
@@ -668,7 +691,7 @@ describe("/api/actions/:actionId/formalities", () => {
     const body = await readFormalitiesResponse(response);
 
     expect(response.status).toBe(200);
-    expect(body.facts.territory).toMatchObject({ code: "FR-69" });
+    expect(body.facts.territory).toMatchObject({ countryCode: null, code: "unknown" });
     expect(body.facts.territory).not.toHaveProperty("jurisdictionEvidence");
     expect(body.qualification.formalities).not.toEqual(expect.arrayContaining([
       expect.objectContaining({ id: "paris-city-public-domain-aot", requirementStatus: "required" }),
@@ -805,7 +828,8 @@ describe("/api/actions/:actionId/formalities", () => {
 
     expect(response.status).toBe(200);
     expect(body.facts.territory).toEqual(expect.objectContaining({
-      code: "FR-unknown",
+      code: "unknown",
+      countryCode: null,
       label: "Territoire à préciser",
     }));
     expect(body.facts.territory).not.toHaveProperty("jurisdictionEvidence");
@@ -864,7 +888,7 @@ describe("/api/actions/:actionId/formalities", () => {
     const body = await readFormalitiesResponse(response);
 
     expect(response.status).toBe(200);
-    expect(body.facts.territory.code).toBe("FR-93");
+    expect(body.facts.territory).toMatchObject({ countryCode: null, code: "unknown" });
     expect(body.workflow.trace.actionDependencyFingerprint).not.toBe(
       previousWorkflow.trace.actionDependencyFingerprint,
     );
