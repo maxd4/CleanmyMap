@@ -75,14 +75,6 @@
       "status": "REVIEW"
     },
     {
-      "path": "apps/web/src/lib/waste/cigarette-butts.ts",
-      "kind": "runtime",
-      "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
-      "maxLines": 733,
-      "maxBytes": 30508,
-      "status": "REVIEW"
-    },
-    {
       "path": "apps/mobile/features/actions/use-action-create-controller.ts",
       "kind": "runtime",
       "reviewedRef": "ed7cbc2096cbfe9a29fbecacc0521f3ad1ced741",
