@@ -32,7 +32,7 @@ describe("premium family palette", () => {
     ["/", null],
     ["/accueil", null],
     ["/explorer", null],
-    ["/prints/report", null],
+    ["/impressions/rapport", null],
     ["/sign-in", null],
     ["/sign-up", null],
     [null, null],

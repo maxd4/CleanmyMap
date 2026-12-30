@@ -76,7 +76,7 @@ function resolveBaseEarlyFamily(pathname: string, base: string): PageFamilyId | 
   if (["contact", "conditions-generales-utilisation", "conditions-utilisation", "mentions-legales", "politique-confidentialite", "politique-cookies", "en"].includes(base)) return "juridique";
   if (base === "reglages" || isRoute(pathname, "/preview/actions/new") || isRoute(pathname, "/error/429")) return "systeme";
   if (base === "admin" || isRoute(pathname, ADMIN_ROUTE)) return "administration";
-  if (base === "prints" || isRoute(pathname, "/prints/report")) return "impression";
+  if (base === "impressions") return "impression";
   return null;
 }
 

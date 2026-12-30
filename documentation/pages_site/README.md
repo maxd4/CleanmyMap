@@ -123,6 +123,27 @@ une nouvelle source fonctionnelle.
 Cette règle décrit le modèle documentaire ; elle n'autorise pas une mutation
 automatique de structure ou d'assets du sous-arbre `routes/`.
 
+## Chemins publics et langues FR/EN
+
+Les libellés et contenus peuvent être français ou anglais sans créer une
+seconde URL par langue. `/en` est un alias historique qui redirige vers `/` ;
+les routes actuelles restent communes aux deux langues. Les anciens noms de
+route ne doivent donc pas être traduits au fil d'un changement de libellé :
+toute migration d'URL doit être décidée par le propriétaire de la route,
+rediriger l'ancienne URL en `308` et préserver ses paramètres utiles.
+
+| Famille d'URL actuelle | Décision FR/EN | Motif documenté |
+|---|---|---|
+| `/dashboard`, `/reports`, `/explorer` | Conserver les chemins existants | Routes établies avec des consommateurs Web ; `/explorer` est aussi ouvert depuis Mobile. Une traduction ponctuelle créerait une nouvelle URL sans inventaire complet des liens diffusés. |
+| `/partners/*`, `/sponsor-portal` | Conserver les chemins existants | Surfaces de compte et de partenariat déjà liées depuis le Web ; aucune migration complète de leurs consommateurs ni de leurs références externes n'est démontrée. |
+| `/sections/*` | Conserver le registre et ses chemins actuels | Catalogue partagé par le Web et des liens Mobile (`/sections/annuaire`, `/sections/messagerie`, `/sections/feedback` et autres deep-links). Une traduction du préfixe ou des identifiants exige un lot dédié avec mise à jour des consommateurs et redirections testées. |
+
+Les renommages ciblés et leurs alias `308` sont définis par le registre
+technique [`SEO_REDIRECT_TARGETS`](../../apps/web/src/lib/seo/indexability.ts)
+et inventoriés dans [`INDEX.md`](./INDEX.md). Les fiches de route décrivent
+leurs conséquences utilisateur. La [convention de nommage des fichiers](../development/file-naming-conventions.md)
+porte sur les basenames du dépôt et ne définit pas la traduction des URL.
+
 ## Statuts des artefacts route-first
 
 Le statut d'un artefact est déterminé par son rôle et son nom canonique :

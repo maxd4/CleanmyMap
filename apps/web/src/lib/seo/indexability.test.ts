@@ -41,6 +41,8 @@ describe("indexability helpers", () => {
     expect(publicSitemapPaths).toContain("/contact");
     expect(publicSitemapPaths).toContain("/learn/ecole");
     expect(publicSitemapPaths).toContain("/learn/ateliers");
+    expect(publicSitemapPaths).toContain("/learn/s-entrainer");
+    expect(publicSitemapPaths).not.toContain("/learn/sentrainer");
     expect(publicSitemapPaths).not.toContain("/learn/empreinte-ia");
     expect(publicSitemapPaths).not.toContain("/explorer");
     expect(publicSitemapPaths).not.toContain("/en");
@@ -64,8 +66,9 @@ describe("indexability helpers", () => {
     expect(isPrivateAppPath("/reglages")).toBe(true);
     expect(isPrivateAppPath("/actions/new")).toBe(false);
     expect(isPrivateAppPath("/partners/dashboard")).toBe(true);
-    expect(isPrivateAppPath("/prints/brigade-verte")).toBe(true);
-    expect(isPrivateAppPath("/prints/brigade-verte/preview")).toBe(true);
+    expect(isPrivateAppPath("/impressions/brigade-verte")).toBe(true);
+    expect(isPrivateAppPath("/impressions/brigade-verte/preview")).toBe(true);
+    expect(isPrivateAppPath("/impressions/rapport")).toBe(true);
     expect(isPrivateAppPath(DASHBOARD_ROUTE)).toBe(true);
 
     expect(isPrivateAppPath("/actions/map")).toBe(false);
@@ -87,6 +90,12 @@ describe("indexability helpers", () => {
 
   it("keeps legacy aliases explicit and out of the page sitemap contract", () => {
     expect(SEO_REDIRECT_TARGETS["/en"]).toBe("/");
+    expect(SEO_REDIRECT_TARGETS["/admin/godmode"]).toBe("/admin/console");
+    expect(SEO_REDIRECT_TARGETS["/learn/sentrainer"]).toBe("/learn/s-entrainer");
+    expect(SEO_REDIRECT_TARGETS["/prints/report"]).toBe("/impressions/rapport");
+    expect(SEO_REDIRECT_TARGETS["/prints/brigade-verte"]).toBe("/impressions/brigade-verte");
+    expect(buildSeoRedirectTarget("/learn/sentrainer", { mode: "ecole", level: "6e" }))
+      .toBe("/learn/s-entrainer?mode=ecole&level=6e");
     expect(buildSeoRedirectTarget("/sections/actors", { tab: "directory", source: "legacy" })).toBe("/sections/annuaire?tab=map&source=legacy");
     expect(SEO_REDIRECT_TARGETS["/sections/route"]).toContain("/actions/new");
     expect(SEO_REDIRECT_TARGETS["/sections/weather"]).toContain("/actions/new");

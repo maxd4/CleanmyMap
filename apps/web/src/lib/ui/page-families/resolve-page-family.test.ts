@@ -48,7 +48,8 @@ describe("page-families resolver", () => {
       "juridique",
     );
     expect(resolveBasePageFamilyId(ADMIN_ROUTE)).toBe("administration");
-    expect(resolveBasePageFamilyId("/prints/report")).toBe("impression");
+    expect(resolveBasePageFamilyId("/impressions/rapport")).toBe("impression");
+    expect(resolveBasePageFamilyId("/impressions/brigade-verte")).toBe("impression");
   });
 
   it("maps documented section routes to their real families", () => {

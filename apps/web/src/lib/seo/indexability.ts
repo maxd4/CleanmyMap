@@ -19,7 +19,7 @@ export const PUBLIC_APP_SITEMAP_PATHS = [
   "/learn/bonnes-pratiques",
   "/learn/comprendre",
   "/learn/ecole",
-  "/learn/sentrainer",
+  "/learn/s-entrainer",
   "/mentions-legales",
   "/methodologie",
   "/politique-confidentialite",
@@ -42,8 +42,8 @@ export const PRIVATE_APP_ROUTE_PREFIXES = [
   "/partners/dashboard",
   "/partners/onboarding",
   PILOTAGE_ROUTE,
-  "/prints/brigade-verte",
-  "/prints/report",
+  "/impressions/brigade-verte",
+  "/impressions/rapport",
   PROFIL_ROUTE,
   "/reglages",
   SPONSOR_PORTAL_ROUTE,
@@ -75,6 +75,7 @@ const PUBLIC_NOINDEX_ROUTE_PREFIXES = [
 ] as const;
 
 export const SEO_REDIRECT_TARGETS = {
+  "/admin/godmode": "/admin/console",
   "/en": "/",
   "/conditions-utilisation": "/conditions-generales-utilisation",
   "/community": "/sections/rejoindre-une-action",
@@ -88,8 +89,11 @@ export const SEO_REDIRECT_TARGETS = {
   "/sections/route": "/actions/new?panel=itineraire",
   "/sections/weather": "/actions/new?panel=meteo",
   "/sections/rejoindre-un-formulaire": "/sections/rejoindre-une-action",
+  "/learn/sentrainer": "/learn/s-entrainer",
   "/partners/network": "/sections/annuaire",
   "/partners/network/pepite": "/sections/annuaire",
+  "/prints/report": "/impressions/rapport",
+  "/prints/brigade-verte": "/impressions/brigade-verte",
 } as const;
 
 export const PUBLIC_INDEXABLE_SECTION_IDS: ReadonlySet<string> = new Set([

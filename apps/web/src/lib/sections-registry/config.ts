@@ -1,6 +1,6 @@
 import type { RubriqueCategory, RubriqueDefinition } from "./base-types";
 import {
-  ADMIN_GODMODE_ROUTE,
+  ADMIN_CONSOLE_ROUTE,
   ADMIN_ROUTE,
   DASHBOARD_ROUTE,
   EXPLORER_ROUTE,
@@ -382,7 +382,7 @@ export const RUBRIQUE_REGISTRY = [
     categoryId: "resources",
     priority: 7,
     kind: "app-route",
-    route: "/learn/sentrainer",
+    route: "/learn/s-entrainer",
     label: { fr: "S'entraîner", en: "Practice" },
     description: {
       fr: "Tester vos connaissances avec des quiz et exercices",
@@ -435,7 +435,7 @@ export const RUBRIQUE_REGISTRY = [
     categoryId: "pilotage",
     priority: 5,
     kind: "app-route",
-    route: ADMIN_GODMODE_ROUTE,
+    route: ADMIN_CONSOLE_ROUTE,
     label: { fr: "Administration avancée", en: "Advanced administration" },
     description: {
       fr: "Administrer les réglages avancés de la plateforme",

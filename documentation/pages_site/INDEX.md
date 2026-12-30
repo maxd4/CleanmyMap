@@ -207,6 +207,10 @@ Les fiches détaillées de ces compatibilités sont classées hors des packages
 | /sections/actors | `/sections/annuaire?tab=map` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /partners/network | `/sections/annuaire` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /partners/network/pepite | `/sections/annuaire` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
+| /admin/godmode | `/admin/console` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
+| /learn/sentrainer | `/learn/s-entrainer` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
+| /prints/report | `/impressions/rapport` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
+| /prints/brigade-verte | `/impressions/brigade-verte` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /onboarding/localisation | `/onboarding` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
 
 Les anciennes références A23 ci-dessous ne sont pas des routes actives et ne

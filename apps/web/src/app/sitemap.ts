@@ -18,7 +18,7 @@ const SITEMAP_PATH_PRIORITY: Record<string, number> = {
   "/learn/comprendre": 0.55,
   "/learn/bonnes-pratiques": 0.55,
   "/learn/ecole": 0.55,
-  "/learn/sentrainer": 0.55,
+  "/learn/s-entrainer": 0.55,
   "/mentions-legales": 0.3,
   "/conditions-generales-utilisation": 0.3,
   "/politique-confidentialite": 0.3,
