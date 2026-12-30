@@ -378,7 +378,7 @@ composition dédiée :
 - authentification et onboarding (`/sign-in`, `/sign-up`, `/onboarding`) ;
 - états système (`/not-found`, `/error/429`) ;
 - écrans d'accès/gate spécialisés avant rendu d'une console (`AdminAccessState`) ;
-- print/export (`/prints/report`, couverture de rapport) ;
+- print/export (`/impressions/rapport`, couverture de rapport) ;
 - modales, drawers, overlays et sous-vues internes ;
 - composants métier qui contrôlent volontairement leur propre grille interne.
 

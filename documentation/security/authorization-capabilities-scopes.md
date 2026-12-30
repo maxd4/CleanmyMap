@@ -134,9 +134,10 @@ La règle de nommage est : **IMU = super-admin = rôle interne `max`**.
   compatibilité lorsqu'une donnée legacy les fournit, jamais des rôles ou des
   libellés canoniques.
 
-Les chemins historiques comme `09-admin-superadmin` et `/admin/godmode` sont
-conservés pour compatibilité documentaire et de navigation. Leur nom ne définit
-pas un rôle distinct.
+Le dossier documentaire historique `09-admin-superadmin` reste stable. L'URL
+`/admin/godmode` est conservée uniquement comme alias de compatibilité `308`
+vers `/admin/console`. Aucun de ces noms ne définit un rôle distinct : la page
+canonique reste gardée côté serveur par le rôle actif `max`.
 
 ## 3. Pas de hiérarchie linéaire des rôles
 

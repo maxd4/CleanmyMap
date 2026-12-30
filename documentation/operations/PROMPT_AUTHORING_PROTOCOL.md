@@ -6,7 +6,7 @@ après revue indépendante en lecture seule par le rôle 2 : Antigravity / Gemin
 Les règles universelles restent dans [AGENTS.md](../../AGENTS.md) et la
 récupération du contexte dans [agent-memory-governance.md](./agent-memory-governance.md).
 
-## Standard unique en six sections
+## Deux formats selon le type de prompt
 
 Tout prompt initial ou correctif forme un lot complet. Regrouper les symptômes
 d'une même cause racine, couvrir les contrats et consommateurs impactés et
@@ -22,25 +22,60 @@ synthèse` à `brief`, `exécutions` à `runs` et `Étant donné / Quand / Alors
 exacts entre backticks (statuts d'API comme `queued` ou `in_progress`, chemins,
 symboles, identifiants et commandes).
 
-1. **OBJECTIF** — résultat et invariants à conserver.
-2. **CONSTATS VÉRIFIÉS** — faits observés, chemins et preuves ciblées.
+Ne jamais recopier dans un prompt les règles générales que le rôle 1 lit déjà
+dans [AGENTS.md](../../AGENTS.md) ou les `AGENTS.md` locaux : privilégier la
+précision du code à créer ou modifier, des fichiers exacts, des fonctions et
+des tests attendus.
+
+### Format A — Prompt « nouveau » (six sections)
+
+Utiliser ce format pour une nouvelle fonctionnalité, un lot structurant, une
+intégration externe ou un refactor transversal — en dehors des prompts qui
+corrigent un bilan Codex transmis par l'utilisateur.
+
+1. `1. OBJECTIF` — résultat attendu et invariants à conserver.
+2. `2. CONSTATS VÉRIFIÉS` — faits observés, chemins et preuves ciblées.
    Identifier séparément les hypothèses à vérifier. Ne pas inclure de SHA ni
    de statut de vérification Git dans le prompt, conformément à
    [le workflow IA](../../AI_WORKFLOW.md#prompts-et-comptes-rendus).
-3. **PÉRIMÈTRE** — responsables et consommateurs concernés, exclusions explicites.
-4. **IMPLÉMENTATION** — actions ordonnées par cause racine et contrats à raccorder.
-5. **VALIDATION** — assertions attendues, commandes exactes et résultats qui
+3. `3. PÉRIMÈTRE` — responsables et consommateurs concernés, exclusions explicites.
+4. `4. IMPLÉMENTATION` — actions ordonnées par cause racine, fichiers/symboles
+   exacts à créer ou modifier et contrats à raccorder.
+5. `5. VALIDATION` — assertions attendues, commandes exactes et résultats qui
    distinguent le défaut de la correction.
-6. **PUBLICATION ET STOP CONDITION** — procédure applicable, preuves de clôture
-   et conduite en cas de blocage démontré.
+6. `6. PUBLICATION ET STOP CONDITION` — clauses synthétiques de clôture
+   (voir la section dédiée ci-dessous).
+
+### Format B — Prompt de correction (format compact orienté code)
+
+Utiliser ce format **par défaut pour tout prompt qui corrige un bilan Codex
+transmis par l'utilisateur** (correctif ciblé, continuation après arrêt partiel
+ou renforcement de tests post-revue). Pour un lot structurant hors correction
+de bilan Codex, utiliser le Format A (six sections).
+
+Prioriser le concret : lorsque le défaut est déjà vérifié dans le dépôt,
+indiquer directement le chemin, la fonction ou la ligne exacte, la
+modification précise attendue et les cas positif/négatif à tester. Éviter les
+formulations vagues (« examiner », « localiser ») quand la localisation est
+déjà connue.
+
+1. `1. FICHIERS ET CHANGEMENTS` — chemins exacts autorisés (et exclusions
+   utiles), fonction/ligne concernée et modification précise à apporter (cause
+   racine, signature ou garde).
+2. `2. TESTS` — tests précis à ajouter ou adapter (cas positif et négatif).
+3. `3. VALIDATION` — commandes exactes à exécuter.
+4. `4. CLÔTURE` — 1 à 2 lignes rappelant `DEVELOPMENT`, `npm run publish:main`
+   sur les seuls fichiers du lot, `PASS_LOCAL_CI_PENDING` si CI `queued` ou
+   `in_progress`, `E2E hors périmètre` et compte rendu `AI_WORKFLOW.md`.
 
 ## Format d’émission pour l’agent d’implémentation (rôle 1)
 
 Émettre chaque prompt destiné au rôle 1 dans un unique bloc `text` autonome,
-prêt à copier-coller. À l’intérieur du bloc, utiliser les six titres de
-sections en majuscules, des listes à tirets `-` et des backticks simples
-autour des chemins, symboles et commandes. Ne pas utiliser de gras avec
-des doubles astérisques ni imbriquer de blocs de code à triples backticks.
+prêt à copier-coller. À l’intérieur du bloc, utiliser les titres de sections en
+majuscules du format retenu (Format A ou Format B), des listes à tirets `-` et
+des backticks simples autour des chemins, symboles et commandes. Ne pas
+utiliser de gras avec des doubles astérisques ni imbriquer de blocs de code à
+triples backticks.
 
 ## En-tête et clauses obligatoires
 
@@ -49,8 +84,9 @@ ligne ni de clause de prérequis entre prompts (`Prérequis obligatoires`,
 dépendances d'ID ou blocage sur un autre lot en file d'attente) : chaque
 prompt doit être autonome et exécutable dans n'importe quel ordre, en
 traitant directement ce qui manque ou en avançant sur les parties
-indépendantes. Utiliser les titres suivants, dans cet ordre, sans
-sous-listes indentées ni mise en gras.
+indépendantes. Ne pas utiliser de sous-listes indentées ni de mise en gras.
+
+Pour le Format A (prompt « nouveau »), utiliser ces titres dans cet ordre :
 
 - `1. OBJECTIF`
 - `2. CONSTATS VÉRIFIÉS`
@@ -59,7 +95,17 @@ sous-listes indentées ni mise en gras.
 - `5. VALIDATION`
 - `6. PUBLICATION ET STOP CONDITION`
 
-Dans la section 6, inclure systématiquement les clauses suivantes.
+Pour le Format B (prompt de correction), utiliser ces titres dans cet ordre :
+
+- `1. FICHIERS ET CHANGEMENTS`
+- `2. TESTS`
+- `3. VALIDATION`
+- `4. CLÔTURE`
+
+Les règles ci-dessous s'appliquent aux deux formats. Elles sont détaillées dans
+la section `6. PUBLICATION ET STOP CONDITION` du Format A et résumées en 1 à 2
+lignes dans `4. CLÔTURE` du Format B (sans recopier le texte de
+[AGENTS.md](../../AGENTS.md)).
 
 - Enregistrer `SESSION_START_SHA` dans le suivi interne conformément à R05;
   ne pas l'insérer dans le prompt.

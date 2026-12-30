@@ -27,7 +27,7 @@ Le but n'est pas de remplacer les cartes métier existantes. Le but est de garde
 - `apps/web/src/components/reports/page-sections/reports-page-v2-layout.tsx`
 - `apps/web/src/components/sections/rubriques/methodologie-page-client.tsx`
 - `apps/web/src/components/sections/rubriques/sandbox-section.tsx`
-- `apps/web/src/app/(app)/prints/report/page.tsx`
+- `apps/web/src/app/(app)/impressions/rapport/page.tsx`
 
 ## Répartition par famille
 

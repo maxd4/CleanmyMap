@@ -752,8 +752,8 @@ Qualifications vérifiées lors du lot QUALITY-17 :
   `apps/mobile/tests/account-screen-runtime.test.tsx` vérifient le parcours de
   navigation. Ce signal reste une limite de mesure documentée, pas une raison
   générale d’ignorer les volumes Mobile.
-- Les sorties imprimables `apps/web/src/app/(app)/prints/brigade-verte/page.tsx`
-  et `apps/web/src/app/(app)/prints/report/page.tsx`, ainsi que les mesures de
+- Les sorties imprimables `apps/web/src/app/(app)/impressions/brigade-verte/page.tsx`
+  et `apps/web/src/app/(app)/impressions/rapport/page.tsx`, ainsi que les mesures de
   `apps/web/src/components/admin/quiz-pedagogical-metrics-panel.tsx`, présentent
   plusieurs résultats, unités et limites dont la lecture complète est utile à
   la vérification ou à l’apprentissage. La densité doit être relue avec le

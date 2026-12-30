@@ -57,8 +57,8 @@ Ces familles ne sont pas des exceptions de bloc. Elles suivent un système visue
 | Auth & Onboarding | `/sign-in`, `/sign-up`, `/onboarding`, `/onboarding/localisation` | `auth` | `/sign-in` et `/sign-up` utilisent le canvas emerald lumineux et les surfaces emerald d'Agir sans changer leur autonomie fonctionnelle ; l'onboarding conserve son contrat propre |
 | Institutionnel & Légal | `/contact`, `/conditions-*`, `/mentions-legales`, `/politique-*` | `legal` | Pages juridiques et institutionnelles, palette slate / gris clair / blanc, sans esthétique marketing blocks |
 | Système & Utilitaires | `/reglages`, `/preview/actions/new`, `/error/429` | `system` | Pages outillage / support / prévisualisation QA, avec identité bleu pétrole/acier sur canvas neutre; les états système suivent une charte commune `SystemStateLayout` |
-| Admin & Super-admin | `/admin`, `/admin/forms`, `/admin/services`, `/admin/godmode` | `admin` | Console et supervision restreinte |
-| Print & Export | `/prints/report` | `print` | Rapport imprimable et export visuel, ambiance documentaire autonome |
+| Admin & Super-admin | `/admin`, `/admin/forms`, `/admin/services`, `/admin/console` | `admin` | Console et supervision restreinte |
+| Print & Export | `/impressions/rapport` | `print` | Rapport imprimable et export visuel, ambiance documentaire autonome |
 
 ## Matrice UI exhaustive
 
@@ -93,13 +93,13 @@ Ces familles ne sont pas des exceptions de bloc. Elles suivent un système visue
 | `/admin` | Canonique | Admin & Super-admin | non | Famille autonome, console administrative |
 | `/admin/forms` | Canonique | Admin & Super-admin | non | Famille autonome, gestion des formulaires |
 | `/admin/services` | Canonique | Admin & Super-admin | non | Famille autonome, supervision technique |
-| `/admin/godmode` | Canonique | Admin & Super-admin | non | Famille autonome, super-admin |
+| `/admin/console` | Canonique | Admin & Super-admin | non | Famille autonome, super-admin |
 
 ### Print & Export
 
 | Route | Canonique / alias | Bloc / famille | Exception UI ? | Note |
 |---|---|---|---:|---|
-| `/prints/report` | Canonique | Print & Export | non | Rapport imprimable et export visuel |
+| `/impressions/rapport` | Canonique | Print & Export | non | Rapport imprimable et export visuel |
 
 ### Agir
 
@@ -150,7 +150,7 @@ Ces familles ne sont pas des exceptions de bloc. Elles suivent un système visue
 |---|---|---|---:|---|
 | `/learn/hub` | Canonique | Apprendre | non | Index léger, palette `yellow` |
 | `/learn/comprendre` | Canonique | Apprendre | non | Palette `yellow` |
-| `/learn/sentrainer` | Canonique | Apprendre | non | Palette `yellow` |
+| `/learn/s-entrainer` | Canonique | Apprendre | non | Palette `yellow` |
 | `/learn/bonnes-pratiques` | Canonique | Apprendre | non | Palette `yellow` |
 | `/learn/ressources` | Canonique | Apprendre | non | Palette `yellow` |
 
@@ -198,7 +198,7 @@ nouvelle variante de `PageHeader`.
 | onglet `Messagerie` | Titre de sous-vue compacte dans la rubrique Connect | `components/sections/rubriques/connect-section.tsx` |
 | `impact-profile-page` | Libellé de carte d'impact interne, pas titre de page | `components/profil/impact-profile-page.tsx` |
 | pages docs générées | Titres du HTML Markdown et de son viewer, produits depuis le contenu documentaire | `app/docs/[...segments]/route-markdown.ts`, `route-viewer.ts` |
-| impression Brigade Verte | Titres dédiés au document imprimable | `app/(app)/prints/brigade-verte/page.tsx` |
+| impression Brigade Verte | Titres dédiés au document imprimable | `app/(app)/impressions/brigade-verte/page.tsx` |
 | fiche imprimable des formalités | Titre de document imprimé, distinct du chrome de route | `components/actions/action-formalities-print-sheet.tsx` |
 | étapes de création d'action | Titres d'étapes et d'état de fin à l'intérieur d'un flow | `components/actions/action-creation-shell-completion.tsx` |
 | état du formulaire de déclaration | Message de statut remplaçant le formulaire, pas un titre de route | `components/actions/action-declaration/before/form-status-views.tsx` |
@@ -224,14 +224,14 @@ servir de modèle pour une nouvelle page éditoriale.
 |---|---|---|
 | `/admin` | en-tête principal harmonisé sur le composant canonique | console admin autonome, sections internes conservées |
 | `/admin/services` | en-tête principal harmonisé sur le composant canonique | supervision technique autonome, panneaux internes conservés |
-| `/admin/godmode` | en-tête principal harmonisé sur le composant canonique | accès racine autonome, garde-fou `notFound()` conservé |
+| `/admin/console` | en-tête principal harmonisé sur le composant canonique | accès racine autonome, garde-fou `notFound()` conservé |
 | `/reglages` | en-tête principal harmonisé sur le composant canonique | famille système, layout privé conservé |
 | `/sections/open-data` | en-tête principal harmonisé sur le composant canonique | surface analytique publique, section métier conservée |
 | `/partners/dashboard` | en-tête principal harmonisé sur le composant canonique | page réseau/pilotage, contenu métier conservé |
 | `/partners/network` | redirection vers l’Annuaire des acteurs | alias partenaire conservé vers `/sections/annuaire` |
 | `/partners/onboarding` | en-tête principal harmonisé sur le composant canonique | parcours partenaire, gate de connexion conservé |
 | `/sections/route` | redirection vers le panneau itinéraire de `/actions/new` | moteur et CTA conservés dans `RouteSection` |
-| `/prints/report` | en-tête principal harmonisé sur le composant canonique | en-tête de document conservé, layout imprimable inchangé |
+| `/impressions/rapport` | en-tête principal harmonisé sur le composant canonique | en-tête de document conservé, layout imprimable inchangé |
 | `/missions/[id]` | en-tête principal harmonisé sur le composant canonique | détail mission, carte et statistiques conservées |
 | `/learn/ressources` | en-tête principal harmonisé via le shell d'apprentissage | shell d'apprentissage inchangé |
 | `/actions/history` | en-tête principal harmonisé via `PageReadingTemplate` et `PageHeader` centré | chronologie métier conservée |

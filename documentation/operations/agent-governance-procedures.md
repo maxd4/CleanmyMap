@@ -246,7 +246,9 @@ si le prompt ne le redemande pas. Avant publication, synchroniser `origin/main`
 avec `npm run publish:main`, inventorier les commits locaux en attente et ne
 publier que les préfixes conformes. Chaque commit nouveau doit avoir une
 intention de lot préparée avant le commit, liée à ses parents, son périmètre,
-son patch, son arbre candidat et ses preuves de validation. Le publisher et le
+son patch, son arbre candidat et ses preuves de validation, et son titre doit
+inclure explicitement le nom/identifiant du lot lorsqu'il en porte un (ex.
+`fix(route): [ROUTE-ALG-01] refill budget after 2-opt`). Le publisher et le
 hook pre-push vérifient l'attestation contre les objets Git; l'auteur, les
 chemins ou un sidecar créé après coup ne prouvent pas l'attribution.
 L'historique déjà présent sur `origin/main` est la frontière de transition,

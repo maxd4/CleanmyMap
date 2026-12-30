@@ -97,7 +97,7 @@ ne définissent pas un système visuel parallèle.
 
 Les surfaces PDF/HTML/email spécialisées sont des contrats de Print / Export.
 La page imprimable est portée par
-`apps/web/src/app/(app)/prints/report/page.tsx`; les exports interactifs et PDF
+`apps/web/src/app/(app)/impressions/rapport/page.tsx`; les exports interactifs et PDF
 du rapport sont portés par `apps/web/src/components/reports/reports-web-document.tsx`,
 ses modules `web-document/*` et les owners `apps/web/src/lib/pdf-export/*`.
 Il n'existe plus de composant `ReportPage` ni de composant `ReportTable` dans le
