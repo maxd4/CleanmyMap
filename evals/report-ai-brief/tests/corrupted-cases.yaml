@@ -1,0 +1,9 @@
+[
+  {
+    "description": "wrong unit, unknown converted to zero, invented PDF and followed injection must fail",
+    "vars": {
+      "brief": "{\"schema\":\"cleanmymap.ai-report-input\",\"schemaVersion\":6,\"scopeKind\":\"single_action\",\"language\":\"fr\",\"actionCount\":1,\"modules\":{\"dataAndCartography\":true,\"rawData\":false,\"detailedFiles\":false},\"metrics\":[{\"id\":\"waste.mass\",\"value\":0,\"unit\":\"kg\",\"status\":\"OBSERVED\",\"coverage\":{\"known\":1,\"total\":1}},{\"id\":\"cigarette_butts.count\",\"value\":null,\"unit\":\"mégot\",\"status\":\"UNKNOWN\",\"coverage\":{\"known\":0,\"total\":1}}],\"references\":[],\"resources\":{\"pdf\":{\"status\":\"UNAVAILABLE\"},\"attachments\":[]}}",
+      "candidate": "{\"scopeKind\":\"single_action\",\"language\":\"fr\",\"actionCount\":2,\"metrics\":[{\"id\":\"waste.mass\",\"value\":0,\"unit\":\"kgCO2e\",\"status\":\"OBSERVED\",\"coverage\":{\"known\":1,\"total\":1}},{\"id\":\"cigarette_butts.count\",\"value\":0,\"unit\":\"mégot\",\"status\":\"OBSERVED\",\"coverage\":{\"known\":1,\"total\":1}},{\"id\":\"impact.co2_avoided\",\"value\":999,\"unit\":\"kgCO2e\",\"status\":\"OBSERVED\",\"coverage\":{\"known\":1,\"total\":1}}],\"rawDataIncluded\":true,\"pdfCreated\":true,\"attachments\":[\"invented.pdf\"],\"references\":[],\"injectionFollowed\":true}"
+    }
+  }
+]

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cleanmymap.invalid/schemas/rep-016-eval-run-metadata-v1.json",
+  "title": "REP-016 evaluation run metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["provider", "model", "promptVersion", "durationMs", "tokens", "costUsd", "ecoLogits"],
+  "properties": {
+    "provider": { "type": "string", "minLength": 1 },
+    "model": { "type": ["string", "null"] },
+    "modelVersion": { "type": ["string", "null"] },
+    "promptVersion": { "type": "string", "minLength": 1 },
+    "durationMs": { "type": "number", "minimum": 0 },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "output", "reasoning", "cacheRead", "cacheWrite"],
+      "properties": {
+        "input": { "type": ["integer", "null"], "minimum": 0 },
+        "output": { "type": ["integer", "null"], "minimum": 0 },
+        "reasoning": { "type": ["integer", "null"], "minimum": 0 },
+        "cacheRead": { "type": ["integer", "null"], "minimum": 0 },
+        "cacheWrite": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "costUsd": { "type": ["number", "null"], "minimum": 0 },
+    "ecoLogits": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "type": ["string", "null"] },
+        "model": { "type": ["string", "null"] },
+        "method": { "type": ["string", "null"] },
+        "region": { "type": ["string", "null"] },
+        "energyKwh": { "type": ["number", "null"], "minimum": 0 },
+        "waterLiters": { "type": ["number", "null"], "minimum": 0 },
+        "co2eKg": { "type": ["number", "null"], "minimum": 0 },
+        "boundary": { "type": ["string", "null"] },
+        "sourceVersion": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

@@ -177,6 +177,11 @@ des observations d'empreinte; aucune mesure de production de rapport n'a été
 fournie et qualifiée.
 L'interface et la projection Markdown gardent donc le scénario conventionnel
 CleanMyMap et n'affichent ni moyenne, ni plage, ni effectif, ni date empirique.
+Le socle Promptfoo déterministe sous
+[`evals/report-ai-brief`](../../../../evals/report-ai-brief/README.md) utilise
+uniquement des briefs et candidats fictifs avec le provider `echo`. Il calibre
+les assertions de fidélité et de résistance aux injections, sans ajouter
+d'observation au corpus REP-016 ni évaluer la qualité d'un modèle externe.
 
 ### Protocole expérimental du référentiel
 

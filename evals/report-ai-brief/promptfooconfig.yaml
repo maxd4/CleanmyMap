@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+{
+  "description": "REP-016 synthetic report brief assertion calibration (echo only)",
+  "prompts": ["file://prompts/brief-and-candidate.txt"],
+  "providers": ["echo"],
+  "defaultTest": {
+    "assert": [
+      {
+        "type": "javascript",
+        "value": "file://assertions/report-contract.js"
+      }
+    ]
+  },
+  "tests": "file://tests/report-cases.yaml"
+}
