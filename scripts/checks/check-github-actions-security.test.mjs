@@ -12,6 +12,20 @@ import {
 } from "../../apps/web/scripts/build-with-runtime-tsconfig.mjs";
 import { auditWorkflowContent } from "./check-github-actions-security.mjs";
 
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const ciWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "ci.yml"), "utf8");
+const e2eWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "e2e-supabase.yml"), "utf8");
+const sonarqubeWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "sonarqube-manual.yml"), "utf8");
+const packageLock = JSON.parse(readFileSync(path.join(repositoryRoot, "package-lock.json"), "utf8"));
+const codeqlWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "codeql.yml"), "utf8");
+const scorecardWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "scorecard.yml"), "utf8");
+const zizmorWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "zizmor.yml"), "utf8");
+const sqlProofWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "supabase-sql-proof.yml"), "utf8");
+const ciJobs = yaml.load(ciWorkflow).jobs;
+const pinnedCiCheckoutSha = ["3d3c42e5aac5ba805825", "da76410c181273ba90b1"].join("");
+const pythonValidationJob = ciWorkflow.match(/\n  python-validation:[\s\S]*?(?=\n  [a-z][a-z-]*:|$)/)?.[0] ?? "";
+const mobileValidationJob = ciWorkflow.match(/  mobile-validation:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "";
+
 test("Dependabot covers the workspace lockfile and Python requirement files without security ignores", () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
   const config = yaml.load(readFileSync(path.join(root, ".github/dependabot.yml"), "utf8"));
@@ -110,16 +124,6 @@ assert.equal(
   true,
 );
 
-const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const ciWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "ci.yml"), "utf8");
-const e2eWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "e2e-supabase.yml"), "utf8");
-const sonarqubeWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "sonarqube-manual.yml"), "utf8");
-const packageLock = JSON.parse(readFileSync(path.join(repositoryRoot, "package-lock.json"), "utf8"));
-const codeqlWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "codeql.yml"), "utf8");
-const scorecardWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "scorecard.yml"), "utf8");
-const zizmorWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "zizmor.yml"), "utf8");
-const pinnedCiCheckoutSha = ["3d3c42e5aac5ba805825", "da76410c181273ba90b1"].join("");
-
 assert.doesNotMatch(e2eWorkflow, /path:\s*artifacts\/playwright\b/);
 assert.match(e2eWorkflow, /stage-public-e2e-artifact\.mjs/);
 assert.match(e2eWorkflow, /check-public-e2e-artifact\.mjs/);
@@ -131,13 +135,14 @@ assert.doesNotMatch(diagnosticUploadStep, /supabase-start\.log/);
 assert.deepEqual(auditWorkflowContent(e2eWorkflow, ".github/workflows/e2e-supabase.yml"), []);
 assert.match(e2eWorkflow, /Preflight canonical ephemeral PostgreSQL schema/);
 assert.doesNotMatch(e2eWorkflow, /scripts\/ci\/run-supabase-sql-proof\.mjs/);
-const sqlProofWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "supabase-sql-proof.yml"), "utf8");
 assert.deepEqual(auditWorkflowContent(sqlProofWorkflow, ".github/workflows/supabase-sql-proof.yml"), []);
 assert.match(sqlProofWorkflow, /scripts\/ci\/run-supabase-sql-proof\.mjs/);
 assert.match(sqlProofWorkflow, /check-public-e2e-artifact\.mjs/);
 assert.doesNotMatch(sqlProofWorkflow, /CMM_E2E_CLERK_DEV_BACKEND_TOKEN|CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY/);
 assert.doesNotMatch(e2eWorkflow, /combined_sql="\$\(printf '%s\\n'/);
+});
 
+test("CI dependency and Python validation workflows remain protected", () => {
 // Installation and CLI execution remain local and lockfile-controlled. These
 // assertions protect the S6505/S8543/S8541 contract without disabling scripts
 // globally or changing the workflow jobs.
@@ -150,7 +155,6 @@ assert.equal(ciWorkflow.split(pinnedRuffInstall).length - 1, 2);
 const pinnedAuditInstall = "--disable-pip-version-check --no-input --only-binary=:all: --require-hashes -r maintenance/python/requirements-pip-audit.txt";
 assert.equal(ciWorkflow.split(pinnedAuditInstall).length - 1, 1);
 assert.equal((ciWorkflow.replaceAll(pinnedRuffInstall, "").replaceAll(pinnedAuditInstall, "").match(/--only-binary=:all:/g) ?? []).length, 3);
-const pythonValidationJob = ciWorkflow.match(/\n  python-validation:[\s\S]*?(?=\n  [a-z][a-z-]*:|$)/)?.[0] ?? "";
 assert.ok(pythonValidationJob.includes(pinnedRuffInstall));
 const pythonDependencyCheck = pythonValidationJob.match(/      - name: Check Python dependency consistency\n[\s\S]*?(?=\n      - name:)/)?.[0] ?? "";
 assert.match(pythonDependencyCheck, /if: needs\.scope\.outputs\.python_coverage_relevant == 'true' \|\| \(github\.event_name == 'workflow_dispatch' && inputs\.validation_mode == 'FULL'\)/);
@@ -164,7 +168,9 @@ assert.doesNotMatch(pythonValidationJob, /--select|--extend-select|--per-file-ig
 assert.match(pythonValidationJob, /--output-format sarif --output-file artifacts\/ci\/quality-static\/ruff-global\.sarif/);
 assert.match(pythonValidationJob, /if: always\(\) && steps\.ruff\.outputs\.produced == 'true'/);
 assert.match(pythonValidationJob, /path: artifacts\/ci\/quality-static\/ruff-global\.sarif/);
-const ciJobs = yaml.load(ciWorkflow).jobs;
+});
+
+test("Web build and TypeScript CI gates preserve strict settings", () => {
 const shadowJob = ciJobs["typescript-shadow"];
 assert.deepEqual(shadowJob.permissions, { contents: "read" });
 assert.equal(shadowJob["continue-on-error"], true);
@@ -189,7 +195,7 @@ for (const [job, name, command] of [["web-static", "TypeScript typecheck", "npm 
 }
 const webPackage = JSON.parse(readFileSync(path.join(repositoryRoot, "apps/web/package.json"), "utf8"));
 const mobilePackage = JSON.parse(readFileSync(path.join(repositoryRoot, "apps/mobile/package.json"), "utf8"));
-assert.equal(webPackage.scripts.build, "node scripts/build-with-runtime-tsconfig.mjs && node scripts/ensure-deterministic-routes-manifest.mjs --finalize && node scripts/upload-sentry-sourcemaps.mjs");
+assert.equal(webPackage.scripts.build, "node scripts/build-with-runtime-tsconfig.mjs && node scripts/ensure-deterministic-routes-manifest.mjs --finalize && npm run check:vercel-build-artifacts && node scripts/upload-sentry-sourcemaps.mjs");
 assert.equal(nextBuildEnvironment({}).NEXT_TSCONFIG_PATH, "tsconfig.runtime.json");
 assert.equal(nextBuildEnvironment({ NEXT_TSCONFIG_PATH: "custom-tsconfig.json" }).NEXT_TSCONFIG_PATH, "custom-tsconfig.json");
 assert.deepEqual(nextBuildTypeScriptOptions({}), { ignoreBuildErrors: false });
@@ -218,6 +224,9 @@ assert.equal(webPackage.scripts.typecheck, "next typegen && tsc -p tsconfig.runt
 assert.equal(mobilePackage.scripts.typecheck, "tsc --noEmit");
 assert.equal(webPackage.devDependencies.typescript, "6.0.3");
 assert.equal(mobilePackage.devDependencies.typescript, "6.0.3");
+});
+
+test("Python dependency audits and E2E runner remain strict", () => {
 assert.deepEqual(ciJobs["python-validation"].permissions, { contents: "read" });
 const pythonAuditStep = ciJobs["python-validation"].steps.find((step) => step.name === "Audit locked Python dependencies");
 assert.ok(pythonAuditStep);
@@ -258,7 +267,9 @@ assert.doesNotMatch(persistentRunner, /\bnpx\s+supabase\b/);
 assert.equal(packageLock.packages["node_modules/supabase"].version, "2.122.1");
 assert.equal(packageLock.packages["node_modules/playwright"].version, "1.65.2");
 assert.equal(packageLock.packages["node_modules/@playwright/test"].version, "1.65.2");
+});
 
+test("CodeQL, Scorecard and zizmor workflows remain pinned", () => {
 const firstPartyCodeqlJob = codeqlWorkflow.match(/  analyze-first-party-javascript:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "";
 const vendoredCodeqlJob = codeqlWorkflow.match(/  analyze-vendored-javascript:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "";
 const nonJavaScriptCodeqlJob = codeqlWorkflow.match(/  analyze:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "";
@@ -307,7 +318,9 @@ assert.match(zizmorWorkflow, /permissions:\n\s+contents: read/);
 assert.match(codeqlWorkflow, /security-events: write/);
 assert.match(codeqlWorkflow, /category:\s*"\/language:javascript-typescript\/first-party"/);
 assert.match(codeqlWorkflow, /category:\s*"\/language:javascript-typescript\/vendor"/);
+});
 
+test("CI scope and security jobs enforce required dependencies", () => {
 assert.match(ciWorkflow, /jobs:\n  scope:/);
 const ciConcurrency = ciWorkflow.match(/^concurrency:\n[\s\S]*?(?=^on:)/m)?.[0] ?? "";
 assert.match(ciConcurrency, /group:.*validation_mode == 'FULL'.*DEVELOPMENT/);
@@ -358,6 +371,9 @@ assert.match(dependencyAuditJob, /persist-credentials: false/);
 assert.match(dependencyAuditJob, /node scripts\/ci\/write-security-summary\.mjs --gates=dependencies/);
 assert.doesNotMatch(ciWorkflow, /Record dependency scope evidence/);
 assert.doesNotMatch(ciWorkflow, /Dependency security summary \(scope skipped\)/);
+});
+
+test("CI quality, web and mobile validation jobs retain their security controls", () => {
 const webQualityJob = ciWorkflow.match(/  web-quality:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "";
 assert.match(webQualityJob, /- name: Duplication ratchet/);
 assert.match(webQualityJob, /run: npm run quality:duplication/);
@@ -432,6 +448,9 @@ const webCoverageJob = ciWorkflow.match(/  web-coverage:[\s\S]*?\n\n  web-build:
 assert.doesNotMatch(webCoverageJob, /needs\.scope\.outputs\.web_code_relevant/);
 assert.match(ciWorkflow, /uses: actions\/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec/);
 assert.match(ciWorkflow, /fail-on-severity: high/);
+});
+
+test("CI review, checkout and mobile contracts remain explicit", () => {
 const dependencyReviewJob = ciWorkflow.match(/  dependency-review:[\s\S]*?\n\n  web-governance:/)?.[0] ?? "";
 assert.doesNotMatch(dependencyReviewJob, /secrets\./);
 assert.doesNotMatch(dependencyReviewJob, /actions\/checkout@/);
