@@ -28,7 +28,7 @@ describe("ReportsPageV2Layout", () => {
     expect(markup).not.toContain("Mesurer les actions, comprendre les résultats");
     expect(markup.match(/<h1\b/g)).toHaveLength(1);
     expect(markup).toContain('id="reports-tabpanel-analysis"');
-    expect(markup).toContain('href="/prints/report"');
+    expect(markup).toContain('href="/impressions/rapport"');
     expect(markup).toContain('href="/sections/climate"');
   });
 
@@ -51,7 +51,7 @@ describe("ReportsPageV2Layout", () => {
       activeTab: "analysis",
       locale: "en",
     }));
-    expect(markup).toContain('href="/prints/report"');
+    expect(markup).toContain('href="/impressions/rapport"');
     expect(markup).toContain("Printable report");
     expect(markup).toContain('href="/sections/climate"');
     expect(markup).toContain("Climate &amp; Biodiversity impact");

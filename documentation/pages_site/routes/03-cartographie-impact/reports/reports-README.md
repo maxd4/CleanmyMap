@@ -151,7 +151,7 @@ ne revendiquent aucune compensation.
 
 ## Accès contextuels
 
-Le bandeau de /reports ouvre le Rapport imprimable (/prints/report) et Impact Climat & Biodiversité (/sections/climate).
+Le bandeau de /reports ouvre le Rapport imprimable (/impressions/rapport) et Impact Climat & Biodiversité (/sections/climate).
 
 ## Concision progressive
 

@@ -76,7 +76,7 @@ describe("VibrantBackground palette lifecycle", () => {
     expect(document.body.dataset.cmmPagePalette).toBe("agir");
     expect(document.body.style.getPropertyValue("--cmm-page-family-primary")).toBe("#047857");
 
-    for (const exceptionRoute of ["/", "/accueil", "/explorer", "/sign-in", "/sign-up", "/prints/report"]) {
+    for (const exceptionRoute of ["/", "/accueil", "/explorer", "/sign-in", "/sign-up", "/impressions/rapport"]) {
       mockPathname = "/dashboard";
       act(() => {
         root?.render(<><PagePaletteInitializer /><VibrantBackground /></>);

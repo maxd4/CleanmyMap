@@ -46,7 +46,7 @@ export function ReportsPageV2Layout({
               <CmmButton href="/profil/engagement" tone="secondary" size="sm">
                 Valoriser mon engagement
               </CmmButton>
-              <CmmButton href="/prints/report" tone="secondary" size="sm">
+              <CmmButton href="/impressions/rapport" tone="secondary" size="sm">
                 {locale === "en" ? "Printable report" : "Rapport imprimable"}
               </CmmButton>
               <CmmButton href="/sections/climate" tone="tertiary" size="sm">
