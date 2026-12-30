@@ -235,6 +235,27 @@ Pour l'index isolé, le gate TypeScript Web, le regroupement des micro-lots et
 la contention multi-sessions, appliquer le owner scripts dans
 [`scripts/AGENTS.md`](../../scripts/AGENTS.md#coordination-multi-sessions).
 
+Avant tout commit volontaire, exécuter les validations requises. À l'échec
+d'un test, typecheck, `pre-commit`, `pre-push` ou `publish:main`, lire le
+diagnostic, établir la cause, corriger soi-même le défaut relevant du lot, puis
+relancer l'étape bloquante. Un échec au `pre-commit` ne crée aucun commit :
+corriger et recommencer le commit validé. Après un commit local, un échec au
+`pre-push` ou dans `publish:main` ne se résout jamais par `amend` ou force-push;
+utiliser `npm run recover:unpublished-chain -- --manifest=<json>` pour corriger
+ou isoler le préfixe sain, puis relancer `npm run publish:main`. Garder les
+commits et preuves d'origine selon la procédure de récupération ci-dessous.
+
+Isoler le reste en dernier recours uniquement si son blocage ne peut être
+résolu dans le lot (par exemple dépendance externe, conflit avec un hunk
+étranger ou dette trop importante). Publier alors le sous-lot conforme et
+laisser les brouillons en échec `dirty` dans le worktree, sans les supprimer ni
+les annuler. Pour la reprise, un agent qui touche un fichier déjà `dirty`
+conserve son contenu existant, y ajoute son besoin, tente de résoudre les
+blocages de publication et embarque le fichier si les corrections sont dans
+son périmètre; sinon il le laisse `dirty` avec la cause et le travail restant.
+Un lot dédié à la résorption du worktree corrige puis publie les fichiers
+`dirty` explicitement ciblés, après attribution et validation normales.
+
 Au début de chaque prompt, noter dans son contexte de travail `SESSION_START_SHA`,
 le périmètre attribué et la `STOP CONDITION`. Ce SHA reste fixe jusqu'à la
 clôture et apparaît dans le compte rendu. Ne pas créer de registre global pour

@@ -196,7 +196,7 @@ Signification des statuts de `PROMPT` (pour éviter le fourre-tout `PARTIEL`) :
 - `PASS_VERIFIED` : périmètre du lot 100 % publié sur `origin/main`, checks locaux verts, et CI/CodeQL du SHA (ou descendant compatible) en `success`.
 - `PASS_LOCAL_CI_PENDING` : périmètre du lot 100 % publié sur `origin/main` et checks locaux verts, mais CI/CodeQL encore `in_progress` ou `queued` (ne bloque pas la clôture du lot ; suivi en revue).
 - `PASS_WITH_FOREIGN_FAIL` : périmètre du lot 100 % publié et vert localement, mais un job CI global échoue exclusivement sur une cause **hors périmètre** explicitement nommée (à traiter dans un lot séparé).
-- `PARTIEL_ISOLATED` : sous-lot conforme publié, mais au moins un fichier **du périmètre du lot** reste local (hunk étranger, suppression staged fantôme ou dépendance technique).
+- `PARTIEL_ISOLATED` : sous-lot conforme publié, mais au moins un fichier **du périmètre du lot** reste local; `LIMITES / ATTENTION_REVUE` liste chaque fichier laissé `dirty`, la cause exacte du blocage et la correction restante pour sa reprise ultérieure.
 - `BLOQUE` : aucune publication possible à cause d'un obstacle matériel concret et démontré.
 - `FAIL` : défaut ou échec de test imputable au périmètre du lot (à corriger avant publication).
 
