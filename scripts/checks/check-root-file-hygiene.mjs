@@ -42,6 +42,7 @@ export const trackedCanonicalRootDirectories = [
   "apps",
   "documentation",
   "e2e",
+  "evals",
   "maintenance",
   "scripts",
   "supabase",

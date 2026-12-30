@@ -32,6 +32,8 @@ test("root directory contract accepts canonical directories", () => {
     findForbiddenRootDirectories(trackedTransitionalRootDirectories),
     [],
   );
+  assert.ok(trackedCanonicalRootDirectories.includes("evals"));
+  assert.deepEqual(findForbiddenRootDirectories(["evals", "unknown-root"]), ["unknown-root"]);
   assert.ok(allowedRootDirectories.includes("artifacts"));
   assert.ok(allowedRootDirectories.includes(".bat"));
   assert.ok(allowedRootDirectories.includes(".local"));
