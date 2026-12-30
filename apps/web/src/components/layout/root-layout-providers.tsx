@@ -1,6 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useTransition } from "react";
 import type { ReactNode } from "react";
 import { PostHogProvider } from "@/components/posthog-provider";
 import { ClerkLocalizationProvider } from "@/components/auth/clerk-localization-provider";
@@ -26,6 +27,24 @@ export function RootLayoutProviders({
   clerkRuntime: ClerkRuntimeConfig;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [isRefreshPending, startRefreshTransition] = useTransition();
+  const hasQueuedLocaleRefresh = useRef(false);
+  const refreshServerComponents = useCallback(() => {
+    if (isRefreshPending) {
+      hasQueuedLocaleRefresh.current = true;
+      return;
+    }
+
+    startRefreshTransition(() => router.refresh());
+  }, [isRefreshPending, router, startRefreshTransition]);
+
+  useEffect(() => {
+    if (isRefreshPending || !hasQueuedLocaleRefresh.current) return;
+
+    hasQueuedLocaleRefresh.current = false;
+    startRefreshTransition(() => router.refresh());
+  }, [isRefreshPending, router, startRefreshTransition]);
   const localQaPreview = pathname === "/preview/actions/new";
   const pageContent = (
     <main id="main-content" tabIndex={-1} className="cmm-site-frame flex flex-1 flex-col pt-2 sm:pt-0">
@@ -37,7 +56,7 @@ export function RootLayoutProviders({
 
   const useClerkProxy = Boolean(clerkRuntime.proxyUrl);
   return (
-    <SitePreferencesProvider>
+    <SitePreferencesProvider refreshServerComponents={refreshServerComponents}>
       <ClerkLocalizationProvider
         signInUrl="/sign-in"
         signUpUrl="/sign-up"

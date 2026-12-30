@@ -31,6 +31,7 @@ import {
 } from "@/lib/storage/ui-state-storage";
 import {
   applyLocalePreferenceChange,
+  readLocaleCookie,
   resolveInitialLocale,
 } from "./site-preferences-locale-sync";
 
@@ -48,6 +49,7 @@ type SitePreferencesContextValue = {
 
 type SitePreferencesProviderProps = {
   children: ReactNode;
+  refreshServerComponents?: () => void;
   initialLocale?: Locale;
   initialDisplayMode?: DisplayMode;
   initialDisplayModeExplicit?: boolean;
@@ -55,12 +57,25 @@ type SitePreferencesProviderProps = {
 
 const SitePreferencesContext = createContext<SitePreferencesContextValue | null>(null);
 
-function setCookie(name: string, value: string): void {
+function setCookie(name: string, value: string): boolean {
   if (typeof window === "undefined") {
-    return;
+    return false;
   }
 
-  document.cookie = `${name}=${value}; Max-Age=31536000; Path=/; SameSite=Lax`;
+  try {
+    const cookieValue = [
+      `${name}=${value}`,
+      "Max-Age=31536000",
+      "Path=/",
+      "SameSite=Lax",
+    ].join("; ");
+    document.cookie = cookieValue;
+    return document.cookie
+      .split(";")
+      .some((part) => part.trim() === `${name}=${value}`);
+  } catch {
+    return false;
+  }
 }
 
 function clearCookie(name: string): void {
@@ -81,6 +96,7 @@ function applyDisplayModeAttribute(displayMode: DisplayMode): void {
 
 export function SitePreferencesProvider({
   children,
+  refreshServerComponents,
   initialLocale,
   initialDisplayMode,
   initialDisplayModeExplicit = false,
@@ -109,6 +125,12 @@ export function SitePreferencesProvider({
   // Après le premier rendu (client uniquement), on synchronise avec le localStorage
   useEffect(() => {
     const storedLocale = siteLocaleStorage.read();
+    let cookieLocale: Locale | null = null;
+    try {
+      cookieLocale = readLocaleCookie(document.cookie);
+    } catch {
+      // Cookie access can be disabled; use the validated legacy local value.
+    }
     const storedTheme = siteThemeStorage.read();
     if (storedTheme && typeof document !== "undefined") {
       document.documentElement.setAttribute("data-theme", storedTheme);
@@ -119,7 +141,7 @@ export function SitePreferencesProvider({
     }
 
     startTransition(() => {
-      setLocaleState(resolveInitialLocale(initialLocale, storedLocale));
+      setLocaleState(resolveInitialLocale(initialLocale, storedLocale, cookieLocale));
       if (storedTheme) {
         setThemeState(storedTheme);
       }
@@ -131,8 +153,7 @@ export function SitePreferencesProvider({
       setHasResolvedClientPreferences(true);
     });
     removeLocalStorageEntry(STORAGE_KEYS.displayModePendingSync);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [initialLocale]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -143,19 +164,20 @@ export function SitePreferencesProvider({
       return;
     }
 
-    applyLocalePreferenceChange(locale, shouldRefreshAfterLocaleChange, {
+    const shouldRefresh = applyLocalePreferenceChange(locale, shouldRefreshAfterLocaleChange, {
       writeLocale: (value) => {
-        siteLocaleStorage.write(value);
+        return siteLocaleStorage.write(value);
       },
       setCookie,
-      setDocumentLang: (value) => {
-        document.documentElement.lang = value;
-      },
-      refresh: () => {
-        window.location.reload();
-      },
     });
-  }, [hasResolvedClientPreferences, locale]);
+    if (!shouldRefresh || !refreshServerComponents) return;
+
+    // A quick sequence of language choices only asks App Router to refresh
+    // once, using the last cookie written. A later choice schedules its own
+    // refresh if an earlier refresh has already started.
+    const timeout = window.setTimeout(() => refreshServerComponents(), 80);
+    return () => window.clearTimeout(timeout);
+  }, [hasResolvedClientPreferences, locale, refreshServerComponents]);
 
   useEffect(() => {
     if (typeof window === "undefined") {

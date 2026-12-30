@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const APP_ROOT = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_LAYOUT_FILE = path.join(APP_ROOT, "layout.tsx");
 const PAGE_FILE_PATTERN = /(^|[\\/])(page|layout)\.tsx$/;
 const USE_TRANSLATION_IMPORT_PATTERN =
   /from\s+["']@\/hooks\/use-translation["']/;
@@ -31,6 +32,13 @@ async function collectFiles(directory: string): Promise<string[]> {
 }
 
 describe("server translation boundary", () => {
+  it("keeps the root layout statically French without reading request cookies", async () => {
+    const rootLayout = await readFile(ROOT_LAYOUT_FILE, "utf8");
+    expect(rootLayout).toContain("lang={DEFAULT_LOCALE}");
+    expect(rootLayout).not.toMatch(/\bcookies\s*\(/);
+    expect(rootLayout).not.toContain("getServerLocale");
+  });
+
   it("keeps useTranslation out of server app pages and layouts", async () => {
     const files = await collectFiles(APP_ROOT);
     const violations: string[] = [];
