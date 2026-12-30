@@ -12,6 +12,7 @@ import {
   isConfirmedReportPdfArtifactStorageAbsence,
   markReportPdfArtifactFailed,
   markReportPdfArtifactReady,
+  removeReportPdfArtifacts,
   reclaimMissingReportPdfArtifact,
   REPORT_PDF_ARTIFACT_RENDERING_LEASE_MS,
   REPORT_PDF_ARTIFACT_RENDERER_VERSION,
@@ -122,6 +123,30 @@ describe("report PDF artifact store", () => {
     await expect(downloadReportPdfArtifact(row.storage_path)).resolves.toMatchObject({ error: null });
     expect(from).toHaveBeenCalledWith("reports");
     expect(download).toHaveBeenCalledWith(row.storage_path);
+  });
+
+  it("removes unique Storage paths and verifies they are inaccessible", async () => {
+    const remove = vi.fn().mockResolvedValue({ data: [{ name: row.storage_path }], error: null });
+    const download = vi.fn().mockResolvedValue({ data: null, error: { statusCode: 404 } });
+    const from = vi.fn().mockReturnValue({ remove, download });
+    getSupabaseAdminClientMock.mockReturnValue({ storage: { from } });
+
+    await expect(removeReportPdfArtifacts([row.storage_path, row.storage_path])).resolves.toBeUndefined();
+    expect(from).toHaveBeenCalledWith("reports");
+    expect(remove).toHaveBeenCalledWith([row.storage_path]);
+    expect(download).toHaveBeenCalledWith(row.storage_path);
+  });
+
+  it("keeps transient Storage failures visible and refuses a still-readable object", async () => {
+    const remove = vi.fn().mockResolvedValue({ data: null, error: { status: 503 } });
+    getSupabaseAdminClientMock.mockReturnValue({ storage: { from: () => ({ remove, download: vi.fn() }) } });
+    await expect(removeReportPdfArtifacts([row.storage_path])).rejects.toMatchObject({ status: 503 });
+
+    getSupabaseAdminClientMock.mockReturnValue({ storage: { from: () => ({
+      remove: vi.fn().mockResolvedValue({ data: [], error: null }),
+      download: vi.fn().mockResolvedValue({ data: new Blob(["pdf"]), error: null }),
+    }) } });
+    await expect(removeReportPdfArtifacts([row.storage_path])).rejects.toThrow("remains accessible");
   });
 
   it("claims the unique variant once and marks only the rendering row ready", async () => {

@@ -125,6 +125,20 @@ export function downloadReportPdfArtifact(storagePath: string) {
   return getSupabaseAdminClient().storage.from(REPORT_PDF_ARTIFACT_BUCKET).download(storagePath);
 }
 
+/** Remove a bounded set of immutable PDF objects and prove they are no longer readable. */
+export async function removeReportPdfArtifacts(storagePaths: string[]): Promise<void> {
+  const paths = [...new Set(storagePaths.map((path) => path.trim()).filter(Boolean))];
+  if (paths.length === 0) return;
+  const storage = getSupabaseAdminClient().storage.from(REPORT_PDF_ARTIFACT_BUCKET);
+  const { error } = await storage.remove(paths);
+  if (error && !isConfirmedReportPdfArtifactStorageAbsence(error)) throw error;
+  for (const path of paths) {
+    const result = await storage.download(path);
+    if (!result.error && result.data) throw new Error(`Report PDF remains accessible after removal: ${path}`);
+    if (result.error && !isConfirmedReportPdfArtifactStorageAbsence(result.error)) throw result.error;
+  }
+}
+
 export type ReportPdfArtifactClaim =
   | { kind: "owner"; artifact: ReportPdfArtifact }
   | { kind: "ready"; artifact: ReportPdfArtifact }
