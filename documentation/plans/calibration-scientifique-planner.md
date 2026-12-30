@@ -82,3 +82,70 @@ Planifier seulement au jalon mobile prévu. Conserver séparément route planner
 ## Clôture scientifique
 
 Les lots de recherche peuvent être clos avec un résultat négatif ou `data_insufficient`, sans changement du runtime. Un lot d'activation nécessite une preuve positive et les validations du domaine. Les données externes et calques ont leurs plans distincts : [données](./donnees-externes-cartographie-dechets.md), [calques](./calques-carte-itineraire.md). Aucune calibration, collecte ou activation n'est réputée exécutée par ce plan.
+
+## Diagnostic réel `data_insufficient` — 30 décembre 2026
+
+Lecture agrégée en lecture seule de `public.actions` sur le projet Supabase
+canonique CleanMyMap, horodatée `2026-12-30 13:45:48 UTC` : 8 actions au total,
+dont 5 `approved` avec `action_phase = post_action_complete`. Dans ces 5 lignes,
+aucune ne possède `preparation_data.routeCalibrationContext`,
+`preparation_data.operationalRoute` ou `preparation_data.routeVersioning`.
+
+| Champ observé sur les 5 actions | Présence |
+|---|---:|
+| `waste_kg` non `NULL` | 2/5 |
+| `waste_kg` `NULL` | 3/5 |
+| `cigarette_butts` non `NULL` | 5/5 |
+| `duration_minutes` non `NULL` | 5/5 |
+| `volunteers_count` non `NULL` | 5/5 |
+
+Ces valeurs sont des comptages de colonnes renseignées, pas des observations
+appariées. En l’absence du contexte de route requis, ces lignes sont exclues
+avec `missing_historical_context`; le dataset admissible reste vide et sa
+readiness reste `data_insufficient`. Les trois valeurs `waste_kg = NULL`
+restent distinctes des deux valeurs renseignées, dont un zéro éventuel serait
+une mesure explicite et non une absence. Aucun identifiant d’action ni détail
+personnel n’est conservé dans ce diagnostic.
+
+### Décision maintenue : repli planner sans calibration
+
+Aucun modèle n’est entraîné ni activé. Aucun coefficient météo, vitesse ou
+rendement, aucune note `/5` et aucune affirmation de supériorité du planner ne
+sont autorisés par ces comptages. Les axes ci-dessous restent `NON PROUVÉ` et
+inactifs :
+
+- planner contre parcours d’un organisateur indépendant sous contraintes
+  identiques ;
+- météo observée contre baseline sans météo, avec forecast planner immuable,
+  observation réelle et reconstruction historique conservés comme sources
+  distinctes ;
+- effet du type de lieu et de la taille des groupes ;
+- conversion de volume des mégots en masse ou en nombre sans mesures appariées
+  par méthode et condition ;
+- modèle commun multi-sorties contre modèles séparés.
+
+Le planner conserve son comportement actuel de repli. La durée d’action et la
+marge opérationnelle de 15 minutes ne changent pas. Une absence de donnée ne
+devient ni zéro, ni observation, ni coefficient.
+
+### Conditions minimales de réouverture de l’étude
+
+La reprise de l’étude exige, avant tout ajustement de formule :
+
+1. des actions futures admissibles, approuvées et finalisées, avec
+   `routeCalibrationContext` signé et vérifiable, `operationalRoute` conservé
+   et `routeVersioning` cohérent ;
+2. un snapshot planner original et ses versions, séparés de la route modifiée
+   par l’organisateur et de toute trace réellement observée ;
+3. des observations météo qualifiées pour l’intervalle et la zone pertinents,
+   avec source, produit, horodatage, couverture et unités, sans réécrire le
+   forecast connu au moment de la planification ;
+4. des mesures terrain appariées avec méthodes et provenance, incluant les
+   mesures nécessaires aux axes déchets et mégots ;
+5. une comparaison à contraintes identiques contre un organisateur
+   indépendant, puis une validation hors échantillon séparée dans le temps et
+   l’espace, avec critères définis avant l’analyse et volume suffisant au vu
+   de la variabilité observée.
+
+Jusqu’à satisfaction et revue de ces conditions, `data_insufficient` est le
+résultat attendu et le repli actuel reste verrouillé.
