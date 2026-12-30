@@ -5,6 +5,17 @@ import { createActionSchema, updateActionSchema } from "./action";
 import { basePayload } from "./tests/action-base-payload";
 
 describe("HTTP preparation data contract", () => {
+  it("accepts and normalizes an explicit action country while rejecting invalid codes", () => {
+    const created = createActionSchema.safeParse({ ...basePayload, preparationData: { actionCountryCode: "be" } });
+    const updated = updateActionSchema.safeParse({ preparationData: { actionCountryCode: "FR" } });
+
+    expect(created.success).toBe(true);
+    if (created.success) expect(created.data.preparationData?.actionCountryCode).toBe("BE");
+    expect(updated.success).toBe(true);
+    if (updated.success) expect(updated.data.preparationData?.actionCountryCode).toBe("FR");
+    expect(updateActionSchema.safeParse({ preparationData: { actionCountryCode: "ZZ" } }).success).toBe(false);
+  });
+
   it("accepts declared session summaries on create and PATCH without aliasing route measurements", () => {
     const preparationData = {
       durationMinutesDeclared: true,
