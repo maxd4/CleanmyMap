@@ -62,6 +62,19 @@ identité `service_role` peut exécuter une opération technique serveur après
 autorisation du handler, mais ne remplace jamais l'identité, la capacité ou
 l'ownership de l'utilisateur HTTP.
 
+### Contexte Clerk des pages et routes API
+
+Le Proxy fournit le contexte Clerk aux routes API dont les handlers appellent
+`auth()` ou les gardes AuthZ centralisés ; il n'accorde pas lui-même la
+permission métier. Chaque handler conserve ses contrôles AuthN/AuthZ. Les
+routes de consentement newsletter vérifient l'identité Clerk lorsqu'une
+requête porte un signal de session et échouent sans écriture si cette
+vérification est indisponible. Leur réponse de succès reste identique pour une
+nouvelle inscription et une adresse déjà active afin de ne pas révéler l'état
+d'abonnement. Les préférences de notification restent `user_id`-scoped et
+répondent sans cache partagé ; une référence d'action inexistante est refusée
+avant la mutation.
+
 ## Architecture
 
 ```mermaid
@@ -100,8 +113,11 @@ paramètres de requête et hash, refuse les URL externes et les routes
 d'authentification qui créeraient une boucle, puis applique l'accueil comme
 repli lorsqu'aucune destination utilisable n'est fournie. L'inscription ne
 contourne jamais la configuration initiale : sa destination est conservée dans
-`/onboarding/localisation?next=...` jusqu'à la fin de l'onboarding. Les rôles,
-permissions et contrôles serveur restent indépendants de cette navigation.
+`/onboarding/localisation?next=...` jusqu'à la fin de l'onboarding. Cette
+ancienne URL redirige en `308` vers `/onboarding` en transmettant `next` et
+`ref`; elle reste un alias de compatibilité, pas une cible canonique. Les
+rôles, permissions et contrôles serveur restent indépendants de cette
+navigation.
 
 Les profils Supabase servent aux jointures et aux règles métier.
 

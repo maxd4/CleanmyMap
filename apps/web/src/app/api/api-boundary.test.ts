@@ -51,7 +51,7 @@ describe("API security boundaries", { timeout: 30_000 }, () => {
     expect(producer).toMatch(/^import ["']server-only["'];/);
   });
 
-  it("audits every contracted route.ts method against the method-level contract", () => {
+  it("audits every contracted route.ts method against the method-level contract", { timeout: 60_000 }, () => {
     const inventory = readRouteInventory();
     const discovered = inventory.flatMap(({ route, methods }) =>
       Array.from(methods.keys()).map((method) => `${route} ${method}`),

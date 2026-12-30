@@ -6,6 +6,7 @@ export type AdminErrorCode =
   | "forbidden"
   | "invalid_json"
   | "invalid_payload"
+  | "payload_too_large"
   | "not_found"
   | "confirmation_required"
   | "state_conflict"

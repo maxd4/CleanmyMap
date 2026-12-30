@@ -43,7 +43,7 @@ import {
   SEO_HTTP_REDIRECT_MATCHER_PATTERNS,
 } from "./proxy";
 import { RUBRIQUE_REGISTRY } from "@/lib/sections-registry";
-import { SEO_HTTP_REDIRECT_SOURCES, SEO_REDIRECT_TARGETS } from "@/lib/seo/indexability";
+import { isPrivateAppPath, SEO_HTTP_REDIRECT_SOURCES, SEO_REDIRECT_TARGETS } from "@/lib/seo/indexability";
 
 describe("proxy route context", () => {
   beforeEach(() => {
@@ -72,6 +72,9 @@ describe("proxy route context", () => {
 
     expect(isProtectedAppPage(DASHBOARD_ROUTE)).toBe(true);
     expect(isProtectedAppPage(`${DASHBOARD_ROUTE}/nested`)).toBe(true);
+    expect(isProtectedAppPage("/prints/brigade-verte")).toBe(true);
+    expect(isProtectedAppPage("/prints/brigade-verte/download")).toBe(true);
+    expect(isPrivateAppPath("/prints/brigade-verte")).toBe(true);
   });
 
   it("keeps the literal Next matcher synchronized with runtime prefix lists", () => {
@@ -214,6 +217,32 @@ describe("proxy route context", () => {
     const response = await proxy(request, {} as never);
     expect(response?.status).toBe(200);
     expect(clerkContextRequestMock).toHaveBeenCalledWith("/api/personal-ai/declarations", null);
+  });
+
+  it("provides Clerk request context to environmental goals, newsletter, and notification API routes", async () => {
+    for (const [prefix, pathname] of [
+      ["/api/environmental-goals", "/api/environmental-goals"],
+      ["/api/newsletter", "/api/newsletter/subscribe"],
+      ["/api/notifications", "/api/notifications/preferences"],
+    ] as const) {
+      expect(CLERK_CONTEXT_API_ROUTE_PREFIXES).toContain(prefix);
+      expect(config.matcher).toContain(`${prefix}(.*)`);
+      const request = new NextRequest(`http://localhost${pathname}`, { method: "POST" });
+      expect(isAnonymousSafeApiRequest(request), pathname).toBe(false);
+
+      const response = await proxy(request, {} as never);
+      expect(response?.status, pathname).toBe(200);
+      expect(clerkContextRequestMock).toHaveBeenCalledWith(pathname, null);
+    }
+  });
+
+  it("protects and marks the private Brigade Verte print route noindex", async () => {
+    const request = new NextRequest("http://localhost/prints/brigade-verte");
+    const response = await proxy(request, {} as never);
+
+    expect(isProtectedAppPage(request.nextUrl.pathname)).toBe(true);
+    expect(response?.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive");
+    expect(clerkContextRequestMock).toHaveBeenCalledWith("/prints/brigade-verte", null);
   });
 
   it("covers SPOGOMI server auth context without protecting public or team-session endpoints", () => {

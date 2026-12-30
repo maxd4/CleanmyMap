@@ -2,6 +2,7 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
 import { getClerkRuntimeConfig } from "@/lib/clerk-session-config";
+import { hasClerkSessionSignal } from "@/lib/auth/clerk-session-signal";
 import { isQaPreviewAllowed } from "@/lib/security/qa-preview-policy";
 import { isDevAuthBypassEnabled } from "@/lib/auth/dev-auth";
 import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
@@ -36,6 +37,7 @@ export const PROTECTED_APP_PAGE_ROUTE_PREFIXES = [
   "/partners/onboarding",
   PARCOURS_ROUTE,
   "/prints/report",
+  "/prints/brigade-verte",
   PROFIL_ROUTE,
   "/reglages",
   SPONSOR_PORTAL_ROUTE,
@@ -70,10 +72,13 @@ export const CLERK_CONTEXT_API_ROUTE_PREFIXES = [
   "/api/collection-distribution",
   "/api/contact",
   "/api/email",
+  "/api/environmental-goals",
   "/api/environmental-impact",
   "/api/gamification",
   "/api/legal-content-reports",
   "/api/missions",
+  "/api/newsletter",
+  "/api/notifications",
   "/api/organizations",
   "/api/parcours",
   "/api/personal-ai",
@@ -217,17 +222,6 @@ export function isAnonymousSafeApiRequest(req: NextRequest): boolean {
   ].includes(pathname) || pathname.startsWith("/api/spogomi/public/") || pathname === "/api/spogomi/team-form" || isSharedReportPdfRequest(req) || isPublicReportLibraryRequest(req);
 }
 
-function hasClerkSessionSignal(req: NextRequest): boolean {
-  if (req.headers.has("authorization")) {
-    return true;
-  }
-
-  const cookie = req.headers.get("cookie") ?? "";
-  return /(?:^|;\s*)(?:__session|__client|__clerk_db_jwt(?:_[^=;]+)?|__clerk_handshake)=/.test(
-    cookie,
-  );
-}
-
 function shouldSkipClerkForAnonymousPublicRequest(req: NextRequest): boolean {
   if (req.method === "GET" && ([
     "/api/actions/map",
@@ -237,7 +231,7 @@ function shouldSkipClerkForAnonymousPublicRequest(req: NextRequest): boolean {
     return true;
   }
 
-  if (hasClerkSessionSignal(req)) {
+  if (hasClerkSessionSignal(req.headers)) {
     return false;
   }
 
@@ -374,6 +368,7 @@ export const config = {
     "/partners/onboarding(.*)",
     "/parcours(.*)",
     "/prints/report(.*)",
+    "/prints/brigade-verte(.*)",
     "/profil(.*)",
     "/reglages(.*)",
     "/sponsor-portal(.*)",
@@ -399,10 +394,13 @@ export const config = {
     "/api/collection-distribution(.*)",
     "/api/contact(.*)",
     "/api/email(.*)",
+    "/api/environmental-goals(.*)",
     "/api/environmental-impact(.*)",
     "/api/gamification(.*)",
     "/api/legal-content-reports(.*)",
     "/api/missions(.*)",
+    "/api/newsletter(.*)",
+    "/api/notifications(.*)",
     "/api/organizations(.*)",
     "/api/parcours(.*)",
     "/api/personal-ai(.*)",

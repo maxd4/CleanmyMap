@@ -251,7 +251,7 @@ séparément par la migration.
 Les defaults de `supabase_admin` restent provider-managed : le rôle `postgres`
 du projet n'en est pas membre et ne peut pas les modifier. Le catalogue distant
 observé pour ce lot ne montre aucun objet `public` détenu par `supabase_admin`.
-Les vues exposées observées utilisent `security_invoker` ; la projection
+Les vues exposées observées utilisent `security_invoker`; la projection
 matérialisée `xp_audit_daily` n'est pas
 lisible par les rôles client. `pg_graphql` n'est pas installé dans le projet
 observé et n'a aucun consommateur runtime dans le dépôt ; la configuration
@@ -279,6 +279,35 @@ signed webhook
 
 Une catégorie d'accès doit être reliée à une capacité et à son scope minimal,
 pas uniquement à une comparaison de rôle.
+
+### Fichiers importés et pièces jointes
+
+Les métadonnées fournies par le client (extension et MIME) ne prouvent pas le
+contenu. Chaque import conserve son parseur métier et ses limites de taille,
+structure et quantité ; les corps HTTP multipart sont bornés avant le parsing
+du formulaire. Les uploads d'images utilisent les signatures ou le décodage
+réel du format dans leur owner serveur. Un fichier stocké comme pièce jointe
+opaque n'est pas présenté comme un import validé.
+
+| Format / usage | Validation propriétaire actuelle |
+| --- | --- |
+| GPX | Parseur XML strict, refus des déclarations externes, extension/MIME et limite de 5 Mo ; route SPOGOMI multipart bornée à 6 Mio. |
+| CSV / TSV, XLS / XLSX / ODS | Import roster SPOGOMI limité à 5 Mio, contrôles de format et limites de lignes/colonnes ; routes d'aperçu et confirmation bornées à 6 Mio. |
+| JSON d'actions admin | Schéma d'import et corps borné à 8 000 000 octets. |
+| JSON Personal AI | Corps borné à 16 000 000 octets et schéma de lignes limité. |
+| CSV de la feuille Google admin (script local) | Téléchargement borné à 16 Mio, parseur CSV et rejet des réponses HTML/non exploitables. |
+| PDF Personal AI | Lecture PDF bornée à 5 Mo et 1 à 20 pages ; aucun OCR. |
+| Photos des flux upload dédiés | Limites d'upload, contrôle serveur du type réel et décodage d'image selon l'owner du flux. |
+| Pièces jointes de chat | Upload privé sous RLS et plafond Storage de 8 MiB ; contenu conservé comme pièce jointe opaque, non importée ni interprétée. |
+
+Magika n'est pas une validation métier et ne remplace ni parseur strict,
+signature binaire, décodage ni bornes. Son évaluation sur des fixtures
+synthétiques n'a pas démontré de gain exploitable face aux contrôles propres
+aux imports acceptés ; il a aussi classé certains fichiers binaires
+malformés/tronqués comme texte générique. Son runtime Python ajoute une
+dépendance volumineuse et la distribution JavaScript repose sur TensorFlow.js.
+Ne pas l'ajouter aux bundles client ou runtime serverless sans mesure
+représentative démontrant un avantage sur les contrôles natifs.
 
 ## Requêtes sortantes serveur
 
