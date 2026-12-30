@@ -3,7 +3,7 @@ import type {
   ActionFormalitiesFacts,
   FormalitiesOfficialSource,
   FormalityRequirementStatus,
-} from "./qualification";
+} from "./qualification-contract";
 import type {
   AdministrativeFormalityRule,
   AdministrativeRuleContract,

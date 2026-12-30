@@ -7,30 +7,9 @@ import type {
   FormalityProcedureKind,
   FormalityRequirementStatus,
   FormalitiesAuthorityKind,
-} from "./qualification";
-
-export type FormalityRuleScope =
-  | {
-      kind: "national";
-      countryCode: "FR";
-    }
-  | {
-      kind: "department";
-      countryCode: "FR";
-      departmentCode: string;
-    }
-  | {
-      kind: "commune";
-      countryCode: "FR";
-      codeInsee: string;
-    }
-  | { kind: "epci"; countryCode: "FR"; epciCode: string }
-  | { kind: "arrondissement"; countryCode: "FR"; communeCode: string; arrondissementCode: string }
-  | {
-      kind: "special_territory";
-      countryCode: "FR";
-      code: string;
-    };
+  FormalityRuleScope,
+} from "./qualification-contract";
+export type { FormalityRuleScope } from "./qualification-contract";
 
 export type AdministrativeRuleContract = {
   authority: {

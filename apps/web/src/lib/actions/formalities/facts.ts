@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isMetropolitanCommune, isMetropolitanDepartment } from "./metropolitan-contacts-contract";
 import type { ResolvedActionTerritory } from "@/lib/geo/action-territory-resolver";
+import { parseCountryCode } from "@/lib/user-location-preference";
 import type {
   ActionFormalitiesFacts,
   FormalitiesTerritory,
@@ -10,7 +11,15 @@ export const actionFormalitiesFactsSchema = z
   .object({
     territory: z
       .object({
-        countryCode: z.literal("FR"),
+        countryCode: z.string().nullable().default(null).transform((value) => value === null ? null : parseCountryCode(value)),
+        locationStatus: z.enum(["unknown", "country_selected", "administrative_area_resolved", "uncertain"]).optional(),
+        administrativeAreas: z.array(z.object({
+          source: z.enum(["organizer_selected", "geo.api.gouv.fr", "persisted_department"]),
+          type: z.enum(["country", "region", "department", "commune", "epci", "arrondissement"]),
+          code: z.string().trim().min(1).max(40),
+          label: z.string().trim().min(1).max(120),
+          parentCode: z.string().max(40).nullable(),
+        }).strict()).max(8).optional(),
         jurisdictionEvidence: z.literal("metropolitan_point").optional(),
         code: z.string().trim().min(1).max(40),
         label: z.string().trim().min(1).max(120),
@@ -158,7 +167,93 @@ function buildTerritoryCode(departmentCode: string, isParis: boolean): string {
   return departmentCode ? `FR-${departmentCode}` : "FR-unknown";
 }
 
+function buildAdministrativeAreas(
+  countryCode: string | null,
+  explicitCountryCode: string | null,
+  resolved: ResolvedActionTerritory | null | undefined,
+  hasCountryConflict: boolean,
+): FormalitiesTerritory["administrativeAreas"] {
+  const areas: NonNullable<FormalitiesTerritory["administrativeAreas"]> = [];
+  if (countryCode) {
+    areas.push({
+      source: explicitCountryCode ? "organizer_selected" : "geo.api.gouv.fr",
+      type: "country",
+      code: countryCode,
+      label: countryCode,
+      parentCode: null,
+    });
+  }
+  if (countryCode !== "FR" || hasCountryConflict || !resolved) return areas;
+  const hierarchy = [
+    { type: "region", area: resolved.region, parentCode: "FR" },
+    { type: "department", area: resolved.department, parentCode: resolved.region?.code ?? "FR" },
+    { type: "commune", area: resolved.commune, parentCode: resolved.department?.code ?? null },
+    { type: "epci", area: resolved.epci, parentCode: resolved.commune?.code ?? null },
+    { type: "arrondissement", area: resolved.arrondissement, parentCode: resolved.commune?.code ?? null },
+  ] as const;
+  for (const { type, area, parentCode } of hierarchy) {
+    if (area) areas.push({ source: resolved.source, type, code: area.code, label: area.name, parentCode });
+  }
+  return areas;
+}
+
+function resolveFormalitiesCountry(params: {
+  actionCountryCode?: string | null;
+  resolvedPoint?: boolean;
+  resolvedTerritory?: ResolvedActionTerritory | null;
+}) {
+  const explicitCountryCode = parseCountryCode(params.actionCountryCode);
+  const hasExplicitCountryValue = Boolean(params.actionCountryCode?.trim());
+  const resolvedCountry = params.resolvedPoint && params.resolvedTerritory?.source === "geo.api.gouv.fr" ? "FR" : null;
+  return {
+    countryCode: hasExplicitCountryValue ? explicitCountryCode : resolvedCountry,
+    explicitCountryCode,
+    hasConflict: hasExplicitCountryValue && (!explicitCountryCode || Boolean(resolvedCountry && explicitCountryCode !== resolvedCountry)),
+  };
+}
+
+function deriveJurisdictionEvidence(
+  countryCode: string | null,
+  hasCountryConflict: boolean,
+  resolvedPoint: boolean | undefined,
+  resolved: ResolvedActionTerritory | null | undefined,
+): "metropolitan_point" | undefined {
+  if (countryCode !== "FR" || hasCountryConflict || !resolvedPoint || resolved?.source !== "geo.api.gouv.fr") return undefined;
+  if (!isMetropolitanCommune(resolved.commune?.code) || !isMetropolitanDepartment(resolved.department?.code)) return undefined;
+  return "metropolitan_point";
+}
+
+function buildFrenchTerritoryParts(
+  countryCode: string | null,
+  resolved: ResolvedActionTerritory | null | undefined,
+  department: { code: string; name: string },
+  isParis: boolean,
+): Pick<FormalitiesTerritory, "code" | "label" | "commune" | "department" | "region" | "specialTerritory" | "epci" | "arrondissement"> {
+  if (countryCode !== "FR") {
+    return {
+      code: countryCode ?? "unknown",
+      label: countryCode ? `${countryCode} — localisation administrative à préciser` : "Territoire à préciser",
+      commune: null,
+      department: null,
+      region: null,
+      specialTerritory: null,
+      arrondissement: null,
+    };
+  }
+  return {
+    code: buildTerritoryCode(department.code, isParis),
+    label: buildTerritoryLabel(resolved, department.name, isParis),
+    commune: buildCommuneTerritoryPart(resolved),
+    department: buildDepartmentTerritoryPart(department.code, department.name),
+    region: buildRegionTerritoryPart(resolved),
+    specialTerritory: buildSpecialTerritoryPart(resolved, isParis),
+    ...(resolved?.epci ? { epci: { code: resolved.epci.code, label: resolved.epci.name } } : {}),
+    arrondissement: resolved?.arrondissement ? { code: resolved.arrondissement.code, label: resolved.arrondissement.name } : null,
+  };
+}
+
 function buildFormalitiesTerritory(params: {
+  actionCountryCode?: string | null;
   departmentCode?: string | null;
   departmentName?: string | null;
   resolvedTerritory?: ResolvedActionTerritory | null;
@@ -167,22 +262,20 @@ function buildFormalitiesTerritory(params: {
   const resolved = params.resolvedTerritory;
   const department = resolveDepartment(params);
   const isParis = isParisTerritory(resolved, department.code);
+  const country = resolveFormalitiesCountry({ ...params, resolvedTerritory: resolved });
+  const countryCode = country.countryCode;
+  const frenchParts = buildFrenchTerritoryParts(countryCode, resolved, department, isParis);
+  const administrativeAreas = buildAdministrativeAreas(countryCode, country.explicitCountryCode, resolved, country.hasConflict);
 
   return {
-    countryCode: "FR",
-    ...(params.resolvedPoint && resolved?.source === "geo.api.gouv.fr" &&
-      isMetropolitanCommune(resolved.commune?.code) && isMetropolitanDepartment(resolved.department?.code)
+    countryCode,
+    locationStatus: country.hasConflict ? "uncertain" : resolved?.source === "geo.api.gouv.fr"
+      ? "administrative_area_resolved"
+      : countryCode ? "country_selected" : "unknown",
+    ...(administrativeAreas?.length ? { administrativeAreas } : {}),
+    ...(deriveJurisdictionEvidence(countryCode, country.hasConflict, params.resolvedPoint, resolved)
       ? { jurisdictionEvidence: "metropolitan_point" as const } : {}),
-    code: buildTerritoryCode(department.code, isParis),
-    label: buildTerritoryLabel(resolved, department.name, isParis),
-    commune: buildCommuneTerritoryPart(resolved),
-    department: buildDepartmentTerritoryPart(department.code, department.name),
-    region: buildRegionTerritoryPart(resolved),
-    specialTerritory: buildSpecialTerritoryPart(resolved, isParis),
-    ...(resolved?.epci ? { epci: { code: resolved.epci.code, label: resolved.epci.name } } : {}),
-    arrondissement: resolved?.arrondissement
-      ? { code: resolved.arrondissement.code, label: resolved.arrondissement.name }
-      : null,
+    ...frenchParts,
   };
 }
 
@@ -193,6 +286,7 @@ export function snapshotFormalitiesFacts(
 }
 
 export function deriveActionFormalitiesFacts(params: {
+  actionCountryCode?: string | null;
   departmentCode?: string | null;
   departmentName?: string | null;
   resolvedTerritory?: ResolvedActionTerritory | null;

@@ -76,6 +76,14 @@ describe("validateActionFormalitiesForPublication", () => {
     resolveActionTerritoryMock.mockResolvedValue(verifiedParisTerritory);
   });
 
+  it("invalidates a previous location dependency when the selected action country changes", () => {
+    const frenchAction = { ...buildAction(null), preparation_data: { actionCountryCode: "FR" } };
+    const belgianAction = { ...buildAction(null), preparation_data: { actionCountryCode: "BE" } };
+
+    expect(buildFormalitiesActionDependencies(frenchAction, factsWithRequiredFormality.territory).locationFingerprint)
+      .not.toBe(buildFormalitiesActionDependencies(belgianAction, factsWithRequiredFormality.territory).locationFingerprint);
+  });
+
   it("blocks approval when a required formalité is not sent", async () => {
     const workflow = buildWorkflow();
     const action = buildAction(workflow);

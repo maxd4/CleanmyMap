@@ -41,6 +41,7 @@ export async function deriveActionFormalitiesFactsFromAction(
   const fallback = deriveActionFormalitiesFacts({
     departmentCode: action.department_code,
     departmentName: action.department_name,
+    actionCountryCode: action.preparation_data?.actionCountryCode,
     resolvedTerritory,
     resolvedPoint: action.derived_geometry_kind === "point",
     plannedObjective: action.preparation_data?.plannedObjective,
@@ -82,7 +83,7 @@ function buildFormalitiesLocationFingerprint(
     | "department_name"
     | "derived_geometry_kind"
     | "derived_geometry_geojson"
-  >,
+  > & { preparation_data?: ActionRow["preparation_data"] },
 ): string {
   const geometry = action.derived_geometry_geojson
     ? (() => {
@@ -96,6 +97,9 @@ function buildFormalitiesLocationFingerprint(
   return createHash("sha256")
     .update(JSON.stringify({
       locationLabel: typeof action.location_label === "string" ? action.location_label.trim() : null,
+      ...(action.preparation_data?.actionCountryCode
+        ? { actionCountryCode: action.preparation_data.actionCountryCode }
+        : {}),
       latitude: action.latitude,
       longitude: action.longitude,
       departmentCode: action.department_code,
@@ -117,7 +121,7 @@ export function buildFormalitiesActionDependencies(
     | "department_name"
     | "derived_geometry_kind"
     | "derived_geometry_geojson"
-  >,
+  > & { preparation_data?: ActionRow["preparation_data"] },
   territory: ActionFormalitiesFacts["territory"],
 ) {
   return {

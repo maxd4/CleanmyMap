@@ -39,24 +39,33 @@ export type FormalitiesWorkflowTransition = {
 };
 export type FormalitiesTransitionKind = FormalitiesWorkflowTransition["kind"];
 
+type TransitionProcedureKind = ActionFormalitiesQualification["formalities"][number]["procedureKind"];
+
+function transitionsAfterSent(procedureKind: TransitionProcedureKind): FormalitiesTransitionKind[] {
+  if (procedureKind === "city_aot" || procedureKind === "police_authorization" || procedureKind === "other_manager") {
+    return ["record_receipt", "record_authorization", "record_refusal"];
+  }
+  return ["record_receipt"];
+}
+
+function transitionsAfterReceipt(procedureKind: TransitionProcedureKind): FormalitiesTransitionKind[] {
+  if (procedureKind === "city_aot" || procedureKind === "police_authorization" || procedureKind === "other_manager") {
+    return ["record_authorization", "record_refusal"];
+  }
+  return ["record_refusal"];
+}
+
 /** The server supplies the same legal workflow choices to Web and native clients. */
 export function availableFormalitiesTransitions(
-  formality: Pick<ActionFormalitiesQualification["formalities"][number], "procedureKind">,
+  formality: Pick<ActionFormalitiesQualification["formalities"][number], "id" | "procedureKind">,
   progress: ActionFormalityProgress | undefined,
 ): FormalitiesTransitionKind[] {
+  if (formality.id === "territory-formality-ruleset-unavailable") return [];
   if (!progress?.active || !progress.validForQualification) return ["mark_prepared"];
   if (progress.userStatus === "not_started" || progress.userStatus === "refused") return ["mark_prepared"];
   if (progress.userStatus === "prepared") return ["declare_sent"];
-  if (progress.userStatus === "sent") {
-    return formality.procedureKind === "city_aot" || formality.procedureKind === "police_authorization" || formality.procedureKind === "other_manager"
-      ? ["record_receipt", "record_authorization", "record_refusal"]
-      : ["record_receipt"];
-  }
-  if (progress.userStatus === "receipt_received") {
-    return formality.procedureKind === "city_aot" || formality.procedureKind === "police_authorization" || formality.procedureKind === "other_manager"
-      ? ["record_authorization", "record_refusal"]
-      : ["record_refusal"];
-  }
+  if (progress.userStatus === "sent") return transitionsAfterSent(formality.procedureKind);
+  if (progress.userStatus === "receipt_received") return transitionsAfterReceipt(formality.procedureKind);
   return [];
 }
 

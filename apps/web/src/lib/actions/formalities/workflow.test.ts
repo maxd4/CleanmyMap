@@ -63,6 +63,23 @@ function sentParisFormalitiesWorkflow(actionDependencies?: {
   return { facts, qualification, sent: policeAuthorized };
 }
 
+describe("unknown international territory workflow", () => {
+  it("does not offer or record administrative send/authorization transitions without a verified ruleset", () => {
+    const facts = deriveActionFormalitiesFacts({ actionCountryCode: "BE" });
+    const qualification = qualifyActionFormalities(facts);
+    const workflow = buildFormalitiesWorkflowState({ facts, qualification });
+    const formality = qualification.formalities[0];
+
+    expect(formality).toMatchObject({
+      id: "territory-formality-ruleset-unavailable",
+      requirementStatus: "unknown",
+      source: null,
+    });
+    if (!formality) throw new Error("Unavailable territory formality was not generated");
+    expect(availableFormalitiesTransitions(formality, workflow.progress[0])).toEqual([]);
+  });
+});
+
 describe("formalities workflow", () => {
   it("starts every newly qualified formality as not_started and keeps the blocking policy pure", () => {
     const facts = parisFacts();
