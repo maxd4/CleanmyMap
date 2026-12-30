@@ -7,6 +7,7 @@ import ts from "typescript";
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/i;
 const SEARCH_GLOBS = ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx"];
 const SKIP_PARTS = new Set(["node_modules", ".next", "coverage", "artifacts", "vendor", "dist", "build"]);
+const NEXT_APP_PAGE_EXPORTS = new Set(["default", "dynamic", "dynamicParams", "fetchCache", "generateMetadata", "generateStaticParams", "generateViewport", "maxDuration", "metadata", "preferredRegion", "revalidate", "runtime", "viewport"]);
 const CONFIG_OPTIONS = new Map();
 
 function within(root, file) {
@@ -16,6 +17,10 @@ function within(root, file) {
 
 function normalized(file) {
   return path.normalize(file).replaceAll("\\", "/");
+}
+
+function isNextAppPage(file) {
+  return /(?:^|\/)app\/(?:[^/]+\/)*page\.(?:[cm]?[jt]sx?)$/i.test(normalized(file));
 }
 
 function configOptions(root, importer) {
@@ -187,7 +192,8 @@ function isExported(node) {
 }
 
 function addNamedDeclarationExports(statement, exports) {
-  if (!isExported(statement) || !statement.name) return;
+  const isDefaultExport = (statement.modifiers ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
+  if (!isExported(statement) || isDefaultExport || !statement.name) return;
   exports.add(statement.name.text);
 }
 
@@ -304,6 +310,7 @@ export function detectNewDeadExports({ root = process.cwd(), files = [], baseRef
     try { sourceByFile.set(absolute, sourceFile(absolute, fs.readFileSync(absolute, "utf8"))); } catch { /* unreadable candidates are not evidence of use */ }
   }
   const findings = additions.filter(({ file, name }) => {
+    if (isNextAppPage(file) && NEXT_APP_PAGE_EXPORTS.has(name)) return false;
     const target = path.resolve(root, file);
     return ![...sourceByFile].some(([importer, source]) => importer !== target
       && importsTargetExport(source, importer, target, new Set([name]), root));

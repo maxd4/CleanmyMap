@@ -167,6 +167,17 @@ test("dead-code delta blocks a new unused export and accepts a direct consumer",
   assert.equal(used.status, "PASS");
 });
 
+test("dead-code delta accepts exports consumed by the Next app page runtime", (t) => {
+  const root = repository(t);
+  write(root, "README.md", "baseline\n");
+  const baseRef = baseCommit(root, ["README.md"]);
+  const page = "apps/web/src/app/(app)/admin/relations-institutionnelles/page.tsx";
+  write(root, page, "export const dynamic = 'force-dynamic';\nexport const metadata = { robots: { index: false } };\nexport default function Page() { return null; }\n");
+  const result = detectNewDeadExports({ root, files: [page], baseRef, searchRunner: searchSourceFilesByName });
+  assert.equal(result.status, "PASS");
+  assert.deepEqual(result.findings, []);
+});
+
 test("coverage floor distinguishes not applicable, unmeasured, exact floor and below-floor", () => {
   assert.equal(evaluateCoverageFloor({ files: ["scripts/checks/tool.mjs"] }).status, "NOT_APPLICABLE");
   const file = "apps/web/src/lib/value.ts";

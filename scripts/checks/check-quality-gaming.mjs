@@ -363,14 +363,16 @@ function detectClones(records) {
 
 function detectDeadCode(records) {
   const findings = [];
+  const bareVoidSymbol = /\bvoid\s+([A-Za-z_$][\w$]*)\b(?!\s*(?:\(|\.|\[))/g;
   const fakeConsumers = new Set(records.flatMap((record) => record.addedLines.flatMap((line) => [
-    ...[...line.matchAll(/\bvoid\s+([A-Za-z_$][\w$]*)/g)].map((match) => match[1]),
+    ...[...line.matchAll(bareVoidSymbol)].map((match) => match[1]),
     ...[...line.matchAll(/\bexpect\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*\.\s*toBeDefined\s*\(\s*\)/g)].map((match) => match[1]),
   ])));
   for (const record of records) {
     if (!SOURCE_EXTENSIONS.test(record.path)) continue;
     for (const [index, line] of record.addedLines.entries()) {
-      if (/\bvoid\s+[A-Za-z_$][\w$]*/.test(line)) {
+      if (bareVoidSymbol.test(line)) {
+        bareVoidSymbol.lastIndex = 0;
         findings.push(makeFinding("dead-code", "artificial-void-consumer", record, null, "Référence `void symbol` ajoutée; vérifier qu’elle ne sert qu’à masquer un export inutilisé.", `added-line=${index + 1}`));
       }
       if (/\bexpect\s*\([^)]*\)\s*\.\s*toBeDefined\s*\(\s*\)/.test(line)) {

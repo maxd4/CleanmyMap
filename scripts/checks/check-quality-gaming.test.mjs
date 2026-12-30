@@ -161,6 +161,9 @@ test("detects artificial dead-code consumers and defined-only tests", () => {
   const reexport = record("apps/web/src/lib/index.ts", ["export { helper } from './helper';"]);
   const fakeImport = record("apps/web/src/lib/index.test.ts", ["import { helper } from './index';", "void helper;"]);
   assert.equal(has(analyzeQualityGaming([reexport, fakeImport]), "dead-code", "re-export-with-fake-consumer"), true);
+
+  const intentionalCalls = record("apps/web/src/lib/effects.ts", ["void load();", "void client.refresh();"]);
+  assert.equal(analyzeQualityGaming([intentionalCalls]).findings.some((finding) => finding.family === "dead-code"), false);
 });
 
 test("detects type suppressions and swallowed catches, but accepts logged rethrows and justified exceptions", () => {

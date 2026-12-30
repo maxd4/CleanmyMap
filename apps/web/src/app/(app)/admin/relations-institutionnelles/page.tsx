@@ -14,7 +14,7 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function InstitutionalRelationsAdminPage() {
+async function InstitutionalRelationsAdminPage() {
   const access = await requireAdminAccess();
   if (!access.ok) {
     redirect("/");
@@ -27,3 +27,5 @@ export default async function InstitutionalRelationsAdminPage() {
     </div>
   );
 }
+
+export default InstitutionalRelationsAdminPage;

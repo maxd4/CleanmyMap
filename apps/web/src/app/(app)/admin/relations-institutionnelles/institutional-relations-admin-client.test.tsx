@@ -77,10 +77,10 @@ describe("InstitutionalRelationsAdminClient", () => {
     const verifyButton = Array.from(container.querySelectorAll("button")).find(
       (b) => b.textContent === "Vérifier",
     );
-    expect(verifyButton).toBeDefined();
+    if (!verifyButton) throw new Error("Le bouton Vérifier est absent.");
 
     await act(async () => {
-      verifyButton?.click();
+      verifyButton.click();
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
