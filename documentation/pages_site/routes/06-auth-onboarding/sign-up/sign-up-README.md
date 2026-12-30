@@ -14,9 +14,11 @@
 - **Objectif utilisateur principal** : Créer un compte CleanMyMap puis accéder à sa configuration initiale.
 - **Action principale attendue** : S'inscrire via Clerk ou basculer vers `/sign-in` pour reprendre un compte existant.
 - **Retour contextuel** : `redirect_url` est validé comme destination interne et
-  conservé pendant `/onboarding/localisation`, puis `/onboarding` reprend la
-  page d'origine après la configuration obligatoire. Le lien vers la connexion
-  conserve aussi le pathname, les paramètres, le hash et le referral éventuel.
+  conservé pendant l'alias de compatibilité `/onboarding/localisation`, qui
+  redirige en `308` vers `/onboarding` en transmettant `next` et `ref`. La page
+  canonique reprend la destination après la configuration obligatoire. Le lien
+  vers la connexion conserve aussi le pathname, les paramètres, le hash et le
+  referral éventuel.
 - **Palette attendue** : canvas emerald sobre (`bg-emerald-50/40`),
   panneau éditorial vert profond compact (35–40 % desktop) et panneau
   formulaire blanc dominant (60–65 % desktop) avec CTA emerald (`#059669`)
