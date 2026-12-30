@@ -5,10 +5,8 @@ import type {
   ActionVisionEstimate,
   ActionWasteMeasurementMethod,
 } from "@/lib/actions/types";
-import {
-  hasCigaretteButtsMeasurement,
-  type ActionCigaretteButtsMeasurements,
-} from "@/lib/waste/cigarette-butts";
+import { hasCigaretteButtsMeasurement } from "@/lib/waste/cigarette-butts-user-normalization";
+import type { ActionCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts";
 import {
   hasVolunteerCategoryData,
   normalizeVolunteerParticipation,
