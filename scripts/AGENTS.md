@@ -104,6 +104,13 @@ Avant toute création d’un commit attribué, lancer `npm run check:lot-quality
 
 Si un autre `check:lot-quality` est déjà actif sur le checkout, ne jamais l’interrompre ni demander l’autorisation de le tuer : avancer sur une vérification légère non concurrente ou attendre sa fin avant de lancer le sien.
 
+Si check:lot-quality échoue sur un lot volumineux pour pression mémoire, OOM,
+timeout ou sortie V8 vide (sans finding de code/test réel), scinder de sa propre
+initiative le lot en sous-lots cohérents autonomes (par exemple 6 à 15 fichiers)
+et publier chaque sous-lot uniquement après PASS complet de son propre
+check:lot-quality. Aucun gate, contrôle de sécurité ou vrai échec de test ne
+peut être contourné.
+
 Pour les gros lots, garder `--files` limité à l’inventaire attribué, sans ajouter les fichiers devenus dirty ensuite; `LOT_QUALITY_TIMINGS=1` affiche les durées des moteurs sans changer le verdict ni la sortie par défaut. Les moteurs ESLint ciblés peuvent tourner en parallèle, mais l’analyse typée différentielle s’exécute après eux et ne relit la base que pour les fichiers modifiés qui ont encore un finding `TYPE_SAFETY` après changement.
 
 - Distinguer `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`, `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE`. Réutiliser une preuve uniquement si ses entrées correspondent.
