@@ -32,7 +32,7 @@ flowchart LR
   B4 --> FUNDING["/sections/funding"]
 
   B5 --> COMPRENDRE["/learn/comprendre"]
-  B5 --> QUIZ["/learn/sentrainer"]
+  B5 --> QUIZ["/learn/s-entrainer"]
   B5 --> PRATIQUES["/learn/bonnes-pratiques"]
   B5 --> ECOLE["/learn/ecole"]
 ```
@@ -42,8 +42,8 @@ flowchart LR
 - Auth & Onboarding : `/sign-in`, `/sign-up`, `/onboarding`, `/onboarding/localisation`
 - Institutionnel & Légal : `/contact`, `/conditions-*`, `/mentions-legales`, `/politique-*`, `/en`
 - Système & Utilitaires : `/reglages`, `/preview/actions/new`, `/error/429`
-- Admin & Super-admin : `/admin`, `/admin/forms`, `/admin/services`, `/admin/godmode`
-- Print & Export : `/prints/report`
+- Admin & Super-admin : `/admin`, `/admin/forms`, `/admin/services`, `/admin/console`
+- Print & Export : `/impressions/rapport`
 
 ## Correspondance bloc -> usage
 

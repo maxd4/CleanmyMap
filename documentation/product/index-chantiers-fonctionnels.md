@@ -352,7 +352,7 @@ Les lignes de la feuille **Rubriques** sont routées ci-dessous vers leur surfac
 | 23 Données publiques | **CURRENT** : `/sections/open-data` ; la licence et les données exposées sont celles des owners open-data/juridique actuels, pas les options non arbitrées du classeur. |
 | 25 Vulgarisation | **CURRENT** : `/learn/comprendre` ; les propositions pédagogiques supplémentaires restent dans le backlog Apprendre. |
 | 26 Tri, compost, comportements | **CURRENT** : `/learn/bonnes-pratiques` ; partenariat externe non présumé. |
-| 27 S'entraîner | **CURRENT** : `/learn/sentrainer` ; répétition espacée et ajouts de thèmes restent à requalifier dans l'owner Apprendre. |
+| 27 S'entraîner | **CURRENT** : `/learn/s-entrainer` ; répétition espacée et ajouts de thèmes restent à requalifier dans l'owner Apprendre. |
 | 30 Footer et contenus légaux | **CURRENT** : routes légales et contact recensés dans [INDEX.md](../pages_site/INDEX.md) ; cookies, mentions et politique suivent leurs owners spécialisés. |
 | 31 Homepage | **CURRENT** : `/` dans [INDEX.md](../pages_site/INDEX.md) et sa fiche page. |
 
