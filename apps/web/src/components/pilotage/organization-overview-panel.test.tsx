@@ -22,7 +22,16 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi
 
 describe("organization overview", () => {
   it("loads canonical report projections only while active and presents shortcuts and progress accessibly", async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => { void _input; void _init; return new Response(JSON.stringify({ actions: 1, massDeclaredKg: { value: 4 }, participationsCumulative: { value: 3 }, annual: { "2026": { actions: 1 } } }), { status: 200 }); });
+    const fetchMock = vi.fn(async (...args: Parameters<typeof fetch>) => {
+      expect(args[1]?.cache).toBe("no-store");
+      return new Response(JSON.stringify({
+        actions: 1,
+        massDeclaredKg: { value: 4, known: 1, total: 1, coverage: 1 },
+        participationsCumulative: { value: 3 },
+        annual: { "2026": { actions: 1 } },
+        provenance: { massDeclaredKg: { counts: { measured: 1 } } },
+      }), { status: 200 });
+    });
     vi.stubGlobal("fetch", fetchMock);
     const onOpen = vi.fn();
     await act(async () => root.render(<OrganizationOverviewPanel active locale="fr" organizationId={orgId} workspace={base} onOpen={onOpen} />));
@@ -33,10 +42,23 @@ describe("organization overview", () => {
     expect(host.textContent).toContain("Demain");
     expect(host.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("50");
     expect(host.textContent).toContain("Participations cumulées (pas des personnes uniques)");
+    expect(host.textContent).toContain("Tableau de bord RSE");
+    expect(host.textContent).toContain("Couverture: 100% · 1/1");
+    expect(host.textContent).toContain("massDeclaredKg: measured (1)");
     expect(host.textContent).toContain("Collectes terminées par année");
     expect(host.textContent).toContain("2026");
-    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Gérer les campagnes")?.click());
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Suivre campagnes et soutien")?.click());
     expect(onOpen).toHaveBeenCalledWith("campaigns");
+    const dates = [...host.querySelectorAll<HTMLInputElement>('input[type="date"]')];
+    expect(dates).toHaveLength(2);
+    await act(async () => {
+      const endInput = dates[1];
+      if (!endInput) throw Error("end date missing");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(endInput, "2026-06-30");
+      endInput.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const latestRequest = JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body)) as { scope: { to: string } };
+    expect(latestRequest.scope.to).toBe("2026-06-30");
   });
 
   it("does not request private reports while the overview is inactive and shows a safe failure", async () => {
@@ -51,7 +73,13 @@ describe("organization overview", () => {
 });
 
   it("shows empty states, unknown values, no-target campaigns, and hides site comparison from members", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ actions: 0, annual: {}, massDeclaredKg: null, participationsCumulative: { value: null } }), { status: 200 }));
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      actions: 0,
+      annual: {},
+      massDeclaredKg: null,
+      participationsCumulative: { value: null },
+      butts: { value: null, known: 0, total: 0, coverage: null },
+    }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const workspace: OrganizationWorkspace = {
       ...base, role: "member", actions: [], sites: [{ id: siteId, name: "Nord", archived_at: null }],
@@ -61,6 +89,8 @@ describe("organization overview", () => {
     expect(host.textContent).toContain("Aucune prochaine collecte sur cette page.");
     expect(host.textContent).toContain("Aucune collecte terminée admissible sur cette période.");
     expect(host.textContent).toContain("Inconnu");
+    expect(host.textContent).toContain("Mégots");
+    expect(host.textContent).not.toContain("Mégots0");
     expect(host.querySelector('[role="progressbar"]')).toBeNull();
     expect(host.querySelector("select")).toBeNull();
     expect(host.textContent).toContain("2 collectes terminées admissibles");

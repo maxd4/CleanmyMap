@@ -23,7 +23,10 @@ describe("organization campaign panel", () => {
   it("shows server-derived progress, linked calendar entries, and a removable link", async () => {
     const onMutate = vi.fn();
     await act(async () => root.render(<OrganizationCampaignsPanel workspace={workspace()} locale="fr" busy={false} onMutate={onMutate} />));
+    expect(host.textContent).toContain("mécénat non financier");
+    expect(host.textContent).toContain("Aucun paiement n’est enregistré ici.");
     expect(host.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("50");
+    expect(host.textContent).toContain("État: En cours");
     expect(host.textContent).toContain("2026-03-01");
     await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Retirer")?.click());
     expect(onMutate).toHaveBeenCalledWith(orgId, { operation: "campaign_action", campaignId, actionId, remove: true });

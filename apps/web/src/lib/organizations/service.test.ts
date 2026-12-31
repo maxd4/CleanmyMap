@@ -110,6 +110,21 @@ describe("organization invitation identity boundary", () => {
 });
 
 describe("member organization projection", () => {
+  it("refuses an organization outside the authenticated actor's verified membership set", async () => {
+    const foreignOrganizationId = "00000000-0000-4000-8000-000000000099";
+    mocks.rpc.mockImplementation(async (name: string) => name === "list_my_organizations"
+      ? { data: [{ organization_id: organizationId, organization_name: "Entreprise Alpha", membership_id: requestId, member_role: "owner", state: "active" }], error: null }
+      : { data: null, error: null });
+    const { readOrganization, readOrganizationCampaignCalendar } = await import("./service");
+
+    await expect(readOrganization("role-entreprise-without-beta-membership", foreignOrganizationId, 0))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(readOrganizationCampaignCalendar("role-entreprise-without-beta-membership", foreignOrganizationId))
+      .rejects.toMatchObject({ status: 403 });
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.rpc).toHaveBeenCalledWith("list_my_organizations", { p_actor: "role-entreprise-without-beta-membership" });
+  });
+
   it("serves the scoped shared collection projection and team roster to an active member", async () => {
     mocks.rpc.mockImplementation(async (name: string) => {
       if (name === "list_my_organizations") return { data: [{ organization_id: organizationId, organization_name: "Entreprise Alpha", membership_id: "00000000-0000-4000-8000-000000000010", member_role: "member", state: "active" }], error: null };

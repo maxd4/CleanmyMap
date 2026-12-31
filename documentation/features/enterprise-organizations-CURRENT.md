@@ -96,11 +96,16 @@ non annulées et de provenance réelle, reliées par l'organisateur canonique ou
 `action_organizations`. Les totaux préservent `null` et zéro et indiquent la
 couverture. Aucun champ personnel ou texte libre n'est projeté.
 
-Le workspace présente Équipe, Collectes, Établissements, Campagnes, Bilans RSE,
+Le workspace présente Équipe, Collectes, Établissements, Campagnes et challenges, Bilans RSE,
 Opportunités, Communication et Vue d’ensemble. Les panneaux métier ne sont montés qu’à l’ouverture de leur
-onglet. La vue d’ensemble reprend le bilan agrégé Reports, les campagnes et les
-collectes du workspace; elle ne recalcule pas les indicateurs métier dans le
-navigateur. Les onglets utilisent la navigation clavier et gardent leurs états
+onglet. La vue d’ensemble est le tableau de bord RSE de l’organisation. Elle
+reprend la projection agrégée Reports sur une période sélectionnable, présente
+les actions admissibles, participations, masses déclarées et calculées, mégots
+et durées avec couverture et provenance lorsque disponibles, et conserve
+« inconnu » distinct de zéro. Ses raccourcis ouvrent les bilans privés, les
+établissements, les collectes, les campagnes et les opportunités publiques de
+soutien. Elle ne recalcule pas les indicateurs métier dans le navigateur. Les
+onglets utilisent la navigation clavier et gardent leurs états
 de chargement, d’erreur et d’absence de données.
 
 Les responsables autorisés créent, renomment et archivent les établissements.
@@ -116,7 +121,7 @@ Action et conserve les rattachements de campagne. Les RPC
 server-only, vérifient l’adhésion et le périmètre, enregistrent l’audit et
 acceptent les reprises idempotentes.
 
-Les campagnes réutilisent `organization_campaigns` et
+Les campagnes et challenges réutilisent `organization_campaigns` et
 `organization_campaign_actions`. Les états sont `draft → active → completed →
 archived`, avec archivage également possible depuis le brouillon; aucun état
 historique n’est supprimé. Les dates et objectifs campagne sont indépendants
@@ -127,7 +132,10 @@ ou par invitation. Une Action partagée entre plusieurs campagnes reste une
 seule ligne d’Action; les agrégats organisationnels la dédupliquent. Le
 calendrier des Actions rattachées est chargé à la demande via
 `GET /api/organizations?view=campaign_calendar`, réservé aux rôles owner et
-manager.
+manager. Les challenges d’engagement et le mécénat non financier utilisent ce
+suivi de campagnes et leurs actions explicitement rattachées; la progression
+ne compte que les Actions terminées et admissibles. Aucun versement, paiement,
+abonnement, avantage financier ni intégration Stripe n’est modélisé ou déduit.
 
 Les opportunités réutilisent le catalogue public canonique de l'annuaire et
 la projection `registration_opportunities` de `/api/actions/group-join`. Cette
@@ -152,7 +160,7 @@ disponibles; la vue Communication ne fabrique ni indicateur ni certification.
 - Les comptes Clerk supprimés sont signalés comme indisponibles dans l’interface de revue du mandat et ne peuvent pas être activés. Les identités d’adhésions existantes qui changent après bootstrap ne sont pas encore réconciliées automatiquement; les propriétaires peuvent révoquer une adhésion affichée.
 - Une organisation suspendue est refusée par les lectures et mutations métier; une surface administrateur pour visualiser l’état suspendu et réactiver une organisation n’est pas disponible.
 - La création, le rattachement atomique et le détachement audité possèdent des preuves PostgreSQL ciblées. Pour Reports, la migration stricte est appliquée; la réception du contrat SQL enrichi et du parcours authentifié PDF/CSV/historique, y compris la révocation pendant une livraison partagée, reste `PENDING` sur le candidat du présent lot. Les assertions roster 59, 62 et 66 ainsi que les comparaisons d'ensemble 60, 64 et 69 sont corrigées; le contrat de fondation a passé 83/83 assertions PostgreSQL sur `bf7b599aa7917ade285d9c75ca5204edb14c10ee` (run `46280839816`). L'annulation d'un rattachement campagne-action reste indisponible dans l'interface.
-- Les challenges restent `PLAN` tant qu’un besoin distinct des campagnes et une décision produit ne sont pas établis. Les extensions commerciales, la certification ESG et le reporting CSRD automatique restent hors périmètre.
+- Les challenges d’engagement et le mécénat non financier sont `CURRENT` dans le suivi des campagnes et actions rattachées décrit ci-dessus. Les paiements, versements, abonnements, Stripe, extensions commerciales, certification ESG et reporting CSRD automatique restent `PLAN`.
 - Les tests comportementaux locaux de pagination admissible, états d'opportunités, réponses désordonnées, PDF tardif, modes d'accès, révocation de lien et partage natif sont exécutés sur le candidat local du lot; ils ne valent ni preuve PostgreSQL, ni E2E authentifié. La campagne Clerk Development de réception de l'Annuaire, l'inscription, l'invitation/révocation, le QR et Reports reste `PENDING` jusqu'à son exécution sur le SHA publié. Les valeurs de couverture ciblée sont liées au SHA exact et aux fichiers instrumentés; elles ne valent ni couverture Web globale, ni preuve SQL, ni E2E. Les preuves PostgreSQL et navigateur doivent rester attribuées au SHA exact; une dispatch ciblée en cours ou une tentative échouée ne vaut pas réception navigateur.
 - Aucun test mutatif n’est lancé sur la base liée ou en production. La vérification liée a été strictement en lecture seule (`REMOTE_WRITES: NONE`).
 

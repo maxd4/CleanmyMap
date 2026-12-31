@@ -6,6 +6,14 @@ import { organizationCampaignCalendarSchema, type OrganizationWorkspace } from "
 
 type Command = (organizationId: string, command: Record<string, unknown>) => void;
 
+function campaignStateLabel(state: "draft" | "active" | "completed" | "archived", locale: "fr" | "en") {
+  const labels = {
+    en: { draft: "Draft", active: "Active", completed: "Completed", archived: "Archived" },
+    fr: { draft: "Brouillon", active: "En cours", completed: "Terminée", archived: "Archivée" },
+  };
+  return labels[locale][state];
+}
+
 export function OrganizationCampaignsPanel({ workspace, locale, busy, onMutate, active = true }: {
   workspace: OrganizationWorkspace;
   locale: "fr" | "en";
@@ -24,8 +32,24 @@ export function OrganizationCampaignsPanel({ workspace, locale, busy, onMutate, 
   const [calendarErrorOrganization, setCalendarErrorOrganization] = useState("");
   const en = locale === "en";
   const text = en
-    ? { title: "Campaigns", create: "Create draft", name: "Name", start: "Starts", end: "Ends", target: "Optional target", save: "Save campaign", cancel: "Cancel", activate: "Activate", complete: "Close", archive: "Archive", edit: "Edit", all: "Choose", action: "Eligible collection", add: "Add to campaign", remove: "Remove", calendar: "Collection calendar", noActions: "No linked collections.", partial: "Partial list.", progress: "eligible completed collections", status: "State", period: "Campaign period", loading: "Loading campaign calendar…", error: "Campaign calendar unavailable." }
-    : { title: "Campagnes", create: "Créer un brouillon", name: "Nom", start: "Début", end: "Fin", target: "Objectif facultatif", save: "Enregistrer la campagne", cancel: "Annuler", activate: "Activer", complete: "Clôturer", archive: "Archiver", edit: "Modifier", all: "Choisir", action: "Collecte admissible", add: "Ajouter à la campagne", remove: "Retirer", calendar: "Calendrier des collectes", noActions: "Aucune collecte rattachée.", partial: "Liste partielle.", progress: "collectes terminées admissibles", status: "État", period: "Période de la campagne", loading: "Chargement du calendrier des campagnes…", error: "Calendrier des campagnes indisponible." };
+    ? {
+      title: "Campaigns, challenges and support",
+      intro: "Track engagement challenges and non-financial sponsorship through actions explicitly linked to this organization. No payment is recorded here.",
+      create: "Create draft", name: "Campaign or challenge name", start: "Starts", end: "Ends", target: "Optional action target",
+      save: "Save campaign", cancel: "Cancel", activate: "Activate", complete: "Close", archive: "Archive", edit: "Edit",
+      all: "Choose", action: "Eligible collection", add: "Add to campaign", remove: "Remove", calendar: "Collection calendar",
+      noActions: "No linked collections.", partial: "Partial list.", progress: "eligible completed collections", status: "State",
+      period: "Campaign period", loading: "Loading campaign calendar…", error: "Campaign calendar unavailable.",
+    }
+    : {
+      title: "Campagnes, challenges et soutien",
+      intro: "Suivez les challenges d’engagement et le mécénat non financier à partir des actions explicitement rattachées à l’organisation. Aucun paiement n’est enregistré ici.",
+      create: "Créer un brouillon", name: "Nom de la campagne ou du challenge", start: "Début", end: "Fin", target: "Objectif facultatif en actions",
+      save: "Enregistrer la campagne", cancel: "Annuler", activate: "Activer", complete: "Clôturer", archive: "Archiver", edit: "Modifier",
+      all: "Choisir", action: "Collecte admissible", add: "Ajouter à la campagne", remove: "Retirer", calendar: "Calendrier des collectes",
+      noActions: "Aucune collecte rattachée.", partial: "Liste partielle.", progress: "collectes terminées admissibles", status: "État",
+      period: "Période de la campagne", loading: "Chargement du calendrier des campagnes…", error: "Calendrier des campagnes indisponible.",
+    };
   const canManage = workspace.role === "owner" || workspace.role === "manager";
   const actionsByCampaign = useMemo(() => new Map((calendar?.organizationId === workspace.id ? calendar.rows : []).map(row => [row.campaign_id, row])), [calendar, workspace.id]);
   const calendarLoading = active && canManage && calendar?.organizationId !== workspace.id && calendarErrorOrganization !== workspace.id;
@@ -50,6 +74,7 @@ export function OrganizationCampaignsPanel({ workspace, locale, busy, onMutate, 
 
   return <CmmCard className="space-y-4">
     <h2 className="font-bold">{text.title}</h2>
+    <p>{text.intro}</p>
     {calendarLoading ? <p role="status">{text.loading}</p> : null}{calendarError ? <p role="alert">{text.error}</p> : null}
     {canManage ? <form className="grid gap-3 md:grid-cols-2" onSubmit={event => { event.preventDefault(); command(null, "draft"); }}>
       <label className="grid gap-1">{text.name}<input value={title} required maxLength={120} onChange={event => setTitle(event.target.value)} /></label>
@@ -64,7 +89,7 @@ export function OrganizationCampaignsPanel({ workspace, locale, busy, onMutate, 
       const linked = actionsByCampaign.get(campaign.id);
       const values = { title: campaign.title, startsOn: campaign.starts_on, endsOn: campaign.ends_on, targetActions: campaign.target_actions === null ? "" : String(campaign.target_actions) };
       return <article key={campaign.id} className="space-y-3 rounded border border-border p-3">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{campaign.title}</h3><p>{campaign.starts_on} – {campaign.ends_on} · {campaign.completed_actions}{campaign.target_actions === null ? "" : ` / ${campaign.target_actions}`} {text.progress} · {campaign.state}</p></div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{campaign.title}</h3><p>{campaign.starts_on} – {campaign.ends_on} · {campaign.completed_actions}{campaign.target_actions === null ? "" : ` / ${campaign.target_actions}`} {text.progress} · {text.status}: {campaignStateLabel(campaign.state, locale)}</p></div>
           <div className="flex flex-wrap gap-2">{canManage && campaign.state === "draft" ? <>
             <button type="button" disabled={busy} onClick={() => setEditing({ id: campaign.id, title: values.title, startsOn: values.startsOn, endsOn: values.endsOn, target: values.targetActions })}>{text.edit}</button>
             <button type="button" disabled={busy} onClick={() => command(campaign.id, "active", values)}>{text.activate}</button>
