@@ -50,6 +50,7 @@ declare namespace NodeJS {
     NEXT_PUBLIC_SENTRY_ENVIRONMENT?: "production" | "preview" | "development";
     NEXT_PUBLIC_SUPABASE_ANON_KEY?: string;
     NEXT_PUBLIC_SUPABASE_URL?: string;
+    NEWSLETTER_UNSUBSCRIBE_SECRET?: string;
     NODE_ENV?: "development" | "production" | "test";
     ALLOW_LOCAL_ACTION_STORE_IN_PROD?: string;
     ALLOW_LOCAL_FILE_STORE_FALLBACK?: string;
