@@ -8,6 +8,16 @@ const questPostEvidence = [
 ] as const;
 
 export const questAuthorizationContract = {
+  "admin/quest/self-test": {
+    POST: {
+      expected: "Only the configured IMU owner can mutate their own quest test progression",
+      dimensions: ["authentication", "ownership", "audit"],
+      actual: "requireAuthenticatedAccess, fail-closed CLERK_IMU_OWNER_USER_ID equality, authenticated rate limit, strict Zod action body, server-derived owner id, service_role-only atomic RPC and before/after admin audit",
+      evidenceScope: "method",
+      handlerEvidence: ["requireAuthenticatedAccess", "authorizeQuestSelfTestOwner", "enforceServerRateLimitForAuthenticatedUser", "parseJsonBodyWithValidation", "applyQuestSelfTestAction", "getQuestSupabaseClient"],
+      evidence: ["env.CLERK_IMU_OWNER_USER_ID", "auditEntry", "questPrivateJson"],
+    },
+  },
   "gamification/quest": {
     GET: {
       expected: "Authenticated user reads only their own quest summary",
