@@ -364,6 +364,7 @@ describe("POST /api/actions/import", () => {
     if (!createCall) throw new Error("Expected createAction to be called");
     expect(createCall[0]).toBe(supabaseClient);
     expect(createCall[1]).toMatchObject({
+      creationOrigin: "admin_import",
       payload: {
         recordType: "action",
         preparationData: {

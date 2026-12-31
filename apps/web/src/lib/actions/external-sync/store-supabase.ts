@@ -219,6 +219,7 @@ class SupabaseExternalActionSyncStore implements ExternalActionSyncStore {
 
       const result = await createActionSubmission({
         supabase: this.client,
+        creationOrigin: "external_sync",
         userId: mandate.subscription.ownerUserId,
         idempotencyKey,
         creator: {

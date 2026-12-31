@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { trackActionCreated } from "@/lib/gamification/progression";
 import { trackNewPlaceVisited } from "@/lib/gamification/reconciliation/progression-tracking";
-import type { CreateActionPayload } from "@/lib/actions/types";
+import type { ActionCreationOrigin, CreateActionPayload } from "@/lib/actions/types";
 import { resolveOrganizationActionIdentity } from "@/lib/organizations/service";
 import {
   resolveActionOrganizers,
@@ -46,6 +46,8 @@ export type CreateActionSubmissionParams = {
   supabase: SupabaseClient;
   userId: string;
   payload: CreateActionPayload;
+  /** Server-only source classification; never read from the request payload. */
+  creationOrigin?: ActionCreationOrigin;
   /** Request correlation supplied by retry-capable clients; never action content. */
   idempotencyKey?: string;
   creator: CreatorIdentity;
@@ -356,6 +358,7 @@ async function createPersistedAction(params: {
   supabase: SupabaseClient;
   userId: string;
   payload: CreateActionPayload;
+  creationOrigin?: ActionCreationOrigin;
   idempotencyKey?: string;
   organizerResolution: OrganizerResolution;
   participantResolution: ParticipantResolution;
@@ -364,6 +367,7 @@ async function createPersistedAction(params: {
   try {
     return await createAction(params.supabase, {
       userId: params.userId,
+      creationOrigin: params.creationOrigin,
       payload: params.payload,
       organizers: params.organizerResolution.organizers,
       organizerRequirement: resolveOrganizerRequirement(),
@@ -409,6 +413,7 @@ async function createStandardActionSubmission(
     supabase: params.supabase,
     userId: params.userId,
     payload: context.payload,
+    creationOrigin: params.creationOrigin,
     idempotencyKey: params.idempotencyKey,
     organizerResolution: context.organizerResolution,
     participantResolution: context.participantResolution,
@@ -420,6 +425,7 @@ async function persistStandardActionSubmission(params: {
   supabase: SupabaseClient;
   userId: string;
   payload: CreateActionPayload;
+  creationOrigin?: ActionCreationOrigin;
   idempotencyKey?: string;
   organizerResolution: OrganizerResolution;
   participantResolution: ParticipantResolution;

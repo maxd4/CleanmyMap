@@ -471,6 +471,15 @@ reclassement les actions historiques dont la provenance n'est pas démontrée.
 Le statut `approved` reste une décision de publication/modération ; il ne
 constitue pas, à lui seul, une preuve d'authenticité terrain.
 
+`actions.creation_origin` porte une dimension distincte et immuable de l'origine
+technique de création : `native_cleanmymap`, `admin_import` et `external_sync`
+sont attribués par la frontière serveur; les lignes existantes et les écritures
+non classifiées restent `legacy_unknown`. Une valeur envoyée dans le JSON client
+est ignorée. Cette colonne ne fait pas partie des colonnes lisibles par `anon`
+ou `authenticated` et n'ajoute aucune ligne ni projection publique. Elle ne
+remplace pas `data_provenance` et ne modifie pas l'éligibilité des actions aux
+indicateurs ou à la carte.
+
 Les brouillons `pre_action` et `post_action_draft`, les actions futures,
 refusées ou annulées, et les lignes `test` sont hors population des indicateurs
 historiques. Une action terminée est admissible aux agrégats publics seulement

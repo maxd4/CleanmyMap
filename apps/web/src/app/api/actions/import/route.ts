@@ -348,6 +348,7 @@ async function executeConfirmedImport(params: {
     progress.attemptedCount = index + 1;
     await createAction(supabase, {
       userId,
+      creationOrigin: "admin_import",
       payload: item.payload,
       // The ingestion actor is persisted as the technical creator required by the current actions schema.
       organizers: [],

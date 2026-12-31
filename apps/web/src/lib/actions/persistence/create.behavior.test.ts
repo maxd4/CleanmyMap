@@ -45,8 +45,12 @@ function payload(overrides: Partial<CreateActionPayload> = {}): CreateActionPayl
 }
 
 function harness(result: { action_id: string; replayed?: boolean }) {
-  const rpc = vi.fn().mockResolvedValue({ data: [result], error: null });
-  return { rpc, client: { rpc } as unknown as SupabaseClient };
+  const calls: Array<[string, Record<string, unknown>?]> = [];
+  const rpc = vi.fn(async (...rpcArgs: [string, Record<string, unknown>?]) => {
+    calls.push(rpcArgs);
+    return { data: [result], error: null };
+  });
+  return { rpc, calls, client: { rpc } as SupabaseClient };
 }
 
 describe("createAction behavioral persistence orchestration", () => {
@@ -63,7 +67,7 @@ describe("createAction behavioral persistence orchestration", () => {
 
     await expect(createAction(fixture.client, {
       userId: "user-1",
-      payload: payload({ routeTopology: "loop" }),
+      payload: Object.assign(payload({ routeTopology: "loop" }), { creation_origin: "admin_import" }),
       organizers: [],
       status: "pending",
       clientRequestId: "request-1",
@@ -72,11 +76,13 @@ describe("createAction behavioral persistence orchestration", () => {
     expect(fixture.rpc).toHaveBeenCalledWith("create_action_with_relations", expect.objectContaining({
       p_creator_id: "user-1",
       p_client_request_id: "request-1",
+      p_creation_origin: "native_cleanmymap",
       p_action: expect.objectContaining({
         action_phase: "post_action_complete",
         department_code: "75",
         data_provenance: "real",
       }),
+      p_action: expect.not.objectContaining({ creation_origin: expect.anything() }),
     }));
     expect(recordCreateActionTrainingExampleMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ actionId: "action-1" }));
     expect(recordRepollutionPredictionEvaluationForActionMock).not.toHaveBeenCalled();
@@ -101,6 +107,23 @@ describe("createAction behavioral persistence orchestration", () => {
       }),
     }));
   });
+
+  it.each(["admin_import", "external_sync"] as const)(
+    "passes the server-selected %s origin independently from action JSON",
+    async (creationOrigin) => {
+      const fixture = harness({ action_id: `action-${creationOrigin}`, replayed: false });
+      await createAction(fixture.client, {
+        userId: "user-1",
+        creationOrigin,
+        payload: payload({ recordType: "action" }),
+        organizers: [],
+      });
+      expect(fixture.rpc).toHaveBeenCalledWith("create_action_with_relations", expect.objectContaining({
+        p_creation_origin: creationOrigin,
+        p_action: expect.not.objectContaining({ creation_origin: expect.anything() }),
+      }));
+    },
+  );
 
   it("rejects an enterprise link without an idempotency key before persistence", async () => {
     const fixture = harness({ action_id: "unused", replayed: false });

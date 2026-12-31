@@ -159,6 +159,7 @@ export type ActionRow = {
   client_request_id?: string | null;
   client_request_fingerprint?: string | null;
   data_provenance?: "unknown" | "real" | "test";
+  creation_origin?: "native_cleanmymap" | "admin_import" | "external_sync" | "legacy_unknown";
   actor_name: string | null;
   organizer_type?: OrganizerType | null;
   organizer_id?: string | null;

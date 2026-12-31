@@ -4,6 +4,7 @@ import type {
   ActionGeometrySource,
   ActionStatus,
   ActionSimulatedRouteCoverage,
+  ActionCreationOrigin,
   CreateActionPayload,
 } from "@/lib/actions/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -148,6 +149,7 @@ export async function persistActionWithRelations(
   supabase: SupabaseClient,
   params: {
     userId: string;
+    creationOrigin?: ActionCreationOrigin;
     baseInsert: Record<string, unknown>;
     organizers: ResolvedActionOrganizer[];
     organizerRequirement?: "required" | "optional";
@@ -223,6 +225,7 @@ export async function persistActionWithRelations(
     p_client_request_id: params.clientRequestId ?? null,
     p_client_request_fingerprint: fingerprint,
     p_organizer_required: params.organizerRequirement !== "optional" || params.organizers.length > 0,
+    p_creation_origin: params.creationOrigin ?? "native_cleanmymap",
   });
   const result = parseActionSupabaseResult(rawResult);
   if (result.error) {
@@ -336,6 +339,7 @@ function throwForUnavailableGeometryMethod(
 
 type CreateActionParams = {
   userId: string;
+  creationOrigin?: ActionCreationOrigin;
   payload: CreateActionPayload;
   organizers: ResolvedActionOrganizer[];
   organizerRequirement?: "required" | "optional";
@@ -442,6 +446,7 @@ export async function createAction(
   const context = await resolveCreateActionPersistenceContext(params);
   const created = await persistActionWithRelations(supabase, {
     userId: params.userId,
+    creationOrigin: params.creationOrigin,
     baseInsert: {
       ...context.baseInsert,
       action_phase: context.payload.actionPhase ?? "post_action_complete",

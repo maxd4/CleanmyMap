@@ -8,6 +8,13 @@ const migration = readFileSync(
   ),
   "utf8",
 );
+const creationOriginMigration = readFileSync(
+  new URL(
+    "../../../../supabase/migrations/20261231000007_actions_creation_origin.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
 
 describe("action data provenance migration STATIC_CONTRACT", () => {
   it("preserves unknown history and assigns real provenance only at the server boundary", () => {
@@ -34,5 +41,19 @@ describe("action data provenance migration STATIC_CONTRACT", () => {
     expect(migration).toMatch(/build_public_impact_action_contribution_legacy/i);
     expect(migration).toMatch(/load_public_landing_action_summary_incremental[\s\S]*?a\.data_provenance <> 'test'/i);
     expect(migration).not.toMatch(/delete from public\.actions/i);
+  });
+
+  it("adds immutable server-only creation origin without changing public row predicates", () => {
+    expect(creationOriginMigration).toMatch(/creation_origin\s+text\s+not null\s+default\s+'legacy_unknown'/i);
+    expect(creationOriginMigration).toMatch(/check \(creation_origin in \('native_cleanmymap', 'admin_import', 'external_sync', 'legacy_unknown'\)\)/i);
+    expect(creationOriginMigration).toMatch(/current_setting\('cleanmymap\.action_creation_origin', true\)/i);
+    expect(creationOriginMigration).toMatch(/new\.creation_origin is distinct from old\.creation_origin[\s\S]*?errcode = '42501'/i);
+    expect(creationOriginMigration).toMatch(/p_creation_origin text/i);
+    expect(creationOriginMigration).toMatch(/set_config\('cleanmymap\.action_creation_origin', p_creation_origin, true\)/i);
+    expect(creationOriginMigration).toMatch(/grant execute on function public\.create_action_with_relations\(jsonb, jsonb, jsonb, text, text, text, boolean, text\)\s+to service_role/i);
+    expect(creationOriginMigration).toMatch(/revoke select on table public\.actions from anon, authenticated/i);
+    expect(creationOriginMigration).toMatch(/attname <> 'creation_origin'/i);
+    expect(creationOriginMigration).not.toMatch(/update public\.actions[\s\S]{0,300}creation_origin\s*=/i);
+    expect(creationOriginMigration).not.toMatch(/create policy|drop policy|actions_map_feed|is_public_future_pre_action/i);
   });
 });

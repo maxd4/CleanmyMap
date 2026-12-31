@@ -2,6 +2,9 @@ export const ACTION_STATUSES = ["pending", "approved", "rejected", "cancelled"] 
 
 export type ActionStatus = (typeof ACTION_STATUSES)[number];
 
+/** Server-selected creation channel persisted independently from scientific provenance. */
+export type ActionCreationOrigin = "native_cleanmymap" | "admin_import" | "external_sync";
+
 export type ActionMapViewportQuery = {
   south: number;
   west: number;
