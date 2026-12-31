@@ -109,6 +109,7 @@ const envSchema = z.object({
   CRON_SECRET: z.string().optional(),
   IMPORT_DRY_RUN_SECRET: z.string().optional(),
   ROUTE_PLANNER_PROOF_SECRET: z.string().optional(),
+  QUEST_VERIFICATION_SALT: z.string().optional(),
   VISION_TRAINING_ENABLED: optionalBoolean,
   RESEND_TEST_TOKEN: z.string().optional(),
   STRIPE_SECRET_KEY: z.string().optional(),
