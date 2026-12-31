@@ -1,4 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@clerk/nextjs/server", () => {
+  process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = `pk_test_${Buffer.from("local-dev.clerk.accounts.dev$").toString("base64")}`;
+  process.env.CLERK_SECRET_KEY = "sk_test_local_dev_secret";
+  return { clerkMiddleware: () => async () => undefined };
+});
+
+vi.mock("@/lib/auth/dev-auth", () => ({ isDevAuthBypassEnabled: () => false }));
 import {
   PRIVATE_APP_ROUTE_PREFIXES,
   PUBLIC_APP_SITEMAP_PATHS,
@@ -6,8 +15,10 @@ import {
   getPrivateSectionRoutes,
   getPublicNoindexSectionRoutes,
   buildSeoRedirectTarget,
+  isSeoRedirectSource,
   isPrivateAppPath,
   isPublicNoindexPath,
+  SEO_REDIRECT_POLICIES,
   SEO_REDIRECT_TARGETS,
   SEO_HTTP_REDIRECT_SOURCES,
 } from "./indexability";
@@ -16,6 +27,7 @@ import {
   PROFIL_ROUTE,
 } from "@/lib/accueil-pilotage-routes";
 import { RUBRIQUE_REGISTRY } from "@/lib/sections-registry";
+import { PROXY_MATCHER_PATTERNS } from "@/proxy";
 
 type SectionDefinition = Extract<
   (typeof RUBRIQUE_REGISTRY)[number],
@@ -94,6 +106,7 @@ describe("indexability helpers", () => {
     expect(SEO_REDIRECT_TARGETS["/learn/sentrainer"]).toBe("/learn/s-entrainer");
     expect(SEO_REDIRECT_TARGETS["/prints/report"]).toBe("/impressions/rapport");
     expect(SEO_REDIRECT_TARGETS["/prints/brigade-verte"]).toBe("/impressions/brigade-verte");
+    expect(SEO_REDIRECT_TARGETS["/learn/empreinte-ia"]).toBe("/reports?tab=empreinte-ia");
     expect(buildSeoRedirectTarget("/learn/sentrainer", { mode: "ecole", level: "6e" }))
       .toBe("/learn/s-entrainer?mode=ecole&level=6e");
     expect(buildSeoRedirectTarget("/sections/actors", { tab: "directory", source: "legacy" })).toBe("/sections/annuaire?tab=map&source=legacy");
@@ -127,9 +140,25 @@ describe("indexability helpers", () => {
         source: "legacy",
       }),
     ).toBe("/sections/messagerie?tab=dm&source=legacy");
-    expect(SEO_HTTP_REDIRECT_SOURCES).not.toContain("/onboarding/localisation");
-    for (const alias of Object.keys(SEO_REDIRECT_TARGETS)) {
-      expect(PUBLIC_APP_SITEMAP_PATHS).not.toContain(alias);
+  });
+
+  it("keeps every 308 direct, outside the sitemap, classified, and matched by the proxy", () => {
+    const sitemapPaths = [...PUBLIC_APP_SITEMAP_PATHS, ...getPublicSectionSitemapPaths()];
+    expect([...SEO_HTTP_REDIRECT_SOURCES].sort()).toEqual(Object.keys(SEO_REDIRECT_POLICIES).sort());
+
+    for (const source of SEO_HTTP_REDIRECT_SOURCES) {
+      const targetPath = new URL(SEO_REDIRECT_TARGETS[source], "https://cleanmymap.invalid").pathname;
+      expect(targetPath, `${source} must not redirect to itself`).not.toBe(source);
+      expect(isSeoRedirectSource(targetPath), `${source} must not chain through another alias`).toBe(false);
+      expect(sitemapPaths, `${source} must not be in a sitemap`).not.toContain(source);
+      expect(PROXY_MATCHER_PATTERNS, `${source} must be intercepted by the proxy`).toContain(source);
+
+      const policy = SEO_REDIRECT_POLICIES[source];
+      expect(policy.reviewedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      if (policy.classification === "private_transition") {
+        expect(policy.reviewBy).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(policy.reason.trim()).not.toBe("");
+      }
     }
   });
 

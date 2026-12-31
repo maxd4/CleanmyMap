@@ -144,6 +144,18 @@ et inventoriés dans [`INDEX.md`](./INDEX.md). Les fiches de route décrivent
 leurs conséquences utilisateur. La [convention de nommage des fichiers](../development/file-naming-conventions.md)
 porte sur les basenames du dépôt et ne définit pas la traduction des URL.
 
+Toute nouvelle redirection HTTP `308` passe exclusivement par
+`SEO_REDIRECT_TARGETS` et le proxy ; aucun `permanentRedirect` isolé n'est
+ajouté hors exception explicitement justifiée dans le contrat canonique. Avant
+de créer une redirection sur une route privée ou non indexable, démontrer le
+besoin utilisateur et la cible canonique finale. Les politiques
+`SEO_REDIRECT_POLICIES` distinguent les alias `public_seo`,
+`public_transition` et `private_transition` et datent leur revue. Un alias
+`private_transition` porte une raison et une échéance de revue ; le retirer
+uniquement après vérification que les références internes et le trafic
+résiduel sont tous deux nuls. L'absence de lien interne ne prouve pas
+l'absence de trafic.
+
 ## Statuts des artefacts route-first
 
 Le statut d'un artefact est déterminé par son rôle et son nom canonique :

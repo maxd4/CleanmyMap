@@ -1,23 +1,18 @@
 import { describe, expect, it } from "vitest";
-import LocalisationOnboardingPage from "./page";
+import { buildSeoRedirectTarget } from "@/lib/seo/indexability";
 
-describe("/onboarding/localisation legacy route", () => {
-  it("permanently redirects to onboarding while preserving the safe next route and referral", async () => {
-    await expect(LocalisationOnboardingPage({
-      searchParams: Promise.resolve({
-        next: "/spogomi/paris?focus=registration#form",
-        ref: "INVITE 42",
-      }),
-    })).rejects.toMatchObject({
-      digest: "NEXT_REDIRECT;replace;/onboarding?next=%2Fspogomi%2Fparis%3Ffocus%3Dregistration%23form&ref=INVITE%2042;308;",
-    });
+describe("/onboarding/localisation centralized legacy route", () => {
+  it("preserves a safe next route and referral through the proxy target builder", () => {
+    expect(buildSeoRedirectTarget("/onboarding/localisation", new URLSearchParams(
+      "next=%2Fspogomi%2Fparis%3Ffocus%3Dregistration%23form&ref=INVITE%2042",
+    ))).toBe("/onboarding?next=%2Fspogomi%2Fparis%3Ffocus%3Dregistration%23form&ref=INVITE%2042");
   });
 
-  it("keeps an unsafe or recursive next route on the canonical onboarding page", async () => {
-    await expect(LocalisationOnboardingPage({
-      searchParams: Promise.resolve({ next: "//external.example", ref: "INVITE" }),
-    })).rejects.toMatchObject({
-      digest: "NEXT_REDIRECT;replace;/onboarding?ref=INVITE;308;",
-    });
-  });
+  it.each(["//external.example", "/onboarding/localisation?next=%2Freports"]) (
+    "drops unsafe or recursive next value %s while retaining the referral",
+    (next) => {
+      const params = new URLSearchParams({ next, ref: "INVITE" });
+      expect(buildSeoRedirectTarget("/onboarding/localisation", params)).toBe("/onboarding?ref=INVITE");
+    },
+  );
 });

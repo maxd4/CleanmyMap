@@ -18,6 +18,7 @@ npm run check:pages-site-drift
 
 - une route canonique = une fiche canonique ;
 - une redirection ou un alias reste inventorié sans devenir une page autonome artificielle ;
+- toute redirection HTTP 308 est déclarée dans `SEO_REDIRECT_TARGETS` et exécutée par `apps/web/src/proxy.ts` ;
 - une route dynamique est documentée par son pattern ;
 - les snapshots vivent dans le dossier `screenshots/desktop/` ou
   `screenshots/mobile/` de la page canonique concernée ;
@@ -177,9 +178,10 @@ les routes de compatibilité restent uniquement des `COMPATIBILITY_REDIRECT`.
 
 Le catalogue `SEO_REDIRECT_TARGETS` dans
 `apps/web/src/lib/seo/indexability.ts` est l'owner des cibles de ces
-compatibilités. Le proxy et les pages de repli consomment
-`buildSeoRedirectTarget` ; `/onboarding/localisation` reste une exception
-page-owned pour conserver la sanitization de `next` et `ref`.
+compatibilités. `SEO_REDIRECT_POLICIES` y porte leur classe et leur date de
+revue. Le proxy exécute toutes les 308 via `buildSeoRedirectTarget`, y compris
+la transition d'inscription `/onboarding/localisation`, qui assainit `next` et
+conserve `ref`. Aucune page ne doit ajouter un `permanentRedirect` concurrent.
 
 ### Redirects et alias
 
@@ -196,6 +198,7 @@ Les fiches détaillées de ces compatibilités sont classées hors des packages
 | /en | `/` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /conditions-utilisation | `/conditions-generales-utilisation` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /community | `/sections/rejoindre-une-action` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
+| /sections/community | `/sections/rejoindre-une-action` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /open-data | `/sections/open-data` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /messagerie | `/sections/messagerie` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /gamification | `/sections/gamification` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
@@ -209,9 +212,18 @@ Les fiches détaillées de ces compatibilités sont classées hors des packages
 | /partners/network/pepite | `/sections/annuaire` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /admin/godmode | `/admin/console` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /learn/sentrainer | `/learn/s-entrainer` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
+| /learn/empreinte-ia | `/reports?tab=empreinte-ia` | `PUBLIC` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /prints/report | `/impressions/rapport` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /prints/brigade-verte | `/impressions/brigade-verte` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
 | /onboarding/localisation | `/onboarding` | `PRIVATE` | `NOINDEX` | `REDIRECT` | `TARGET` |
+
+Toute nouvelle 308 doit répondre à un besoin utilisateur démontré et cibler
+directement une route canonique finale. Ne pas ajouter de redirection à une
+route privée ou non indexable sans justification explicite. Chaque
+`private_transition` porte une raison et une échéance de revue dans
+`SEO_REDIRECT_POLICIES`; la retirer lorsque les références internes et le
+trafic résiduel sont tous deux vérifiés nuls. Une absence de référence dans le
+code ne prouve pas l'absence de trafic et ne suffit pas à supprimer l'alias.
 
 Les anciennes références A23 ci-dessous ne sont pas des routes actives et ne
 doivent pas être réintroduites comme pages ou redirections :
