@@ -98,7 +98,7 @@ describe("GET/POST /api/admin/promotion-requests", () => {
     });
     getUserMock.mockResolvedValue({
       id: "target-user-1",
-      publicMetadata: { role: "coordinateur" },
+      publicMetadata: { role: "coordinateur", activeRole: "benevole" },
       privateMetadata: { role: "benevole" },
     });
     updateUserMock.mockResolvedValue({
@@ -210,9 +210,14 @@ describe("GET/POST /api/admin/promotion-requests", () => {
     expect(updateUserMock).toHaveBeenCalledWith(
       "target-user-1",
       expect.objectContaining({
-        publicMetadata: expect.objectContaining({ role: "admin" }),
+        publicMetadata: expect.objectContaining({
+          role: "admin",
+          profile: "admin",
+          activeRole: "benevole",
+        }),
       }),
     );
+    expect(updateUserMock.mock.calls[0]?.[1]).not.toHaveProperty("privateMetadata");
     expect(syncClerkUserToSupabaseMock).toHaveBeenCalledTimes(1);
     expect(updatePromotionRequestStatusMock).toHaveBeenCalledWith(
       expect.objectContaining({ requestId: requestRecord.id, status: "accepted" }),

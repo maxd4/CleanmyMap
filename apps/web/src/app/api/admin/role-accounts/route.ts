@@ -10,6 +10,7 @@ import {
   isImuOwnerIdentity,
   resolveClerkRole,
 } from "@/lib/auth/role-resolution";
+import { buildClerkRolePublicMetadata } from "@/lib/auth/clerk-role-metadata";
 import { syncClerkUserToSupabase } from "@/lib/auth/sync";
 import { adminAccessErrorJsonResponse, unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/server";
@@ -132,10 +133,7 @@ async function applyRoleAccountMutation(params: {
 
     stage = "clerk_update";
     const updatedUser = await client.users.updateUser(data.userId, {
-      publicMetadata: {
-        ...(currentUser.publicMetadata as Record<string, unknown>),
-        role: targetRole,
-      },
+      publicMetadata: buildClerkRolePublicMetadata(currentUser.publicMetadata, targetRole ?? "benevole"),
     });
 
     stage = "supabase_sync";

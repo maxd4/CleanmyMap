@@ -9,6 +9,7 @@ import {
   isImuOwnerIdentity,
   resolveClerkRole,
 } from "@/lib/auth/role-resolution";
+import { buildClerkRolePublicMetadata } from "@/lib/auth/clerk-role-metadata";
 import { getCurrentUserIdentity } from "@/lib/authz";
 import { appendAdminOperationAudit } from "@/lib/admin/audit/operation-audit";
 import { syncClerkUserToSupabase } from "@/lib/auth/sync";
@@ -238,10 +239,7 @@ async function performPromotionAcceptanceMutation(params: {
 
     stage = "clerk_update";
     const updatedUser = await client.users.updateUser(requestRecord.submittedByUserId, {
-      publicMetadata: {
-        ...(targetUser.publicMetadata as Record<string, unknown>),
-        role: requestRecord.requestedRole,
-      },
+      publicMetadata: buildClerkRolePublicMetadata(targetUser.publicMetadata, requestRecord.requestedRole),
     });
 
     stage = "supabase_sync";

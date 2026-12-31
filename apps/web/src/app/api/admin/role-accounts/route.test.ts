@@ -4,6 +4,10 @@ const requireCreatorAccessMock = vi.hoisted(() => vi.fn());
 const getCurrentUserIdentityMock = vi.hoisted(() => vi.fn());
 const syncClerkUserToSupabaseMock = vi.hoisted(() => vi.fn());
 const clerkClientMock = vi.hoisted(() => vi.fn());
+const updateUserMock = vi.hoisted(() => vi.fn<(
+  userId: string,
+  params: { publicMetadata?: Record<string, unknown>; privateMetadata?: Record<string, unknown> },
+) => Promise<unknown>>());
 const listManagedRoleAccountsMock = vi.hoisted(() => vi.fn());
 const searchManagedRoleAccountsMock = vi.hoisted(() => vi.fn());
 const getManagedRoleAccountByIdMock = vi.hoisted(() => vi.fn());
@@ -73,9 +77,9 @@ describe("GET/POST /api/admin/role-accounts", () => {
           publicMetadata: { role: "benevole" },
           privateMetadata: {},
         }),
-        updateUser: vi.fn().mockResolvedValue({
+        updateUser: updateUserMock.mockResolvedValue({
           id: "user-2",
-          publicMetadata: { role: "admin", profile: "admin" },
+          publicMetadata: { role: "admin", profile: "admin", activeRole: "admin" },
           privateMetadata: { role: "admin", profile: "admin" },
         }),
       },
@@ -242,6 +246,14 @@ describe("GET/POST /api/admin/role-accounts", () => {
     expect(response.status).toBe(200);
     expect(body.status).toBe("ok");
     expect(body.account?.["roleLabel"]).toBe("admin");
+    expect(updateUserMock).toHaveBeenCalledTimes(1);
+    const update = updateUserMock.mock.calls[0]?.[1];
+    expect(update?.publicMetadata).toMatchObject({
+      role: "admin",
+      profile: "admin",
+      activeRole: "admin",
+    });
+    expect(update).not.toHaveProperty("privateMetadata");
     expect(syncClerkUserToSupabaseMock).toHaveBeenCalledTimes(1);
     expect(appendAdminOperationAuditMock).toHaveBeenCalledWith(
       expect.objectContaining({
