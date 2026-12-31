@@ -9,7 +9,7 @@
 - **Domaine & utilitaires (`apps/web/src/lib/gamification/quest/`)** : types, politiques, validation Zod stricte, store serveur, déclencheurs progressifs génériques, registre de quotas, validateur strict de fixtures et client HTTP typé.
 - **API authentifiées (`apps/web/src/app/api/gamification/quest/`)** : lecture de synthèse, déblocage d’indices, validation de découverte, marquage d’introduction, réclamation idempotente de clés de palier et soumission finale (session authentifiée, validation stricte, rate limit et `Cache-Control: private, no-store`).
 - **Composants UI non montés (`apps/web/src/components/sections/rubriques/gamification/quest/`)** : panneaux, dialogue, coquille de seconde étape, hook et espace de travail en FR/EN compatibles avec les modes `exhaustif`, `minimaliste` et `sobre`.
-- **Base de données (`apps/web/supabase/migrations/`)** : tables `server-only` et RPC atomiques idempotentes ; la convergence distante est suivie par le workflow dédié (`DB_SEMANTICS_NOT_EXECUTED` en local faute de Supabase/Docker local).
+- **Base de données (`apps/web/supabase/migrations/`)** : tables `server-only` et RPC atomiques idempotentes ; la vérification locale des sémantiques SQL est classée `DB_SEMANTICS_NOT_EXECUTED`. L’application distante est suivie par le workflow de convergence ; la publication Git seule ne prouve pas l’état de la base.
 - **Montage produit** : volontairement différé tant que la spécification privée, la configuration serveur et les arbitrages de déclenchement ne sont pas finalisés.
 
 ## 1. Principes d’architecture et de contrat gamification

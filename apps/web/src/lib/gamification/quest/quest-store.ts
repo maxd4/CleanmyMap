@@ -1,7 +1,6 @@
 import "server-only";
 import {
   buildQuestSummaryProjection,
-  computeLevelUpKeyDelta,
   evaluatePhaseTwoAccess,
   verifyQuestSecret,
 } from "./quest-policy";
@@ -204,21 +203,15 @@ async function loadUserStateAndItems(
 export async function loadQuestSummaryForUser(
   client: QuestSupabaseClient,
   userId: string,
-  currentLevel: number = 1,
 ): Promise<QuestSummaryDTO> {
   const [definitions, { state, items }] = await Promise.all([
     loadActiveDefinitions(client),
     loadUserStateAndItems(client, userId),
   ]);
-  const pendingLevelKeys = state
-    ? computeLevelUpKeyDelta(currentLevel, state.lastLevelKeyClaimed)
-    : computeLevelUpKeyDelta(currentLevel, 1);
-
   return buildQuestSummaryProjection({
     state,
     items,
     definitions,
-    pendingLevelKeys,
   });
 }
 
@@ -352,7 +345,6 @@ export async function resolvePhaseTwoGateForUser(params: {
   expectedSlugHash: string;
   salt: string;
   tooEarlyGate: { text: LocalizedText; attribution: string };
-  currentLevel?: number;
   finalGlobalHintsCatalog?: Readonly<Partial<Record<QuestHintLevel, LocalizedText>>>;
 }): Promise<QuestPhaseTwoGateResultDTO> {
   if (!params.userId || !questPhaseTwoSlugSchema.safeParse(params.slug).success) {
@@ -390,14 +382,10 @@ export async function resolvePhaseTwoGateForUser(params: {
     };
   }
 
-  const pendingLevelKeys = state
-    ? computeLevelUpKeyDelta(params.currentLevel ?? 1, state.lastLevelKeyClaimed)
-    : computeLevelUpKeyDelta(params.currentLevel ?? 1, 1);
   const summary = buildQuestSummaryProjection({
     state,
     items,
     definitions,
-    pendingLevelKeys,
   });
   const unlockedHints: Array<{ level: QuestHintLevel; text: LocalizedText }> = [];
   for (const level of [1, 2, 3] as const) {

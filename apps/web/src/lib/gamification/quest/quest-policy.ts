@@ -126,17 +126,21 @@ export function evaluateHintUnlock(params: {
 }
 
 export function computeLevelUpKeyDelta(
-  currentLevel: number,
+  discoveredCount: number,
   lastClaimedLevel: number,
 ): number {
-  if (!Number.isSafeInteger(currentLevel) || currentLevel < 1) {
+  if (!Number.isSafeInteger(discoveredCount) || discoveredCount < 0) {
     return 0;
   }
+  const targetLevel = Math.max(
+    1,
+    QUEST_BADGE_THRESHOLDS.filter((threshold) => threshold <= discoveredCount).length,
+  );
   const safeClaimed =
     Number.isSafeInteger(lastClaimedLevel) && lastClaimedLevel >= 1
       ? lastClaimedLevel
       : 1;
-  return Math.max(0, currentLevel - safeClaimed);
+  return Math.max(0, targetLevel - safeClaimed);
 }
 
 export function evaluatePhaseTwoAccess(params: {
@@ -190,7 +194,6 @@ export function buildQuestSummaryProjection(params: {
   state: QuestUserStateRecord | null;
   items: readonly QuestUserItemRecord[];
   definitions: readonly QuestItemDefinition[];
-  pendingLevelKeys?: number;
 }): QuestSummaryDTO {
   const activeDefinitions = params.definitions
     .filter((definition) => definition.isActive)
@@ -204,7 +207,11 @@ export function buildQuestSummaryProjection(params: {
     (slot) => slot.discovered && slot.maxLocationHintLevel === 0,
   ).length;
   const totalItems = activeDefinitions.length || QUEST_DEFAULT_TOTAL_ITEMS;
-  const pendingBonus = Math.max(0, Math.floor(params.pendingLevelKeys ?? 0));
+  const discoveredItemsCount = params.items.filter((item) => item.discoveredAt !== null).length;
+  const pendingBonus = computeLevelUpKeyDelta(
+    discoveredItemsCount,
+    params.state?.lastLevelKeyClaimed ?? 1,
+  );
   const keysBalance = (params.state?.keysBalance ?? QUEST_STARTER_KEYS) + pendingBonus;
   const keysEarnedTotal =
     (params.state?.keysEarnedTotal ?? QUEST_STARTER_KEYS) + pendingBonus;

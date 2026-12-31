@@ -111,17 +111,69 @@ describe("quest-store", () => {
     expect(result).toEqual({ status: "not_found" });
   });
 
-  it("loads a single owner-scoped summary without exposing secrets", async () => {
+  it("does not project XP-level keys for an undiscovered owner-scoped summary", async () => {
     const client = createFakeClient({
       definitions: [SAMPLE_DEF],
       state: null,
       items: [],
     });
-    const summary = await loadQuestSummaryForUser(client, "user-1", 3);
+    const summary = await loadQuestSummaryForUser(client, "user-1");
     expect(summary.totalItems).toBe(1);
     expect(summary.discoveredCount).toBe(0);
-    expect(summary.keysBalance).toBe(3); // 1 starter + 2 level-up delta
+    expect(summary.keysBalance).toBe(1); // Zero discoveries means no pending discovery-tier keys.
     expect(JSON.stringify(summary)).not.toContain("Indice 1");
+  });
+
+  it("projects exactly the discovery-tier claim delta before and after an idempotent claim", async () => {
+    const definitions = Array.from({ length: 10 }, (_, index) => ({
+      ...SAMPLE_DEF,
+      item_code: `slot-${index + 1}`,
+      symbol_key: `sym-${index + 1}`,
+      sort_order: index + 1,
+    }));
+    const items = Array.from({ length: 3 }, (_, index) => ({
+      item_code: `slot-${index + 1}`,
+      discovered_at: "2026-12-31T10:00:00Z",
+      max_location_hint_level: 0,
+      max_final_item_hint_level: 0,
+      granted_no_hint_key: false,
+      xp_awarded: 0.5,
+    }));
+    const stateAtTierOne = {
+      user_id: "user-1",
+      keys_balance: 1,
+      keys_earned_total: 1,
+      keys_spent_total: 0,
+      last_level_key_claimed: 1,
+      distinct_visit_days: 1,
+      last_visit_date: "2026-12-31",
+      intro_seen_at: null,
+      phase_two_unlocked_at: null,
+      final_solved_at: null,
+      max_final_global_hint_level: 0,
+    };
+    const beforeClient = createFakeClient({
+      definitions,
+      state: stateAtTierOne,
+      items,
+      rpcResult: [{ already_claimed: false, claimed_level: 2, key_delta: 1, keys_balance: 2 }],
+    });
+    const before = await loadQuestSummaryForUser(beforeClient, "user-1");
+    const firstClaim = await claimQuestLevelKeysForUser(beforeClient, "user-1");
+    expect(before.keysBalance - 1).toBe(firstClaim.key_delta);
+    expect(firstClaim).toMatchObject({ already_claimed: false, claimed_level: 2, key_delta: 1, keys_balance: 2 });
+
+    const afterClient = createFakeClient({
+      definitions,
+      state: { ...stateAtTierOne, keys_balance: 2, keys_earned_total: 2, last_level_key_claimed: 2 },
+      items,
+      rpcResult: [{ already_claimed: true, claimed_level: 2, key_delta: 0, keys_balance: 2 }],
+    });
+    const repeatedClaim = await claimQuestLevelKeysForUser(afterClient, "user-1");
+    const after = await loadQuestSummaryForUser(afterClient, "user-1");
+    expect(repeatedClaim).toMatchObject({ already_claimed: true, claimed_level: 2, key_delta: 0, keys_balance: 2 });
+    expect(after.keysBalance - 2).toBe(repeatedClaim.key_delta);
+    expect(after.keysBalance).toBe(before.keysBalance);
   });
 
   it("maps hint unlock RPC output and propagates conflicts", async () => {

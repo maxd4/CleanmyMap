@@ -139,11 +139,23 @@ describe("quest-policy", () => {
     ).toEqual({ ok: true, alreadyUnlocked: false, cost: 1 });
   });
 
-  it("computes level-up key deltas safely without negative values", () => {
-    expect(computeLevelUpKeyDelta(1, 1)).toBe(0);
-    expect(computeLevelUpKeyDelta(5, 2)).toBe(3);
-    expect(computeLevelUpKeyDelta(2, 5)).toBe(0);
-    expect(computeLevelUpKeyDelta(0, 1)).toBe(0);
+  it("computes claimable keys from discovery tiers and last claimed tier", () => {
+    const cases = [
+      { discovered: 0, claimed: 1, delta: 0 },
+      { discovered: 2, claimed: 1, delta: 0 },
+      { discovered: 3, claimed: 1, delta: 1 },
+      { discovered: 5, claimed: 1, delta: 1 },
+      { discovered: 6, claimed: 1, delta: 2 },
+      { discovered: 9, claimed: 1, delta: 2 },
+      { discovered: 10, claimed: 1, delta: 3 },
+      { discovered: 3, claimed: 2, delta: 0 },
+      { discovered: 6, claimed: 2, delta: 1 },
+      { discovered: 10, claimed: 4, delta: 0 },
+    ];
+    for (const testCase of cases) {
+      expect(computeLevelUpKeyDelta(testCase.discovered, testCase.claimed)).toBe(testCase.delta);
+    }
+    expect(computeLevelUpKeyDelta(-1, 1)).toBe(0);
   });
 
   it("never leaks locked hint texts, hashes, or undiscovered labels in summary", () => {
@@ -181,13 +193,12 @@ describe("quest-policy", () => {
       state,
       items,
       definitions,
-      pendingLevelKeys: 1,
     });
     const serialized = JSON.stringify(summary);
 
     expect(summary.totalItems).toBe(2);
     expect(summary.discoveredCount).toBe(1);
-    expect(summary.keysBalance).toBe(3);
+    expect(summary.keysBalance).toBe(2);
     expect(summary.itemsSolvedWithoutHints).toBe(1);
     expect(summary.introPending).toBe(true);
     expect(summary.slots).toHaveLength(2);
