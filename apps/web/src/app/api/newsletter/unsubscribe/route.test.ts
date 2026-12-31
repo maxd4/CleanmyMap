@@ -146,7 +146,27 @@ describe("POST /api/newsletter/unsubscribe", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; style-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    );
     expect(await response.text()).toContain('name="token"');
+    expect(supabaseFactory).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unsigned HTML token without reflecting it in the confirmation page", async () => {
+    const maliciousToken = `<img src=x onerror="alert('x')">`;
+    const { GET } = await import("./route");
+    const url = new URL("/api/newsletter/unsubscribe", "https://unsubscribe.example.org");
+    url.searchParams.set("token", maliciousToken);
+    const response = await GET(new Request(url));
+    const html = await response.text();
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; style-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    );
+    expect(html).not.toContain(maliciousToken);
+    expect(html).not.toContain("onerror=");
     expect(supabaseFactory).not.toHaveBeenCalled();
   });
 

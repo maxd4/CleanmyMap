@@ -47,12 +47,18 @@ function confirmationEmailHtml(token: string): string {
   return `<p>Vous avez demandé à vous désinscrire de la newsletter CleanMyMap.</p><p><a href="${link.toString()}">Confirmer la désinscription</a></p><p>Ce lien expire dans 30 minutes. Ouvrez-le puis saisissez à nouveau votre adresse e-mail pour confirmer.</p>`;
 }
 
-function confirmationPage(token: string, message: string, status = 200): Response {
-  const safeToken = token
+function escapeHtml(value: string): string {
+  return value
     .replaceAll("&", "&amp;")
     .replaceAll("\"", "&quot;")
+    .replaceAll("'", "&#39;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
+}
+
+function confirmationPage(token: string, message: string, status = 200): Response {
+  const safeToken = escapeHtml(token);
+  const safeMessage = escapeHtml(message);
   const html = `<!doctype html>
 <html lang="fr">
   <head>
@@ -63,7 +69,7 @@ function confirmationPage(token: string, message: string, status = 200): Respons
   <body>
     <main>
       <h1>Désinscription de la newsletter</h1>
-      <p>${message}</p>
+      <p>${safeMessage}</p>
       <form method="post" action="/api/newsletter/unsubscribe">
         <label for="email">Adresse e-mail</label>
         <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
@@ -77,7 +83,8 @@ function confirmationPage(token: string, message: string, status = 200): Respons
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-// Justification: keep this private response out of shared cache.
+      "Content-Security-Policy": "default-src 'none'; style-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      // Justification: keep this private response out of shared cache.
       "Cache-Control": "no-store, max-age=0",
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
