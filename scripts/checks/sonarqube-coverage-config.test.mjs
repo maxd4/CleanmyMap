@@ -70,7 +70,7 @@ test("the workflow runs four independent producers and validates only successful
   assert.match(step(preparation.steps, "Preserve producer and validator failures").run, /exit 1/);
 });
 
-test("the canonical analysis job requires complete coverage before scanning", () => {
+test("the canonical analysis job scans with partial coverage and finalizes independent statuses", () => {
   const parsed = workflow();
   const analysis = parsed.jobs.sonarqube;
   assert.equal(analysis.needs, "coverage-preparation");
@@ -78,12 +78,12 @@ test("the canonical analysis job requires complete coverage before scanning", ()
   assert.match(analysis.if, /!cancelled\(\)/);
   assert.equal(analysis.permissions.contents, "read");
   assert.equal(analysis.permissions.actions, "read");
-  const full = step(analysis.steps, "Prepare complete canonical SonarQube coverage configuration");
+  const preparation = step(analysis.steps, "Prepare canonical SonarQube coverage configuration (complete or partial)");
   const scanner = step(analysis.steps, "SonarQube Cloud scan");
   const finalizer = step(analysis.steps, "Publish independent SonarQube statuses");
-  assert.match(full.run, /--mode=SONAR_FULL/);
-  assert.doesNotMatch(full.run, /--mode=SONAR_PARTIAL/);
-  assert.match(full.run, /--manifestOut=artifacts\/sonarqube-manifest\.json/);
+  assert.match(preparation.run, /--mode=SONAR_PARTIAL/);
+  assert.doesNotMatch(preparation.run, /--mode=SONAR_FULL/);
+  assert.match(preparation.run, /--manifestOut=artifacts\/sonarqube-manifest\.json/);
   assert.match(scanner.if, /steps\.full\.outcome == 'success'/);
   assert.match(scanner.with.args, /-Dproject\.settings=artifacts\/sonar-project\.properties/);
   assert.match(finalizer.run, /--mode=FINALIZE/);

@@ -177,11 +177,11 @@ jobs:
           path: artifacts/sonarqube-results
           merge-multiple: true
 
-      - name: Prepare complete canonical SonarQube coverage configuration
+      - name: Prepare canonical SonarQube coverage configuration (complete or partial)
         id: full
         if: always()
         continue-on-error: true
-        run: node scripts/checks/prepare-sonarqube-coverage.mjs --mode=SONAR_FULL --sha=${{ github.sha }} --runId=${{ github.run_id }} --producerResultsDir=artifacts/sonarqube-results --propertiesOut=artifacts/sonar-project.properties --manifestOut=artifacts/sonarqube-manifest.json
+        run: node scripts/checks/prepare-sonarqube-coverage.mjs --mode=SONAR_PARTIAL --sha=${{ github.sha }} --runId=${{ github.run_id }} --producerResultsDir=artifacts/sonarqube-results --propertiesOut=artifacts/sonar-project.properties --manifestOut=artifacts/sonarqube-manifest.json
 
       - name: SonarQube Cloud scan
         id: sonar-scan

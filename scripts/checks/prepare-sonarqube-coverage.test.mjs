@@ -442,6 +442,32 @@ test("allows static analysis with no coverage and omits every coverage property"
   assert.doesNotMatch(properties, /sonar\.python\.coverage\.reportPaths=/);
 });
 
+test("prepares static analysis after all four producers fail while FINALIZE remains failed", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-sonar-partial-all-failed-"));
+  const resultsDir = writeProducerResults(root, { failedScopes: REPORT_DEFINITIONS.map((definition) => definition.scope) });
+  const propertiesOut = path.join(root, "artifacts", "sonar-project.properties");
+  const manifestOut = path.join(root, "artifacts", "sonarqube-manifest.json");
+  const manifest = prepareSonarPartialCoverage({
+    root,
+    producerResultsDir: resultsDir,
+    analyzedSha: "sha-current",
+    runId: "run-1",
+    propertiesOut,
+    manifestOut,
+  });
+  const properties = fs.readFileSync(propertiesOut, "utf8");
+  const persistedManifest = JSON.parse(fs.readFileSync(manifestOut, "utf8"));
+
+  assert.equal(manifest.statuses.sonarCoverage, "UNAVAILABLE");
+  assert.equal(manifest.statuses.sonarTests, "FAIL");
+  assert.equal(manifest.statuses.sonarIntegrity, "PASS");
+  assert.equal(persistedManifest.statuses.sonarCoverage, "UNAVAILABLE");
+  assert.equal(persistedManifest.statuses.sonarTests, "FAIL");
+  assert.doesNotMatch(properties, /sonar\.javascript\.lcov\.reportPaths=/);
+  assert.doesNotMatch(properties, /sonar\.python\.coverage\.reportPaths=/);
+  assert.equal(finalizeSonarAnalysis({ manifest, scannerOutcome: "success", preparationOutcome: "success" }), 1);
+});
+
 test("omits a producer result attached to another SHA/run by domain and keeps static analysis available", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-sonar-partial-stale-"));
   for (const definition of REPORT_DEFINITIONS) writeValidReport(root, definition.scope);
