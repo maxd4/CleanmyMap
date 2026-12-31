@@ -19,13 +19,13 @@ import { ModerationByBlockPanel } from "@/components/admin/moderation-by-block-p
 import { ActionsReportPanel } from "@/components/reports/actions-report-panel";
 import { CmmPageLayout, CmmSectionGroup } from "@/components/ui/cmm-section";
 import { PageHeader } from "@/components/ui/page-header";
-import { canUseSupabaseServerPersistence } from "@/lib/persistence/runtime-store";
 import { buildProfileRoute } from "@/lib/accueil-pilotage-routes";
 import { getProfileLabel, getSwitchableProfiles, type AppProfile } from "@/lib/profiles";
 import { resolvePageFamily } from "@/lib/ui/page-families";
 import { buildAdminAlert, buildAdminMetricItems, buildModerationBlockSummaries, loadAdminSources } from "@/lib/admin/admin-dashboard-contract";
-import { isImuOwnerIdentity } from "@/lib/auth/role-resolution";
 import { env } from "@/lib/env";
+import { isImuOwnerIdentity } from "@/lib/auth/role-resolution";
+import { canUseSupabaseServerPersistence } from "@/lib/persistence/runtime-store";
 import type { UserIdentity } from "@/lib/authz-identity";
 
 type AdminPageContentProps = {
@@ -39,6 +39,7 @@ type AdminPageContentProps = {
   grantedRole: UserIdentity["role"];
   locale: "fr" | "en";
   moderationPreset: "signalements" | null;
+  ownerQuestSelfTestPanel?: React.ReactNode;
 };
 
 export function AdminPageContent({
@@ -52,6 +53,7 @@ export function AdminPageContent({
   grantedRole,
   locale,
   moderationPreset,
+  ownerQuestSelfTestPanel,
 }: AdminPageContentProps) {
   const adminAlert = adminSources ? buildAdminAlert(adminSources) : null;
   const metricItems = adminSources ? buildAdminMetricItems(adminSources) : [];
@@ -174,6 +176,7 @@ export function AdminPageContent({
               )}
             </>
           )}
+          {ownerQuestSelfTestPanel}
           {activeTab === "advanced" && role === "max" && <AdminMaxTools displayName={creatorDisplayName} identity={identity} />}
         </CmmSectionGroup>
       </CmmPageLayout>

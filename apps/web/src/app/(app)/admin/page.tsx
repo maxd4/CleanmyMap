@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { AccountCompletionGate } from "@/components/account/account-completion-gate";
 import { AdminAccessState } from "@/components/ui/admin-access-state";
 import { getCurrentUserIdentity } from "@/lib/authz";
@@ -15,6 +16,8 @@ import {
   parseAdminModerationParam,
 } from "@/components/reports/admin-workflow/helpers";
 import { AdminPageContent } from "./admin-page-content";
+import { isImuOwnerIdentity } from "@/lib/auth/role-resolution";
+import { env } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "Administration",
@@ -90,6 +93,11 @@ export default async function AdminPage({
 
   const activeTab = resolveAdminCockpitTab(resolvedSearchParams?.tab, moderationPreset, context.role === "max");
   const sources = await loadAdminPageSources(activeTab);
+  let ownerQuestSelfTestPanel: ReactNode;
+  if (activeTab === "advanced" && isImuOwnerIdentity(context.identity, env.CLERK_IMU_OWNER_USER_ID)) {
+    const { QuestSelfTestPanel } = await import("@/components/admin/quest-selftest-panel");
+    ownerQuestSelfTestPanel = <QuestSelfTestPanel displayMode="sobre" locale={locale} />;
+  }
 
   return (
     <AccountCompletionGate state={context.accountCompletion}>
@@ -104,6 +112,7 @@ export default async function AdminPage({
         grantedRole={context.grantedRole}
         locale={locale}
         moderationPreset={moderationPreset}
+        ownerQuestSelfTestPanel={ownerQuestSelfTestPanel}
       />
     </AccountCompletionGate>
   );
