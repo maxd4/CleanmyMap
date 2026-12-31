@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { OrganizationBrandingSubmission } from "@/components/pilotage/organization-branding-submission";
 
-const profileSchema = z.object({ entryId: z.string().min(1), description: z.string().nullable(), websiteUrl: z.string().nullable() });
+const profileSchema = z.object({ entryId: z.string().min(1), description: z.string().nullable(), websiteUrl: z.string().nullable(), publicActionContributionsConsent: z.boolean() });
 type Profile = z.infer<typeof profileSchema>;
 export function OrganizationDirectoryProfile({ organizationId, canManage, locale }: {
   organizationId: string; canManage: boolean; locale: "fr" | "en";
@@ -15,6 +15,7 @@ export function OrganizationDirectoryProfile({ organizationId, canManage, locale
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [consentBusy, setConsentBusy] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/organizations?view=directory_profile&organizationId=" + organizationId, { cache: "no-store", signal: controller.signal })
@@ -32,6 +33,15 @@ export function OrganizationDirectoryProfile({ organizationId, canManage, locale
       setRevision(v => v + 1);
     } catch { setError(true); } finally { setBusy(false); }
   }
+  async function setConsent(enabled: boolean) {
+    setConsentBusy(true); setError(false);
+    try {
+      const r = await fetch("/api/organizations", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ operation: "set_public_action_contributions_consent", organizationId, enabled }) });
+      if (!r.ok) throw Error();
+      setRevision(v => v + 1);
+    } catch { setError(true); } finally { setConsentBusy(false); }
+  }
   return <section className="space-y-2">
     {profile && <a href={"/sections/annuaire?tab=directory&entryId=" + encodeURIComponent(profile.entryId)}>{fr ? "Voir ma fiche publique" : "View my public profile"}</a>}
     {error && <p role="alert">{fr ? "Fiche indisponible ou modification refusée." : "Profile unavailable or update refused."}</p>}
@@ -42,6 +52,11 @@ export function OrganizationDirectoryProfile({ organizationId, canManage, locale
         <button disabled={busy}>{fr ? "Enregistrer la fiche" : "Save profile"}</button>
       </form>
     </details>}
+    {profile && canManage && <label className="flex items-start gap-2">
+      <input type="checkbox" checked={profile.publicActionContributionsConsent} disabled={consentBusy}
+        onChange={event => void setConsent(event.currentTarget.checked)} />
+      <span>{fr ? "Afficher sur la fiche publique le résumé et la liste de nos actions publiques vérifiées." : "Show a summary and list of our verified public actions on the public profile."}</span>
+    </label>}
     <OrganizationBrandingSubmission organizationId={organizationId} locale={locale} />
   </section>;
 }

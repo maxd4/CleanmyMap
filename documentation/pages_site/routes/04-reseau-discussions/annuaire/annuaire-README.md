@@ -117,6 +117,16 @@ lorsqu'une donnée traçable porte sa provenance ; sinon l'interface affiche une
 valeur non renseignée. Une relation avec les actions canoniques exige l'identifiant
 persisté et vérifié `organizerDirectoryId`, jamais une ressemblance de nom.
 
+Une fiche partenaire publiée peut aussi présenter un résumé et une liste
+paginée de ses contributions d'actions publiques vérifiées. Seules les actions
+publiées, visibles, approuvées, terminées, non annulées et de provenance réelle
+sont admissibles, avec un lien canonique d'organisateur ou de coorganisation.
+Un owner ou manager doit activer le consentement, désactivé par défaut; sa
+révocation bloque les nouvelles lectures. La projection déduplique les actions,
+conserve la distinction entre zéro et inconnu, expose la couverture des mesures
+et n'inclut ni donnée personnelle ni note libre. Les fiches éditoriales ne
+participent pas à cette projection.
+
 L'Annuaire ne consomme pas `community_events` ni `event_rsvps` et ne transforme pas
 un événement historique en acteur, partenaire ou preuve d'activité. La disparition
 de la page Communauté ne modifie donc ni la provenance `editorial_seed` /

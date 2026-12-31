@@ -87,6 +87,15 @@ Dans le panneau, le formulaire embarqué conserve la route entreprise après pub
 
 ## Multisite, campagnes et vue d’ensemble
 
+Les responsables owner et manager peuvent activer ou révoquer dans le profil
+de la structure le consentement public aux contributions d'actions vérifiées.
+Le choix est désactivé par défaut et la RPC vérifie le rôle côté serveur. La
+fiche Annuaire publique consomme une projection paginée dédupliquée, qui ne
+retient que les actions publiques, visibles, publiées, approuvées, terminées,
+non annulées et de provenance réelle, reliées par l'organisateur canonique ou
+`action_organizations`. Les totaux préservent `null` et zéro et indiquent la
+couverture. Aucun champ personnel ou texte libre n'est projeté.
+
 Le workspace présente Équipe, Collectes, Établissements, Campagnes, Bilans RSE,
 Opportunités, Communication et Vue d’ensemble. Les panneaux métier ne sont montés qu’à l’ouverture de leur
 onglet. La vue d’ensemble reprend le bilan agrégé Reports, les campagnes et les

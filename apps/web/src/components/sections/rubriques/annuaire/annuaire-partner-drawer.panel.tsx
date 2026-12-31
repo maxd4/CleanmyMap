@@ -21,6 +21,7 @@ import { projectPublicEntity,type CanonicalPublicEntityProjection,type Canonical
 import { PublicEntityDetails } from "./public-entity-details";
 import { PublicDirectoryDetails } from "./public-directory-details";
 import { OrganizationPublicSections } from "./organization-public-sections";
+import { OrganizationPublicActionContributions } from "./organization-public-action-contributions";
 
 type DrawerCommonProps = { entry: EnrichedAnnuaireEntry; fr: boolean };
 
@@ -87,6 +88,7 @@ function AnnuaireDrawerHeader({
           <X size={18} aria-hidden="true" />
         </CmmButton>
       </div>
+      {entry.provenance === "published_partner" && <OrganizationPublicActionContributions entryId={entry.id} fr={fr} />}
     </div>
   );
 }
