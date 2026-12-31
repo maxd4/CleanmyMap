@@ -66,6 +66,7 @@ declare namespace NodeJS {
     SUPABASE_STORAGE_QUOTA_BYTES?: string;
     SUPABASE_STORAGE_QUOTA_GB?: string;
     SENTRY_AUTH_TOKEN?: string;
+    SENTRY_WEBHOOK_SECRET?: string;
     SENTRY_DSN?: string;
     SENTRY_ORG?: string;
     SENTRY_PROJECT?: string;
@@ -77,6 +78,7 @@ declare namespace NodeJS {
     CMM_SUPABASE_TEST_ENVIRONMENT?: string;
     CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION?: string;
     UPTIMEROBOT_API_KEY?: string;
+    UPTIMEROBOT_WEBHOOK_SECRET?: string;
     UPSTASH_REDIS_REST_TOKEN?: string;
     UPSTASH_REDIS_REST_URL?: string;
     VERCEL?: string;

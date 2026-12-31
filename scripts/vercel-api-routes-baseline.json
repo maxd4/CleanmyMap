@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 304,
+  "apiRouteCount": 306,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -839,6 +839,20 @@
       "reason": "Solde personnel privé des parts de collecte.",
       "costContract": "GET authentifié limité à 500 actions par groupes de quatre, projection du titulaire et réponse private/no-store.",
       "reviewedAt": "2026-12-15"
+    },
+    {
+      "route": "apps/web/src/app/api/webhooks/monitoring/sentry/route.ts",
+      "introducedBy": "WORKTREE-CANDIDATE",
+      "reason": "Webhook privé de monitoring Sentry, protégé par signature et livré uniquement dans la boîte créateur.",
+      "costContract": "POST limité à 30 requêtes par minute, corps JSON borné, projection allowlistée, redaction PII et aucune exposition publique des événements.",
+      "reviewedAt": "2026-12-31"
+    },
+    {
+      "route": "apps/web/src/app/api/webhooks/monitoring/uptimerobot/route.ts",
+      "introducedBy": "WORKTREE-CANDIDATE",
+      "reason": "Webhook privé de monitoring UptimeRobot, protégé par secret et livré uniquement dans la boîte créateur.",
+      "costContract": "POST limité à 30 requêtes par minute, corps JSON borné, projection allowlistée, redaction PII et aucune exposition publique des événements.",
+      "reviewedAt": "2026-12-31"
     }
   ],
   "apiRoutes": [
@@ -1145,6 +1159,8 @@
     "apps/web/src/app/api/users/profile/display-name-mode/route.ts",
     "apps/web/src/app/api/users/profile/handle/route.ts",
     "apps/web/src/app/api/users/profile/leaderboard-opt-in/route.ts",
-    "apps/web/src/app/api/users/profile/territorial-legend-consent/route.ts"
+    "apps/web/src/app/api/users/profile/territorial-legend-consent/route.ts",
+    "apps/web/src/app/api/webhooks/monitoring/sentry/route.ts",
+    "apps/web/src/app/api/webhooks/monitoring/uptimerobot/route.ts"
   ]
 }

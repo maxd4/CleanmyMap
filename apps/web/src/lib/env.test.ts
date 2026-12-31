@@ -92,6 +92,8 @@ const EXECUTION_ENV_KEYS = new Set([
   "FC_PATH",
   "FC_SEED",
   "GIT_COMMIT_SHA",
+  // Vercel's runtime and local dev-auth host binding use this outside app config.
+  "HOSTNAME",
   "NODE_ENV",
   "PORT",
   "POSTGRES_URL_NON_POOLING",

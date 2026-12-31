@@ -1,6 +1,22 @@
 import type { ApiAuthorizationContract } from "./api-authorization-contract.types";
 
 export const platformAuthorizationContract = {
+  "webhooks/monitoring/sentry": {
+    POST: {
+      expected: "Sentry event is accepted only with a valid raw-body HMAC signature and bounded rate-limited processing",
+      dimensions: ["webhook signature"],
+      actual: "verifySentryWebhookSignature over the bounded raw body + enforceServerRateLimit before allowlisted event processing",
+      evidence: ["verifySentryWebhookSignature", "enforceServerRateLimit", "readBoundedRequestBody"],
+    },
+  },
+  "webhooks/monitoring/uptimerobot": {
+    POST: {
+      expected: "UptimeRobot alert is accepted only with a valid shared webhook secret and bounded rate-limited processing",
+      dimensions: ["webhook signature"],
+      actual: "verifyUptimeRobotWebhookSecret + enforceServerRateLimit before allowlisted event processing",
+      evidence: ["verifyUptimeRobotWebhookSecret", "enforceServerRateLimit", "readBoundedRequestJson"],
+    },
+  },
   "email/test": {
     POST: {
       expected: "Admin-like role for test email delivery with actor attribution and service audit event",

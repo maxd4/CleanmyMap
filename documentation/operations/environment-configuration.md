@@ -136,6 +136,7 @@ rester vide lorsque la fonctionnalité correspondante n’est pas activée.
 | `SENTRY_ORG` | Sentry | CONFIG | L | L | L | L | Sentry / CI | upload sourcemaps |
 | `SENTRY_PROJECT` | Sentry | CONFIG | L | L | L | L | Sentry / CI | upload sourcemaps |
 | `SENTRY_AUTH_TOKEN` | Sentry | SECRET | O | O | O | O | Sentry / CI | upload sourcemaps |
+| `SENTRY_WEBHOOK_SECRET` | Sentry | SECRET | O | O | O | O | Sentry / Vercel | authentification des alertes webhook côté serveur |
 | `SENTRY_RELEASE` | Sentry | CONFIG | O | O | O | O | CI/Vercel | release serveur |
 | `SENTRY_ENVIRONMENT` | Sentry | CONFIG | O | O | O | O | Vercel | contexte serveur |
 | `SENTRY_CLI_BIN` | Sentry CLI v11 | L | L | L | L | L | poste/CI | override build (`sentry`) |
@@ -148,6 +149,7 @@ rester vide lorsque la fonctionnalité correspondante n’est pas activée.
 | `PINECONE_API_KEY` | Pinecone | SECRET | O | O | O | O | Pinecone / Vercel | recherche vectorielle |
 | `QSTASH_TOKEN` | Upstash QStash | SECRET | O | O | O | O | QStash / Vercel | tâches différées |
 | `UPTIMEROBOT_API_KEY` | UptimeRobot | SECRET | O | O | O | O | UptimeRobot / CI | monitoring |
+| `UPTIMEROBOT_WEBHOOK_SECRET` | UptimeRobot | SECRET | O | O | O | O | UptimeRobot / Vercel | authentification des alertes webhook côté serveur |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare | SECRET | O | O | O | O | Cloudflare / CI | opérations DNS/API |
 | `GITHUB_TOKEN` | GitHub | SECRET | L | L | L | — | GitHub Actions | scripts GitHub |
 | `GH_TOKEN` | GitHub | SECRET | L | L | L | — | GitHub Actions | fallback CLI |

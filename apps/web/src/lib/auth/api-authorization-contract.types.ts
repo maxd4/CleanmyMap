@@ -10,6 +10,7 @@ export type ApiHttpMethod =
 type ApiAuthorizationDimension =
   | "public-safe"
   | "bearer token"
+  | "webhook signature"
   | "authentication"
   | "admin/creator role"
   | "business permission"

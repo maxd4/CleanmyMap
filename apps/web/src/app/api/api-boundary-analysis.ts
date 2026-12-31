@@ -37,6 +37,8 @@ export const contractedApiFamilies = new Set([
 // in the authorization contract. New routes can opt in individually without
 // widening this inventory to the whole family.
 export const contractedApiRoutes = new Set([
+  "webhooks/monitoring/sentry",
+  "webhooks/monitoring/uptimerobot",
   "gamification/territorial-leaderboard/overview",
   "spogomi/events/[eventId]/volunteer-help-proposals",
   "spogomi/events/[eventId]/volunteer-help-proposals/review",
