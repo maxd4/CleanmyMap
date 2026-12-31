@@ -16,6 +16,7 @@ export const ENV_PLATFORM_ALLOWLIST = Object.freeze({
   CI: "CI runner flag",
   CODESPACES: "GitHub Codespaces platform flag",
   NODE_ENV: "Node.js runtime mode",
+  HOSTNAME: "local runtime bind address",
   PORT: "local tooling port",
   GIT_COMMIT_SHA: "deployment metadata",
   VERCEL: "Vercel platform flag",

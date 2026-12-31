@@ -63,7 +63,7 @@ test("check-env-contract échoue sur une variable statique non déclarée puis p
 
 test("allowlist explicitement les variables plateforme et outillage", () => {
   const root = createFixture(
-    "process.env.NODE_ENV; process.env.CI; process.env.VERCEL_ENV; process.env.PORT; process.env.SENTRY_CLI_BIN; process.env.SUPABASE_ACCESS_TOKEN;",
+    "process.env.NODE_ENV; process.env.HOSTNAME; process.env.CI; process.env.VERCEL_ENV; process.env.PORT; process.env.SENTRY_CLI_BIN; process.env.SUPABASE_ACCESS_TOKEN;",
   );
   const result = runChecker(root);
 
