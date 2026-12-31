@@ -37,15 +37,16 @@ function useSelectedRecipientSync({
     }
 
     const inboxConversation = conversations.find(
-      (conversation) => conversation.peer.id === selectedRecipient.id,
+      (conversation) => conversation.peer?.id === selectedRecipient.id,
     );
+    const peer = inboxConversation?.peer;
     if (
-      inboxConversation &&
-      (inboxConversation.peer.display_name !== selectedRecipient.display_name ||
-        inboxConversation.peer.handle !== selectedRecipient.handle ||
-        inboxConversation.peer.avatar_url !== selectedRecipient.avatar_url)
+      peer &&
+      (peer.display_name !== selectedRecipient.display_name ||
+        peer.handle !== selectedRecipient.handle ||
+        peer.avatar_url !== selectedRecipient.avatar_url)
     ) {
-      setSelectedRecipient(inboxConversation.peer);
+      setSelectedRecipient(peer);
     }
   }, [activeChannelType, conversations, selectedRecipient, setSelectedRecipient]);
 }

@@ -130,12 +130,88 @@ function ContactRequestsPanel({
   );
 }
 
-function ConversationList({
-  conversations,
+function ConversationItem({
+  conversation,
   activePeerId,
   isLight,
   onSelectConversation,
 }: {
+  conversation: DmConversation;
+  activePeerId: string | null;
+  isLight: boolean;
+  onSelectConversation: (conversation: DmConversation) => void;
+}) {
+  const peer = conversation.peer;
+  const key = peer?.id ?? conversation.deletedSenderThreadId ?? conversation.lastMessage.id;
+  const displayName = peer?.display_name ?? conversation.deletedSenderLabel ?? "Utilisateur supprimé";
+  const isActive = peer !== null && peer.id === activePeerId;
+  const hasUnread = conversation.unreadCount > 0;
+  const content = (
+    <>
+      {peer ? (
+        <ChatAvatar
+          src={peer.avatar_url}
+          name={peer.display_name}
+          size="sm"
+          tone={isLight ? "light" : "dark"}
+          className={isActive ? "bg-indigo-100 text-indigo-700" : undefined}
+        />
+      ) : null}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <span
+            className={`break-words text-sm ${hasUnread || isActive ? "font-black" : "font-bold"} ${isLight ? "text-slate-900" : "text-white"}`}
+          >
+            {displayName}
+          </span>
+          <span
+            className={`shrink-0 cmm-text-caption ${isLight ? "text-slate-400" : "text-slate-500"}`}
+          >
+            {formatConversationDate(conversation.lastMessage.createdAt)}
+          </span>
+        </span>
+        <span className="mt-1 flex items-center justify-between gap-2">
+          <span
+            className={`break-words text-xs ${hasUnread ? "font-bold" : "font-medium"} ${isLight ? "text-slate-500" : "text-slate-400"}`}
+          >
+            {conversation.lastMessage.direction === "sent" ? "Vous : " : ""}
+            {conversation.lastMessage.content}
+          </span>
+          <CmmCountBadge
+            count={conversation.unreadCount}
+            tone="indigo"
+            className="shrink-0"
+            accessibleLabel={`${conversation.unreadCount} message${conversation.unreadCount > 1 ? "s" : ""} non lu${conversation.unreadCount > 1 ? "s" : ""}`}
+          />
+        </span>
+      </span>
+    </>
+  );
+  if (!peer) {
+    return (
+      <div
+        key={key}
+        aria-disabled="true"
+        className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-3 ${isLight ? "border-transparent bg-white" : "border-transparent bg-white/5"}`}
+      >
+        {content}
+      </div>
+    );
+  }
+  return (
+    <button
+      key={key}
+      type="button"
+      onClick={() => onSelectConversation(conversation)}
+      aria-current={isActive ? "true" : undefined}
+      className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-3 text-left transition ${isActive ? (isLight ? "border-indigo-200 bg-indigo-50" : "border-indigo-400/40 bg-indigo-500/10") : isLight ? "border-transparent hover:border-rose-100 hover:bg-white" : "border-transparent hover:bg-white/5"}`}
+    >
+      {content}
+    </button>
+  );
+}
+
+function ConversationList(props: {
   conversations: DmConversation[];
   activePeerId: string | null;
   isLight: boolean;
@@ -143,57 +219,15 @@ function ConversationList({
 }) {
   return (
     <div className="space-y-1">
-      {conversations.map((conversation) => {
-        const isActive = conversation.peer.id === activePeerId;
-        const hasUnread = conversation.unreadCount > 0;
-        return (
-          <button
-            key={conversation.peer.id}
-            type="button"
-            onClick={() => onSelectConversation(conversation)}
-            aria-current={isActive ? "true" : undefined}
-            className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-3 text-left transition ${isActive ? (isLight ? "border-indigo-200 bg-indigo-50" : "border-indigo-400/40 bg-indigo-500/10") : isLight ? "border-transparent hover:border-rose-100 hover:bg-white" : "border-transparent hover:bg-white/5"}`}
-          >
-            <ChatAvatar
-              src={conversation.peer.avatar_url}
-              name={conversation.peer.display_name}
-              size="sm"
-              tone={isLight ? "light" : "dark"}
-              className={isActive ? "bg-indigo-100 text-indigo-700" : undefined}
-            />
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center justify-between gap-2">
-                <span
-                  className={`break-words text-sm ${hasUnread || isActive ? "font-black" : "font-bold"} ${isLight ? "text-slate-900" : "text-white"}`}
-                >
-                  {conversation.peer.display_name}
-                </span>
-                <span
-                  className={`shrink-0 cmm-text-caption ${isLight ? "text-slate-400" : "text-slate-500"}`}
-                >
-                  {formatConversationDate(conversation.lastMessage.createdAt)}
-                </span>
-              </span>
-              <span className="mt-1 flex items-center justify-between gap-2">
-                <span
-                  className={`break-words text-xs ${hasUnread ? "font-bold" : "font-medium"} ${isLight ? "text-slate-500" : "text-slate-400"}`}
-                >
-                  {conversation.lastMessage.direction === "sent"
-                    ? "Vous : "
-                    : ""}
-                  {conversation.lastMessage.content}
-                </span>
-                <CmmCountBadge
-                  count={conversation.unreadCount}
-                  tone="indigo"
-                  className="shrink-0"
-                  accessibleLabel={`${conversation.unreadCount} message${conversation.unreadCount > 1 ? "s" : ""} non lu${conversation.unreadCount > 1 ? "s" : ""}`}
-                />
-              </span>
-            </span>
-          </button>
-        );
-      })}
+      {props.conversations.map((conversation) => (
+        <ConversationItem
+          key={conversation.peer?.id ?? conversation.deletedSenderThreadId ?? conversation.lastMessage.id}
+          conversation={conversation}
+          activePeerId={props.activePeerId}
+          isLight={props.isLight}
+          onSelectConversation={props.onSelectConversation}
+        />
+      ))}
     </div>
   );
 }

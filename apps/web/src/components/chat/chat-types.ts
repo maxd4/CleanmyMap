@@ -48,13 +48,17 @@ export type ChatUsersResponse = {
 };
 
 export type DmConversation = {
-  peer: ChatUser;
+  peer: ChatUser | null;
+  deletedSenderThreadId?: string | null;
+  deletedSenderLabel?: string | null;
   lastMessage: {
     id: string;
     content: string;
     createdAt: string;
-    senderId: string;
+    senderId: string | null;
     direction: "sent" | "received";
+    isDeletedSender?: boolean;
+    deletedSenderLabel?: string | null;
   };
   unreadCount: number;
 };

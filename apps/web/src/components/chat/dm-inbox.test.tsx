@@ -38,6 +38,40 @@ function renderInbox(notificationUnreadCount = 100) {
 }
 
 describe("DmInbox count consumers", () => {
+  it("renders an anonymized DM summary without a profile avatar or conversation action", () => {
+    const anonymizedConversation: DmConversation = {
+      peer: null,
+      deletedSenderThreadId: "00000000-0000-4000-8000-000000000099",
+      deletedSenderLabel: "Utilisateur supprimé le 31/12/2026",
+      lastMessage: {
+        id: "message-deleted-sender",
+        content: "Message conservé",
+        createdAt: "2026-12-31T12:00:00.000Z",
+        senderId: null,
+        direction: "received",
+        isDeletedSender: true,
+        deletedSenderLabel: "Utilisateur supprimé le 31/12/2026",
+      },
+      unreadCount: 0,
+    };
+    const markup = renderToStaticMarkup(
+      <DmInbox
+        conversations={[anonymizedConversation]}
+        activePeerId={null}
+        isLoading={false}
+        onSelectConversation={() => undefined}
+        onStartConversation={() => undefined}
+        onRetry={() => undefined}
+      />,
+    );
+
+    expect(markup).toContain("Utilisateur supprimé le 31/12/2026");
+    expect(markup).toContain('aria-disabled="true"');
+    expect(markup).not.toContain("<img");
+    expect(markup).not.toContain("<a ");
+    expect(markup).not.toContain('aria-current="true"');
+  });
+
   it("preserves global and per-conversation values and labels while capping display", () => {
     const markup = renderInbox();
 
@@ -148,7 +182,12 @@ describe("DmInbox count consumers", () => {
       id: "request-1",
       createdAt: "2026-09-17T10:00:00.000Z",
       message: "Peux-tu rejoindre cette action ?",
-      sender: conversation.peer,
+      sender: {
+        id: "peer-1",
+        display_name: "Membre test",
+        handle: "membre-test",
+        avatar_url: null,
+      },
       action: {
         id: "action-1",
         shareKind: "invitation",
