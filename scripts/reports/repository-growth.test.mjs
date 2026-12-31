@@ -22,6 +22,9 @@ import {
 
 test("keeps requested storage profiles separate and explicitly overlapping", () => {
   assert.deepEqual(profilesForPath("documentation/specs/mobile/candidates/update.patch", 20), ["candidate_patches"]);
+  assert.deepEqual(profilesForPath("documentation/specs/foo/patches/fix.patch", 10), ["candidate_patches"]);
+  assert.deepEqual(profilesForPath("candidate/sub/a.diff", 10), ["candidate_patches"]);
+  assert.deepEqual(profilesForPath("candidate.patch", 10), []);
   assert.deepEqual(profilesForPath("artifacts/captures/session.pdf", 2 * 1024 * 1024), ["captures", "pdfs", "artifacts"]);
   assert.deepEqual(profilesForPath("apps/web/src/example.generated.json", 50), ["generated_data"]);
   assert.deepEqual(profilesForPath("apps/web/vendor/pkg/archive.zip", 2 * 1024 * 1024), ["vendored_dependencies", "large_binaries"]);

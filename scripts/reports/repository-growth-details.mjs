@@ -40,7 +40,7 @@ export function profilesForPath(value, sizeBytes, { largeBinaryBytes = DEFAULT_G
   if (/\.pdf$/i.test(file)) profiles.push("pdfs");
   if (/(?:^|\/)(?:generated|__generated__)(?:\/|$)|\.generated\./i.test(file)) profiles.push("generated_data");
   if (/^documentation\/specs\/.*\/(?:candidates\/.*\/)?[^/]+\.(?:patch|diff)$/i.test(file)
-    || /(?:^|\/)(?:candidate|patches?)(?:\/|$).*\.(?:patch|diff)$/i.test(file)) profiles.push("candidate_patches");
+    || /(?:^|\/)(?:candidate|patches?)\/.*\.(?:patch|diff)$/i.test(file)) profiles.push("candidate_patches");
   if (/(?:^|\/)(?:node_modules|vendor|third_party)(?:\/|$)/i.test(file)) profiles.push("vendored_dependencies");
   if (/(?:^|\/)artifacts(?:\/|$)/i.test(file)) profiles.push("artifacts");
   if (Number.isSafeInteger(sizeBytes) && sizeBytes > largeBinaryBytes
