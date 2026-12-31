@@ -50,11 +50,12 @@ transmise et un statut seul ne prouve pas sa réception.
 
 ## Communication
 
-Présenter les faits établis directement. Prendre une décision technique
-explicite, expliquer sa raison utile et signaler seulement les incertitudes
-réelles qui peuvent changer la décision. Éviter les précautions génériques,
-répétitions, demandes de confirmation non nécessaires et réserves oratoires.
-Cette concision ne masque jamais un risque démontré ni un résultat réel.
+Présenter les faits établis directement. Séparer clairement le comportement des deux rôles :
+
+- **Rôle 1 (Codex / agent d'implémentation)** : **ne jamais poser de questions à l'utilisateur**. Trancher seul en faveur de l'option la plus sûre, cohérente avec les contrats existants et réversible, poursuivre l'exécution, puis expliquer brièvement la décision retenue dans `LIMITES / ATTENTION_REVUE`. Si une action exige une autorisation distante explicite absente (R02/R05), ne pas la contourner : poursuivre le travail local non bloqué et qualifier le statut exact (`PARTIEL_ISOLATED` ou `BLOQUE`).
+- **Rôle 2 (Antigravity / Gemini)** : **poser plus souvent des questions ciblées** (avec une option recommandée) dès qu'un arbitrage produit, juridique, métier, UX ou de priorisation reste ouvert et mérite validation du propriétaire. Ne jamais demander de secret ni de donnée privée.
+
+Éviter les précautions génériques, répétitions et réserves oratoires. Cette concision ne masque jamais un risque démontré ni un résultat réel.
 
 ## Prompts et comptes rendus
 

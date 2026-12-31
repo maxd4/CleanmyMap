@@ -495,8 +495,9 @@ borné et prêt à exécuter (bloc `text`) :
   échappe à cette alerte.
 
 Si plusieurs déclencheurs partagent le même owner et la même cause, les
-consolider dans un seul prompt. Les preuves `in_progress` sur un lot déjà
-complet restent `EN ATTENTE DE PREUVES` sans relance inutile.
+consolider dans un seul prompt. Ne pas bloquer ni différer une revue parce
+qu'une CI est `in_progress` ou `queued` : vérifier directement le code publié
+ou local et mentionner simplement le run en cours en note factuelle.
 
 Avant rédaction, vérifier qu'une action reste nécessaire sur l'état actuel et
 consulter owners, contrats, consommateurs, travaux déjà réalisés et preuves
@@ -556,15 +557,9 @@ publication sont ceux des owners canoniques du dépôt
 [réception](../development/testing-quality-coverage.md)) ; ne pas les recopier
 comme règle concurrente.
 
-### 16. Intervention humaine
+### 16. Intervention humaine et questions de décision
 
-Vérifier si une action humaine est réellement indispensable. Si elle l'est,
-demander uniquement l'information, l'accès ou la décision manquante qui ne peut
-être résolue autrement ; préciser l'interface, l'ordre des étapes, le résultat
-observable et la preuve à rapporter. Ne jamais demander de secret ou de donnée
-privée dans le chat. Les travaux indépendants continuent pendant l'attente. Une
-simple publication concurrente, dirty state, lenteur ou absence d'identité du
-writer ne justifie pas une question au propriétaire.
+En plus des obstacles matériels indispensables, le rôle 2 (Antigravity / Gemini) doit **poser proactivement des questions courtes et structurées** (avec option recommandée) lorsqu'un arbitrage produit, métier, juridique, UX ou de priorisation entre plusieurs options valables reste ouvert pour la suite (notamment avant de rédiger des prompts engageant un choix durable). Ne jamais demander de secret ou de donnée privée dans le chat. Les travaux indépendants continuent pendant l'attente. Une simple publication concurrente, dirty state, lenteur ou absence d'identité du writer ne justifie pas une question au propriétaire. À l'inverse, le rôle 1 (Codex) ne pose jamais de questions : voir `AI_WORKFLOW.md` (§ Communication) et `AGENTS.md`.
 
 <a id="sortie"></a>
 
@@ -596,10 +591,11 @@ Sans demande explicite de rapport détaillé, sélectionner une seule forme :
   [format de prompt applicable](./PROMPT_AUTHORING_PROTOCOL.md#format-démission-pour-codex),
   sans gras ni blocs de code imbriqués. Ajouter après seulement les étapes
   manuelles indispensables.
-- **Preuve indispensable actuellement en cours** :
-  `EN ATTENTE DE PREUVES : <contrôle, candidat/SHA et run>`. Ne pas demander
-  une relance et ne pas déclarer de succès avant le résultat terminal. Les
-  preuves facultatives en cours n'imposent pas cette forme.
+- **CI en cours sur un code déjà vérifié** : ne jamais répondre `EN ATTENTE DE
+  PREUVES` ni `EN ATTENTE DE REVUE`. Si le code publié ou local est propre,
+  répondre `OK` (avec une ligne factuelle sur le run `in_progress` si utile) ;
+  si un défaut est détecté, émettre le prompt correctif immédiatement. Ne pas
+  demander de relance CI.
 - **Preuve indispensable matériellement inaccessible** : indiquer l'obstacle
   concret, les méthodes read-only déjà tentées et la preuve manquante. Ne pas
   déclarer `OK` ou une revue complète ; ne pas s'arrêter si une voie sûre et
