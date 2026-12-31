@@ -283,8 +283,10 @@ const legalSections: LegalSection[] = [
       <p className="cmm-text-body">
         CleanMyMap peut modifier ces CGU pour suivre l&apos;évolution du
         produit, du droit ou de la sécurité. La version publiée indique sa
-        date de mise à jour. Le droit français s&apos;applique, sous réserve
-        des règles impératives de compétence.
+        date de mise à jour. En cas de divergence avec des libellés traduits
+        en anglais, la version française fait foi, sans priver personne des
+        droits impératifs applicables dans son territoire. Le droit français
+        s&apos;applique, sous réserve des règles impératives de compétence.
       </p>
     ),
   },

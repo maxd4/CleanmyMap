@@ -44,4 +44,15 @@ describe("CGU funding shutdown contract", () => {
       expect(source).toContain("historiques");
     }
   });
+
+  it("gives the French version precedence while preserving mandatory local rights", () => {
+    const normalize = (value: string) => value.replaceAll("&#x27;", "'").replace(/\s+/gu, " ");
+    const markup = normalize(renderToStaticMarkup(createElement(ConditionsGeneralesUtilisationPage)));
+    const documented = normalize(legalDocumentation);
+
+    expect(markup).toContain("version française fait foi");
+    expect(markup).toContain("droits impératifs applicables dans son territoire");
+    expect(documented).toContain("version française fait foi");
+    expect(documented).toContain("droits impératifs applicables");
+  });
 });

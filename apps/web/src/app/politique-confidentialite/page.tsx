@@ -48,6 +48,9 @@ function PrivacyIdentityAndData({ contactEmail }: { contactEmail: string }) {
             </a>
             . Aucun délégué à la protection des données (DPO) n&apos;est désigné
             à ce jour ; ce contact est le référent RGPD et n&apos;est pas un DPO.
+            Pour les personnes résidant au Québec, ce même contact assure aussi
+            le rôle de responsable de la protection des renseignements
+            personnels (RPRP) au sens de la Loi 25.
           </p>
         </div>
         <div className="space-y-2">
@@ -61,6 +64,17 @@ function PrivacyIdentityAndData({ contactEmail }: { contactEmail: string }) {
           </p>
         </div>
       </section>
+      <p className="cmm-text-body">
+        Le service est actuellement ciblé en France. Il peut être consulté
+        depuis d&apos;autres territoires, sans ciblage commercial actif au
+        Royaume-Uni, aux États-Unis ou au Maroc. Les règles de consentement
+        numérique des mineurs peuvent varier selon le pays : le seuil de 15 ans
+        appliqué ici correspond au cadre français pour les traitements
+        concernés ; d&apos;autres seuils existent, par exemple 16 ans au
+        Luxembourg. La version française de cette politique fait foi en cas de
+        divergence avec un libellé d&apos;interface traduit, sous réserve des
+        droits impératifs applicables localement.
+      </p>
       <section className="space-y-5">
         <div className="space-y-2">
           <Pill>Données traitées</Pill>
@@ -193,7 +207,7 @@ function PrivacyProcessingSections() {
         <div className="space-y-2">
           <Pill>Transferts</Pill>
           <h2 className="text-2xl font-bold text-slate-950">
-            7. Transferts hors EEE
+            7. Transferts hors EEE, du Québec et de Suisse
           </h2>
         </div>
         <p className="cmm-text-body">
@@ -206,6 +220,15 @@ function PrivacyProcessingSections() {
           en production. Lorsque le traitement l&apos;exige, les transferts sont
           encadrés par le mécanisme légal applicable et les informations du
           fournisseur en vigueur.
+          Selon les prestataires et leur configuration, des données peuvent
+          aussi être traitées ou transférées hors de l&apos;EEE, du Québec ou de
+          la Suisse ; leur localisation effective n&apos;est pas exhaustivement
+          vérifiable depuis le dépôt. Une évaluation formelle des facteurs
+          relatifs à la vie privée (EFVP) pour les transferts hors Québec reste
+          à réaliser avant tout ciblage actif du Québec. Au vu du périmètre et
+          des traitements actuellement établis, aucun représentant en Suisse
+          n&apos;est requis à ce jour au titre de l&apos;article 14 nLPD ; cette
+          appréciation devra être réexaminée si la situation change.
         </p>
       </section>
 

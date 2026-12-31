@@ -106,6 +106,33 @@ describe("privacy policy contract", () => {
     expect(publicSections).toContain("la cagnotte OnParticipe est externe mais actuellement désactivée");
   });
 
+  it("states the francophone scope without claiming completed Quebec or Swiss compliance", () => {
+    const normalize = (value: string) => value.replaceAll("&#x27;", "'").replace(/\s+/gu, " ");
+    const markup = normalize(renderToStaticMarkup(createElement(PolitiqueConfidentialitePage)));
+    const documented = normalize(documentedPolicy);
+
+    for (const phrase of [
+      "responsable de la protection des renseignements personnels",
+      "RPRP",
+      "Loi 25",
+      "ciblé en France",
+      "sans ciblage commercial actif",
+      "15 ans",
+      "16 ans au Luxembourg",
+      "version française de cette politique fait foi",
+      "hors de l'EEE, du Québec ou de la Suisse",
+      "avant tout ciblage actif du Québec",
+      "aucun représentant en Suisse n'est requis à ce jour",
+    ]) {
+      expect(markup).toContain(phrase);
+      expect(documented).toContain(phrase);
+    }
+
+    expect(markup).not.toMatch(/EFVP[^.\n]{0,80}(?:réalisée|terminée|complétée)/iu);
+    expect(markup).not.toMatch(/représentant suisse\s*[:—-]/iu);
+    expect(markup).not.toMatch(/conforme à la CNDP marocaine|conformité CNDP acquise/iu);
+  });
+
   it("states which retention targets are not yet automated", () => {
     for (const source of [publicPolicy, documentedPolicy]) {
       expect(source).toMatch(/aucune purge automatique[^.\n]*trois ans|aucune purge automatique[^.\n]*3 ans/iu);
