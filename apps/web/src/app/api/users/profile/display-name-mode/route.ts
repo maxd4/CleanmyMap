@@ -61,7 +61,7 @@ async function updateDisplayNameProjection({
   if (projectionError) return NextResponse.json({ error: "Le mode d’affichage Clerk est enregistré, mais sa projection Supabase n’est pas confirmée.", status: "clerk_updated_supabase_sync_pending" }, { status: 503 });
   revalidateTag("admin-referral-lineage-export", "max");
   const response = NextResponse.json({ status: "updated", displayNameMode, displayName });
-  response.cookies.set(DISPLAY_NAME_MODE_COOKIE, displayNameMode, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
+  response.cookies.set(DISPLAY_NAME_MODE_COOKIE, displayNameMode, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 365 });
   return response;
 }
 

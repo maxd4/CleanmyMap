@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const authMock = vi.hoisted(() => vi.fn());
 const clerkClientMock = vi.hoisted(() => vi.fn());
@@ -34,6 +34,10 @@ vi.mock("next/cache", () => ({
 }));
 
 describe("PATCH /api/users/profile/display-name-mode", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
@@ -95,6 +99,7 @@ describe("PATCH /api/users/profile/display-name-mode", () => {
   }, 15000);
 
   it("updates the display name mode and derived display name", async () => {
+    vi.stubEnv("NODE_ENV", "production");
     const { PATCH } = await import("./route");
 
     const response = await PATCH(
@@ -114,6 +119,9 @@ describe("PATCH /api/users/profile/display-name-mode", () => {
     expect(body.status).toBe("updated");
     expect(body.displayNameMode).toBe("pseudo");
     expect(body.displayName).toBe("ada_admin");
+    const cookie = response.headers.get("set-cookie") ?? "";
+    expect(cookie).toContain("Secure");
+    expect(cookie).toMatch(/SameSite=Lax/iu);
     expect(updateUserMetadataMock).toHaveBeenCalledWith("user-1", {
       unsafeMetadata: { display_name_mode: "pseudo" },
     });

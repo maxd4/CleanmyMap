@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportForm } from "./export-form-contract";
+import { createClientIdentifier } from "@/lib/client-identifier";
 import { exportFormAsPdf } from "./export-form-pdf";
+
+vi.mock("@/lib/client-identifier", () => ({
+  createClientIdentifier: vi.fn(() => "CMM-FORM-safe"),
+}));
 
 const form: ExportForm = {
   actionDate: "2026-08-23",
@@ -22,6 +27,7 @@ const form: ExportForm = {
 describe("exportFormAsPdf", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.mocked(createClientIdentifier).mockReset().mockReturnValue("CMM-FORM-safe");
   });
 
   it("writes a functional A4 printable document without remote font imports", () => {
@@ -64,13 +70,45 @@ describe("exportFormAsPdf", () => {
     const popup = {
       document: {
         open: vi.fn(),
-        write: vi.fn((html: string) => { renderedHtml = html; }),
+        write: vi.fn((html: string) => {
+          renderedHtml = html;
+        }),
         close: vi.fn(),
       },
-    } as unknown as Window;
+      opener: null,
+    };
     vi.stubGlobal("window", { open: vi.fn(() => popup) });
 
     expect(exportFormAsPdf({ ...form, placeType: "urban_streets" }, "Camille Martin")).toBe(true);
     expect(renderedHtml).toContain("Rues &amp; espaces urbains");
+  });
+
+  it("escapes HTML metacharacters in form fields, actor name, and generated identifier", () => {
+    let renderedHtml = "";
+    const popup = {
+      document: {
+        open: vi.fn(),
+        write: vi.fn((html: string) => {
+          renderedHtml = html;
+        }),
+        close: vi.fn(),
+      },
+      opener: null,
+    };
+    vi.stubGlobal("window", { open: vi.fn(() => popup) });
+
+    const hostileValue = `<SCRIPT>"'&</SCRIPT>`;
+    const escapedValue = "&lt;SCRIPT&gt;&quot;&#39;&amp;&lt;/SCRIPT&gt;";
+    vi.mocked(createClientIdentifier).mockReturnValue(hostileValue);
+
+    expect(exportFormAsPdf({
+      ...form,
+      associationName: hostileValue,
+      locationLabel: hostileValue,
+      notes: hostileValue,
+    }, hostileValue)).toBe(true);
+
+    expect(renderedHtml).not.toContain(hostileValue);
+    expect(renderedHtml.split(escapedValue)).toHaveLength(6);
   });
 });

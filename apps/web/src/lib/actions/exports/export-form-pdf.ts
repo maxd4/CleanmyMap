@@ -2,21 +2,14 @@ import type { ExportForm } from "./export-form-contract";
 import { createClientIdentifier } from "@/lib/client-identifier";
 import { LOCAL_PRINT_FONT_STACK } from "@/lib/pdf-export/print-font-stack";
 import { getPlaceTypeLabel } from "@/lib/actions/place-type-options";
-
-function esc(v: string): string {
-  return v
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { escapeHtml } from "@/lib/security/html-escape";
 
 function row(label: string, value: string): string {
   if (!value) return "";
   return `
     <tr>
-      <td style="padding:8px 12px;font-size:12px;color:#64748b;font-weight:600;white-space:nowrap;width:40%">${esc(label)}</td>
-      <td style="padding:8px 12px;font-size:13px;color:#0f172a;font-weight:500">${esc(value)}</td>
+      <td style="padding:8px 12px;font-size:12px;color:#64748b;font-weight:600;white-space:nowrap;width:40%">${escapeHtml(label)}</td>
+      <td style="padding:8px 12px;font-size:13px;color:#0f172a;font-weight:500">${escapeHtml(value)}</td>
     </tr>`;
 }
 
@@ -24,11 +17,37 @@ function section(title: string, rows: string): string {
   if (!rows.trim()) return "";
   return `
     <div style="margin-bottom:28px">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#10b981;margin-bottom:8px">${esc(title)}</div>
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#10b981;margin-bottom:8px">${escapeHtml(title)}</div>
       <table style="width:100%;border-collapse:collapse;background:#f8fafc;border-radius:12px;overflow:hidden">
         <tbody>${rows}</tbody>
       </table>
     </div>`;
+}
+
+function buildExportSections(form: ExportForm, actorName: string) {
+  const identityRows =
+    row("Déclarant", actorName) +
+    row("Date de l'action", form.actionDate) +
+    row("Association", form.associationName) +
+    row("Bénévoles", form.volunteersCount ? `${form.volunteersCount} personne(s)` : "") +
+    row("Durée", form.durationMinutes ? `${form.durationMinutes} min` : "");
+  const harvestRows =
+    row("Déchets collectés", form.wasteKg ? `${form.wasteKg} kg` : "") +
+    row("Mégots", form.wasteMegotsKg ? `${form.wasteMegotsKg} kg` : "") +
+    row("Type de lieu", getPlaceTypeLabel(form.placeType) ?? "");
+  const locationRows =
+    row("Lieu", form.locationLabel) +
+    row("Départ", form.departureLocationLabel) +
+    row("Arrivée", form.arrivalLocationLabel) +
+    row("Latitude", form.latitude) +
+    row("Longitude", form.longitude);
+
+  return {
+    identity: section("Identité & Organisation", identityRows),
+    harvest: section("Récolte", harvestRows),
+    location: section("Localisation", locationRows),
+    notes: section("Notes", row("Notes", form.notes ?? "")),
+  };
 }
 
 export function exportFormAsPdf(form: ExportForm, actorName: string): boolean {
@@ -41,26 +60,7 @@ export function exportFormAsPdf(form: ExportForm, actorName: string): boolean {
     timeStyle: "short",
   }).format(new Date());
 
-  const identityRows =
-    row("Déclarant", actorName) +
-    row("Date de l'action", form.actionDate) +
-    row("Association", form.associationName) +
-    row("Bénévoles", form.volunteersCount ? `${form.volunteersCount} personne(s)` : "") +
-    row("Durée", form.durationMinutes ? `${form.durationMinutes} min` : "");
-
-  const harvestRows =
-    row("Déchets collectés", form.wasteKg ? `${form.wasteKg} kg` : "") +
-    row("Mégots", form.wasteMegotsKg ? `${form.wasteMegotsKg} kg` : "") +
-    row("Type de lieu", getPlaceTypeLabel(form.placeType) ?? "");
-
-  const locationRows =
-    row("Lieu", form.locationLabel) +
-    row("Départ", form.departureLocationLabel) +
-    row("Arrivée", form.arrivalLocationLabel) +
-    row("Latitude", form.latitude) +
-    row("Longitude", form.longitude);
-
-  const notesRows = row("Notes", form.notes ?? "");
+  const sections = buildExportSections(form, actorName);
 
   const html = `<!doctype html>
 <html lang="fr">
@@ -79,17 +79,17 @@ export function exportFormAsPdf(form: ExportForm, actorName: string): boolean {
     <div>
       <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.15em;color:#10b981;margin-bottom:6px">CleanMyMap</div>
       <h1 style="font-size:26px;font-weight:700;margin:0;color:#0f172a">Déclaration d'action</h1>
-      <p style="font-size:12px;color:#64748b;margin:4px 0 0">Généré le ${esc(date)}</p>
+      <p style="font-size:12px;color:#64748b;margin:4px 0 0">Généré le ${escapeHtml(date)}</p>
     </div>
     <div style="text-align:right;font-size:10px;color:#94a3b8;font-family:monospace">
-      ${createClientIdentifier("CMM-FORM").toUpperCase()}
+      ${escapeHtml(createClientIdentifier("CMM-FORM").toUpperCase())}
     </div>
   </div>
 
-  ${section("Identité & Organisation", identityRows)}
-  ${section("Récolte", harvestRows)}
-  ${section("Localisation", locationRows)}
-  ${section("Notes", notesRows)}
+  ${sections.identity}
+  ${sections.harvest}
+  ${sections.location}
+  ${sections.notes}
 
   <div style="margin-top:40px;padding-top:16px;border-top:1px solid #e2e8f0;font-size:10px;color:#94a3b8;display:flex;justify-content:space-between">
     <span>CleanMyMap — Plateforme citoyenne de dépollution</span>

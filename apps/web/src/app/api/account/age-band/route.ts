@@ -36,6 +36,7 @@ function responseWithAgeBand(
   response.cookies.set(AGE_BAND_COOKIE_NAME, ageBand, {
     path: "/",
     sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
     maxAge: 6 * 30 * 24 * 60 * 60,
   });
   return response;

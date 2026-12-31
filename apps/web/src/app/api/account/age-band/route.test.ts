@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireActionRequestAccessMock = vi.hoisted(() => vi.fn());
 const getUserOptionalConsentEligibilityMock = vi.hoisted(() => vi.fn());
@@ -26,6 +26,10 @@ function request(body: unknown) {
 }
 
 describe("/api/account/age-band", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
@@ -51,6 +55,17 @@ describe("/api/account/age-band", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ageBand: "unknown", parentalConsentVerified: false });
     expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("sets Secure and SameSite=Lax on its cookie in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const { GET } = await import("./route");
+
+    const response = await GET(new Request("http://localhost/api/account/age-band"));
+    const cookie = response.headers.get("set-cookie") ?? "";
+
+    expect(cookie).toContain("Secure");
+    expect(cookie).toMatch(/SameSite=Lax/iu);
   });
 
   it("reads only the current account metadata and does not expose raw private data", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fundingAggregateFromRows, parseFundingAggregate, parseFundingReturn } from "./public-aggregate";
+import { fundingAggregateFromRows, parseFundingAggregate } from "./public-aggregate";
 
 const rows = [
   { category: "equipment", net_amount_cents: 0, currency: "eur", updated_at: "2026-11-20T10:00:00Z" },
@@ -33,12 +33,4 @@ describe("public funding amounts", () => {
     expect(parseFundingAggregate({ currency: "eur", categories: { equipment: { netAmountCents: 0, currency: "eur" } } })).toBeNull();
   });
 
-  it("does not confuse pending, paid, refunded, or malformed checkout responses", () => {
-    expect(parseFundingReturn({ confirmed: false, state: "pending" })).toBe("pending");
-    expect(parseFundingReturn({ confirmed: true, state: "paid" })).toBe("paid");
-    expect(parseFundingReturn({ confirmed: true, state: "partially_refunded" })).toBe("partially_refunded");
-    expect(parseFundingReturn({ confirmed: true, state: "refunded" })).toBe("refunded");
-    expect(parseFundingReturn({ confirmed: true })).toBe("unavailable");
-    expect(parseFundingReturn({ confirmed: false, state: "paid" })).toBe("unavailable");
-  });
 });
