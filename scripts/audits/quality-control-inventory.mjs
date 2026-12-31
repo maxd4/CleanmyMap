@@ -48,6 +48,7 @@ export const QUALITY_CONTROL_EXCLUSIONS = Object.freeze({
   "actions-governance": "Functional design-system contract",
   "agent-governance": "Included in documentation-governance",
   "agent-skills": "Repository agent tooling contract, invoked by doc-governance",
+  "api-route-registries": "Pre-push API route boundary check for route inventories, the Vercel baseline, and authorization contracts; not a quality audit producer",
   "candidate-lifecycle": "Publication and artifact lifecycle protection",
   "canonical-workspaces": "Workspace configuration contract",
   "clerk-js-version": "Authentication dependency compatibility",
