@@ -119,7 +119,9 @@ Une dépense financière, un quota ou un compteur de tokens constitue une inform
 
 ### Scénario de clôture 2027 — projection au 31 décembre 2026
 
-Le développement effectif couvre environ huit mois. Le scénario déclaratif prévisionnel retient **150 Md de tokens**. La clôture est projetée au 31 décembre 2026 ; les compteurs disponibles ne constituent pas une mesure exhaustive du projet.
+Le développement effectif couvre environ huit mois. Le scénario historique antérieur retient **150 Md de tokens**. Le scénario actualisé ajoute 10 % au volume Gemini, soit **152 Md de tokens** au total ; la clôture est projetée au 31 décembre 2026. Ces volumes de scénario ne constituent pas une mesure exhaustive par requête.
+
+#### Scénario historique — 150 Md (HISTORY)
 
 | Modèle | Md | Cache lu | Entrée hors cache | Sortie |
 | --- | ---: | ---: | ---: | ---: |
@@ -130,7 +132,29 @@ Le développement effectif couvre environ huit mois. Le scénario déclaratif pr
 | Claude Sonnet 5.5 | 2 | 95 % | 4 % | 1 % |
 | **Total** | **150** | **141,8 Md** | **6,88 Md** | **1,32 Md** |
 
-Les 8 Md ChatGPT et 2 Md Claude sont hypothétiques. Les autres volumes et les répartitions sont des déclarations de scénario, sans preuve par requête. Le raisonnement inclus dans les sorties n'est pas ajouté une seconde fois. Les 100 EUR d'API ne permettent aucune déduction de tokens.
+#### Scénario actualisé — GPT-6 Luna High et Gemini Helium Moyen
+
+| Modèle | Md | Cache lu | Entrée hors cache | Sortie | Qualification |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Codex GPT-6 Luna High | 100 | 96 % | 2,5 % | 1,5 % | `DECLARED` ; raisonnement inclus dans la sortie estimée |
+| Codex GPT-5.4 Mini High | 20 | 96,5 % | 2,5 % | 1 % | `DECLARED` |
+| Gemini Helium Moyen | 22 | 90 % | 9 % | 1 % | `DECLARED` ; volume +10 % ; référence EcoLogits Gemini 3.8 Flash = `PROXY` |
+| ChatGPT GPT-6 Sol High | 8 | 70 % | 25 % | 5 % | `ASSUMPTION` |
+| Claude Sonnet 5.5 | 2 | 95 % | 4 % | 1 % | `ASSUMPTION` |
+| **Total** | **152** | **142,6 Md** | **7,06 Md** | **2,34 Md** | `DERIVED` |
+
+Les volumes ChatGPT (8 Md) et Claude (2 Md) restent hypothétiques. Les autres volumes et toutes les répartitions sont des déclarations de scénario, sans preuve par requête. La part de sortie GPT-6 Luna passe de 0,5 % à 1,5 % pour représenter le raisonnement élevé ; ce ratio est une `ASSUMPTION`, pas une mesure par requête. Le raisonnement inclus dans les sorties n'est pas ajouté une seconde fois. Les 100 EUR d'API ne permettent aucune déduction de tokens.
+
+Dans ce tableau, `DECLARED` décrit les volumes communiqués pour le scénario, `ASSUMPTION` une hypothèse non mesurée, `PROXY` une référence indirecte, `DERIVED` un résultat calculé et `NA` une donnée inconnue. `ASSUMPTION/PROXY` correspond à `HYPOTHESIS/PROXY` dans la convention de cette partie. La confiance du volet cloud est faible ; les bornes testent la sensibilité aux durées de runs, à la puissance et aux consommations mensuelles estimées.
+
+| Résultat IA actualisé | Bas | Central | Haut |
+| --- | ---: | ---: | ---: |
+| Électricité du site, MWh | 13,16 | 21,10 | 33,85 |
+| Carbone US, tCO₂e | 4,60 | 7,39 | 11,85 |
+| Carbone FR, kgCO₂e | 263 | 422 | 677 |
+| Eau indirecte US, m³ | 59,5 | 95,4 | 153,0 |
+
+Le calcul reproduit le modèle analytique et les bornes EcoLogits. Les fourchettes sont des scénarios, pas des intervalles de confiance. Les tarifs illustratifs actualisés sont de **18 147,50 USD** avec lecture de cache et **66 870 USD** sans cache. Ils ne représentent ni abonnements ni dépense API réelle.
 
 | Résultat de scénario | Bas | Central | Haut |
 | --- | ---: | ---: | ---: |
@@ -139,7 +163,7 @@ Les 8 Md ChatGPT et 2 Md Claude sont hypothétiques. Les autres volumes et les r
 | Carbone FR, kgCO₂e | 237 | 385 | 627 |
 | Eau indirecte US, m³ | 53,5 | 87,0 | 141,6 |
 
-Ces valeurs sont des PROXY issus d'une simulation. Les scénarios bas et haut utilisent les bornes de paramètres actifs des références EcoLogits ; le centre est la moyenne géométrique des deux résultats agrégés. Ce ne sont pas des intervalles de confiance. Voir [Annexe B](./annexes/B-methodologie-calcul-incertitudes.md) pour les hypothèses, limites et sensibilités.
+Ces valeurs historiques 150 Md sont des PROXY issus d'une simulation. Les scénarios bas et haut utilisent les bornes de paramètres actifs des références EcoLogits ; le centre est la moyenne géométrique des deux résultats agrégés. Ce ne sont pas des intervalles de confiance. Voir [Annexe B](./annexes/B-methodologie-calcul-incertitudes.md) pour les hypothèses, limites et sensibilités.
 
 L'équivalent tarifaire standard du scénario 2026 est de **17 312,50 USD** avec lecture de cache et **64 910 USD** sans cache, soit **47 597,50 USD** d'économie théorique. Les abonnements et la dépense API réelle restent distincts. Les coûts d'écriture, de stockage et d'outils ne sont pas inclus faute de données.
 
@@ -155,7 +179,7 @@ Les bilans de 15, 20 et 35 Md sont conservés comme scénarios historiques. Le c
 
 Le moteur `cleanmymap-cache-energy` applique le modèle analytique de Vartziotis et al. aux lectures de cache, au préremplissage et à la génération. Le moteur régional applique le PUE de 1,20 à l'énergie IT (GPU et serveur). Le scénario suppose des séquences de 16 000 tokens, un batch de 4 et un KV de 16 bits sur GH200. Le nombre de requêtes est estimé par plafond du nombre total de tokens divisé par 16 000, par modèle. La géométrie GQA dérivée par `deriveHybridArchitecture` est une forme de référence hypothétique.
 
-Les plages actives en milliards de paramètres sont respectivement 3,8–11 ; 56–158 ; 75–200 ; 38–112 ; 29–88. Les paramètres totaux retenus sont 38 ; 56–158 ; 750 ; 375 ; 293 Md. Ces nombres proviennent des estimations EcoLogits installées, avec avertissements sur les architectures propriétaires. La référence Gemini 3.8 Flash d'EcoLogits cite des pages Gemini 3.6 Flash. Les plages 75–200 et 750 Md sont donc utilisées comme hypothèses exploratoires pour 3.8, sans confirmation de son architecture. Aucune géométrie GQA réelle n'est établie pour ces modèles.
+Les plages actives en milliards de paramètres sont respectivement 3,8–11 ; 56–158 ; 75–200 ; 38–112 ; 29–88. Les paramètres totaux retenus sont 38 ; 56–158 ; 750 ; 375 ; 293 Md. Ces nombres proviennent des estimations EcoLogits installées, avec avertissements sur les architectures propriétaires. Pour le scénario historique, la référence Gemini 3.8 Flash d'EcoLogits cite des pages Gemini 3.6 Flash. Le même proxy est réutilisé pour Gemini Helium Moyen faute de référence EcoLogits directe ; les plages 75–200 et 750 Md ne décrivent donc pas une architecture Helium établie. Aucune géométrie GQA réelle n'est établie pour ces modèles.
 
 Reproduction depuis la racine avec `node scripts/reports/cleanmymap-impact-2027.mjs` et contrôle par `node --test scripts/reports/cleanmymap-impact-2027.test.mjs`. Le script vérifie les plages contre la version installée d'EcoLogits et signale une dérive. Les facteurs génériques et les snapshots du runtime restent inchangés.
 
@@ -314,7 +338,29 @@ LWS_WATER = NA
 | Clerk | 4 utilisateurs visibles | snapshot disponible | `NA` |
 | LWS | rôle DNS confirmé | état observé | `NA` ; hébergement web non démontré |
 
-Ces métriques renforcent la preuve d'usage des services, mais elles ne sont **pas intégrées aux 19,25 MWh du scénario central IA**. Les additionner à l'aide de facteurs arbitraires donnerait une précision fictive et pourrait provoquer un double comptage.
+Ces métriques ne sont pas incluses dans le scénario IA historique à 19,25 MWh. Le volet cloud distinct ci-dessous utilise des conversions explicitement hypothétiques et ne constitue pas une mesure fournisseur.
+
+### Volet cloud de développement — scénario séparé
+
+CleanMyMap reste en contexte de développement avec quasi aucun utilisateur public. Le calcul qui suit est un scénario de sensibilité séparé des audits historiques et du poste IA. Il ne prétend pas mesurer la consommation facturée par les fournisseurs.
+
+| Service | Donnée observée ou déclarée | Conversion utilisée | Bas / central / haut mensuel |
+| --- | --- | --- | ---: |
+| GitHub Actions | 2 340 runs sur six mois (`OBSERVED`, audit précédent) | 30 / 39 / 50 heures runner par mois (`ASSUMPTION`), 25 / 42,5 / 60 W (`ASSUMPTION`), mix Azure 0,30 / 0,375 / 0,45 kgCO₂e/kWh (`PROXY`) | 0,75 / 1,6575 / 3 kWh ; 0,225 / 0,62156 / 1,35 kgCO₂e |
+| Supabase | Région `eu-west-3` et quasi-absence de trafic public (`DECLARED`) | 2 / 5 / 12 kWh/mois (`ASSUMPTION/PROXY`), mix France 0,020 kgCO₂e/kWh | 2 / 5 / 12 kWh ; 0,04 / 0,10 / 0,24 kgCO₂e |
+| Vercel | Builds liés aux pushes ; 120 déploiements visibles dans la fenêtre auditée (`OBSERVED`) | 0,5 / 2 / 8 kWh/mois (`ASSUMPTION/PROXY`) ; mix régional 0,020 kgCO₂e/kWh utilisé par défaut, région réelle non établie | 0,5 / 2 / 8 kWh ; 0,01 / 0,04 / 0,16 kgCO₂e |
+| **Total cloud** | `DERIVED` des hypothèses ci-dessus | Projet modélisé sur huit mois (`ASSUMPTION`) | **3,25 / 8,6575 / 23 kWh/mois** ; **26 / 69,26 / 184 kWh projet** |
+
+Le CO₂e cloud correspondant est de **0,275 / 0,76156 / 1,75 kg/mois** et **2,2 / 6,0925 / 14 kg sur huit mois** (`DERIVED`). Pour GitHub Actions, le point central de 39 h/mois vient de 2 340 runs ÷ six mois × six minutes estimées par run ; les bornes 30–50 h et la durée moyenne sont des hypothèses. Ce calcul ne transforme pas `billable.total_ms=0` en zéro énergie. Les métriques CI/CD authentifiées sur une fenêtre récente n'ont pas été obtenues pendant cette mise à jour ; aucune donnée récente n'est présentée comme observée. La procédure de collecte reste [`npm run metrics:cicd`](../../../operations/ci-cd-metrics-report.md).
+
+| Périmètre cumulé, scénario central | Bas | Central | Haut |
+| --- | ---: | ---: | ---: |
+| IA actualisée, électricité | 13 155,58 kWh | 21 102,25 kWh | 33 849,14 kWh |
+| Cloud projet huit mois, électricité | 26 kWh | 69,26 kWh | 184 kWh |
+| **IA + cloud, électricité** | **13 181,58 kWh** | **21 171,51 kWh** | **34 033,14 kWh** |
+| IA + cloud, CO₂e cumulé | 4 606,65 kg | 7 391,88 kg | 11 861,20 kg |
+
+Le CO₂e cumulé additionne les estimations IA au proxy Azure et aux proxies France/région du tableau ; il ne localise pas les émissions de chaque service. L'eau physique attribuable à Supabase, Vercel et GitHub Actions reste `NA`. Le calcul cloud est entièrement `ASSUMPTION/PROXY`, sauf le nombre historique de runs et déploiements (`OBSERVED`) ; il doit être remplacé si les durées réelles de jobs, ressources Supabase ou données de compute/bande passante Vercel deviennent disponibles.
 
 La règle est :
 
@@ -386,7 +432,7 @@ Les déplacements liés aux cleanwalks, rencontres de partenaires ou autres acti
 
 ## Synthèse quantitative
 
-**Clôture prévisionnelle 2027** — 150 Md de tokens déclaratifs pour environ huit mois de développement effectif. Le scénario GH200 avec cache donne 11,83 / 19,25 / 31,33 MWh, 4,14 / 6,74 / 10,96 tCO₂e US, 385 kgCO₂e FR au centre et 87,0 m³ d'eau indirecte US au centre. Les volumes ChatGPT (8 Md) et Claude (2 Md) sont hypothétiques. Les impacts des images, outils et services restent NA.
+**Clôture prévisionnelle 2027** — le scénario historique de 150 Md reste à 11,83 / 19,25 / 31,33 MWh et 4,14 / 6,74 / 10,96 tCO₂e US. Le scénario IA actualisé à 152 Md donne 13,16 / 21,10 / 33,85 MWh et 4,60 / 7,39 / 11,85 tCO₂e US. Le cloud de développement ajoute séparément 26 / 69,26 / 184 kWh sur huit mois. Le cumul IA + cloud atteint 13 181,58 / 21 171,51 / 34 033,14 kWh ; images, eau cloud et mesures physiques SaaS restent `NA`.
 
 ### Postes complémentaires
 
@@ -486,9 +532,9 @@ Les deux familles peuvent être rapprochées pour discuter de l'utilité du proj
 
 ## Bilan de la Partie II-A
 
-Le [plan volontaire 2027](./09-plan-reduction-impacts.md#engagement-volontaire-2027--collecte-et-contribution-climatique) utilise la cible illustrative de 6,74 tCO₂e et les bornes 4,14–10,96 t. Les projections de collecte et la contribution envisagée restent séparées de l'empreinte IA.
+Le [plan volontaire 2027](./09-plan-reduction-impacts.md#engagement-volontaire-2027--collecte-et-contribution-climatique) conserve sa cible illustrative historique de 6,74 tCO₂e et ses bornes 4,14–10,96 t, calculées sur 150 Md. Les projections de collecte et la contribution envisagée restent séparées de l'empreinte IA.
 
 
-**Clôture prévisionnelle 2027** — 150 Md de tokens déclaratifs pour environ huit mois de développement effectif. Le scénario GH200 avec cache donne 11,83 / 19,25 / 31,33 MWh, 4,14 / 6,74 / 10,96 tCO₂e US, 385 kgCO₂e FR au centre et 87,0 m³ d'eau indirecte US au centre. Les volumes ChatGPT (8 Md) et Claude (2 Md) sont hypothétiques. Les impacts des images, outils et services restent NA.
+**Clôture prévisionnelle 2027** — le scénario historique de 150 Md reste à 11,83 / 19,25 / 31,33 MWh et 4,14 / 6,74 / 10,96 tCO₂e US. Le scénario IA actualisé à 152 Md donne 13,16 / 21,10 / 33,85 MWh et 4,60 / 7,39 / 11,85 tCO₂e US. Le cloud de développement ajoute séparément 26 / 69,26 / 184 kWh sur huit mois. Le cumul IA + cloud atteint 13 181,58 / 21 171,51 / 34 033,14 kWh ; images, eau cloud et mesures physiques SaaS restent `NA`.
 
 Les résultats sont reproductibles avec le script indiqué en Annexe B. Les audits historiques des services restent valables dans leurs seules fenêtres observées.
