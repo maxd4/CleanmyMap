@@ -53,6 +53,17 @@ type PhotonFeature = {
   };
 };
 
+type AdministrativeFeature = {
+  geometry?: { coordinates?: unknown };
+  properties?: {
+    nom?: unknown;
+    code?: unknown;
+    codeDepartement?: unknown;
+    departement?: { code?: unknown; nom?: unknown } | null;
+    codesPostaux?: unknown;
+  };
+};
+
 function parseLimit(value: string | null): number {
   const parsed = Number.parseInt(value ?? "", 10);
   if (!Number.isFinite(parsed) || parsed <= 0) return 6;
@@ -189,6 +200,122 @@ function formatPhotonSubtitle(feature: PhotonFeature): string {
   ].filter(Boolean).join(" · ");
 }
 
+function parseAdministrativeCenter(value: unknown): { latitude: number; longitude: number } | null {
+  if (!Array.isArray(value) || value.length < 2) return null;
+  const coordinates = value as unknown[];
+  const longitude = coordinates[0];
+  const latitude = coordinates[1];
+  return typeof latitude === "number" && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90
+    && typeof longitude === "number" && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
+    ? { latitude, longitude }
+    : null;
+}
+
+function parseMunicipalArrondissement(name: string, code: string): {
+  city: "Paris" | "Lyon" | "Marseille";
+  number: number;
+} | null {
+  const match = name.match(/^(Paris|Lyon|Marseille)\s+(1er|\d{1,2})(?:e|ème|eme)?\s+arrondissement$/i);
+  if (!match) return null;
+  const cityName = match[1].toLocaleLowerCase();
+  const city = cityName === "paris" ? "Paris" : cityName === "lyon" ? "Lyon" : cityName === "marseille" ? "Marseille" : null;
+  const number = Number.parseInt(match[2].match(/\d+/)?.[0] ?? "", 10);
+  const maximum = city === "Paris" ? 20 : city === "Lyon" ? 9 : city === "Marseille" ? 16 : 0;
+  const expectedCode = city === "Paris"
+    ? `751${String(number).padStart(2, "0")}`
+    : city === "Lyon"
+      ? `6938${number}`
+      : `132${String(number).padStart(2, "0")}`;
+  return city && Number.isInteger(number) && number >= 1 && number <= maximum && code === expectedCode
+    ? { city, number }
+    : null;
+}
+
+function isMunicipalArrondissementName(name: string): boolean {
+  return /^(Paris|Lyon|Marseille)\s+(1er|\d{1,2})(?:e|ème|eme)?\s+arrondissement$/i.test(name);
+}
+
+function formatAdministrativeFeature(feature: AdministrativeFeature): GeoAddressSuggestion | null {
+  const properties = feature.properties ?? {};
+  const name = asText(properties.nom);
+  const code = asText(properties.code);
+  const department = properties.departement;
+  const departmentCode = asText(properties.codeDepartement) || asText(department?.code);
+  const departmentName = asText(department?.nom);
+  const postalCodes = Array.isArray(properties.codesPostaux)
+    ? properties.codesPostaux.filter((value): value is string => typeof value === "string" && /^\d{5}$/.test(value))
+    : [];
+  const center = parseAdministrativeCenter(feature.geometry?.coordinates);
+  if (!name || !/^\d{5}$|^2[AB]\d{3}$/.test(code)
+    || !/^(?:\d{2,3}|2[AB])$/.test(departmentCode) || !departmentName || !center
+    || !code.startsWith(departmentCode)) return null;
+
+  const arrondissement = parseMunicipalArrondissement(name, code);
+  if (isMunicipalArrondissementName(name) && !arrondissement) return null;
+  const administrativeLevel = arrondissement ? "arrondissement" : "commune";
+  return {
+    label: arrondissement
+      ? `${arrondissement.city} ${arrondissement.number === 1 ? "1er" : `${arrondissement.number}e`} arrondissement`
+      : name,
+    matchName: name,
+    kind: administrativeLevel,
+    administrativeLevel,
+    administrativeCode: code,
+    departmentCode,
+    departmentName,
+    postalCodes,
+    ...(arrondissement ? { arrondissementCity: arrondissement.city } : {}),
+    subtitle: [
+      administrativeLevel === "commune" ? "Commune" : "Arrondissement municipal",
+      `Code INSEE ${code}`,
+      postalCodes[0] ? `Code postal ${postalCodes[0]}` : "",
+      `Département ${departmentName} (${departmentCode})`,
+    ].filter(Boolean).join(" · "),
+    latitude: center.latitude,
+    longitude: center.longitude,
+    importance: null,
+  };
+}
+
+async function loadAdministrativeSuggestions(query: string, limit: number, countryCode: CountryCode): Promise<ProviderResult> {
+  if (countryCode !== DEFAULT_COUNTRY_CODE) return { available: true, items: [] };
+  const params = new URLSearchParams({
+    fields: "nom,code,codeDepartement,departement,codesPostaux",
+    format: "geojson",
+    geometry: "centre",
+    limit: String(Math.max(1, Math.min(PROVIDER_RESULT_LIMIT, limit))),
+    boost: "population",
+  });
+  if (/^\d{5}$/.test(query)) params.set("codePostal", query);
+  else params.set("nom", query);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ADDRESS_SUGGESTIONS_TIMEOUT_MS);
+  try {
+    const response = await fetch(`https://geo.api.gouv.fr/communes?${params.toString()}`, {
+      headers: { Accept: "application/geo+json, application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) return { available: false, items: [] };
+    const payload: unknown = await response.json();
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { available: false, items: [] };
+    const features = (payload as { features?: unknown }).features;
+    if (!Array.isArray(features)) return { available: false, items: [] };
+    return {
+      available: true,
+      items: features.flatMap((feature: unknown) => {
+        if (!feature || typeof feature !== "object" || Array.isArray(feature)) return [];
+        const suggestion = formatAdministrativeFeature(feature as AdministrativeFeature);
+        return suggestion ? [suggestion] : [];
+      }),
+    };
+  } catch {
+    return { available: false, items: [] };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 function getPreferredLanguage(languageHeader: string): string | undefined {
   const firstLanguage = languageHeader.split(",", 1)[0]?.trim().split(";", 1)[0]?.trim();
   const language = firstLanguage?.split("-", 1)[0]?.toLowerCase();
@@ -254,6 +381,7 @@ export async function GET(request: Request) {
     const query = url.searchParams.get("q")?.trim() ?? "";
     const limit = parseLimit(url.searchParams.get("limit"));
     const countryCode = parseCountryCode(url.searchParams.get("country")) ?? DEFAULT_COUNTRY_CODE;
+    const scope = url.searchParams.get("scope");
     const latitudeValue = url.searchParams.get("lat");
     const longitudeValue = url.searchParams.get("lon");
     const rawLatitude = Number(latitudeValue);
@@ -264,6 +392,13 @@ export async function GET(request: Request) {
       ? { latitude: Math.round(rawLatitude * 1000) / 1000, longitude: Math.round(rawLongitude * 1000) / 1000 }
       : undefined;
     if (query.length < 3) return jsonResponse(query, "ok", []);
+
+    if (scope === "administrative") {
+      const result = await loadAdministrativeSuggestions(query, limit, countryCode);
+      return result.available
+        ? jsonResponse(query, "ok", mergeGeoAddressSuggestions([], result.items, limit, query))
+        : jsonResponse(query, "unavailable", []);
+    }
 
     const languageHeader = request.headers.get("accept-language") ?? "";
     const [franceResult, photonResult] = await Promise.all([

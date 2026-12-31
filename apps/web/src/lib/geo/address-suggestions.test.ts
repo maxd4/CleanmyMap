@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getLocalGeoAddressSuggestions, mergeGeoAddressSuggestions } from "./address-suggestions";
+import { getLocalGeoAddressSuggestions, isGeoAddressSuggestion, mergeGeoAddressSuggestions } from "./address-suggestions";
 
 const suggestion = (label: string, matchName: string, latitude: number, importance: number | null = null, longitude = 2.35) => ({
   label,
@@ -11,6 +11,19 @@ const suggestion = (label: string, matchName: string, latitude: number, importan
 });
 
 describe("geographic address suggestions", () => {
+  it("validates typed administrative suggestions without changing generic address validity", () => {
+    expect(isGeoAddressSuggestion({
+      ...suggestion("Montévrain", "Montévrain", 48.87),
+      kind: "commune",
+      administrativeLevel: "commune",
+      administrativeCode: "77307",
+      departmentCode: "77",
+      departmentName: "Seine-et-Marne",
+      postalCodes: ["77144"],
+    })).toBe(true);
+    expect(isGeoAddressSuggestion(suggestion("Rue de Rivoli", "Rue de Rivoli", 48.85))).toBe(true);
+  });
+
   it("does not return hard-coded address fixtures", () => {
     expect(getLocalGeoAddressSuggestions("Rivoli", 6)).toEqual([]);
   });

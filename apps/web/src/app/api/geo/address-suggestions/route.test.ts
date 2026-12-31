@@ -5,10 +5,71 @@ vi.mock("@/lib/rate-limit/server", () => createRateLimitModule());
 
 import { GET } from "./route";
 
+type AdministrativeResponse = {
+  items: Array<{
+    label?: string;
+    subtitle?: string;
+    administrativeCode: string;
+    administrativeLevel: string;
+    postalCodes?: string[];
+    arrondissementCity?: string;
+  }>;
+};
+
 describe("/api/geo/address-suggestions", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it("returns distinct source-qualified communes for postal code 77144", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      features: [
+        { geometry: { coordinates: [2.78, 48.89] }, properties: { nom: "Chalifert", code: "77075", codeDepartement: "77", departement: { code: "77", nom: "Seine-et-Marne" }, codesPostaux: ["77144"] } },
+        { geometry: { coordinates: [2.76, 48.87] }, properties: { nom: "Montévrain", code: "77307", codeDepartement: "77", departement: { code: "77", nom: "Seine-et-Marne" }, codesPostaux: ["77144"] } },
+      ],
+    })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/geo/address-suggestions?q=77144&scope=administrative"));
+    const body = await response.json() as AdministrativeResponse;
+    const query = new URL(String(fetchMock.mock.calls[0]?.[0]));
+
+    expect(query.searchParams.get("codePostal")).toBe("77144");
+    expect(body.items.map(({ label, administrativeCode }) => [label, administrativeCode])).toEqual([
+      ["Chalifert", "77075"],
+      ["Montévrain", "77307"],
+    ]);
+    expect(body.items.every((item) => item.administrativeLevel === "commune" && item.postalCodes.includes("77144"))).toBe(true);
+    expect(body.items[0]?.subtitle).toContain("Code INSEE 77075");
+    expect(body.items[0]?.subtitle).toContain("Département Seine-et-Marne (77)");
+  });
+
+  it("qualifies municipal arrondissements from administrative codes and rejects other source rows", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+      features: [
+        { geometry: { coordinates: [2.35, 48.86] }, properties: { nom: "Paris 1er arrondissement", code: "75101", codeDepartement: "75", departement: { nom: "Paris" }, codesPostaux: ["75001"] } },
+        { geometry: { coordinates: [2.35, 48.86] }, properties: { nom: "Lyon 10e arrondissement", code: "693810", codeDepartement: "69", departement: { nom: "Rhône" }, codesPostaux: ["69010"] } },
+        { geometry: { coordinates: [2.35, 48.86] }, properties: { nom: "Église Saint-Jean", code: "00000", codeDepartement: "75", departement: { nom: "Paris" }, codesPostaux: ["75004"] } },
+      ],
+    })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Paris%201er%20arrondissement&scope=administrative"));
+    const body = await response.json() as AdministrativeResponse;
+    expect(body.items).toEqual([expect.objectContaining({ administrativeLevel: "arrondissement", administrativeCode: "75101", arrondissementCity: "Paris" })]);
+  });
+
+  it("returns an empty result for a malformed administrative payload and reports provider failure", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({ features: [{ properties: { nom: "Paris", code: "75056" } }] })))
+      .mockResolvedValueOnce(new Response("", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const malformed = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Paris&scope=administrative"));
+    const malformedBody = await malformed.json() as { items?: unknown[] };
+    expect(malformedBody.items).toEqual([]);
+    const unavailable = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Paris&scope=administrative"));
+    expect(await unavailable.json()).toMatchObject({ status: "unavailable", items: [] });
   });
 
   it("merges a geolocated postal result and separates it from language-specific cache entries", async () => {

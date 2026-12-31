@@ -5,7 +5,14 @@ export type GeoAddressSuggestion = {
   longitude: number;
   importance: number | null;
   matchName?: string;
-  kind?: "place" | "square" | "park" | "street" | "locality" | "poi";
+  kind?: "place" | "square" | "park" | "street" | "locality" | "poi" | "commune" | "arrondissement";
+  /** Set only when an administrative source identifies a French municipality. */
+  administrativeLevel?: "commune" | "arrondissement";
+  administrativeCode?: string;
+  departmentCode?: string;
+  departmentName?: string;
+  postalCodes?: string[];
+  arrondissementCity?: "Paris" | "Lyon" | "Marseille";
 };
 
 const GEO_ADDRESS_SUGGESTION_KINDS = new Set<NonNullable<GeoAddressSuggestion["kind"]>>([
@@ -15,6 +22,8 @@ const GEO_ADDRESS_SUGGESTION_KINDS = new Set<NonNullable<GeoAddressSuggestion["k
   "street",
   "locality",
   "poi",
+  "commune",
+  "arrondissement",
 ]);
 
 export function isGeoAddressSuggestion(value: unknown): value is GeoAddressSuggestion {
@@ -38,7 +47,19 @@ function hasValidSuggestionMetadata(candidate: Partial<GeoAddressSuggestion>): b
   if (candidate.importance !== null
     && (typeof candidate.importance !== "number" || !Number.isFinite(candidate.importance))) return false;
   if (candidate.matchName !== undefined && typeof candidate.matchName !== "string") return false;
-  return candidate.kind === undefined || GEO_ADDRESS_SUGGESTION_KINDS.has(candidate.kind);
+  if (candidate.kind !== undefined && !GEO_ADDRESS_SUGGESTION_KINDS.has(candidate.kind)) return false;
+  if (candidate.administrativeLevel !== undefined
+    && candidate.administrativeLevel !== "commune"
+    && candidate.administrativeLevel !== "arrondissement") return false;
+  if (candidate.administrativeCode !== undefined && typeof candidate.administrativeCode !== "string") return false;
+  if (candidate.departmentCode !== undefined && typeof candidate.departmentCode !== "string") return false;
+  if (candidate.departmentName !== undefined && typeof candidate.departmentName !== "string") return false;
+  if (candidate.postalCodes !== undefined
+    && (!Array.isArray(candidate.postalCodes) || candidate.postalCodes.some((code) => typeof code !== "string"))) return false;
+  return candidate.arrondissementCity === undefined
+    || candidate.arrondissementCity === "Paris"
+    || candidate.arrondissementCity === "Lyon"
+    || candidate.arrondissementCity === "Marseille";
 }
 
 function normalizeSearchText(value: string): string {
@@ -145,6 +166,11 @@ function proximityScore(suggestion: GeoAddressSuggestion, bias?: GeoAddressBias)
 }
 
 function isDuplicate(left: GeoAddressSuggestion, right: GeoAddressSuggestion): boolean {
+  if (left.administrativeLevel || right.administrativeLevel) {
+    return left.administrativeLevel === right.administrativeLevel
+      && Boolean(left.administrativeCode)
+      && left.administrativeCode === right.administrativeCode;
+  }
   const sameLabel = normalizeSearchText(left.label) === normalizeSearchText(right.label);
   const sameName = Boolean(left.matchName && right.matchName)
     && normalizeSearchText(left.matchName ?? "") === normalizeSearchText(right.matchName ?? "");
