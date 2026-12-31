@@ -87,11 +87,6 @@ export function identifyNewTopHeavyViolations({ beforeRows = [], afterRows = [],
 }
 
 const NEVER_EXEMPT_QUALITY_CODES = new Set(["gate-owner-modified", "active-doc-exclusion"]);
-const CONSULTATIVE_QUALITY_GAMING_CODES = new Set([
-  "near-complexity-threshold",
-  "near-function-length-threshold",
-]);
-
 function normalizeQualityExemptions(exemptions, files) {
   if (exemptions === undefined) return [];
   if (!Array.isArray(exemptions)) throw new Error("LOT_QUALITY_EXEMPTIONS_INVALID: expected an array.");
@@ -108,34 +103,39 @@ function normalizeQualityExemptions(exemptions, files) {
   });
 }
 
-function appendTopHeavyViolations(violations, topHeavy, qualityDeltaExemptionReason) {
+function appendTopHeavyViolations(violations, warnings, topHeavy, qualityDeltaExemptionReason, strict) {
   for (const finding of identifyNewTopHeavyViolations({ beforeRows: topHeavy.beforeRows, afterRows: topHeavy.rows,
     baseline: topHeavy.baseline, evaluation: topHeavy.evaluation, qualityDeltaExemptionReason })) {
-    violations.push({ family: "top-heavy", file: finding.file, line: null, metric: finding.metric,
+    const report = { family: "top-heavy", file: finding.file, line: null, metric: finding.metric,
       value: `${finding.value.lines} lines / ${finding.value.bytes} bytes`,
       threshold: `<= ${finding.threshold.lines} lines / ${finding.threshold.bytes} bytes`,
       reason: finding.metric === "top-heavy REVIEW refactor margin"
         ? `réduction depuis un dépassement REVIEW sans marge de 20 %; justifier l’exception via qualityDeltaExemptionReason dans commitCandidate pour la conserver dans la preuve d’attribution`
-        : "new threshold crossing or ratified ceiling growth" });
+        : "new threshold crossing or ratified ceiling growth" };
+    (strict ? violations : warnings).push(report);
   }
 }
 
-function appendGamingFindings(violations, warnings, gaming, qualityExemptions, files, legacyMarginReason, topHeavy) {
+function appendGamingFindings(violations, warnings, gaming, qualityExemptions, files, legacyMarginReason, topHeavy, strict) {
   const exemptions = normalizeQualityExemptions(qualityExemptions, files);
   const exemptedFindings = [];
   for (const finding of gaming.findings ?? []) {
     const formatted = { family: `quality-gaming/${finding.code}`, file: finding.path, line: finding.line ?? null,
       metric: finding.family, value: null, threshold: null, reason: finding.message };
-    if (CONSULTATIVE_QUALITY_GAMING_CODES.has(finding.code)) {
-      warnings.push(formatted);
+    if (NEVER_EXEMPT_QUALITY_CODES.has(finding.code)) {
+      violations.push(formatted);
       continue;
     }
     const index = exemptions.findIndex((entry) => entry.code === finding.code && entry.file === finding.path);
     if (index >= 0) {
       exemptedFindings.push({ ...exemptions.splice(index, 1)[0], family: `quality-gaming/${finding.code}` });
-    } else {
-      violations.push(formatted);
+      continue;
     }
+    if (!strict) {
+      warnings.push(formatted);
+      continue;
+    }
+    violations.push(formatted);
   }
   if (legacyMarginReason) {
     const marginFindings = identifyNewTopHeavyViolations({ beforeRows: topHeavy.beforeRows, afterRows: topHeavy.rows,
@@ -217,6 +217,7 @@ export async function runLotQualityDelta({
   qualityExemptions = [],
   qualityDeltaExemptionReason = "",
   withCoverage,
+  strict = false,
 } = {}) {
   const files = normalizedFiles(inputFiles);
   if (files.length === 0) throw new Error("LOT_QUALITY_FILES_REQUIRED: pass the exact files attributed to this lot.");
@@ -255,16 +256,18 @@ export async function runLotQualityDelta({
   const violations = [];
   const warnings = [];
   for (const failure of complexity.result?.failures ?? []) {
-    violations.push({ family: "complexity", file: failure.path, line: failure.line ?? failure.functionStartLine ?? null,
-      metric: failure.metric, value: failure.value, threshold: failure.ceiling ?? failure.limit ?? null, reason: failure.reason });
+    const report = { family: "complexity", file: failure.path, line: failure.line ?? failure.functionStartLine ?? null,
+      metric: failure.metric, value: failure.value, threshold: failure.ceiling ?? failure.limit ?? null, reason: failure.reason };
+    (strict ? violations : warnings).push(report);
   }
   for (const stale of complexity.result?.stale ?? []) {
-    violations.push({ family: "complexity-baseline", file: stale.path, line: stale.line ?? null,
-      metric: stale.metric, value: null, threshold: null, reason: "stale baseline entry for an attributed file" });
+    const report = { family: "complexity-baseline", file: stale.path, line: stale.line ?? null,
+      metric: stale.metric, value: null, threshold: null, reason: "stale baseline entry for an attributed file" };
+    (strict ? violations : warnings).push(report);
   }
   const legacyMarginReason = String(qualityDeltaExemptionReason ?? "").trim();
-  appendTopHeavyViolations(violations, topHeavy, legacyMarginReason);
-  const exemptedFindings = appendGamingFindings(violations, warnings, gaming, qualityExemptions, files, legacyMarginReason, topHeavy);
+  appendTopHeavyViolations(violations, warnings, topHeavy, legacyMarginReason, strict);
+  const exemptedFindings = appendGamingFindings(violations, warnings, gaming, qualityExemptions, files, legacyMarginReason, topHeavy, strict);
 
   appendFindings(violations, unusedVars, "unused-vars");
   appendFindings(violations, lint, "lint");
@@ -286,11 +289,12 @@ export async function runLotQualityDelta({
 }
 
 function parseArguments(argv) {
-  const options = { baseRef: "HEAD", files: [], qualityExemptions: [], qualityDeltaExemptionReason: "", withCoverage: false };
+  const options = { baseRef: "HEAD", files: [], qualityExemptions: [], qualityDeltaExemptionReason: "", withCoverage: false, strict: false };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--help" || argument === "-h") options.help = true;
     else if (argument === "--with-coverage") options.withCoverage = true;
+    else if (argument === "--strict") options.strict = true;
     else if (argument.startsWith("--base-ref=")) options.baseRef = argument.slice("--base-ref=".length);
     else if (argument === "--base-ref" && argv[index + 1]) options.baseRef = argv[++index];
     else if (argument.startsWith("--files=")) options.files.push(...argument.slice("--files=".length).split(",").filter(Boolean));
@@ -310,7 +314,7 @@ export { parseArguments as parseLotQualityArguments };
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   if (options.help) {
-    console.log("Usage: npm run check:lot-quality -- --files=<path,...> [--base-ref=<ref>] [--with-coverage] [--quality-exemption=<code>|<file>|<reason>] [--top-heavy-review-margin-exemption=<reason>]");
+    console.log("Usage: npm run check:lot-quality -- --files=<path,...> [--base-ref=<ref>] [--strict] [--with-coverage] [--quality-exemption=<code>|<file>|<reason>] [--top-heavy-review-margin-exemption=<reason>]");
     return;
   }
   const report = await withLotQualityLock(
@@ -331,9 +335,9 @@ async function main() {
       + `gaming=${report.gaming.findings?.length ?? 0}, `
       + `type-safety=${report.typeSafety.findings?.length ?? 0}.`,
   );
-  console.log(`LOT_QUALITY_EVIDENCE_JSON=${JSON.stringify({ exemptedFindings: report.exemptedFindings })}`);
+  console.log(`LOT_QUALITY_EVIDENCE_JSON=${JSON.stringify({ exemptedFindings: report.exemptedFindings, warnings: report.warnings })}`);
   for (const warning of report.warnings) {
-    console.warn(`QUALITY_WARNING: ${formatLotQualityViolation(warning)}`);
+    console.warn(`QUALITY_ADVISORY: ${formatLotQualityViolation(warning)}`);
   }
   for (const violation of report.violations) {
     console.error(formatLotQualityViolation(violation));

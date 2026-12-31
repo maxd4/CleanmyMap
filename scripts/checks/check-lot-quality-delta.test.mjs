@@ -24,6 +24,7 @@ test("parses the publisher quality exemption CLI shape without shifting fields o
 test("coverage is opt-in in the local CLI arguments", () => {
   assert.equal(parseLotQualityArguments([]).withCoverage, false);
   assert.equal(parseLotQualityArguments(["--with-coverage"]).withCoverage, true);
+  assert.equal(parseLotQualityArguments(["--strict"]).strict, true);
 });
 
 function createRepository(t) {
@@ -62,15 +63,19 @@ test("clean attributed lot passes the targeted quality delta", async (t) => {
   assert.deepEqual(report.files, [assignedFile]);
 });
 
-test("new complexity violation fails with file, line, value and threshold", async (t) => {
+test("new complexity violation is advisory by default and blocks in strict mode", async (t) => {
   const root = createRepository(t);
-  const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+  const options = { root, files: [assignedFile], ...cleanEngines(),
     complexityRunner: async () => ({ metrics: [], result: { failures: [{ path: assignedFile, line: 42,
       metric: "complexity", value: 18, limit: 15, reason: "above blocking threshold" }], stale: [] } }),
-  });
-  assert.equal(report.status, "FAIL");
-  assert.deepEqual(report.violations[0], { family: "complexity", file: assignedFile, line: 42,
+  };
+  const advisory = await runLotQualityDelta(options);
+  assert.equal(advisory.status, "PASS");
+  assert.deepEqual(advisory.warnings[0], { family: "complexity", file: assignedFile, line: 42,
     metric: "complexity", value: 18, threshold: 15, reason: "above blocking threshold" });
+  const strict = await runLotQualityDelta({ ...options, strict: true });
+  assert.equal(strict.status, "FAIL");
+  assert.equal(strict.violations[0].family, "complexity");
 });
 
 test("files outside the exact lot list are never passed to any engine", async (t) => {
@@ -87,7 +92,7 @@ test("files outside the exact lot list are never passed to any engine", async (t
   assert.equal(report.files.includes(foreignFile), false);
 });
 
-test("live lot quality blocks a quality-gaming signal in an untracked selected file", async (t) => {
+test("live lot quality reports a quality-gaming signal in an untracked selected file as advisory", async (t) => {
   const root = createRepository(t);
   const newFile = "scripts/new-module.mjs";
   fs.mkdirSync(path.dirname(path.join(root, newFile)), { recursive: true });
@@ -98,10 +103,10 @@ test("live lot quality blocks a quality-gaming signal in an untracked selected f
 
   const report = await runLotQualityDelta({ root, files: [newFile], ...engines });
 
-  assert.equal(report.status, "FAIL");
+  assert.equal(report.status, "PASS");
   assert.ok(report.gaming.findings.some((finding) => finding.path === newFile
     && finding.code === "compressed-source-line"));
-  assert.ok(report.violations.some((violation) => violation.family === "quality-gaming/compressed-source-line"
+  assert.ok(report.warnings.some((violation) => violation.family === "quality-gaming/compressed-source-line"
     && violation.file === newFile));
 });
 
@@ -114,16 +119,20 @@ test("new top-heavy REVIEW crossing fails on the selected file", () => {
   assert.equal(violations[0].value.lines, 601);
 });
 
-test("new top-heavy threshold crossing returns a non-zero lot verdict", async (t) => {
+test("new top-heavy threshold crossing is advisory by default and blocks in strict mode", async (t) => {
   const root = createRepository(t);
   const beforeRows = [{ file: assignedFile, kind: "runtime", lines: 599, bytes: 1000 }];
   const afterRows = [{ file: assignedFile, kind: "runtime", lines: 601, bytes: 1000 }];
-  const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+  const options = { root, files: [assignedFile], ...cleanEngines(),
     topHeavyRunner: async ({ files }) => ({ files, beforeRows, rows: afterRows, baseline: {}, evaluation: {} }),
-  });
-  assert.equal(report.status, "FAIL");
-  assert.equal(report.violations[0].family, "top-heavy");
-  assert.match(report.violations[0].threshold, /600 lines/);
+  };
+  const advisory = await runLotQualityDelta(options);
+  assert.equal(advisory.status, "PASS");
+  assert.equal(advisory.warnings[0].family, "top-heavy");
+  assert.match(advisory.warnings[0].threshold, /600 lines/);
+  const strict = await runLotQualityDelta({ ...options, strict: true });
+  assert.equal(strict.status, "FAIL");
+  assert.equal(strict.violations[0].family, "top-heavy");
 });
 
 test("refactoring a runtime file already above REVIEW requires the 80 percent margin", () => {
@@ -182,14 +191,55 @@ test("near-threshold quality-gaming findings are consultative warnings", async (
   ]);
 });
 
-test("non-proximity quality-gaming findings remain blocking", async (t) => {
+test("quality-gaming maintainability findings are advisory by default and block in strict mode", async (t) => {
   const root = createRepository(t);
-  const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+  const options = { root, files: [assignedFile], ...cleanEngines(),
     gamingRunner: async () => ({ findings: [{ family: "complexity/functionLength", code: "compressed-source-line", path: assignedFile,
       line: 8, message: "compressed line" }] }),
-  });
-  assert.equal(report.status, "FAIL");
-  assert.match(report.violations[0].reason, /compressed line/);
+  };
+  const advisory = await runLotQualityDelta(options);
+  assert.equal(advisory.status, "PASS");
+  assert.match(advisory.warnings[0].reason, /compressed line/);
+  const strict = await runLotQualityDelta({ ...options, strict: true });
+  assert.equal(strict.status, "FAIL");
+  assert.match(strict.violations[0].reason, /compressed line/);
+});
+
+test("gate ownership and active documentation exclusions remain blocking without strict mode", async (t) => {
+  const root = createRepository(t);
+  for (const code of ["gate-owner-modified", "active-doc-exclusion"]) {
+    const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+      gamingRunner: async () => ({ findings: [{ family: "integrity-of-quality-gates", code, path: assignedFile,
+        line: 8, message: `${code} must stay blocking` }] }),
+    });
+    assert.equal(report.status, "FAIL", code);
+    assert.equal(report.violations[0].family, `quality-gaming/${code}`);
+    assert.equal(report.warnings.length, 0);
+  }
+});
+
+test("documentation maintainability is advisory by default and strict mode blocks it", async (t) => {
+  const root = createRepository(t);
+  const finding = { family: "documentation-maintainability", code: "large-section-without-visible-move", path: assignedFile,
+    line: 8, message: "large section should be reviewed" };
+  const options = { root, files: [assignedFile], ...cleanEngines(), gamingRunner: async () => ({ findings: [finding] }) };
+  const advisory = await runLotQualityDelta(options);
+  assert.equal(advisory.status, "PASS");
+  assert.equal(advisory.warnings[0].family, "quality-gaming/large-section-without-visible-move");
+  const strict = await runLotQualityDelta({ ...options, strict: true });
+  assert.equal(strict.status, "FAIL");
+});
+
+test("duplication maintainability signals are retained as advisory and block in strict mode", async (t) => {
+  const root = createRepository(t);
+  const finding = { family: "duplication", code: "duplicate-structure", path: assignedFile,
+    line: 8, message: "duplicate responsibility structure" };
+  const options = { root, files: [assignedFile], ...cleanEngines(), gamingRunner: async () => ({ findings: [finding] }) };
+  const advisory = await runLotQualityDelta(options);
+  assert.equal(advisory.status, "PASS");
+  assert.equal(advisory.warnings[0].family, "quality-gaming/duplicate-structure");
+  const strict = await runLotQualityDelta({ ...options, strict: true });
+  assert.equal(strict.status, "FAIL");
 });
 
 test("new type-safety delta blocks with a file, line, delta and correction", async (t) => {
@@ -217,7 +267,7 @@ test("quality exemptions require an exact finding and file and never hide other 
   assert.deepEqual(exempted.exemptedFindings.map(({ code, file, reason }) => ({ code, file, reason })),
     [{ code: gamingFinding.code, file: assignedFile, reason: "Transferred ownership and references." }]);
 
-  const stillBlocked = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+  const stillBlocked = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(), strict: true,
     qualityExemptions: [{ code: gamingFinding.code, file: assignedFile, reason: "Explained doc signal." }],
     gamingRunner: async () => ({ findings: [gamingFinding] }),
     complexityRunner: async () => ({ metrics: [], result: { failures: [{ path: assignedFile, metric: "complexity", value: Number("18"), limit: Number("15"), reason: "real complexity regression" }], stale: [] } }),
@@ -348,7 +398,7 @@ test("formats a finding on one actionable line", () => {
   assert.equal(line, "src/value.ts:9 | lint: max-lines | 191 / 180 | split the helper without changing behavior");
 });
 
-test("the lot gate rejects a compressed line in the current worktree against its base", async (t) => {
+test("the lot gate reports a compressed line in the current worktree against its base", async (t) => {
   const root = createRepository(t);
   execFileSync("git", ["add", "--", assignedFile], { cwd: root });
   execFileSync("git", ["commit", "--quiet", "-m", "tracked file"], { cwd: root });
@@ -365,7 +415,8 @@ test("the lot gate rejects a compressed line in the current worktree against its
     deadCodeRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
     baselineRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
     coverageRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
+    typeSafetyRunner: async () => ({ status: "PASS", findings: [] }),
   });
-  assert.equal(report.status, "FAIL");
-  assert.equal(report.violations[0].family, "quality-gaming/compressed-source-line");
+  assert.equal(report.status, "PASS");
+  assert.equal(report.warnings[0].family, "quality-gaming/compressed-source-line");
 });

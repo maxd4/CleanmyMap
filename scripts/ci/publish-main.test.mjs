@@ -1,5 +1,46 @@
 import * as support from "./publish-main.test-support.mjs";
-const { assert, execFileSync, spawn, fs, path, test, preserveCallerIndexBeforeRecovery, verifyCallerIndexRecoverySnapshot, removePathWithRetry, readCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution, commitCandidate, fixtureRepository, exactCandidatePatch, captureCandidate, fakeGit, publishMain, pushCalls } = support;
+const {
+  assert,
+  execFileSync,
+  spawn,
+  fs,
+  path,
+  test,
+  preserveCallerIndexBeforeRecovery,
+  verifyCallerIndexRecoverySnapshot,
+  removePathWithRetry,
+  readCommitAttributionIntent,
+  readCommitProvenance,
+  readPublicationQueue,
+  recoverPostCommitAttribution,
+  commitCandidate: rawCommitCandidate,
+  fixtureRepository,
+  exactCandidatePatch,
+  captureCandidate,
+  fakeGit,
+  publishMain,
+  pushCalls,
+} = support;
+
+function commitCandidate(options = {}) {
+  const runCommand = options.runCommand ?? (() => ({ status: 0, stdout: "LOT_QUALITY_EVIDENCE_JSON={\"exemptedFindings\":[]}\n", stderr: "" }));
+  return rawCommitCandidate({ ...options, runCommand: (executable, args, ...rest) => {
+    const result = runCommand(executable, args, ...rest);
+    if (args?.[0]?.endsWith("check-lot-quality-delta.mjs") && result?.status === 0) {
+      const output = String(result.stdout ?? "");
+      const evidenceLine = output.split(/\r?\n/).find((line) => line.startsWith("LOT_QUALITY_EVIDENCE_JSON="));
+      if (evidenceLine) {
+        const evidence = JSON.parse(evidenceLine.slice("LOT_QUALITY_EVIDENCE_JSON=".length));
+        if (!Array.isArray(evidence.warnings)) {
+          result.stdout = output.replace(evidenceLine, `LOT_QUALITY_EVIDENCE_JSON=${JSON.stringify({ ...evidence, warnings: [] })}`);
+        }
+      } else {
+        result.stdout = `${output}${output.endsWith("\n") || !output ? "" : "\n"}LOT_QUALITY_EVIDENCE_JSON={\"exemptedFindings\":[],\"warnings\":[]}\n`;
+      }
+    }
+    return result;
+  } });
+}
 
 test("captures staged, unstaged, and untracked attributed files in one exact tree", () => {
   const root = fixtureRepository();
@@ -209,7 +250,9 @@ test("the isolated commit primitive records its exact tree and leaves V8 to the 
       candidate,
       runCommand: (executable, args) => {
         commands.push([executable, args]);
-        return { status: 0, stdout: "quick integrity/security checks passed", stderr: "" };
+        const warnings = [{ family: "complexity", file: "apps/web/src/undercovered.ts", metric: "complexity" }];
+        const evidence = { exemptedFindings: [], warnings };
+        return { status: 0, stdout: `quick integrity/security checks passed\nLOT_QUALITY_EVIDENCE_JSON=${JSON.stringify(evidence)}\n`, stderr: "" };
       },
     });
     assert.match(result.commitSha, /^[0-9a-f]{40}$/);
@@ -220,8 +263,27 @@ test("the isolated commit primitive records its exact tree and leaves V8 to the 
       "--top-heavy-review-margin-exemption=isolated publisher unit fixture",
     ]);
     assert.deepEqual(commands[1][1], ["run", "precommit:guard"]);
+    const queued = readPublicationQueue({ repositoryRoot: root }).find(({ commitSha }) => commitSha === result.commitSha);
+    assert.deepEqual(queued.evidence.find(({ kind }) => kind === "lot-quality-delta").warnings, [
+      { family: "complexity", file: "apps/web/src/undercovered.ts", metric: "complexity" },
+    ]);
     assert.equal(execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" }).trim(), "");
     candidate.cleanup();
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("the isolated commit primitive fails closed when quality evidence is missing", () => {
+  const root = fixtureRepository();
+  try {
+    fs.writeFileSync(path.join(root, "apps", "web", "src", "missing-evidence.ts"), "export const value = true;\n");
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/missing-evidence.ts"] });
+    try {
+      assert.throws(() => rawCommitCandidate({ repositoryRoot: root, candidate, runPreCommit: false,
+        runCommand: () => ({ status: 0, stdout: "gate exited without its JSON proof", stderr: "" }) }),
+      /DEPLOY_LOT_QUALITY_EVIDENCE_INVALID: publisher received no machine-readable quality evidence/);
+    } finally { candidate.cleanup(); }
   } finally {
     removePathWithRetry(root, { recursive: true });
   }

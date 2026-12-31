@@ -141,10 +141,14 @@ function runCandidateLotQualityGate({ repositoryRoot, candidate, qualityDeltaExe
   }
   let report = null;
   const evidenceLine = String(result?.stdout ?? "").split(/\r?\n/).find((line) => line.startsWith("LOT_QUALITY_EVIDENCE_JSON="));
-  try { if (evidenceLine) report = JSON.parse(evidenceLine.slice("LOT_QUALITY_EVIDENCE_JSON=".length)); }
+  if (!evidenceLine) throw new Error("DEPLOY_LOT_QUALITY_EVIDENCE_INVALID: publisher received no machine-readable quality evidence.");
+  try { report = JSON.parse(evidenceLine.slice("LOT_QUALITY_EVIDENCE_JSON=".length)); }
   catch { throw new Error("DEPLOY_LOT_QUALITY_EVIDENCE_INVALID: publisher could not parse the quality gate evidence."); }
+  if (!report || !Array.isArray(report.exemptedFindings) || !Array.isArray(report.warnings)) {
+    throw new Error("DEPLOY_LOT_QUALITY_EVIDENCE_INVALID: publisher received malformed quality evidence.");
+  }
   return { kind: "lot-quality-delta", files: candidate.actualPaths, baseSha: candidate.baseSha,
-    exemptedFindings: report?.exemptedFindings ?? [] };
+    exemptedFindings: report.exemptedFindings, warnings: report.warnings };
 }
 
 function assertFinalizationCandidateState({ repositoryRoot, candidate, commitEnv, callerIndexReconciliation, phase }) {
