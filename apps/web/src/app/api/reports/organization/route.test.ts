@@ -59,6 +59,19 @@ describe("POST /api/reports/organization", () => {
     expect(mocks.loadOrganizationReport).not.toHaveBeenCalled();
   });
 
+  it("refuses an organization B actor requesting organization A without returning report rows", async () => {
+    mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: true, userId: "actor-from-organization-b" });
+    mocks.loadOrganizationReport.mockRejectedValueOnce(new (await import("@/lib/organizations/service")).OrganizationServiceError(403));
+    const { POST } = await import("./route");
+    const response = await POST(new Request("https://example.test/api/reports/organization", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope, format: "summary" }),
+    }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "Périmètre non autorisé." });
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
   it("returns only the bounded canonical aggregate under the session identity", async () => {
     const { POST } = await import("./route");
     const response = await POST(new Request("https://example.test/api/reports/organization", {
@@ -69,6 +82,7 @@ describe("POST /api/reports/organization", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.json()).toMatchObject({
       actions: 1, massKg: { value: 0, known: 1, total: 1 },
+      longitudinalSeries: [{ collections: [{ measures: { massKg: { value: 0, status: "estimated" } } }] }],
       eligibleCollections: [{ actionId: "00000000-0000-4000-8000-000000000099", date: "2026-06-01" }],
     });
     expect(mocks.loadOrganizationReport).toHaveBeenCalledWith("clerk-session-user", scope);
@@ -171,7 +185,9 @@ describe("POST /api/reports/organization", () => {
       body: JSON.stringify({ scope, format: "summary" }),
     }));
     expect(aggregate.status).toBe(200);
-    expect(await aggregate.json()).not.toHaveProperty("eligibleCollections");
+    const memberData: unknown = await aggregate.json();
+    expect(memberData).not.toHaveProperty("eligibleCollections");
+    expect(JSON.stringify(memberData)).not.toContain("00000000-0000-4000-8000-000000000099");
     vi.clearAllMocks();
     mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: true, userId: "clerk-session-user" });
     mocks.rateLimit.mockResolvedValue(null);

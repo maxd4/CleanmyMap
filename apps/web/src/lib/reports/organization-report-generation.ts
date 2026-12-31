@@ -3,6 +3,7 @@ import type { OrganizationReportScope } from "@/lib/organizations/contracts";
 import { OrganizationServiceError, readOrganization } from "@/lib/organizations/service";
 import { loadOrganizationReport } from "@/lib/organizations/report";
 import { summarizeOrganizationReport } from "@/lib/organizations/report-summary";
+import { buildOrganizationLongitudinalSeries } from "@/lib/organizations/longitudinal-series";
 import { normalizeReportAdvancedFilters } from "./report-advanced-filters";
 import { buildReportGenerationSnapshotMetadata, REPORT_SNAPSHOT_SCHEMA_VERSION } from "./report-generation-snapshot";
 import type { ReportGenerationHistoryInput } from "./report-generation-history-contract";
@@ -24,6 +25,62 @@ function assertRoleScope(scope: OrganizationReportScope, role: string, siteId: s
   if (role === "site_manager" && ((scope.siteId && scope.siteId !== siteId) || scope.campaignId)) {
     throw new OrganizationServiceError(403);
   }
+}
+
+function buildOrganizationReportData(params: {
+  scopeLabel: string;
+  generatedAt: string;
+  scope: OrganizationReportScope;
+  rows: Awaited<ReturnType<typeof loadOrganizationReport>>;
+  summary: ReturnType<typeof summarizeOrganizationReport>;
+  stats: Array<{ label: string; value: number | null; detail: string }>;
+  engagements?: ReturnType<typeof buildOrganizationEngagementChapter>;
+}) {
+  const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+  const unknown = "Inconnu";
+  const actionDuration = params.summary.actionDurationMinutes;
+  const durationLabel = actionDuration.value === null
+    ? unknown
+    : `${number.format(actionDuration.value)} minutes`;
+  const rowsForPdf = params.rows.map((row) => ({
+    date: row.date,
+    massDeclaredKg: row.massKg,
+    cigaretteButts: row.butts,
+    participations: row.participations,
+    actionDurationMinutes: row.durationMinutes,
+    collectorsReported: row.collectorsCountProvenance && row.collectorsCountProvenance !== "historical_unknown" ? row.collectorsCount : null,
+    wasteCategories: row.wasteCategories?.join("; ") ?? null,
+    placeType: row.placeType,
+  }));
+  return {
+    title: `Bilan RSE privé — ${params.scopeLabel}`,
+    generatedAt: params.generatedAt,
+    periodRange: { from: params.scope.from, to: params.scope.to, timeZone: "UTC" as const },
+    summary: [
+      `${params.rows.length} collectes admissibles; les participations sont cumulées et ne sont pas des personnes uniques.`,
+      `Masse calculée distincte : ${unknown}; aucune formule indépendante n'est actuellement démontrée.`,
+      `Durées d'action : ${durationLabel} sur ${actionDuration.known}/${actionDuration.total}; les heures individuelles restent inconnues.`,
+    ],
+    stats: params.stats,
+    chapters: [
+      ...(params.engagements ? [params.engagements] : []),
+      { id: "organization-coverage", title: "Couverture et provenance", lines: [
+        `Masse déclarée : ${params.summary.massDeclaredKg.known}/${params.summary.massDeclaredKg.total}; sources ${Object.keys(params.summary.provenance.massDeclaredKg.counts).join(", ") || unknown}.`,
+        `Mégots : ${params.summary.butts.known}/${params.summary.butts.total}; provenance de projection canonique.`,
+        `Participations : ${params.summary.participationsCumulative.known}/${params.summary.participationsCumulative.total}; observations cumulées, sans déduplication de personnes.`,
+        `Ramasseurs : ${params.summary.collectors.known}/${params.summary.collectors.total}; seules les valeurs avec provenance sont retenues.`,
+        `Typologies de déchets renseignées : ${params.summary.wasteCategories.known}/${params.summary.wasteCategories.total}.`,
+        `La destination finale des déchets n'est pas fournie par la source.`,
+      ] },
+    ],
+    rows: rowsForPdf,
+    columns: [
+      { key: "date", label: "Date" }, { key: "massDeclaredKg", label: "Masse déclarée (kg)" },
+      { key: "cigaretteButts", label: "Mégots" }, { key: "participations", label: "Participations" },
+      { key: "actionDurationMinutes", label: "Durée de l'action (min)" }, { key: "collectorsReported", label: "Ramasseurs" },
+      { key: "wasteCategories", label: "Typologies" }, { key: "placeType", label: "Type de lieu" },
+    ],
+  };
 }
 
 export async function buildOrganizationReportGenerationInput(params: {
@@ -67,7 +124,6 @@ export async function buildOrganizationReportGenerationInput(params: {
   const summary = summarizeOrganizationReport(rows);
   const scopeLabel = [initialAuthorization.name, site?.name, campaign?.title].filter(Boolean).join(" · ");
   const generatedAt = params.now.toISOString();
-  const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
   const unknown = "Inconnu";
   const stats = [
     stat("Masse déclarée (kg)", summary.massDeclaredKg),
@@ -79,16 +135,6 @@ export async function buildOrganizationReportGenerationInput(params: {
     { label: "Personnes uniques", value: null, detail: unknown },
     { label: "Heures individuelles démontrées", value: null, detail: unknown },
   ];
-  const rowsForPdf = rows.map((row) => ({
-    date: row.date,
-    massDeclaredKg: row.massKg,
-    cigaretteButts: row.butts,
-    participations: row.participations,
-    actionDurationMinutes: row.durationMinutes,
-    collectorsReported: row.collectorsCountProvenance && row.collectorsCountProvenance !== "historical_unknown" ? row.collectorsCount : null,
-    wasteCategories: row.wasteCategories?.join("; ") ?? null,
-    placeType: row.placeType,
-  }));
   const filters = normalizeReportAdvancedFilters(undefined);
   const payload = {
     title: `Bilan RSE privé — ${scopeLabel}`,
@@ -119,39 +165,12 @@ export async function buildOrganizationReportGenerationInput(params: {
         communityEventsAvailability: "unavailable",
       },
     }),
-    data: {
-      title: `Bilan RSE privé — ${scopeLabel}`,
-      generatedAt,
-      periodRange: { from: effectiveScope.from, to: effectiveScope.to, timeZone: "UTC" as const },
-      summary: [
-        `${rows.length} collectes admissibles; les participations sont cumulées et ne sont pas des personnes uniques.`,
-        `Masse calculée distincte : ${unknown}; aucune formule indépendante n'est actuellement démontrée.`,
-        `Durées d'action : ${summary.actionDurationMinutes.value === null ? unknown : `${number.format(summary.actionDurationMinutes.value)} minutes`} sur ${summary.actionDurationMinutes.known}/${summary.actionDurationMinutes.total}; les heures individuelles restent inconnues.`,
-      ],
-      stats,
-      chapters: [
-        ...(engagements ? [engagements] : []),
-        { id: "organization-coverage", title: "Couverture et provenance", lines: [
-          `Masse déclarée : ${summary.massDeclaredKg.known}/${summary.massDeclaredKg.total}; sources ${Object.keys(summary.provenance.massDeclaredKg.counts).join(", ") || unknown}.`,
-          `Mégots : ${summary.butts.known}/${summary.butts.total}; provenance de projection canonique.`,
-          `Participations : ${summary.participationsCumulative.known}/${summary.participationsCumulative.total}; observations cumulées, sans déduplication de personnes.`,
-          `Ramasseurs : ${summary.collectors.known}/${summary.collectors.total}; seules les valeurs avec provenance sont retenues.`,
-          `Typologies de déchets renseignées : ${summary.wasteCategories.known}/${summary.wasteCategories.total}.`,
-          `La destination finale des déchets n'est pas fournie par la source.`,
-        ] },
-      ],
-      rows: rowsForPdf,
-      columns: [
-        { key: "date", label: "Date" }, { key: "massDeclaredKg", label: "Masse déclarée (kg)" },
-        { key: "cigaretteButts", label: "Mégots" }, { key: "participations", label: "Participations" },
-        { key: "actionDurationMinutes", label: "Durée de l'action (min)" }, { key: "collectorsReported", label: "Ramasseurs" },
-        { key: "wasteCategories", label: "Typologies" }, { key: "placeType", label: "Type de lieu" },
-      ],
-    },
+    data: buildOrganizationReportData({ scopeLabel, generatedAt, scope: effectiveScope, rows, summary, stats, engagements }),
   };
 
   return {
     payload,
+    longitudinalSeries: buildOrganizationLongitudinalSeries(rows),
     scopeKind: "organization",
     scopeValue: effectiveScope.organizationId,
     scopeLabel,

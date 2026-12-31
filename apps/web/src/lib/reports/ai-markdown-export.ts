@@ -10,7 +10,7 @@ import {
 } from "@/lib/reports/report-ai-presentation";
 
 export const MAX_AI_MARKDOWN_EXPORT_BYTES = 1024 * 1024;
-export const REPORT_AI_BRIEF_SCHEMA_VERSION = 6;
+export const REPORT_AI_BRIEF_SCHEMA_VERSION = 7;
 
 export type ReportAiPackageSummary = {
   container: "markdown" | "zip";
@@ -275,6 +275,7 @@ function buildReportInput(
     },
     participation: projected.participation,
     measurements: projected.measurements,
+    longitudinalSeries: input.modules.dataAndCartography ? input.longitudinalSeries ?? [] : [],
     analyses: projected.analyses,
     methodology: projected.methodology,
     chapters: presentation.mode === "one_page" ? [] : selectedChapters,

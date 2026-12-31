@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrganizationReportScope } from "@/lib/organizations/contracts";
+import { buildOrganizationLongitudinalSeries } from "@/lib/organizations/longitudinal-series";
 
 const { readOrganization, loadOrganizationReport, syncGoalBalance } = vi.hoisted(() => ({
   readOrganization: vi.fn(),
@@ -45,6 +46,7 @@ describe("organization report generation projection", () => {
     const input = await buildOrganizationReportGenerationInput({ actorUserId: "actor",
       scope: { ...scope, siteId: null }, detailLevel: "default", modules, includeEngagements: true,
       generationId: "00000000-0000-4000-8000-000000000009", now: new Date("2026-11-28T12:00:00Z") });
+    expect(input.longitudinalSeries).toEqual(buildOrganizationLongitudinalSeries(await loadOrganizationReport("actor", { ...scope, siteId: null })));
     const csv = buildReportScientificCsv({ id: "generation", filename: "report.pdf",
       generatedAt: "2026-11-28T12:00:00Z", scopeKind: input.scopeKind, scopeValue: input.scopeValue,
       scopeLabel: input.scopeLabel, detailLevel: input.detailLevel, snapshot: input.payload });

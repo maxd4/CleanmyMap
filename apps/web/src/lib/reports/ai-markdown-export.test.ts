@@ -9,6 +9,7 @@ import type { AiReportProjection } from "./report-ai-projection";
 import { buildAiReportProjection } from "./report-ai-projection";
 import type { ReportModel } from "./report-model/types";
 import { REPORT_ADVANCED_FILTER_DEFAULTS } from "./report-advanced-filters";
+import { buildOrganizationLongitudinalSeries } from "@/lib/organizations/longitudinal-series";
 
 const aiProjection: AiReportProjection = {
   context: {
@@ -96,7 +97,7 @@ describe("buildAiMarkdownExport", () => {
   it("projects canonical KPI values while excluding arbitrary text and identifying fields", () => {
     const markdown = buildAiMarkdownExport(input());
 
-    expect(markdown).toContain('"schemaVersion": 6');
+    expect(markdown).toContain('"schemaVersion": 7');
     const headings = [
       "## 1. Objectif et livrable", "## 2. Contraintes impératives", "## 3. Configuration effective",
       "## 4. Composition et gabarit", "## 5. Données et ressources autorisées",
@@ -244,6 +245,20 @@ describe("buildAiMarkdownExport", () => {
     expect(report.chapters[0]).toEqual(expect.objectContaining({ title: "Field results", section: "results" }));
   });
 
+  it("serializes the exact canonical longitudinal values, statuses, and interpretation limits", () => {
+    const series = buildOrganizationLongitudinalSeries([
+      { date: "2026-01-01", massKg: 8, impactMassKg: null, massSource: "declared", butts: 3,
+        participations: 2, durationMinutes: 45, individualHours: null, wasteBreakdown: null },
+      { date: "2026-02-01", massKg: null, impactMassKg: null, massSource: null, butts: null,
+        participations: null, durationMinutes: null, individualHours: null, wasteBreakdown: null },
+    ]);
+    const responseProjection = JSON.parse(JSON.stringify(series)) as unknown;
+    const markdown = buildAiMarkdownExport(input({ scopeKind: "organization", longitudinalSeries: series }));
+    const report = JSON.parse(markdown.split("```json\n")[1]?.split("\n```")[0] ?? "{}") as { longitudinalSeries: unknown };
+    expect(report.longitudinalSeries).toEqual(responseProjection);
+    expect(JSON.stringify(report.longitudinalSeries)).toContain("Une baisse des collectes ne prouve pas");
+  });
+
   it.each([
     ["concis", "one_page"],
     ["default", "default"],
@@ -315,8 +330,8 @@ describe("buildReportAiPackage", () => {
       expect(`${brief}\n${csv}\n${JSON.stringify(manifest)}`).not.toContain(forbidden);
     }
     expect(manifest.packageStatus).toBe("PARTIAL");
-    expect(manifest.briefSchemaVersion).toBe(6);
-    expect(manifest.files.find((file) => file.path === "brief.md")?.version).toBe(6);
+    expect(manifest.briefSchemaVersion).toBe(7);
+    expect(manifest.files.find((file) => file.path === "brief.md")?.version).toBe(7);
     expect(manifest.files.every((file) => file.sizeBytes > 0 && file.status === "AVAILABLE")).toBe(true);
     expect(manifest.files.find((file) => file.path === "manifest.json")?.sizeBytes).toBe(files["manifest.json"]?.byteLength);
     expect(manifest.files.map((file) => file.path).sort()).toEqual(Object.keys(files).sort());

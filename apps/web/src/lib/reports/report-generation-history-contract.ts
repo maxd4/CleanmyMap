@@ -7,6 +7,7 @@ import {
 } from "@/lib/reports/report-pdf-data";
 import type { PdfReportPayload } from "@/lib/pdf-export/simple-pdf";
 import type { AiReportProjection } from "@/lib/reports/report-ai-projection";
+import type { LongitudinalSeries } from "@/lib/organizations/longitudinal-series";
 
 export const REPORT_GENERATION_HISTORY_LIMIT = 12;
 
@@ -47,6 +48,7 @@ export type ReportGenerationHistoryInput = {
   payload: PdfReportPayload;
   /** Ephemeral allowlisted projection used only by the Markdown IA endpoint. */
   aiProjection?: AiReportProjection;
+  longitudinalSeries?: LongitudinalSeries[];
   scopeKind: "global" | "account" | "association" | "arrondissement" | "single_action" | "organization";
   scopeValue: string;
   scopeLabel: string;

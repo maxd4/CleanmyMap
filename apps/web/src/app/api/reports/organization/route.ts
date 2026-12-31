@@ -6,6 +6,7 @@ import { organizationReportScopeSchema } from "@/lib/organizations/contracts";
 import { OrganizationServiceError, readOrganization } from "@/lib/organizations/service";
 import { loadOrganizationReport } from "@/lib/organizations/report";
 import { summarizeOrganizationReport } from "@/lib/organizations/report-summary";
+import { buildOrganizationLongitudinalSeries } from "@/lib/organizations/longitudinal-series";
 import { escapeCsvCell } from "@/lib/reports/csv";
 
 // Justification: private organization reports depend on the verified session and must never be cached.
@@ -45,6 +46,7 @@ function buildSummaryResponse(
   const summary = summarizeOrganizationReport(rows);
   return json({
     ...summary,
+    longitudinalSeries: buildOrganizationLongitudinalSeries(rows),
     ...(role === "member" ? {} : {
       eligibleCollections: rows.map((row) => ({ actionId: row.actionId, date: row.date })),
     }),
