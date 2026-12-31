@@ -11,7 +11,7 @@ type AdministrativeResponse = {
     subtitle?: string;
     administrativeCode: string;
     administrativeLevel: string;
-    postalCodes?: string[];
+    postalCodes: string[];
     arrondissementCity?: string;
   }>;
 };
