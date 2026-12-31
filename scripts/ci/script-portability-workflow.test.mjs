@@ -20,6 +20,4 @@ test("portable script contracts use a separate filtered multi-OS workflow", () =
   assert.match(portable, /npm run test:portable:scripts/);
   assert.match(portable, /audit:repository-tree:self-test/);
   assert.doesNotMatch(e2e, /script-portability:|portable_scripts_relevant|npm run test:portable:scripts/);
-  assert.match(e2e, /!scripts\/dev\/dev-with-fallback-port\.mjs/);
-  assert.match(e2e, /!scripts\/ci\/select-e2e-sql-plan\.test\.mjs/);
 });

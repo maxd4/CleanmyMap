@@ -120,7 +120,6 @@ test("SQL proof is an independent serialized lane and application E2E no longer 
   assert.doesNotMatch(e2eWorkflow, /run-supabase-sql-proof\.mjs/);
   assert.match(e2eWorkflow, /Run SPOGOMI Cachan mixed integration on ephemeral Supabase/);
   assert.match(e2eWorkflow, /Run persistent E2E/);
-  assert.match(e2eWorkflow, /scripts\/ci\/supabase-config\.mjs/);
   assert.match(startScript, /supabase-config\.mjs/);
   assert.match(startScript, /timeout --signal=TERM --kill-after=15s "\$start_timeout_seconds" "\$root\/node_modules\/\.bin\/supabase" start --debug --workdir "\$bootstrap_workdir/);
   assert.match(startScript, /capture-bounded-log\.mjs" "\$start_log" 8388608/);

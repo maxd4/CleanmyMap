@@ -63,7 +63,8 @@ test("persistent E2E workflow is hosted, ephemeral, and never targets production
   assert.match(workflow, /apps\/web\/supabase\/seed\.sql/);
   const seed = read("apps/web/supabase/seed.sql");
   assert.match(seed, /set_config\('request\.jwt\.claim\.role',\s*'service_role'/);
-  assert.match(workflow, /push:\s*\n\s+branches:\s*\n\s+- main/);
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /^\s+(?:push|pull_request):\s*$/m, "suspended persistent E2E runs stay limited to schedule and explicit dispatch");
   const sqlWorkflow = read(".github/workflows/supabase-sql-proof.yml");
   assert.match(sqlWorkflow, /apps\/web\/supabase\/tests\/\*\*/);
   assert.match(sqlWorkflow, /e2e\/\*\.sql/);

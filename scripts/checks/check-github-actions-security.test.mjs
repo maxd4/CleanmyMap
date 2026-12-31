@@ -20,6 +20,7 @@ const packageLock = JSON.parse(readFileSync(path.join(repositoryRoot, "package-l
 const codeqlWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "codeql.yml"), "utf8");
 const scorecardWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "scorecard.yml"), "utf8");
 const zizmorWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "zizmor.yml"), "utf8");
+const qualitySarifWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "quality-sarif.yml"), "utf8");
 const sqlProofWorkflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "supabase-sql-proof.yml"), "utf8");
 const ciJobs = yaml.load(ciWorkflow).jobs;
 const pinnedCiCheckoutSha = ["3d3c42e5aac5ba805825", "da76410c181273ba90b1"].join("");
@@ -287,7 +288,7 @@ assert.doesNotMatch(vendoredCodeqlJob, /paths-ignore/);
 assert.match(vendoredCodeqlJob, /category:\s*"\/language:javascript-typescript\/vendor"/);
 assert.match(nonJavaScriptCodeqlJob, /language:\s*\["python",\s*"actions"\]/);
 assert.match(nonJavaScriptCodeqlJob, /queries:\s*security-extended,security-and-quality/);
-assert.equal((codeqlWorkflow.match(/^\s+paths-ignore:\s*$/gm) ?? []).length, 3);
+assert.equal((codeqlWorkflow.match(/^\s+paths-ignore:\s*$/gm) ?? []).length, 2);
 assert.equal((codeqlWorkflow.match(/^\s+paths:\s*$/gm) ?? []).length, 1);
 assert.doesNotMatch(codeqlWorkflow, /^paths-ignore:/m);
 assert.doesNotMatch(codeqlWorkflow, /^paths:/m);
@@ -307,6 +308,7 @@ assert.match(scorecardWorkflow, /uses:\s+ossf\/scorecard-action@23f22cd43608bae7
 assert.doesNotMatch(scorecardWorkflow, /2d1146689b8cda280b9bc96326124645441f03bc/);
 assert.match(zizmorWorkflow, /uses:\s+zizmorcore\/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1/);
 assert.doesNotMatch(zizmorWorkflow, /cc914d7f3750a2d13d75c7f184a1060aa0e9d482/);
+assert.match(qualitySarifWorkflow, /^concurrency:\s*\n[\s\S]*?cancel-in-progress:\s*false\s*$/m);
 for (const workflow of [codeqlWorkflow, scorecardWorkflow, zizmorWorkflow]) {
   assert.match(workflow, /^permissions:\s*\{\}/m);
   assert.match(workflow, /^concurrency:\s*$/m);

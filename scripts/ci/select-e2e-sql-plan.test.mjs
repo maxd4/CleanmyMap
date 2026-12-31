@@ -403,10 +403,8 @@ test("authenticated security dependencies select the persistent boundary proof a
     }
   }
   const workflow = fs.readFileSync(path.join(path.resolve(import.meta.dirname, "../.."), ".github/workflows/e2e-supabase.yml"), "utf8");
-  const push = workflow.slice(workflow.indexOf("  push:"), workflow.indexOf("  pull_request:"));
-  const pullRequest = workflow.slice(workflow.indexOf("  pull_request:"), workflow.indexOf("env:"));
-  assert.ok(push.includes("apps/web/src/app/api/admin/**"));
-  assert.ok(pullRequest.includes("apps/web/src/app/api/admin/**"));
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /^\s+(?:push|pull_request):\s*$/m);
 });
 
 test("runner plumbing keeps contract smokes targeted while cross-cutting setup remains broad", () => {

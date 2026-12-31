@@ -109,8 +109,7 @@ test("each publication lot commits and pushes when complementary proof is unavai
   assert.match(canonicalGovernance, /Publier tout préfixe conforme que le\s+publisher peut isoler/i);
   assert.match(canonicalGovernance, /fichiers et hunks dirty étrangers/);
   assert.match(root, /publier tout le worktree/i);
-  assert.match(root, /publication globale\s+autorise l'agent à prendre en charge les modifications/i);
-  assert.match(root, /modifications\s+préexistantes destinées au dépôt/i);
+  assert.match(root, /demande explicite de publier tout le worktree ou globalement autorise l'intégration des changements préexistants après inventaire et inspection/i);
   assert.match(canonicalGovernance, /nouvelle intention authentique liée au parent,\s+à l'arbre,\s+aux\s+chemins et aux preuves,\s+avant le commit/i);
   assert.match(canonicalGovernance, /documents `CANDIDAT` et `PLAN`[\s\S]{0,250}ne les valide\s+pas et ne les promeut\s+pas en `CURRENT`/i);
   assert.match(canonicalGovernance, /demande explicite de publier tout le worktree/i);
@@ -125,7 +124,7 @@ test("each publication lot commits and pushes when complementary proof is unavai
   assert.match(documentationRules, /`CURRENT`/);
   assert.match(executionGuide, /changements\s+étrangers\s+staged, unstaged ou untracked restent intacts/i);
   assert.match(publicationRules, /pas de branche, clone, worktree, commit\/push direct/i);
-  assert.match(publicationRules, /Publier chaque lot conforme uniquement par `npm run publish:main`/);
+  assert.match(publicationRules, /Seul `npm run publish:main` peut publier le préfixe vérifié en fast-forward/);
   assert.match(canonicalGovernance, /validation non impérative `BLOCKED`, `PENDING` ou `NOT_RUN`/);
   assert.match(canonicalGovernance, /Plan ou difficulté ne suspend pas l'implémentation; blocage doit être concret et non résoluble/);
   assert.match(publisher, /publishMain\(\{/);
@@ -222,13 +221,12 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.match(workflow, /cancel-in-progress: \$\{\{ !\(github\.event_name == 'workflow_dispatch' && inputs\.validation_mode == 'FULL'\) \}\}/);
   assert.match(extractJob(workflow, "secret-audit"), /if: github\.event_name != 'schedule'/);
   const codeql = await readRepoFile(".github/workflows/codeql.yml");
-  for (const event of ["push", "pull_request"]) {
-    const eventBlock = codeql.match(new RegExp(`  ${event}:[\\s\\S]*?(?=  (?:push|pull_request|schedule):|\\n\\njobs:)`))?.[0] ?? "";
-    assert.match(eventBlock, /paths-ignore:/);
-    assert.ok(eventBlock.includes("'**/*.md'"));
-    assert.ok(eventBlock.includes("'**/*.mdx'"));
-    assert.ok(eventBlock.includes("'documentation/**'"));
-  }
+  const pullRequestBlock = codeql.match(/  pull_request:[\s\S]*?(?=  (?:push|pull_request|schedule):|\n\njobs:)/)?.[0] ?? "";
+  assert.match(pullRequestBlock, /paths-ignore:/);
+  assert.ok(pullRequestBlock.includes("'**/*.md'"));
+  assert.ok(pullRequestBlock.includes("'**/*.mdx'"));
+  assert.ok(pullRequestBlock.includes("'documentation/**'"));
+  assert.doesNotMatch(codeql, /^  push:/m, "CodeQL uses pull requests and its scheduled scan instead of a duplicate main push scan");
   const restoreProof = await readRepoFile(".github/workflows/supabase-backup-restore-proof.yml");
   assert.match(restoreProof, /schedule:[\s\S]*cron:/);
   assert.match(restoreProof, /cancel-in-progress: false/);
@@ -516,7 +514,7 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(testingGuide, /Tout lot conforme est commité et poussé immédiatement/);
   assert.doesNotMatch(scriptsAgents, /sans filtrage d['’]attribution/);
   assert.doesNotMatch(testingGuide, /tous les chemins tracked staged\/unstaged et untracked du snapshot initial/);
-  assert.match(rootAgents, /Publier chaque lot conforme uniquement par `npm run publish:main`/);
+  assert.match(rootAgents, /Seul `npm run publish:main` peut publier le préfixe vérifié en fast-forward/);
   assert.match(canonicalGovernance, /inventorier les commits locaux en attente/);
   assert.match(canonicalGovernance, /publier immédiatement tous les commits en attente éligibles/);
   assert.match(canonicalGovernance, /même s'ils\s+sont indépendants du chantier courant/);

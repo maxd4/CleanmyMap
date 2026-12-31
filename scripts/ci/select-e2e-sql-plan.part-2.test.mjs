@@ -9,7 +9,7 @@ import {
   path, planE2eAndSql,
   resolvePersistentProjects,
   verifyActiveE2eSpecCatalog, verifyCatalogChangeSelection,
-  verifyE2eWorkflowPathCoverage, verifyPlaywrightCatalogAlignment,
+  verifyPlaywrightCatalogAlignment,
 } from "./select-e2e-sql-plan.test-support.mjs";
 
 test("isolated SPOGOMI migration selects only domain SQL contracts", () => {
@@ -133,10 +133,9 @@ test("signalements API, route-reference-action-sharing spec, bootstrap infra, an
   assert.equal(authPlan.run_spogomi_integration, true);
 });
 
-test("every active E2E spec on disk is classified and mixed commits never skip unmapped specs", () => {
+test("every active E2E spec on disk is classified", () => {
   const root = path.resolve(import.meta.dirname, "../..");
   verifyActiveE2eSpecCatalog(root);
-  verifyE2eWorkflowPathCoverage(root);
 });
 
 test("catalog changes, separated domain projects, PR SHA digest, and Playwright alignment stay consistent", () => {
@@ -203,8 +202,8 @@ test("persistent lane validates Clerk before setup and avoids unconditional Play
 test("settings authenticated and homepage chromium dependencies trigger catalog, selector, and workflows", () => {
   const root = path.resolve(import.meta.dirname, "../..");
   const workflow = fs.readFileSync(path.join(root, ".github/workflows/e2e-supabase.yml"), "utf8");
-  const pushSection = workflow.slice(workflow.indexOf("  push:"), workflow.indexOf("  pull_request:"));
-  const prSection = workflow.slice(workflow.indexOf("  pull_request:"), workflow.indexOf("env:"));
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /^\s+(?:push|pull_request):\s*$/m);
 
   const settingsPlan = planE2eAndSql({
     changedFiles: ["apps/web/src/app/reglages/page.tsx"],
@@ -250,39 +249,6 @@ test("settings authenticated and homepage chromium dependencies trigger catalog,
     assert.equal(plan.playwright_projects, "homepage chromium");
   }
 
-  for (const trigger of [
-    "apps/web/src/app/reglages/**",
-    "apps/web/src/components/account/**",
-    "apps/web/src/app/api/users/profile/**",
-    "apps/web/src/app/api/account/age-band/**",
-    "apps/web/src/app/(app)/reports/**",
-    "apps/web/src/components/reports/**",
-    "apps/web/src/app/api/reports/**",
-    "apps/web/src/lib/reports/**",
-    "apps/web/src/app/page.tsx",
-    "apps/web/src/app/api/homepage/**",
-    "apps/web/src/components/accueil/**",
-    "apps/web/src/lib/accueil/**",
-    "scripts/dev/**",
-    "scripts/ci/**",
-    ".githooks/**",
-    "e2e/**/*.spec.ts",
-    "e2e/**/*.test.ts",
-    "package.json",
-  ]) {
-    assert.ok(pushSection.includes(trigger), `push.paths missing ${trigger}`);
-    assert.ok(prSection.includes(trigger), `pull_request.paths missing ${trigger}`);
-  }
-  for (const enterpriseTrigger of [
-    "apps/web/src/app/api/organizations/**",
-    "apps/web/src/app/api/admin/organizations/**",
-    "apps/web/src/lib/organizations/**",
-    "apps/web/src/components/pilotage/enterprise-organization-workspace*",
-    "apps/web/src/app/(app)/sponsor-portal/page.tsx",
-  ]) {
-    assert.ok(pushSection.includes(enterpriseTrigger), `e2e-supabase.yml push.paths missing enterprise trigger: ${enterpriseTrigger}`);
-    assert.ok(prSection.includes(enterpriseTrigger), `e2e-supabase.yml pull_request.paths missing enterprise trigger: ${enterpriseTrigger}`);
-  }
 });
 
 test("root package.json and scripts/dev/ trigger shared E2E infra and contribute to content digest", () => {

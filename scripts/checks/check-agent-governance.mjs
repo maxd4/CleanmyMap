@@ -20,7 +20,8 @@ export const canonicalAgentFiles = Object.freeze([
 
 export function hasExplicitGlobalWorktreePublicationAuthorization(rootPolicyText) {
   const normalized = String(rootPolicyText).replace(/\s+/g, " ");
-  return /demande explicite[^.]{0,80}(?:publier tout le worktree|publication globale)[\s\S]{0,220}autorise l'agent à prendre en charge les modifications préexistantes destinées au dépôt[\s\S]{0,120}(?:après inventaire et inspection|inventorier et inspecter)/i.test(normalized);
+  return /demande explicite[^.]{0,80}(?:publier tout le worktree|globalement)[\s\S]{0,220}autorise l'intégration des changements préexistants (?:après inventaire et inspection|inventorier et inspecter)/i.test(normalized)
+    || /demande explicite[^.]{0,80}(?:publier tout le worktree|publication globale)[\s\S]{0,220}autorise l'agent à prendre en charge les modifications préexistantes destinées au dépôt[\s\S]{0,120}(?:après inventaire et inspection|inventorier et inspecter)/i.test(normalized);
 }
 
 export function hasStandingControlledRecoveryAuthorization(rootPolicyText) {
