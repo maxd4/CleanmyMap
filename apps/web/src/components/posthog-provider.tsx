@@ -77,10 +77,16 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
       ageBand: isClerkLoaded && !isSignedIn ? localAgeBand : serverEligibility.ageBand,
       parentalConsentVerified: isClerkLoaded && !isSignedIn ? false : serverEligibility.parentalConsentVerified,
     });
+  const hasCurrentServerEligibility =
+    serverEligibility.loaded && eligibilityUserId === (user?.id ?? null);
+  const analyticsCookieAgeBand =
+    isClerkLoaded && isSignedIn === true && hasCurrentServerEligibility
+      ? serverEligibility.ageBand
+      : localAgeBand;
 
   useEffect(() => {
     if (consentDecision !== null) {
-      syncAnalyticsConsentCookie(consentDecision);
+      syncAnalyticsConsentCookie(optionalAnalyticsAllowed, analyticsCookieAgeBand);
     }
     if (!optionalAnalyticsAllowed) {
       void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ disablePostHogClient().catch(() => undefined);
@@ -92,7 +98,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
         void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ disablePostHogClient().catch(() => undefined);
       }
     }).catch(() => undefined);
-  }, [consentDecision, optionalAnalyticsAllowed]);
+  }, [analyticsCookieAgeBand, consentDecision, optionalAnalyticsAllowed]);
 
   return (
     <OptionalAnalyticsEligibilityContext.Provider value={optionalAnalyticsAllowed}>

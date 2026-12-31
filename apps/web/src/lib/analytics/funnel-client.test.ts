@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { COOKIE_CONSENT_CHANGE_EVENT } from "@/lib/storage/ui-state-storage";
 
 const hasAnalyticsConsentMock = vi.hoisted(() => vi.fn());
 
@@ -23,18 +24,28 @@ function createSessionStorageMock() {
 
 function installBrowserMocks() {
   const sessionStorage = createSessionStorageMock();
+  const listeners = new Map<string, Set<() => void>>();
   vi.stubGlobal("window", {
     sessionStorage,
-    addEventListener: vi.fn(),
-  } as unknown as Window);
+    addEventListener: vi.fn((type: string, listener: () => void) => {
+      const eventListeners = listeners.get(type) ?? new Set<() => void>();
+      eventListeners.add(listener);
+      listeners.set(type, eventListeners);
+    }),
+  });
   vi.stubGlobal("document", {
     addEventListener: vi.fn(),
     visibilityState: "visible",
-  } as unknown as Document);
+  });
   vi.stubGlobal("crypto", {
     randomUUID: () => "550e8400-e29b-41d4-a716-446655440099",
-  } as Crypto);
-  return sessionStorage;
+  });
+  return {
+    sessionStorage,
+    dispatchWindowEvent(type: string) {
+      for (const listener of listeners.get(type) ?? []) listener();
+    },
+  };
 }
 
 beforeEach(async () => {
@@ -68,12 +79,12 @@ describe("trackFunnel", () => {
 
   it("batches pageviews before sending them", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
-    const sessionStorage = installBrowserMocks();
+    const { sessionStorage } = installBrowserMocks();
     hasAnalyticsConsentMock.mockReturnValue(true);
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal("navigator", {
       sendBeacon: vi.fn(),
-    } as unknown as Navigator);
+    });
 
     await trackFunnel("page_view", "complete", { routeKind: "reports" });
     await trackFunnel("page_view", "complete", { routeKind: "actions" });
@@ -139,7 +150,7 @@ describe("trackFunnel", () => {
 
   it("replaces a private stored session value before sending", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
-    const sessionStorage = installBrowserMocks();
+    const { sessionStorage } = installBrowserMocks();
     sessionStorage.setItem("cleanmymap.funnel.session_id", "personne@example.com");
     hasAnalyticsConsentMock.mockReturnValue(true);
     vi.stubGlobal("fetch", fetchMock);
@@ -151,5 +162,28 @@ describe("trackFunnel", () => {
     };
     expect(body.sessionId).toBe("550e8400-e29b-41d4-a716-446655440099");
     expect(JSON.stringify(body)).not.toContain("personne@example.com");
+  });
+
+  it("clears queued pageviews on consent withdrawal and prevents timer or pagehide sends", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    const { sessionStorage, dispatchWindowEvent } = installBrowserMocks();
+    const sendBeaconMock = vi.fn(() => true);
+    hasAnalyticsConsentMock.mockReturnValue(true);
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("navigator", { sendBeacon: sendBeaconMock });
+
+    await trackFunnel("page_view", "complete", { routeKind: "reports" });
+    expect(sessionStorage.getItem("cleanmymap.funnel.pageview_queue")).not.toBeNull();
+
+    hasAnalyticsConsentMock.mockReturnValue(false);
+    dispatchWindowEvent(COOKIE_CONSENT_CHANGE_EVENT);
+
+    expect(sessionStorage.getItem("cleanmymap.funnel.pageview_queue")).toBeNull();
+    await vi.advanceTimersByTimeAsync(10_000);
+    dispatchWindowEvent("pagehide");
+    await Promise.resolve();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sendBeaconMock).not.toHaveBeenCalled();
   });
 });

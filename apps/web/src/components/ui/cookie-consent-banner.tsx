@@ -67,7 +67,12 @@ export function CookieConsentBanner() {
   }
 
   return (
-    <div data-cmm-cookie-consent-banner className="fixed bottom-0 left-0 right-0 z-50 p-4">
+    <div
+      data-cmm-cookie-consent-banner
+      role="region"
+      aria-labelledby="cmm-cookie-consent-title"
+      className="fixed bottom-0 left-0 right-0 z-50 p-4"
+    >
       <div className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl shadow-slate-900/20 dark:border-slate-700 dark:bg-slate-900">
         <div className="flex items-start gap-4">
           <div className="shrink-0">
@@ -78,9 +83,9 @@ export function CookieConsentBanner() {
 
           <div className="flex-1 space-y-3">
             <div>
-              <h3 className="text-lg font-bold cmm-text-primary">
+              <h2 id="cmm-cookie-consent-title" className="text-lg font-bold cmm-text-primary">
                 Paramètres de confidentialité
-              </h3>
+              </h2>
               <p className="cmm-text-body mt-1">
                 Nous utilisons des cookies pour améliorer votre expérience. Certains cookies sont essentiels au fonctionnement du site, d&apos;autres nous aident à analyser la navigation.
               </p>

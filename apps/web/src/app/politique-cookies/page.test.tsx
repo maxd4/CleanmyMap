@@ -15,4 +15,17 @@ describe("politique cookies table semantics", () => {
     expect(markup).toContain("Sessions d&#x27;authentification");
     expect(markup).toContain("Préférences de site");
   });
+
+  it("distinguishes local functional storage from consent-based analytics storage", () => {
+    const markup = renderToStaticMarkup(<PolitiqueCookiesPage />);
+
+    expect(markup).toContain("cmm.weather.selected-location");
+    expect(markup).toContain("cleanmymap.funnel.session_id");
+    expect(markup).toContain("cleanmymap.theme");
+    expect(markup).toContain("cmm_action_draft");
+    expect(markup).toContain("cmm:signalement:pending-draft:v1");
+    expect(markup).toContain("cleanmymap.action_declaration_export_history.v1");
+    expect(markup).toContain("cleanmymap_quiz_srs");
+    expect(markup).toContain("stockages de navigation et de parcours analytiques");
+  });
 });

@@ -48,6 +48,12 @@ describe("CookieConsentBanner", () => {
     expect(html).toContain("Tout accepter");
     expect(html).toContain("Tout refuser");
     expect(html).toContain("data-cmm-cookie-consent-banner");
+    const banner = mounted.container.querySelector("[data-cmm-cookie-consent-banner]");
+    expect(banner?.getAttribute("role")).toBe("region");
+    expect(banner?.getAttribute("aria-labelledby")).toBe("cmm-cookie-consent-title");
+    expect(banner?.querySelector("h2#cmm-cookie-consent-title")?.textContent).toBe(
+      "Paramètres de confidentialité",
+    );
     expect(html).not.toContain("Essentiels seulement");
     expect(html).not.toContain("aria-label=\"Fermer\"");
     expect(buttons.every((button) => button.includes('type="button"'))).toBe(true);

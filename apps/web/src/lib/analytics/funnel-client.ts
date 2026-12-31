@@ -1,5 +1,6 @@
 import type { ActionSubmissionMode } from "@/lib/actions/types";
 import { hasAnalyticsConsent } from "@/lib/analytics-consent";
+import { COOKIE_CONSENT_CHANGE_EVENT } from "@/lib/storage/ui-state-storage";
 import {
   isSafeAnalyticsSessionId,
   sanitizeFunnelMeta,
@@ -160,11 +161,18 @@ function registerPageviewFlushListeners(): void {
   const flushOnPageHide = () => {
     void flushQueuedPageviews({ preferBeacon: true }).catch(() => undefined);
   };
+  const clearOnConsentWithdrawal = () => {
+    if (!hasAnalyticsConsent()) {
+      clearPageviewFlushTimer();
+      clearQueuedPageviews();
+    }
+  };
 
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", flushOnHide);
   }
   window.addEventListener("pagehide", flushOnPageHide);
+  window.addEventListener(COOKIE_CONSENT_CHANGE_EVENT, clearOnConsentWithdrawal);
   pageviewFlushListenersRegistered = true;
 }
 
@@ -207,6 +215,12 @@ async function sendQueuedPageviews(events: FunnelEventPayload[], preferBeacon: b
 async function flushQueuedPageviews(
   options: { preferBeacon: boolean },
 ): Promise<void> {
+  if (!hasAnalyticsConsent()) {
+    clearPageviewFlushTimer();
+    clearQueuedPageviews();
+    return;
+  }
+
   if (!canUseBrowserStorage()) {
     return;
   }
