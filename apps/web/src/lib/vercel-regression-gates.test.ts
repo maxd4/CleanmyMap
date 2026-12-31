@@ -77,8 +77,24 @@ describe("vercel regression gates", () => {
     expect(surface.apiRoutes.length).toBe(baselineRoutes.length);
   });
 
-  it("documents the owners and contracts of the newly ratified media, report, and organization routes", () => {
+  it("documents the owners and contracts of newly ratified quest, media, report, and organization routes", () => {
     const expectedIntroductions = new Map([
+      [
+        "apps/web/src/app/api/gamification/quest/check-geo/route.ts",
+        "WORKTREE-CANDIDATE",
+      ],
+      [
+        "apps/web/src/app/api/gamification/quest/final/submit/route.ts",
+        "b3a2887e5b3bb18f03b2bbdc5ad0b690bd7cf38c",
+      ],
+      [
+        "apps/web/src/app/api/gamification/quest/intro/route.ts",
+        "b3a2887e5b3bb18f03b2bbdc5ad0b690bd7cf38c",
+      ],
+      [
+        "apps/web/src/app/api/gamification/quest/keys/claim/route.ts",
+        "b3a2887e5b3bb18f03b2bbdc5ad0b690bd7cf38c",
+      ],
       [
         "apps/web/src/app/api/actions/[actionId]/attendance-registry/route.ts",
         "8c2c161f592ea57458af2251fad228abb1a78298",

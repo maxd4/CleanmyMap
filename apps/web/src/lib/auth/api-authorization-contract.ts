@@ -9,6 +9,7 @@ import { platformAuthorizationContract } from "./api-authorization-contract.plat
 import { personalAiAuthorizationContract } from "./api-authorization-contract.personal-ai";
 import { spogomiAuthorizationContract } from "./api-authorization-contract.spogomi";
 import { fundingAuthorizationContract } from "./api-authorization-contract.funding";
+import { questAuthorizationContract } from "./api-authorization-contract.quest";
 
 export type {
   ApiAuthorizationContractEntry,
@@ -25,6 +26,7 @@ const contractFragments = [
   { name: "personal-ai", contract: personalAiAuthorizationContract },
   { name: "spogomi", contract: spogomiAuthorizationContract },
   { name: "funding", contract: fundingAuthorizationContract },
+  { name: "quest", contract: questAuthorizationContract },
 ] as const;
 
 assertNoApiAuthorizationContractKeyCollisions(contractFragments);
@@ -48,4 +50,5 @@ export const API_AUTHORIZATION_CONTRACT = {
   ...personalAiAuthorizationContract,
   ...spogomiAuthorizationContract,
   ...fundingAuthorizationContract,
+  ...questAuthorizationContract,
 } as const satisfies ApiAuthorizationContract;

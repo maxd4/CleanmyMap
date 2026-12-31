@@ -56,6 +56,13 @@ export const contractedApiRoutes = new Set([
   "organizations/[organizationId]/action-templates/[templateId]/prefill",
   "funding/aggregate",
   "funding/checkout-status",
+  "gamification/quest",
+  "gamification/quest/check-geo",
+  "gamification/quest/discover",
+  "gamification/quest/final/submit",
+  "gamification/quest/hints",
+  "gamification/quest/intro",
+  "gamification/quest/keys/claim",
 ]);
 
 export const apiRoot = dirname(fileURLToPath(import.meta.url));

@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 297,
+  "apiRouteCount": 301,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -9,6 +9,34 @@
     "reviewedAt": "2026-10-09"
   },
   "additionalChangeJustifications": [
+    {
+      "route": "apps/web/src/app/api/gamification/quest/check-geo/route.ts",
+      "introducedBy": "WORKTREE-CANDIDATE",
+      "reason": "Validation serveur des découvertes cartographiques, sans projection de la cible privée vers le client.",
+      "costContract": "POST authentifié, schéma Zod strict, 10 requêtes par minute par utilisateur ; cible et tolérance lues côté serveur, réponses génériques private/no-store et aucun parcours de carte publique ajouté.",
+      "reviewedAt": "2026-12-31"
+    },
+    {
+      "route": "apps/web/src/app/api/gamification/quest/final/submit/route.ts",
+      "introducedBy": "b3a2887e5b3bb18f03b2bbdc5ad0b690bd7cf38c",
+      "reason": "Soumission authentifiée de la validation finale de quête, persistée dans le parcours propriétaire existant.",
+      "costContract": "POST authentifié, payload Zod strict, 5 requêtes par minute, vérification HMAC serveur et réponse private/no-store.",
+      "reviewedAt": "2026-12-31"
+    },
+    {
+      "route": "apps/web/src/app/api/gamification/quest/intro/route.ts",
+      "introducedBy": "b3a2887e5b3bb18f03b2bbdc5ad0b690bd7cf38c",
+      "reason": "Enregistrement idempotent de la confirmation de lecture de l’introduction par l’utilisateur connecté.",
+      "costContract": "POST authentifié, payload Zod strict vide, 10 requêtes par minute et réponse private/no-store.",
+      "reviewedAt": "2026-12-31"
+    },
+    {
+      "route": "apps/web/src/app/api/gamification/quest/keys/claim/route.ts",
+      "introducedBy": "b3a2887e5b3bb18f03b2bbdc5ad0b690bd7cf38c",
+      "reason": "Réclamation atomique et propriétaire des clés de progression de quête.",
+      "costContract": "POST authentifié, payload Zod strict vide, 12 requêtes par minute et réponse private/no-store.",
+      "reviewedAt": "2026-12-31"
+    },
     {
       "route": "apps/web/src/app/api/partners/collection-identities/route.ts",
       "introducedBy": "5c4066e4f473cebc790e9fe9bb4db4ebd4751026",
@@ -937,8 +965,12 @@
     "apps/web/src/app/api/gamification/me/acknowledge-reconciliation/route.ts",
     "apps/web/src/app/api/gamification/me/acknowledge-rules-migration/route.ts",
     "apps/web/src/app/api/gamification/me/route.ts",
+    "apps/web/src/app/api/gamification/quest/check-geo/route.ts",
     "apps/web/src/app/api/gamification/quest/discover/route.ts",
+    "apps/web/src/app/api/gamification/quest/final/submit/route.ts",
     "apps/web/src/app/api/gamification/quest/hints/route.ts",
+    "apps/web/src/app/api/gamification/quest/intro/route.ts",
+    "apps/web/src/app/api/gamification/quest/keys/claim/route.ts",
     "apps/web/src/app/api/gamification/quest/route.ts",
     "apps/web/src/app/api/gamification/quiz/pedagogical-metrics/route.ts",
     "apps/web/src/app/api/gamification/quiz/progress/route.ts",

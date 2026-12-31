@@ -50,6 +50,16 @@ export const questDiscoverySchema = z
   })
   .strict();
 
+export const questGeoCheckSchema = z
+  .object({
+    itemCode: questItemCodeSchema,
+    lat: z.number().finite().min(-90).max(90),
+    lng: z.number().finite().min(-180).max(180),
+    zoom: z.number().finite().min(0).max(30),
+    maxZoom: z.number().finite().min(0).max(30),
+  })
+  .strict();
+
 export const questIntroSeenSchema = z.object({}).strict();
 export const questClaimLevelKeysSchema = z.object({}).strict();
 
