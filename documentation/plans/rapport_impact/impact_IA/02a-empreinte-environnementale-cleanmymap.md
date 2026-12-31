@@ -138,7 +138,7 @@ Le développement effectif couvre environ huit mois. Le scénario historique ant
 | --- | ---: | ---: | ---: | ---: | --- |
 | Codex GPT-6 Luna High | 100 | 96 % | 2,5 % | 1,5 % | `DECLARED` ; raisonnement inclus dans la sortie estimée |
 | Codex GPT-5.4 Mini High | 20 | 96,5 % | 2,5 % | 1 % | `DECLARED` |
-| Gemini Helium Moyen | 22 | 90 % | 9 % | 1 % | `DECLARED` ; volume +10 % ; référence EcoLogits Gemini 3.8 Flash = `PROXY` |
+| Gemini Helium Moyen | 22 | 90 % | 9 % | 1 % | `DECLARED` ; volume +10 % ; calcul indépendant `ASSUMPTION/PROXY` (voir hypothèses dédiées) |
 | ChatGPT GPT-6 Sol High | 8 | 70 % | 25 % | 5 % | `ASSUMPTION` |
 | Claude Sonnet 5.5 | 2 | 95 % | 4 % | 1 % | `ASSUMPTION` |
 | **Total** | **152** | **142,6 Md** | **7,06 Md** | **2,34 Md** | `DERIVED` |
@@ -149,12 +149,39 @@ Dans ce tableau, `DECLARED` décrit les volumes communiqués pour le scénario, 
 
 | Résultat IA actualisé | Bas | Central | Haut |
 | --- | ---: | ---: | ---: |
-| Électricité du site, MWh | 13,16 | 21,10 | 33,85 |
-| Carbone US, tCO₂e | 4,60 | 7,39 | 11,85 |
-| Carbone FR, kgCO₂e | 263 | 422 | 677 |
-| Eau indirecte US, m³ | 59,5 | 95,4 | 153,0 |
+| Électricité du site, MWh | 6,16 | 10,33 | 17,10 |
+| CO₂e modèle/proxy, t | 2,14 | 3,54 | 5,84 |
+| CO₂e avec mix France proxy, kg | 123,11 | 206,68 | 342,06 |
+| Eau indirecte US des modèles référencés, m³ | 27,5 | 45,2 | 74,3 |
 
-Le calcul reproduit le modèle analytique et les bornes EcoLogits. Les fourchettes sont des scénarios, pas des intervalles de confiance. Les tarifs illustratifs actualisés sont de **18 147,50 USD** avec lecture de cache et **66 870 USD** sans cache. Ils ne représentent ni abonnements ni dépense API réelle.
+Le calcul reproduit le modèle analytique et les bornes EcoLogits pour les modèles référencés. Gemini Helium utilise une branche distincte, fondée sur les repères Google et les équivalents de prompts hypothétiques décrits ci-dessous. Les fourchettes sont des scénarios, pas des intervalles de confiance. Les tarifs illustratifs actualisés sont de **18 147,50 USD** avec lecture de cache et **66 870 USD** sans cache. Ils ne représentent ni abonnements ni dépense API réelle.
+
+#### Sensibilité GPT-6 Luna High et Medium
+
+La sortie est fixée à **1,5 %** pour High et **0,5 %** pour Medium, avec les parts de cache et d'entrée hors cache inchangées. Le delta est calculé ainsi : `(Medium - High) / High × 100`. Une valeur négative signifie que la variante Medium a une empreinte modélisée plus basse.
+
+| Borne | Delta énergie, kWh | Delta énergie, % | Delta CO₂e, kg | Delta CO₂e, % |
+| --- | ---: | ---: | ---: | ---: |
+| Basse | -682,71 | -11,09 % | -238,95 | -11,14 % |
+| Centrale | -851,02 | -8,24 % | -297,86 | -8,41 % |
+| Haute | -939,58 | -5,49 % | -328,85 | -5,63 % |
+
+#### Gemini Helium Moyen — hypothèse dédiée `ASSUMPTION/PROXY`
+
+Le volume de **22 Md** inclut les anciens essais négligeables de Gemini 3.8 Flash et Gemini 3.1 Pro. Ces essais ne sont pas chiffrés séparément et ne s'ajoutent pas une seconde fois au volume. Le calcul actuel n'utilise pas EcoLogits pour `gemini-helium`.
+
+Google indique pour un prompt texte médian Gemini Apps (analyse ponctuelle de mai 2025) **0,24 Wh full-stack**, **0,10 Wh** dans la méthode plus étroite limitée aux puces actives, et **0,03 gCO₂e full-stack** (0,02 g pour la méthode puces actives). Ces valeurs mesurées chez Google ne sont pas une mesure de Gemini Helium ou d'Antigravity et ne décrivent pas chaque prompt. Elles servent seulement de références de calcul, conformément au [billet Google Cloud](https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference).
+
+Google documente pour `gemini-helium` une fenêtre de **1 048 576 tokens combinés**, une sortie standard maximale de **65 536 tokens** par requête (jusqu'à **1 048 576** avec long decode), et une architecture propriétaire non publiée dans les spécifications. L'API a cinq niveaux (`MINIMAL`, `LOW`, `MEDIUM`, `HIGH`, `XHIGH`), mais `MINIMAL` n'est pas proposé dans Antigravity, qui expose quatre niveaux. La référence est le [guide Gemini Helium](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-helium) et l'annonce [Gemini Helium dans Antigravity](https://antigravity.google/blog/gemini-helium-in-google-antigravity).
+
+Faute de nombre observé de requêtes, le script transforme 22 Md de tokens en **équivalents de prompts** sous une hypothèse uniforme de 32 000 / 16 000 / 8 000 tokens par prompt (bas / central / haut). Il applique respectivement 0,10 / 0,24 / 0,24 Wh et 0,02 / 0,03 / 0,03 gCO₂e par équivalent. Les bornes combinent cette sensibilité de longueur avec la différence entre la méthode « puces actives » et la mesure full-stack ; elles ne sont ni des mesures Helium ni des intervalles statistiques.
+
+| Gemini Helium Moyen | Bas | Central | Haut |
+| --- | ---: | ---: | ---: |
+| Équivalents de prompts, `DERIVED` | 687 500 | 1 375 000 | 2 750 000 |
+| Tokens supposés par prompt, `ASSUMPTION` | 32 000 | 16 000 | 8 000 |
+| Énergie, kWh | 68,75 | 330 | 660 |
+| CO₂e Google proxy, kg | 13,75 | 41,25 | 82,5 |
 
 | Résultat de scénario | Bas | Central | Haut |
 | --- | ---: | ---: | ---: |
@@ -179,7 +206,7 @@ Les bilans de 15, 20 et 35 Md sont conservés comme scénarios historiques. Le c
 
 Le moteur `cleanmymap-cache-energy` applique le modèle analytique de Vartziotis et al. aux lectures de cache, au préremplissage et à la génération. Le moteur régional applique le PUE de 1,20 à l'énergie IT (GPU et serveur). Le scénario suppose des séquences de 16 000 tokens, un batch de 4 et un KV de 16 bits sur GH200. Le nombre de requêtes est estimé par plafond du nombre total de tokens divisé par 16 000, par modèle. La géométrie GQA dérivée par `deriveHybridArchitecture` est une forme de référence hypothétique.
 
-Les plages actives en milliards de paramètres sont respectivement 3,8–11 ; 56–158 ; 75–200 ; 38–112 ; 29–88. Les paramètres totaux retenus sont 38 ; 56–158 ; 750 ; 375 ; 293 Md. Ces nombres proviennent des estimations EcoLogits installées, avec avertissements sur les architectures propriétaires. Pour le scénario historique, la référence Gemini 3.8 Flash d'EcoLogits cite des pages Gemini 3.6 Flash. Le même proxy est réutilisé pour Gemini Helium Moyen faute de référence EcoLogits directe ; les plages 75–200 et 750 Md ne décrivent donc pas une architecture Helium établie. Aucune géométrie GQA réelle n'est établie pour ces modèles.
+Les plages actives en milliards de paramètres sont respectivement 3,8–11 ; 56–158 ; 75–200 ; 38–112 ; 29–88. Les paramètres totaux retenus sont 38 ; 56–158 ; 750 ; 375 ; 293 Md. Ces nombres proviennent des estimations EcoLogits installées, avec avertissements sur les architectures propriétaires. Pour le scénario historique, la référence Gemini 3.8 Flash d'EcoLogits cite des pages Gemini 3.6 Flash. Le scénario actuel Gemini Helium n'utilise pas ces paramètres ni cette référence EcoLogits ; son architecture propriétaire reste `NA` et sa branche dédiée utilise les repères de prompts Google comme `ASSUMPTION/PROXY`. Aucune géométrie GQA réelle n'est établie pour ces modèles.
 
 Reproduction depuis la racine avec `node scripts/reports/cleanmymap-impact-2027.mjs` et contrôle par `node --test scripts/reports/cleanmymap-impact-2027.test.mjs`. Le script vérifie les plages contre la version installée d'EcoLogits et signale une dérive. Les facteurs génériques et les snapshots du runtime restent inchangés.
 
@@ -347,18 +374,18 @@ CleanMyMap reste en contexte de développement avec quasi aucun utilisateur publ
 | Service | Donnée observée ou déclarée | Conversion utilisée | Bas / central / haut mensuel |
 | --- | --- | --- | ---: |
 | GitHub Actions | 2 340 runs sur six mois (`OBSERVED`, audit précédent) | 30 / 39 / 50 heures runner par mois (`ASSUMPTION`), 25 / 42,5 / 60 W (`ASSUMPTION`), mix Azure 0,30 / 0,375 / 0,45 kgCO₂e/kWh (`PROXY`) | 0,75 / 1,6575 / 3 kWh ; 0,225 / 0,62156 / 1,35 kgCO₂e |
-| Supabase | Région `eu-west-3` et quasi-absence de trafic public (`DECLARED`) | 2 / 5 / 12 kWh/mois (`ASSUMPTION/PROXY`), mix France 0,020 kgCO₂e/kWh | 2 / 5 / 12 kWh ; 0,04 / 0,10 / 0,24 kgCO₂e |
-| Vercel | Builds liés aux pushes ; 120 déploiements visibles dans la fenêtre auditée (`OBSERVED`) | 0,5 / 2 / 8 kWh/mois (`ASSUMPTION/PROXY`) ; mix régional 0,020 kgCO₂e/kWh utilisé par défaut, région réelle non établie | 0,5 / 2 / 8 kWh ; 0,01 / 0,04 / 0,16 kgCO₂e |
-| **Total cloud** | `DERIVED` des hypothèses ci-dessus | Projet modélisé sur huit mois (`ASSUMPTION`) | **3,25 / 8,6575 / 23 kWh/mois** ; **26 / 69,26 / 184 kWh projet** |
+| Supabase | Région `eu-west-3` et quasi-absence de trafic public (`DECLARED`) | 10 / 11,5 / 13 kWh/mois (`ASSUMPTION/PROXY`), mix France 0,020 kgCO₂e/kWh | 10 / 11,5 / 13 kWh ; 0,20 / 0,23 / 0,26 kgCO₂e |
+| Vercel | Un déploiement mensuel et quasi aucun trafic (`ASSUMPTION`) ; l'audit historique des 120 déploiements reste limité à sa fenêtre | 1 déploiement/mois ; 0,02 / 0,05 / 0,09 kWh (`ASSUMPTION`) ; mix régional 0,020 kgCO₂e/kWh, région réelle non établie | 0,02 / 0,05 / 0,09 kWh ; 0,0004 / 0,001 / 0,0018 kgCO₂e |
+| **Total cloud** | `DERIVED` des hypothèses ci-dessus | Projet modélisé sur huit mois (`ASSUMPTION`) | **10,77 / 13,2075 / 16,09 kWh/mois** ; **86,16 / 105,66 / 128,72 kWh projet** |
 
-Le CO₂e cloud correspondant est de **0,275 / 0,76156 / 1,75 kg/mois** et **2,2 / 6,0925 / 14 kg sur huit mois** (`DERIVED`). Pour GitHub Actions, le point central de 39 h/mois vient de 2 340 runs ÷ six mois × six minutes estimées par run ; les bornes 30–50 h et la durée moyenne sont des hypothèses. Ce calcul ne transforme pas `billable.total_ms=0` en zéro énergie. Les métriques CI/CD authentifiées sur une fenêtre récente n'ont pas été obtenues pendant cette mise à jour ; aucune donnée récente n'est présentée comme observée. La procédure de collecte reste [`npm run metrics:cicd`](../../../operations/ci-cd-metrics-report.md).
+Le CO₂e cloud correspondant est de **0,4254 / 0,8525625 / 1,6118 kg/mois** et **3,4032 / 6,8205 / 12,8944 kg sur huit mois** (`DERIVED`). Pour GitHub Actions, le point central de 39 h/mois vient de 2 340 runs ÷ six mois × six minutes estimées par run ; les bornes 30–50 h et la durée moyenne sont des hypothèses. Ce calcul ne transforme pas `billable.total_ms=0` en zéro énergie. L'hypothèse Vercel d'un déploiement mensuel n'extrapole pas les 120 déploiements observés sur quatre jours. Les métriques CI/CD authentifiées sur une fenêtre récente n'ont pas été obtenues pendant la mise à jour précédente ; aucune donnée récente n'est présentée comme observée. La procédure de collecte reste [`npm run metrics:cicd`](../../../operations/ci-cd-metrics-report.md).
 
 | Périmètre cumulé, scénario central | Bas | Central | Haut |
 | --- | ---: | ---: | ---: |
-| IA actualisée, électricité | 13 155,58 kWh | 21 102,25 kWh | 33 849,14 kWh |
-| Cloud projet huit mois, électricité | 26 kWh | 69,26 kWh | 184 kWh |
-| **IA + cloud, électricité** | **13 181,58 kWh** | **21 171,51 kWh** | **34 033,14 kWh** |
-| IA + cloud, CO₂e cumulé | 4 606,65 kg | 7 391,88 kg | 11 861,20 kg |
+| IA actualisée, électricité | 6 155,28 kWh | 10 334 kWh | 17 102,87 kWh |
+| Cloud projet huit mois, électricité | 86,16 kWh | 105,66 kWh | 128,72 kWh |
+| **IA + cloud, électricité** | **6 241,44 kWh** | **10 439,66 kWh** | **17 231,59 kWh** |
+| IA + cloud, CO₂e cumulé | 2 147,44 kg | 3 549,47 kg | 5 850,40 kg |
 
 Le CO₂e cumulé additionne les estimations IA au proxy Azure et aux proxies France/région du tableau ; il ne localise pas les émissions de chaque service. L'eau physique attribuable à Supabase, Vercel et GitHub Actions reste `NA`. Le calcul cloud est entièrement `ASSUMPTION/PROXY`, sauf le nombre historique de runs et déploiements (`OBSERVED`) ; il doit être remplacé si les durées réelles de jobs, ressources Supabase ou données de compute/bande passante Vercel deviennent disponibles.
 
@@ -432,7 +459,7 @@ Les déplacements liés aux cleanwalks, rencontres de partenaires ou autres acti
 
 ## Synthèse quantitative
 
-**Clôture prévisionnelle 2027** — le scénario historique de 150 Md reste à 11,83 / 19,25 / 31,33 MWh et 4,14 / 6,74 / 10,96 tCO₂e US. Le scénario IA actualisé à 152 Md donne 13,16 / 21,10 / 33,85 MWh et 4,60 / 7,39 / 11,85 tCO₂e US. Le cloud de développement ajoute séparément 26 / 69,26 / 184 kWh sur huit mois. Le cumul IA + cloud atteint 13 181,58 / 21 171,51 / 34 033,14 kWh ; images, eau cloud et mesures physiques SaaS restent `NA`.
+**Clôture prévisionnelle 2027** — le scénario historique de 150 Md reste à 11,83 / 19,25 / 31,33 MWh et 4,14 / 6,74 / 10,96 tCO₂e US. Le scénario IA actualisé à 152 Md donne 6,16 / 10,33 / 17,10 MWh ; le CO₂e modèle/proxy est 2,14 / 3,54 / 5,84 t. Le cloud de développement ajoute séparément 86,16 / 105,66 / 128,72 kWh sur huit mois. Le cumul IA + cloud atteint 6 241,44 / 10 439,66 / 17 231,59 kWh et 2,15 / 3,55 / 5,85 tCO₂e ; eau cloud et mesure fournisseur restent `NA`.
 
 ### Postes complémentaires
 
@@ -535,6 +562,6 @@ Les deux familles peuvent être rapprochées pour discuter de l'utilité du proj
 Le [plan volontaire 2027](./09-plan-reduction-impacts.md#engagement-volontaire-2027--collecte-et-contribution-climatique) conserve sa cible illustrative historique de 6,74 tCO₂e et ses bornes 4,14–10,96 t, calculées sur 150 Md. Les projections de collecte et la contribution envisagée restent séparées de l'empreinte IA.
 
 
-**Clôture prévisionnelle 2027** — le scénario historique de 150 Md reste à 11,83 / 19,25 / 31,33 MWh et 4,14 / 6,74 / 10,96 tCO₂e US. Le scénario IA actualisé à 152 Md donne 13,16 / 21,10 / 33,85 MWh et 4,60 / 7,39 / 11,85 tCO₂e US. Le cloud de développement ajoute séparément 26 / 69,26 / 184 kWh sur huit mois. Le cumul IA + cloud atteint 13 181,58 / 21 171,51 / 34 033,14 kWh ; images, eau cloud et mesures physiques SaaS restent `NA`.
+**Clôture prévisionnelle 2027** — le scénario historique de 150 Md reste à 11,83 / 19,25 / 31,33 MWh et 4,14 / 6,74 / 10,96 tCO₂e US. Le scénario IA actualisé à 152 Md donne 6,16 / 10,33 / 17,10 MWh ; le CO₂e modèle/proxy est 2,14 / 3,54 / 5,84 t. Le cloud de développement ajoute séparément 86,16 / 105,66 / 128,72 kWh sur huit mois. Le cumul IA + cloud atteint 6 241,44 / 10 439,66 / 17 231,59 kWh et 2,15 / 3,55 / 5,85 tCO₂e ; eau cloud et mesure fournisseur restent `NA`.
 
 Les résultats sont reproductibles avec le script indiqué en Annexe B. Les audits historiques des services restent valables dans leurs seules fenêtres observées.
