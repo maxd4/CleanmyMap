@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { handleApiError } from "@/lib/http/api-errors";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { isOptionalConsentTreatmentAllowedForUser } from "@/lib/minor-consent-server";
 import {
   ensureReferralInviteForUser,
 } from "@/lib/gamification/referrals/referrals";
@@ -31,6 +32,14 @@ export async function POST() {
   }
 
   try {
+    const referralCreationAllowed = await isOptionalConsentTreatmentAllowedForUser(userId);
+    if (!referralCreationAllowed) {
+      return NextResponse.json(
+        { error: "La création d’un lien de parrainage nécessite une tranche d’âge autorisée ou un consentement parental vérifié." },
+        { status: 403 },
+      );
+    }
+
     const supabase = getSupabaseServerClient(true);
     const result = await ensureReferralInviteForUser(supabase, userId);
     return NextResponse.json({

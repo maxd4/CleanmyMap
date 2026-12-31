@@ -104,15 +104,21 @@ parrainage ou un contenu.
 | Newsletter | Envoyer les communications demandées | Consentement |
 | Analytics et mesure d'audience | Mesurer les parcours après accord | Consentement |
 | Sentry | Détecter, diagnostiquer et prévenir les erreurs, abus et incidents | Intérêt légitime de sécurité et de fonctionnement |
-| Parrainage et progression | Relier une invitation et fournir les éléments de progression | Exécution du service ; intérêt légitime d'animation |
+| Création facultative d'un lien de parrainage | Générer et permettre le partage d'une invitation vers le service | Consentement ; pour les moins de 15 ans, consentement conjoint vérifié de l'enfant et du titulaire de l'autorité parentale |
+| Attribution de parrainage et progression | Relier une invitation utilisée et fournir les éléments de progression | Exécution du service ; intérêt légitime d'animation |
 | Proposition d'aide SPOGOMI | Recevoir, examiner et suivre une proposition privée pour une édition choisie | Mesures précontractuelles et exécution du service demandées ; intérêt légitime de sécurité |
 | Classement public sur opt-in | Afficher une projection publique limitée du profil lorsque la personne active son choix | Consentement ou choix explicite de la personne ; retrait possible depuis `/reglages` |
 
 Les traitements facultatifs reposant sur le consentement, notamment analytics,
-newsletter et classement public, restent désactivés pour une personne déclarée
+newsletter, classement public et création d'un lien de parrainage, restent désactivés pour une personne déclarée
 âgée de moins de 15 ans sans consentement parental conjoint vérifiable. Le
 statut inconnu est traité avec la même prudence. Ce contrôle ne bloque pas la
 consultation publique et ne supprime pas les données historiques.
+
+La consultation personnelle du résumé de parrainage reste disponible en
+lecture seule. La création du lien d'invitation est une option distincte : le
+serveur la refuse lorsque l'âge est `under_15` sans consentement parental
+vérifié, ou lorsque l'âge est `unknown`.
 
 Lorsque le choix est activé, la projection du classement public peut contenir
 uniquement un label public autorisé, le niveau, l'XP validée et les compteurs de

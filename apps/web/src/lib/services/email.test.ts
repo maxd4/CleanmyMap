@@ -5,6 +5,7 @@ const countServiceEmailRecipientsForActorSinceMock = vi.hoisted(() => vi.fn());
 const reserveServiceEmailRecipientsMock = vi.hoisted(() => vi.fn());
 const finishServiceEmailReservationMock = vi.hoisted(() => vi.fn());
 const getResendClientMock = vi.hoisted(() => vi.fn());
+const resendSendMock = vi.hoisted(() => vi.fn());
 const resolveEmailFromMock = vi.hoisted(() => vi.fn());
 const resolveEmailReplyToMock = vi.hoisted(() => vi.fn());
 const logFailureMock = vi.hoisted(() => vi.fn());
@@ -40,11 +41,33 @@ describe("email service", () => {
     finishServiceEmailReservationMock.mockResolvedValue(undefined);
     resolveEmailFromMock.mockReturnValue("CleanMyMap <noreply@cleanmymap.fr>");
     resolveEmailReplyToMock.mockReturnValue("contact@cleanmymap.fr");
+    resendSendMock.mockResolvedValue({ data: { id: "email_123" }, error: null });
     getResendClientMock.mockReturnValue({
       emails: {
-        send: vi.fn().mockResolvedValue({ data: { id: "email_123" }, error: null }),
+        send: resendSendMock,
       },
     });
+  });
+
+  it("builds safe RFC 8058 one-click unsubscribe headers", async () => {
+    const { buildUnsubscribeHeaders } = await import("./email");
+    const headers = buildUnsubscribeHeaders({
+      unsubscribeUrl: "https://example.org/newsletter/unsubscribe",
+      contactEmail: "unsubscribe@example.org",
+    });
+
+    expect(headers).toEqual({
+      "List-Unsubscribe": "<https://example.org/newsletter/unsubscribe>, <mailto:unsubscribe@example.org>",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
+    expect(() => buildUnsubscribeHeaders({
+      unsubscribeUrl: "http://example.org/newsletter/unsubscribe",
+      contactEmail: "unsubscribe@example.org",
+    })).toThrow(TypeError);
+    expect(() => buildUnsubscribeHeaders({
+      unsubscribeUrl: "https://example.org/newsletter/unsubscribe\r\nBcc: other@example.org",
+      contactEmail: "unsubscribe@example.org",
+    })).toThrow(TypeError);
   });
 
   it("blocks an actor after two sent emails in the daily window", async () => {
@@ -71,7 +94,7 @@ describe("email service", () => {
       });
     }
 
-    expect(getResendClientMock.mock.results.some((result) => result.value?.emails?.send?.mock?.calls?.length > 0)).toBe(false);
+    expect(resendSendMock).not.toHaveBeenCalled();
     expect(appendServiceEmailEventMock).not.toHaveBeenCalled();
     expect(reserveServiceEmailRecipientsMock).toHaveBeenCalledWith(expect.objectContaining({
       actorUserId: "user_123",
@@ -150,6 +173,28 @@ describe("email service", () => {
       status: "confirmed",
       messageId: "email_123",
     }));
+  });
+
+  it("forwards unsubscribe headers only when a caller supplies them", async () => {
+    const sendMock = vi.fn().mockResolvedValue({ data: { id: "email_newsletter_123" }, error: null });
+    getResendClientMock.mockReturnValue({ emails: { send: sendMock } });
+    const { buildUnsubscribeHeaders, sendEmail } = await import("./email");
+    const headers = buildUnsubscribeHeaders({
+      unsubscribeUrl: "https://example.org/newsletter/unsubscribe",
+      contactEmail: "unsubscribe@example.org",
+    });
+
+    await sendEmail({
+      to: "subscriber@example.org",
+      subject: "Newsletter",
+      html: "<p>Newsletter</p>",
+      headers,
+    });
+
+    expect(sendMock).toHaveBeenCalledWith(
+      expect.objectContaining({ headers }),
+      { idempotencyKey: expect.any(String) },
+    );
   });
 
   it("skips the actor quota only for an explicitly exempt transactional email", async () => {

@@ -32,12 +32,45 @@ export type EmailPayload = {
   html: string;
   from?: string;
   replyTo?: string;
+  headers?: Record<string, string>;
   actorUserId?: string | null;
   quotaPolicy?: "actor_daily" | "none";
   /** Reuse the same key when retrying the same logical delivery. */
   idempotencyKey?: string;
   meta?: Record<string, unknown>;
 };
+
+export function buildUnsubscribeHeaders({
+  unsubscribeUrl,
+  contactEmail,
+}: {
+  unsubscribeUrl: string;
+  contactEmail: string;
+}): Record<string, string> {
+  if (/[\r\n]/u.test(unsubscribeUrl)) {
+    throw new TypeError("L’URL de désinscription ne peut pas contenir de saut de ligne.");
+  }
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(unsubscribeUrl);
+  } catch {
+    throw new TypeError("L’URL de désinscription doit être une URL HTTPS valide.");
+  }
+  if (parsedUrl.protocol !== "https:" || parsedUrl.username || parsedUrl.password) {
+    throw new TypeError("L’URL de désinscription doit utiliser HTTPS sans identifiants.");
+  }
+
+  const normalizedEmail = contactEmail.trim();
+  if (!/^[^\s@<>(),;:]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/u.test(normalizedEmail)) {
+    throw new TypeError("L’adresse de contact de désinscription est invalide.");
+  }
+
+  return {
+    "List-Unsubscribe": `<${parsedUrl.toString()}>, <mailto:${normalizedEmail}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  };
+}
 
 function getRecipientCount(to: string | string[]): number {
   return Array.isArray(to) ? to.length : 1;
@@ -242,6 +275,7 @@ async function sendRealEmail(params: {
   to: string | string[];
   subject: string;
   html: string;
+  headers?: Record<string, string>;
   from: string;
   replyTo: string | undefined;
   idempotencyKey: string;
@@ -266,6 +300,7 @@ async function sendRealEmail(params: {
     subject: params.subject,
     html: params.html,
     replyTo: params.replyTo,
+    ...(params.headers ? { headers: params.headers } : {}),
   }, { idempotencyKey: params.idempotencyKey });
 
   if (error) {
@@ -339,6 +374,7 @@ export async function sendEmail(payload: EmailPayload) {
       to: payload.to,
       subject: payload.subject,
       html: payload.html,
+      headers: payload.headers,
       from: from!,
       replyTo,
       idempotencyKey,
