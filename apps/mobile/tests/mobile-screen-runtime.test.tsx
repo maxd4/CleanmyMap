@@ -15,7 +15,9 @@ const state = vi.hoisted(() => ({
   backPress: null as (() => boolean) | null,
   storedSurface: null as string | null,
   surfaceWrites: [] as Array<{ key: string; value: string }>,
-  accountDeletion: vi.fn(async () => ({ status: 'queued', requestId: 'request-1', notificationStatus: 'sent' as const, deletionProcessed: false, message: 'Demande enregistrée.' })),
+  prepareAccountErasure: vi.fn(async () => ({ token: 'challenge-token', expiresAt: '2099-01-01T00:00:00.000Z', operation: 'account_erasure_request' })),
+  confirmAccountErasure: vi.fn(async () => ({ status: 'queued', requestId: 'request-1', notificationStatus: 'sent' as const, deletionProcessed: false, message: 'Demande enregistrée.' })),
+  cancelAccountErasure: vi.fn(async () => ({ cancelled: true, requestId: 'request-1', deletionProcessed: false })),
 }))
 
 const appState = vi.hoisted(() => ({
@@ -31,6 +33,7 @@ vi.mock('react-native', () => ({
   KeyboardAvoidingView: nativeComponent('KeyboardAvoidingView'),
   Image: nativeComponent('Image'),
   Linking: { openURL: vi.fn(async (url: string) => { state.openedUrls.push(url) }) },
+  Modal: nativeComponent('Modal'),
   NativeModules: {},
   Platform: { OS: 'ios', Version: '17' },
   SafeAreaView: nativeComponent('SafeAreaView'),
@@ -46,6 +49,7 @@ vi.mock('react-native-safe-area-context', () => ({
 vi.mock('@clerk/expo', () => ({
   ClerkProvider: ({ children, ...props }: { children?: React.ReactNode; [key: string]: unknown }) => React.createElement('ClerkProvider', props, children),
   useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: 'user-a' }),
+  useReverification: (operation: () => Promise<unknown>) => operation,
 }))
 vi.mock('@clerk/expo/hosted-auth', () => ({
   useHostedAuth: () => ({ startHostedAuth: appState.startHostedAuth }),
@@ -98,7 +102,9 @@ vi.mock('../features/account/mobile-account-service', () => ({
   updateMobileActivityStatus: vi.fn(async (activityStatus: string) => ({ activityStatus })),
   updateMobileDisplayNameMode: vi.fn(async (displayNameMode: string) => ({ displayNameMode, displayName: 'Ada' })),
   updateMobileNotificationPreferences: vi.fn(async () => account.notifications),
-  requestMobileAccountDeletion: state.accountDeletion,
+  prepareMobileAccountErasureRequest: state.prepareAccountErasure,
+  confirmMobileAccountErasureRequest: state.confirmAccountErasure,
+  cancelMobileAccountErasureRequest: state.cancelAccountErasure,
 }))
 
 vi.mock('../features/actions/mobile-actions-service', () => ({
@@ -230,7 +236,9 @@ describe('mobile native shell runtime', () => {
     state.backPress = null
     state.storedSurface = null
     state.surfaceWrites.length = 0
-    state.accountDeletion.mockClear()
+    state.prepareAccountErasure.mockClear()
+    state.confirmAccountErasure.mockClear()
+    state.cancelAccountErasure.mockClear()
     appState.controller = controller()
     appState.startHostedAuth.mockReset().mockResolvedValue(undefined)
   })
@@ -363,19 +371,22 @@ describe('mobile native shell runtime', () => {
     const renderer = await renderShell()
     const aboutTab = renderer.root.findAllByProps({ accessibilityRole: 'tab' }).find((tab) => textContent(tab).includes('À propos'))
     await act(async () => { await callTestHandler(aboutTab, 'onPress') })
-    const confirmation = renderer.root.findByProps({ accessibilityLabel: 'Confirmation de suppression du compte' })
+    await act(async () => { await callTestHandler(findTouchable(renderer, 'Supprimer mon compte'), 'onPress') })
+    const visibleModals = renderer.root.findAll((node) => String(node.type) === 'Modal' && testProp<boolean>(node, 'visible') === true)
+    expect(visibleModals).toHaveLength(1)
+    const informationModal = visibleModals[0]
+    expect(state.prepareAccountErasure).not.toHaveBeenCalled()
+    const continueButton = informationModal.findAll((node) => String(node.type) === 'TouchableOpacity').find((node) => textContent(node).includes('Continuer'))
+    await act(async () => { await callTestHandler(continueButton, 'onPress'); await Promise.resolve(); await Promise.resolve() })
+    expect(state.prepareAccountErasure).toHaveBeenCalledOnce()
+    const confirmation = renderer.root.findByProps({ accessibilityLabel: 'Phrase de confirmation' })
     await act(async () => { callTestHandler(confirmation, 'onChangeText', 'SUPPRIMER MON COMPTE') })
-    const button = renderer.root.findAll((node) => String(node.type) === 'TouchableOpacity').find((item) => textContent(item).includes('Demander la suppression'))
+    const button = findTouchable(renderer, 'Envoyer la demande')
     expect(testProp<{ disabled?: boolean }>(button, 'accessibilityState')?.disabled).toBe(false)
 
     await act(async () => { await callTestHandler(button, 'onPress') })
-    const alertCall = (state.alert.mock.calls as unknown[][])[0]
-    const alertActions = Array.isArray(alertCall?.[2]) ? alertCall[2] as unknown[] : []
-    const send = (alertActions[1] as { onPress?: () => Promise<void> } | undefined)?.onPress
-    expect(send).toBeTypeOf('function')
-    await act(async () => { await send?.() })
-    expect(state.accountDeletion).toHaveBeenCalledWith('SUPPRIMER MON COMPTE')
-    expect(renderer.root.findAll((node) => textContent(node).includes('Demande enregistrée : request-1'))).not.toHaveLength(0)
+    expect(state.confirmAccountErasure).toHaveBeenCalledWith('SUPPRIMER MON COMPTE', 'challenge-token')
+    expect(renderer.root.findAll((node) => textContent(node).includes('Suppression effectuée : non'))).not.toHaveLength(0)
   })
 
   it('preserves the action subviews and exposes the web bridge only as a bridge', async () => {
