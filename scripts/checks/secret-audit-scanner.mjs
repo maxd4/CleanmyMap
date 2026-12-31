@@ -1,14 +1,3 @@
-export {
-  SCANNED_EXTENSIONS,
-  EXACT_SCANNED_FILES,
-  GENERATED_UNTRACKED_PATHS,
-  UNTRACKED_PATHSPEC_EXCLUDES,
-  IGNORED_SEGMENTS,
-  IGNORED_FILENAMES,
-  isForbiddenPrivateDocPath,
-  isSyntheticOrPlaceholderEmail,
-};
-
 const SCANNED_EXTENSIONS = new Set([
   ".ts",
   ".tsx",
@@ -361,3 +350,14 @@ export function scanContent(relativePath, content) {
   const lines = content.split(/\r?\n/);
   return lines.flatMap((line, index) => scanLine(relativePath, line, index + 1));
 }
+
+export {
+  SCANNED_EXTENSIONS,
+  EXACT_SCANNED_FILES,
+  GENERATED_UNTRACKED_PATHS,
+  UNTRACKED_PATHSPEC_EXCLUDES,
+  IGNORED_SEGMENTS,
+  IGNORED_FILENAMES,
+  isForbiddenPrivateDocPath,
+  isSyntheticOrPlaceholderEmail,
+};

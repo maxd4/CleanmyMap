@@ -148,6 +148,20 @@ intermédiaires. Les protections impératives de publication restent applicables
   déterminée. Ne jamais déclarer un échec préexistant sans preuve comparative;
   toute hausse du nombre d'échecs E2E impose une investigation ciblée sans
   imputer automatiquement l'ensemble des échecs au dernier commit.
+- **Attribution des erreurs `typecheck` en worktree partagé** : conserver
+  `tsc --noEmit` global (via les 5 projets `tsconfig.*.json` Web et Mobile)
+  pour détecter les régressions transversales sur les consommateurs non
+  modifiés. Utiliser `npm run typecheck:lot -- --files=<chemins>` (ou
+  `--workspace=apps/mobile`) pour classer automatiquement chaque erreur :
+  - toute erreur dans un fichier du lot (`IN_LOT`) ou dans un consommateur
+    propre (`CLEAN_CONSUMER_OR_UNATTRIBUTED`) est **bloquante** et doit être
+    corrigée avant publication ;
+  - toute erreur exclusivement située dans un fichier `dirty` étranger
+    (`DIRTY_FOREIGN`, non modifié ni cassé par le lot) est classée **hors lot** :
+    ne pas modifier le brouillon étranger, publier le lot conforme via
+    `npm run publish:main` et consigner le fichier exact dans
+    `LIMITES / ATTENTION_REVUE`. La CI GitHub Actions valide ensuite le commit
+    publié isolément, sans le worktree partagé.
 - **Clôture factuelle** : distinguer `implémenté`, `committé`, `publié`,
   `validé localement`, `validé en CI` et `déployé`. Ne jamais annoncer une
   réussite globale tant que des validations nécessaires restent `FAIL`,
