@@ -29,6 +29,33 @@ Audit = l'opération sensible est-elle traçable ?
 
 Une session valide ne donne jamais implicitement tous les droits.
 
+Les droits directs Supabase suivent une projection par colonne en plus de la
+RLS. Pour `public.actions`, `anon` et `authenticated` ne lisent directement
+que les colonnes publiques de reprise (identifiant, date/heure, phase, état,
+visibilité, publication et mode d'accès) ; les notes, données de préparation,
+identifiants d'acteurs et champs de modération restent côté serveur. Les
+organisateurs visibles sont projetés sans `organizer_clerk_id`. Les
+signalements `trash_spotter_spots` sont lisibles directement sur une liste
+publique minimale et ne sont jamais modifiables par les rôles navigateur.
+`service_role` demeure réservé aux routes et services autorisés. La RPC
+`actions_map_feed` conserve sa projection SQL publique dédiée.
+
+| Surface de lecture | Rôle SQL | Projection / frontière |
+| --- | --- | --- |
+| Reprise d'action anonyme et `/api/health` | `anon` | Colonnes de reprise publiques et `actions.id` uniquement ; RLS filtre les lignes d'action. |
+| Reprise d'action connectée | `authenticated` via Clerk/RLS | Même allowlist de colonnes ; RLS autorise les lignes publiques ou possédées. |
+| Recherche initiale de signalements | `anon` | `id`, `created_at`, `label`, `spot_type`, coordonnées et `status`; seuls les signalements `validated` sont recherchés par ce parcours. |
+| `/api/actions/map` et lectures métier Web | `service_role` côté serveur | Les autorisations métier sont vérifiées dans les routes/services ; la carte applique son filtrage et son DTO public avant réponse. |
+| App mobile | aucun accès direct à ces tables | Les parcours passent par les API Web existantes. |
+| `actions_map_feed` | `anon`, `authenticated`, `service_role` | RPC SQL publique existante, projection dédiée et bornée ; grants d'exécution conservés. |
+
+Les autres lectures directes recensées sous `src/lib` sont exécutées par les
+services autorisés qui injectent leur client serveur ; les usages Web
+`action_organizers.organizer_clerk_id` restent internes à ces parcours. Les
+scripts et migrations SQL ne constituent pas des clients navigateur : leurs
+appels privilégiés conservent `service_role`, tandis que pgTAP exerce
+explicitement `anon`, `authenticated` (comptes distincts) et `service_role`.
+
 La décision serveur cible suit :
 
 ```txt

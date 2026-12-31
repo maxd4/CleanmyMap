@@ -20,7 +20,6 @@ describe("initial nearest pollution source", () => {
             latitude: 48.8566,
             longitude: 2.3522,
             status: "validated",
-            notes: null,
           },
         ],
         error: null,
@@ -39,6 +38,9 @@ describe("initial nearest pollution source", () => {
 
     expect(from).toHaveBeenCalledTimes(1);
     expect(from).toHaveBeenCalledWith("trash_spotter_spots");
+    expect(query.select).toHaveBeenCalledWith(
+      "id, created_at, label, spot_type, latitude, longitude, status",
+    );
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       id: "canonical-spot-1",
@@ -46,5 +48,6 @@ describe("initial nearest pollution source", () => {
       record_type: "other",
     });
     expect(items[0]).not.toHaveProperty("created_by_clerk_id");
+    expect(items[0]).not.toHaveProperty("notes_plain");
   });
 });

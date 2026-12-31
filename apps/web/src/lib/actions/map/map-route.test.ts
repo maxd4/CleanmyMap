@@ -253,7 +253,7 @@ describe("buildMapActionsRouteResult", () => {
       longitude: 2.3522,
     });
     expect(result.headers).toBeUndefined();
-    expect(deps.getSupabaseServerClient).toHaveBeenCalledWith(false);
+    expect(deps.getSupabaseServerClient).toHaveBeenCalledWith(true);
     expect(deps.fetchUnifiedActionContracts).toHaveBeenCalledWith(
       {},
       expect.objectContaining({

@@ -26,6 +26,15 @@ flowchart TB
 
 Clerk est la source principale de l'identité. Supabase stocke les enregistrements métier, les profils projetés, les relations, les métadonnées et les objets nécessaires au produit. Le client mobile n'est pas une frontière de confiance privilégiée.
 
+Pour les tables `actions`, `action_organizers` et `trash_spotter_spots`, la
+RLS détermine les lignes visibles et les ACL de colonnes déterminent les
+champs lisibles par `anon` et `authenticated`. Les clients directs reçoivent
+uniquement les projections publiques nécessaires ; les notes et identifiants
+internes restent dans les parcours serveur autorisés. Les signalements sont
+public-read-only au niveau SQL pour les rôles navigateur. La projection
+cartographique SQL reste `actions_map_feed` et n'accorde pas de lecture
+générale des tables sources.
+
 ### Sources de vérité et choix du stockage
 
 Les migrations versionnées sous `apps/web/supabase/migrations/` décrivent le

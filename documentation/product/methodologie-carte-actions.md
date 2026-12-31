@@ -1,5 +1,15 @@
 # Méthodologie de la carte d'actions
 
+## Frontière de lecture publique — `CURRENT`
+
+Les API de carte lisent les sources privées côté serveur puis renvoient le DTO
+public filtré de la carte. Les lectures SQL directes des rôles `anon` et
+`authenticated` restent limitées aux colonnes publiques de reprise des actions,
+aux libellés/handles d'organisateurs visibles et aux champs minimaux des
+signalements validés ou nettoyés. Les notes et identifiants internes restent
+hors des lectures directes. `actions_map_feed` conserve sa projection SQL
+publique dédiée, dont les notes et données de préparation sont assainies.
+
 Ce document décrit la méthodologie de lecture de la carte d'actions de CleanMyMap.
 
 Il complète le protocole scientifique général du projet et doit rester aligné avec le code runtime. En cas de divergence entre ce document et le code exécuté, le code constitue la source de vérité immédiate et la documentation doit être corrigée dans le même chantier.

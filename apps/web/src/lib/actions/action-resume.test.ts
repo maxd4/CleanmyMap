@@ -38,13 +38,13 @@ function makeResumeRow(
 ): ActionResumeRow {
   return {
     id: "action-42",
-    created_by_clerk_id: "owner-1",
     action_date: "2099-01-01",
     event_start_time: "10:00:00",
     status: "pending",
     published_at: "2098-01-01T00:00:00.000Z",
     moderation_visibility: "visible",
     action_phase: "pre_action",
+    access_mode: "public",
     ...overrides,
   };
 }

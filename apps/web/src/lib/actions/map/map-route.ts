@@ -289,7 +289,10 @@ export async function buildMapActionsRouteResult(
   deps: MapActionsRouteDependencies,
 ): Promise<MapActionsRouteResult> {
   const params = parseMapActionsParams(url, deps.parseEntityTypesParam);
-  const supabase = deps.getSupabaseServerClient(false);
+  // The unified source needs private persisted fields to build canonical
+  // contracts. Keep that read on the server and expose only the public DTO
+  // after the route's public visibility, scope, and coordinate filters.
+  const supabase = deps.getSupabaseServerClient(true);
   const now = new Date();
   const result = await deps.fetchUnifiedActionContracts(supabase, {
     actionId: params.actionId,

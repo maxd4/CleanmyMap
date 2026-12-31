@@ -3,7 +3,7 @@ import type { ActionMapItem, ActionMapViewportQuery } from "../types";
 
 const INITIAL_POLLUTION_PAGE_SIZE = 500;
 const CANONICAL_SPOT_SELECT =
-  "id, created_at, label, spot_type, latitude, longitude, status, notes";
+  "id, created_at, label, spot_type, latitude, longitude, status";
 
 type CanonicalSpotRow = {
   id: string;
@@ -13,7 +13,6 @@ type CanonicalSpotRow = {
   latitude: number | null;
   longitude: number | null;
   status: "new" | "validated" | "cleaned";
-  notes: string | null;
 };
 
 export async function loadAllInitialPollutionPages<T>(
@@ -49,7 +48,6 @@ function buildMapItem(
     record_type: recordType,
     source: "trash_spotter_spots",
     source_status: row.status,
-    notes_plain: row.notes,
   };
 }
 

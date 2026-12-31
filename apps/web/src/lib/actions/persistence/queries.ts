@@ -15,7 +15,6 @@ import { readBoundedPages } from "../pagination";
 
 const ACTION_RESUME_SELECT_FIELDS = [
   "id",
-  "created_by_clerk_id",
   "action_date",
   "event_start_time",
   "action_timezone",
@@ -25,12 +24,12 @@ const ACTION_RESUME_SELECT_FIELDS = [
   "published_at",
   "moderation_visibility",
   "action_phase",
+  "access_mode",
 ].join(", ");
 
 export type ActionResumeRow = Pick<
   ActionRow,
   | "id"
-  | "created_by_clerk_id"
   | "action_date"
   | "event_start_time"
   | "action_timezone"
@@ -40,6 +39,7 @@ export type ActionResumeRow = Pick<
   | "published_at"
   | "moderation_visibility"
   | "action_phase"
+  | "access_mode"
 >;
 
 type ActionListParams = {
