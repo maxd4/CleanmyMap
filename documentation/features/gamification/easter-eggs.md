@@ -14,13 +14,23 @@ Introduire sur le site Web CleanMyMap une **quête d’enquête optionnelle** in
 - **Résistance aux IA lisant le dépôt public** : aucun indice, déclencheur, réponse ni libellé spoiler ne doit figurer dans Git, le bundle client, les clés de traduction i18n, les tests ou les réponses d’API avant déblocage légitime.
 - **Non compétitive et secondaire** : la quête reste un bonus de curiosité. Elle ne remplace ni ne déforme l’impact environnemental, les droits AuthZ ni le classement citoyen.
 
-## 2. Ordre de découverte et progression non bloquante
+## 2. Structure en deux actes et progression non bloquante
 
+La quête est volontairement construite en **deux actes** :
+
+### Acte I — Les 10 easter eggs
 Un joueur peut tomber sur une pièce par hasard avant d’avoir trouvé les précédentes :
 
 - **Aucune numérotation bloquante `1..10`** : les pièces sont identifiées par des symboles ou des repères narratifs plutôt que par un ordre rigide imposé dans l’interface.
 - **Découverte hors ordre acceptée** : trouver une pièce avant une autre l’enregistre normalement et ne bloque jamais la suite.
-- **Méta-énigme / signification symbolique** : l’ordre logique (boucle `A → B → … → A`) et/ou un fragment associé à chaque pièce peuvent porter un sens caché ou un méta-indice final.
+- **Fausse fin / transition** : une fois les **10 easter eggs** trouvés, l’énigme qui paraissait finale ne clôture pas l’aventure ; elle révèle uniquement **l’accès à une URL cachée du domaine** à saisir manuellement.
+
+### Acte II — L’espace caché (tableau de bord final)
+- **URL cachée à saisir à la main** : l’énigme de transition de l’acte I donne la clé/adresse de cette page dédiée (sans exposition dans la navigation publique, le sitemap ni `robots.txt`).
+- **Point de départ de la véritable énigme finale** : cette page offre un **tableau de bord final plus détaillé** que la vue gamification standard. Elle récompense le joueur sans lui livrer d’indice immédiat dès l’arrivée : c’est le vrai départ de la deuxième partie de la chasse.
+- **Bouton d’accès permanent après déblocage** : une fois la page débloquée sur le compte, un **bouton** apparaît dans la section easter eggs de la gamification pour y revenir directement sans ressaisir l’URL.
+- **Visite prématurée (`< 10 / 10`)** : un utilisateur authentifié qui découvre cette URL avant d’avoir trouvé les 10 easter eggs voit un message sobre « arrivé trop tôt » (hommage court et attribué à un manga d’aventure, **sans** dévoiler le tableau de bord ni d’indice). Un visiteur **sans compte** ne voit aucune trace de la quête.
+- **Hommage narratif accessible à tous** : chaque easter egg porte une courte citation / référence thématique attribuée qui accompagne l’aventure, **sans jamais exiger de connaître l’œuvre référencée** pour résoudre les énigmes.
 
 ## 3. Raccordement à la gamification existante
 
@@ -130,6 +140,15 @@ Les easter eggs et le système de clés ne doivent **pas** être bridés au poin
 - **Étant donné** une réponse réseau initiale ou une inspection du dépôt public.
 - **Quand** un tiers lit le code source ou la projection initiale de `/api/gamification/me`.
 - **Alors** aucune solution, aucun déclencheur privé et aucun indice d’une pièce non découverte ne sont exposés (seules les pistes assumées publiques de la catégorie *Code GitHub* peuvent exister dans le dépôt).
+- **Étant donné** un utilisateur authentifié ayant trouvé les 10 easter eggs et résolu l’énigme de transition de l’acte I.
+- **Quand** il saisit manuellement l’URL cachée du domaine.
+- **Alors** l’acte II est débloqué de manière persistante, le tableau de bord final détaillé s’affiche sans indice spoiler immédiat et un bouton d’accès permanent apparaît dans sa zone easter eggs de la gamification.
+- **Étant donné** un utilisateur authentifié n’ayant pas trouvé les 10 easter eggs qui visite l’URL cachée.
+- **Quand** la page est chargée côté serveur.
+- **Alors** le tableau de bord reste inaccessible et seul le message « arrivé trop tôt » s’affiche (sans indice ni fuite).
+- **Étant donné** un visiteur sans compte visitant cette même URL.
+- **Quand** la requête est traitée.
+- **Alors** l’existence de la quête n’est pas révélée.
 - **Étant donné** une nouvelle mécanique d’easter egg ou de clé ajoutée au projet.
 - **Quand** elle est conçue ou implémentée.
 - **Alors** sa consommation attendue (Supabase et Vercel), son niveau de coût (léger / modéré / gourmand exceptionnel), ses bornes et le compromis retenu sont consignés dans la fiche consolidée de suivi des quotas.
