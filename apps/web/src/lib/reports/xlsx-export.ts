@@ -3,6 +3,13 @@ import { zipSync } from "fflate";
 type XlsxCell = string | number | null;
 export type XlsxSheet = { name: string; rows: XlsxCell[][] };
 
+// Keep generated workbooks bounded before building worksheet XML or ZIP buffers.
+const MAX_XLSX_SHEETS = 20;
+const MAX_XLSX_ROWS_PER_SHEET = 100_000;
+const MAX_XLSX_COLUMNS = 128;
+const MAX_XLSX_TOTAL_CELLS = 250_000;
+const MAX_XLSX_XML_BYTES = 25 * 1024 * 1024;
+
 function xmlEscape(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
@@ -39,6 +46,19 @@ function sheetXml(rows: XlsxCell[][]): string {
 
 export function buildXlsxWorkbook(sheets: XlsxSheet[]): Uint8Array {
   if (sheets.length < 1) throw new Error("An XLSX workbook needs one sheet.");
+  if (sheets.length > MAX_XLSX_SHEETS) throw new Error("XLSX workbook exceeds the sheet limit.");
+  let totalCells = 0;
+  let estimatedXmlBytes = 0;
+  for (const sheet of sheets) {
+    if (sheet.rows.length > MAX_XLSX_ROWS_PER_SHEET) throw new Error("XLSX worksheet exceeds the row limit.");
+    for (const row of sheet.rows) {
+      if (row.length > MAX_XLSX_COLUMNS) throw new Error("XLSX worksheet exceeds the column limit.");
+      totalCells += row.length;
+      if (totalCells > MAX_XLSX_TOTAL_CELLS) throw new Error("XLSX workbook exceeds the cell limit.");
+      for (const value of row) estimatedXmlBytes += typeof value === "string" ? value.length * 6 + 96 : 96;
+      if (estimatedXmlBytes > MAX_XLSX_XML_BYTES) throw new Error("XLSX workbook exceeds the generated XML size limit.");
+    }
+  }
   const safeSheets = sheets.map((sheet, index) => ({ ...sheet, name: sheet.name.slice(0, 31) || `Feuille ${index + 1}` }));
   const workbookSheets = safeSheets.map((sheet, index) => `<sheet name="${xmlEscape(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("");
   const relationships = safeSheets.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("");

@@ -20,6 +20,12 @@ describe("SPOGOMI XLSX export", () => {
     expect(safeXlsxFilename("SPOGOMI — Paris 2026")).toBe("SPOGOMI-Paris-2026.xlsx");
   });
 
+  it("rejects oversized worksheet dimensions before XML construction", () => {
+    expect(() => buildXlsxWorkbook([{ name: "Trop large", rows: [Array.from({ length: 129 }, () => "x")] }])).toThrow(/column limit/i);
+    expect(() => buildXlsxWorkbook([{ name: "Trop de cellules", rows: Array.from({ length: 1_954 }, () => Array.from({ length: 128 }, () => "x")) }])).toThrow(/cell limit/i);
+    expect(() => buildXlsxWorkbook(Array.from({ length: 21 }, (_, index) => ({ name: `S${index}`, rows: [] })))).toThrow(/sheet limit/i);
+  });
+
   it("strips border separators before applying the length limit", () => {
     expect(safeXlsxFilename(`${"-".repeat(100)}Rapport${"-".repeat(100)}`)).toBe(
       "Rapport.xlsx",
