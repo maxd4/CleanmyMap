@@ -1,4 +1,5 @@
 import { auth, getAuth } from "@clerk/nextjs/server";
+import { isIP } from "node:net";
 import { headers } from "next/headers";
 import {
   getDevAuthBypassUserId,
@@ -12,32 +13,23 @@ import type {
 } from "./types";
 import { DEFAULT_RATE_LIMITS } from "./types";
 
-function firstHeaderValue(value: string | null): string | null {
-  if (!value) {
-    return null;
-  }
-
-  const [candidateRaw] = value.split(",");
-  const candidate = candidateRaw?.trim();
-  return candidate ? candidate : null;
+function normalizeClientIp(value: string | null | undefined): string | null {
+  if (!value || value.length > 45 || /[\s,\u0000-\u001f\u007f]/.test(value)) return null;
+  const candidate = value.trim();
+  if (isIP(candidate) === 4) return candidate.split(".").map(Number).join(".");
+  if (isIP(candidate) === 6) return new URL(`http://[${candidate}]/`).hostname.slice(1, -1).toLowerCase();
+  return null;
 }
 
 export function getTrustedClientIpFromHeaders(headersList: Headers): string {
-  const vercelForwardedFor = firstHeaderValue(headersList.get("x-vercel-forwarded-for"));
-  if (vercelForwardedFor) {
-    return vercelForwardedFor;
-  }
-
-  const realIp = headersList.get("x-real-ip")?.trim();
-  if (realIp) {
-    return realIp;
-  }
-
-  return "unknown";
+  if (process.env.VERCEL !== "1") return "unknown";
+  const platformIp = headersList.get("x-vercel-forwarded-for");
+  if (platformIp !== null) return normalizeClientIp(platformIp) ?? "unknown";
+  return normalizeClientIp(headersList.get("x-real-ip")) ?? "unknown";
 }
 
 export function getTrustedClientIp(source: { headers: Headers; ip?: string | null }): string {
-  const requestIp = source.ip?.trim();
+  const requestIp = normalizeClientIp(source.ip);
   if (requestIp) {
     return requestIp;
   }
@@ -71,16 +63,16 @@ export type RateLimitIdentity = {
   key: string;
 };
 
-async function getRequestHost(request?: Request): Promise<string | null> {
+async function getRequestHosts(request?: Request): Promise<{ host: string | null; forwardedHost: string | null }> {
   if (request) {
-    return request.headers.get("host");
+    return { host: request.headers.get("host"), forwardedHost: request.headers.get("x-forwarded-host") };
   }
 
   try {
     const headersList = await headers();
-    return headersList.get("host");
+    return { host: headersList.get("host"), forwardedHost: headersList.get("x-forwarded-host") };
   } catch {
-    return null;
+    return { host: null, forwardedHost: null };
   }
 }
 
@@ -105,8 +97,8 @@ async function getClerkUserId(request?: Request): Promise<string | null> {
 }
 
 export async function getRateLimitIdentity(request?: Request): Promise<RateLimitIdentity> {
-  const host = await getRequestHost(request);
-  if (isDevAuthBypassEnabled(host)) {
+  const { host, forwardedHost } = await getRequestHosts(request);
+  if (isDevAuthBypassEnabled(host, forwardedHost)) {
     const value = getDevAuthBypassUserId();
     return {
       scope: "authenticated",

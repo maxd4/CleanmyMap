@@ -39,12 +39,28 @@ describe("dev auth bypass helpers", () => {
 
   it("allows forcing the bypass only on strict localhost", () => {
     vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("HOSTNAME", "127.0.0.1");
     vi.stubEnv("CMM_DEV_AUTH_BYPASS", "1");
     vi.stubEnv("CMM_DEV_AUTH_BYPASS_ROLE", "admin");
 
     expect(isDevAuthBypassEnabled("localhost:3000")).toBe(true);
     expect(isDevAuthBypassEnabled("example.com")).toBe(false);
     expect(getDevAuthBypassRole()).toBe("admin");
+  });
+
+  it("requires a loopback server bind, strict host syntax, and matching forwarded host", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("CMM_DEV_AUTH_BYPASS", "1");
+    vi.stubEnv("HOSTNAME", "0.0.0.0");
+    expect(isDevAuthBypassEnabled("localhost:3000")).toBe(false);
+    vi.stubEnv("HOSTNAME", "localhost");
+    expect(isDevAuthBypassEnabled("localhost:3000", "attacker.example")).toBe(false);
+    for (const host of ["localhost:0", "localhost:65536", "localhost:3000,evil.example", "localhost/path", "localhost."]) {
+      expect(isDevAuthBypassEnabled(host)).toBe(false);
+    }
+    expect(isDevAuthBypassEnabled("[::1]:3000", "[::1]:3000")).toBe(true);
+    vi.stubEnv("HOSTNAME", "::1");
+    expect(isDevAuthBypassEnabled("[::1]:3000")).toBe(true);
   });
 
   it("rejects the bypass outside development even on localhost", () => {
@@ -97,6 +113,7 @@ describe("dev auth bypass helpers", () => {
   it("keeps an explicitly forced bypass ahead of a Clerk session", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("CMM_DEV_AUTH_BYPASS", "1");
+    vi.stubEnv("HOSTNAME", "localhost");
 
     expect(
       shouldUseDevAuthBypass({

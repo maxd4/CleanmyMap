@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildInvitationUrl,
   createInvitationToken,
@@ -9,6 +9,7 @@ import {
 } from "./private-invitation";
 
 describe("private action invitation tokens", () => {
+  afterEach(() => vi.unstubAllEnvs());
   it("uses unpredictable URL-safe tokens and stores only a fixed hash", () => {
     const first = createInvitationToken();
     const second = createInvitationToken();
@@ -22,7 +23,8 @@ describe("private action invitation tokens", () => {
 
   it("builds a non-indexable invitation route without exposing the hash", () => {
     const token = createInvitationToken();
-    const url = buildInvitationUrl(new Request("https://cleanmymap.example/api/actions/1/invite-link"), token);
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://cleanmymap.example");
+    const url = buildInvitationUrl(token);
 
     expect(url).toBe(`https://cleanmymap.example/actions/invite/${token}`);
     expect(url).not.toContain(hashInvitationToken(token));

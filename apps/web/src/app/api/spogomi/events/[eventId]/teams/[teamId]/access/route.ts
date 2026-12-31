@@ -5,6 +5,7 @@ import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/ser
 import { handleApiError } from "@/lib/http/api-errors";
 import { issueSpogomiTeamAccessGrant, revokeSpogomiTeamAccessGrant } from "@/lib/spogomi/team-access";
 import { loadAuthorizedSpogomiEvent } from "@/lib/spogomi/route-auth";
+import { resolvePublicAppUrl } from "@/lib/app-url.mjs";
 
 export const runtime = "nodejs";
 // Justification Vercel: team access grants are short-lived credentials and require fresh authorization.
@@ -39,7 +40,7 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
     if ("response" in authorized) return authorized.response;
     if (!authorized.event.event_slug) return NextResponse.json({ error: "L’événement doit avoir un slug avant de générer un lien d’équipe." }, { status: 409 });
     const grant = await issueSpogomiTeamAccessGrant({ supabase, eventId, teamId, createdByClerkId: access.userId });
-    const link = new URL(`/api/spogomi/team-access?eventSlug=${encodeURIComponent(String(authorized.event.event_slug))}&token=${encodeURIComponent(grant.token)}`, request.url).toString();
+    const link = new URL(`/api/spogomi/team-access?eventSlug=${encodeURIComponent(String(authorized.event.event_slug))}&token=${encodeURIComponent(grant.token)}`, resolvePublicAppUrl()).toString();
     // Justification Vercel: access credentials must never be served from a shared cache.
     return NextResponse.json({ accessUrl: link, expiresAt: grant.expiresAt }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {

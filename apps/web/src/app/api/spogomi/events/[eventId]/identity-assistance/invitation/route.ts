@@ -6,6 +6,7 @@ import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/ser
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { issueSpogomiIdentityAssistanceInvitation } from "@/lib/spogomi/identity-assistance";
 import { loadSpogomiEventForOrganizer } from "@/lib/spogomi/preparation-service";
+import { resolvePublicAppUrl } from "@/lib/app-url.mjs";
 
 export const runtime = "nodejs";
 // Justification Vercel: private invitation issuance depends on the current organizer session and must remain fresh.
@@ -23,7 +24,7 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
     if (event === false) return forbiddenJsonResponse();
     if (!event) return NextResponse.json({ error: "Événement introuvable." }, { status: 404 });
     const invitation = await issueSpogomiIdentityAssistanceInvitation({ supabase, eventId, organizerId: access.userId });
-    const url = new URL("/spogomi/assistance", request.url);
+    const url = new URL("/spogomi/assistance", resolvePublicAppUrl());
     url.searchParams.set("eventId", eventId);
     url.searchParams.set("token", invitation.token);
     return NextResponse.json({ status: "issued", url: url.toString(), expiresAt: invitation.expiresAt, delivery: "manual", warning: "Ce lien est privé et à remettre directement à la personne concernée." });

@@ -1,7 +1,14 @@
 import type { GrantedRole } from "../domain-language";
 
-const LOCALHOST_HOSTNAME_RE =
-  /^(localhost|127\.0\.0\.1|\[::1\]|::1)(?::\d+)?$/i;
+function parseLocalhostAuthority(value: string | null | undefined): string | null {
+  if (!value || value.length > 64 || /[\s,\u0000-\u001f\u007f/@\\?#]/.test(value)) return null;
+  const candidate = value.trim().toLowerCase();
+  const match = /^(localhost|127\.0\.0\.1|\[::1\])(?::([1-9]\d{0,4}))?$/.exec(candidate);
+  if (!match) return null;
+  const port = match[2] ? Number(match[2]) : null;
+  if (port !== null && port > 65535) return null;
+  return match[1];
+}
 
 const DEV_AUTH_BYPASS_ROLES = [
   "benevole",
@@ -30,15 +37,11 @@ function readEnvValue(name: string, fallback: string): string {
   return value && value.length > 0 ? value : fallback;
 }
 
-export function isLocalhostHost(hostname: string | null | undefined): boolean {
-  if (!hostname) {
-    return false;
-  }
-
-  return LOCALHOST_HOSTNAME_RE.test(hostname.trim());
+export function isLocalhostHost(hostname: string | null | undefined, bindAddress = false): boolean {
+  return (bindAddress && hostname?.trim().toLowerCase() === "::1") || parseLocalhostAuthority(hostname) !== null;
 }
 
-export function isDevAuthBypassEnabled(hostname: string | null | undefined): boolean {
+export function isDevAuthBypassEnabled(hostname: string | null | undefined, forwardedHost?: string | null): boolean {
   const vercelEnvironment = process.env.VERCEL_ENV?.trim().toLowerCase();
   if (process.env.NODE_ENV !== "development" || vercelEnvironment === "production") {
     return false;
@@ -50,9 +53,10 @@ export function isDevAuthBypassEnabled(hostname: string | null | undefined): boo
     return false;
   }
 
-  if (!isLocalhostHost(hostname)) {
+  if (!isLocalhostHost(hostname) || !isLocalhostHost(process.env.HOSTNAME, true)) {
     return false;
   }
+  if (forwardedHost !== undefined && forwardedHost !== null && parseLocalhostAuthority(forwardedHost) !== parseLocalhostAuthority(hostname)) return false;
 
   if (readEnvFlag("CMM_DISABLE_DEV_AUTH_BYPASS")) {
     return false;
@@ -64,9 +68,10 @@ export function isDevAuthBypassEnabled(hostname: string | null | undefined): boo
 
 export function shouldUseDevAuthBypass(params: {
   hostname: string | null | undefined;
+  forwardedHost?: string | null;
   clerkUserId: string | null | undefined;
 }): boolean {
-  if (!isDevAuthBypassEnabled(params.hostname)) {
+  if (!isDevAuthBypassEnabled(params.hostname, params.forwardedHost)) {
     return false;
   }
 

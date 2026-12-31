@@ -21,6 +21,7 @@ describe("QA preview access policy", () => {
     expect(isQaPreviewAllowed(localEnvironment, loopbackHeaders("127.0.0.1", { "x-forwarded-host": "example.com" }))).toBe(false);
     expect(isQaPreviewAllowed(localEnvironment, loopbackHeaders("127.0.0.1", { "x-forwarded-proto": "https" }))).toBe(false);
     expect(isQaPreviewAllowed(localEnvironment, loopbackHeaders("127.0.0.1", { "x-forwarded-for": "203.0.113.8" }))).toBe(false);
+    expect(isQaPreviewAllowed(localEnvironment, loopbackHeaders("127.0.0.1", { "x-forwarded-for": "127.999.0.1" }))).toBe(false);
     expect(isQaPreviewAllowed({ ...localEnvironment, VERCEL: "1" }, loopbackHeaders())).toBe(false);
     expect(isQaPreviewAllowed({ ...localEnvironment, K_SERVICE: "web" }, loopbackHeaders())).toBe(false);
     expect(isQaPreviewAllowed({ ...localEnvironment, HOSTNAME: "0.0.0.0" }, loopbackHeaders())).toBe(false);

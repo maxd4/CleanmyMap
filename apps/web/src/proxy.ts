@@ -4,8 +4,9 @@ import type { NextFetchEvent, NextRequest } from "next/server";
 import { getClerkRuntimeConfig } from "@/lib/clerk-session-config";
 import { hasClerkSessionSignal } from "@/lib/auth/clerk-session-signal";
 import { isQaPreviewAllowed } from "@/lib/security/qa-preview-policy";
-import { isDevAuthBypassEnabled } from "@/lib/auth/dev-auth";
+import { isDevAuthBypassEnabled, isLocalhostHost } from "@/lib/auth/dev-auth";
 import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
+import { resolvePublicAppUrl } from "@/lib/app-url.mjs";
 import {
   buildSeoRedirectTarget,
   getPublicNoindexSectionRoutes,
@@ -171,11 +172,19 @@ export function getSeoHttpRedirectResponse(
     return null;
   }
 
-  const destination = new URL(
-    buildSeoRedirectTarget(source, req.nextUrl.searchParams),
-    req.url,
-  );
+  const destination = new URL(buildSeoRedirectTarget(source, req.nextUrl.searchParams), getTrustedRequestOrigin(req));
   return NextResponse.redirect(destination, 308);
+}
+
+function getTrustedRequestOrigin(req: NextRequest): string {
+  const host = req.headers.get("host");
+  const forwardedHost = req.headers.get("x-forwarded-host");
+  const bindHost = process.env.HOSTNAME;
+  if (
+    isLocalhostHost(bindHost, true) && isLocalhostHost(host) &&
+    (forwardedHost === null || (isLocalhostHost(forwardedHost) && forwardedHost.toLowerCase() === host?.toLowerCase()))
+  ) return req.nextUrl.origin;
+  return resolvePublicAppUrl();
 }
 
 export function isProtectedAppPage(pathname: string): boolean {
@@ -261,7 +270,7 @@ function clerkUnavailableResponse(req: NextRequest): NextResponse {
   }
 
   const currentRoute = `${req.nextUrl.pathname}${req.nextUrl.search}`;
-  const signInUrl = new URL(buildSignInRedirectHref(currentRoute), req.url);
+  const signInUrl = new URL(buildSignInRedirectHref(currentRoute), getTrustedRequestOrigin(req));
   return NextResponse.redirect(signInUrl);
 }
 
@@ -294,7 +303,7 @@ const clerkRuntime = getClerkRuntimeConfig();
 
 const clerkProxy = clerkMiddleware(
   async (auth, req) => {
-    const bypassClerk = isDevAuthBypassEnabled(req.headers.get("host"));
+    const bypassClerk = isDevAuthBypassEnabled(req.headers.get("host"), req.headers.get("x-forwarded-host"));
     if (!bypassClerk && isProtectedAppPage(req.nextUrl.pathname)) {
       await auth.protect();
     }
@@ -322,7 +331,7 @@ export async function proxy(req: NextRequest, evt: NextFetchEvent) {
   // Even when local page protection is bypassed, run Clerk middleware so
   // server components and API handlers calling auth() receive request context.
   if (
-    !isDevAuthBypassEnabled(req.headers.get("host")) &&
+    !isDevAuthBypassEnabled(req.headers.get("host"), req.headers.get("x-forwarded-host")) &&
     shouldSkipClerkForAnonymousPublicRequest(req)
   ) {
     return nextWithSeoHeaders(req);
@@ -333,7 +342,7 @@ export async function proxy(req: NextRequest, evt: NextFetchEvent) {
     return response;
   } catch (error) {
     console.error("Proxy fallback: Clerk middleware failure", error);
-    if (!isDevAuthBypassEnabled(req.headers.get("host"))) {
+    if (!isDevAuthBypassEnabled(req.headers.get("host"), req.headers.get("x-forwarded-host"))) {
       return clerkUnavailableResponse(req);
     }
     return nextWithSeoHeaders(req);

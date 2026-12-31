@@ -1,3 +1,4 @@
+import { isLocalhostHost } from "@/lib/auth/dev-auth";
 export type QaPreviewEnvironment = Record<string, string | undefined>;
 export type QaPreviewHeaders = Pick<Headers, "get">;
 
@@ -16,20 +17,16 @@ function hasDeploymentMarker(environment: QaPreviewEnvironment): boolean {
 }
 
 function isLoopbackHost(value: string | null): boolean {
-  if (!value) return false;
-  try {
-    const hostname = new URL(`http://${value}`).hostname.toLowerCase();
-    return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "[::1]";
-  } catch {
-    return false;
-  }
+  return isLocalhostHost(value);
 }
 
 function isLoopbackForwardedAddress(value: string | null): boolean {
   if (!value) return true;
   return value.split(",").every((candidate) => {
     const address = candidate.trim().toLowerCase().replace(/^::ffff:/u, "");
-    return address === "::1" || address === "localhost" || /^127(?:\.\d{1,3}){3}$/u.test(address);
+    if (address === "::1" || address === "localhost") return true;
+    const octets = address.split(".");
+    return octets.length === 4 && octets.every((octet) => /^\d{1,3}$/u.test(octet) && Number(octet) <= 255) && Number(octets[0]) === 127;
   });
 }
 

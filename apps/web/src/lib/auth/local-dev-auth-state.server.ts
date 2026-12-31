@@ -18,9 +18,11 @@ export async function getLocalDevAuthState(): Promise<LocalDevAuthState> {
   }
 
   let host: string | null = null;
+  let forwardedHost: string | null = null;
   try {
     const requestHeaders = await headers();
     host = requestHeaders.get("host");
+    forwardedHost = requestHeaders.get("x-forwarded-host");
   } catch {
     return INACTIVE_LOCAL_DEV_AUTH;
   }
@@ -34,7 +36,7 @@ export async function getLocalDevAuthState(): Promise<LocalDevAuthState> {
     }
   }
 
-  if (!shouldUseDevAuthBypass({ hostname: host, clerkUserId })) {
+  if (!shouldUseDevAuthBypass({ hostname: host, forwardedHost, clerkUserId })) {
     return INACTIVE_LOCAL_DEV_AUTH;
   }
 

@@ -12,8 +12,8 @@ export type SafeAuthSession = {
 };
 
 export async function getSafeAuthSession(): Promise<SafeAuthSession> {
-  const host = await getRequestHost();
-  if (isDevAuthBypassEnabled(host)) {
+  const { host, forwardedHost } = await getRequestHost();
+  if (isDevAuthBypassEnabled(host, forwardedHost)) {
     return {
       userId: getDevAuthBypassUserId(),
       clerkReachable: true,
@@ -55,11 +55,11 @@ export async function getSafeAuthSession(): Promise<SafeAuthSession> {
   }
 }
 
-async function getRequestHost(): Promise<string | null> {
+async function getRequestHost(): Promise<{ host: string | null; forwardedHost: string | null }> {
   try {
     const requestHeaders = await headers();
-    return requestHeaders.get("host");
+    return { host: requestHeaders.get("host"), forwardedHost: requestHeaders.get("x-forwarded-host") };
   } catch {
-    return null;
+    return { host: null, forwardedHost: null };
   }
 }

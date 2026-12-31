@@ -11,6 +11,7 @@ vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimitForAuthenticat
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: getSupabaseServerClientMock }));
 vi.mock("@/lib/spogomi/preparation-service", () => ({ loadSpogomiEventForOrganizer: loadSpogomiEventForOrganizerMock }));
 vi.mock("@/lib/spogomi/identity-assistance", () => ({ issueSpogomiIdentityAssistanceInvitation: issueInvitationMock }));
+vi.mock("@/lib/app-url.mjs", () => ({ resolvePublicAppUrl: () => "https://cleanmymap.example" }));
 vi.mock("@/lib/http/auth-responses", () => ({
   unauthorizedJsonResponse: () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }),
   forbiddenJsonResponse: () => new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 }),

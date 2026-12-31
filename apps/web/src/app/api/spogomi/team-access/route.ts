@@ -3,6 +3,7 @@ import { enforceServerRateLimit } from "@/lib/rate-limit/server";
 import { handleApiError } from "@/lib/http/api-errors";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { consumeSpogomiTeamAccessToken, SPOGOMI_TEAM_SESSION_COOKIE } from "@/lib/spogomi/team-access";
+import { resolvePublicAppUrl } from "@/lib/app-url.mjs";
 
 export const runtime = "nodejs";
 // Justification Vercel: team access is a short-lived private session and must be evaluated dynamically.
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
   if (!token || !eventSlug) return NextResponse.json({ error: "Lien d’équipe invalide." }, { status: 404 });
   try {
     const session = await consumeSpogomiTeamAccessToken({ supabase: getSupabaseServerClient(true), token, eventSlug });
-    const redirectUrl = new URL(`/spogomi/${encodeURIComponent(session.eventSlug)}/equipe`, request.url);
+    const redirectUrl = new URL(`/spogomi/${encodeURIComponent(session.eventSlug)}/equipe`, resolvePublicAppUrl());
     const response = NextResponse.redirect(redirectUrl, 303);
     response.headers.set("Referrer-Policy", "no-referrer");
     response.cookies.set(SPOGOMI_TEAM_SESSION_COOKIE, session.sessionToken, {

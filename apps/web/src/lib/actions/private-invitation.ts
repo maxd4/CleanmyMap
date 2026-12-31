@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { isActionStartInFuture } from "@/lib/actions/temporal";
 import type { ActionPhase, ActionStatus } from "@/lib/actions/types";
 import type { ActionAccessMode } from "@/lib/actions/types";
+import { resolvePublicAppUrl } from "@/lib/app-url.mjs";
 
 const INVITATION_TOKEN_BYTES = 32;
 const INVITATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -67,6 +68,6 @@ export function resolvePrivateInvitationActionState(
   return "closed";
 }
 
-export function buildInvitationUrl(request: Request, token: string): string {
-  return new URL(`/actions/invite/${token}`, request.url).toString();
+export function buildInvitationUrl(token: string): string {
+  return new URL(`/actions/invite/${token}`, resolvePublicAppUrl()).toString();
 }

@@ -94,7 +94,7 @@ export async function POST(request: Request, ctx: Context) {
     return NextResponse.json({
       status: "ok",
       active: true,
-      url: buildInvitationUrl(request, token),
+      url: buildInvitationUrl(token),
       createdAt: row.created_at,
       expiresAt: row.expires_at,
       revokedAt: row.revoked_at,
