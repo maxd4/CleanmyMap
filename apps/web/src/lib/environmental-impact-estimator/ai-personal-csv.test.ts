@@ -7,6 +7,11 @@ const mapping = {
 };
 
 describe("mapped personal AI CSV import", () => {
+  it("rejects excessively wide CSV rows during scanning", async () => {
+    const text = `${Array.from({ length: 129 }, (_, index) => `c${index}`).join(";")}\n${Array(129).fill("x").join(";")}`;
+    await expect(parseExplicitlyMappedPersonalAiCsv(text, { delimiter: ";", unit: "tokens", sourceVersion: "wide-v1", inputColumn: "c0" })).rejects.toThrow(/trop de colonnes/i);
+  });
+
   it("handles BOM, quoted delimiter text and explicit token units", async () => {
     const result = await parseExplicitlyMappedPersonalAiCsv('\uFEFFstart;end;model;input;output\n"2026-11-01T00:00:00Z";"2026-11-02T00:00:00Z";"model v2";100;50', mapping);
     expect(result.rows[0].declaration.tokens.logicalTotal).toBe(150);

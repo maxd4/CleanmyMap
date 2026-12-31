@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectOrganizationLogoMime } from "./organization-branding-logo";
+import { detectOrganizationLogoMime, MAX_ORGANIZATION_LOGO_BYTES, validateOrganizationLogoBytes } from "./organization-branding-logo";
 
 describe("organization logo signature validation", () => {
   it("rejects SVG, HTML and unknown signatures even when callers label them as PNG", () => {
@@ -13,5 +13,10 @@ describe("organization logo signature validation", () => {
     expect(detectOrganizationLogoMime(png)).toBe("image/png");
     const webp = new Uint8Array([82,73,70,70,4,0,0,0,87,69,66,80]);
     expect(detectOrganizationLogoMime(webp)).toBe("image/webp");
+  });
+
+  it("rejects oversized and mislabeled logo uploads before image decoding", async () => {
+    expect(await validateOrganizationLogoBytes(new Uint8Array(MAX_ORGANIZATION_LOGO_BYTES + 1), "image/png")).toBeNull();
+    expect(await validateOrganizationLogoBytes(new TextEncoder().encode("<svg/>"), "image/png")).toBeNull();
   });
 });

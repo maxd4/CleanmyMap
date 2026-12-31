@@ -24,10 +24,29 @@ export type PersonalAiCsvMapping = {
 };
 
 function csvCells(text: string, delimiter: string): string[][] {
+  // Apply structural limits while scanning so oversized tables never accumulate.
+  const maxRows = PERSONAL_AI_IMPORT_LIMITS.csvLines + 1;
+  const maxColumns = 128;
+  const maxCells = 250_000;
   const table: string[][] = [];
   let row: string[] = [];
   let cell = "";
   let quoted = false;
+  let totalCells = 0;
+  const pushCell = () => {
+    if (row.length >= maxColumns) throw new Error("CSV: trop de colonnes");
+    row.push(cell);
+    cell = "";
+  };
+  const pushRow = () => {
+    pushCell();
+    if (row.some((value) => value.trim() !== "")) {
+      totalCells += row.length;
+      if (table.length >= maxRows || totalCells > maxCells) throw new Error("CSV: dépassement des limites de lignes ou cellules");
+      table.push(row);
+    }
+    row = [];
+  };
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index];
     if (quoted) {
@@ -38,17 +57,16 @@ function csvCells(text: string, delimiter: string): string[][] {
       if (cell !== "") throw new Error("CSV: guillemet hors champ");
       quoted = true;
     } else if (char === delimiter) {
-      row.push(cell); cell = "";
+      pushCell();
     } else if (char === "\n") {
-      row.push(cell.replace(/\r$/, ""));
-      if (row.some((value) => value.trim() !== "")) table.push(row);
-      row = []; cell = "";
+      cell = cell.replace(/\r$/, "");
+      pushRow();
     } else cell += char;
   }
   if (quoted) throw new Error("CSV: guillemet non fermé");
   if (cell !== "" || row.length > 0) {
-    row.push(cell.replace(/\r$/, ""));
-    if (row.some((value) => value.trim() !== "")) table.push(row);
+    cell = cell.replace(/\r$/, "");
+    pushRow();
   }
   return table;
 }
