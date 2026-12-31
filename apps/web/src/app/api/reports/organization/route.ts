@@ -38,6 +38,19 @@ function assertComparisonRoleAllowed(request: OrganizationReportRequest, role: s
   }
 }
 
+function resolveRoleScopedRequest(request: OrganizationReportRequest, authorization: { role: string; site_id?: string | null }): OrganizationReportRequest {
+  if (authorization.role !== "site_manager") return request;
+  const siteId = authorization.site_id;
+  if (!siteId) throw new OrganizationServiceError(403);
+  if (request.scope.siteId && request.scope.siteId !== siteId) throw new OrganizationServiceError(403);
+  if (request.comparisonScope?.siteId && request.comparisonScope.siteId !== siteId) throw new OrganizationServiceError(403);
+  return {
+    ...request,
+    scope: { ...request.scope, siteId },
+    ...(request.comparisonScope ? { comparisonScope: { ...request.comparisonScope, siteId } } : {}),
+  };
+}
+
 function buildSummaryResponse(
   rows: OrganizationReportRows,
   comparisonRows: OrganizationReportRows | null,
@@ -79,17 +92,19 @@ export async function POST(request: Request) {
   try {
     assertComparisonScopeCompatible(parsed.data);
     const currentAuthorization = await readOrganization(access.userId, parsed.data.scope.organizationId, 0);
-    assertComparisonRoleAllowed(parsed.data, currentAuthorization.role);
-    const rows = await loadOrganizationReport(access.userId,parsed.data.scope);
-    const comparisonRows = parsed.data.comparisonScope
-      ? await loadOrganizationReport(access.userId, parsed.data.comparisonScope)
+    const resolvedRequest = resolveRoleScopedRequest(parsed.data, currentAuthorization);
+    assertComparisonScopeCompatible(resolvedRequest);
+    assertComparisonRoleAllowed(resolvedRequest, currentAuthorization.role);
+    const rows = await loadOrganizationReport(access.userId,resolvedRequest.scope);
+    const comparisonRows = resolvedRequest.comparisonScope
+      ? await loadOrganizationReport(access.userId, resolvedRequest.comparisonScope)
       : null;
     // Revalidate active membership, role and local scope immediately before any private result is returned.
     const finalAuthorization = await readOrganization(access.userId, parsed.data.scope.organizationId, 0);
     if (currentAuthorization.role !== finalAuthorization.role || currentAuthorization.site_id !== finalAuthorization.site_id) {
       throw new OrganizationServiceError(409);
     }
-    if (parsed.data.format === "summary") {
+    if (resolvedRequest.format === "summary") {
       return buildSummaryResponse(rows, comparisonRows, currentAuthorization.role);
     }
     return buildCsvResponse(rows, comparisonRows);

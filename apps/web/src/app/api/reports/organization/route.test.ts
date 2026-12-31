@@ -136,6 +136,30 @@ describe("POST /api/reports/organization", () => {
     expect(mocks.loadOrganizationReport).not.toHaveBeenCalled();
   });
 
+  it("bounds a local manager's unscoped report to their assigned site", async () => {
+    const assignedSiteId = "00000000-0000-4000-8000-000000000032";
+    mocks.readOrganization.mockResolvedValue({ role: "site_manager", site_id: assignedSiteId });
+    const { POST } = await import("./route");
+    const response = await POST(new Request("https://example.test/api/reports/organization", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope, format: "summary" }),
+    }));
+    expect(response.status).toBe(200);
+    expect(mocks.loadOrganizationReport).toHaveBeenCalledWith("clerk-session-user", { ...scope, siteId: assignedSiteId });
+  });
+
+  it("refuses a local manager's request for another site before loading report data", async () => {
+    const assignedSiteId = "00000000-0000-4000-8000-000000000032";
+    mocks.readOrganization.mockResolvedValue({ role: "site_manager", site_id: assignedSiteId });
+    const { POST } = await import("./route");
+    const response = await POST(new Request("https://example.test/api/reports/organization", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope: { ...scope, siteId: "00000000-0000-4000-8000-000000000031" }, format: "summary" }),
+    }));
+    expect(response.status).toBe(403);
+    expect(mocks.loadOrganizationReport).not.toHaveBeenCalled();
+  });
+
   it("rejects a site comparison that also changes the date period", async () => {
     const comparisonScope = { ...scope, siteId: "00000000-0000-4000-8000-000000000031", from: "2025-01-01", to: "2025-12-31" };
     const { POST } = await import("./route");
