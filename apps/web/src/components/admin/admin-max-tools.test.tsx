@@ -34,7 +34,7 @@ describe("max-only administrative entry points", () => {
       },
     }));
 
-    expect(markup).toContain('href="/admin/godmode"');
+    expect(markup).toContain('href="/admin/console"');
     expect(markup).toContain("Contrôle système");
     expect(markup).toContain('href="/admin/brigade-verte"');
     expect(markup).toContain("Brigade Verte");
