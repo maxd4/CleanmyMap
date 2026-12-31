@@ -11,7 +11,7 @@ const selectFields = "id, user_id, kind, territory_zone_name, topic_id, cadence,
 const updateSchema = z.object({
   cadence: z.enum(COMMUNITY_SUBSCRIPTION_CADENCES).optional(),
   enabled: z.boolean().optional(),
-}).refine((value) => value.cadence !== undefined || value.enabled !== undefined, {
+}).strict().refine((value) => value.cadence !== undefined || value.enabled !== undefined, {
   message: "Aucune modification fournie.",
 });
 

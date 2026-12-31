@@ -20,7 +20,7 @@ import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 
 const updateDisplayNameModeSchema = z.object({
   displayNameMode: z.enum(["full_name", "pseudo"]),
-});
+}).strict();
 
 const DISPLAY_NAME_MODE_CACHE_HEADERS = {
   "Cache-Control": "private, max-age=30, stale-while-revalidate=120",

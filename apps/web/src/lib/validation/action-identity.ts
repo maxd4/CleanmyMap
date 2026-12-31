@@ -37,4 +37,4 @@ export const userMetadataSchema = z.object({
   username: z.string().min(1).max(120).optional(),
   displayName: z.string().min(1).max(200).optional(),
   email: z.string().email().max(200).optional(),
-});
+}).strict();

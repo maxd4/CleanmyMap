@@ -195,4 +195,27 @@ describe("PATCH /api/account/locations", () => {
     expect(response.status).toBe(401);
     expect(clerkClientMock).not.toHaveBeenCalled();
   });
+
+  it("rejects protected metadata injected in a location before Clerk or profile sync", async () => {
+    const { PATCH } = await import("./route");
+    const response = await PATCH(new Request("http://localhost/api/account/locations", {
+      method: "PATCH",
+      body: JSON.stringify({
+        residence: {
+          country: "FR",
+          level: "commune",
+          label: "Paris",
+          subtitle: null,
+          arrondissement: null,
+          arrondissementCity: null,
+          role: "admin",
+          status: "approved",
+        },
+      }),
+    }));
+
+    expect(response.status).toBe(422);
+    expect(clerkClientMock).not.toHaveBeenCalled();
+    expect(syncMock).not.toHaveBeenCalled();
+  });
 });

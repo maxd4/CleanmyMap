@@ -153,6 +153,19 @@ describe("PATCH /api/users/profile/display-name-mode", () => {
     expect(upsertMock).not.toHaveBeenCalled();
   });
 
+  it("rejects role and ownership fields before Clerk or Supabase mutation", async () => {
+    const { PATCH } = await import("./route");
+    const response = await PATCH(new Request("http://localhost/api/users/profile/display-name-mode", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ displayNameMode: "pseudo", role: "admin", ownerId: "user-2", publicMetadata: { role: "admin" } }),
+    }));
+
+    expect(response.status).toBe(422);
+    expect(updateUserMetadataMock).not.toHaveBeenCalled();
+    expect(upsertMock).not.toHaveBeenCalled();
+  });
+
   it("returns an explicit recoverable state when Supabase projection fails", async () => {
     upsertMock.mockResolvedValueOnce({ error: new Error("Supabase unavailable") });
     const { PATCH } = await import("./route");

@@ -162,4 +162,18 @@ describe("community subscriptions API", () => {
     expect(patchQuery.eq).toHaveBeenCalledWith("user_id", userId);
     expect(deleteQuery.eq).toHaveBeenCalledWith("user_id", userId);
   });
+
+  it("rejects protected PATCH fields before creating a privileged Supabase client", async () => {
+    const response = await PATCH(
+      new Request("http://localhost/api/community/subscriptions/" + subscriptionId, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ enabled: false, user_id: "user-2", status: "approved", role: "admin" }),
+      }),
+      { params: Promise.resolve({ subscriptionId }) },
+    );
+
+    expect(response.status).toBe(422);
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
 });

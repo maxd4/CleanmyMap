@@ -725,6 +725,24 @@ describe("PATCH /api/actions/:actionId — lecture et édition normale", () => {
     expect(updateMock).not.toHaveBeenCalled();
   });
 
+  it("rejects protected action fields before loading or writing the action", async () => {
+    const response = await patchAction({
+      notes: "legitimate field",
+      role: "admin",
+      activeRole: "admin",
+      ownerId: "another-user",
+      creation_origin: "native_cleanmymap",
+      status: "approved",
+      review_state: "approved",
+      public_action_contributions_consent: true,
+      preparationData: { role: "admin", status: "approved" },
+    });
+
+    expect(response.status).toBe(400);
+    expect(loadActionByIdMock).not.toHaveBeenCalled();
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
   it("rejects an empty action identifier without touching the database", async () => {
     const { PATCH } = await import("./route");
     const response = await PATCH(new Request("http://localhost/api/actions/", {

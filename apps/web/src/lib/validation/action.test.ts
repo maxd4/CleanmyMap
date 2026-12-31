@@ -5,6 +5,31 @@ import { basePayload } from "./tests/action-base-payload";
 
 describe("createActionSchema core declarations", () => {
 
+  it("rejects server-owned fields at the create boundary and in nested user metadata", () => {
+    expect(createActionSchema.safeParse({
+      ...basePayload,
+      role: "admin",
+      creation_origin: "native_cleanmymap",
+      status: "approved",
+    }).success).toBe(false);
+    expect(createActionSchema.safeParse({
+      ...basePayload,
+      userMetadata: { userId: "user-1", role: "admin" },
+    }).success).toBe(false);
+  });
+
+  it("rejects server-owned fields at the update boundary", () => {
+    for (const payload of [
+      { status: "approved" },
+      { creation_origin: "native_cleanmymap" },
+      { public_action_contributions_consent: true },
+      { preparationData: { role: "admin" } },
+      { userMetadata: { userId: "user-1", ownerId: "user-2" } },
+    ]) {
+      expect(updateActionSchema.safeParse(payload).success).toBe(false);
+    }
+  });
+
   it("accepts each canonical organizer type and rejects an unknown value", () => {
     for (const organizerType of [
       "spontaneous",

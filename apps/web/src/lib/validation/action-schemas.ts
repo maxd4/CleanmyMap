@@ -412,7 +412,7 @@ const createActionLegacyBaseSchema = z.object({
   photos: z.array(photoAssetSchema).max(3).optional(),
   visionEstimate: visionEstimateSchema.nullable().optional(),
   userMetadata: userMetadataSchema.optional(),
-});
+}).strict();
 
 const createActionLegacySchema = createActionLegacyBaseSchema
   .extend({ plannerSnapshotProof: routePlannerProofSchema })
@@ -441,7 +441,7 @@ const createActionContractSchema = z.object({
     longitude: z.number().min(-180).max(180).optional(),
     departmentCode: z.string().trim().max(20).nullable().optional(),
     departmentName: z.string().trim().max(120).nullable().optional(),
-  }),
+  }).strict(),
   ...commonActionRouteSchemaFields,
   geometry: contractGeometrySchema.optional(),
   dates: z.object({
@@ -449,9 +449,13 @@ const createActionContractSchema = z.object({
     actionTimezone: actionTimezoneSchema,
     eventStartTime: eventTimeSchema,
     eventEndTime: eventTimeSchema,
-  }),
+  }).strict(),
   metadata: z.object({
     ...commonActionIdentitySchemaFields,
+    // Older contract clients still include these duplicate display fields;
+    // canonical persistence uses `location` and `dates` above.
+    locationLabel: z.string().min(2).max(200).optional(),
+    actionDate: z.string().date().optional(),
     placeType: z.string().max(80).optional(),
     ...actionMeasurementSchemaFields,
     volunteerParticipation: volunteerParticipationSchema,
@@ -477,8 +481,8 @@ const createActionContractSchema = z.object({
     plannerSnapshotProof: routePlannerProofSchema,
     photos: z.array(photoAssetSchema).max(3).optional(),
     visionEstimate: visionEstimateSchema.nullable().optional(),
-  }),
-}).superRefine((value, ctx) => {
+  }).strict(),
+}).strict().superRefine((value, ctx) => {
   addFinalParticipantTotalIssue({
     actionPhase: value.metadata.actionPhase,
     volunteersCount: value.metadata.volunteersCount,

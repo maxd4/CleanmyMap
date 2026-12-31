@@ -32,6 +32,25 @@ describe("organization branding submission route", () => {
       body: JSON.stringify({ websiteHttps: null, publicContact: {}, publicContactConsent: false, socialLinks: {}, requestId: "11111111-1111-4111-8111-111111111112" }) }), context);
     expect(outsider.status).toBe(403); expect(mocks.create).not.toHaveBeenCalled();
   });
+  it("rejects server-owned branding review fields before creating a draft", async () => {
+    const response = await POST(new Request("https://example.test/api/organizations/org/branding", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        websiteHttps: "https://example.test",
+        publicContact: {},
+        publicContactConsent: false,
+        socialLinks: {},
+        requestId: "11111111-1111-4111-8111-111111111112",
+        status: "approved",
+        verified_at: "2026-12-31T00:00:00Z",
+        approved_by: "attacker",
+        ownerId: "attacker",
+      }),
+    }), context);
+    expect(response.status).toBe(400);
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
   it("creates a version after confirming an active organization owner", async () => {
     mocks.create.mockResolvedValue({ brandingId: "11111111-1111-4111-8111-111111111113" });
     const response = await POST(new Request("https://example.test/api/organizations/org/branding", { method: "POST", headers: { "content-type": "application/json" },
