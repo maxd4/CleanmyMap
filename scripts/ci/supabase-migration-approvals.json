@@ -2,6 +2,19 @@
   "version": 1,
   "approvals": [
     {
+      "id": "20261231000014",
+      "path": "apps/web/supabase/migrations/20261231000014_sec002_server_owned_leaderboard_consent.sql",
+      "sha256": "183c182919d5fc974ec0f6bff5bc1e8a588d91898f1e230cc440a18e485aa04c",
+      "kind": "BOUNDED_IDEMPOTENT_BACKFILL",
+      "justification": "Revoke the public leaderboard opt-ins that predate consistently enforced Clerk age and parental-consent checks. Set only currently true consent bits to false, retain no eligibility snapshot or user list, and allow eligible users to opt in again through the server route. The WHERE predicate makes replay idempotent.",
+      "proofs": [
+        {
+          "path": "apps/web/supabase/tests/sec-002-profile-consent-boundary.pgtap.sql",
+          "sha256": "f38ee98f4ee86327cf6b8e2dce36599e0686e391b3986615d55edffbb8b01459"
+        }
+      ]
+    },
+    {
       "id": "20261226000039",
       "path": "apps/web/supabase/migrations/20261226000039_private_ai_action_reference.sql",
       "sha256": "a4f64450c68d84ff052ba11be920628f4e9e6fe9b7cdda925a0bfd93d6b86e0a",
