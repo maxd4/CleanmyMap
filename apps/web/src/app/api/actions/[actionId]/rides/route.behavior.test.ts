@@ -61,4 +61,15 @@ describe("POST /api/actions/[actionId]/rides [EXECUTED_BEHAVIOR]", () => {
       },
     });
   });
+
+  it("rejects oversized bodies before obtaining the privileged mutation client", async () => {
+    requireActionRequestAccess.mockResolvedValue({ ok: true, userId: "user-1" });
+    const oversized = await POST(new Request("http://localhost/api/actions/action-1/rides", {
+      method: "POST",
+      body: JSON.stringify({ note: "x".repeat(8 * 1024) }),
+    }), context);
+    expect(oversized.status).toBe(413);
+    expect(getSupabaseAdminClient).not.toHaveBeenCalled();
+    expect(createActionRide).not.toHaveBeenCalled();
+  });
 });

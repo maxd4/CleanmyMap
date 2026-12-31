@@ -834,7 +834,25 @@ describe("SPOGOMI persistence routes", () => {
     mocks.loadSpogomiEventForOrganizer.mockResolvedValueOnce(null);
     expect((await eventRoute.PATCH(jsonRequest("http://localhost", {}), eventContext)).status).toBe(404);
     mocks.loadSpogomiEventForOrganizer.mockResolvedValueOnce(mocks.event);
-    expect((await eventRoute.PATCH(jsonRequest("http://localhost", { registrationPolicy: { enabled: true } }), eventContext)).status).toBe(500);
+    expect((await eventRoute.PATCH(jsonRequest("http://localhost", { registrationPolicy: { enabled: true } }, "PATCH"), eventContext)).status).toBe(400);
+    mocks.updateSpogomiEvent.mockClear();
+    mocks.loadSpogomiEventForOrganizer.mockResolvedValue(mocks.event);
+    expect((await eventRoute.PATCH(jsonRequest("http://localhost", { name: "SPOGOMI Paris 2" }, "PATCH"), eventContext)).status).toBe(200);
+    expect(mocks.updateSpogomiEvent).toHaveBeenCalledTimes(1);
+    mocks.updateSpogomiEvent.mockClear();
+    expect((await eventRoute.PATCH(jsonRequest("http://localhost", { name: "SPOGOMI Paris 2", admin: true }, "PATCH"), eventContext)).status).toBe(400);
+    expect((await eventRoute.PATCH(jsonRequest("http://localhost", { registrationPolicy: { enabled: true } }, "PATCH"), eventContext)).status).toBe(400);
+    expect(mocks.updateSpogomiEvent).not.toHaveBeenCalled();
+    mocks.loadSpogomiEventForOrganizer.mockResolvedValueOnce(false);
+    expect((await eventRoute.PATCH(jsonRequest("http://localhost", { name: "SPOGOMI Paris 2" }, "PATCH"), eventContext)).status).toBe(403);
+    expect(mocks.updateSpogomiEvent).not.toHaveBeenCalled();
+    const oversizedEventPatch = new Request("http://localhost", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "x".repeat(16 * 1024) }) });
+    expect((await eventRoute.PATCH(oversizedEventPatch, eventContext)).status).toBe(413);
+    expect(mocks.updateSpogomiEvent).not.toHaveBeenCalled();
+    const organizerLookupsBeforeUnauthenticatedPatch = mocks.loadSpogomiEventForOrganizer.mock.calls.length;
+    mocks.requireAuthenticatedAccess.mockResolvedValueOnce({ ok: false });
+    expect((await eventRoute.PATCH(jsonRequest("http://localhost", { name: "SPOGOMI Paris 2" }, "PATCH"), eventContext)).status).toBe(401);
+    expect(mocks.loadSpogomiEventForOrganizer).toHaveBeenCalledTimes(organizerLookupsBeforeUnauthenticatedPatch);
 
     const recognition = await import("./events/[eventId]/recognition/reconcile/route");
     mocks.requireAuthenticatedAccess.mockResolvedValueOnce({ ok: false });

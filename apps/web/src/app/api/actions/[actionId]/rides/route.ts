@@ -11,15 +11,20 @@ import {
   rideErrorResponse,
   type RideRouteContext,
 } from "./route.shared";
+import { readBoundedRequestJson, RequestBodyTooLargeError } from "@/lib/http/bounded-request-body";
 
 export const runtime = "nodejs";
 // Justification Vercel: ride availability and private requests vary by authenticated action member.
 export const dynamic = "force-dynamic";
+const MAX_RIDE_REQUEST_BYTES = 8 * 1024;
 
 async function readJson(request: Request): Promise<unknown | Response> {
   try {
-    return await request.json();
-  } catch {
+    return await readBoundedRequestJson(request, MAX_RIDE_REQUEST_BYTES);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return NextResponse.json({ error: "Payload trop volumineux." }, { status: 413, headers: PRIVATE_RIDE_HEADERS });
+    }
     return NextResponse.json({ error: "JSON invalide." }, { status: 400, headers: PRIVATE_RIDE_HEADERS });
   }
 }

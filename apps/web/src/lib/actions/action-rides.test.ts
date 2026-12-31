@@ -67,10 +67,12 @@ describe("action ride server input contract [EXECUTED_BEHAVIOR]", () => {
       seatsTotal: 9,
       note: null,
     })).toMatchObject({ ok: false, field: "seatsTotal" });
+    expect(validateActionRideInput({ originZoneName: "Paris 1er", departureAt: "2030-06-15T08:00:00+02:00", seatsTotal: 2, note: null, driverUserId: "user-b" })).toMatchObject({ ok: false });
     expect(validateActionRideRequestInput({ seatsRequested: 4, message: "Je viens avec un sac." })).toEqual({
       ok: true,
       value: { seatsRequested: 4, message: "Je viens avec un sac." },
     });
     expect(validateActionRideRequestInput({ seatsRequested: 0, message: null })).toMatchObject({ ok: false, field: "seatsRequested" });
+    expect(validateActionRideRequestInput({ seatsRequested: 1, message: null, passengerUserId: "user-b" })).toMatchObject({ ok: false });
   });
 });

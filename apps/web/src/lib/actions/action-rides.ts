@@ -92,6 +92,9 @@ export function validateActionRideInput(input: unknown): ActionRideInputResult {
     return { ok: false, field: "originZoneName", reason: "Formulaire de trajet invalide." };
   }
   const candidate = input as Record<string, unknown>;
+  if (Object.keys(candidate).some((key) => !["originZoneName", "departureAt", "seatsTotal", "note"].includes(key))) {
+    return { ok: false, field: "originZoneName", reason: "Formulaire de trajet invalide." };
+  }
   const originZoneName = normalizeActionRideOriginZone(candidate.originZoneName);
   if (!originZoneName) {
     return { ok: false, field: "originZoneName", reason: "Choisissez une zone reconnue." };
@@ -116,6 +119,9 @@ export function validateActionRideRequestInput(input: unknown): ActionRideReques
     return { ok: false, field: "seatsRequested", reason: "Demande de place invalide." };
   }
   const candidate = input as Record<string, unknown>;
+  if (Object.keys(candidate).some((key) => !["seatsRequested", "message"].includes(key))) {
+    return { ok: false, field: "seatsRequested", reason: "Demande de place invalide." };
+  }
   const seatsRequested = finiteInteger(candidate.seatsRequested);
   if (seatsRequested === null || seatsRequested < ACTION_RIDE_SEATS_REQUESTED_RANGE.min || seatsRequested > ACTION_RIDE_SEATS_REQUESTED_RANGE.max) {
     return { ok: false, field: "seatsRequested", reason: `Le nombre de places demandées doit être compris entre ${ACTION_RIDE_SEATS_REQUESTED_RANGE.min} et ${ACTION_RIDE_SEATS_REQUESTED_RANGE.max}.` };
