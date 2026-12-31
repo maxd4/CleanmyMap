@@ -28,6 +28,11 @@ const QUEST_COPY = {
     xpLabel: (xp: number) => `+${xp} XP`,
     bonusKeyLabel: "+1 clé (sans indice)",
     closeAction: "Fermer",
+    introSeenAction: "Compris",
+    signInRequired: "Connectez-vous pour charger votre progression.",
+    loadingLabel: "Chargement de la collection…",
+    requestError: "La demande n’a pas abouti. Réessayez.",
+    retryAction: "Réessayer",
     phaseTwoUnlockedTitle: "Tableau de bord détaillé",
     phaseTwoUnlockedHint:
       "Tous les éléments de la première étape sont rassemblés ici.",
@@ -67,6 +72,11 @@ const QUEST_COPY = {
     xpLabel: (xp: number) => `+${xp} XP`,
     bonusKeyLabel: "+1 key (no hint)",
     closeAction: "Close",
+    introSeenAction: "Got it",
+    signInRequired: "Sign in to load your progress.",
+    loadingLabel: "Loading collection…",
+    requestError: "The request could not be completed. Try again.",
+    retryAction: "Retry",
     phaseTwoUnlockedTitle: "Detailed dashboard",
     phaseTwoUnlockedHint:
       "Every item from the first stage is gathered here.",

@@ -10,6 +10,7 @@ import type {
   LocalizedText,
   QuestHintLevel,
   QuestHintScope,
+  QuestDisplayMode,
   QuestLocale,
   QuestSlotSummaryDTO,
   QuestSummaryDTO,
@@ -30,6 +31,7 @@ interface QuestSlotsPanelProps {
     keysBalance: number;
   }>;
   onOpenPhaseTwo?: () => void;
+  displayMode?: QuestDisplayMode;
 }
 
 function nextLevelFor(currentMax: number): QuestHintLevel | null {
@@ -44,6 +46,7 @@ export function QuestSlotsPanel({
   locale,
   onUnlockHint,
   onOpenPhaseTwo,
+  displayMode = "exhaustif",
 }: QuestSlotsPanelProps) {
   const copy = getQuestCopy(locale);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
@@ -78,7 +81,7 @@ export function QuestSlotsPanel({
           <CmmBadge tone="amber" shape="pill">
             {copy.keysLabel(summary.keysBalance)}
           </CmmBadge>
-          {summary.itemsSolvedWithoutHints > 0 ? (
+          {displayMode === "exhaustif" && summary.itemsSolvedWithoutHints > 0 ? (
             <CmmBadge tone="emerald" shape="pill">
               {copy.savedLabel(summary.itemsSolvedWithoutHints)}
             </CmmBadge>
@@ -112,12 +115,16 @@ export function QuestSlotsPanel({
                 {slot.discovered && slot.displayLabel ? slot.displayLabel[locale] : slot.symbolKey}
               </p>
               <div className="flex flex-wrap gap-1 pt-1">
-                <CmmBadge tone="sky" size="sm" shape="pill">
-                  {copy.sourceKind[slot.sourceKind]}
-                </CmmBadge>
-                <CmmBadge tone={slot.aiScope === "ai_resistant" ? "violet" : "amber"} size="sm" shape="pill">
-                  {copy.aiScope[slot.aiScope]}
-                </CmmBadge>
+                {displayMode !== "minimaliste" ? (
+                  <CmmBadge tone="sky" size="sm" shape="pill">
+                    {copy.sourceKind[slot.sourceKind]}
+                  </CmmBadge>
+                ) : null}
+                {displayMode === "exhaustif" ? (
+                  <CmmBadge tone={slot.aiScope === "ai_resistant" ? "violet" : "amber"} size="sm" shape="pill">
+                    {copy.aiScope[slot.aiScope]}
+                  </CmmBadge>
+                ) : null}
               </div>
             </div>
           </CmmCard>

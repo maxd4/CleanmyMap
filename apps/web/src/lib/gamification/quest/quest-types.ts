@@ -14,6 +14,7 @@ export const QUEST_HINT_KEY_COSTS = {
 export type QuestHintAiScope = "ai_direct" | "ai_help" | "ai_resistant";
 export type QuestHintSourceKind = "web" | "repo" | "hybrid";
 export type QuestLocale = "fr" | "en";
+export type QuestDisplayMode = "exhaustif" | "minimaliste" | "sobre";
 type QuestQuotaProfile = "light" | "moderate" | "heavy_exception";
 export type QuestPhaseTwoGateStatus = "not_found" | "too_early" | "unlocked";
 
