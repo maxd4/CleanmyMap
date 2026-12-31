@@ -21,9 +21,10 @@ vi.mock("@clerk/nextjs/server", () => {
   };
 });
 
-vi.mock("@/lib/auth/dev-auth", () => ({
-  isDevAuthBypassEnabled: devAuthBypassEnabledMock,
-}));
+vi.mock("@/lib/auth/dev-auth", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/auth/dev-auth")>();
+  return { ...actual, isDevAuthBypassEnabled: devAuthBypassEnabledMock };
+});
 
 import {
   DASHBOARD_ROUTE,
@@ -109,7 +110,9 @@ describe("proxy route context", () => {
       expect(location.pathname, source).toBe(
         new URL(SEO_REDIRECT_TARGETS[source], "http://localhost").pathname,
       );
-      expect(location.searchParams.get("source"), source).toBe("legacy");
+      if (source !== "/onboarding/localisation") {
+        expect(location.searchParams.get("source"), source).toBe("legacy");
+      }
     }
   });
 
@@ -126,10 +129,35 @@ describe("proxy route context", () => {
       const response = getSeoHttpRedirectResponse(request);
       expect(response?.status, source).toBe(308);
       expect(response?.headers.get("location"), source).toBe(
-        new URL(expectedDestination, "http://localhost").toString(),
+        new URL(expectedDestination, "http://localhost:3000").toString(),
       );
       expect(getSeoHttpRedirectResponse(new NextRequest(`http://localhost${expectedDestination}`)), source).toBeNull();
     }
+  });
+
+  it("centralizes the personal AI and onboarding route redirects while preserving safe onboarding values", () => {
+    const personalAi = getSeoHttpRedirectResponse(
+      new NextRequest("http://localhost/learn/empreinte-ia?source=legacy"),
+    );
+    expect(personalAi?.status).toBe(308);
+    expect(personalAi?.headers.get("location")).toBe(
+      "http://localhost:3000/reports?tab=empreinte-ia&source=legacy",
+    );
+
+    const onboarding = getSeoHttpRedirectResponse(new NextRequest(
+      "http://localhost/onboarding/localisation?next=%2Fspogomi%2Fparis%3Ffocus%3Dregistration%23form&ref=INVITE%2042",
+    ));
+    expect(onboarding?.status).toBe(308);
+    expect(onboarding?.headers.get("location")).toBe(
+      "http://localhost:3000/onboarding?next=%2Fspogomi%2Fparis%3Ffocus%3Dregistration%23form&ref=INVITE%2042",
+    );
+
+    const unsafeOnboarding = getSeoHttpRedirectResponse(new NextRequest(
+      "http://localhost/onboarding/localisation?next=%2F%2Fexternal.example&ref=INVITE",
+    ));
+    expect(unsafeOnboarding?.headers.get("location")).toBe(
+      "http://localhost:3000/onboarding?ref=INVITE",
+    );
   });
 
   it("gives forced target parameters priority without duplicate keys", () => {
@@ -394,7 +422,7 @@ describe("proxy route context", () => {
 
     expect(response.status).toBe(308);
     expect(new URL(response.headers.get("location") ?? "http://invalid").toString())
-      .toBe("http://localhost/admin/console?tab=advanced");
+      .toBe("http://localhost:3000/admin/console?tab=advanced");
     expect(clerkContextRequestMock).not.toHaveBeenCalled();
   });
 

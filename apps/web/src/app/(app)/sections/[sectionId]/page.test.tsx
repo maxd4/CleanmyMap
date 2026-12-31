@@ -57,6 +57,7 @@ vi.mock("@/components/ui/clerk-required-gate", () => ({
 }));
 
 import SectionPage, { generateMetadata } from "./page";
+import { SEO_HTTP_REDIRECT_SOURCES } from "@/lib/seo/indexability";
 
 async function expectPublicNoindexMetadata(sectionId: string) {
   mocks.getSectionRubriqueById.mockReturnValue({
@@ -124,16 +125,28 @@ describe("section authentication gate", () => {
     expect(mocks.getSafeAuthSession).not.toHaveBeenCalled();
   });
 
-  it("permanently redirects the legacy Actors route to the map tab", async () => {
-    await expect(
-      SectionPage({
-        params: Promise.resolve({ sectionId: "actors" }),
-        searchParams: Promise.resolve({ tab: "directory", source: "legacy" }),
-      }),
-    ).rejects.toMatchObject({
-      digest: "NEXT_REDIRECT;replace;/sections/annuaire?tab=map&source=legacy;308;",
-    });
+  it("returns notFound for a legacy alias when the proxy is bypassed", async () => {
+    mocks.getSectionRubriqueById.mockReturnValue(undefined);
+    await expect(SectionPage({
+      params: Promise.resolve({ sectionId: "actors" }),
+      searchParams: Promise.resolve({ tab: "directory", source: "legacy" }),
+    })).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
     expect(mocks.getSafeAuthSession).not.toHaveBeenCalled();
+  });
+
+  it("derives noindex metadata for every section alias from the central redirect registry", async () => {
+    const sectionAliases = SEO_HTTP_REDIRECT_SOURCES
+      .filter((source) => source.startsWith("/sections/"))
+      .map((source) => source.slice("/sections/".length));
+
+    for (const sectionId of sectionAliases) {
+      const metadata = await generateMetadata({
+        params: Promise.resolve({ sectionId }),
+        searchParams: Promise.resolve({}),
+      });
+      expect(metadata.robots, sectionId).toEqual({ index: false, follow: false });
+      expect(metadata).not.toHaveProperty("alternates");
+    }
   });
 
   it("renders the public leaderboard without Clerk or the private gamification gate", async () => {
