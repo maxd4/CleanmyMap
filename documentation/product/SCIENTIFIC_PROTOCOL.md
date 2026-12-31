@@ -1934,6 +1934,57 @@ CleanMyMap 2027. Une collecte déclarée ne démontre ni recyclage ni émissions
 évitées. Les bénéfices et versements restent NA sans preuves compatibles. Aucun
 résultat projeté ou versement ne se soustrait à l’empreinte IA initiale.
 
+## Séries longitudinales des collectes — CURRENT
+
+`longitudinal-series.ts` est l’owner pur des séries de collectes et de leur
+comparabilité temporelle. Il regroupe uniquement les enregistrements portant
+le même `seriesKey` explicite. Une clé nulle ne prouve aucun rattachement :
+chaque collecte sans clé reste isolée, sans série ni tendance inférée.
+
+Une comparaison exige un périmètre, un parcours prévu et effectué identifiables,
+un même schéma de catégories, des unités de masse et de comptage, un protocole,
+une définition de durée, une définition de participants et une définition de
+l’effort. Le parcours prévu doit correspondre au parcours effectué. Toute
+valeur nécessaire absente, tout changement de l’une de ces dimensions ou toute
+divergence prévu/effectué marque une rupture; les évolutions traversant cette
+rupture sont `non_comparable`. Aucun facteur de conversion entre protocoles,
+unités ou périmètres n’est supposé.
+
+Les mesures conservent leur provenance et leur état `measured`, `estimated`
+ou `missing`. Un zéro explicitement mesuré reste zéro; `null`, une mesure
+absente ou une valeur non finie ne devient jamais zéro. Les sommes périodiques
+reprennent `sumKnown` et la couverture/provenance de `report-summary.ts` : une
+somme partielle est signalée comme estimée avec sa couverture, et une somme
+sans observation reste `null`.
+
+Les masses sont exprimées en kg, les comptages dans leur unité déclarée, les
+distances en km, les durées écoulées en minutes et l’effort en heures-personnes
+effectivement établi. Les heures-personnes ne sont pas calculées par
+`participants × durée`. Les ratios de masse ou de comptage par km et par
+heure-personne utilisent respectivement la somme des distances comparables et
+les heures-personnes connues; ils ne sont calculés que si numérateur et
+dénominateur sont valides et si le dénominateur est strictement positif. Un
+dénominateur absent ou nul donne `value: null`, statut `missing`; une rupture
+de comparabilité donne `value: null`, statut `non_comparable`. Une répartition
+par catégorie est une fraction de masse sans unité et reste indisponible si le
+schéma ou une masse de catégorie nécessaire manque, ou si le total vaut zéro.
+
+Les agrégations mensuelles, trimestrielles et annuelles utilisent la date de
+collecte et des périodes calendaires UTC. Elles n’interpolent aucune collecte
+manquante. Les séries irrégulières conservent l’intervalle réellement écoulé
+entre deux dates; cet intervalle décrit le calendrier d’observation, pas un
+flux. Les variations absolues et en pourcentage ne sont produites qu’entre
+collectes comparables; la variation en pourcentage exige en plus une valeur
+antérieure strictement positive.
+
+Limites obligatoires pour toute présentation ou synthèse : la masse collectée
+décrit les prises en charge observées, pas le stock total de pollution; une
+baisse des quantités collectées ne prouve pas une baisse de la pollution
+présente; l’intervalle entre collectes ne mesure pas un flux de déchets. Les
+saisons, conditions météo, modifications d’effort, de couverture et de
+déclaration peuvent expliquer une évolution apparente; la série n’établit
+aucune causalité.
+
 ## Bilan climatique conventionnel des collectes — lot A
 
 Le registre scientifique et le solveur V2 restent les sources des facteurs et
