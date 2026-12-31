@@ -7,6 +7,7 @@ import { createOrganizationBrandingDraft, OrganizationBrandingError } from "@/li
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ organizationId: string }> };
+// Justification: keep this private response out of shared cache.
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 function statusOf(error: unknown) { return error instanceof OrganizationBrandingError ? error.status : 503; }
 const brandingRouteRowSchema = z.object({

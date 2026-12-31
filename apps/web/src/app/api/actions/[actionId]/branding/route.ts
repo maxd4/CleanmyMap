@@ -8,6 +8,7 @@ export async function GET(_request: Request, context: { params: Promise<{ action
   }
   try {
     const projection = await projectVerifiedActionBranding([actionId]);
+// Justification: keep this private response out of shared cache.
     return NextResponse.json({ organizations: projection[0]?.organizations ?? [] }, { headers: { "Cache-Control": "private, no-store" } });
   } catch { return NextResponse.json({ error: "Branding indisponible." }, { status: 503, headers: { "Cache-Control": "private, no-store" } }); }
 }

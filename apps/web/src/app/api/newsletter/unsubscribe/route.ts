@@ -77,6 +77,7 @@ function confirmationPage(token: string, message: string, status = 200): Respons
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
+// Justification: keep this private response out of shared cache.
       "Cache-Control": "no-store, max-age=0",
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",

@@ -30,7 +30,7 @@ describe("proxy app shell routes", () => {
       "/methodologie",
       PARCOURS_ROUTE,
       "/partners",
-      "/prints",
+      "/impressions",
       PROFIL_ROUTE,
       "/reports",
       "/sections",

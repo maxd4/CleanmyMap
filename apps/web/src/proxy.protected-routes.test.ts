@@ -72,9 +72,11 @@ describe("proxy route context", () => {
 
     expect(isProtectedAppPage(DASHBOARD_ROUTE)).toBe(true);
     expect(isProtectedAppPage(`${DASHBOARD_ROUTE}/nested`)).toBe(true);
-    expect(isProtectedAppPage("/prints/brigade-verte")).toBe(true);
-    expect(isProtectedAppPage("/prints/brigade-verte/download")).toBe(true);
-    expect(isPrivateAppPath("/prints/brigade-verte")).toBe(true);
+    expect(isProtectedAppPage("/impressions/rapport")).toBe(true);
+    expect(isPrivateAppPath("/impressions/rapport")).toBe(true);
+    expect(isProtectedAppPage("/impressions/brigade-verte")).toBe(true);
+    expect(isProtectedAppPage("/impressions/brigade-verte/download")).toBe(true);
+    expect(isPrivateAppPath("/impressions/brigade-verte")).toBe(true);
   });
 
   it("keeps the literal Next matcher synchronized with runtime prefix lists", () => {
@@ -108,6 +110,25 @@ describe("proxy route context", () => {
         new URL(SEO_REDIRECT_TARGETS[source], "http://localhost").pathname,
       );
       expect(location.searchParams.get("source"), source).toBe("legacy");
+    }
+  });
+
+  it("redirects the renamed route URLs permanently and preserves their query parameters", () => {
+    const cases = [
+      ["/admin/godmode?tab=advanced", "/admin/console?tab=advanced"],
+      ["/learn/sentrainer?mode=ecole&level=6e", "/learn/s-entrainer?mode=ecole&level=6e"],
+      ["/prints/report?source=reports", "/impressions/rapport?source=reports"],
+      ["/prints/brigade-verte?source=gamification", "/impressions/brigade-verte?source=gamification"],
+    ] as const;
+
+    for (const [source, expectedDestination] of cases) {
+      const request = new NextRequest(`http://localhost${source}`);
+      const response = getSeoHttpRedirectResponse(request);
+      expect(response?.status, source).toBe(308);
+      expect(response?.headers.get("location"), source).toBe(
+        new URL(expectedDestination, "http://localhost").toString(),
+      );
+      expect(getSeoHttpRedirectResponse(new NextRequest(`http://localhost${expectedDestination}`)), source).toBeNull();
     }
   });
 
@@ -237,12 +258,12 @@ describe("proxy route context", () => {
   });
 
   it("protects and marks the private Brigade Verte print route noindex", async () => {
-    const request = new NextRequest("http://localhost/prints/brigade-verte");
+    const request = new NextRequest("http://localhost/impressions/brigade-verte");
     const response = await proxy(request, {} as never);
 
     expect(isProtectedAppPage(request.nextUrl.pathname)).toBe(true);
     expect(response?.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive");
-    expect(clerkContextRequestMock).toHaveBeenCalledWith("/prints/brigade-verte", null);
+    expect(clerkContextRequestMock).toHaveBeenCalledWith("/impressions/brigade-verte", null);
   });
 
   it("covers SPOGOMI server auth context without protecting public or team-session endpoints", () => {
@@ -361,6 +382,20 @@ describe("proxy route context", () => {
 
     expect(response.status).toBe(308);
     expect(new URL(response.headers.get("location") ?? "http://invalid").pathname).toBe("/");
+  });
+
+  it("redirects the old admin console path before Clerk protection", async () => {
+    const response = await proxy(
+      new NextRequest("http://localhost/admin/godmode?tab=advanced"),
+      {} as never,
+    );
+
+    if (!response) throw new Error("Admin console redirect response is missing");
+
+    expect(response.status).toBe(308);
+    expect(new URL(response.headers.get("location") ?? "http://invalid").toString())
+      .toBe("http://localhost/admin/console?tab=advanced");
+    expect(clerkContextRequestMock).not.toHaveBeenCalled();
   });
 
   it("keeps anonymous public map reads on the normal Next response path", async () => {

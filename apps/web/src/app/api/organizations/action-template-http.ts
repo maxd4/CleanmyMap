@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ActionTemplateServiceError } from "@/lib/organizations/action-templates";
 
 export function actionTemplateJson(body: unknown, status = 200) {
+  // Justification: template responses are scoped to the authenticated session and must never be cached.
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 

@@ -48,6 +48,7 @@ export async function POST(request: Request) {
         notificationStatus: "not_retried",
         deletionProcessed: false,
         message: "La demande était déjà enregistrée. Son traitement doit encore être confirmé séparément.",
+// Justification: keep this private response out of shared cache.
       }, { status: 200, headers: { "Cache-Control": "no-store" } });
     }
 
@@ -91,6 +92,7 @@ export async function POST(request: Request) {
       message: notificationStatus === "sent"
         ? "Demande enregistrée. La suppression n’a pas été effectuée et doit être traitée séparément."
         : "Demande enregistrée. La notification a échoué et un traitement manuel est nécessaire. Aucune suppression n’a été effectuée.",
+// Justification: keep this private response out of shared cache.
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return handleApiError(error, "POST /api/account/deletion-request/confirm");

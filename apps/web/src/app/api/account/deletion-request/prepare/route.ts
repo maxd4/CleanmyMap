@@ -24,6 +24,7 @@ export async function POST(request: Request) {
       userClerkId: access.actor.userId,
       sessionId: access.actor.sessionId,
     });
+// Justification: keep this private response out of shared cache.
     return NextResponse.json({ ...challenge, operation: parsed.data.operation }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return handleApiError(error, "POST /api/account/deletion-request/prepare");

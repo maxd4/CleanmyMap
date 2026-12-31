@@ -5,6 +5,7 @@ import { duplicateActionTemplate } from "@/lib/organizations/action-templates";
 import { actionTemplateFailure, actionTemplateJson, readActionTemplateRequestBody } from "../../../../action-template-http";
 
 export const runtime = "nodejs";
+// Justification: each request evaluates the current authenticated session and organization scope.
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ organizationId: string; templateId: string }> };
@@ -15,6 +16,7 @@ export async function POST(request: Request, context: Context) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) return actionTemplateJson({ error: "Connexion requise." }, 401);
   const rate = await enforceServerRateLimitForAuthenticatedUser(request, access.userId, { limit: 10, window: 60 });
+// Justification: keep this private response out of shared cache.
   if (rate) { rate.headers.set("Cache-Control", "private, no-store"); return rate; }
   const params = paramsSchema.safeParse(await context.params);
   const rawBody = await readActionTemplateRequestBody(request);
