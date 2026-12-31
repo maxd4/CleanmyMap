@@ -80,7 +80,19 @@ function LegendGroup({ id, title, intro, items, showThreshold = true }: { id: st
   );
 }
 
-export function MapGeometryLegend({ scoreScope = "global", displayMode = "projected_today" }: { scoreScope?: PollutionScoreScope; displayMode?: CurrentPlaceStateMode }) {
+export function MapGeometryLegend({
+  scoreScope = "global",
+  displayMode = "projected_today",
+  worldViewEnabled = false,
+  onWorldViewToggle,
+  locale = "fr",
+}: {
+  scoreScope?: PollutionScoreScope;
+  displayMode?: CurrentPlaceStateMode;
+  worldViewEnabled?: boolean;
+  onWorldViewToggle?: () => void;
+  locale?: "fr" | "en";
+}) {
   const isDepartmentScope = scoreScope === "department";
   const readingLabel = isDepartmentScope ? "Comparaison départementale" : displayMode === "observed" ? "Pollution observée" : "Estimation de la pollution";
   const readingIntro = isDepartmentScope
@@ -98,6 +110,19 @@ export function MapGeometryLegend({ scoreScope = "global", displayMode = "projec
           <p className="text-sm font-medium leading-snug text-slate-600">{readingIntro}</p>
         </div>
       </div>
+
+      {onWorldViewToggle ? (
+        <button
+          type="button"
+          aria-pressed={worldViewEnabled}
+          onClick={onWorldViewToggle}
+          className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-sky-300 bg-white px-4 py-2 text-sm font-semibold text-sky-900 shadow-sm transition hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2"
+        >
+          {locale === "en"
+            ? worldViewEnabled ? "Return to territory" : "View world"
+            : worldViewEnabled ? "Revenir au territoire" : "Voir le monde"}
+        </button>
+      ) : null}
 
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Catégories principales de la légende">
         <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundImage: `linear-gradient(90deg, ${ACTION_POLLUTION_COLOR_STOPS.map((stop) => resolveDynamicColor(stop.threshold)).join(", ")})` }} /><span className="min-w-0">Bleu → noir · {readingLabel}</span></div>

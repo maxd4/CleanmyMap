@@ -16,6 +16,7 @@ import { CmmFeedback } from "@/components/ui/cmm-feedback";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmSkeleton } from "@/components/ui/cmm-skeleton";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
+import type { MapTerritoryReference } from "@/lib/geo/map-viewport-bounds";
 import { HOMEPAGE_MAP_VIEWPORT } from "@/components/actions/actions-map-canvas.utils";
 import { useInViewOnce } from "@/components/ui/use-in-view-once";
 import { useActionsMapViewport } from "./use-actions-map-viewport";
@@ -48,6 +49,7 @@ type ActionsMapFeedContentProps = {
   viewportRequest?: MapViewportState | null;
   viewportRequestKey?: number;
   recenterViewport?: MapViewportState | null;
+  territoryReference?: MapTerritoryReference | null;
   isInitialViewportResolved?: boolean;
   initialViewportError?: Error | null;
   onRetryInitialViewport?: () => void;
@@ -203,6 +205,7 @@ function ActionsMapFeedFrame({
   viewportRequest = null,
   viewportRequestKey = 0,
   recenterViewport = null,
+  territoryReference,
   isInitialViewportResolved = true,
   initialViewportError = null,
   onRetryInitialViewport,
@@ -252,6 +255,7 @@ function ActionsMapFeedFrame({
     viewportRequest,
     viewportRequestKey,
     recenterViewport,
+    territoryReference,
     isInitialViewportResolved,
     tone,
     onViewportChange,

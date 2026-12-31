@@ -85,6 +85,7 @@ function useActionsMapPageModel() {
   const [displayMode, setDisplayMode] = useState<CurrentPlaceStateMode>("projected_today");
   const {
     viewport: mapViewport,
+    territoryReference,
     viewportRequest,
     viewportRequestKey,
     recenterViewport,
@@ -123,6 +124,7 @@ function useActionsMapPageModel() {
     displayMode,
     setDisplayMode,
     mapViewport,
+    territoryReference,
     viewportRequest,
     viewportRequestKey,
     recenterViewport,
@@ -175,6 +177,7 @@ function ActionsMapPageView({
     displayMode,
     setDisplayMode,
     mapViewport,
+    territoryReference,
     viewportRequest,
     viewportRequestKey,
     recenterViewport,
@@ -236,6 +239,7 @@ function ActionsMapPageView({
             onCategoryToggle={handleCategoryToggle}
             mapExportTargetRef={mapExportTargetRef}
             initialViewport={mapViewport}
+            territoryReference={territoryReference}
             isInitialViewportResolved={isInitialViewportResolved}
             viewportRequest={viewportRequest}
             viewportRequestKey={viewportRequestKey}

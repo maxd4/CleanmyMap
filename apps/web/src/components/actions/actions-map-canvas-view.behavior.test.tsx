@@ -9,11 +9,18 @@ const reloadMock = vi.hoisted(() => vi.fn());
 const toggleLayerMock = vi.hoisted(() => vi.fn());
 const setBasemapModeMock = vi.hoisted(() => vi.fn());
 const heatmapModuleLoadMock = vi.hoisted(() => vi.fn());
+const leafletMapMock = vi.hoisted(() => ({
+  setMaxBounds: vi.fn(),
+  setMinZoom: vi.fn(),
+  getBoundsZoom: vi.fn(() => 8),
+  panInsideBounds: vi.fn(),
+}));
 
 vi.mock("react-leaflet", () => ({
   MapContainer: ({ children, ...props }: { children: React.ReactNode; center: unknown }) => <div data-testid="map-container" data-center={JSON.stringify(props.center)}>{children}</div>,
   LayerGroup: ({ children }: { children: React.ReactNode }) => <div data-testid="layer-group">{children}</div>,
   TileLayer: () => <div data-testid="tile-layer" />,
+  useMap: () => leafletMapMock,
 }));
 vi.mock("./map/controls/map-controls", () => ({
   MapControls: () => <div data-testid="map-controls" />,
@@ -25,7 +32,11 @@ vi.mock("./map/selection/action-selection-panel", () => ({
   ActionSelectionPanel: () => <div data-testid="selection-panel" />,
 }));
 vi.mock("./map/layers/map-geometry-legend", () => ({
-  MapGeometryLegend: () => <div data-testid="geometry-legend" />,
+  MapGeometryLegend: ({ worldViewEnabled, onWorldViewToggle }: { worldViewEnabled: boolean; onWorldViewToggle: () => void }) => (
+    <button data-testid="geometry-legend" aria-pressed={worldViewEnabled} onClick={onWorldViewToggle}>
+      {worldViewEnabled ? "Return to territory" : "View world"}
+    </button>
+  ),
 }));
 vi.mock("./map/filters/actions-map-filter-controls", () => ({
   ActionsMapFilterControls: () => <div data-testid="filter-controls" />,
@@ -126,9 +137,25 @@ afterEach(() => {
   root = null;
   host = null;
   vi.clearAllMocks();
+  leafletMapMock.getBoundsZoom.mockReturnValue(8);
 });
 
 describe("ActionsMapCanvasView behavior", () => {
+  it("releases and restores the territory bounds from the legend toggle", () => {
+    const mounted = mount({ activePanel: "legend", territoryReference: null });
+    const button = mounted.querySelector<HTMLButtonElement>('[data-testid="geometry-legend"]');
+    expect(button?.getAttribute("aria-pressed")).toBe("false");
+    expect(leafletMapMock.setMaxBounds).toHaveBeenLastCalledWith([[48.1, 1.4], [49.25, 3.6]]);
+
+    act(() => button?.click());
+    expect(button?.getAttribute("aria-pressed")).toBe("true");
+    expect(leafletMapMock.setMaxBounds).toHaveBeenLastCalledWith([[-85, -180], [85, 180]]);
+
+    act(() => button?.click());
+    expect(button?.getAttribute("aria-pressed")).toBe("false");
+    expect(leafletMapMock.setMaxBounds).toHaveBeenLastCalledWith([[48.1, 1.4], [49.25, 3.6]]);
+  });
+
   it("keeps Plastic Origins suspended in the display panel and does not activate the layer", () => {
     const mounted = mount();
     expect(mounted.textContent).toContain("Calque historique Plastic Origins désactivé.");

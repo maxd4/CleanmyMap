@@ -8,6 +8,7 @@ import type {ActionsMapDateScope,ActionsMapFilters} from "./map/filters/actions-
 import { type MarkerCategory } from "./map-marker-categories";
 import type { ActionContextFilter } from "@/lib/actions/action-context";
 import type {MapViewportState} from "@/lib/geo/map-viewport";
+import type { MapTerritoryReference } from "@/lib/geo/map-viewport-bounds";
 import type {ActionsMapPresentation} from "./map-feed/map-feed.types";
 import { ActionsMapCanvasView } from "./actions-map-canvas-view";
 import { resolveActionsMapCanvasTheme } from "./actions-map-canvas-model";
@@ -26,6 +27,7 @@ type ActionsMapCanvasProps = {
   onViewportChange?: (viewport: MapViewportState) => void;
   onViewportInteraction?: () => void;
   initialViewport?: MapViewportState | null;
+  territoryReference?: MapTerritoryReference | null;
   viewportRequest?: MapViewportState | null;
   viewportRequestKey?: number;
   recenterViewport?: MapViewportState | null;
@@ -77,6 +79,7 @@ function ActionsMapCanvasComposition({ props, state, theme, tone }: {
     isHomepagePreview={isHomepagePreview}
     isMinimalPreview={isMinimalPreview}
     mapCenter={mapCenter}
+    territoryReference={props.territoryReference}
     mapZoom={mapZoom}
     fullViewport={props.fullViewport ?? false}
     mapShellClasses={theme.mapShellClasses}

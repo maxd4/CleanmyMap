@@ -7,6 +7,7 @@ import type {
 } from "@/lib/actions/types";
 import type { MarkerCategory } from "@/components/actions/map-marker-categories";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
+import type { MapTerritoryReference } from "@/lib/geo/map-viewport-bounds";
 import type { RefObject } from "react";
 import type { RepollutionDatasetCompleteness } from "@/lib/actions/pollution/local-repollution-calibration";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
@@ -34,6 +35,7 @@ type ActionsMapCanvasProps = {
   onViewportChange?: (viewport: MapViewportState) => void;
   onViewportInteraction?: () => void;
   initialViewport?: MapViewportState | null;
+  territoryReference?: MapTerritoryReference | null;
   viewportRequest?: MapViewportState | null;
   viewportRequestKey?: number;
   recenterViewport?: MapViewportState | null;
@@ -55,6 +57,7 @@ export type ActionsMapCanvasComponent = ComponentType<ActionsMapCanvasProps>;
 export type ActionsMapLayoutCommonProps = Pick<
   ActionsMapCanvasProps,
   | "recenterViewport"
+  | "territoryReference"
   | "scoreScope"
   | "onScoreScopeChange"
   | "displayMode"

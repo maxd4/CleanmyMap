@@ -95,4 +95,21 @@ describe("MapGeometryLegend", () => {
     );
     expect(markup).not.toContain("projection");
   });
+
+  it("renders an accessible territory toggle in French and English", () => {
+    const french = renderToStaticMarkup(<MapGeometryLegend onWorldViewToggle={() => undefined} />);
+    expect(french).toContain('type="button"');
+    expect(french).toContain('aria-pressed="false"');
+    expect(french).toContain("Voir le monde");
+    expect(french).toContain('focus-visible:ring-2');
+
+    const frenchActive = renderToStaticMarkup(<MapGeometryLegend worldViewEnabled onWorldViewToggle={() => undefined} />);
+    expect(frenchActive).toContain('aria-pressed="true"');
+    expect(frenchActive).toContain("Revenir au territoire");
+
+    const english = renderToStaticMarkup(<MapGeometryLegend locale="en" onWorldViewToggle={() => undefined} />);
+    expect(english).toContain("View world");
+    const englishActive = renderToStaticMarkup(<MapGeometryLegend locale="en" worldViewEnabled onWorldViewToggle={() => undefined} />);
+    expect(englishActive).toContain("Return to territory");
+  });
 });

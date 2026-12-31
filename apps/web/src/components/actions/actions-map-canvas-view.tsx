@@ -1,8 +1,8 @@
 "use client";
 
-import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import dynamic from "next/dynamic";
-import { LayerGroup, MapContainer, TileLayer } from "react-leaflet";
+import { LayerGroup, MapContainer, TileLayer, useMap } from "react-leaflet";
 import type { ActionMapItem } from "@/lib/actions/types";
 import type { CurrentPlaceStateMode, CurrentPlaceStateViews } from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
@@ -24,6 +24,7 @@ import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 import type { ShapeBasemapMode } from "./map/layers/map-layers.shared";
 import { ActionsMapCanvasStyles } from "./actions-map-canvas-styles";
 import { ActionsMapCanvasViewport } from "./actions-map-canvas-viewport";
+import { resolveMapViewportBounds, type MapTerritoryReference } from "@/lib/geo/map-viewport-bounds";
 import type { PlasticOriginsDataState } from "@/lib/plastic-origins/use-plastic-origins-data";
 import { PLASTIC_ORIGINS_LAYER_BLOCK_REASON, PLASTIC_ORIGINS_LAYER_ENABLED } from "@/lib/plastic-origins/contract";
 import type { ParisHeatmapPilotMode } from "@/lib/geo/paris-heatmap-pilot";
@@ -37,6 +38,8 @@ type ActionsMapCanvasControlsProps = {
   isMinimalPreview: boolean;
   activePanel: "filter" | "display" | "legend" | null;
   setActivePanel: Dispatch<SetStateAction<"filter" | "display" | "legend" | null>>;
+  worldViewEnabled?: boolean;
+  onWorldViewToggle?: () => void;
   filters?: ActionsMapFilters;
   onZoneQueryChange?: (zoneQuery: string) => void;
   onDateScopeChange?: (dateScope: ActionsMapDateScope) => void;
@@ -197,11 +200,27 @@ function ActionsMapCanvasControls(props: ActionsMapCanvasControlsProps) {
       {!isMinimalPreview && activePanel === "display" ? <ActionsMapCanvasDisplayPanel {...displayPanelProps} /> : null}
       {!isMinimalPreview && activePanel === "legend" ? (
         <div id="actions-map-legend-panel" className="absolute left-3 right-3 top-28 z-[1000] max-h-[calc(100%-8rem)] overflow-y-auto sm:left-auto sm:right-3 sm:top-16 sm:max-h-[calc(100%-5rem)]" role="region" aria-label="Légende de la carte">
-          <MapGeometryLegend scoreScope={displayPanelProps.scoreScope} displayMode={displayPanelProps.displayMode} />
+          <MapGeometryLegend
+            scoreScope={displayPanelProps.scoreScope}
+            displayMode={displayPanelProps.displayMode}
+            worldViewEnabled={displayPanelProps.worldViewEnabled}
+            onWorldViewToggle={displayPanelProps.onWorldViewToggle}
+          />
         </div>
       ) : null}
     </>
   );
+}
+
+function ActionsMapTerritoryBounds({ bounds }: { bounds: ReturnType<typeof resolveMapViewportBounds> | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!bounds) return;
+    map.setMaxBounds(bounds);
+    map.setMinZoom(map.getBoundsZoom(bounds));
+    map.panInsideBounds(bounds, { animate: false });
+  }, [bounds, map]);
+  return null;
 }
 
 export type ActionsMapCanvasViewProps = {
@@ -209,6 +228,7 @@ export type ActionsMapCanvasViewProps = {
   isMinimalPreview: boolean;
   mapCenter: MapViewportState["center"];
   mapZoom: number;
+  territoryReference?: MapTerritoryReference | null;
   fullViewport: boolean;
   mapShellClasses: string;
   mapCanvasClass: string;
@@ -245,6 +265,7 @@ export function ActionsMapCanvasView({
   isMinimalPreview,
   mapCenter,
   mapZoom,
+  territoryReference,
   fullViewport,
   mapShellClasses,
   mapCanvasClass,
@@ -275,11 +296,42 @@ export function ActionsMapCanvasView({
   predictiveHeatmapMode,
   setPredictiveHeatmapMode,
 }: ActionsMapCanvasViewProps) {
+  const [worldViewEnabled, setWorldViewEnabled] = useState(false);
+  const territorialBoundsEnabled = territoryReference !== undefined && !isHomepagePreview;
+  const mapBounds = territorialBoundsEnabled
+    ? resolveMapViewportBounds(territoryReference, worldViewEnabled)
+    : null;
   return (
     <div className={cn("relative overflow-hidden rounded-[2rem]", mapShellClasses, isMinimalPreview && "h-full rounded-none border-0 bg-transparent shadow-none ring-0", className)}>
-      <ActionsMapCanvasControls {...controls} isMinimalPreview={isMinimalPreview} activePanel={activePanel} setActivePanel={setActivePanel} predictiveHeatmapMode={predictiveHeatmapMode} setPredictiveHeatmapMode={setPredictiveHeatmapMode} />
-      <MapContainer {...CMM_LEAFLET_MAP_OPTIONS} center={mapCenter} zoom={mapZoom} scrollWheelZoom zoomControl={!isHomepagePreview} className={isMinimalPreview ? cn("h-full min-h-[18rem] w-full", mapCanvasClass, fullViewport ? "min-h-full" : null) : fullViewport ? `h-[100dvh] min-h-[100dvh] w-full ${mapCanvasClass}` : `h-[68vh] min-h-[34rem] w-full md:h-[74vh] md:min-h-[42rem] ${mapCanvasClass}`}>
-        <ActionsMapCanvasViewport viewportRequest={viewportRequest} viewportRequestKey={viewportRequestKey} onViewportChange={onViewportChange} onViewportInteraction={onViewportInteraction} />
+      <ActionsMapCanvasControls
+        {...controls}
+        worldViewEnabled={worldViewEnabled}
+        onWorldViewToggle={territorialBoundsEnabled ? () => setWorldViewEnabled((enabled) => !enabled) : undefined}
+        isMinimalPreview={isMinimalPreview}
+        activePanel={activePanel}
+        setActivePanel={setActivePanel}
+        predictiveHeatmapMode={predictiveHeatmapMode}
+        setPredictiveHeatmapMode={setPredictiveHeatmapMode}
+      />
+      <MapContainer
+        {...CMM_LEAFLET_MAP_OPTIONS}
+        center={mapCenter}
+        zoom={mapZoom}
+        scrollWheelZoom
+        zoomControl={!isHomepagePreview}
+        className={isMinimalPreview
+          ? cn("h-full min-h-[18rem] w-full", mapCanvasClass, fullViewport ? "min-h-full" : null)
+          : fullViewport
+            ? `h-[100dvh] min-h-[100dvh] w-full ${mapCanvasClass}`
+            : `h-[68vh] min-h-[34rem] w-full md:h-[74vh] md:min-h-[42rem] ${mapCanvasClass}`}
+      >
+        <ActionsMapCanvasViewport
+          viewportRequest={viewportRequest}
+          viewportRequestKey={viewportRequestKey}
+          onViewportChange={onViewportChange}
+          onViewportInteraction={onViewportInteraction}
+        />
+        <ActionsMapTerritoryBounds bounds={mapBounds} />
         {!isMinimalPreview ? <MapControls center={logicalRecenterViewport.center} zoom={logicalRecenterViewport.zoom} variant="immersive" tone={tone} position="right" /> : null}
         <TileLayer attribution={CARTO_BASEMAPS[isMinimalPreview ? "light" : basemapMode].attribution} url={CARTO_BASEMAPS[isMinimalPreview ? "light" : basemapMode].url} crossOrigin="anonymous" />
         <LayerGroup>

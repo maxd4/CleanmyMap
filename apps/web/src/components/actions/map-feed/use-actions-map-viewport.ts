@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
+import type { MapTerritoryReference } from "@/lib/geo/map-viewport-bounds";
 import {
   createActionsMapViewport,
 } from "@/components/actions/actions-map-canvas.utils";
@@ -138,6 +139,7 @@ function useActionsMapInitialGeolocation(params: {
     reference: MapReferencePoint | null,
     stableFallback: MapViewportState | null | undefined,
   ) => Promise<void>;
+  setTerritoryReference: (reference: MapTerritoryReference) => void;
 }): void {
   const {
     fallbackViewport,
@@ -148,6 +150,7 @@ function useActionsMapInitialGeolocation(params: {
     hasStartedInitialResolutionRef,
     queueFallbackViewport,
     applyAutomaticViewport,
+    setTerritoryReference,
   } = params;
   useEffect(() => {
     isMountedRef.current = true;
@@ -183,6 +186,7 @@ function useActionsMapInitialGeolocation(params: {
           latitude: Number(position.coords.latitude.toFixed(6)),
           longitude: Number(position.coords.longitude.toFixed(6)),
         };
+        setTerritoryReference(gpsReference);
         const reference = selectMapReferencePoint(gpsReference, null);
         if (reference) {
           void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ applyAutomaticViewport(
@@ -204,6 +208,7 @@ function useActionsMapInitialGeolocation(params: {
     isMountedRef,
     queueFallbackViewport,
     resolutionAttempt,
+    setTerritoryReference,
     useRemoteFallback,
   ]);
 }
@@ -342,6 +347,7 @@ export function useActionsMapViewport(
     fallbackViewport !== undefined,
   );
   const [initialViewportError, setInitialViewportError] = useState<Error | null>(null);
+  const [territoryReference, setTerritoryReference] = useState<MapTerritoryReference | null>(null);
   const [resolutionAttempt, setResolutionAttempt] = useState(0);
   const hasReceivedInitialViewportReportRef = useRef(false);
   const hasManualViewportChangeRef = useRef(false);
@@ -421,6 +427,7 @@ export function useActionsMapViewport(
     hasStartedInitialResolutionRef,
     queueFallbackViewport,
     applyAutomaticViewport,
+    setTerritoryReference,
   });
 
   const handleManualViewportInteraction = useCallback(() => {
@@ -448,6 +455,7 @@ export function useActionsMapViewport(
     isInitialViewportResolved,
     hasInitialPublicActions,
     initialViewportError,
+    territoryReference,
     retryInitialViewport,
     handleManualViewportInteraction,
     handleViewportChange,
