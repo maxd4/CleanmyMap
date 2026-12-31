@@ -10,7 +10,7 @@
       "proofs": [
         {
           "path": "apps/web/supabase/tests/sec-002-profile-consent-boundary.pgtap.sql",
-          "sha256": "145cc51e57d7fc15a99876a7aad7103fe4deeac0a975c447b8c94d8803d20cee"
+          "sha256": "bf9007a54058ebe0d55a47a19f59d764c3bb01c5762b61ef2ae5df3041eef45e"
         }
       ]
     },

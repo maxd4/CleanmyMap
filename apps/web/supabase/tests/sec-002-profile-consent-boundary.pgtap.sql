@@ -28,20 +28,48 @@ select ok(
 );
 
 set local role authenticated;
-select throws_ok(
-  $$update public.profiles set leaderboard_public_opt_in = true where false$$,
+do $$
+declare
+  update_sqlstate text := '00000';
+begin
+  begin
+    update public.profiles
+    set leaderboard_public_opt_in = true
+    where false;
+  exception when others then
+    get stacked diagnostics update_sqlstate = returned_sqlstate;
+  end;
+  perform set_config('sec002.authenticated_update_sqlstate', update_sqlstate, true);
+end;
+$$;
+reset role;
+select is(
+  current_setting('sec002.authenticated_update_sqlstate', true),
   '42501',
   'authenticated direct consent update is rejected'
 );
-reset role;
 
 set local role anon;
-select throws_ok(
-  $$update public.profiles set leaderboard_public_opt_in = true where false$$,
+do $$
+declare
+  update_sqlstate text := '00000';
+begin
+  begin
+    update public.profiles
+    set leaderboard_public_opt_in = true
+    where false;
+  exception when others then
+    get stacked diagnostics update_sqlstate = returned_sqlstate;
+  end;
+  perform set_config('sec002.anon_update_sqlstate', update_sqlstate, true);
+end;
+$$;
+reset role;
+select is(
+  current_setting('sec002.anon_update_sqlstate', true),
   '42501',
   'anon direct consent update is rejected'
 );
-reset role;
 
 select is(
   (select count(*)::integer from public.profiles where leaderboard_public_opt_in is true),
