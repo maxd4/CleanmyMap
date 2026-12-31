@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { validateQuestQuotaRecord } from "./quest-quota-registry";
 import {
   QUEST_BADGE_THRESHOLDS,
   QUEST_DEFAULT_TOTAL_ITEMS,
@@ -10,7 +11,6 @@ import {
   type QuestHintUnlockDecision,
   type QuestItemDefinition,
   type QuestPhaseTwoGateStatus,
-  type QuestQuotaRecord,
   type QuestSlotSummaryDTO,
   type QuestSummaryDTO,
   type QuestUserItemRecord,
@@ -227,20 +227,4 @@ export function buildQuestSummaryProjection(params: {
   };
 }
 
-export function validateQuestQuotaRecord(record: QuestQuotaRecord): {
-  valid: boolean;
-  errors: string[];
-} {
-  const errors: string[] = [];
-  if (!record.mechanicCode.trim()) errors.push("mechanicCode is required");
-  if (!record.supabaseSummary.trim()) errors.push("supabaseSummary is required");
-  if (!record.vercelSummary.trim()) errors.push("vercelSummary is required");
-  if (!record.boundsSummary.trim()) errors.push("boundsSummary is required");
-  if (
-    record.profile === "heavy_exception" &&
-    (!record.exceptionJustification || !record.exceptionJustification.trim())
-  ) {
-    errors.push("heavy_exception requires exceptionJustification");
-  }
-  return { valid: errors.length === 0, errors };
-}
+export { validateQuestQuotaRecord };
