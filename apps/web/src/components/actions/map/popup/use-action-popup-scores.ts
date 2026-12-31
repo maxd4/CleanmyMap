@@ -18,6 +18,7 @@ import {
 } from "../scores/pollution-score-scope";
 import { getScoreReading, type ScoreReading } from "./action-popup-content.helpers";
 import { useActionPollutionScoreReferences } from "../scores/action-pollution-score-references-context";
+import { ACTION_COLOR_REASON_LABELS, resolveActionColorReason } from "@/components/actions/map-marker-categories";
 
 type UseActionPopupScoresParams = {
   item: ActionMapItem;
@@ -39,6 +40,7 @@ type UseActionPopupScoresResult = {
   scoreLoading: boolean;
   scoreSourceLabel: string;
   scoreUnavailable: boolean;
+  scoreUnavailableReason: string | null;
   globalScore: ScopedActionPollutionScore | null;
   departmentScore: ScopedActionPollutionScore | null;
 };
@@ -116,8 +118,14 @@ export function useActionPopupScores({
   const scopedActionScore = scoreScope === "department"
     ? departmentActionScore
     : globalActionScore;
-  const scoreLoading = hasPollution && isLoading && !references;
   const isAction = mapItemType(item) === "action";
+  const colorReason = resolveActionColorReason(item, references, {
+    scoreScope,
+    displayMode,
+    currentPlaceState,
+    referencesLoading: isLoading && !references,
+  });
+  const scoreLoading = hasPollution && colorReason === "loading";
   const isScoreUnavailable = isAction && scopedActionScore?.score === null && !scoreLoading;
   const scoreValues = resolvePopupScoreValues({
     isAction,
@@ -134,6 +142,7 @@ export function useActionPopupScores({
     scoreLoading,
     scoreSourceLabel: resolveScoreSourceLabel({ hasPollution, scoreLoading, isScoreUnavailable, scoreScope, error }),
     scoreUnavailable: isScoreUnavailable,
+    scoreUnavailableReason: colorReason ? ACTION_COLOR_REASON_LABELS[colorReason] : null,
     globalScore: globalActionScore,
     departmentScore: departmentActionScore,
   };

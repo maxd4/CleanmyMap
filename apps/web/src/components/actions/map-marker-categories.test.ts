@@ -10,6 +10,8 @@ import {
   resolveInfrastructureNeed,
   resolveDynamicColor,
   resolveActionCollectionColorExclusion,
+  resolveActionColorReason,
+  ACTION_COLOR_REASON_LABELS,
 } from "./map-marker-categories";
 import type { PollutionScoreReferences } from "@/lib/actions/pollution/pollution-score";
 
@@ -89,6 +91,18 @@ describe("map marker categories", () => {
     const item = buildItem({ waste_kg: 0.001, cigarette_butts: null });
     expect(resolveActionCollectionColorExclusion(item)).toBeNull();
     expect(classifyPollutionColor(item, references, { displayMode: "observed" })).toBe("blue");
+  });
+
+  it("keeps loading distinct from absent references and explicit collection exclusions", () => {
+    const positive = buildItem({ waste_kg: 0.001, cigarette_butts: null });
+    expect(resolveActionColorReason(positive, null, { referencesLoading: true })).toBe("loading");
+    expect(deriveMarkerCategories(positive, null, { referencesLoading: true })).toEqual([]);
+    expect(isVisibleWithCategoryFilter(positive, { ...DEFAULT_VISIBLE_CATEGORIES, unavailable: false }, null, { referencesLoading: true })).toBe(true);
+    expect(resolveActionColorReason(buildItem({ waste_kg: 0, cigarette_butts: null }), null, { referencesLoading: true })).toBe("zero_collection");
+    expect(resolveActionColorReason(positive)).toBe("reference_unavailable");
+    expect(ACTION_COLOR_REASON_LABELS.measurements_missing).toBe("Mesures absentes");
+    expect(ACTION_COLOR_REASON_LABELS.zero_collection).toBe("Collecte nulle déclarée");
+    expect(ACTION_COLOR_REASON_LABELS.reference_unavailable).toBe("Référence indisponible");
   });
 
   it("keeps a missing V2 reference explicitly unavailable", () => {

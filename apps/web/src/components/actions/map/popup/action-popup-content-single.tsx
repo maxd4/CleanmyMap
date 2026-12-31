@@ -166,6 +166,7 @@ function SingleActionPopupView({
         currentPlaceState={currentPlaceState}
         scoreScope={scoreScope}
         scoreUnavailable={scores.scoreUnavailable}
+        scoreUnavailableReason={scores.scoreUnavailableReason}
         globalScore={scores.globalScore}
         departmentScore={scores.departmentScore}
         departmentName={contract?.location.departmentName ?? null}

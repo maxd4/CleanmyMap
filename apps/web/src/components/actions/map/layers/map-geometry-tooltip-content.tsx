@@ -22,7 +22,7 @@ export type GeometryTooltipReading = {
   displayMode?: "observed" | "projected_today";
   displaySource?: "observed" | "projected" | "historical";
   displayedScore?: number | null;
-  displayedScoreKind?: "measured" | "projected" | "unavailable";
+  displayedScoreKind?: "measured" | "projected" | "unavailable" | "loading";
   displayedStateLabel?: string;
   displayedDate?: string;
 };
@@ -41,7 +41,7 @@ function CurrentDisplaySummary({ reading }: { reading: GeometryTooltipReading })
   const dateLabel = reading.displaySource === "projected"
     ? "Projeté aujourd’hui · dernière observation le " + date
     : "Observé le " + date;
-  const scoreLabel = reading.displayedScoreKind === "unavailable"
+  const scoreLabel = reading.displayedScoreKind === "unavailable" || reading.displayedScoreKind === "loading"
     ? reading.displayedStateLabel ?? "Niveau non quantifié"
     : (reading.displayedStateLabel ?? "Pollution observée") + " : " + formatScorePercent(Math.round(reading.displayedScore ?? 0));
 

@@ -27,6 +27,7 @@ export type ActionPopupContentActionHeaderProps = {
   actionProjection: ActionPollutionProjectionPresentation | null;
   scoreScope: PollutionScoreScope;
   scoreUnavailable: boolean;
+  scoreUnavailableReason?: string | null;
   globalScore?: ScopedActionPollutionScore | null;
   departmentScore?: ScopedActionPollutionScore | null;
   departmentName?: string | null;

@@ -47,9 +47,10 @@ export function deriveActionsMapCategoryCounts(
   references: PollutionScoreReferences | null | undefined,
   scoreScope: PollutionScoreScope,
   displayMode: CurrentPlaceStateMode,
+  referencesLoading = false,
 ) {
   return sourceItems.reduce<Partial<Record<MarkerCategory, number>>>((counts, item) => {
-    for (const category of deriveMarkerCategories(item, references, { scoreScope, displayMode })) {
+    for (const category of deriveMarkerCategories(item, references, { scoreScope, displayMode, referencesLoading })) {
       counts[category] = (counts[category] ?? 0) + 1;
     }
     return counts;

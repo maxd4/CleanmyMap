@@ -114,6 +114,16 @@ export type MarkerCategoryResolutionOptions = {
  scoreScope?: PollutionScoreScope;
  now?: string | Date | number;
  currentPlaceState?: CurrentPlaceState | null;
+ referencesLoading?: boolean;
+};
+
+type ActionColorReason = "measurements_missing" | "zero_collection" | "reference_unavailable" | "loading";
+
+export const ACTION_COLOR_REASON_LABELS: Record<ActionColorReason, string> = {
+ measurements_missing: "Mesures absentes",
+ zero_collection: "Collecte nulle déclarée",
+ reference_unavailable: "Référence indisponible",
+ loading: "Référence en cours de chargement",
 };
 
 /** Presentation only: a score rounded to zero is not a zero collection. */
@@ -127,6 +137,18 @@ export function resolveActionCollectionColorExclusion(
    return "zero_collection";
  }
  return null;
+}
+
+export function resolveActionColorReason(
+ item: ActionMapItem,
+ references?: PollutionScoreReferences | null,
+ options: MarkerCategoryResolutionOptions = {},
+): ActionColorReason | null {
+ if (mapItemType(item) !== "action") return null;
+ const collectionExclusion = resolveActionCollectionColorExclusion(item);
+ if (collectionExclusion) return collectionExclusion;
+ if (options.referencesLoading && !references) return "loading";
+ return resolveCategoryScore(item, references, options) === null ? "reference_unavailable" : null;
 }
 
 function resolveCategoryScore(
@@ -157,7 +179,7 @@ export function classifyPollutionColor(
  options: MarkerCategoryResolutionOptions = {},
 ): Exclude<MarkerCategory,"ashtray" |"bin" | "combo"> {
  if (mapItemType(item) === "clean_place") return"green";
- if (resolveActionCollectionColorExclusion(item) !== null) return"unavailable";
+ if (resolveActionColorReason(item, references, options) !== null) return"unavailable";
  const score = resolveCategoryScore(item, references, options);
  if (score === null) return"unavailable";
  if (score >= ACTION_POLLUTION_COLOR_THRESHOLDS.BLACK) return"black";
@@ -172,6 +194,7 @@ export function deriveMarkerCategories(
  references?: PollutionScoreReferences | null,
  options: MarkerCategoryResolutionOptions = {},
 ): MarkerCategory[] {
+ if (resolveActionColorReason(item, references, options) === "loading") return [];
  const categories: MarkerCategory[] = [classifyPollutionColor(item, references, options)];
  const infrastructureNeed = resolveInfrastructureNeed(item, references);
 
@@ -227,6 +250,7 @@ export function isVisibleWithCategoryFilter(
  references?: PollutionScoreReferences | null,
  options: MarkerCategoryResolutionOptions = {},
 ): boolean {
+ if (resolveActionColorReason(item, references, options) === "loading") return true;
  const categories = deriveMarkerCategories(item, references, options);
  return categories.some((category) => visibleCategories[category]);
 }

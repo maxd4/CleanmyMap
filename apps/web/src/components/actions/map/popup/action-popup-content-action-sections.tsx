@@ -145,6 +145,7 @@ function ActionPopupContentActionScoreNotice({
   scoreLoading,
   scoreScope,
   scoreUnavailable,
+  scoreUnavailableReason,
   isDisplayedProjection,
   actionProjection,
   scopedCurrentPlaceState,
@@ -154,6 +155,7 @@ function ActionPopupContentActionScoreNotice({
   | "scoreLoading"
   | "scoreScope"
   | "scoreUnavailable"
+  | "scoreUnavailableReason"
   | "isDisplayedProjection"
   | "actionProjection"
   | "scopedCurrentPlaceState"
@@ -163,13 +165,13 @@ function ActionPopupContentActionScoreNotice({
     <>
       <p className="cmm-text-caption font-semibold text-amber-700 dark:text-amber-300">
         {scoreLoading
-          ? "Référence du score en cours de chargement"
-          : scoreScope === "department"
-          ? scoreUnavailable
-            ? "Référence départementale insuffisante pour comparer cette action"
-            : "Score comparé aux actions du département"
+          ? scoreUnavailableReason ?? "Référence du score en cours de chargement"
           : scoreUnavailable
-          ? "Référence globale V2 indisponible pour comparer cette action"
+          ? scoreUnavailableReason ?? (scoreScope === "department"
+            ? "Référence départementale insuffisante pour comparer cette action"
+            : "Référence globale V2 indisponible pour comparer cette action")
+          : scoreScope === "department"
+          ? "Score comparé aux actions du département"
           : isDisplayedProjection
           ? "Estimation à partir des dernières données disponibles"
           : scopedCurrentPlaceState?.scoreKind === "unavailable"

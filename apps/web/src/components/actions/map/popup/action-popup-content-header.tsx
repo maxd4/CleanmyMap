@@ -51,6 +51,7 @@ export function ActionPopupContentHeader({
   actionProjection,
   displayMode,
   currentPlaceState = null, scoreScope = "global", scoreUnavailable = false,
+  scoreUnavailableReason = null,
   globalScore = null, departmentScore = null, departmentName = null,
   hasQuantifiedPollutionScore = true,
   compact = false,
@@ -122,6 +123,7 @@ export function ActionPopupContentHeader({
         actionProjection={actionProjection}
         scoreScope={scoreScope}
         scoreUnavailable={scoreUnavailable}
+        scoreUnavailableReason={scoreUnavailableReason}
         globalScore={globalScore}
         departmentScore={departmentScore}
         departmentName={departmentName}

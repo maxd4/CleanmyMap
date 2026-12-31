@@ -125,7 +125,8 @@ export function useMapFeedData({
   scoreScope = "global",
   displayMode = "projected_today",
 }: UseMapFeedDataParams) {
-  const { references: pollutionScoreReferences } = useActionPollutionScoreReferences();
+  const { references: pollutionScoreReferences, isLoading: pollutionReferencesLoading } = useActionPollutionScoreReferences();
+  const referencesLoading = pollutionReferencesLoading && !pollutionScoreReferences;
   const normalizedZoneQuery = useMemo(
     () => normalizeZoneQuery(zoneQuery),
     [zoneQuery],
@@ -193,7 +194,7 @@ export function useMapFeedData({
             item,
             visibleCategories,
             pollutionScoreReferences,
-            { scoreScope, displayMode },
+            { scoreScope, displayMode, referencesLoading },
           ) &&
           matchesZoneQuery(item, normalizedZoneQuery) &&
           matchesContextFilter(item, contextFilter) &&
@@ -204,6 +205,7 @@ export function useMapFeedData({
       displayMode,
       normalizedZoneQuery,
       pollutionScoreReferences,
+      referencesLoading,
       scoreScope,
       contextFilter,
       ploggingOnly,

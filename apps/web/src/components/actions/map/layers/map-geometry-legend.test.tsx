@@ -44,7 +44,8 @@ describe("MapGeometryLegend", () => {
     expect(markup).toContain("Lieu propre");
     expect(markup).toContain("Lieu déclaré propre");
     expect(markup).toContain("Signalement · sans score");
-    expect(markup).toContain("Score indisponible");
+    expect(markup).toContain("Mesures absentes · collecte nulle déclarée · référence indisponible");
+    expect(markup).toContain("Référence en cours de chargement");
     for (const jargon of ["clean_place", "Trash Spotter", "projection", "ne constitue pas"]) {
       expect(markup).not.toContain(jargon);
     }

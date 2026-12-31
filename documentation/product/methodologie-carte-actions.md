@@ -846,9 +846,18 @@ avec :
 - violet : niveau critique ;
 - noir : niveau extrême ;
 - vert : lieu explicitement propre uniquement ;
-- gris : action non classée, notamment lorsque les deux mesures sont absentes
-  ou lorsque la collecte déclarée est nulle (au moins un zéro, l'autre
-  mesure nulle ou absente). La valeur absente reste distincte du zéro.
+- gris : action non classée avec une raison explicite : « Mesures absentes »
+  lorsque les deux mesures sont absentes ; « Collecte nulle déclarée » dès
+  qu'au moins une mesure vaut zéro et qu'aucune mesure n'est positive ;
+  « Référence indisponible » lorsqu'une référence requise manque. La valeur
+  absente reste distincte du zéro.
+
+Une référence encore en chargement est un état transitoire distinct de
+« Référence indisponible ». Elle ne classe pas temporairement une mesure
+positive et ne transforme pas les mesures absentes ou nulles en état de
+chargement. Les points, formes, catégories, journal, popup, légende et preview
+homepage réutilisent les mêmes raisons. Les signalements Trash Spotter gardent
+leur signal indépendant.
 
 Cette exclusion concerne seulement la présentation cartographique. Une mesure
 strictement positive dont le score est arrondi à zéro conserve la

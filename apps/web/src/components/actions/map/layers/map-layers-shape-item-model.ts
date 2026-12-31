@@ -26,6 +26,7 @@ import {
   type ShapeBasemapMode,
 } from "./map-layers.shared";
 import type { GeometryTooltipReading } from "./map-geometry-tooltip-content";
+import { ACTION_COLOR_REASON_LABELS, resolveActionColorReason } from "@/components/actions/map-marker-categories";
 
 type ScoreModelInput = {
   item: ActionMapItem;
@@ -88,6 +89,8 @@ function resolveActionTooltipReading({
   globalActionScore,
   departmentActionScore,
   actionProjection,
+  references,
+  referencesLoading,
 }: {
   item: ActionMapItem;
   displayMode: CurrentPlaceStateMode;
@@ -96,6 +99,8 @@ function resolveActionTooltipReading({
   globalActionScore: ReturnType<typeof resolveActionPollutionScore> | null;
   departmentActionScore: ReturnType<typeof resolveActionPollutionScore> | null;
   actionProjection: ReturnType<typeof presentActionPollutionProjection> | null;
+  references?: PollutionScoreReferences | null;
+  referencesLoading: boolean;
 }): GeometryTooltipReading | undefined {
   if (!isActionMapItem(item) || !globalActionScore) {
     return undefined;
@@ -110,6 +115,12 @@ function resolveActionTooltipReading({
     actionProjection,
     globalActionScore,
   });
+  const colorReason = resolveActionColorReason(item, references, {
+    scoreScope,
+    displayMode,
+    currentPlaceState,
+    referencesLoading,
+  });
   const projectionFields = resolveProjectionFields(actionProjection, globalActionScore);
   return {
     scoreScope,
@@ -117,6 +128,10 @@ function resolveActionTooltipReading({
     ...projectionFields,
     displayMode: isGlobal ? displayMode : undefined,
     ...display,
+    ...(colorReason ? {
+      displayedScoreKind: colorReason === "loading" ? "loading" as const : "unavailable" as const,
+      displayedStateLabel: ACTION_COLOR_REASON_LABELS[colorReason],
+    } : {}),
     displayedDate: currentPlaceState?.date ?? mapItemObservedAt(item) ?? undefined,
     globalScore: globalActionScore.historicalScore,
     globalWasteScore: globalActionScore.wasteScore,
@@ -187,6 +202,8 @@ export function resolveShapeLayerScoreModel(input: ScoreModelInput) {
       globalActionScore,
       departmentActionScore,
       actionProjection,
+      references,
+      referencesLoading: referencesLoading && !references,
     }),
   };
 }

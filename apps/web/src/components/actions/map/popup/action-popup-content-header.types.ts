@@ -36,6 +36,7 @@ export type ActionPopupContentHeaderProps = {
   currentPlaceState?: CurrentPlaceState | null;
   scoreScope?: PollutionScoreScope;
   scoreUnavailable?: boolean;
+  scoreUnavailableReason?: string | null;
   globalScore?: ScopedActionPollutionScore | null;
   departmentScore?: ScopedActionPollutionScore | null;
   departmentName?: string | null;

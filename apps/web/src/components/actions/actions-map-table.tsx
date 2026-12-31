@@ -12,7 +12,7 @@ import {
  mapItemType,
 } from"@/lib/actions/data-contract";
 import { getGeometryPresentation } from "@/lib/actions/geometry/geometry-presentation";
-import { classifyPollutionColor } from"@/components/actions/map-marker-categories";
+import { ACTION_COLOR_REASON_LABELS, classifyPollutionColor, resolveActionColorReason } from"@/components/actions/map-marker-categories";
 import { useActionPollutionScoreReferences } from"./map/scores/action-pollution-score-references-context";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import type { CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
@@ -76,6 +76,7 @@ function ActionsMapTableRow({
   selectedActionId,
   selectedRowRef,
   references,
+  referencesLoading,
   scoreScope,
   displayMode,
   onSelectAction,
@@ -84,13 +85,16 @@ function ActionsMapTableRow({
   selectedActionId: string | null;
   selectedRowRef: React.RefObject<HTMLTableRowElement | null>;
   references: Parameters<typeof classifyPollutionColor>[1];
+  referencesLoading: boolean;
   scoreScope: PollutionScoreScope;
   displayMode: CurrentPlaceStateMode;
   onSelectAction?: (actionId: string) => void;
 }) {
   const drawing = mapItemDrawing(item);
   const geometry = getGeometryPresentation(item);
-  const pollutionCategory = classifyPollutionColor(item, references, { scoreScope, displayMode });
+  const resolutionOptions = { scoreScope, displayMode, referencesLoading };
+  const pollutionCategory = classifyPollutionColor(item, references, resolutionOptions);
+  const colorReason = resolveActionColorReason(item, references, resolutionOptions);
   const contextPresentation = ACTION_CONTEXT_PRESENTATIONS[item.contract?.metadata.actionContext ?? "unknown"];
   return (
     <tr key={item.id} ref={selectedActionId === item.id ? selectedRowRef : null} className={["text-slate-700 transition-colors", selectedActionId === item.id ? "bg-sky-100 ring-1 ring-inset ring-sky-300/22" : "hover:bg-sky-100/70"].join(" ")}>
@@ -99,7 +103,7 @@ function ActionsMapTableRow({
             <td><span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 cmm-text-caption font-bold text-slate-700" aria-label={`Contexte ${contextPresentation.label}`}>{contextPresentation.glyph}<span>{contextPresentation.label}</span></span></td>
             <td><span className="rounded-full bg-slate-100 px-2 py-0.5 cmm-text-caption font-bold uppercase tracking-wide text-slate-700">{mapItemType(item) === "clean_place" ? "lieu" : mapItemType(item) === "spot" ? "spot" : "action"}</span></td>
             <td>{drawing ? <span className={`cmm-text-caption font-semibold px-2 py-0.5 rounded-full border ${geometry.reality === "observed" || geometry.reality === "declared" ? "text-emerald-700 bg-emerald-50 border-emerald-100" : "text-amber-800 bg-amber-50 border-amber-100"}`}>{geometry.label}</span> : <span className="cmm-text-caption text-slate-500">Point discret</span>}</td>
-            <td><span className="cmm-text-small font-medium text-slate-700">{POLLUTION_CATEGORY_LABELS[pollutionCategory]}</span></td>
+            <td><span className="cmm-text-small font-medium text-slate-700">{colorReason ? ACTION_COLOR_REASON_LABELS[colorReason] : POLLUTION_CATEGORY_LABELS[pollutionCategory]}</span></td>
             <td className="cmm-data-table__end"><div className="flex justify-end gap-1"><span className="rounded-full border border-emerald-100 bg-emerald-50 px-2 py-0.5 cmm-text-caption font-bold text-emerald-800">{item.impact_level ?? "Indisponible"}</span><span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 cmm-text-caption font-bold text-slate-700">{item.quality_grade ?? "Non évalué"}</span></div></td>
             <td className="cmm-data-table__end">{onSelectAction ? <button type="button" onClick={() => onSelectAction(item.id)} className="rounded-xl border border-sky-200/80 bg-sky-100 px-3 py-2 cmm-text-small font-semibold text-slate-950 transition hover:border-sky-300 hover:bg-sky-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500" aria-label={`Ouvrir le détail de ${mapItemLocationLabel(item)}`}>Ouvrir</button> : null}</td>
     </tr>
@@ -111,6 +115,7 @@ function ActionsMapTableBody({
   selectedActionId,
   selectedRowRef,
   references,
+  referencesLoading,
   scoreScope,
   displayMode,
   onSelectAction,
@@ -119,11 +124,12 @@ function ActionsMapTableBody({
   selectedActionId: string | null;
   selectedRowRef: React.RefObject<HTMLTableRowElement | null>;
   references: Parameters<typeof classifyPollutionColor>[1];
+  referencesLoading: boolean;
   scoreScope: PollutionScoreScope;
   displayMode: CurrentPlaceStateMode;
   onSelectAction?: (actionId: string) => void;
 }) {
-  return <tbody>{items.map((item) => <ActionsMapTableRow key={item.id} item={item} selectedActionId={selectedActionId} selectedRowRef={selectedRowRef} references={references} scoreScope={scoreScope} displayMode={displayMode} onSelectAction={onSelectAction} />)}</tbody>;
+  return <tbody>{items.map((item) => <ActionsMapTableRow key={item.id} item={item} selectedActionId={selectedActionId} selectedRowRef={selectedRowRef} references={references} referencesLoading={referencesLoading} scoreScope={scoreScope} displayMode={displayMode} onSelectAction={onSelectAction} />)}</tbody>;
 }
 
 function HiddenActionsJournal({ onOpen }: { onOpen: () => void }) {
@@ -176,6 +182,7 @@ type ActionsMapTableContentProps = {
   selectedActionId: string | null;
   selectedRowRef: React.RefObject<HTMLTableRowElement | null>;
   references: Parameters<typeof classifyPollutionColor>[1];
+  referencesLoading: boolean;
   scoreScope: PollutionScoreScope;
   displayMode: CurrentPlaceStateMode;
   onSelectAction?: (actionId: string) => void;
@@ -212,7 +219,7 @@ function ActionsMapTableContent(props: ActionsMapTableContentProps) {
               <th scope="col" className="cmm-data-table__end">Action</th>
             </tr>
           </thead>
-          <ActionsMapTableBody items={props.visibleItems} selectedActionId={props.selectedActionId} selectedRowRef={props.selectedRowRef} references={props.references} scoreScope={props.scoreScope} displayMode={props.displayMode} onSelectAction={props.onSelectAction} />
+          <ActionsMapTableBody items={props.visibleItems} selectedActionId={props.selectedActionId} selectedRowRef={props.selectedRowRef} references={props.references} referencesLoading={props.referencesLoading} scoreScope={props.scoreScope} displayMode={props.displayMode} onSelectAction={props.onSelectAction} />
         </table>
       </div>
       <ActionsMapTableFooter
@@ -242,7 +249,8 @@ export function ActionsMapTable({
   const [isManuallyVisible, setIsManuallyVisible] = useState(false);
   const [visibleCount, setVisibleCount] = useState(ACTIONS_BATCH_SIZE);
   const selectedRowRef = useRef<HTMLTableRowElement | null>(null);
-  const { references } = useActionPollutionScoreReferences();
+  const { references, isLoading: referencesPending } = useActionPollutionScoreReferences();
+  const referencesLoading = referencesPending && !references;
 
  const orderedItems = useMemo(
     () => [...items].sort(compareObservedAt),
@@ -301,6 +309,7 @@ export function ActionsMapTable({
         selectedActionId={selectedActionId}
         selectedRowRef={selectedRowRef}
         references={references}
+        referencesLoading={referencesLoading}
         scoreScope={scoreScope}
         displayMode={displayMode}
         onSelectAction={onSelectAction}

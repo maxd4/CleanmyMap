@@ -1,10 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionMapItem } from "@/lib/actions/types";
 import { ActionsMapTable } from "./actions-map-table";
 
+const scoreReferenceState = vi.hoisted(() => ({ references: null as null, isLoading: false }));
+
 vi.mock("@/components/actions/map/scores/action-pollution-score-references-context", () => ({
-  useActionPollutionScoreReferences: () => ({ references: null }),
+  useActionPollutionScoreReferences: () => scoreReferenceState,
 }));
 
 const item = {
@@ -20,6 +22,10 @@ const item = {
 } as ActionMapItem;
 
 describe("ActionsMapTable public semantics", () => {
+  beforeEach(() => {
+    scoreReferenceState.references = null;
+    scoreReferenceState.isLoading = false;
+  });
   it("orders observed dates descending and puts invalid or unknown dates last deterministically", () => {
     const observedItem = (id: string, observationDate: string | null) => ({
       ...item,
@@ -60,13 +66,25 @@ describe("ActionsMapTable public semantics", () => {
       />,
     );
 
-    expect(markup).toContain("Indisponible");
+    expect(markup).toContain("Mesures absentes");
     expect(markup).toContain("Non évalué");
     expect(markup).not.toContain(">faible<");
     expect(markup).not.toContain(">C<");
     expect(markup).not.toContain('role="button"');
     expect(markup).not.toContain("aria-pressed");
     expect(markup).toContain("Ouvrir");
+  });
+
+  it("keeps collection exclusions definitive while a positive action waits for references", () => {
+    scoreReferenceState.isLoading = true;
+    const markup = renderToStaticMarkup(
+      <ActionsMapTable items={[
+        { ...item, id: "zero", waste_kg: 0, cigarette_butts: null },
+        { ...item, id: "positive", waste_kg: 0.001, cigarette_butts: null },
+      ]} selectedActionId="zero" />,
+    );
+    expect(markup).toContain("Collecte nulle déclarée");
+    expect(markup).toContain("Référence en cours de chargement");
   });
 
   it("distinguishes pending, unavailable and empty journal states", () => {

@@ -11,6 +11,7 @@ import {
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import type { CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
 import { POLLUTION_SCORE_UNAVAILABLE_COLOR } from "../scores/pollution-score-scope";
+import { POLLUTION_SCORE_LOADING_COLOR } from "./map-layers.shared";
 
 type LegendItem = {
   label: string;
@@ -44,7 +45,8 @@ const colorItems: LegendItem[] = ACTION_POLLUTION_COLOR_STOPS.map((stop, index) 
 });
 
 const otherStateItems: LegendItem[] = [
-  { label: "Gris", threshold: "", description: "Score indisponible", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: POLLUTION_SCORE_UNAVAILABLE_COLOR }} /> },
+  { label: "Gris", threshold: "", description: "Mesures absentes · collecte nulle déclarée · référence indisponible", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: POLLUTION_SCORE_UNAVAILABLE_COLOR }} /> },
+  { label: "En attente", threshold: "", description: "Référence en cours de chargement", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: POLLUTION_SCORE_LOADING_COLOR }} /> },
   { label: "Lieu propre", threshold: "", description: "Lieu déclaré propre", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: CLEAN_PLACE_COLOR }} /> },
   { label: "Signalement", threshold: "", description: "Donnée sans score", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: TRASH_SPOTTER_NEUTRAL_COLOR }} /> },
 ];

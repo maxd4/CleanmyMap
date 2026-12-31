@@ -55,8 +55,17 @@ export function useActionsMapCanvasState({
     if (controlledScoreScope === undefined) setInternalScoreScope(scope);
     onScoreScopeChange?.(scope);
   };
-  const { references } = useActionPollutionScoreReferences();
-  const categoryCounts = useMemo(() => deriveActionsMapCategoryCounts(sourceItems, references, scoreScope, displayMode), [displayMode, references, scoreScope, sourceItems]);
+  const { references, isLoading: referencesLoading } = useActionPollutionScoreReferences();
+  const categoryCounts = useMemo(
+    () => deriveActionsMapCategoryCounts(
+      sourceItems,
+      references,
+      scoreScope,
+      displayMode,
+      referencesLoading && !references,
+    ),
+    [displayMode, references, referencesLoading, scoreScope, sourceItems],
+  );
   const [displayAsOf] = useState(() => new Date());
   const currentPlaceStateViews = useMemo<CurrentPlaceStateViews[]>(
     () => resolveMapPlaceStateViews(sourceItems, { asOf: displayAsOf, sourceCompleteness, pollutionScoreReferences: references }),
