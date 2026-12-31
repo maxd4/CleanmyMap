@@ -100,17 +100,18 @@ Utiliser `npm run publish:main`, jamais `git commit` direct. Le hook `.githooks/
 
 Tout titre de commit rattaché à un lot doit inclure explicitement son identifiant/nom (ex. `fix(route): [ROUTE-ALG-01] refill budget after 2-opt` ou `ROUTE-ALG-01: fix(route) refill budget after 2-opt`) afin d'assurer la traçabilité directe entre prompts, commits et revues.
 
-Si un commit local concurrent bloque `publish:main`, fetcher `origin main`, réconcilier et retenter une fois le seul périmètre attribué avant `BLOQUE`.
+Si un commit local concurrent bloque `publish:main`, fetcher `origin main`, réconcilier et retenter une fois le seul périmètre attribué avant `BLOQUE`. Si un commit local étranger déjà présent devant `origin/main` est propre et déjà attesté, sa publication conjointe est autorisée pour débloquer le lot courant (sans bypass, sans force-push et sans pousser un commit connu en échec), en signalant son titre dans `LIMITES / ATTENTION_REVUE`.
 
 Avant commit, lancer `npm run check:lot-quality -- --base-ref=<base> --files=<chemins-exacts>` sur le lot. Par défaut, complexity/functionLength, top-heavy et les signaux quality-gaming de maintenabilité (dont duplication et documentation-maintainability) sont consultatifs : le gate les affiche en `QUALITY_ADVISORY` et les conserve dans la preuve. Utiliser `--strict` pour les lots explicitement consacrés à la qualité, où ces findings redeviennent bloquants. `gate-owner-modified` et `active-doc-exclusion` restent toujours bloquants et inexemptibles; toute erreur technique ou preuve absente/malformée échoue aussi de façon fermée. `commitCandidate` relance le gate une fois sur le candidat isolé en mode par défaut, sans `--strict`, et conserve ses avertissements dans l'attestation. Une exemption quality-gaming exige finding/code et chemin exacts plus une raison. `qualityDeltaExemptionReason` ne couvre que la marge top-heavy REVIEW et reste dans l'attribution. Les contrôles de sécurité, d'intégrité, de secrets, de tests, d'attribution et `git diff --check` restent bloquants; les hooks ne lancent pas ce gate.
 
 Ne jamais interrompre un `check:lot-quality` actif; avancer sur des checks légers ou attendre sa fin.
 
-Sur pression mémoire, OOM, timeout ou sortie V8 vide sans finding réel, scinder
-un gros lot en sous-lots cohérents (p. ex. 6–15 fichiers) et publier chacun
-seulement après réussite technique de `check:lot-quality`; le statut stylistique
-`ADVISORY` en mode par défaut n'est pas un échec technique. Aucun moteur ni
-contrôle bloquant ne se contourne.
+Sur pression mémoire, OOM, timeout ou sortie V8 vide sans finding réel (notamment
+sur un gros lot de 14 fichiers ou plus), scinder obligatoirement le lot en
+sous-lots cohérents (p. ex. 3–6 fichiers) et publier chaque sous-lot validé
+l'un après l'autre seulement après réussite technique de `check:lot-quality`; le
+statut stylistique `ADVISORY` en mode par défaut n'est pas un échec technique.
+Aucun moteur ni contrôle bloquant ne se contourne.
 
 Pour les gros lots, garder `--files` limité à l’inventaire attribué, sans ajouter les fichiers devenus dirty ensuite; `LOT_QUALITY_TIMINGS=1` affiche les durées des moteurs sans changer le verdict ni la sortie par défaut. Les moteurs ESLint ciblés peuvent tourner en parallèle, mais l’analyse typée différentielle s’exécute après eux et ne relit la base que pour les fichiers modifiés qui ont encore un finding `TYPE_SAFETY` après changement.
 
