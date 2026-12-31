@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
   questDiscoverySchema,
+  questClaimLevelKeysSchema,
+  questFinalSolutionSchema,
+  questIntroSeenSchema,
   questPhaseTwoSlugSchema,
   questUnlockHintSchema,
 } from "./quest-schemas";
 
 describe("quest-schemas", () => {
+  it("accepts empty idempotent progression requests and rejects unknown keys", () => {
+    for (const schema of [questIntroSeenSchema, questClaimLevelKeysSchema]) {
+      expect(schema.safeParse({}).success).toBe(true);
+      expect(schema.safeParse({ userId: "client-controlled" }).success).toBe(false);
+    }
+    expect(questFinalSolutionSchema.safeParse({ proof: "synthetic-proof" }).success).toBe(true);
+    expect(questFinalSolutionSchema.safeParse({ proof: "synthetic-proof", level: 4 }).success).toBe(false);
+  });
+
   it("accepts valid hint unlock payloads and rejects invalid combinations", () => {
     expect(
       questUnlockHintSchema.safeParse({

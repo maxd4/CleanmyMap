@@ -50,6 +50,13 @@ export const questDiscoverySchema = z
   })
   .strict();
 
+export const questIntroSeenSchema = z.object({}).strict();
+export const questClaimLevelKeysSchema = z.object({}).strict();
+
+export const questFinalSolutionSchema = z
+  .object({ proof: z.string().trim().min(1).max(256) })
+  .strict();
+
 export const questPhaseTwoSlugSchema = z
   .string()
   .trim()

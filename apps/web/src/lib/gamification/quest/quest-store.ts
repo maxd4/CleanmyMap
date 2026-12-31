@@ -17,7 +17,11 @@ import {
   type QuestUserItemRecord,
   type QuestUserStateRecord,
 } from "./quest-types";
-import type { QuestDiscoveryInput, QuestUnlockHintInput } from "./quest-schemas";
+import {
+  questPhaseTwoSlugSchema,
+  type QuestDiscoveryInput,
+  type QuestUnlockHintInput,
+} from "./quest-schemas";
 
 type CamelToSnake<S extends string> = S extends `${infer Head}${infer Tail}`
   ? `${Head extends Uppercase<Head> ? `_${Lowercase<Head>}` : Head}${CamelToSnake<Tail>}`
@@ -53,6 +57,15 @@ type QuestRecordDiscoveryRpcRow = Omit<
   SnakeCaseRecord<QuestDiscoveryResultDTO>,
   "item_code"
 >;
+
+type QuestIntroSeenRpcRow = { already_seen: boolean; intro_seen_at: string };
+type QuestClaimLevelKeysRpcRow = {
+  already_claimed: boolean;
+  claimed_level: number;
+  key_delta: number;
+  keys_balance: number;
+};
+type QuestFinalSolutionRpcRow = { already_solved: boolean; final_solved_at: string };
 
 function mapHintRecord(
   raw: Partial<Record<string, LocalizedText>> | null | undefined,
@@ -292,6 +305,46 @@ export async function verifyAndRecordQuestDiscoveryForUser(
   };
 }
 
+export async function markQuestIntroSeenForUser(
+  client: QuestSupabaseClient,
+  userId: string,
+): Promise<QuestIntroSeenRpcRow> {
+  const response = await client.rpc("quest_mark_intro_seen", { p_user_id: userId });
+  if (response.error) throw response.error;
+  const row = firstRpcRow<QuestIntroSeenRpcRow>(response.data);
+  if (!row || typeof row.already_seen !== "boolean" || !row.intro_seen_at) {
+    throw new Error("Quest introduction update returned no result.");
+  }
+  return row;
+}
+
+export async function claimQuestLevelKeysForUser(
+  client: QuestSupabaseClient,
+  userId: string,
+): Promise<QuestClaimLevelKeysRpcRow> {
+  const response = await client.rpc("quest_claim_level_keys", { p_user_id: userId });
+  if (response.error) throw response.error;
+  const row = firstRpcRow<QuestClaimLevelKeysRpcRow>(response.data);
+  if (!row || !Number.isSafeInteger(row.claimed_level) || !Number.isSafeInteger(row.key_delta)
+    || !Number.isSafeInteger(row.keys_balance)) {
+    throw new Error("Quest level key claim returned no result.");
+  }
+  return row;
+}
+
+export async function recordQuestFinalSolutionForUser(
+  client: QuestSupabaseClient,
+  userId: string,
+): Promise<QuestFinalSolutionRpcRow> {
+  const response = await client.rpc("quest_record_final_solution", { p_user_id: userId });
+  if (response.error) throw response.error;
+  const row = firstRpcRow<QuestFinalSolutionRpcRow>(response.data);
+  if (!row || typeof row.already_solved !== "boolean" || !row.final_solved_at) {
+    throw new Error("Quest final solution record returned no result.");
+  }
+  return row;
+}
+
 export async function resolvePhaseTwoGateForUser(params: {
   client: QuestSupabaseClient;
   userId: string | null;
@@ -302,12 +355,15 @@ export async function resolvePhaseTwoGateForUser(params: {
   currentLevel?: number;
   finalGlobalHintsCatalog?: Readonly<Partial<Record<QuestHintLevel, LocalizedText>>>;
 }): Promise<QuestPhaseTwoGateResultDTO> {
+  if (!params.userId || !questPhaseTwoSlugSchema.safeParse(params.slug).success) {
+    return { status: "not_found" };
+  }
   const slugMatches = verifyQuestSecret(
     params.slug,
     params.expectedSlugHash,
     params.salt,
   );
-  if (!params.userId || !slugMatches) {
+  if (!slugMatches) {
     return { status: "not_found" };
   }
 
@@ -319,7 +375,7 @@ export async function resolvePhaseTwoGateForUser(params: {
   const status = evaluatePhaseTwoAccess({
     userId: params.userId,
     slugMatches,
-    discoveredCount: items.length,
+    discoveredCount: items.filter((item) => item.discoveredAt !== null).length,
     totalItems,
     phaseTwoUnlockedAt: state?.phaseTwoUnlockedAt ?? null,
   });
@@ -356,3 +412,5 @@ export async function resolvePhaseTwoGateForUser(params: {
     finalGlobalHintsUnlocked: unlockedHints,
   };
 }
+
+export const resolveQuestPhaseTwoServerModel = resolvePhaseTwoGateForUser;

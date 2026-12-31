@@ -5,6 +5,10 @@ vi.mock("server-only", () => ({}));
 import { hashQuestSecret } from "./quest-policy";
 import {
   loadQuestSummaryForUser,
+  claimQuestLevelKeysForUser,
+  markQuestIntroSeenForUser,
+  recordQuestFinalSolutionForUser,
+  resolveQuestPhaseTwoServerModel,
   resolvePhaseTwoGateForUser,
   unlockQuestHintForUser,
   verifyAndRecordQuestDiscoveryForUser,
@@ -69,6 +73,44 @@ const SAMPLE_DEF = {
 };
 
 describe("quest-store", () => {
+  it("maps idempotent progression RPC receipts", async () => {
+    const introClient = createFakeClient({
+      rpcResult: [{ already_seen: true, intro_seen_at: "2026-12-31T10:00:00Z" }],
+    });
+    const claimClient = createFakeClient({
+      rpcResult: [{ already_claimed: false, claimed_level: 2, key_delta: 1, keys_balance: 3 }],
+    });
+    const finalClient = createFakeClient({
+      rpcResult: [{ already_solved: true, final_solved_at: "2026-12-31T10:00:00Z" }],
+    });
+
+    await expect(markQuestIntroSeenForUser(introClient, "user-1")).resolves.toMatchObject({
+      already_seen: true,
+    });
+    await expect(claimQuestLevelKeysForUser(claimClient, "user-1")).resolves.toMatchObject({
+      key_delta: 1,
+      claimed_level: 2,
+    });
+    await expect(recordQuestFinalSolutionForUser(finalClient, "user-1")).resolves.toMatchObject({
+      already_solved: true,
+    });
+    expect(introClient.rpc).toHaveBeenCalledWith("quest_mark_intro_seen", { p_user_id: "user-1" });
+    expect(claimClient.rpc).toHaveBeenCalledWith("quest_claim_level_keys", { p_user_id: "user-1" });
+    expect(finalClient.rpc).toHaveBeenCalledWith("quest_record_final_solution", { p_user_id: "user-1" });
+  });
+
+  it("exposes the future phase-two server model through the established gate", async () => {
+    const result = await resolveQuestPhaseTwoServerModel({
+      client: createFakeClient({ definitions: [SAMPLE_DEF], items: [] }),
+      userId: null,
+      slug: "synthetic-gate-slug",
+      expectedSlugHash: hashQuestSecret("synthetic-gate-slug", SYNTHETIC_SALT),
+      salt: SYNTHETIC_SALT,
+      tooEarlyGate: { text: { fr: "Trop tôt", en: "Too early" }, attribution: "fixture" },
+    });
+    expect(result).toEqual({ status: "not_found" });
+  });
+
   it("loads a single owner-scoped summary without exposing secrets", async () => {
     const client = createFakeClient({
       definitions: [SAMPLE_DEF],
