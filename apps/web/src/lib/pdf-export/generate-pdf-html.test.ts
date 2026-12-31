@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { generatePdfHtml } from "./generate-pdf-html";
+import { buildPdfCover } from "./generate-pdf-html.cover";
+import { buildPdfChapterContent } from "./generate-pdf-html.chapters";
 import type { ReportModel } from "@/lib/reports/report-model/types";
 
 class FakeElement {
@@ -179,5 +181,33 @@ describe("generatePdfHtml", () => {
     expect(html).not.toContain("javascript:alert(3)");
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(2)&quot;&gt;");
+  });
+
+  it("keeps the PDF cover link local and removes the undeclared QR image service", () => {
+    const cover = buildPdfCover("Ville de Paris", "org-42", "RPT-2026-003");
+
+    expect(cover).not.toContain("api.qrserver.com");
+    expect(cover).not.toContain("cleanmymap.com");
+    expect(cover).not.toContain("<img");
+    expect(cover).toContain("Ouvrir les rapports d'impact");
+    expect(cover).toContain("/reports?org=org-42");
+  });
+
+  it("adds a non-empty escaped alt to every terrain photo image", () => {
+    const chapterHtml = buildPdfChapterContent(
+      { id: "terrain", kicker: "Terrain", title: "Actions", subtitle: "Photos", audience: "terrain" },
+      {
+        ...report,
+        highlightPhotos: [
+          { url: "https://example.test/photo.jpg", label: 'Quai "A" & <berges>', date: "2026-08-01" },
+        ],
+      },
+      null,
+    );
+    const imageTags = chapterHtml.match(/<img\b[^>]*>/gu) ?? [];
+
+    expect(imageTags).toHaveLength(1);
+    expect(imageTags[0]).toContain('alt="Quai &quot;A&quot; &amp; &lt;berges&gt;"');
+    expect(imageTags.every((tag) => /\balt="[^"]+"/u.test(tag))).toBe(true);
   });
 });

@@ -9,8 +9,30 @@ import {
   toFrOptionalNumber,
 } from "@/lib/reports/report-model/formatters";
 import type { ChapterDef, ReportModel } from "@/lib/reports/report-model/types";
+import { escapeHtml } from "@/lib/security/html-escape";
 import { buildPdfChapterHeader } from "./generate-pdf-html.templates";
 import { LOCAL_PRINT_FONT_STACK } from "./print-font-stack";
+
+function buildTerrainPhotoMarkup(photo: ReportModel["highlightPhotos"][number]): string {
+  const label = photo.label?.trim() || "Photo de terrain";
+  return `
+                    <div
+                      style="border-radius: 12px; overflow: hidden; border: 1px solid #f1f5f9; position: relative; height: 140px;"
+                    >
+                      <img
+                        src="${photo.url}"
+                        alt="${escapeHtml(label)}"
+                        style="width: 100%; height: 100%; object-fit: cover;"
+                      />
+                      <div
+                        style="position: absolute; bottom: 0; left: 0; right: 0; padding: 10px; background: linear-gradient(transparent, rgba(0,0,0,0.8)); color: #FFFFFF; font-size: 10px;"
+                      >
+                        <div style="font-weight: 700;">${escapeHtml(label)}</div>
+                        <div style="opacity: 0.8;">${toFrDate(photo.date)}</div>
+                      </div>
+                    </div>
+                  `;
+}
 
 export function buildPdfChapterContent(
   chapter: ChapterDef,
@@ -149,15 +171,7 @@ export function buildPdfChapterContent(
             <h4 style="font-size: 14px; font-weight: 700; color: #1e293b; margin-bottom: 15px;">Évidences Photos (Avant/Après)</h4>
             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
               ${reportData.highlightPhotos.length > 0
-                ? reportData.highlightPhotos.map(p => `
-                    <div style="border-radius: 12px; overflow: hidden; border: 1px solid #f1f5f9; position: relative; height: 140px;">
-                      <img src="${p.url}" style="width: 100%; height: 100%; object-fit: cover;" />
-                      <div style="position: absolute; bottom: 0; left: 0; right: 0; padding: 10px; background: linear-gradient(transparent, rgba(0,0,0,0.8)); color: #FFFFFF; font-size: 10px;">
-                        <div style="font-weight: 700;">${p.label}</div>
-                        <div style="opacity: 0.8;">${toFrDate(p.date)}</div>
-                      </div>
-                    </div>
-                  `).join('')
+                ? reportData.highlightPhotos.map(buildTerrainPhotoMarkup).join("")
                 : `<div style="grid-column: span 2; padding: 40px; text-align: center; color: #94a3b8; border: 2px dashed #f1f5f9; border-radius: 20px;">Aucune photo certifiée disponible pour ce périmètre.</div>`
               }
             </div>

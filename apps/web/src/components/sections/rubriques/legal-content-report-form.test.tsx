@@ -1,5 +1,9 @@
+// @vitest-environment jsdom
+
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { create, type ReactTestRenderer } from "react-test-renderer";
 import { LegalContentReportForm } from "./legal-content-report-form";
 
 describe("LegalContentReportForm context prefill", () => {
@@ -37,4 +41,52 @@ describe("LegalContentReportForm context prefill", () => {
       await act(async () => renderer?.unmount());
     },
   );
+
+  it("announces a submission error with role alert", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ error: "Impossible d'envoyer la notification." }),
+    }));
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(<LegalContentReportForm />);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("Impossible d'envoyer la notification.");
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("announces a received notification with a polite status", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ trackingId: "report-42" }),
+    }));
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(<LegalContentReportForm />);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    const status = container.querySelector('[role="status"]');
+    expect(status?.getAttribute("aria-live")).toBe("polite");
+    expect(status?.textContent).toBe("Notification reçue.");
+    await act(async () => root.unmount());
+    container.remove();
+  });
 });

@@ -72,7 +72,7 @@ export function LegalContentReportForm() {
   if (state === "success") {
     return (
       <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900">
-        <p className="font-semibold">Notification reçue.</p>
+        <p role="status" aria-live="polite" className="font-semibold">Notification reçue.</p>
         <p>
           Votre identifiant de suivi est <strong>{trackingId}</strong>. Conservez-le pour toute
           question ultérieure.
@@ -162,7 +162,7 @@ export function LegalContentReportForm() {
         <input name="website" tabIndex={-1} autoComplete="off" />
       </label>
 
-      {state === "error" ? <p className="text-sm font-medium text-rose-700">{error}</p> : null}
+      {state === "error" ? <p role="alert" className="text-sm font-medium text-rose-700">{error}</p> : null}
       <button
         type="submit"
         disabled={state === "submitting"}

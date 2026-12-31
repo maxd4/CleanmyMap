@@ -6,6 +6,9 @@ export function buildPdfCover(
   selectedOrg: string,
   deliverableId: string,
 ): string {
+  const reportsUrl = new URL("/reports", process.env.NEXT_PUBLIC_APP_URL || "https://cleanmymap.fr");
+  if (selectedOrg) reportsUrl.searchParams.set("org", selectedOrg);
+
   return `
     <div class="data-seal">
       <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
@@ -28,12 +31,10 @@ export function buildPdfCover(
     </div>
     ${"    "}
     <div style="background: rgba(255,255,255,0.05); padding: 24px; border-radius: 16px; display: flex; align-items: center; gap: 24px; margin-top: 40px;">
-      <div style="width: 100px; height: 100px; background: white; padding: 8px; border-radius: 12px;">
-         <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://cleanmymap.com/reports?org=${encodeURIComponent(selectedOrg || "")}" style="width: 100%; height: 100%;" />
-      </div>
       <div>
         <div style="font-weight: 600; font-size: 16px; color: #FFFFFF; font-family: ${LOCAL_PRINT_FONT_STACK};">Accès rapports d&apos;impact</div>
-        <p style="font-size: 13px; color: #94a3b8; margin-top: 4px; line-height: 1.5;">Scannez pour consulter les synthèses, les preuves spatiales et les certificats d'action détaillés sur la plateforme CleanMyMap.</p>
+        <p style="font-size: 13px; color: #94a3b8; margin-top: 4px; line-height: 1.5;">Ouvrez le lien pour consulter les synthèses, les preuves spatiales et les certificats d'action détaillés sur la plateforme CleanMyMap.</p>
+        <a href="${escapeHtml(reportsUrl.href)}" style="display: inline-block; margin-top: 8px; color: #a7f3d0; text-decoration: underline;">Ouvrir les rapports d'impact</a>
       </div>
     </div>
 

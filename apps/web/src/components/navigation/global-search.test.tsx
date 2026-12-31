@@ -153,6 +153,17 @@ describe("GlobalSearch", () => {
     expect(dropdownSource).toContain("triggerRef.current?.focus()");
   });
 
+  it("keeps a visible focus ring on the global search input container", () => {
+    const { renderer } = renderSearch();
+    openSearch(renderer);
+    const input = renderer.root.findByType("input");
+
+    expect(input.props.className).toContain("outline-none");
+    expect(input.parent?.props.className).toContain("focus-within:ring-2");
+    expect(input.parent?.props.className).toContain("focus-within:ring-emerald-300");
+    renderer.unmount();
+  });
+
   it("derives empty-state suggestions from the accessible navigation index", () => {
     expect(searchSource).toContain(
       "const suggestedItems = useMemo(() => allItems.slice(0, 5), [allItems]);",
