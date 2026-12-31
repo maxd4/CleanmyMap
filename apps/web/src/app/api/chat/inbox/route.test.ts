@@ -41,6 +41,8 @@ describe("/api/chat/inbox", () => {
           last_message_sender_id: "peer-1",
           last_message_direction: "received",
           unread_count: "2",
+          deleted_sender_thread_id: null,
+          deleted_sender_label: null,
         },
       ],
       error: null,
@@ -62,6 +64,45 @@ describe("/api/chat/inbox", () => {
       unreadCount: 2,
     });
     expect(rpcMock).toHaveBeenCalledWith("list_my_dm_conversations");
+  });
+
+  it("projects an anonymized sender without profile identity or avatar", async () => {
+    rpcMock.mockResolvedValue({
+      data: [{
+        peer_id: null,
+        peer_display_name: "Utilisateur supprimé le 31/12/2026",
+        peer_handle: null,
+        peer_avatar_url: null,
+        last_message_id: "message-deleted-sender",
+        last_message_content: "Message conservé",
+        last_message_created_at: "2026-12-31T12:00:00.000Z",
+        last_message_sender_id: null,
+        last_message_direction: "received",
+        unread_count: 0,
+        deleted_sender_thread_id: "00000000-0000-4000-8000-000000000099",
+        deleted_sender_label: "Utilisateur supprimé le 31/12/2026",
+      }],
+      error: null,
+    });
+
+    const response = assertResponse(await GET(new Request("http://localhost/api/chat/inbox")));
+    const body = await response.json() as { conversations: Array<Record<string, unknown>> };
+
+    expect(response.status).toBe(200);
+    expect(body.conversations[0]).toMatchObject({
+      peer: null,
+      deletedSenderThreadId: "00000000-0000-4000-8000-000000000099",
+      deletedSenderLabel: "Utilisateur supprimé le 31/12/2026",
+      lastMessage: {
+        senderId: null,
+        isDeletedSender: true,
+        deletedSenderLabel: "Utilisateur supprimé le 31/12/2026",
+        content: "Message conservé",
+        createdAt: "2026-12-31T12:00:00.000Z",
+      },
+    });
+    expect(JSON.stringify(body)).not.toContain("peer-avatar");
+    expect(JSON.stringify(body)).not.toContain("peer_handle");
   });
 
   it("marks only the requested peer through the idempotent read RPC", async () => {

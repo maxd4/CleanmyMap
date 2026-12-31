@@ -53,7 +53,20 @@ const cases: ContractCase[] = [
   {
     name: "DM inbox",
     guard: isDmInboxRuntimeRow,
-    valid: { peer_id: "peer-1", peer_display_name: null, peer_handle: "peer", peer_avatar_url: null, last_message_id: "message-1", last_message_content: "Salut", last_message_created_at: "2026-10-01T10:00:00Z", last_message_sender_id: "peer-1", last_message_direction: "received", unread_count: "2" },
+    valid: {
+      peer_id: "peer-1",
+      peer_display_name: null,
+      peer_handle: "peer",
+      peer_avatar_url: null,
+      last_message_id: "message-1",
+      last_message_content: "Salut",
+      last_message_created_at: "2026-10-01T10:00:00Z",
+      last_message_sender_id: "peer-1",
+      last_message_direction: "received",
+      unread_count: "2",
+      deleted_sender_thread_id: null,
+      deleted_sender_label: null,
+    },
     invalid: [
       { peer_id: "peer-1", peer_display_name: null, peer_handle: null, peer_avatar_url: null, last_message_id: "message-1", last_message_content: "Salut", last_message_created_at: "date", last_message_sender_id: "peer-1", last_message_direction: "other", unread_count: 2 },
       { peer_id: "peer-1", peer_display_name: null, peer_handle: null, peer_avatar_url: null, last_message_id: "message-1", last_message_content: "Salut", last_message_created_at: "date", last_message_sender_id: "peer-1", last_message_direction: "sent", unread_count: {} },

@@ -22,16 +22,18 @@ export type CurrentChatProfileRuntimeRow = {
 };
 
 export type DmInboxRuntimeRow = {
-  peer_id: string;
+  peer_id: string | null;
   peer_display_name: string | null;
   peer_handle: string | null;
   peer_avatar_url: string | null;
   last_message_id: string;
   last_message_content: string;
   last_message_created_at: string;
-  last_message_sender_id: string;
+  last_message_sender_id: string | null;
   last_message_direction: "sent" | "received";
   unread_count: number | string | null;
+  deleted_sender_thread_id: string | null;
+  deleted_sender_label: string | null;
 };
 
 export type ChatContactRequestRuntimeRow = {
@@ -120,17 +122,39 @@ export function isCurrentChatProfileRuntimeRow(value: unknown): value is Current
 }
 
 export function isDmInboxRuntimeRow(value: unknown): value is DmInboxRuntimeRow {
-  return isChatRecord(value) &&
-    typeof value.peer_id === "string" &&
-    isNullableString(value.peer_display_name) &&
-    isNullableString(value.peer_handle) &&
-    isNullableString(value.peer_avatar_url) &&
-    typeof value.last_message_id === "string" &&
-    typeof value.last_message_content === "string" &&
-    typeof value.last_message_created_at === "string" &&
+  if (!isChatRecord(value) ||
+      !isNullableString(value.peer_id) ||
+      !isNullableString(value.peer_display_name) ||
+      !isNullableString(value.peer_handle) ||
+      !isNullableString(value.peer_avatar_url) ||
+      typeof value.last_message_id !== "string" ||
+      typeof value.last_message_content !== "string" ||
+      typeof value.last_message_created_at !== "string" ||
+      !isNullableString(value.last_message_sender_id) ||
+      (value.last_message_direction !== "sent" && value.last_message_direction !== "received") ||
+      (value.unread_count !== null && typeof value.unread_count !== "number" && typeof value.unread_count !== "string") ||
+      !isNullableString(value.deleted_sender_thread_id) ||
+      !isNullableString(value.deleted_sender_label)) return false;
+  return value.deleted_sender_thread_id === null
+    ? isActiveDmInboxRuntimeRow(value)
+    : isDeletedDmInboxRuntimeRow(value);
+}
+
+function isActiveDmInboxRuntimeRow(value: Record<string, unknown>): boolean {
+  return typeof value.peer_id === "string" &&
     typeof value.last_message_sender_id === "string" &&
-    (value.last_message_direction === "sent" || value.last_message_direction === "received") &&
-    (value.unread_count === null || typeof value.unread_count === "number" || typeof value.unread_count === "string");
+    value.deleted_sender_label === null;
+}
+
+function isDeletedDmInboxRuntimeRow(value: Record<string, unknown>): boolean {
+  const label = value.deleted_sender_label;
+  return typeof value.deleted_sender_thread_id === "string" &&
+    value.deleted_sender_thread_id.length > 0 &&
+    value.peer_id === null &&
+    typeof label === "string" &&
+    label.trim().length > 0 &&
+    value.peer_handle === null &&
+    value.peer_avatar_url === null;
 }
 
 export function isChatContactRequestRuntimeRow(value: unknown): value is ChatContactRequestRuntimeRow {

@@ -26,22 +26,26 @@ const PRIVATE_NO_STORE_HEADERS = {
 };
 
 function normalizeConversation(row: DmInboxRuntimeRow): DmConversation {
-  const peer: ChatUser = {
+  const peer: ChatUser | null = row.peer_id === null ? null : {
     id: row.peer_id,
-    display_name:
-      row.peer_display_name?.trim() || row.peer_handle?.trim() || "Membre",
+    display_name: row.peer_display_name?.trim() || row.peer_handle?.trim() || "Membre",
     handle: row.peer_handle?.trim() || row.peer_id,
     avatar_url: row.peer_avatar_url,
   };
+  const deletedSenderLabel = row.deleted_sender_label?.trim() || null;
 
   return {
     peer,
+    deletedSenderThreadId: row.deleted_sender_thread_id,
+    deletedSenderLabel,
     lastMessage: {
       id: row.last_message_id,
       content: row.last_message_content,
       createdAt: row.last_message_created_at,
       senderId: row.last_message_sender_id,
       direction: row.last_message_direction === "sent" ? "sent" : "received",
+      isDeletedSender: row.last_message_sender_id === null,
+      deletedSenderLabel: row.last_message_sender_id === null ? deletedSenderLabel ?? "Utilisateur supprimé" : null,
     },
     unreadCount: Math.max(0, Number(row.unread_count ?? 0) || 0),
   };
