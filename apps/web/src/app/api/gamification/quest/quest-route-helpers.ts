@@ -4,9 +4,36 @@ import { requireAuthenticatedAccess } from "@/lib/authz";
 import { handleApiError, parseJsonBodyWithValidation } from "@/lib/http/api-errors";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/server";
+import type { QuestSupabaseClient } from "@/lib/gamification/quest/quest-store";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
-type QuestServerSupabase = ReturnType<typeof getSupabaseServerClient>;
+type QuestServerSupabase = QuestSupabaseClient;
+
+function getQuestSupabaseClient(): QuestServerSupabase {
+  const supabase = getSupabaseServerClient(true);
+  return {
+    from: (table) => ({
+      select: (columns) => {
+        const query = supabase.from(table).select(columns);
+        return {
+          eq: (column, value) => {
+            const filtered = query.eq(column, value);
+            return Object.assign(Promise.resolve(filtered), {
+              order: (orderColumn: string, options: { ascending: boolean }) =>
+                Promise.resolve(filtered.order(orderColumn, options)),
+              maybeSingle: () => Promise.resolve(filtered.maybeSingle()),
+              eq: (secondColumn: string, secondValue: string | boolean) => {
+                const singleFiltered = filtered.eq(secondColumn, secondValue);
+                return { maybeSingle: () => Promise.resolve(singleFiltered.maybeSingle()) };
+              },
+            });
+          },
+        };
+      },
+    }),
+    rpc: (fn, args) => Promise.resolve(supabase.rpc(fn, args)),
+  };
+}
 
 export function questPrivateJson(payload: unknown, status: number = 200): NextResponse {
   return NextResponse.json(payload, {
@@ -22,7 +49,7 @@ export async function handleAuthenticatedQuestGet(
   const access = await requireAuthenticatedAccess();
   if (!access.ok) return unauthorizedJsonResponse();
   try {
-    return await execute(() => getSupabaseServerClient(true), access.userId);
+    return await execute(getQuestSupabaseClient, access.userId);
   } catch (error) {
     return handleApiError(error, routeLabel);
   }
@@ -51,7 +78,7 @@ export async function handleAuthenticatedQuestPost<T>(
   try {
     const parsed = await parseJsonBodyWithValidation(request, options.schema);
     if (!parsed.ok) return parsed.response;
-    return await execute(() => getSupabaseServerClient(true), userId, parsed.data);
+    return await execute(getQuestSupabaseClient, userId, parsed.data);
   } catch (error) {
     return handleApiError(error, options.routeLabel);
   }

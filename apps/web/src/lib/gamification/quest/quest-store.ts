@@ -121,34 +121,30 @@ interface QuestSupabaseQueryError {
   code?: string;
 }
 
+interface QuestSupabaseQueryResult {
+  data: unknown;
+  error: QuestSupabaseQueryError | null;
+}
+
+interface QuestSupabaseMaybeSingleFilter {
+  maybeSingle: () => PromiseLike<QuestSupabaseQueryResult>;
+}
+
+interface QuestSupabaseFilter extends PromiseLike<QuestSupabaseQueryResult> {
+  eq: (column: string, value: string | boolean) => QuestSupabaseMaybeSingleFilter;
+  order: (column: string, options: { ascending: boolean }) => PromiseLike<QuestSupabaseQueryResult>;
+  maybeSingle: () => PromiseLike<QuestSupabaseQueryResult>;
+}
+
+interface QuestSupabaseSelect {
+  eq: (column: string, value: string | boolean) => QuestSupabaseFilter;
+}
+
 export interface QuestSupabaseClient {
   from: (table: string) => {
-    select: (columns: string) => {
-      eq: (column: string, value: string | boolean) => Promise<{
-        data: unknown;
-        error: QuestSupabaseQueryError | null;
-      }> & {
-        order: (column: string, options: { ascending: boolean }) => Promise<{
-          data: unknown;
-          error: QuestSupabaseQueryError | null;
-        }>;
-        eq: (column2: string, value2: string | boolean) => {
-          maybeSingle: () => Promise<{
-            data: unknown;
-            error: QuestSupabaseQueryError | null;
-          }>;
-        };
-        maybeSingle: () => Promise<{
-          data: unknown;
-          error: QuestSupabaseQueryError | null;
-        }>;
-      };
-    };
+    select: (columns: string) => QuestSupabaseSelect;
   };
-  rpc: (
-    fn: string,
-    args: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: QuestSupabaseQueryError | null }>;
+  rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<QuestSupabaseQueryResult>;
 }
 
 function firstRpcRow<T>(raw: unknown): T | null {

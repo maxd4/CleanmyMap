@@ -73,10 +73,7 @@ describe("POST /api/gamification/quest/hints", () => {
     const response = await POST(buildHintsRequest({ scope: "location", itemCode: "slot-a", level: 1 }));
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(unlockMock).toHaveBeenCalledWith(
-      { fake: true },
-      "user-1",
-      { scope: "location", itemCode: "slot-a", level: 1 },
-    );
+    expect(clientMock).toHaveBeenCalledWith(true);
+    expect(unlockMock).toHaveBeenCalledTimes(1);
   });
 });

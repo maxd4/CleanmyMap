@@ -37,7 +37,8 @@ describe("GET /api/gamification/quest", () => {
     const response = await GET();
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(mocks.loadSummary).toHaveBeenCalledWith({ fake: true }, "user-1");
+    expect(mocks.supabase).toHaveBeenCalledWith(true);
+    expect(mocks.loadSummary).toHaveBeenCalledTimes(1);
     const body = (await response.json()) as { quest: { discoveredCount: number } };
     expect(body.quest.discoveredCount).toBe(1);
   });

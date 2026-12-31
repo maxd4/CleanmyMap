@@ -60,6 +60,8 @@ Lire voisins et versions; livrer le minimum complet sans API inventée, dépenda
 
 Rapporter changements, checks, publication, limites et seules preuves observées.
 
+**Autonomie décisionnelle (rôle 1 — Codex)** : ne jamais poser de questions à l'utilisateur ni interrompre l'exécution pour demander un arbitrage intermédiaire. En cas d'ambiguïté technique, produit ou documentaire, choisir de façon autonome l'option la plus sûre, cohérente avec les contrats existants et réversible, poursuivre jusqu'à la `STOP CONDITION`, puis consigner brièvement le choix retenu dans `LIMITES / ATTENTION_REVUE`. Seules les protections explicites de R02/R05/sécurité distante (ex. mutation de production ou suppression de protection non autorisée) restent bloquées : qualifier `PARTIEL`/`BLOQUE` sans poser de question ouverte.
+
 ### Git et publication
 
 Avant mutation Git, vérifier refs/index/worktree/diff, préserver les hunks étrangers et construire un candidat exact sans staging global. Vérifier `origin/main` et l'état initial des checks distants; ne pas attendre un run `queued`/`in_progress`.
