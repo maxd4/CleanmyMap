@@ -74,6 +74,8 @@ describe("mentions légales contract", () => {
     expect(publicPage).toContain("440 N Barranca Avenue #4133");
     expect(publicPage).toContain("Covina, CA 91723");
     expect(publicPage).toContain("United States");
+    expect(publicPage).toContain("https://vercel.com/contact");
+    expect(publicPage).toMatch(/Aucun numéro de téléphone général de Vercel n&apos;est publié/iu);
     expect(publicPage).not.toContain("Hébergement et services techniques");
     expect(publicPage).not.toMatch(/\b\d{10}\b/u);
 

@@ -1,6 +1,6 @@
 # Conditions générales d'utilisation
 
-**Dernière mise à jour : 20 septembre 2026**
+**Dernière mise à jour : 31 décembre 2026**
 
 Les présentes conditions générales d'utilisation (CGU) encadrent l'accès au
 site [cleanmymap.fr](https://cleanmymap.fr), ses fonctionnalités et les
@@ -95,26 +95,25 @@ Les informations publiées doivent rester exactes et respectueuses des règles
 du lieu concerné. Chaque participant vérifie les conditions communiquées par
 l'organisateur et décide librement de participer.
 
-## 6. Contributions financières via Stripe
+## 6. Financement en ligne désactivé
 
-CleanMyMap propose une possibilité de soutien volontaire au projet. La
-contribution peut être orientée vers la catégorie choisie sur la page de
-financement : le matériel et la logistique des actions terrain, ou le
-développement et le fonctionnement du service. Elle ne donne aucun pouvoir sur
-la modération, les décisions éditoriales ou les règles de la plateforme.
+Le financement en ligne est désactivé sur le site : aucune nouvelle
+contribution financière ne peut être engagée via Stripe Checkout ou la cagnotte
+externe OnParticipe. Les besoins présentés sur la page d'historique financier ne
+constituent pas une proposition de paiement.
 
-Le paiement est réalisé sur une page Checkout hébergée par Stripe. Les données
-de carte sont saisies et traitées par Stripe ; elles ne sont pas stockées par
-CleanMyMap. Le reçu ou la confirmation délivré par Stripe, lorsqu'il est
-disponible, atteste le traitement du paiement mais ne constitue pas un reçu
-fiscal. CleanMyMap n'annonce aucune réduction fiscale et ne présente pas ces
-versements comme du mécénat fiscal.
+Les identifiants, montants, statuts et événements associés à des opérations
+Stripe historiques peuvent rester conservés pour leur traçabilité. Le webhook
+vérifié peut encore traiter des événements ou remboursements tardifs
+correspondants ; cela ne permet pas de créer une nouvelle session Checkout.
+Aucune donnée de carte n'est stockée par CleanMyMap. Aucun reçu fiscal n'a été
+délivré.
 
-Le runtime ne propose pas de bouton de remboursement automatisé. Une demande
-peut être adressée au contact indiqué dans ces CGU ; elle est examinée selon
-les circonstances et les possibilités applicables. Lorsqu'un remboursement est
-effectivement réalisé dans Stripe, sa prise en compte technique met à jour le
-montant net publié après réception du webhook correspondant.
+Une question concernant une opération historique peut être adressée au contact
+indiqué dans ces CGU. Un remboursement historique effectivement réalisé dans
+Stripe peut mettre à jour l'agrégat net après réception du webhook correspondant.
+Une confirmation technique Stripe ne constitue pas un reçu fiscal ; aucune
+réduction fiscale ni aucun mécénat fiscal ne sont annoncés.
 
 ## 7. Signalement et modération
 

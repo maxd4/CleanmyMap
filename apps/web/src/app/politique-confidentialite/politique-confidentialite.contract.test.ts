@@ -37,7 +37,7 @@ describe("privacy policy contract", () => {
     expect(markup.match(/<th scope="col"/g)).toHaveLength(3);
     expect(markup).toContain("Compte et profil");
     expect(markup).toContain("Analytics et mesure d&#x27;audience");
-    expect(markup).toContain("Contributions financières via Stripe");
+    expect(markup).toContain("Opérations financières Stripe historiques");
   });
 
   it("keeps the public page and legal doctrine free of obsolete factual claims", () => {
@@ -85,8 +85,9 @@ describe("privacy policy contract", () => {
       expect(source).toContain("données de modération");
       expect(source).toContain("automatisée");
       expect(source).toContain("Stripe");
-      expect(source).toContain("identifiant de session Checkout");
-      expect(source).toMatch(/ne stocke pas le\s+numéro de carte/iu);
+      expect(source).toContain("session Checkout");
+      expect(source).toMatch(/ne stocke pas (?:le\s+numéro de carte|de données de carte)/iu);
+      expect(source).toMatch(/aucune nouvelle session Checkout n'est créée/iu);
     }
   });
 

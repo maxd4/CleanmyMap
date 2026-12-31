@@ -42,7 +42,7 @@ export default function MentionsLegalesPage() {
           tone="slate"
           title="Mentions légales"
           subtitle="Point d'entrée unique vers les documents juridiques de CleanMyMap. Les pages détaillées restent séparées pour garder la conformité lisible."
-          action={<p className="text-sm font-medium text-slate-500">Dernière mise à jour : 20 septembre 2026</p>}
+          action={<p className="text-sm font-medium text-slate-500">Dernière mise à jour : 31 décembre 2026</p>}
         />
 
         <section className="grid gap-4 md:grid-cols-2">
@@ -163,6 +163,11 @@ export default function MentionsLegalesPage() {
               car il concerne les notifications de copyright et ne constitue pas
               un contact général vérifié.
             </p>
+            <p>
+              <a href="https://vercel.com/contact" target="_blank" rel="noopener noreferrer" className="font-medium text-emerald-700 hover:underline">
+                Contacter Vercel Inc.
+              </a>
+            </p>
           </div>
         </section>
 
@@ -170,10 +175,12 @@ export default function MentionsLegalesPage() {
           <h2 className="text-xl font-bold text-slate-950">Services techniques</h2>
           <p className="cmm-text-body">
             Supabase (base de données et stockage), Clerk (identité et
-            authentification), Resend (emails), Stripe (prestataire de paiement),
-            PostHog (analytics avec consentement) et Sentry (observabilité et
-            sécurité lorsqu&apos;activé) sont des prestataires techniques distincts.
-            Ils ne sont pas présentés comme l&apos;hébergeur du site.
+            authentification), Resend (emails), Stripe (traitement historique
+            d&apos;événements et de remboursements), PostHog (analytics avec
+            consentement) et Sentry (observabilité et sécurité lorsqu&apos;activé)
+            sont des prestataires techniques distincts. Stripe Checkout pour de
+            nouvelles contributions est désactivé ; OnParticipe n&apos;est plus lié
+            depuis le site. Ils ne sont pas présentés comme l&apos;hébergeur du site.
           </p>
         </section>
 

@@ -125,7 +125,7 @@ function PrivacyIdentityAndData({ contactEmail }: { contactEmail: string }) {
             "Notifications, progression, événements de service et journaux d'opérations d'administration nécessaires au fonctionnement et à la sécurité.",
             "Classement public sur opt-in : seul un label public autorisé, le niveau, l'XP validée et les compteurs de badges peuvent être projetés. Les identifiants Clerk, emails, metadata, rôles, XP pending, contributions détaillées, impact personnel, historique et données de modération restent exclus.",
             "Les traitements facultatifs reposant sur le consentement (notamment analytics, newsletter et classement public) restent désactivés pour une personne déclarée âgée de moins de 15 ans sans consentement parental conjoint vérifiable ; un statut inconnu est traité avec la même prudence. Les données historiques ne sont pas supprimées par ce contrôle.",
-            "Contributions financières via Stripe : identifiant de session Checkout, identifiant de PaymentIntent, catégorie choisie, montants total et remboursé en centimes, devise, statut, dates de paiement et de mise à jour, identifiants d'événements webhook, type, identifiant d'objet, date de traitement et agrégats publics par catégorie. CleanMyMap ne stocke pas le numéro de carte, sa date d'expiration, son cryptogramme ni les coordonnées de carte saisies sur Checkout Stripe.",
+            "Opérations financières Stripe historiques : identifiants de session Checkout et PaymentIntent, catégorie, montants total et remboursé, devise, statut, dates, identifiants et métadonnées techniques d'événements webhook et agrégats publics par catégorie. Stripe Checkout et OnParticipe sont désactivés pour toute nouvelle collecte ; le webhook signé reste disponible pour des événements ou remboursements historiques tardifs. CleanMyMap ne stocke pas de données de carte.",
           ]}
         />
         <p className="cmm-text-body">
@@ -176,7 +176,7 @@ function PrivacyProcessingSections() {
             "Resend : envoi des emails transactionnels, de support et de notification.",
             "PostHog : mesure d'audience et analytics seulement avec consentement, sur des événements explicites autorisés et sans autocapture ni session replay.",
             "Sentry : observabilité et sécurité uniquement si la DSN est configurée.",
-            "Stripe : page Checkout et traitement du paiement, confirmation, prévention de la fraude et gestion technique des remboursements liés aux contributions. Les données de carte sont saisies et traitées sur l'environnement Stripe et ne sont pas stockées par CleanMyMap.",
+            "Stripe : traitement technique limité aux opérations historiques persistées et aux événements ou remboursements tardifs vérifiés. Aucune nouvelle session Checkout n'est créée et OnParticipe n'est plus lié depuis le site.",
             "Autorités compétentes ou autres destinataires : uniquement lorsque la loi ou le traitement concerné le justifie.",
           ]}
         />
@@ -219,7 +219,7 @@ function PrivacyProcessingSections() {
             "legal_content_reports : aucun nettoyage automatique spécifique n'est identifié dans ce dépôt ; les signalements sont conservés selon le suivi nécessaire de la notification, les obligations applicables et l'examen d'une demande de droits. Ils ne sont pas supprimés par le nettoyage générique actuel.",
             "legal_content_report_decisions : l'historique des décisions et de l'audit est conservé avec le signalement pour la traçabilité. Les états d'envoi sont enrichis de manière bornée pour distinguer un envoi réussi d'un échec ; aucune durée fixe supplémentaire n'est configurée. Une demande d'effacement ou de limitation est examinée au regard des obligations de preuve, des droits des tiers et de la nécessité du suivi.",
             "Profils, actions, lieux, médias de signalement, rapports, notifications, progression et audit : aucun mécanisme générique de suppression périodique n'est identifié dans ce dépôt ; conservation selon le fonctionnement du service et examen au cas par cas lors d'une demande de droits.",
-            "Faits de paiement et événements Stripe : conservation selon les besoins de confirmation, de remboursement, de prévention de la fraude et de traçabilité applicable. Aucun mécanisme de purge ni durée fixe propre à ces tables n'est démontré par le dépôt ; les agrégats publics sont des projections de montants sans données de carte ni PII.",
+            "Faits de paiement et événements Stripe historiques : conservés selon les besoins de traçabilité et de traitement de remboursements tardifs. Aucun mécanisme de purge ni délai fixe propre à ces tables n'est démontré par le dépôt ; les agrégats publics sont des projections de montants sans données de carte ni PII. Aucune collecte financière nouvelle n'est proposée.",
             "Newsletter : l'inscription reste active jusqu'à son retrait ou sa mise à jour ; le code actuel ne fournit pas de parcours public de désinscription dédié, le retrait peut être demandé via le contact RGPD.",
             "Déclarations Mon empreinte IA : conservées dans l'espace privé du compte jusqu'à suppression par l'utilisateur ou traitement d'une demande de droits ; aucun délai automatique d'expiration ou de purge n'est configuré. Chaque déclaration peut être supprimée depuis sa page de gestion.",
             "PostHog, Vercel et Sentry : la durée de conservation des données chez ces fournisseurs n'est pas configurée par ce dépôt ; elle dépend de leurs paramètres et conditions applicables et n'est pas présentée comme une durée CleanMyMap.",
@@ -307,7 +307,7 @@ export default function PolitiqueConfidentialitePage() {
               subtitle="Cette page décrit les données réellement traitées par CleanMyMap, les finalités, les destinataires, les critères de conservation et les droits des personnes."
               action={
                 <p className="text-sm font-medium text-slate-500">
-                  Dernière mise à jour : 20 septembre 2026
+                  Dernière mise à jour : 31 décembre 2026
                 </p>
               }
             />
