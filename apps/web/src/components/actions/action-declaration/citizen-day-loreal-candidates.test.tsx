@@ -175,7 +175,7 @@ describe("Citizen Day L'Oréal 2026 candidates", () => {
       />,
     );
 
-    expect(markup).toContain(candidate.action.title.replace("'", "&#x27;"));
+    expect(markup).toContain(candidate.action.title.replaceAll("'", "&#x27;"));
     expect(markup).toMatch(/50[\s\u202f\u00a0]000/);
     expect(markup).not.toContain("0 kg");
   });
