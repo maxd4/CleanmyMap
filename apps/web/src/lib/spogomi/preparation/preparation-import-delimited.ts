@@ -1,5 +1,10 @@
 import type { SpogomiImportFormat } from "../types";
 
+// Match the roster/workbook ingestion budgets before accumulating row arrays.
+const MAX_DELIMITED_ROWS = 10_062;
+const MAX_DELIMITED_COLUMNS = 64;
+const MAX_DELIMITED_CELLS = MAX_DELIMITED_ROWS * MAX_DELIMITED_COLUMNS;
+
 export function decodeDelimitedText(bytes: Uint8Array): { text: string; encoding: "utf-8" | "windows-1252" } {
   const hasUtf8Bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
   const payload = hasUtf8Bom ? bytes.slice(3) : bytes;
@@ -60,8 +65,16 @@ export function parseDelimited(text: string, delimiter: string): { rows: string[
   const malformedRowNumbers: number[] = [];
   const state: DelimitedState = { row: [], field: "", quoted: false, rowHasData: false };
   let sourceRow = 1;
+  let totalCells = 0;
   const pushRow = () => {
-    if (state.row.some((cell) => cell.trim()) || state.rowHasData) rows.push([...state.row, state.field]);
+    if (state.row.some((cell) => cell.trim()) || state.rowHasData) {
+      const columnCount = state.row.length + 1;
+      if (rows.length >= MAX_DELIMITED_ROWS) throw new Error("Le fichier contient trop de lignes.");
+      if (columnCount > MAX_DELIMITED_COLUMNS) throw new Error("Le fichier contient trop de colonnes.");
+      totalCells += columnCount;
+      if (totalCells > MAX_DELIMITED_CELLS) throw new Error("Le fichier contient trop de cellules.");
+      rows.push([...state.row, state.field]);
+    }
     state.row = [];
     state.field = "";
     state.rowHasData = false;

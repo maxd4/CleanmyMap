@@ -1,10 +1,15 @@
 import * as XLSX from "xlsx";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, Unzip, UnzipInflate, UnzipPassThrough, type UnzipFile } from "fflate";
 import type { SpogomiImportFormat } from "../types";
 
 const MAX_ROWS = 10_000;
 const MAX_HEADER_SCAN_ROWS = 60;
 const MAX_EXPANDED_ARCHIVE_BYTES = 25 * 1024 * 1024;
+const MAX_WORKBOOK_INPUT_BYTES = 5 * 1024 * 1024;
+const MAX_ARCHIVE_EXPANSION_RATIO = 100;
+const MAX_WORKBOOK_SHEETS = 20;
+const MAX_WORKBOOK_COLUMNS = 64;
+const MAX_WORKBOOK_CELLS = (MAX_ROWS + MAX_HEADER_SCAN_ROWS + 2) * MAX_WORKBOOK_COLUMNS;
 
 export function normalizeValue(value: unknown): string {
   const withoutNullCharacters = Array.from(String(value ?? ""))
@@ -61,23 +66,98 @@ function assertArchiveMetadataSafe(bytes: Uint8Array): void {
   if (cursor > centralDirectoryOffset + centralDirectorySize) throw new Error("Classeur invalide ou archive corrompue.");
 }
 
+type ArchiveScanState = {
+  entries: number;
+  expandedBytes: number;
+  workbookSheets: number;
+  worksheetCells: number;
+  error: Error | null;
+};
+
+function inspectWorksheetCells(content: string, previousTailLength: number, state: ArchiveScanState): boolean {
+  const cells = content.matchAll(/<c\b[^>]*\br=["']([A-Z]+)(\d+)["'][^>]*>/gi);
+  for (const match of cells) {
+    if ((match.index ?? 0) < previousTailLength) continue;
+    state.worksheetCells += 1;
+    const column = XLSX.utils.decode_col(match[1].toUpperCase()) + 1;
+    const row = Number(match[2]);
+    if (column > MAX_WORKBOOK_COLUMNS || row > MAX_ROWS + MAX_HEADER_SCAN_ROWS + 2 || state.worksheetCells > MAX_WORKBOOK_CELLS) return false;
+  }
+  return true;
+}
+
+function inspectArchiveXml(name: string, chunk: Uint8Array, tail: string, state: ArchiveScanState): string | null {
+  const previousTailLength = tail.length;
+  const content = tail + strFromU8(chunk);
+  if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(content)) {
+    state.error = new Error("Classeur refusé : déclaration XML interdite.");
+    return null;
+  }
+  if (/xl\/workbook\.xml$/i.test(name)) {
+    for (const match of content.matchAll(/<sheet\b/gi)) {
+      if ((match.index ?? 0) >= previousTailLength) state.workbookSheets += 1;
+    }
+    if (state.workbookSheets > MAX_WORKBOOK_SHEETS) {
+      state.error = new Error("Classeur refusé : trop de feuilles.");
+      return null;
+    }
+  }
+  if (/xl\/worksheets\/sheet\d+\.xml$/i.test(name) && !inspectWorksheetCells(content, previousTailLength, state)) {
+    state.error = new Error("Classeur refusé : dimensions ou nombre de cellules hors limites.");
+    return null;
+  }
+  return content.slice(-32);
+}
+
+function streamArchiveFile(file: UnzipFile, bytes: Uint8Array, state: ArchiveScanState): void {
+  if (/vbaProject\.bin|\b(activeX|embeddings|macros)\b/i.test(file.name)) throw new Error("Classeur refusé : macros ou contenu actif détecté.");
+  let tail = "";
+  let actualEntryBytes = 0;
+  file.ondata = (error, chunk) => {
+    if (error) { state.error = new Error("Classeur invalide ou archive corrompue."); return; }
+    actualEntryBytes += chunk.byteLength;
+    state.expandedBytes += chunk.byteLength;
+    const ratioExceeded = file.size !== undefined && file.size > 0 && actualEntryBytes / file.size > MAX_ARCHIVE_EXPANSION_RATIO;
+    if (state.expandedBytes > MAX_EXPANDED_ARCHIVE_BYTES || state.expandedBytes > bytes.byteLength * MAX_ARCHIVE_EXPANSION_RATIO || ratioExceeded) {
+      state.error = new Error("Classeur refusé : archive trop volumineuse après décompression.");
+      file.terminate();
+      return;
+    }
+    if (/\.(?:xml|rels)$/i.test(file.name) && chunk.byteLength) {
+      const nextTail = inspectArchiveXml(file.name, chunk, tail, state);
+      if (nextTail === null) {
+        state.error ??= new Error("Classeur refusé : contenu de feuille hors limites.");
+        file.terminate();
+        return;
+      }
+      tail = nextTail;
+    }
+  };
+  file.start();
+}
+
 export function assertArchiveSafe(bytes: Uint8Array): void {
+  if (bytes.byteLength > MAX_WORKBOOK_INPUT_BYTES) throw new Error("Classeur refusé : fichier source trop volumineux.");
   assertArchiveMetadataSafe(bytes);
-  let files: Record<string, Uint8Array>;
+  const state: ArchiveScanState = { entries: 0, expandedBytes: 0, workbookSheets: 0, worksheetCells: 0, error: null };
+  const archive = new Unzip((file) => {
+    state.entries += 1;
+    if (state.entries > 100) throw new Error("Classeur refusé : trop d’entrées dans l’archive.");
+    streamArchiveFile(file, bytes, state);
+  });
+  archive.register(UnzipInflate);
+  archive.register(UnzipPassThrough);
   try {
-    files = unzipSync(bytes);
+    archive.push(bytes, true);
   } catch {
+    if (state.error) throw state.error;
     throw new Error("Classeur invalide ou archive corrompue.");
   }
-  const entries = Object.entries(files);
-  const expandedBytes = entries.reduce((total, [, value]) => total + value.byteLength, 0);
-  if (entries.length > 100 || expandedBytes > MAX_EXPANDED_ARCHIVE_BYTES) throw new Error("Classeur refusé : archive trop volumineuse après décompression.");
-  if (entries.some(([name, value]) => /vbaProject\.bin|\b(activeX|embeddings|macros)\b/i.test(name) || strFromU8(value).includes("<!DOCTYPE"))) {
-    throw new Error("Classeur refusé : macros, contenu actif ou déclaration XML interdite.");
-  }
+  if (state.error) throw state.error;
 }
 
 function assertBinaryWorkbookSafe(bytes: Uint8Array): void {
+  if (bytes.byteLength > MAX_WORKBOOK_INPUT_BYTES) throw new Error("Classeur refusé : fichier source trop volumineux.");
   const markerText = new TextDecoder("windows-1252").decode(bytes);
   if (/vba[_\s-]?project|visual basic|activex|macro module/i.test(markerText)) throw new Error("Classeur refusé : macros ou contenu actif détecté.");
 }
@@ -136,9 +216,22 @@ function looksLikeZipArchive(bytes: Uint8Array): boolean {
 }
 
 export function workbookRows(bytes: Uint8Array, format: SpogomiImportFormat): { sheets: Array<{ name: string; rows: string[][]; formulaRows: number[] }>; encoding: "binary" } {
+  if (bytes.byteLength > MAX_WORKBOOK_INPUT_BYTES) throw new Error("Classeur refusé : fichier source trop volumineux.");
   if (format === "xlsx" || format === "ods" || looksLikeZipArchive(bytes)) assertArchiveSafe(bytes);
   assertBinaryWorkbookSafe(bytes);
   const workbook = XLSX.read(bytes, { type: "array", dense: false, cellText: true, cellNF: true, cellDates: false, bookVBA: false, sheetRows: MAX_ROWS + MAX_HEADER_SCAN_ROWS + 2, WTF: true });
-  const sheets = workbook.SheetNames.map((name) => ({ ...workbookSheet(workbook.Sheets[name]), name }));
+  if (workbook.SheetNames.length > MAX_WORKBOOK_SHEETS) throw new Error("Classeur refusé : trop de feuilles.");
+  let totalCells = 0;
+  const sheets = workbook.SheetNames.map((name) => {
+    const source = workbook.Sheets[name];
+    const cells = Object.keys(source).filter((address) => !address.startsWith("!") && /^[A-Z]+[0-9]+$/i.test(address));
+    totalCells += cells.length;
+    if (totalCells > MAX_WORKBOOK_CELLS) throw new Error("Classeur refusé : trop de cellules.");
+    const range = source["!ref"] ? XLSX.utils.decode_range(source["!ref"]) : null;
+    if (range && (range.e.c + 1 > MAX_WORKBOOK_COLUMNS || range.e.r + 1 > MAX_ROWS + MAX_HEADER_SCAN_ROWS + 2)) {
+      throw new Error("Classeur refusé : dimensions de feuille hors limites.");
+    }
+    return { ...workbookSheet(source), name };
+  });
   return { sheets, encoding: "binary" };
 }
