@@ -374,3 +374,50 @@ export function buildLongitudinalSeries(collections: readonly LongitudinalCollec
     .sort((left, right) => left.date.localeCompare(right.date) || left.id.localeCompare(right.id))
     .map((collection) => buildSeries(null, collection.id, [collection]))];
 }
+
+/** Projects the allowlisted organization report rows into the shared analysis contract. */
+export function buildOrganizationLongitudinalSeries(
+  rows: readonly OrganizationReportSummaryRow[],
+): LongitudinalSeries[] {
+  const measure = (value: number | null | undefined, provenance: string | null): LongitudinalMeasure => ({
+    value: typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null,
+    status: typeof value === "number" && Number.isFinite(value) && value >= 0
+      ? "estimated"
+      : "missing",
+    provenance,
+  });
+  const collections = rows.map((row, index): LongitudinalCollection => {
+    const categoryMassKg = row.wasteBreakdown && typeof row.wasteBreakdown === "object"
+      ? Object.fromEntries(Object.entries(row.wasteBreakdown).map(([key, value]) => [
+          key,
+          measure(typeof value === "number" ? value : null, typeof value === "number" ? "organization_report.wasteBreakdown" : null),
+        ]))
+      : null;
+    return {
+      id: `collection-${index + 1}`,
+      seriesKey: "organization-report-scope",
+      date: row.date,
+      // Route, protocol, participation, and effort definitions are not present in this source.
+      // Keep them unknown so the canonical analyzer blocks unsupported comparisons.
+      comparability: {
+        scopeKey: "organization-report-scope",
+        plannedRouteKey: null,
+        completedRouteKey: null,
+        categorySchemeKey: null,
+        massUnit: "kg",
+        countUnit: "item",
+        protocolKey: null,
+        durationDefinitionKey: null,
+        participantDefinitionKey: null,
+        effortDefinitionKey: null,
+      },
+      massKg: measure(row.massKg, row.massSource),
+      wasteCount: measure(row.butts, row.butts == null ? null : "organization_report.butts"),
+      distanceKm: measure(null, null),
+      durationMinutes: measure(row.durationMinutes, row.durationMinutes == null ? null : "organization_report.durationMinutes"),
+      volunteerHours: measure(row.individualHours, row.individualHours == null ? null : "organization_report.individualHours"),
+      categoryMassKg,
+    };
+  });
+  return buildLongitudinalSeries(collections);
+}

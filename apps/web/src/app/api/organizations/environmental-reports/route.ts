@@ -7,6 +7,8 @@ import { projectEnvironmentalContributions } from "@/lib/organizations/environme
 import { organizationReportScopeSchema } from "@/lib/organizations/contracts";
 import { loadOrganizationReport } from "@/lib/organizations/report";
 import { summarizeOrganizationReport } from "@/lib/organizations/report-summary";
+import { buildOrganizationLongitudinalSeries } from "@/lib/organizations/longitudinal-series";
+import { OrganizationServiceError } from "@/lib/organizations/service";
 export const runtime = "nodejs";
 // no-store and force-dynamic ensure revocation and membership changes take effect on the next request.
 export const dynamic = "force-dynamic";
@@ -51,8 +53,22 @@ export async function GET(request: Request) {
   if (error) return failure(error);
   try {
     const reports = z.array(z.object({ id: z.string().uuid() }).passthrough()).parse(data);
-    return json({ reports: await projectEnvironmentalContributions(reports, false) });
-  } catch { return json({ error: "Contributions indisponibles." }, 503); }
+    const projectedReports = await projectEnvironmentalContributions(reports, false);
+    const from = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(params.get("from"));
+    const to = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(params.get("to"));
+    const includeSeries = params.get("includeSeries") === "1" && from.success && to.success;
+    if (!includeSeries) return json({ reports: projectedReports });
+    const scope = organizationReportScopeSchema.safeParse({ organizationId: org.data, siteId: null,
+      campaignId: null, from: from.data, to: to.data });
+    if (!scope.success) return json({ error: "Périmètre invalide." }, 400);
+    const rows = await loadOrganizationReport(auth.actor, scope.data);
+    return json({ reports: projectedReports, longitudinalSeries: buildOrganizationLongitudinalSeries(rows) });
+  } catch (error) {
+    if (error instanceof OrganizationServiceError) {
+      return json({ error: error.status === 403 ? "Périmètre non autorisé." : "Bilan indisponible." }, error.status);
+    }
+    return json({ error: "Contributions indisponibles." }, 503);
+  }
 }
 export async function POST(request: Request) {
   const auth = await access(request);

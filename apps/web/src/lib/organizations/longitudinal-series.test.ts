@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assessCollectionComparability,
   buildLongitudinalSeries,
+  buildOrganizationLongitudinalSeries,
   type CollectionComparability,
   type LongitudinalCollection,
   type LongitudinalMeasure,
@@ -43,6 +44,19 @@ function collection(id: string, date: string, changes: Partial<LongitudinalColle
 }
 
 describe("longitudinal collection series", () => {
+  it("projects private report rows without identifiers and keeps unknown comparability dimensions explicit", () => {
+    const [series] = buildOrganizationLongitudinalSeries([
+      { date: "2026-01-01", massKg: 8, impactMassKg: null, massSource: "declared", butts: 3,
+        participations: 2, durationMinutes: 45, individualHours: null, wasteBreakdown: null },
+      { date: "2026-02-01", massKg: null, impactMassKg: null, massSource: null, butts: null,
+        participations: null, durationMinutes: null, individualHours: null, wasteBreakdown: null },
+    ]);
+    expect(series?.collections[0]?.id).toBe("collection-1");
+    expect(series?.collections[0]?.measures.massKg).toMatchObject({ value: 8, status: "estimated", provenance: "declared" });
+    expect(series?.collections[1]?.measures.massKg).toMatchObject({ value: null, status: "missing" });
+    expect(series?.collections[1]?.comparisonToPrevious?.status).toBe("non_comparable");
+    expect(series?.breaks[0]?.reasons.some((reason) => reason.kind === "missing")).toBe(true);
+  });
   it("groups by series, sorts dates, aggregates periods and preserves report provenance", () => {
     const [series] = buildLongitudinalSeries([
       collection("b", "2026-02-01", { massKg: measure(12, "weighed") }),
