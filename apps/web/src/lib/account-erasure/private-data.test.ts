@@ -3,7 +3,7 @@ import { createPrivateDataAccountErasureHandler, type PrivateDataErasureReposito
 
 vi.mock("server-only", () => ({}));
 
-const tables = ["app_notifications", "notification_preferences", "notification_information_mutes", "quiz_srs", "quiz_type_progress", "progression_profiles", "progression_events"] as const;
+const tables = ["app_notifications", "notification_preferences", "notification_information_mutes", "quiz_srs", "quiz_type_progress", "progression_profiles", "progression_events", "personal_ai_monthly_budgets", "personal_ai_scientific_revisions", "personal_ai_link_requests", "personal_ai_action_links"] as const;
 type Table = (typeof tables)[number];
 
 function fixture() {
@@ -25,7 +25,7 @@ describe("private account erasure handler", () => {
   it("returns aggregate counts without exposing account identifiers", async () => {
     const { repository } = fixture();
     const result = await createPrivateDataAccountErasureHandler({ repository }).dryRun("request-id");
-    expect(result.eligibleRecords).toBe(14);
+    expect(result.eligibleRecords).toBe(22);
     expect(JSON.stringify(result)).not.toContain("target");
     expect(JSON.stringify(result)).not.toContain("other");
   });
@@ -44,6 +44,8 @@ describe("private account erasure handler", () => {
     await handler.execute("request-id", "key-1");
     expect(rows.get("progression_events")?.get("target")).toBe(0);
     expect(rows.get("progression_events")?.get("other")).toBe(1);
+    expect(rows.get("personal_ai_action_links")?.get("target")).toBe(0);
+    expect(rows.get("personal_ai_action_links")?.get("other")).toBe(1);
     expect(await handler.verify("request-id")).toEqual({ complete: false, warnings: [expect.stringContaining("other personal-data families remain unresolved")] });
   });
 

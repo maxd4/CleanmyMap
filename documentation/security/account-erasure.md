@@ -40,7 +40,8 @@ partagées et objets manquants restent à inventorier dans les lots de domaine.
 |---|---|---|
 | `account_erasure_requests` (nouvel owner serveur) | `RETAIN_JUSTIFIED` — état minimal et borné de demande/gel; aucune donnée de domaine | `CURRENT` — accès service-role, une demande non terminale par compte |
 | `app_notifications`, `notification_preferences`, `notification_information_mutes`, `quiz_srs`, `quiz_type_progress`, `progression_profiles`, `progression_events` (clé `user_id` = Clerk) | `DELETE` — données/projections individuelles; aucune attribution ni récompense n'est créée pendant le traitement | `CURRENT / ERASURE-PRIVATE` — handler serveur agrégé et borné à 100 lignes par table et passage; suppression synthétique seulement tant que le verrou global est actif |
-| `newsletter_subscriptions` (email, sans clé Clerk), budgets/révisions et déclarations IA | `RETAIN_JUSTIFIED` provisoire — l'identité, les liens d'organisation/action et le retrait des envois ne sont pas prouvés par la seule clé Clerk | `PLAN / TARGET` — rapprochement propriétaire et durée requis; aucun email n'est utilisé comme clé de purge |
+| `personal_ai_monthly_budgets`, `personal_ai_scientific_revisions`, `personal_ai_link_requests`, `personal_ai_action_links` (clé `owner_clerk_id` = Clerk) | `DELETE` — paramètres, révisions et liens/projections personnels; le fait d'action lui-même n'est pas supprimé | `CURRENT / ERASURE-PRIVATE` — suppression limitée aux lignes qui portent le propriétaire Clerk cible |
+| `newsletter_subscriptions` (email, sans clé Clerk), déclarations IA et liens organisationnels | `RETAIN_JUSTIFIED` provisoire — l'identité newsletter et les références partagées des déclarations ne sont pas prouvées comme exclusivement personnelles | `PLAN / TARGET` — rapprochement propriétaire, révocation collective et durée requis; aucun email n'est utilisé comme clé de purge |
 | `avatars` (chemin `profiles/<Clerk id>/...`) | `RETAIN_JUSTIFIED` provisoire — le chemin suggère un propriétaire, mais la suppression du profil est exclue et aucune référence partagée n'est revalidée ici | `PLAN / TARGET` — aucun appel Storage dans ce handler |
 | GPS, missions et lieux visités à clé UUID/profil | `RETAIN_JUSTIFIED` provisoire — les missions et faits de terrain peuvent être collectifs et la correspondance Clerk/UUID n'est pas établie | `PLAN / TARGET` — isolation et partage à démontrer |
 | `profiles` et avatar du compte (`avatars`) | `DELETE` | `PLAN / TARGET` — le gel empêche les écritures; aucune suppression |
@@ -107,8 +108,8 @@ navigateur ne lisent ni ne mutent cette table. Le sync Clerk et les écritures
 de `profiles` échouent fermé pendant tout état non terminal.
 
 Les interfaces `dryRun`, `execute` et `verify` des handlers idempotents sont
-définies. Le handler `private-clerk-owned-data` inventorie et vérifie les sept
-relations à clé Clerk ci-dessus et supprime au plus 100 lignes par relation et
+définies. Le handler `private-clerk-owned-data` inventorie et vérifie les onze
+relations directement à clé Clerk ci-dessus et supprime au plus 100 lignes par relation et
 passage. Les reprises sont idempotentes; le dry-run ne renvoie que des nombres
 agrégés. `verify` reste volontairement à `complete: false` tant que les autres
 familles personnelles ne sont pas traitées. Ce handler n'est pas encore raccordé à l'orchestration et son chemin

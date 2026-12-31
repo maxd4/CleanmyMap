@@ -3,8 +3,21 @@ import { assertDestructiveExecutionDisabled, type AccountErasureDomainHandler, t
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
 const BATCH_SIZE = 100;
-const PRIVATE_TABLES = ["app_notifications", "notification_preferences", "notification_information_mutes", "quiz_srs", "quiz_type_progress", "progression_profiles", "progression_events"] as const;
+const PRIVATE_TABLES = ["app_notifications", "notification_preferences", "notification_information_mutes", "quiz_srs", "quiz_type_progress", "progression_profiles", "progression_events", "personal_ai_monthly_budgets", "personal_ai_scientific_revisions", "personal_ai_link_requests", "personal_ai_action_links"] as const;
 type PrivateTable = (typeof PRIVATE_TABLES)[number];
+const OWNER_COLUMN: Readonly<Record<PrivateTable, "user_id" | "owner_clerk_id">> = {
+  app_notifications: "user_id",
+  notification_preferences: "user_id",
+  notification_information_mutes: "user_id",
+  quiz_srs: "user_id",
+  quiz_type_progress: "user_id",
+  progression_profiles: "user_id",
+  progression_events: "user_id",
+  personal_ai_monthly_budgets: "owner_clerk_id",
+  personal_ai_scientific_revisions: "owner_clerk_id",
+  personal_ai_link_requests: "owner_clerk_id",
+  personal_ai_action_links: "owner_clerk_id",
+};
 
 export type PrivateDataErasureRepository = {
   resolveRequest(requestId: string): Promise<{ owner: string; state: string }>;
@@ -43,33 +56,36 @@ function createRepository(): PrivateDataErasureRepository {
       return { owner, state };
     },
     async count(table, owner) {
-      const { count, error } = await client.from(table).select("*", { count: "exact", head: true }).eq("user_id", owner);
+      const { count, error } = await client.from(table).select("*", { count: "exact", head: true }).eq(OWNER_COLUMN[table], owner);
       requireNoError(error);
       return count ?? 0;
     },
     async deleteBatch(table, owner, limit) {
       if (table === "notification_preferences" || table === "progression_profiles") {
-        const { count, error: countError } = await client.from(table).select("user_id", { count: "exact", head: true }).eq("user_id", owner);
+        const ownerColumn = OWNER_COLUMN[table];
+        const { count, error: countError } = await client.from(table).select(ownerColumn, { count: "exact", head: true }).eq(ownerColumn, owner);
         requireNoError(countError);
         if (!count) return 0;
-        const { error } = await client.from(table).delete().eq("user_id", owner);
+        const { error } = await client.from(table).delete().eq(ownerColumn, owner);
         requireNoError(error);
         return count;
       }
+      const ownerColumn = OWNER_COLUMN[table];
       if (table === "notification_information_mutes") {
-        const selection = await client.from(table).select("action_id").eq("user_id", owner).order("action_id", { ascending: true }).limit(limit);
+        const selection = await client.from(table).select("action_id").eq(ownerColumn, owner).order("action_id", { ascending: true }).limit(limit);
         requireNoError(selection.error);
         const ids = extractIds(selection.data, "action_id");
         if (!ids.length) return 0;
-        const { error } = await client.from(table).delete().in("action_id", ids).eq("user_id", owner);
+        const { error } = await client.from(table).delete().in("action_id", ids).eq(ownerColumn, owner);
         requireNoError(error);
         return ids.length;
       }
-      const selection = await client.from(table).select("id").eq("user_id", owner).order("id", { ascending: true }).limit(limit);
+      const keyColumn = table === "personal_ai_link_requests" ? "request_id" : table === "personal_ai_action_links" ? "action_id" : "id";
+      const selection = await client.from(table).select(keyColumn).eq(ownerColumn, owner).order(keyColumn, { ascending: true }).limit(limit);
       requireNoError(selection.error);
-      const ids = extractIds(selection.data, "id");
+      const ids = extractIds(selection.data, keyColumn);
       if (!ids.length) return 0;
-      const { error } = await client.from(table).delete().in("id", ids).eq("user_id", owner);
+      const { error } = await client.from(table).delete().in(keyColumn, ids).eq(ownerColumn, owner);
       requireNoError(error);
       return ids.length;
     },
@@ -100,7 +116,7 @@ export function createPrivateDataAccountErasureHandler(params: {
         classification: "DELETE",
         eligibleRecords: counts.reduce((total, count) => total + count, 0),
         retainedRecords: null,
-        warnings: ["Only rows directly keyed by the request Clerk id are counted. Newsletter, AI declarations, avatars, GPS, profile fields, and legacy UUID-owned records remain unresolved."],
+        warnings: ["Only directly Clerk-owned personal rows are counted. Newsletter, linked AI declarations, avatars, GPS, profile fields, and legacy UUID-owned records remain unresolved."],
       };
     },
     async execute(requestId, idempotencyKey): Promise<void> {
