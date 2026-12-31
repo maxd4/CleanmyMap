@@ -1,15 +1,12 @@
 "use client";
 
-import { useClerk } from "@clerk/nextjs";
 import { KeyRound, Save, Shield } from "lucide-react";
 import Link from "next/link";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
 import { GreaterParisSelect } from "@/components/account/greater-paris-select";
-import {
-  ClerkAccountUserButton,
-  openCleanMyMapUserProfile,
-} from "@/components/auth/clerk-account-user-button";
+import { AccountErasureFlow } from "@/components/account/account-erasure-flow";
+import { ClerkAccountUserButton } from "@/components/auth/clerk-account-user-button";
 import { CommunityHelperSkillsSetting } from "@/components/account/community-helper-skills-setting";
 import { NotificationPreferencesSetting } from "@/components/account/notification-preferences-setting";
 import { LeaderboardOptInSetting } from "@/components/sections/rubriques/gamification/leaderboard-opt-in-setting";
@@ -148,32 +145,18 @@ function PreferencesSection({ props }: { props: AccountSettingsViewProps }) {
   );
 }
 
-function SecuritySection({ copy }: { copy: AccountSettingsCopy }) {
-  const { openUserProfile } = useClerk();
+function SecuritySection({ copy, locale }: { copy: AccountSettingsCopy; locale: Locale }) {
   return (
     <SectionCard title={copy.security} description={copy.securityDescription}>
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
         <KeyRound className="h-5 w-5 text-sky-700" aria-hidden="true" />
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => openCleanMyMapUserProfile(openUserProfile, copy.publicProfile)}
-          className="inline-flex min-h-11 items-center rounded-full bg-sky-700 px-4 py-2 text-sm font-bold text-white hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-2"
-        >
-          {copy.clerkSecurity}
-        </button>
+        <p className="text-sm font-semibold text-slate-800">{copy.clerkSecurity}: {locale === "fr" ? "identifiants et méthodes de connexion" : "credentials and sign-in methods"}</p>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Link href="/politique-confidentialite" className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm font-bold text-sky-800 hover:bg-sky-100">
           <Shield className="mb-2 h-5 w-5" aria-hidden="true" />{copy.privacy}
         </Link>
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
-          <p className="font-bold text-slate-900">{copy.deletion}</p>
-          <p className="mt-1 text-sm text-slate-700">{copy.deletionDescription}</p>
-          <Link href="/contact" className="mt-3 inline-flex rounded-full bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700">
-            {copy.requestDeletion}
-          </Link>
-        </div>
+        <div className="sm:col-span-2"><AccountErasureFlow locale={locale} /></div>
       </div>
     </SectionCard>
   );
@@ -195,5 +178,14 @@ function InclusionSection({ copy }: { copy: AccountSettingsCopy }) {
 }
 
 export function AccountSettingsView(props: AccountSettingsViewProps) {
-  return <div className="space-y-6"><IdentitySection props={props} /><PublicIdentitySection props={props} /><LocationsSection props={props} /><PreferencesSection props={props} /><InclusionSection copy={props.copy} /><SecuritySection copy={props.copy} /></div>;
+  return (
+    <div className="space-y-6">
+      <IdentitySection props={props} />
+      <PublicIdentitySection props={props} />
+      <LocationsSection props={props} />
+      <PreferencesSection props={props} />
+      <InclusionSection copy={props.copy} />
+      <SecuritySection copy={props.copy} locale={props.locale} />
+    </div>
+  );
 }

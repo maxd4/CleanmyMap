@@ -93,12 +93,16 @@ Trois surfaces distinctes :
 2. Dialogue informatif : données supprimées, conservées/anonymisées, tous les rapports générés supprimés, conséquences pour les responsabilités collectives, exceptions justifiées et possibilité d'obtenir une copie des données. Boutons Annuler et Continuer, aucun effet destructif.
 3. Seconde confirmation sur une surface distincte : saisir la phrase « SUPPRIMER MON COMPTE » (équivalent localisé en EN), réauthentification récente et bouton final destructif à un emplacement différent des boutons précédents. Aucun autofocus destructif, propagation de clic, double clic, touche Entrée involontaire ou rejeu ne franchit plusieurs étapes. Retour et annulation possibles avant engagement.
 
-Le serveur impose une confirmation liée à l'identité authentifiée, à la session et à l'opération, de durée limitée et à usage unique ; l'idempotence protège des répétitions. Aucun composant Clerk natif ne doit proposer un chemin contournant le traitement. FR/EN, clavier, focus, responsive et trois modes. Respecter [UI_COPY_CONCISION](../design-system/UI_COPY_CONCISION.md) sans omettre les conséquences essentielles.
+`CURRENT` dans le code livré : Web et Mobile utilisent les routes serveur communes `prepare`, `confirm` et `cancel`. La migration `20261231000005_account_erasure_confirmation_challenges.sql` crée leur stockage/RPC, mais ce lot ne l'applique à aucune base distante ; les routes échouent fermé tant qu'un environnement n'a pas convergé sur cette migration. La confirmation est un jeton aléatoire dont seul le digest SHA-256 est stocké, lié à l'identité, à la session et à l'opération, valable dix minutes, consommé atomiquement et protégé contre rejeu. La confirmation finale exige la phrase exacte FR/EN, une adresse de suivi vérifiée et une réauthentification Clerk stricte récente. Le bouton initial ne mute rien ; les deux surfaces suivantes séparent l'information et la confirmation. Le bouton final n'a pas d'autofocus, Entrée ne soumet pas, et les doubles appels sont verrouillés côté client et idempotents côté serveur. Les trois surfaces offrent FR/EN et des libellés accessibles.
+
+La demande crée seulement un état durable `requested` (ou réutilise la demande active), gèle les écritures concernées et déclenche une notification de suivi. `queued`, `sent` ou `failed` ne signifient jamais qu'un effacement a eu lieu. L'écran indique explicitement que la suppression n'est pas effectuée. L'annulation est possible tant que la demande est encore `requested`; une demande préparée non consommée expire après dix minutes. `/contact` reste disponible sans session. Le verrou `assertDestructiveExecutionDisabled()` reste actif et aucun handler de purge n'est appelé par ces routes.
+
+Le composant Clerk de suppression libre-service doit rester désactivé dans la configuration du fournisseur afin qu'aucun chemin natif ne contourne ce traitement. Cette configuration distante n'a pas été vérifiée ni modifiée dans ce lot ; elle doit être contrôlée avant de considérer le parcours entièrement convergent. Respecter [UI_COPY_CONCISION](../design-system/UI_COPY_CONCISION.md) sans omettre les conséquences essentielles.
 
 ## 7. Orchestration, sécurité et restauration
 
-Le POST mobile authentifié crée ou réutilise maintenant un état durable côté
-serveur. Le store `contact_requests` ne sert qu'à la notification; ses états
+Les routes partagées Web/Mobile créent ou réutilisent un état durable côté
+serveur après confirmation. Le store `contact_requests` ne sert qu'à la notification; ses états
 `queued`/`sent`/`failed` ne prouvent pas un effacement. La table métier porte
 `requested`, `frozen`, `inventoried`, `processing`, `awaiting_exception`,
 `retrying`, `verifying`, `closed` ou `cancelled`; une demande est gelée dès sa
@@ -145,6 +149,7 @@ Le moteur `closure.ts` séquence les handlers requis, vérifie chacun, révoque 
 
 - ERASURE-BASE : `CURRENT` couvre l'état durable unique, le gel de profil, la sérialisation des demandes et l'interface de handlers; le catalogue complet et les gardes de chaque domaine restent `PLAN / TARGET`. Mutation destructive désactivée.
 - ERASURE-PRIVATE et ERASURE-REPORTS : traitements personnels et rapports, révoquer les accès ; ne supprimer ni le profil ni Clerk avant résolution des dépendances collectives.
+- ERASURE-UI : surfaces d'information, de confirmation et d'annulation livrées sur Web/Mobile ; seule la demande est enregistrée, le verrou global de suppression réelle reste actif et la configuration Clerk libre-service n'a pas été vérifiée.
 - ERASURE-COLLECTIVE : messages, retours, contacts, actions, organisations, responsabilités, SPOGOMI, projections et anonymisation ; adapter la FK de messagerie avant suppression de profil.
 - ERASURE-FINAL et ERASURE-UI : fournisseurs, sauvegardes, double confirmation et points d'entrée, suppression finale et vérification.
 
@@ -156,4 +161,4 @@ STOP CONDITION : tous les traitements vérifiés sur le candidat exact et un com
 
 - [RGPD, règlement (UE) 2016/679, articles 5, 12, 17 et 19](https://eur-lex.europa.eu/eli/reg/2016/679/oj).
 - [CNIL, droit à l'effacement](https://www.cnil.fr/fr/le-droit-leffacement-supprimer-vos-donnees-en-ligne).
-- Code relu sur main le 28 novembre 2026 : apps/web/src/app/api/mobile/account/deletion-request/route.ts, apps/web/src/app/api/contact/route.ts, apps/web/src/lib/contact/contact-requests-store.ts, apps/web/src/components/account/account-settings-editor.view.tsx, apps/web/src/lib/authz-identity.ts, apps/web/src/lib/auth/sync-orchestration.ts et owners reports/chat. Le Web renvoie actuellement au contact RGPD et Mobile enregistre une demande ; la suppression automatisée complète n'est pas démontrée.
+- État de cette livraison : routes communes `apps/web/src/app/api/account/deletion-request/{prepare,confirm,cancel}/route.ts`, surfaces Web `/reglages` et Mobile Compte, notification distincte via `contact_requests`; les routes n'exécutent aucune purge et aucune migration n'est affirmée comme appliquée à distance.

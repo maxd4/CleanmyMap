@@ -117,7 +117,9 @@ function PrivacyIdentityAndData({ contactEmail }: { contactEmail: string }) {
             "Événements communautaires et RSVP : titre, date, lieu, description, organisateur, participant et statut de réponse.",
             "Messagerie privée ou territoriale : expéditeur, destinataire, contenu, zone ou arrondissement, pièce jointe facultative et type de pièce jointe.",
             "Demandes de bug, feedback, promotion et onboarding partenaire : coordonnées fournies, contenu de la demande, page concernée, rôle ou organisation et état de traitement.",
-            "Demandes RGPD envoyées depuis `/contact` ou depuis le mobile authentifié : email, type de demande, message, identifiant de compte lorsqu'il est disponible, date, page d'origine et état de notification dans `contact_requests`. Une demande de suppression enregistrée ne signifie pas que la suppression a déjà été traitée.",
+            "Demandes RGPD depuis `/contact` ou depuis le parcours authentifié Web/Mobile : email, type, message, compte lié lorsqu'il est disponible, date et page d'origine. " +
+              "Une demande confirmée crée un état durable côté serveur ; `contact_requests` sert à notifier l'équipe. " +
+              "L'état de notification et l'identifiant de suivi ne prouvent pas que l'effacement a été traité. Toute suppression reste soumise à un examen et à une vérification distincts.",
             "Notifications de contenu potentiellement illicite : URL exacte, motif circonstancié, type ou identifiant technique facultatif, identité et email lorsqu'ils sont fournis, exception d'identité lorsqu'elle est invoquée, date, état de traitement et identifiant de suivi.",
             "Décisions administratives relatives à ces notifications : acteur admin canonique, date, action, origine, motif, moyens automatisés, fondement légal ou CGU lorsque pertinent, URL/identifiant du contenu et états avant/après bornés. L'audit n'inclut pas l'identité du déclarant ni le contenu tiers.",
             "Notifications, progression, événements de service et journaux d'opérations d'administration nécessaires au fonctionnement et à la sécurité.",
@@ -270,6 +272,14 @@ function PrivacyRightsSections() {
           rectification, d&apos;effacement ou de portabilité. Une vérification
           raisonnable de votre identité peut être demandée lorsque cela est
           nécessaire pour protéger les données d&apos;autrui.
+        </p>
+        <p className="cmm-text-body">
+          Depuis les réglages Web ou le compte Mobile, une personne connectée
+          peut confirmer une demande de suppression après une vérification
+          récente de son identité. L&apos;enregistrement de la demande ne
+          supprime pas le compte ni ses données ; l&apos;équipe doit encore
+          examiner et vérifier son traitement. La page Contact reste disponible
+          si vous ne pouvez pas accéder à votre compte.
         </p>
         <RgpdRequestForm />
         <p className="text-xs text-slate-500">

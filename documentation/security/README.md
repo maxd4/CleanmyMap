@@ -7,7 +7,7 @@
 | Question | Source documentaire | Autorité exécutable / vérification |
 |---|---|---|
 | AuthN/AuthZ réellement appliquées | [`authz-authn-regles.md`](./authz-authn-regles.md) (`CURRENT`) | `apps/web/src/lib/authz.ts`, fragments `apps/web/src/lib/auth/api-authorization-contract.*.ts`, handlers et tests API |
-| Cycle de vie du compte et effacement | [`account-erasure.md`](./account-erasure.md) (`MIXTE`, décision produit validée) | `CURRENT` : demande serveur durable unique et gel du profil ; `PLAN / TARGET` : handlers destructifs et effacement complet non livrés |
+| Cycle de vie du compte et effacement | [`account-erasure.md`](./account-erasure.md) (`MIXTE`, décision produit validée) | `CURRENT` : demande durable avec confirmation serveur à usage unique et UI Web/Mobile ; `PLAN / TARGET` : orchestration destructive complète et effacement réel restent verrouillés |
 | Modification du pseudonyme | [`account-handle-lifecycle.md`](./account-handle-lifecycle.md) (`PLAN / TARGET`, décision produit validée) | Profils, synchronisation, projections et parcours /reglages ; règles temporelles à intégrer |
 | Autorisation future par capacités | [`authorization-capabilities.md`](./authorization-capabilities.md) (`PLAN / TARGET`) | **Ne pas** traiter cette matrice comme des droits livrés |
 | Doctrine sécurité transversale | [`SECURITY.md`](./SECURITY.md) (`CURRENT`) | Code, garde-fous et configuration concernés |
