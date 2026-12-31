@@ -49,6 +49,7 @@ describe("indexability helpers", () => {
     expect(publicSitemapPaths).toContain("/spogomi");
     expect(publicSitemapPaths).toContain("/spogomi/reglements-documents");
     expect(publicSitemapPaths).toContain("/actions/new");
+    expect(publicSitemapPaths).toContain("/a-propos");
     expect(publicSitemapPaths).toContain("/signalement");
     expect(publicSitemapPaths).toContain("/contact");
     expect(publicSitemapPaths).toContain("/learn/ecole");

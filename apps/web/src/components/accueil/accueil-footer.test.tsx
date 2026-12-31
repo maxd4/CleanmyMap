@@ -75,6 +75,8 @@ describe("HomeFooter", () => {
   it("preserves the complete legal and contact navigation", () => {
     const html = renderFooter();
 
+    expect(html).toContain('href="/a-propos"');
+    expect(html).toContain("À propos");
     expect(html).toContain('href="/contact"');
     expect(html).toMatch(/href="mailto:[^"]+"/);
     expect(html).toContain('href="https://instagram.com/cleanmymap.fr"');

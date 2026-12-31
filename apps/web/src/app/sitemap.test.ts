@@ -19,6 +19,7 @@ describe("public sitemap metadata", () => {
     }
 
     expect(byPath.get("/reports")?.changeFrequency).toBe("weekly");
+    expect(byPath.has("/a-propos")).toBe(true);
     expect(byPath.has("/spogomi/reglements-documents")).toBe(true);
 
     const dailyPaths = new Set(["/", "/actions/map"]);

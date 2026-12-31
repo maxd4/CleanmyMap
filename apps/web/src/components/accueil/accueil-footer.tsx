@@ -109,9 +109,12 @@ export function HomeFooter() {
           </div>
 
           <nav
-            aria-label="Liens légaux"
+            aria-label="Liens du site et informations légales"
             className="cmm-footer-legal-links cmm-ribbon-text font-semibold uppercase tracking-[0.1em] text-white"
           >
+            <Link href="/a-propos" hrefLang="fr" lang="fr" prefetch={false} className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50">
+              À propos
+            </Link>
             <Link href="/mentions-legales" hrefLang="fr" lang="fr" prefetch={false} className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50">
               Mentions légales
             </Link>

@@ -14,6 +14,7 @@ export const PUBLIC_APP_SITEMAP_PATHS = [
   "/",
   "/actions/map",
   "/actions/new",
+  "/a-propos",
   "/contact",
   "/conditions-generales-utilisation",
   "/learn/ateliers",
