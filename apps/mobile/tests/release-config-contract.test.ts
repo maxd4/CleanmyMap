@@ -77,6 +77,50 @@ describe('mobile distributable configuration', () => {
     expect(dynamicConfig).toContain('compileSdkVersion: 36')
   })
 
+  it('declares a well-formed iOS privacy manifest for the app data and required-reason APIs in use', () => {
+    const privacyManifests = asObject(appIos.privacyManifests, 'app.json.expo.ios.privacyManifests')
+    expect(privacyManifests.NSPrivacyTracking).toBe(false)
+    expect(privacyManifests.NSPrivacyTrackingDomains).toEqual([])
+
+    const apiTypes = privacyManifests.NSPrivacyAccessedAPITypes
+    expect(Array.isArray(apiTypes)).toBe(true)
+    const apiEntries = (apiTypes as unknown[]).map((entry, index) => asObject(entry, `privacy API entry ${index}`))
+    expect(apiEntries).toEqual(expect.arrayContaining([
+      { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1'] },
+      { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+      { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+    ]))
+    expect(new Set(apiEntries.map((entry) => entry.NSPrivacyAccessedAPIType)).size).toBe(apiEntries.length)
+    for (const entry of apiEntries) {
+      expect(typeof entry.NSPrivacyAccessedAPIType).toBe('string')
+      expect(Array.isArray(entry.NSPrivacyAccessedAPITypeReasons)).toBe(true)
+      expect((entry.NSPrivacyAccessedAPITypeReasons as unknown[]).length).toBeGreaterThan(0)
+      expect((entry.NSPrivacyAccessedAPITypeReasons as unknown[]).every((reason) => typeof reason === 'string')).toBe(true)
+    }
+
+    const collected = privacyManifests.NSPrivacyCollectedDataTypes
+    expect(Array.isArray(collected)).toBe(true)
+    const collectedEntries = (collected as unknown[]).map((entry, index) => asObject(entry, `privacy data entry ${index}`))
+    expect(collectedEntries.map((entry) => entry.NSPrivacyCollectedDataType)).toEqual([
+      'NSPrivacyCollectedDataTypeName',
+      'NSPrivacyCollectedDataTypeEmailAddress',
+      'NSPrivacyCollectedDataTypeCoarseLocation',
+      'NSPrivacyCollectedDataTypePreciseLocation',
+      'NSPrivacyCollectedDataTypePhotosorVideos',
+      'NSPrivacyCollectedDataTypeOtherUserContent',
+      'NSPrivacyCollectedDataTypeEmailsOrTextMessages',
+      'NSPrivacyCollectedDataTypeUserID',
+      'NSPrivacyCollectedDataTypeCustomerSupport',
+    ])
+    expect(new Set(collectedEntries.map((entry) => entry.NSPrivacyCollectedDataType)).size).toBe(collectedEntries.length)
+    for (const entry of collectedEntries) {
+      expect(typeof entry.NSPrivacyCollectedDataType).toBe('string')
+      expect(typeof entry.NSPrivacyCollectedDataTypeLinked).toBe('boolean')
+      expect(entry.NSPrivacyCollectedDataTypeTracking).toBe(false)
+      expect(entry.NSPrivacyCollectedDataTypePurposes).toEqual(['NSPrivacyCollectedDataTypePurposeAppFunctionality'])
+    }
+  })
+
   it('keeps EAS profiles explicit and local-versioned', () => {
     expect(easCli.appVersionSource).toBe('local')
     expect(easDevelopment).toMatchObject({ developmentClient: true, distribution: 'internal' })

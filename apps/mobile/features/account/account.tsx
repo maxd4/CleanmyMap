@@ -150,6 +150,8 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
 
     <SectionContent visible={section === 'about'}><Card title="À propos et informations légales">
       <LinkButton label="Politique de confidentialité" onPress={() => onOpenWeb('/politique-confidentialite')} />
+      <LinkButton label="CGU" onPress={() => onOpenWeb('/conditions-generales-utilisation')} />
+      <LinkButton label="Signaler un contenu illicite" onPress={() => onOpenWeb('/signaler-contenu-illicite')} />
       <LinkButton label="Mentions légales" onPress={() => onOpenWeb('/mentions-legales')} />
       <LinkButton label="Réseau CleanMyMap" onPress={() => onOpenWeb('/sections/annuaire')} />
       <LinkButton label="Groupes de discussion" onPress={() => onOpenWeb('/sections/messagerie')} />

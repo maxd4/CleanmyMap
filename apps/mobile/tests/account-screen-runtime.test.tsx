@@ -220,7 +220,16 @@ describe('mobile account screen runtime', () => {
     await act(async () => { await callTestHandler(findButton(renderer, 'Envoyer un feedback'), 'onPress') })
     expect(onOpenWeb).toHaveBeenCalledWith('/sections/feedback')
     await act(async () => { await callTestHandler(findButton(renderer, 'À propos et informations légales'), 'onPress'); await settle() })
-    for (const [label, path] of [['Politique de confidentialité', '/politique-confidentialite'], ['Mentions légales', '/mentions-legales'], ['Réseau CleanMyMap', '/sections/annuaire'], ['Groupes de discussion', '/sections/messagerie'], ['Demander après désinstallation via le site', '/contact']] as const) {
+    const legalDestinations = [
+      ['Politique de confidentialité', '/politique-confidentialite'],
+      ['CGU', '/conditions-generales-utilisation'],
+      ['Signaler un contenu illicite', '/signaler-contenu-illicite'],
+      ['Mentions légales', '/mentions-legales'],
+      ['Réseau CleanMyMap', '/sections/annuaire'],
+      ['Groupes de discussion', '/sections/messagerie'],
+      ['Demander après désinstallation via le site', '/contact'],
+    ] as const
+    for (const [label, path] of legalDestinations) {
       await act(async () => { await callTestHandler(findButton(renderer, label), 'onPress') })
       expect(onOpenWeb).toHaveBeenCalledWith(path)
     }
