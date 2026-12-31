@@ -1,6 +1,6 @@
 {
   "candidateStatus": "readyForImport",
-  "remoteWritePerformed": false,
+  "remoteWritePerformed": true,
   "title": "Ellipse Montessori Academy x CleanMyMap — Champ-de-Mars",
   "recordType": "action",
   "actionPhase": "post_action_complete",
@@ -8,15 +8,29 @@
     "checkedReadOnly": true,
     "actionDate": "2026-12-04",
     "matchingActionCount": 0,
-    "terms": ["Ellipse", "Champ-de-Mars", "Amélie", "Rueff"]
+    "terms": [
+      "Ellipse",
+      "Champ-de-Mars",
+      "Amélie",
+      "Rueff"
+    ]
   },
-  "coOrganizers": ["La Brigade Verte Paris", "Ellipse Montessori Academy"],
+  "coOrganizers": [
+    "La Brigade Verte Paris",
+    "Ellipse Montessori Academy"
+  ],
   "referentAccounts": [
-    { "handle": "eliott", "verifiedReadOnly": true },
-    { "handle": "maxence_drm", "verifiedReadOnly": true }
+    {
+      "handle": "eliott",
+      "verifiedReadOnly": true
+    },
+    {
+      "handle": "maxence_drm",
+      "verifiedReadOnly": true
+    }
   ],
   "accountLinkage": {
-    "status": "resolve_by_handle_during_authorized_import",
+    "status": "resolved_by_handle_on_import",
     "activeRoleAssignmentsCreated": false,
     "roleCodes": []
   },
@@ -36,7 +50,17 @@
     "recyclableExcludingGlassKg": 40,
     "householdKg": 20,
     "cigaretteButts": 10000,
-    "massAggregationKg": 65
+    "massAggregationKg": 65,
+    "wasteOtherKg": {
+      "value": 0,
+      "provenance": "derived_from_closed_sum",
+      "equation": "65 - (40 + 5 + 20) = 0"
+    },
+    "retiredCount": {
+      "value": 0,
+      "provenance": "derived_from_closed_sum",
+      "equation": "60 - (55 + 5) = 0"
+    }
   },
   "geography": {
     "coordinateSystem": "WGS84",
@@ -104,7 +128,9 @@
     "associationName": "La Brigade Verte Paris",
     "actionContext": "school",
     "schoolContextConfirmed": true,
-    "organizationalRelations": { "expectedTeamCount": 5 },
+    "organizationalRelations": {
+      "expectedTeamCount": 5
+    },
     "actionDate": "2026-12-04",
     "actionTimezone": "Europe/Paris",
     "eventStartTime": "10:00",
@@ -128,5 +154,12 @@
     "retiredCount": "0",
     "notes": "1 professeur référent par équipe ; mélange de participants fin collège et primaire. Co-organisation : La Brigade Verte Paris et Ellipse Montessori Academy.",
     "plannedRouteDescription": "Groupe 1 (orange) : 3 rue Amélie → Rue de l'Université → Quai Jacques Chirac (Musée du quai Branly) → Tour Eiffel / Stade Émile Anthoine → Place Jacques Rueff.\nGroupe 2 (rose) : 3 rue Amélie → Rue Saint-Dominique → Passage Landrieu → Rue de l'Université → Avenue Rapp → Rue Saint-Dominique / Rue de Monttessuy → Avenue de la Bourdonnais → traversée du Champ-de-Mars → Place Jacques Rueff.\nGroupe 3 (violet) : 3 rue Amélie → Rue de Grenelle → Avenue Bosquet → Rue de l'Exposition → Rue Saint-Dominique → boucle près de la Tour Eiffel → Place Jacques Rueff.\nGroupe 4 (bleu clair) : 3 rue Amélie → La Tour-Maubourg → Rue de Grenelle → Avenue Bosquet → École Militaire → Monument des Droits de l'Homme / boucle du Champ-de-Mars → Place Jacques Rueff.\nGroupe 5 (vert) : 3 rue Amélie → Boulevard de la Tour-Maubourg → Avenue de la Motte-Picquet → École Militaire → Avenue Duquesne → Place Joffre → Avenue de Suffren / Avenue Charles Floquet → Place Jacques Rueff."
+  },
+  "remoteWrite": {
+    "id": "43dd37b3-0c0f-4e49-9ab2-a14126a9bff7",
+    "createdAt": "2026-12-31T00:21:24.170772+00:00",
+    "ownerHandle": "@maxence_drm",
+    "status": "pending",
+    "verifiedReadBack": true
   }
 }
