@@ -2,6 +2,19 @@
   "version": 1,
   "approvals": [
     {
+      "id": "20261231000016",
+      "path": "apps/web/supabase/migrations/20261231000016_secure_public_profile_pseudonyms_invoker.sql",
+      "sha256": "c3cc0ded5b93bbf2b29cb088624bccbf6f8a77c0f5f7f344ea85416e3a9e8fc7",
+      "kind": "BOUNDED_IDEMPOTENT_BACKFILL",
+      "justification": "Preserve the security-invoker profile view while routing its name projection through a fixed-search-path server helper that exposes only a valid pseudonym or an explicit full name. Normalize only pseudo or unset cached display names and leave full_name values untouched; replay is a no-op after normalization.",
+      "proofs": [
+        {
+          "path": "apps/web/supabase/tests/acc-001-public-profile-pseudonyms-invoker.pgtap.sql",
+          "sha256": "fcc2e775369f0222496b752c7f64fc520e3354e1453aeea7590c1e416a924abd"
+        }
+      ]
+    },
+    {
       "id": "20261231000014",
       "path": "apps/web/supabase/migrations/20261231000014_sec002_server_owned_leaderboard_consent.sql",
       "sha256": "183c182919d5fc974ec0f6bff5bc1e8a588d91898f1e230cc440a18e485aa04c",
