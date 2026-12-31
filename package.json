@@ -56,6 +56,7 @@
     "data:plastic-origins:export": "node scripts/audits/audit-plastic-origins.mjs --source-dir artifacts/plastic-origins-audit --report artifacts/plastic-origins-audit/quality-report.json --export apps/web/public/data/plastic-origins/observations.json --write",
     "vercel:deploy:preflight": "npm run vercel:deploy:preflight -w apps/web",
     "typecheck": "npm run typecheck -w apps/web",
+    "typecheck:lot": "node scripts/checks/typecheck-lot.mjs",
     "check:doc-visuals": "node scripts/checks/check-doc-visuals.mjs",
     "check:doc-governance": "node scripts/checks/check-documentation-governance.mjs && node scripts/checks/check-agent-governance.mjs && npm run check:agent-skills",
     "check:utf8-fr": "node scripts/checks/check-utf8-fr-files.mjs",
@@ -222,7 +223,7 @@
     "globals": "14.0.0",
     "jayson": "4.3.0",
     "jiti": "^2.7.0",
-    "js-yaml": "4.3.2",
+    "js-yaml": "4.3.3",
     "jscpd": "5.4.3",
     "knip": "6.45.1",
     "pg-query-emscripten": "^5.1.0",
@@ -251,20 +252,20 @@
       "css-select": "7.0.0"
     },
     "glob": {
-      ".": "^14.0.6",
-      "minimatch": "^11.0.8"
+      ".": "14.0.9",
+      "minimatch": "^11.0.25"
     },
     "minimatch@^3.0.0": {
       ".": "3.1.5",
       "brace-expansion": "1.1.21"
     },
     "@stryker-mutator/core@10.1.1": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.25"
     },
     "test-exclude@8.0.0": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.25"
     },
-    "minimatch@^11.0.0": "11.0.10",
+    "minimatch@^11.0.0": "11.0.25",
     "standardwebhooks": {
       "@stablelib/ed25519": "2.1.1"
     },
@@ -284,7 +285,7 @@
     "ajv": {
       "fast-uri": "3.1.9"
     },
-    "js-yaml": "4.3.2",
+    "js-yaml": "4.3.3",
     "postcss": "8.5.23",
     "protobufjs": "7.6.5",
     "qs": "6.16.1",
@@ -293,7 +294,8 @@
     "js-cookie": "3.0.8",
     "vite": "8.3.7",
     "vitest": "4.1.12",
-    "ws": "8.23.0",
+    "ws": "8.23.4",
+    "ws@^7.5.10": "7.5.16",
     "uuid": "11.1.1",
     "rpc-websockets": {
       "uuid": "14.0.2"
@@ -315,12 +317,13 @@
       "node-forge": "1.6.0"
     },
     "@expo/xcpretty": {
-      "js-yaml": "4.3.2"
+      "js-yaml": "4.3.3"
     },
     "@istanbuljs/load-nyc-config": {
       "js-yaml": "3.15.0"
     },
-    "minimatch": "11.0.10"
+    "minimatch": "11.0.25",
+    "parse5": "8.1.1"
   },
   "dependencies": {
     "image-size": "file:apps/mobile/vendor/image-size"
