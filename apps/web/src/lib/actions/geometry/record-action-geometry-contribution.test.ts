@@ -33,4 +33,11 @@ describe("action geometry contribution", () => {
     await expect(recordActionGeometryContribution({ ...params, geojson: JSON.stringify({ type: "LineString", coordinates: [[181, 48], [2.31, 48.81]] }), supabase: client({ data: null, error: null }) })).rejects.toThrow("coordonnées valides");
     await expect(recordActionGeometryContribution({ ...params, supabase: client({ data: null, error: { message: "database unavailable" } }) })).rejects.toThrow("database unavailable");
   });
+
+  it("rejects GeoJSON with too many coordinates before calling the database", async () => {
+    const supabase = client({ data: { accepted: true }, error: null }) as { rpc: ReturnType<typeof vi.fn> };
+    const geojson = JSON.stringify({ type: "LineString", coordinates: Array.from({ length: 50_001 }, () => [2.3, 48.8]) });
+    await expect(recordActionGeometryContribution({ ...params, geojson, supabase: supabase as never })).rejects.toThrow(/trop de points/i);
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
 });

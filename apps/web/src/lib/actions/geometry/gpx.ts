@@ -20,6 +20,7 @@ export { MAX_GPX_POINTS } from "./gpx-simplification";
 const ACTION_GPX_SOURCE = "gpx_import" as const;
 export const MAX_GPX_FILE_BYTES = 5_000_000;
 export const MAX_GPX_RAW_POINTS = 50_000;
+const MAX_GPX_XML_DEPTH = 64;
 const GPX_LOOP_CLOSURE_THRESHOLD_METERS = 50;
 let gpxFileIdentityCounter = 0;
 
@@ -253,7 +254,10 @@ function consumeOpeningTag(tag: XmlTag, state: GpxParserState): void {
   }
   if (tag.name === "trkpt") appendTrackPoint(tag, state);
   if (tag.name === "trkpt" && tag.selfClosing) state.activePoint = null;
-  if (!tag.selfClosing) state.stack.push(tag.name);
+  if (!tag.selfClosing) {
+    if (state.stack.length >= MAX_GPX_XML_DEPTH) throw new GpxImportError("Le GPX dépasse la profondeur XML maximale autorisée.");
+    state.stack.push(tag.name);
+  }
 }
 
 function consumeXmlTags(xml: string, state: GpxParserState): void {

@@ -85,6 +85,11 @@ describe("GPX track parsing", () => {
     expect(() => parseGpxText(gpx(point(48.85, 2.35)))).toThrow(/au moins 2 points/i);
   });
 
+  it("rejects excessively deep XML before growing the parser stack", () => {
+    const nested = `<gpx>${"<x>".repeat(65)}${"</x>".repeat(65)}</gpx>`;
+    expect(() => parseGpxText(nested)).toThrow(/profondeur XML maximale/i);
+  });
+
   it("rejects a long unterminated attribute without regex backtracking", () => {
     const malformed = `<gpx><trk><trkseg><trkpt lat="${"9".repeat(200_000)}>`;
     expect(() => parseGpxText(malformed)).toThrow(GpxImportError);

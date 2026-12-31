@@ -23,7 +23,66 @@ type RecordActionGeometryContributionParams = {
   technicalProvenance?: Record<string, unknown>;
 };
 
+const MAX_GEOJSON_BYTES = 5_000_000;
+const MAX_GEOJSON_LINESTRING_POINTS = 50_000;
+const MAX_GEOJSON_NESTING_DEPTH = 64;
+
+function assertGeoJsonNestingBounded(source: string): void {
+  let inString = false;
+  let escaped = false;
+  let depth = 0;
+  for (const character of source) {
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') inString = false;
+      continue;
+    }
+    if (character === '"') inString = true;
+    else if (character === "[" || character === "{") {
+      depth += 1;
+      if (depth > MAX_GEOJSON_NESTING_DEPTH) throw new Error("La géométrie GeoJSON dépasse la profondeur maximale autorisée.");
+    } else if (character === "]" || character === "}") depth -= 1;
+  }
+}
+
+function assertGeoJsonPointCountBounded(source: string): void {
+  const coordinatesStart = /"coordinates"\s*:\s*\[/g.exec(source)?.index;
+  if (coordinatesStart === undefined) return;
+  const arrayStart = source.indexOf("[", coordinatesStart);
+  let arrayDepth = 0;
+  let coordinateCount = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = arrayStart; index < source.length; index += 1) {
+    const character = source[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') inString = false;
+      continue;
+    }
+    if (character === '"') inString = true;
+    else if (character === "[") {
+      if (arrayDepth === 1) coordinateCount += 1;
+      arrayDepth += 1;
+      if (coordinateCount > MAX_GEOJSON_LINESTRING_POINTS) throw new Error("La contribution cartographique contient trop de points.");
+    } else if (character === "]") {
+      arrayDepth -= 1;
+      if (arrayDepth === 0) break;
+    }
+  }
+}
+
+function assertGeoJsonStructureBounded(source: string): void {
+  assertGeoJsonNestingBounded(source);
+  assertGeoJsonPointCountBounded(source);
+}
+
 function parseLineString(geojson: string): Record<string, unknown> {
+  // Bound JSON.parse and coordinate validation before allocating parsed objects.
+  if (new TextEncoder().encode(geojson).byteLength > MAX_GEOJSON_BYTES) throw new Error("La géométrie GeoJSON dépasse la taille maximale autorisée.");
+  assertGeoJsonStructureBounded(geojson);
   let parsed: unknown;
   try {
     parsed = JSON.parse(geojson);
@@ -38,6 +97,7 @@ function parseLineString(geojson: string): Record<string, unknown> {
     (parsed as { type?: unknown }).type !== "LineString" ||
     !Array.isArray((parsed as { coordinates?: unknown }).coordinates) ||
     ((parsed as { coordinates: unknown[] }).coordinates).length < 2 ||
+    ((parsed as { coordinates: unknown[] }).coordinates).length > MAX_GEOJSON_LINESTRING_POINTS ||
     ((parsed as { coordinates: unknown[] }).coordinates).some((coordinate) =>
       !Array.isArray(coordinate) ||
       coordinate.length !== 2 ||
