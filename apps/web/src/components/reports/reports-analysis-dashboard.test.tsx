@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MonthlyAnalyticsPoint } from "@/lib/pilotage/analytics-data-utils";
 import type { MethodDefinition } from "@/lib/pilotage/overview.types";
 import type { ReportModel } from "@/lib/reports/report-model/types";
+import type { ReportsSummaryKpi } from "@/lib/reports/page-data";
 import { ReportsAnalysisDashboard } from "./reports-analysis-dashboard";
 
 const displayPreferences = vi.hoisted(() => ({
@@ -69,14 +70,14 @@ const monthlyData: MonthlyAnalyticsPoint[] = [{
   volunteers: 3,
 }];
 
-function renderAnalysisDashboard(model = report) {
+function renderAnalysisDashboard(model = report, summaryKpis: ReportsSummaryKpi[] = []) {
   return renderToStaticMarkup(
     React.createElement(ReportsAnalysisDashboard, {
       locale: "fr",
       roleLabel: "Bénévole",
       primaryAction: { href: "/actions/new", label: { fr: "Déclarer", en: "Declare" }, description: { fr: "", en: "" } },
       secondaryAction: null,
-      summaryKpis: [],
+      summaryKpis,
       methods: [method],
       report: model,
       periodDays: 90,
@@ -106,6 +107,37 @@ describe("ReportsAnalysisDashboard contract", () => {
 
     expect(markup).toContain("Analyse des résultats");
     expect(markup).not.toMatch(/<h1\b/);
+  });
+
+  it("hides values when the environmental comparison is unavailable and gives its exact reason", () => {
+    const markup = renderAnalysisDashboard(report, [{
+      label: "Impact terrain", value: "12 kg", previousValue: "8 kg", deltaAbsolute: "+4 kg", deltaPercent: "+50%", interpretation: "positive",
+      environmentalComparison: { status: "unavailable", reasons: ["coverage_insufficient", "method_mismatch"] },
+    }]);
+    expect(markup).toContain("Comparaison non disponible");
+    expect(markup).toContain("couverture incomplète");
+    expect(markup).toContain("méthodes ou versions différentes");
+    expect(markup).not.toContain("8 kg →");
+    expect(markup).not.toContain("+50%");
+  });
+
+  it("shows samples, coverage, provenance, method, scope, and limits for an available comparison", () => {
+    const markup = renderAnalysisDashboard(report, [{
+      label: "Impact terrain", value: "12 kg", previousValue: "8 kg", deltaAbsolute: "+4 kg", deltaPercent: "+50%", interpretation: "positive",
+      environmentalComparison: { status: "comparable", reasons: [] },
+      environmentalComparisonEvidence: {
+        methodVersion: "pilotage-v2", scope: "global-pilotage-scope",
+        current: { sampleSize: 2, coveragePercent: 100, provenance: "action.metadata.wasteKg" },
+        previous: { sampleSize: 2, coveragePercent: 100, provenance: "action.metadata.wasteKg" },
+        limits: ["declared-mass-is-not-total-pollution-stock", "period-change-is-not-causal"],
+      },
+    }]);
+    expect(markup).toContain("Échantillon");
+    expect(markup).toContain("100% → 100%");
+    expect(markup).toContain("action.metadata.wasteKg");
+    expect(markup).toContain("pilotage-v2");
+    expect(markup).toContain("Périmètre global Rapports");
+    expect(markup).toContain("ne mesurent pas le stock total de pollution");
   });
 
   it("renders ReportModel fields with qualified labels and native units", () => {

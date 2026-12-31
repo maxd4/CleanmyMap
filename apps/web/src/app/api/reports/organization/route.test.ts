@@ -117,7 +117,9 @@ describe("POST /api/reports/organization", () => {
     }));
     expect(response.status).toBe(200);
     expect(mocks.loadOrganizationReport).toHaveBeenCalledTimes(2);
-    expect(await response.json()).toHaveProperty("comparison");
+    const result: unknown = await response.json();
+    expect(result).toHaveProperty("comparison.status", "unavailable");
+    expect(result).toHaveProperty("comparison.metrics.massDeclaredKg.current", null);
   });
 
   it("allows site comparisons to managers and refuses them for local managers", async () => {
@@ -185,8 +187,8 @@ describe("POST /api/reports/organization", () => {
 
   it("labels current and comparison rows in an authorized CSV export", async () => {
     mocks.loadOrganizationReport
-      .mockResolvedValueOnce([{ actionId: "action-current", date: "2026-06-01", massKg: 1 }])
-      .mockResolvedValueOnce([{ actionId: "action-comparison", date: "2025-06-01", massKg: 2 }]);
+      .mockResolvedValueOnce([{ actionId: "action-current", date: "2026-06-01", massKg: 1, massSource: "declared", butts: 2 }])
+      .mockResolvedValueOnce([{ actionId: "action-comparison", date: "2025-06-01", massKg: 2, massSource: "declared", butts: 3 }]);
     const comparisonScope = { ...scope, from: "2025-01-01", to: "2025-12-31" };
     const { POST } = await import("./route");
     const response = await POST(new Request("https://example.test/api/reports/organization", {
@@ -199,6 +201,23 @@ describe("POST /api/reports/organization", () => {
     expect(rows[1]).toContain("current");
     expect(rows[2]).toContain("comparison");
     expect(rows[2]).toContain("2025-06-01");
+  });
+
+  it("refuses detailed CSV comparisons when environmental dimensions or coverage are unavailable", async () => {
+    const { POST } = await import("./route");
+    const comparisonScope = { ...scope, from: "2025-01-01", to: "2025-12-31" };
+    const response = await POST(new Request("https://example.test/api/reports/organization", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scope, comparisonScope, format: "csv" }),
+    }));
+    expect(response.status).toBe(409);
+    const result: unknown = await response.json();
+    expect(result).toHaveProperty("error", "Comparaison non disponible.");
+    if (typeof result !== "object" || result === null || !("reasons" in result) || !Array.isArray(result.reasons)) {
+      throw new Error("Expected structured comparison reasons.");
+    }
+    expect(result.reasons).toContain("coverage_insufficient");
+    expect(result.reasons).toContain("provenance_unknown");
   });
 
   it("allows members to read collective aggregates but refuses detailed CSV exports", async () => {

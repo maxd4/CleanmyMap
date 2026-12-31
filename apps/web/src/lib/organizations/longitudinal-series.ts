@@ -1,5 +1,6 @@
 import { sumKnown, summarizeOrganizationReport } from "./report-summary";
 import type { OrganizationReportSummaryRow, ReportMetric } from "./report-summary";
+import { assessEnvironmentalComparison, type EnvironmentalComparisonReasonCode } from "@/lib/reports/environmental-comparability";
 
 export type LongitudinalStatus = "measured" | "estimated" | "missing" | "non_comparable";
 export type LongitudinalMeasure = {
@@ -40,7 +41,7 @@ export type LongitudinalCollection = {
 };
 
 export type ComparabilityBreak = {
-  dimension: keyof CollectionComparability | "route_execution";
+  dimension: keyof CollectionComparability | "route_execution" | "indicator" | "unit" | "method" | "measurement_status" | "period" | "category" | "aggregation";
   kind: "missing" | "changed" | "planned_route_not_completed";
 };
 export type ComparabilityResult = { status: "comparable" | "non_comparable"; breaks: ComparabilityBreak[] };
@@ -103,18 +104,17 @@ export const LONGITUDINAL_INTERPRETATION_LIMITS = [
   "L'intervalle entre collectes décrit un calendrier d'observation; il ne mesure pas un flux de déchets.",
 ] as const;
 
-const COMPARABILITY_FIELDS: readonly (keyof CollectionComparability)[] = [
-  "scopeKey",
-  "plannedRouteKey",
-  "completedRouteKey",
-  "categorySchemeKey",
-  "massUnit",
-  "countUnit",
-  "protocolKey",
-  "durationDefinitionKey",
-  "participantDefinitionKey",
-  "effortDefinitionKey",
-];
+const COMPARISON_REASON_DIMENSION: Record<EnvironmentalComparisonReasonCode, ComparabilityBreak["dimension"]> = {
+  indicator_mismatch: "indicator", indicator_unknown: "indicator", unit_mismatch: "unit", unit_unknown: "unit",
+  method_mismatch: "protocolKey", method_unknown: "protocolKey",
+  measurement_status_unknown: "measurement_status", measurement_status_mismatch: "measurement_status",
+  period_mismatch: "period", period_unknown: "period", scope_unknown: "scopeKey", scope_mismatch: "scopeKey",
+  category_unknown: "categorySchemeKey", category_mismatch: "categorySchemeKey",
+  aggregation_unknown: "effortDefinitionKey", aggregation_mismatch: "effortDefinitionKey",
+  denominator_unknown: "effortDefinitionKey", denominator_zero: "effortDefinitionKey",
+  coverage_insufficient: "effortDefinitionKey", value_unavailable: "effortDefinitionKey",
+  provenance_unknown: "effortDefinitionKey", dataset_incomplete: "effortDefinitionKey",
+};
 
 function normalizedMeasure(measure: LongitudinalMeasure): LongitudinalMetric {
   if (measure.status === "missing" || typeof measure.value !== "number" || !Number.isFinite(measure.value) || measure.value < 0) {
@@ -158,8 +158,32 @@ function validDate(date: string): boolean {
 }
 
 export function assessCollectionComparability(left: LongitudinalCollection, right: LongitudinalCollection): ComparabilityResult {
-  const breaks: ComparabilityBreak[] = [];
-  for (const dimension of COMPARABILITY_FIELDS) {
+  const assessment = assessEnvironmentalComparison({
+    indicatorId: "collection.environmental-bundle",
+    unit: left.comparability.massUnit && left.comparability.countUnit ? `${left.comparability.massUnit}/${left.comparability.countUnit}` : null,
+    methodVersion: left.comparability.protocolKey,
+    measurementStatus: `${left.massKg.status}/${left.wasteCount.status}`,
+    periodGranularity: "collection-event",
+    periodDurationDays: 1,
+    scopeKey: left.comparability.scopeKey,
+    categoryKey: left.comparability.categorySchemeKey,
+    aggregation: "single-collection",
+  }, {
+    indicatorId: "collection.environmental-bundle",
+    unit: right.comparability.massUnit && right.comparability.countUnit ? `${right.comparability.massUnit}/${right.comparability.countUnit}` : null,
+    methodVersion: right.comparability.protocolKey,
+    measurementStatus: `${right.massKg.status}/${right.wasteCount.status}`,
+    periodGranularity: "collection-event",
+    periodDurationDays: 1,
+    scopeKey: right.comparability.scopeKey,
+    categoryKey: right.comparability.categorySchemeKey,
+    aggregation: "single-collection",
+  });
+  const breaks: ComparabilityBreak[] = assessment.reasons.map((reason) => ({
+    dimension: COMPARISON_REASON_DIMENSION[reason],
+    kind: reason.endsWith("_mismatch") ? "changed" : "missing",
+  }));
+  for (const dimension of ["plannedRouteKey", "completedRouteKey", "durationDefinitionKey", "participantDefinitionKey", "effortDefinitionKey"] as const) {
     const leftValue = left.comparability[dimension];
     const rightValue = right.comparability[dimension];
     if (!leftValue || !rightValue) breaks.push({ dimension, kind: "missing" });

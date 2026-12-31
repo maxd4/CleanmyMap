@@ -33,6 +33,15 @@ des sources sont vérifiées avant affectation.
 
 ## Coorganisation et bilan collectif
 
+Les comparaisons de périodes du workspace Organisations exigent le même
+périmètre organisation/site/campagne et la même durée. Masse déclarée et
+mégots ne sont comparés que si indicateur, unité, méthode/version, statut de
+mesure, catégorie, agrégation, dénominateurs connus et positifs, couverture et
+provenance sont compatibles. Sinon les valeurs sont masquées et
+« Comparaison non disponible » s'affiche avec les raisons exactes. Un résultat
+disponible expose périodes, périmètres, échantillons, couverture, provenance
+et limites d'interprétation.
+
 Les structures coorganisatrices vérifiées sont incluses dans
 la projection privée du bilan collectif de leur organisation, sous réserve
 d’une adhésion active et des contrôles de périmètre habituels. Une saisie libre sans référence vérifiée ne confère pas d’accès. La structure
@@ -139,6 +148,14 @@ disponibles; la vue Communication ne fabrique ni indicateur ni certification.
 - Aucun test mutatif n’est lancé sur la base liée ou en production. La vérification liée a été strictement en lecture seule (`REMOTE_WRITES: NONE`).
 
 ## Bilans environnementaux versionnés
+
+La comparaison de périodes applique les dimensions strictes Q5 : indicateur,
+unité, méthode/version, statut de mesure, durée, périmètre, catégorie,
+agrégation, dénominateurs connus et positifs, couverture complète et
+provenance. Une incompatibilité masque les valeurs comparées et affiche
+« Comparaison non disponible » avec les raisons exactes; une comparaison
+disponible restitue ses périodes, scopes, échantillons, couverture, provenance
+et limites.
 
 - L'activation administrative historique (`POST /api/admin/organizations/bootstrap`) utilise désormais la RPC atomique `bootstrap_organization_atomic(p_entry, p_ref, p_actor, p_request, p_founder)` : lorsque le fondateur CleanMyMap est explicitement attesté, la création de l'organisation, de l'adhésion `owner` et l'initialisation idempotente via `initialize_cleanmymap_environmental_report` s'exécutent dans une transaction unique (rollback complet sur refus `42501`, sans restauration d'une publication déjà révoquée). `list_organization_bootstrap_queue()` conserve dans la file administrative une organisation `CleanMyMap` déjà activée sans bilan `cleanmymap_2027` initialisé afin de permettre une reprise idempotente ; le parcours transactionnel de revendication (`review_organization_directory_claim`) reste préservé.
 

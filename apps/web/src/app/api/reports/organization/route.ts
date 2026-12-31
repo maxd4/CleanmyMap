@@ -7,6 +7,7 @@ import { OrganizationServiceError, readOrganization } from "@/lib/organizations/
 import { loadOrganizationReport } from "@/lib/organizations/report";
 import { summarizeOrganizationReport } from "@/lib/organizations/report-summary";
 import { buildOrganizationLongitudinalSeries } from "@/lib/organizations/longitudinal-series";
+import { buildOrganizationReportComparison, type OrganizationReportComparison } from "@/lib/organizations/report-comparison";
 import { escapeCsvCell } from "@/lib/reports/csv";
 
 // Justification: private organization reports depend on the verified session and must never be cached.
@@ -53,7 +54,7 @@ function resolveRoleScopedRequest(request: OrganizationReportRequest, authorizat
 
 function buildSummaryResponse(
   rows: OrganizationReportRows,
-  comparisonRows: OrganizationReportRows | null,
+  comparison: OrganizationReportComparison | null,
   role: string,
 ): NextResponse {
   const summary = summarizeOrganizationReport(rows);
@@ -63,7 +64,7 @@ function buildSummaryResponse(
     ...(role === "member" ? {} : {
       eligibleCollections: rows.map((row) => ({ actionId: row.actionId, date: row.date })),
     }),
-    ...(comparisonRows ? { comparison: summarizeOrganizationReport(comparisonRows) } : {}),
+    ...(comparison ? { comparison } : {}),
   });
 }
 
@@ -99,13 +100,25 @@ export async function POST(request: Request) {
     const comparisonRows = resolvedRequest.comparisonScope
       ? await loadOrganizationReport(access.userId, resolvedRequest.comparisonScope)
       : null;
+    const comparison = comparisonRows && resolvedRequest.comparisonScope
+      ? buildOrganizationReportComparison(
+          resolvedRequest.scope,
+          resolvedRequest.comparisonScope,
+          summarizeOrganizationReport(rows),
+          summarizeOrganizationReport(comparisonRows),
+        )
+      : null;
     // Revalidate active membership, role and local scope immediately before any private result is returned.
     const finalAuthorization = await readOrganization(access.userId, parsed.data.scope.organizationId, 0);
     if (currentAuthorization.role !== finalAuthorization.role || currentAuthorization.site_id !== finalAuthorization.site_id) {
       throw new OrganizationServiceError(409);
     }
     if (resolvedRequest.format === "summary") {
-      return buildSummaryResponse(rows, comparisonRows, currentAuthorization.role);
+      return buildSummaryResponse(rows, comparison, currentAuthorization.role);
+    }
+    if (comparison?.status === "unavailable") {
+      const reasons = [...new Set(Object.values(comparison.metrics).flatMap((metric) => metric.assessment.reasons))];
+      return json({ error: "Comparaison non disponible.", reasons }, 409);
     }
     return buildCsvResponse(rows, comparisonRows);
   } catch (error) {

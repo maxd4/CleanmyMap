@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { OrganizationReportComparison } from "@/lib/organizations/report-comparison";
+import { environmentalComparisonReasonLabel } from "@/lib/reports/environmental-comparability";
 
 type Metric = { value: number | null; status: string };
 type Collection = {
@@ -24,7 +26,7 @@ type Series = {
   }>;
   interpretationLimits: string[];
 };
-type Response = { longitudinalSeries: Series[] };
+type SeriesResponse = { longitudinalSeries: Series[]; comparison?: OrganizationReportComparison };
 type Indicator = "massKg" | "wasteCount" | "massPerKm";
 type Point = {
   date: string;
@@ -36,12 +38,26 @@ type RequestState = {
   key: string;
   status: "loading" | "ready" | "forbidden" | "unavailable";
   series: Series[];
+  comparison: OrganizationReportComparison | null;
 };
 
 function initialFrom() {
   const date = new Date();
   date.setUTCFullYear(date.getUTCFullYear() - 10);
   return date.toISOString().slice(0, 10);
+}
+
+function previousPeriod(from: string, to: string) {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  const day = 86_400_000;
+  const duration = Math.floor((end - start) / day) + 1;
+  const previousEnd = start - day;
+  return {
+    from: new Date(previousEnd - (duration - 1) * day).toISOString().slice(0, 10),
+    to: new Date(previousEnd).toISOString().slice(0, 10),
+  };
 }
 
 const PANEL_TEXT = {
@@ -71,7 +87,7 @@ const PANEL_TEXT = {
     status: "Statut",
     comparability: "Comparabilité",
     chart: "Graphique temporel des collectes",
-    limited: "Comparabilité limitée : le parcours, le protocole ou certaines définitions ne sont pas documentés. Les variations entre collectes ne sont pas comparées.",
+    comparisonUnavailable: "Comparaison non disponible",
     missingNote: "les données manquantes restent vides",
   },
   en: {
@@ -100,7 +116,7 @@ const PANEL_TEXT = {
     status: "Status",
     comparability: "Comparability",
     chart: "Collection time series chart",
-    limited: "Comparability is limited: route, protocol, or some definitions are undocumented. Changes between collections are not compared.",
+    comparisonUnavailable: "Comparison unavailable",
     missingNote: "missing data remains blank",
   },
 } as const;
@@ -111,25 +127,27 @@ function panelText(locale: "fr" | "en") {
 
 function useSeriesRequest(organizationId: string, siteId: string | null, from: string, to: string) {
   const key = [organizationId, siteId ?? "", from, to].join("|");
-  const [request, setRequest] = useState<RequestState>({ key: "", status: "loading", series: [] });
+  const [request, setRequest] = useState<RequestState>({ key: "", status: "loading", series: [], comparison: null });
   useEffect(() => {
     const controller = new AbortController();
+    const previous = previousPeriod(from, to);
     fetch("/api/reports/organization", { method: "POST", cache: "no-store", signal: controller.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scope: { organizationId, siteId, campaignId: null, from, to }, format: "summary" }) })
+      body: JSON.stringify({ scope: { organizationId, siteId, campaignId: null, from, to },
+        ...(previous ? { comparisonScope: { organizationId, siteId, campaignId: null, ...previous } } : {}), format: "summary" }) })
       .then(async (response) => {
         if (response.status === 403) throw new Error("forbidden");
         if (!response.ok) throw new Error("unavailable");
-        return response.json() as Promise<Response>;
+        return response.json() as Promise<SeriesResponse>;
       })
-      .then((data) => setRequest({ key, status: "ready", series: data.longitudinalSeries ?? [] }))
+      .then((data) => setRequest({ key, status: "ready", series: data.longitudinalSeries ?? [], comparison: data.comparison ?? null }))
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setRequest({ key,
-          status: cause instanceof Error && cause.message === "forbidden" ? "forbidden" : "unavailable", series: [] });
+          status: cause instanceof Error && cause.message === "forbidden" ? "forbidden" : "unavailable", series: [], comparison: null });
       });
     return () => controller.abort();
   }, [organizationId, siteId, from, to, key]);
-  return request.key === key ? request : { key, status: "loading" as const, series: [] };
+  return request.key === key ? request : { key, status: "loading" as const, series: [], comparison: null };
 }
 
 function seriesCollections(series: Series[]) {
@@ -157,6 +175,23 @@ function chartPoints(collections: Collection[], indicator: Indicator, category: 
   });
 }
 
+function breakReasonLabel(dimension: string, kind: string, fr: boolean): string {
+  const dimensionLabels: Record<string, readonly [string, string]> = {
+    scopeKey: ["périmètre", "scope"], plannedRouteKey: ["parcours prévu", "planned route"],
+    completedRouteKey: ["parcours réalisé", "completed route"], categorySchemeKey: ["référentiel de catégories", "category scheme"],
+    massUnit: ["unité de masse", "mass unit"], countUnit: ["unité de comptage", "count unit"],
+    protocolKey: ["méthode ou version", "method or version"], durationDefinitionKey: ["définition de durée", "duration definition"],
+    participantDefinitionKey: ["définition des participants", "participant definition"], effortDefinitionKey: ["définition de l’effort", "effort definition"],
+    route_execution: ["exécution du parcours", "route execution"], measurement_status: ["statut de mesure", "measurement status"],
+    indicator: ["identité d’indicateur", "indicator identity"], unit: ["unité", "unit"], method: ["méthode", "method"],
+    period: ["période", "period"], category: ["catégorie", "category"], aggregation: ["agrégation", "aggregation"],
+  };
+  const label = dimensionLabels[dimension]?.[fr ? 0 : 1] ?? dimension;
+  if (kind === "changed") return fr ? `${label} différente` : `${label} differs`;
+  if (kind === "planned_route_not_completed") return fr ? `${label} prévu mais non réalisé` : `${label} was planned but not completed`;
+  return fr ? `${label} inconnue` : `${label} is unknown`;
+}
+
 type SeriesResultsProps = {
   series: Series[];
   indicator: Indicator;
@@ -179,7 +214,9 @@ function SeriesResults({ series, indicator, category, fr }: SeriesResultsProps) 
         <Line type="monotone" dataKey="chartValue" stroke="#9a3412" connectNulls={false} dot />
       </LineChart></ResponsiveContainer>
     </div>
-    {hasBreaks ? <p role="status" className="rounded border border-amber-700 p-3">{text.limited}</p> : null}
+    {hasBreaks ? <div role="status" className="rounded border border-amber-700 p-3"><p className="font-semibold">{text.unavailable}</p>
+      <ul className="list-disc pl-5">{series.flatMap((item) => item.breaks).flatMap((item) => item.reasons).map((reason, index) => <li key={`${reason.dimension}-${reason.kind}-${index}`}>{breakReasonLabel(reason.dimension, reason.kind, fr)}</li>)}</ul>
+    </div> : null}
     {known < points.length ? <p role="status" className="rounded border border-slate-400 p-3">{text.missingData}</p> : null}
     <p className="text-sm">{text.coverage}: {known}/{points.length} {text.collections}.</p>
     <div className="overflow-x-auto"><table className="w-full text-left text-sm">
@@ -193,6 +230,28 @@ function SeriesResults({ series, indicator, category, fr }: SeriesResultsProps) 
     </table></div>
     <ul className="list-disc pl-5 text-sm">{(series[0]?.interpretationLimits ?? []).map((limit) => <li key={limit}>{limit}</li>)}</ul>
   </>;
+}
+
+function PeriodComparison({ comparison, fr }: { comparison: OrganizationReportComparison | null; fr: boolean }) {
+  if (!comparison) return null;
+  const metrics = [
+    [fr ? "Masse déclarée" : "Declared mass", comparison.metrics.massDeclaredKg],
+    [fr ? "Mégots comptés" : "Cigarette butts", comparison.metrics.butts],
+  ] as const;
+  return <section aria-label={fr ? "Comparaison de périodes" : "Period comparison"} className="space-y-2 rounded border p-3">
+    <h3 className="font-semibold">{fr ? "Comparaison de périodes" : "Period comparison"}</h3>
+    <p className="text-sm">{comparison.period.previous.from} – {comparison.period.previous.to} → {comparison.period.current.from} – {comparison.period.current.to}</p>
+    <p className="text-sm">{fr ? "Périmètre : " : "Scope: "}{comparison.scope.current.siteId ? (fr ? "site sélectionné" : "selected site") : (fr ? "tous les sites" : "all sites")}{comparison.scope.current.campaignId ? (fr ? " · campagne sélectionnée" : " · selected campaign") : (fr ? " · toutes les campagnes" : " · all campaigns")}</p>
+    {metrics.map(([label, metric]) => <div key={label} className="text-sm">
+      <strong>{label}: </strong>
+      {metric.assessment.status === "comparable" && metric.current !== null && metric.previous !== null
+        ? <span>{metric.previous} → {metric.current} · {fr ? "couverture" : "coverage"} {metric.coverage.previous.known}/{metric.coverage.previous.total}, {metric.coverage.current.known}/{metric.coverage.current.total} · provenance {metric.provenance.previous.join(", ")} / {metric.provenance.current.join(", ")}</span>
+        : <span><span className="font-semibold">{fr ? "Comparaison non disponible" : "Comparison unavailable"}</span><ul className="list-disc pl-5">{metric.assessment.reasons.map((reason) => <li key={reason}>{environmentalComparisonReasonLabel(reason, fr ? "fr" : "en")}</li>)}</ul></span>}
+    </div>)}
+    <ul className="list-disc pl-5 text-xs">{comparison.interpretationLimits.map((limit) => <li key={limit}>{limit === "declared-actions-are-not-total-pollution-stock"
+      ? (fr ? "Les valeurs décrivent les actions déclarées et ne mesurent pas le stock total de pollution." : "Values describe declared actions and do not measure total pollution stock.")
+      : (fr ? "La variation entre périodes ne démontre aucun lien causal." : "Period change does not demonstrate causality.")}</li>)}</ul>
+  </section>;
 }
 
 export function OrganizationLongitudinalSeriesPanel({ organizationId, siteId = null, locale = "fr" }: {
@@ -230,5 +289,6 @@ export function OrganizationLongitudinalSeriesPanel({ organizationId, siteId = n
     {!loading && !failed && collections.length > 0
       ? <SeriesResults series={request.series} indicator={indicator} category={category} fr={fr} />
       : null}
+    {!loading && !failed ? <PeriodComparison comparison={request.comparison} fr={fr} /> : null}
   </section>;
 }

@@ -311,6 +311,7 @@ describe("overview summary", () => {
     const incompleteExactSummary = buildSummary(comparison, []);
     expect(incompleteExactSummary.kpis[1]?.value).toBe("Indisponible");
     expect(incompleteExactSummary.kpis[0]?.deltaPercent).toBe("Non comparable");
+    expect(incompleteExactSummary.kpis[0]?.environmentalComparison).toMatchObject({ status: "unavailable", reasons: ["coverage_insufficient"] });
 
     // Truncated corpus must also mark all period comparisons non comparable
     comparison.current.approvedActions = 1;

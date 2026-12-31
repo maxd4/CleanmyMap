@@ -4,6 +4,7 @@ import type { DecisionSummary, PilotageDataAvailability } from "./overview.types
 import { formatSigned } from "./overview.utils";
 import { ADMIN_ROUTE, DASHBOARD_ROUTE } from "@/lib/accueil-pilotage-routes";
 import { formatScorePercent } from "@/lib/formatters/score";
+import { assessEnvironmentalComparison } from "@/lib/reports/environmental-comparability";
 
 function isCorpusIncomplete(dataAvailability?: PilotageDataAvailability): boolean {
   if (!dataAvailability) return false;
@@ -106,6 +107,64 @@ function formatWindowMass(window: PilotageComparisonResult["current"]): string {
   return `${window.impactVolumeKg.toFixed(1)} kg (${window.wasteCoverageRate.toFixed(0)}% renseigné)`;
 }
 
+function buildWasteWindowDescriptor(
+  comparison: PilotageComparisonResult,
+  window: PilotageComparisonResult["current"],
+  datasetStatus: "complete" | "partial",
+) {
+  return {
+    indicatorId: "waste.mass", unit: "kg", methodVersion: comparison.formulaVersion,
+    measurementStatus: "declared", periodGranularity: "rolling-window", periodDurationDays: comparison.periodDays,
+    scopeKey: "same-pilotage-request-scope", categoryKey: "all-waste", aggregation: "sum",
+    value: window.impactVolumeKg, known: window.wasteKnownActions, total: window.approvedActions,
+    provenance: ["action.metadata.wasteKg"], datasetStatus,
+  };
+}
+
+function buildIurWindowDescriptor(
+  comparison: PilotageComparisonResult,
+  window: PilotageComparisonResult["current"],
+  datasetStatus: "complete" | "partial",
+) {
+  return {
+    indicatorId: "pilotage.iur-index", unit: "index", methodVersion: comparison.formulaVersion,
+    measurementStatus: "proxy", periodGranularity: "rolling-window", periodDurationDays: comparison.periodDays,
+    scopeKey: "same-pilotage-request-scope", categoryKey: "all-waste", aggregation: "normalized-ratio",
+    value: window.iurIndex, known: window.wasteKnownActions, total: window.approvedActions,
+    provenance: ["pilotage.iurIndex; action.metadata.wasteKg"], datasetStatus,
+  };
+}
+
+function buildWasteComparisonEvidence(comparison: PilotageComparisonResult) {
+  const projectWindow = (window: PilotageComparisonResult["current"]) => ({
+    sampleSize: window.approvedActions,
+    coveragePercent: window.wasteCoverageRate,
+    provenance: "action.metadata.wasteKg (declared)",
+  });
+  return {
+    methodVersion: comparison.formulaVersion,
+    scope: "global-pilotage-scope",
+    current: projectWindow(comparison.current),
+    previous: projectWindow(comparison.previous),
+    limits: ["declared-mass-is-not-total-pollution-stock", "period-change-is-not-causal"],
+  } as const;
+}
+
+function buildIurComparisonEvidence(comparison: PilotageComparisonResult) {
+  const projectWindow = (window: PilotageComparisonResult["current"]) => ({
+    sampleSize: window.approvedActions,
+    coveragePercent: window.wasteCoverageRate,
+    provenance: "pilotage.iurIndex · action.metadata.wasteKg",
+  });
+  return {
+    methodVersion: comparison.formulaVersion,
+    scope: "global-pilotage-scope",
+    current: projectWindow(comparison.current),
+    previous: projectWindow(comparison.previous),
+    limits: ["iur-is-an-index-not-an-environmental-measure", "period-change-is-not-causal"],
+  } as const;
+}
+
 export function buildSummary(
   comparison: PilotageComparisonResult,
   priorities: OperationalPriority[],
@@ -115,6 +174,15 @@ export function buildSummary(
     dataAvailability?.sourceHealth.failedSources.includes("actions"),
   );
   const corpusIncomplete = isCorpusIncomplete(dataAvailability);
+  const datasetStatus = corpusIncomplete ? "partial" as const : "complete" as const;
+  const wasteComparison = assessEnvironmentalComparison(
+    buildWasteWindowDescriptor(comparison, comparison.current, datasetStatus),
+    buildWasteWindowDescriptor(comparison, comparison.previous, datasetStatus),
+  );
+  const iurComparison = assessEnvironmentalComparison(
+    buildIurWindowDescriptor(comparison, comparison.current, datasetStatus),
+    buildIurWindowDescriptor(comparison, comparison.previous, datasetStatus),
+  );
   const currentWasteComplete =
     !actionsUnavailable &&
     comparison.current.approvedActions > 0 &&
@@ -123,12 +191,10 @@ export function buildSummary(
     !actionsUnavailable &&
     comparison.previous.approvedActions > 0 &&
     comparison.previous.wasteKnownActions === comparison.previous.approvedActions;
-  const wasteComparable =
-    !corpusIncomplete && currentWasteComplete && previousWasteComplete;
+  const wasteComparable = wasteComparison.status === "comparable" && currentWasteComplete && previousWasteComplete;
   const iurCurrentAvailable = currentWasteComplete;
   const iurPreviousAvailable = previousWasteComplete;
-  const iurComparable =
-    !corpusIncomplete && iurCurrentAvailable && iurPreviousAvailable;
+  const iurComparable = iurComparison.status === "comparable" && iurCurrentAvailable && iurPreviousAvailable;
   const qualityCurrentAvailable =
     !actionsUnavailable && comparison.current.approvedActions > 0;
   const qualityPreviousAvailable =
@@ -156,6 +222,8 @@ export function buildSummary(
             ? `${formatSigned(comparison.metrics.impactVolumeKg.deltaPercent)}%`
             : unavailableDeltaLabel,
         interpretation: wasteComparable ? comparison.metrics.impactVolumeKg.interpretation : "neutral",
+        environmentalComparison: wasteComparison,
+        ...(wasteComparable ? { environmentalComparisonEvidence: buildWasteComparisonEvidence(comparison) } : {}),
       },
       {
         id: "mobilization",
@@ -168,6 +236,8 @@ export function buildSummary(
             ? `${formatSigned(comparison.metrics.iurIndex.deltaPercent)}%`
             : unavailableDeltaLabel,
         interpretation: iurComparable ? comparison.metrics.iurIndex.interpretation : "neutral",
+        environmentalComparison: iurComparison,
+        ...(iurComparable ? { environmentalComparisonEvidence: buildIurComparisonEvidence(comparison) } : {}),
       },
       {
         id: "quality",

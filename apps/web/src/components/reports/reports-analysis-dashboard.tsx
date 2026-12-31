@@ -13,6 +13,7 @@ import { buildReportDataAvailabilityNotices, describeReportMeasurementCoverage, 
 import type { MethodDefinition } from "@/lib/pilotage/overview.types";
 import type { MonthlyAnalyticsPoint } from "@/lib/pilotage/analytics-data-utils";
 import type { ReportsSummaryKpi } from "@/lib/reports/page-data";
+import { environmentalComparisonReasonLabel } from "@/lib/reports/environmental-comparability";
 import { toFrInt, toFrNumber } from "@/lib/reports/report-model/formatters";
 import type { ReportModel } from "@/lib/reports/report-model/types";
 import type { Locale } from "@/lib/ui/preferences";
@@ -90,17 +91,31 @@ function QualityMetrics({ report }: { report: ReportModel }) {
   );
 }
 
-function ComparisonTable({ kpis, periodDays }: { kpis: readonly ReportsSummaryKpi[]; periodDays: number }) {
+function ComparisonTable({ kpis, periodDays, locale }: { kpis: readonly ReportsSummaryKpi[]; periodDays: number; locale: Locale }) {
+  const fr = locale === "fr";
   return (
     <CmmCard as="section" tone="slate" className="min-w-0 space-y-3">
       <h4 className="font-bold cmm-text-primary">Comparaison de périodes</h4>
-      <p className="cmm-text-small cmm-text-secondary">{periodDays} jours glissants et {periodDays} jours précédents, selon le référentiel de pilotage.</p>
+      <p className="cmm-text-small cmm-text-secondary">{fr ? `${periodDays} jours glissants et ${periodDays} jours précédents, selon le référentiel de pilotage.` : `${periodDays} rolling days and the preceding ${periodDays} days, using the pilotage reference.`}</p>
       {kpis.length ? <dl className="divide-y divide-slate-200">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="space-y-1 py-3">
             <dt className="font-semibold cmm-text-primary">{kpi.label}</dt>
-            <dd className="cmm-text-small cmm-text-secondary">{kpi.previousValue} → <strong className="cmm-text-primary">{kpi.value}</strong></dd>
-            <dd className={`cmm-text-small font-semibold ${kpi.interpretation === "positive" ? "text-emerald-800" : kpi.interpretation === "negative" ? "text-rose-800" : "cmm-text-secondary"}`}>{kpi.deltaPercent || kpi.deltaAbsolute || "Variation indisponible"}</dd>
+            {kpi.environmentalComparison?.status === "unavailable" ? <dd role="status" className="cmm-text-small cmm-text-secondary">
+              <strong>{fr ? "Comparaison non disponible" : "Comparison unavailable"}</strong>
+              <ul>{kpi.environmentalComparison.reasons.map((reason) => <li key={reason}>{environmentalComparisonReasonLabel(reason, fr ? "fr" : "en")}</li>)}</ul>
+            </dd> : <>
+              <dd className="cmm-text-small cmm-text-secondary">{kpi.previousValue} → <strong className="cmm-text-primary">{kpi.value}</strong></dd>
+              <dd className={`cmm-text-small font-semibold ${kpi.interpretation === "positive" ? "text-emerald-800" : kpi.interpretation === "negative" ? "text-rose-800" : "cmm-text-secondary"}`}>{kpi.deltaPercent || kpi.deltaAbsolute || (fr ? "Variation indisponible" : "Change unavailable")}</dd>
+              {kpi.environmentalComparisonEvidence ? <dd className="cmm-text-small cmm-text-secondary">
+                {fr ? "Échantillon" : "Sample"}: {kpi.environmentalComparisonEvidence.previous.sampleSize} → {kpi.environmentalComparisonEvidence.current.sampleSize}; {fr ? "couverture" : "coverage"}: {kpi.environmentalComparisonEvidence.previous.coveragePercent}% → {kpi.environmentalComparisonEvidence.current.coveragePercent}%; provenance: {kpi.environmentalComparisonEvidence.current.provenance}; {fr ? "méthode" : "method"}: {kpi.environmentalComparisonEvidence.methodVersion}; {fr ? "Périmètre global Rapports" : "Global Reports scope"}
+                <ul>{kpi.environmentalComparisonEvidence.limits.map((limit) => <li key={limit}>{limit === "declared-mass-is-not-total-pollution-stock"
+                  ? (fr ? "Les masses décrivent les actions déclarées et ne mesurent pas le stock total de pollution." : "Masses describe declared actions and do not measure total pollution stock.")
+                  : limit === "iur-is-an-index-not-an-environmental-measure"
+                    ? (fr ? "L’IUR est un indice de pilotage et non une mesure environnementale." : "IUR is a pilotage index, not an environmental measurement.")
+                    : (fr ? "La variation entre périodes ne démontre aucun lien causal." : "Period change does not demonstrate causality.")}</li>)}</ul>
+              </dd> : null}
+            </>}
           </div>
         ))}
       </dl> : <p className="cmm-text-body cmm-text-primary">Aucune comparaison disponible pour cette vue.</p>}
@@ -133,7 +148,7 @@ export function ReportsAnalysisDashboard({ locale, roleLabel, primaryAction, sec
         <h3 id="reports-trends-title" className="text-lg font-bold cmm-text-primary">Tendances et comparaisons</h3>
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <CmmCard tone="slate" className="min-w-0 space-y-3"><h4 className="font-bold cmm-text-primary">Évolution de la collecte</h4><p className="cmm-text-small cmm-text-secondary">Mois disponibles dans les 12 derniers mois glissants. Les périodes du graphique et du bilan ne sont pas identiques.</p><AnalyticsCockpit data={monthlyData} /></CmmCard>
-          <ComparisonTable kpis={summaryKpis} periodDays={periodDays} />
+          <ComparisonTable kpis={summaryKpis} periodDays={periodDays} locale={locale} />
         </div>
       </section>
       <ImpactMetrics report={report} />

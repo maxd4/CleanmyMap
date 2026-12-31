@@ -1,6 +1,6 @@
 # Décisions produit et arbitrages en attente
 
-**Statut : `PLAN` — les arbitrages ci-dessous fixent des garde-fous produit ; les décisions conditionnelles et les arbitrages de rôles scientifique et entreprise restent ouverts.** Ce registre ne prouve aucune capacité `CURRENT`.
+**Statut : `PLAN` — les arbitrages résiduels fixent des garde-fous produit ; les décisions conditionnelles et les arbitrages de rôles scientifique et entreprise restent ouverts. Q5 est activé en `CURRENT` dans sa section dédiée.** Ce registre ne prouve aucune autre capacité `CURRENT`.
 
 ## Arbitrages retenus pour les sept points produit
 
@@ -34,7 +34,7 @@ engagement acquis.
    et les relier à une baseline comparable. Maintenir les invariants de
    sécurité, AuthZ et intégrité, sans seuil numérique global arbitraire.
 
-## Comparaisons environnementales contextualisées (Q5) — PLAN
+## Comparaisons environnementales contextualisées (Q5) — CURRENT
 
 Le besoin général est déjà couvert par les capacités `CURRENT` : l'analyse
 détaillée de [`/reports?tab=analysis&detail=1`](../pages_site/routes/03-cartographie-impact/reports/reports-README.md)
@@ -43,15 +43,17 @@ secondaires ; le workspace Organisations compare déjà des périodes ou des
 établissements selon ses scopes et filtres. Q5 n'autorise donc ni moteur ni vue
 concurrents. Aucune persistance propre aux comparaisons n'est décidée.
 
-Le résiduel reste **PLAN conditionnel** tant qu'un cas d'usage distinct et une
-décision d'activation ne sont pas définis. Toute extension décidée devra
-réutiliser les owners d'analyse, les périodes et les scopes existants. Elle ne
-comparera que des indicateurs de même identité, unité, méthode/version, statut
-de mesure, période, scope, catégorie et agrégation. Chaque résultat devra
-exposer les valeurs et périmètres comparés, l'échantillon, la couverture, la
-provenance et les limites. En cas d'incompatibilité, de dénominateur inconnu
-ou de couverture insuffisante, afficher « Comparaison non disponible » avec la
-raison.
+La décision propriétaire active Q5 sur les comparaisons existantes. Le contrôle
+pur partagé s'applique aux KPI de périodes de Rapports, aux périodes du
+workspace Organisations et aux séries longitudinales, sans moteur, vue ni
+persistance concurrents. Une comparaison n'est disponible que si l'identité de
+l'indicateur, l'unité, la méthode/version, le statut de mesure, la durée et la
+granularité de période, le scope, la catégorie et l'agrégation correspondent.
+Les dénominateurs doivent être connus et positifs, la couverture complète et
+les valeurs ainsi que leur provenance disponibles. Sinon, masquer les valeurs
+comparées et afficher « Comparaison non disponible » avec chaque raison.
+Toute comparaison disponible restitue ses valeurs, périmètres, échantillons,
+couverture, provenance et limites d'interprétation.
 
 Une pesée, une estimation, un comptage, une conversion et un proxy restent des
 mesures distinctes. Aucun benchmark externe non sourcé, taux sans

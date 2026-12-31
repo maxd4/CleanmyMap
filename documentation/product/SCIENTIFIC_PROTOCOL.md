@@ -49,7 +49,7 @@ flowchart LR
 - un changement de coefficient doit etre trace dans la documentation technique partagee ;
 - les indicateurs doivent aider a comparer des actions, pas a pretendre mesurer tout l'impact environnemental du monde.
 
-### Extension Q5 — comparaisons contextualisées (`PLAN`)
+### Extension Q5 — comparaisons contextualisées (`CURRENT`)
 
 Les comparaisons de l'analyse détaillée Rapports et du workspace Organisations
 restent sous leurs owners `CURRENT` ; elles ne sont pas remplacées ni
@@ -59,13 +59,16 @@ et les comparaisons organisationnelles dans le
 [contrat Organisations](../features/enterprise-organizations-CURRENT.md). Q5
 ne décide ni d'une nouvelle vue, ni d'un moteur, ni d'une persistance.
 
-Toute comparaison future doit d'abord établir la compatibilité de l'identité
-de l'indicateur, de l'unité, de la méthode/version, du statut de mesure, de la
-période, du scope, de la catégorie et de l'agrégation. Le résultat doit rendre
-visibles les valeurs, périmètres, échantillons, couverture, provenance et
-limites. Si une dimension est incompatible, si le dénominateur est inconnu ou
-si la couverture est insuffisante, la comparaison est indisponible et sa raison
-est explicitée.
+Les comparaisons existantes de `/reports?tab=analysis&detail=1` et du workspace
+Organisations appliquent le contrôle pur partagé avant d'afficher toute valeur
+comparée. L'identité de l'indicateur, l'unité, la méthode/version, le statut de
+mesure, la granularité et la durée de période, le scope, la catégorie et
+l'agrégation doivent correspondre. Les dénominateurs doivent être connus et
+positifs, la couverture complète et la valeur ainsi que sa provenance
+disponibles. Toute incompatibilité rend la comparaison indisponible et fournit
+sa raison explicite. Une comparaison disponible expose valeurs, périmètres,
+échantillons, couverture, provenance et limites d'interprétation. Les KPI
+individuels et leurs règles existantes restent inchangés.
 
 Pesées, estimations, comptages, conversions et proxys ne sont pas
 interchangeables. Ne pas inventer de benchmark externe, publier de taux sans

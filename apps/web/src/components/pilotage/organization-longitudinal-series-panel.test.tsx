@@ -38,7 +38,28 @@ describe("organization longitudinal series panel", () => {
         massPerKm: { value: null, status: "missing" }, categoryShares: {},
       }, comparisonToPrevious: null }],
       breaks: [], interpretationLimits: ["Aucune baisse des collectes ne prouve une baisse de la pollution présente."],
-    }] }), { status: 200 }));
+    }], comparison: {
+      status: "unavailable",
+      period: {
+        current: { from: "2026-03-01", to: "2026-03-30", durationDays: 30 },
+        previous: { from: "2026-01-30", to: "2026-02-28", durationDays: 30 },
+      },
+      scope: { current: {}, previous: {} }, interpretationLimits: ["Les variations entre périodes ne démontrent aucun lien causal."],
+      metrics: {
+        massDeclaredKg: {
+          assessment: { status: "unavailable", reasons: ["coverage_insufficient"] },
+          current: null, previous: null,
+          coverage: { current: { known: 0, total: 1 }, previous: { known: 1, total: 1 } },
+          provenance: { current: [], previous: ["declared"] },
+        },
+        butts: {
+          assessment: { status: "unavailable", reasons: ["value_unavailable"] },
+          current: null, previous: null,
+          coverage: { current: { known: 0, total: 1 }, previous: { known: 1, total: 1 } },
+          provenance: { current: [], previous: ["canonical_impact_projection"] },
+        },
+      },
+    } }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     await act(async () => root.render(<OrganizationLongitudinalSeriesPanel organizationId={orgId} locale="fr" />));
     expect(fetchMock).toHaveBeenCalled();
@@ -47,6 +68,8 @@ describe("organization longitudinal series panel", () => {
     expect(host.textContent).toContain("4");
     expect(host.textContent).toContain("Sans référence");
     expect(host.textContent).toContain("Aucune baisse des collectes ne prouve");
+    expect(host.textContent).toContain("Comparaison de périodes");
+    expect(host.textContent).toContain("couverture incomplète");
   });
 
   it("distinguishes refused access from an empty authorized period", async () => {

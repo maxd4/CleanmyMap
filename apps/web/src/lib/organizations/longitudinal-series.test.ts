@@ -118,7 +118,7 @@ describe("longitudinal collection series", () => {
     expect(series?.periods.annual[0]?.report.massDeclaredKg).toMatchObject({ value: 10, known: 1, total: 2, coverage: 0.5 });
     expect(series?.periods.annual[0]?.massKg).toMatchObject({ value: 10, status: "estimated" });
     expect(series?.periods.annual[0]?.report.provenance.massDeclaredKg.coverage).toBe(0.5);
-    expect(series?.periods.annual[0]?.massPerKm.status).toBe("estimated");
+    expect(series?.periods.annual[0]?.massPerKm.status).toBe("non_comparable");
   });
 
   it("reports category shares only when every category denominator is present and positive", () => {

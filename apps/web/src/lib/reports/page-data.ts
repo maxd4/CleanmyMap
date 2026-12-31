@@ -10,6 +10,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { loadActionMediaReportReadiness } from "@/lib/actions/action-media/action-media-report";
 import { loadConfirmedReportActionIds } from "@/lib/reports/report-action-participation";
 import { loadConfirmedReportRegistrationActionIds } from "@/lib/reports/report-action-registration";
+import type { EnvironmentalComparisonAssessment, EnvironmentalComparisonEvidence } from "@/lib/reports/environmental-comparability";
 export { toReportsExportRow } from "./page-data-export";
 
 export type ReportsSummaryKpi = {
@@ -19,6 +20,8 @@ export type ReportsSummaryKpi = {
   deltaAbsolute: string;
   deltaPercent: string;
   interpretation: "positive" | "negative" | "neutral";
+  environmentalComparison?: EnvironmentalComparisonAssessment;
+  environmentalComparisonEvidence?: EnvironmentalComparisonEvidence;
 };
 
 export type ReportsPublicSummary = {
@@ -159,6 +162,7 @@ export function buildReportsSummaryKpis(
         deltaAbsolute: "n/a",
         deltaPercent: "n/a",
         interpretation: "neutral",
+        environmentalComparison: { status: "unavailable", reasons: ["value_unavailable"] },
       },
       {
         label: "Mobilisation",
@@ -186,5 +190,7 @@ export function buildReportsSummaryKpis(
     deltaAbsolute: kpi.deltaAbsolute ?? "",
     deltaPercent: kpi.deltaPercent ?? "",
     interpretation: kpi.interpretation ?? "neutral",
+    ...(kpi.environmentalComparison ? { environmentalComparison: kpi.environmentalComparison } : {}),
+    ...(kpi.environmentalComparisonEvidence ? { environmentalComparisonEvidence: kpi.environmentalComparisonEvidence } : {}),
   })) as [ReportsSummaryKpi, ReportsSummaryKpi, ReportsSummaryKpi];
 }

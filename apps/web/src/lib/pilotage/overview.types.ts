@@ -3,6 +3,7 @@ import type { UnifiedSourceHealth } from "../actions/unified-source/types";
 import type { PilotageComparisonResult } from "./metrics";
 import type { OperationalPriority, ZoneComparisonRow } from "./prioritization";
 import type { PilotageOverviewScope } from "./scope";
+import type { EnvironmentalComparisonAssessment, EnvironmentalComparisonEvidence } from "@/lib/reports/environmental-comparability";
 
 export type MethodDefinition = {
   id: string;
@@ -21,6 +22,8 @@ type DecisionSummaryKpi = {
   deltaAbsolute: string;
   deltaPercent: string;
   interpretation: "positive" | "negative" | "neutral";
+  environmentalComparison?: EnvironmentalComparisonAssessment;
+  environmentalComparisonEvidence?: EnvironmentalComparisonEvidence;
 };
 
 export type DecisionSummary = {
