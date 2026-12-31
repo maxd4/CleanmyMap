@@ -22,7 +22,7 @@ jobs:
         include:
           - scope: web
             runtime: node
-            command: npm run test:coverage
+            command: npm run test:coverage -- --base-ref=${{ github.sha }}
           - scope: mobile
             runtime: node
             command: npm run quality:mobile-coverage

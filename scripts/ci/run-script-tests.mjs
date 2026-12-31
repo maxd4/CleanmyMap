@@ -5,7 +5,7 @@ import path from "node:path";
 import process from "node:process";
 import { execFileSync } from "node:child_process";
 import { spawnSync } from "node:child_process";
-import ts from "typescript";
+import { createRequire } from "node:module";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
@@ -13,6 +13,7 @@ import { gitExecutable, trustedCommandEnvironment } from "./git-executable.mjs";
 import { temporaryRepositoryEnvironment } from "./test-repository-environment.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const require = createRequire(import.meta.url);
 
 export const SCRIPT_TEST_ROOTS = Object.freeze(["scripts", "apps/web/scripts"]);
 
@@ -96,6 +97,7 @@ function resolveLocalImport(importer, specifier, root) {
 }
 
 function staticLocalDependencies(file, root, { ignoreDynamic = false } = {}) {
+  const ts = require("typescript");
   if (file.endsWith(".json")) return [];
   const sourceText = fs.readFileSync(path.join(root, ...file.split("/")), "utf8");
   const scriptKind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : file.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
@@ -144,6 +146,7 @@ export function directScriptTestDependencies(file, root) {
 }
 
 function staticResourceDependencies(file, root) {
+  const ts = require("typescript");
   if (file.endsWith(".json")) return [];
   const sourceText = fs.readFileSync(path.join(root, ...file.split("/")), "utf8");
   const source = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);

@@ -1,10 +1,39 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { pythonCoverageCommands, resolvePythonExecutable, runPythonCoverage } from "./run-python-coverage.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
+
+test("Python coverage imports without resolving npm packages", () => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-python-coverage-no-typescript-"));
+  const loader = path.join(temporary, "block-node-packages-loader.mjs");
+  fs.writeFileSync(loader, `export async function resolve(specifier, context, nextResolve) {
+  if (!specifier.startsWith("node:") && !specifier.startsWith(".") && !specifier.startsWith("file:")) {
+    throw new Error("npm package resolution is unavailable in this lane: " + specifier);
+  }
+  return nextResolve(specifier, context);
+}\n`);
+  try {
+    const coverageModule = pathToFileURL(path.join(root, "scripts/ci/run-python-coverage.mjs")).href;
+    const result = spawnSync(process.execPath, [
+      "--no-warnings",
+      `--experimental-loader=${pathToFileURL(loader).href}`,
+      "--input-type=module",
+      "-e",
+      `await import(${JSON.stringify(coverageModule)})`,
+    ], { cwd: root, encoding: "utf8", windowsHide: true });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+});
 
 test("Python coverage prefers the declared Windows virtual environment on every host", () => {
   const windowsRoot = path.win32.resolve("C:\\repo");
