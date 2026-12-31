@@ -130,6 +130,7 @@ export function AccountSetupProfileGrid({
 type LocationChoice = "residence" | "work";
 
 type LocationFieldsProps = {
+  locale?: Locale;
   residence: TerritoryLocationSelection | null;
   work: TerritoryLocationSelection | null;
   residenceEnabled: boolean;
@@ -153,6 +154,7 @@ const LOCATION_CHOICES: Array<{
 ];
 
 export function AccountSetupLocationFields({
+  locale = "fr",
   residence,
   work,
   residenceEnabled,
@@ -165,6 +167,7 @@ export function AccountSetupLocationFields({
   setNoneSelected,
   error,
 }: LocationFieldsProps) {
+  const isFrench = locale === "fr";
   const toggleLocation = (choice: LocationChoice) => {
     setNoneSelected(false);
     if (choice === "residence") {
@@ -180,7 +183,8 @@ export function AccountSetupLocationFields({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        {LOCATION_CHOICES.map(({ value, label, icon: Icon }) => {
+        {LOCATION_CHOICES.map(({ value, label: frenchLabel, icon: Icon }) => {
+          const label = isFrench ? frenchLabel : value === "residence" ? "Home city" : "Work city";
           const selected = value === "residence" ? residenceActive : workActive;
           return (
             <AccountSetupChoiceCard
@@ -200,7 +204,7 @@ export function AccountSetupLocationFields({
         <AccountSetupChoiceCard
           selected={noneSelected}
           icon={<span className="text-3xl leading-none" aria-hidden="true">∅</span>}
-          label="Ne pas renseigner de lieu"
+          label={isFrench ? "Ne pas renseigner de lieu" : "No location"}
           input={{
             type: "checkbox",
             checked: noneSelected,
@@ -211,20 +215,20 @@ export function AccountSetupLocationFields({
               setResidence(null);
               setWork(null);
             },
-            "aria-label": "Ne pas renseigner de lieu",
+            "aria-label": isFrench ? "Ne pas renseigner de lieu" : "No location",
           }}
         />
       </div>
 
       {residenceActive ? (
         <div className="space-y-2">
-          <h3 className="text-lg font-bold text-white">Ville de résidence</h3>
+          <h3 className="text-lg font-bold text-white">{isFrench ? "Ville de résidence" : "Home city"}</h3>
           <label className="block space-y-2">
-            <span className="text-sm font-semibold text-white">Ville ou arrondissement</span>
+            <span className="text-sm font-semibold text-white">{isFrench ? "Ville ou arrondissement" : "City or borough"}</span>
             <GreaterParisSelect
               value={residence}
               onChange={setResidence}
-              placeholder="Rechercher une ville ou un arrondissement..."
+              placeholder={isFrench ? "Rechercher une ville ou un arrondissement..." : "Search for a city or borough..."}
               appearance="dark"
               compact
             />
@@ -233,13 +237,13 @@ export function AccountSetupLocationFields({
       ) : null}
       {workActive ? (
         <div className={cn("space-y-2", residenceActive && "border-t border-white/10 pt-4")}>
-          <h3 className="text-lg font-bold text-white">Ville de travail</h3>
+          <h3 className="text-lg font-bold text-white">{isFrench ? "Ville de travail" : "Work city"}</h3>
           <label className="block space-y-2">
-            <span className="text-sm font-semibold text-white">Ville ou arrondissement</span>
+            <span className="text-sm font-semibold text-white">{isFrench ? "Ville ou arrondissement" : "City or borough"}</span>
             <GreaterParisSelect
               value={work}
               onChange={setWork}
-              placeholder="Rechercher une ville ou un arrondissement..."
+              placeholder={isFrench ? "Rechercher une ville ou un arrondissement..." : "Search for a city or borough..."}
               appearance="dark"
               compact
             />

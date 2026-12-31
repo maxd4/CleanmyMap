@@ -58,4 +58,26 @@ describe("account setup choice controls", () => {
     expect(markup).toContain("Ville de travail");
     expect(markup).toContain("Ne pas renseigner de lieu");
   });
+
+  it("localizes the location step controls in English", () => {
+    const markup = renderToStaticMarkup(
+      <AccountSetupLocationFields
+        locale="en"
+        residence={null}
+        work={null}
+        residenceEnabled={false}
+        workEnabled={false}
+        noneSelected={true}
+        setResidence={vi.fn()}
+        setWork={vi.fn()}
+        setResidenceEnabled={vi.fn()}
+        setWorkEnabled={vi.fn()}
+        setNoneSelected={vi.fn()}
+      />,
+    );
+
+    expect(markup).toContain("Home city");
+    expect(markup).toContain("Work city");
+    expect(markup).toContain("No location");
+  });
 });

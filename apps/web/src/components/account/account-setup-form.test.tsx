@@ -4,15 +4,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const controllerState = vi.hoisted(() => ({
   currentStep: "identity" as "identity" | "usage" | "location",
+  locale: "fr" as "fr" | "en",
+  visitedSteps: new Set(["identity"] as ("identity" | "usage" | "location")[]),
+  savedPersistenceSteps: new Set<string>(),
 }));
 
 vi.mock("./use-account-setup-controller", () => ({
   useAccountSetupController: () => ({
     currentStep: controllerState.currentStep,
+    visitedSteps: controllerState.visitedSteps,
+    savedPersistenceSteps: controllerState.savedPersistenceSteps,
     isLoaded: true,
     clerkReachable: true,
     user: { id: "user_1" },
-    locale: "fr",
+    locale: controllerState.locale,
     profileOptions: ["benevole", "coordinateur", "scientifique", "entreprise"],
     selectedProfile: "benevole",
     selectedDisplayMode: "sobre",
@@ -57,14 +62,13 @@ vi.mock("./use-account-setup-controller", () => ({
 }));
 
 vi.mock("./account-setup-sections", () => ({
-  AccountSetupDisplayModeGrid: () => <div />,
   AccountSetupLocationFields: ({ noneSelected }: { noneSelected: boolean }) => <div>{noneSelected ? "Aucune zone sélectionnée" : "Zone sélectionnée"}</div>,
   AccountSetupProfileGrid: () => <div />,
 }));
 
 vi.mock("./account-setup-primitives", () => ({
-  AccountSetupSection: ({ children, title }: { children: React.ReactNode; title: string }) => (
-    <section><h2>{title}</h2>{children}</section>
+  AccountSetupSection: ({ children, title, description }: { children: React.ReactNode; title: string; description?: string }) => (
+    <section><h2>{title}</h2>{description ? <p>{description}</p> : null}{children}</section>
   ),
   AccountSetupChoiceCard: ({ label, description }: { label: string; description: string }) => (
     <label><span>{label}</span><span>{description}</span></label>
@@ -109,6 +113,9 @@ import { AccountSetupForm } from "./account-setup-form";
 describe("AccountSetupForm progressive setup", () => {
   afterEach(() => {
     controllerState.currentStep = "identity";
+    controllerState.locale = "fr";
+    controllerState.visitedSteps = new Set(["identity"]);
+    controllerState.savedPersistenceSteps = new Set();
   });
 
   it("renders required names, public identity choices and progress on the identity step", () => {
@@ -124,26 +131,57 @@ describe("AccountSetupForm progressive setup", () => {
     expect(markup).toContain("@ada-lovelace");
     expect(markup).toContain("Progression de la configuration");
     expect(markup).toContain("Suivant");
+    expect(markup).toContain("Étape actuelle");
+    expect(markup).toContain("À venir");
+    expect(markup).not.toContain("Affichage du site");
   });
 
   it("renders the open usage paths and Clerk-controlled role explanation", () => {
     controllerState.currentStep = "usage";
+    controllerState.visitedSteps = new Set(["identity", "usage"]);
     const markup = renderToStaticMarkup(<AccountSetupForm initialProfile="benevole" clerkReachable initialRole="benevole" />);
 
     expect(markup).toContain("Utilisation de CleanMyMap");
-    expect(markup).toContain("Les parcours bénévole, coordinateur, scientifique et entreprise");
+    expect(markup).toContain("Choisissez l&#x27;espace CleanMyMap qui correspond à votre utilisation. Vous pourrez changer de parcours plus tard. Certaines fonctions nécessitent des autorisations particulières.");
     expect(markup).toContain("réellement attribués à votre compte Clerk");
     expect(markup).toContain('href="/compte/evolution"');
+    expect(markup).toContain("Demander l&#x27;accès à un autre parcours");
+    expect(markup).toContain("Déjà parcourue");
+    expect(markup).not.toContain("mandat public");
     expect(markup).toContain("Précédent");
   });
 
   it("renders optional locations and the explicit no-location path", () => {
     controllerState.currentStep = "location";
+    controllerState.visitedSteps = new Set(["identity", "usage", "location"]);
     const markup = renderToStaticMarkup(<AccountSetupForm initialProfile="benevole" clerkReachable initialRole="benevole" />);
 
     expect(markup).toContain("Localisation");
     expect(markup).toContain("Aucune zone sélectionnée");
-    expect(markup).toContain("Enregistrer et continuer");
+    expect(markup).toContain("Terminer la configuration");
+    expect(markup).toContain('aria-current="step"');
+    expect(markup).toContain("Déjà parcourue");
+  });
+
+  it("shows saved state only for persistence ledger entries", () => {
+    controllerState.currentStep = "location";
+    controllerState.visitedSteps = new Set(["identity", "usage", "location"]);
+    controllerState.savedPersistenceSteps = new Set(["identity", "displayMode", "metadata", "ageBand", "activeProfile"]);
+    const markup = renderToStaticMarkup(<AccountSetupForm initialProfile="benevole" clerkReachable initialRole="benevole" />);
+
+    expect(markup.match(/Enregistrée/g)).toHaveLength(3);
+  });
+
+  it("keeps the updated labels available in English", () => {
+    controllerState.locale = "en";
+    controllerState.currentStep = "location";
+    controllerState.visitedSteps = new Set(["identity", "usage", "location"]);
+    const markup = renderToStaticMarkup(<AccountSetupForm initialProfile="benevole" clerkReachable initialRole="benevole" />);
+
+    expect(markup).toContain("Configure your profile");
+    expect(markup).toContain("Finish setup");
+    expect(markup).toContain("Location");
+    expect(markup).toContain("Current step");
   });
 
   it("exposes the onboarding tutorial entry on every setup step without submitting the form", () => {

@@ -19,7 +19,7 @@
 - **Contexte nécessaire** : Compte authentifié ; redirection vers `/sign-in` avec
   une destination interne sûre vers `/onboarding` si la session ou l'identité
   n'est pas disponible.
-- **Objectif utilisateur principal** : Compléter progressivement la configuration initiale du compte avec l'identité publique, le parcours actif, la localisation facultative et les préférences d'affichage.
+- **Objectif utilisateur principal** : Compléter progressivement l'identité publique, le parcours actif et les localisations facultatives du compte.
 - **Action principale attendue** : Parcourir les étapes Identité, Utilisation et Localisation, enregistrer la configuration puis reprendre la route demandée avec ses paramètres et son hash, ou revenir au profil par défaut si la destination est invalide.
 - **Palette attendue** : surface claire lavande/menthe, panneaux slate/indigo
 - **Scope** : parcours authentifié de complétion initiale, prise en compte d'un code de parrainage et redirection sûre vers la destination après enregistrement. L'espace Compte mobile peut compléter les informations Clerk et les préférences de localisation via `/api/mobile/account`, sans créer un second onboarding métier.
@@ -34,7 +34,7 @@
 - validation
 - progression en trois étapes et navigation Précédent/Suivant
 - liens de bascule auth
-- lien secondaire « Vous représentez une collectivité ? » vers `/compte/evolution`
+- dans l'étape Utilisation, lien « Demander l'accès à un autre parcours » vers `/compte/evolution`
 - CTA secondaire « Configurer plus tard » ou « Plus tard, sans enregistrer » selon
   l'état de la tentative
 - **Textes à réduire ou supprimer** :
@@ -81,12 +81,21 @@ réouverture conservent leur contrat.
 ## Persistance séquentielle et reprise
 
 Le formulaire est organisé en trois étapes conservant les saisies en mémoire
-pendant la navigation :
+pendant la navigation. L'en-tête place l'introduction sous le titre et garde
+« Découvrir le ruban » à droite lorsque l'espace le permet. Le suivi indique
+séparément l'étape courante (`aria-current="step"`), les étapes visitées et
+celles dont les écritures correspondantes sont présentes dans le ledger réel.
+Le passage à l'étape suivante ne constitue pas une sauvegarde et ne produit
+aucune coche de réussite anticipée.
 
 - `Identité` exige le prénom et le nom, propose le nom complet ou le pseudonyme,
-  et prévisualise l'identité publique. Le pseudonyme s'appuie sur le `handle`
+  et prévisualise l'identité publique. L'introduction explique pourquoi le prénom
+  et le nom sont demandés, ce qui est public et les limites du pseudonyme.
+  Le pseudonyme s'appuie sur le `handle`
   canonique de `public.profiles`, jamais sur le username Clerk ; il ne rend pas
-  automatiquement anonymes les autres contributions.
+  automatiquement anonymes les autres contributions. La préférence séparée
+  d'affichage du site n'est pas montrée dans cette étape, mais reste chargée et
+  persistée sans changement ; son réglage demeure accessible dans Préférences.
 - `Utilisation` présente les parcours ouverts bénévole, coordinateur,
   scientifique et entreprise. Les parcours `elu`, `admin` et `max` sont
   affichés uniquement lorsque le rôle correspondant est réellement attribué
@@ -95,6 +104,12 @@ pendant la navigation :
   une ville de travail, éventuellement les deux, ou de sélectionner l'absence
   de lieu comme choix distinct et exclusif. Aucune adresse précise n'est
   demandée.
+- L'étape Utilisation explique que le parcours peut être changé plus tard et
+  que certaines fonctions demandent des autorisations particulières. Son texte
+  principal est : « Choisissez l'espace CleanMyMap qui correspond à votre
+  utilisation. Vous pourrez changer de parcours plus tard. Certaines fonctions
+  nécessitent des autorisations particulières. » La demande d'accès à un autre
+  parcours est proposée à cet endroit uniquement.
 - Les recherches de territoire sont débouncées et annulables. Le formulaire
   enregistre un code pays ISO 3166-1 alpha-2 (`FR` par défaut) et accepte les
   niveaux administratifs propres au pays choisi dans le sélecteur général. Le
@@ -117,7 +132,7 @@ progressif et réutilise le même modèle `territoryPreferences`.
 
 La validation persiste les étapes nécessaires dans un ordre déterministe :
 
-`identity` → `displayMode` → `metadata/completion` → `activeProfile`
+`identity` → `displayMode` → `metadata/completion` → `activeProfile` → `ageBand`
 
 Chaque étape est ajoutée au ledger uniquement après son succès. Une erreur
 reprend au retry à l'étape échouée et réutilise les succès déjà enregistrés,
@@ -138,8 +153,9 @@ cross-system : une étape déjà réussie reste enregistrée si une étape suiva
 
 La configuration initiale peut être différée.
 
-À côté du CTA principal `Valider et continuer`, l'interface expose un CTA
-secondaire explicite :
+À côté du CTA principal `Suivant` (ou `Terminer la configuration` à la dernière
+étape), l'interface expose un CTA secondaire explicite. `Précédent` est placé
+immédiatement à gauche du CTA principal lorsqu'il est disponible :
 
 `Configurer plus tard` lorsque la tentative n'a encore persisté aucune étape.
 Après une modification locale non enregistrée, le libellé devient `Plus tard,
