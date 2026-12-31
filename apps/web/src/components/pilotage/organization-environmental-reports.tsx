@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { EnvironmentalGoalRecognition } from "@/components/reports/environmental-goal-recognition";
 import { GoalAdoption, GoalBalance, publicGoalSchema } from "@/components/reports/environmental-goal-workspace";
+import { OrganizationLongitudinalSeriesPanel } from "@/components/pilotage/organization-longitudinal-series-panel";
 
 const aggregate = z.object({
   source: z.enum(["cleanmymap_2027","authorized_declarations","organization_impact"]),
@@ -91,7 +92,7 @@ export function OrganizationEnvironmentalReports({ organizationId, locale, canMa
       setRevision(value => value + 1);
     } catch { setError(true); } finally { setBusy(false); }
   }
-  if (!canManage) return null;
+  if (!canManage) return <OrganizationLongitudinalSeriesPanel organizationId={organizationId} locale={locale} />;
   return <section className="space-y-3"><h2 className="font-bold">{fr ? "Bilans environnementaux collectifs" : "Collective environmental reports"}</h2>
     {error && <p role="alert">{fr ? "Opération indisponible ou refusée." : "Operation unavailable or refused."}</p>}
     <form className="space-y-2" onSubmit={e => { e.preventDefault(); void send({ operation: "version", reportId: null,
@@ -125,6 +126,7 @@ export function OrganizationEnvironmentalReports({ organizationId, locale, canMa
         {fr ? "Créer une nouvelle version" : "Create new version"}
       </button>}
     </div>)}
+    <OrganizationLongitudinalSeriesPanel organizationId={organizationId} locale={locale} />
   </section>;
 }
 export function PublicEnvironmentalReports({ locale = "fr", organizationId, entryId, section }: { locale?: "fr" | "en"; organizationId?: string; entryId?: string; section?: "reports" | "engagements" }) {
