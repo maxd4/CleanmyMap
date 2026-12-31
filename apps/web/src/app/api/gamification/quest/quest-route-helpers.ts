@@ -9,7 +9,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 type QuestServerSupabase = QuestSupabaseClient;
 
-function getQuestSupabaseClient(): QuestServerSupabase {
+export function getQuestSupabaseClient(): QuestServerSupabase {
   const supabase = getSupabaseServerClient(true);
   return {
     from: (table) => ({

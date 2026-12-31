@@ -84,6 +84,14 @@ describe("vercel regression gates", () => {
         "WORKTREE-CANDIDATE",
       ],
       [
+        "apps/web/src/app/api/gamification/quest/collab/route.ts",
+        "WORKTREE-CANDIDATE",
+      ],
+      [
+        "apps/web/src/app/api/gamification/quest/leaderboard/route.ts",
+        "WORKTREE-CANDIDATE",
+      ],
+      [
         "apps/web/src/app/api/gamification/quest/final/submit/route.ts",
         "b3a2887e5b3bb18f03b2bbdc5ad0b690bd7cf38c",
       ],

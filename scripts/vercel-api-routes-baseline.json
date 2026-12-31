@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 301,
+  "apiRouteCount": 303,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -14,6 +14,20 @@
       "introducedBy": "WORKTREE-CANDIDATE",
       "reason": "Validation serveur des découvertes cartographiques, sans projection de la cible privée vers le client.",
       "costContract": "POST authentifié, schéma Zod strict, 10 requêtes par minute par utilisateur ; cible et tolérance lues côté serveur, réponses génériques private/no-store et aucun parcours de carte publique ajouté.",
+      "reviewedAt": "2026-12-31"
+    },
+    {
+      "route": "apps/web/src/app/api/gamification/quest/collab/route.ts",
+      "introducedBy": "WORKTREE-CANDIDATE",
+      "reason": "Gestion authentifiée et volontaire de l’adhésion aux binômes de quête, sans accès direct aux identifiants de membres.",
+      "costContract": "GET/POST/DELETE stricts et limités par utilisateur ; preuve d’entrée vérifiée côté serveur ; appariement atomique ; réponses private/no-store et aucun accès public aux paires.",
+      "reviewedAt": "2026-12-31"
+    },
+    {
+      "route": "apps/web/src/app/api/gamification/quest/leaderboard/route.ts",
+      "introducedBy": "WORKTREE-CANDIDATE",
+      "reason": "Classement agrégé des seuls membres consentants à partir d’une projection minimale du parcours de quête.",
+      "costContract": "GET authentifié et limité à 100 lignes par page ; seuls handle, compte découvert et total de base sont renvoyés ; réponses private/no-store, sans identifiant ni détail d’objet.",
       "reviewedAt": "2026-12-31"
     },
     {
@@ -966,11 +980,13 @@
     "apps/web/src/app/api/gamification/me/acknowledge-rules-migration/route.ts",
     "apps/web/src/app/api/gamification/me/route.ts",
     "apps/web/src/app/api/gamification/quest/check-geo/route.ts",
+    "apps/web/src/app/api/gamification/quest/collab/route.ts",
     "apps/web/src/app/api/gamification/quest/discover/route.ts",
     "apps/web/src/app/api/gamification/quest/final/submit/route.ts",
     "apps/web/src/app/api/gamification/quest/hints/route.ts",
     "apps/web/src/app/api/gamification/quest/intro/route.ts",
     "apps/web/src/app/api/gamification/quest/keys/claim/route.ts",
+    "apps/web/src/app/api/gamification/quest/leaderboard/route.ts",
     "apps/web/src/app/api/gamification/quest/route.ts",
     "apps/web/src/app/api/gamification/quiz/pedagogical-metrics/route.ts",
     "apps/web/src/app/api/gamification/quiz/progress/route.ts",

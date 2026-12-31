@@ -18,6 +18,42 @@ export const questAuthorizationContract = {
       evidence: ["requireAuthenticatedAccess", "loadQuestSummaryForUser", "questPrivateJson"],
     },
   },
+  "gamification/quest/collab": {
+    GET: {
+      expected: "Authenticated user reads only their own voluntary quest collaboration status",
+      dimensions: ["authentication", "ownership"],
+      actual: "Authenticated user, strict empty query, per-user rate limit and private no-store projection of only the current membership",
+      evidenceScope: "module",
+      handlerEvidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "questPrivateJson"],
+      evidence: ["emptyQuerySchema", "getQuestCollabStatus", "questPrivateJson"],
+    },
+    POST: {
+      expected: "Authenticated user opts in only after a server-verified quest entry condition",
+      dimensions: ["authentication", "ownership"],
+      actual: "Strict Zod enrollment action, per-user rate limit, server-derived userId and private no-store response; no client-supplied proof is accepted",
+      evidenceScope: "module",
+      handlerEvidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "parseJsonBodyWithValidation", "questPrivateJson"],
+      evidence: ["enrollSchema", "enrollQuestCollabMember", "questPrivateJson"],
+    },
+    DELETE: {
+      expected: "Authenticated user can leave only their own quest collaboration membership",
+      dimensions: ["authentication", "ownership"],
+      actual: "Strict empty query/body boundary, per-user rate limit, server-derived userId and private no-store leave result",
+      evidenceScope: "module",
+      handlerEvidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "questPrivateJson"],
+      evidence: ["emptyQuerySchema", "leaveQuestCollabMember", "questPrivateJson"],
+    },
+  },
+  "gamification/quest/leaderboard": {
+    GET: {
+      expected: "Authenticated user reads a bounded aggregate of opted-in collaboration members without identities or item details",
+      dimensions: ["authentication"],
+      actual: "Strict bounded Zod pagination, per-user rate limit, consent-filtered aggregate handle/count projection and private no-store response",
+      evidenceScope: "module",
+      handlerEvidence: ["requireAuthenticatedAccess", "enforceServerRateLimitForAuthenticatedUser", "questPrivateJson"],
+      evidence: ["leaderboardQuerySchema", "getQuestAggregatedLeaderboard", "questPrivateJson"],
+    },
+  },
   "gamification/quest/check-geo": {
     POST: {
       expected: "Authenticated user submits a strict, rate-limited geographic discovery check without receiving target coordinates",

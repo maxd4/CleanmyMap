@@ -58,6 +58,8 @@ export const contractedApiRoutes = new Set([
   "funding/checkout-status",
   "gamification/quest",
   "gamification/quest/check-geo",
+  "gamification/quest/collab",
+  "gamification/quest/leaderboard",
   "gamification/quest/discover",
   "gamification/quest/final/submit",
   "gamification/quest/hints",

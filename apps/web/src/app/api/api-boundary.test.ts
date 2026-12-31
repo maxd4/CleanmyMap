@@ -92,6 +92,31 @@ describe("API security boundaries", { timeout: 30_000 }, () => {
     }
   });
 
+  it("keeps quest collaboration and aggregated leaderboard methods authenticated, bounded, and private", () => {
+    const entries = new Map(contractEntries().map(({ key, entry }) => [key, entry]));
+    const requiredKeys = [
+      "gamification/quest/collab GET",
+      "gamification/quest/collab POST",
+      "gamification/quest/collab DELETE",
+      "gamification/quest/leaderboard GET",
+    ];
+
+    for (const key of requiredKeys) {
+      const entry = entries.get(key);
+      expect(entry, `${key} must have an explicit API authorization contract`).toBeDefined();
+      expect(entry?.dimensions).toContain("authentication");
+      expect(entry?.evidence).toContain("questPrivateJson");
+      expect(entry?.handlerEvidence).toContain("enforceServerRateLimitForAuthenticatedUser");
+      expect(entry?.actual.toLowerCase()).toContain("strict");
+    }
+
+    for (const key of requiredKeys.slice(0, 3)) {
+      expect(entries.get(key)?.dimensions).toContain("ownership");
+    }
+    expect(entries.get("gamification/quest/leaderboard GET")?.actual.toLowerCase()).toContain("consent");
+    expect(entries.get("gamification/quest/leaderboard GET")?.actual.toLowerCase()).toContain("aggregate");
+  });
+
   it("rejects duplicate route keys before fragment assembly", () => {
     const fragment = (routeKey: string) =>
       ({ [routeKey]: {} }) as ApiAuthorizationContract;
