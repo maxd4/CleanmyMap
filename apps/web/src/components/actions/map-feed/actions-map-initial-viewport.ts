@@ -1,4 +1,4 @@
-import type { ActionMapItem, ActionMapViewportQuery } from "@/lib/actions/types";
+import type { ActionMapItem, ActionMapResponse, ActionMapViewportQuery } from "@/lib/actions/types";
 import {
   mapItemCoordinates,
   mapItemType,
@@ -44,6 +44,7 @@ export type InitialMapViewportResolution = {
 const INITIAL_PUBLIC_ACTION_SEARCH_RADII_KM = [5, 20, 75, 150] as const;
 const INITIAL_PUBLIC_CITY_SEARCH_RADIUS_KM = 30;
 const INITIAL_PUBLIC_ACTION_LIMIT = 300;
+const pendingInitialMapReads = new Map<string, Promise<ActionMapResponse>>();
 
 export type InitialPublicActionFetcher = (params: {
   viewport?: MapViewportState;
@@ -175,20 +176,39 @@ function selectNearestPublicAction(
     })[0]?.item ?? null;
 }
 
-function fetchInitialPublicActions({
+async function fetchInitialPublicActions({
   viewport,
   limit,
 }: {
   viewport?: MapViewportState;
   limit: number;
-}): Promise<{ items: ActionMapItem[] }> {
-  return fetchMapActions({
+}): Promise<ActionMapResponse> {
+  const key = JSON.stringify({
+    limit,
+    viewport: viewport ? [
+      viewport.bounds.south,
+      viewport.bounds.west,
+      viewport.bounds.north,
+      viewport.bounds.east,
+      viewport.zoom,
+    ] : null,
+  });
+  const pending = pendingInitialMapReads.get(key);
+  if (pending) return pending;
+
+  const request = fetchMapActions({
     status: "approved",
     floorDate: null,
     limit,
     types: ["action"],
     viewport,
   });
+  pendingInitialMapReads.set(key, request);
+  try {
+    return await request;
+  } finally {
+    if (pendingInitialMapReads.get(key) === request) pendingInitialMapReads.delete(key);
+  }
 }
 
 function actionPoint(item: ActionMapItem | null | undefined): MapReferencePoint | null {

@@ -14,6 +14,9 @@ import {
   selectNearestActivePollution,
   type InitialPollutionCandidateFetcher,
 } from "./actions-map-initial-viewport";
+
+const fetchMapActionsMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/actions/map/map-http", () => ({ fetchMapActions: fetchMapActionsMock }));
 import { loadAllInitialPollutionPages } from "@/lib/actions/pollution/initial-nearest-pollution-source";
 import {
   resolveInitialViewportFailure,
@@ -168,6 +171,37 @@ describe("actions map initial viewport", () => {
     expect(result.cityItems).toHaveLength(1);
     expect(result.viewport?.center).toEqual([43.6045, 1.444]);
     expect(fetchActions).toHaveBeenCalledTimes(2);
+  });
+
+  it("deduplicates concurrent identical initial action reads without caching completed reads", async () => {
+    fetchMapActionsMock.mockClear();
+    const nearest = buildItem({
+      id: "shared-nearest",
+      record_type: "action",
+      source: "actions",
+    });
+    fetchMapActionsMock.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return {
+        count: 1,
+        items: [nearest],
+        isTruncated: false,
+        partialSource: false,
+      };
+    });
+    const reference = { latitude: 48.8566, longitude: 2.3522 };
+
+    const [first, second] = await Promise.all([
+      resolveInitialPublicMapViewport({ reference }),
+      resolveInitialPublicMapViewport({ reference }),
+    ]);
+
+    expect(first.selectedItem?.id).toBe("shared-nearest");
+    expect(second.selectedItem?.id).toBe("shared-nearest");
+    expect(fetchMapActionsMock).toHaveBeenCalledTimes(2);
+
+    await resolveInitialPublicMapViewport({ reference });
+    expect(fetchMapActionsMock).toHaveBeenCalledTimes(4);
   });
 
   it("falls back globally with limit 1 after 150 km, then resolves a local viewport", async () => {

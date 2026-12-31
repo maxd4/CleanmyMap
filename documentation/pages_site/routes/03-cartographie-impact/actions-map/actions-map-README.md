@@ -181,6 +181,27 @@ Le viewport résolu devient aussi la cible du contrôle « Recentrer ». Après 
 déplacement ou un zoom manuel, aucun résultat asynchrone ultérieur ne reprend
 le contrôle de la carte.
 
+Les demandes initiales strictement identiques ne sont coalescées que pendant
+leur exécution ; aucune réponse de résolution n'est gardée en cache après son
+retour. Pour le feed, les bornes sont normalisées vers l'extérieur à `0,00001°`
+et les changements de viewport et de filtres serveur attendent `180 ms` de
+stabilité avant une nouvelle lecture. Une réponse de l'ancienne clé reste
+masquée pendant ce délai. Les clés identiques récentes réutilisent le cache
+mémoire SWR pendant sa fenêtre de déduplication d'une minute. Les catégories,
+la recherche textuelle et le mode plogging restent des filtres locaux ; les
+tuiles MapLibre constituent un trafic séparé des lectures d'actions et de
+signalements.
+
+La caractérisation Vitest du resolver mesure, avec fetch simulé, deux lectures
+pour une action trouvée au premier rayon (recherche + cluster), jusqu'à six
+avec les quatre rayons, le fallback mondial et le cluster, et cinq lorsque
+aucune action n'existe. Deux résolutions simultanées identiques qui auraient
+fait quatre appels combinés n'en font plus que deux. Le test de feed regroupe
+un déplacement et un changement de filtre rapprochés en une seule nouvelle
+clé. Ces comptes caractérisent le nombre de demandes de l'application ; ils ne
+mesurent ni les octets de réponses réelles ni les tuiles d'une session
+utilisateur.
+
 ## KPI publics et statistiques contextuelles
 
 Les six KPI affichés dans le ruban compact (`wasteKg`, `butts`, `volunteers`,

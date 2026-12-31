@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { fetchMapActions } from "@/lib/actions/http";
 import type {
@@ -29,6 +29,60 @@ import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-scor
 import type { CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
 import type { RepollutionDatasetCompleteness } from "@/lib/actions/pollution/local-repollution-calibration";
 import type { ActionContextFilter } from "@/lib/actions/action-context";
+
+const MAP_FEED_SETTLE_MS = 180;
+const VIEWPORT_KEY_PRECISION = 100_000;
+
+export function normalizeMapFeedViewport(
+  viewport: MapViewportState | null | undefined,
+): MapViewportState | null {
+  if (!viewport) return null;
+  const floor = (value: number) => Math.floor(value * VIEWPORT_KEY_PRECISION) / VIEWPORT_KEY_PRECISION;
+  const ceil = (value: number) => Math.ceil(value * VIEWPORT_KEY_PRECISION) / VIEWPORT_KEY_PRECISION;
+  const round = (value: number) => Math.round(value * 10) / 10;
+  return {
+    center: [round(viewport.center[0]), round(viewport.center[1])],
+    zoom: round(viewport.zoom),
+    bounds: {
+      south: floor(viewport.bounds.south),
+      west: floor(viewport.bounds.west),
+      north: ceil(viewport.bounds.north),
+      east: ceil(viewport.bounds.east),
+    },
+  };
+}
+
+type MapFeedRequest = {
+  limit: number;
+  floorDate: string | null;
+  types: ActionRecordType[] | "all";
+  status: ActionStatus | "all";
+  impact: ActionImpactLevel | "all";
+  contextFilter: ActionContextFilter;
+  qualityMin: number;
+  viewport: MapViewportState | null;
+};
+
+function serializeMapFeedRequest(request: MapFeedRequest): string {
+  return JSON.stringify({
+    limit: request.limit,
+    floorDate: request.floorDate,
+    types: request.types === "all" ? "all" : [...new Set(request.types)].sort(),
+    status: request.status,
+    impact: request.impact,
+    contextFilter: request.contextFilter,
+    qualityMin: request.qualityMin,
+    viewport: request.viewport
+      ? [
+          request.viewport.bounds.south,
+          request.viewport.bounds.west,
+          request.viewport.bounds.north,
+          request.viewport.bounds.east,
+          request.viewport.zoom,
+        ]
+      : null,
+  });
+}
 
 function resolveMapSourceCompleteness(
   data: Pick<ActionMapResponse, "partialSource" | "isTruncated"> | undefined,
@@ -77,62 +131,46 @@ export function useMapFeedData({
     [zoneQuery],
   );
 
-  const serializedTypes = useMemo(
-    () => (types === "all" ? "all" : [...new Set(types)].sort((left, right) => left < right ? -1 : left > right ? 1 : 0).join(",")),
-    [types],
-  );
+  const request = useMemo<MapFeedRequest>(() => ({
+    limit,
+    floorDate: dateScope === "all_time" ? null : buildDateFloor(days),
+    types,
+    status: statusFilter,
+    impact: impactFilter,
+    contextFilter,
+    qualityMin,
+    viewport: normalizeMapFeedViewport(viewport),
+  }), [contextFilter, dateScope, days, impactFilter, limit, qualityMin, statusFilter, types, viewport]);
+  const requestSignature = useMemo(() => serializeMapFeedRequest(request), [request]);
+  const [settledRequest, setSettledRequest] = useState(request);
+  const settledSignature = useMemo(() => serializeMapFeedRequest(settledRequest), [settledRequest]);
+  const isRequestSettling = requestSignature !== settledSignature;
+
+  useEffect(() => {
+    if (!isRequestSettling) return;
+    const timer = setTimeout(() => setSettledRequest(request), MAP_FEED_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [isRequestSettling, request, requestSignature]);
 
   const swrKey = useMemo(
-    () => enabled ? [
-      "actions-map",
-      String(limit),
-      String(days),
-      dateScope,
-      statusFilter,
-      serializedTypes,
-      impactFilter,
-      contextFilter,
-      String(qualityMin),
-      viewport
-        ? [
-            viewport.bounds.south,
-            viewport.bounds.west,
-            viewport.bounds.north,
-            viewport.bounds.east,
-            viewport.zoom,
-          ].join(":")
-        : "global",
-    ] : null,
-    [
-      days,
-      dateScope,
-      statusFilter,
-      serializedTypes,
-      impactFilter,
-      contextFilter,
-      qualityMin,
-      limit,
-      viewport,
-      enabled,
-    ],
+    () => enabled && !isRequestSettling ? ["actions-map", settledSignature] : null,
+    [enabled, isRequestSettling, settledSignature],
   );
 
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
 
   const { data, error, isLoading: swrIsLoading, isValidating, mutate: reload } = useSWR<Awaited<ReturnType<typeof fetchMapActions>>, unknown>(
     swrKey,
-    () =>
-      fetchMapActions({
-        status: statusFilter,
-        days: dateScope === "current_year" ? days : undefined,
-        floorDate: dateScope === "all_time" ? null : buildDateFloor(days),
-        impact: impactFilter === "all" ? undefined : impactFilter,
-        contextFilter,
-        qualityMin: qualityMin > 0 ? qualityMin : undefined,
-        limit,
-        types,
-        viewport,
-      }),
+    () => fetchMapActions({
+      status: settledRequest.status,
+      floorDate: settledRequest.floorDate,
+      impact: settledRequest.impact === "all" ? undefined : settledRequest.impact,
+      contextFilter: settledRequest.contextFilter,
+      qualityMin: settledRequest.qualityMin > 0 ? settledRequest.qualityMin : undefined,
+      limit: settledRequest.limit,
+      types: settledRequest.types,
+      viewport: settledRequest.viewport,
+    }),
     {
       ...swrRecentViewOptions,
       keepPreviousData: false,
@@ -142,9 +180,10 @@ export function useMapFeedData({
     },
   );
 
-  const isLoading = enabled ? swrIsLoading : false;
+  const isLoading = enabled ? isRequestSettling || swrIsLoading : false;
+  const currentData = isRequestSettling ? undefined : data;
 
-  const allItems = useMemo(() => uniqueActionMapItems(data?.items ?? []), [data?.items]);
+  const allItems = useMemo(() => uniqueActionMapItems(currentData?.items ?? []), [currentData?.items]);
 
   const items = useMemo(
     () =>
@@ -194,7 +233,7 @@ export function useMapFeedData({
     };
   }, [items]);
 
-  const failedSources = data?.sourceHealth?.failedSources ?? [];
+  const failedSources = currentData?.sourceHealth?.failedSources ?? [];
   const partialSourcesLabel = failedSources.length > 0 ? failedSources.join(", ") : "inconnues";
 
   const freshnessLabel = useMemo(
@@ -203,19 +242,19 @@ export function useMapFeedData({
   );
 
   return {
-    data,
+    data: currentData,
     allItems,
     items,
     summary,
-    error,
+    error: isRequestSettling ? undefined : error,
     isLoading,
-    isValidating,
+    isValidating: isRequestSettling || isValidating,
     reload,
     freshnessLabel,
     partialSourcesLabel,
-    hasPartialSource: data?.partialSource ?? false,
-    isTruncated: data?.isTruncated ?? false,
-    sourceCompleteness: resolveMapSourceCompleteness(data),
+    hasPartialSource: currentData?.partialSource ?? false,
+    isTruncated: currentData?.isTruncated ?? false,
+    sourceCompleteness: resolveMapSourceCompleteness(currentData),
   };
 }
 
