@@ -86,6 +86,17 @@ function inspectWorksheetCells(content: string, previousTailLength: number, stat
   return true;
 }
 
+function inspectWorksheetDimension(content: string): boolean {
+  const dimension = /<dimension\b[^>]*\bref=["']([^"']+)["'][^>]*>/i.exec(content);
+  if (!dimension) return true;
+  try {
+    const range = XLSX.utils.decode_range(dimension[1]);
+    return range.e.c < MAX_WORKBOOK_COLUMNS && range.e.r < MAX_ROWS + MAX_HEADER_SCAN_ROWS + 2;
+  } catch {
+    return false;
+  }
+}
+
 function inspectArchiveXml(name: string, chunk: Uint8Array, tail: string, state: ArchiveScanState): string | null {
   const previousTailLength = tail.length;
   const content = tail + strFromU8(chunk);
@@ -102,11 +113,13 @@ function inspectArchiveXml(name: string, chunk: Uint8Array, tail: string, state:
       return null;
     }
   }
-  if (/xl\/worksheets\/sheet\d+\.xml$/i.test(name) && !inspectWorksheetCells(content, previousTailLength, state)) {
-    state.error = new Error("Classeur refusé : dimensions ou nombre de cellules hors limites.");
-    return null;
+  if (/xl\/worksheets\/sheet\d+\.xml$/i.test(name)) {
+    if (!inspectWorksheetDimension(content) || !inspectWorksheetCells(content, previousTailLength, state)) {
+      state.error = new Error("Classeur refusé : dimensions ou nombre de cellules hors limites.");
+      return null;
+    }
   }
-  return content.slice(-32);
+  return content.slice(-512);
 }
 
 function streamArchiveFile(file: UnzipFile, bytes: Uint8Array, state: ArchiveScanState): void {

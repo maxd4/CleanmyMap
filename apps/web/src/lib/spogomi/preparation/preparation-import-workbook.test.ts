@@ -40,8 +40,10 @@ describe("bounded hostile workbook and delimited imports", () => {
   it("rejects excessive workbook sheets and worksheet columns while streaming XML", () => {
     const manySheets = zipSync({ "xl/workbook.xml": new TextEncoder().encode(`<workbook><sheets>${"<sheet name=\"x\"/>".repeat(21)}</sheets></workbook>`) });
     const wideWorksheet = zipSync({ "xl/worksheets/sheet1.xml": new TextEncoder().encode('<worksheet><sheetData><row r="1"><c r="BM1"/></row></sheetData></worksheet>') });
+    const oversizedDimension = zipSync({ "xl/worksheets/sheet1.xml": new TextEncoder().encode('<worksheet><dimension ref="A1:XFD1048576"/><sheetData/></worksheet>') });
     expect(() => assertArchiveSafe(manySheets)).toThrow(/trop de feuilles/i);
     expect(() => assertArchiveSafe(wideWorksheet)).toThrow(/dimensions|cellules/i);
+    expect(() => assertArchiveSafe(oversizedDimension)).toThrow(/dimensions|cellules/i);
   });
 
   it("rejects delimited input with too many columns before retaining the row", () => {
