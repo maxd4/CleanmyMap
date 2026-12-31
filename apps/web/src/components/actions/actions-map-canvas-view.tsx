@@ -36,6 +36,7 @@ const DeferredParisHeatmapPilotLayer = dynamic(
 
 type ActionsMapCanvasControlsProps = {
   isMinimalPreview: boolean;
+  locale?: "fr" | "en";
   activePanel: "filter" | "display" | "legend" | null;
   setActivePanel: Dispatch<SetStateAction<"filter" | "display" | "legend" | null>>;
   worldViewEnabled?: boolean;
@@ -171,7 +172,21 @@ function ActionsMapCanvasDisplayPanel({
 }
 
 function ActionsMapCanvasControls(props: ActionsMapCanvasControlsProps) {
-  const { isMinimalPreview, activePanel, setActivePanel, filters, onZoneQueryChange, onDateScopeChange, onCategoryToggle, onContextFilterChange, onPloggingOnlyChange, onResetFilters, categoryCounts, ...displayPanelProps } = props;
+  const {
+    isMinimalPreview,
+    locale = "fr",
+    activePanel,
+    setActivePanel,
+    filters,
+    onZoneQueryChange,
+    onDateScopeChange,
+    onCategoryToggle,
+    onContextFilterChange,
+    onPloggingOnlyChange,
+    onResetFilters,
+    categoryCounts,
+    ...displayPanelProps
+  } = props;
   const hasFilters = Boolean(filters && onZoneQueryChange && onDateScopeChange && onCategoryToggle && onContextFilterChange && onResetFilters);
   return (
     <>
@@ -205,6 +220,7 @@ function ActionsMapCanvasControls(props: ActionsMapCanvasControlsProps) {
             displayMode={displayPanelProps.displayMode}
             worldViewEnabled={displayPanelProps.worldViewEnabled}
             onWorldViewToggle={displayPanelProps.onWorldViewToggle}
+            locale={locale}
           />
         </div>
       ) : null}
@@ -224,6 +240,7 @@ function ActionsMapTerritoryBounds({ bounds }: { bounds: ReturnType<typeof resol
 }
 
 export type ActionsMapCanvasViewProps = {
+  locale?: "fr" | "en";
   isHomepagePreview: boolean;
   isMinimalPreview: boolean;
   mapCenter: MapViewportState["center"];
@@ -261,6 +278,7 @@ export type ActionsMapCanvasViewProps = {
 };
 
 export function ActionsMapCanvasView({
+  locale = "fr",
   isHomepagePreview,
   isMinimalPreview,
   mapCenter,
@@ -305,6 +323,7 @@ export function ActionsMapCanvasView({
     <div className={cn("relative overflow-hidden rounded-[2rem]", mapShellClasses, isMinimalPreview && "h-full rounded-none border-0 bg-transparent shadow-none ring-0", className)}>
       <ActionsMapCanvasControls
         {...controls}
+        locale={locale}
         worldViewEnabled={worldViewEnabled}
         onWorldViewToggle={territorialBoundsEnabled ? () => setWorldViewEnabled((enabled) => !enabled) : undefined}
         isMinimalPreview={isMinimalPreview}

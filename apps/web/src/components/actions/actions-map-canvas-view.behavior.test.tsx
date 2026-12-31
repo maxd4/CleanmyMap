@@ -32,9 +32,11 @@ vi.mock("./map/selection/action-selection-panel", () => ({
   ActionSelectionPanel: () => <div data-testid="selection-panel" />,
 }));
 vi.mock("./map/layers/map-geometry-legend", () => ({
-  MapGeometryLegend: ({ worldViewEnabled, onWorldViewToggle }: { worldViewEnabled: boolean; onWorldViewToggle: () => void }) => (
+  MapGeometryLegend: ({ locale, worldViewEnabled, onWorldViewToggle }: { locale?: "fr" | "en"; worldViewEnabled: boolean; onWorldViewToggle: () => void }) => (
     <button data-testid="geometry-legend" aria-pressed={worldViewEnabled} onClick={onWorldViewToggle}>
-      {worldViewEnabled ? "Return to territory" : "View world"}
+      {locale === "en"
+        ? worldViewEnabled ? "Return to territory" : "View world"
+        : worldViewEnabled ? "Revenir au territoire" : "Voir le monde"}
     </button>
   ),
 }));
@@ -144,16 +146,27 @@ describe("ActionsMapCanvasView behavior", () => {
   it("releases and restores the territory bounds from the legend toggle", () => {
     const mounted = mount({ activePanel: "legend", territoryReference: null });
     const button = mounted.querySelector<HTMLButtonElement>('[data-testid="geometry-legend"]');
+    expect(button?.textContent).toBe("Voir le monde");
     expect(button?.getAttribute("aria-pressed")).toBe("false");
     expect(leafletMapMock.setMaxBounds).toHaveBeenLastCalledWith([[48.1, 1.4], [49.25, 3.6]]);
 
     act(() => button?.click());
     expect(button?.getAttribute("aria-pressed")).toBe("true");
+    expect(button?.textContent).toBe("Revenir au territoire");
     expect(leafletMapMock.setMaxBounds).toHaveBeenLastCalledWith([[-85, -180], [85, 180]]);
 
     act(() => button?.click());
     expect(button?.getAttribute("aria-pressed")).toBe("false");
     expect(leafletMapMock.setMaxBounds).toHaveBeenLastCalledWith([[48.1, 1.4], [49.25, 3.6]]);
+  });
+
+  it("uses the English world-view labels when the map locale is English", () => {
+    const mounted = mount({ locale: "en", activePanel: "legend", territoryReference: null });
+    const button = mounted.querySelector<HTMLButtonElement>('[data-testid="geometry-legend"]');
+
+    expect(button?.textContent).toBe("View world");
+    act(() => button?.click());
+    expect(button?.textContent).toBe("Return to territory");
   });
 
   it("keeps Plastic Origins suspended in the display panel and does not activate the layer", () => {
