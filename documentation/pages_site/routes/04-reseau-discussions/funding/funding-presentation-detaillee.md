@@ -6,15 +6,15 @@ Cette page détaille la décision CURRENT et le contrat TARGET de financement. L
 
 ## CURRENT — portage par une personne physique
 
-CleanMyMap est actuellement porté par une personne physique. OnParticipe est la voie de collecte externe prévue dans cette situation : [cagnotte CleanMyMap](https://www.onparticipe.fr/c/PUI9aOsy). Elle devient disponible dans l'interface uniquement lorsque `FUNDING_ONPARTICIPE_URL` contient l'URL HTTPS réelle. La collecte reste hébergée par OnParticipe ; CleanMyMap ne traite pas le paiement, ne transmet aucun montant ni donnée de contributeur et n'importe pas les totaux OnParticipe.
+CleanMyMap est actuellement porté par une personne physique. Aucune collecte financière en ligne n'est actuellement proposée sur le site. Stripe Checkout et la cagnotte OnParticipe sont désactivés ; leur disponibilité ne dépend plus d'une variable d'environnement.
 
-Stripe reste `IMPLEMENTED / NOT CURRENTLY EXPOSED` : son backend Checkout, le webhook, les RPC/tables, les agrégats et les tests backend sont conservés. Le clic OnParticipe ne redirige jamais vers Stripe. Stripe peut servir à d'autres paiements ou à des montants plus élevés, mais n'est pas la voie actuelle proposée pour les micro-contributions.
+Le webhook signé Stripe reste présent pour les événements et remboursements historiques tardifs. Les tables/RPC et les agrégats sont conservés pour leur traçabilité ; les routes Checkout et de statut répondent `410 Gone`.
 
 ## Solutions retenues ou écartées
 
-### OnParticipe — CURRENT privilégiée pour les micro-contributions
+### OnParticipe — désactivé
 
-OnParticipe est la solution privilégiée pour proposer des micro-contributions dans la situation actuelle de CleanMyMap. La collecte est hébergée par le fournisseur : aucun paiement n'est traité dans CleanMyMap et aucune intégration API n'est supposée. Le lien direct est configuré par `FUNDING_ONPARTICIPE_URL`, optionnelle et limitée à la vraie URL HTTPS de la cagnotte. Tant qu'elle est absente, l'interface indique son indisponibilité et propose un contact ; lorsqu'elle est définie, un CTA unique ouvre la cagnotte commune sans transmettre montant, catégorie ou donnée de contributeur. Les deux familles de besoins ne sont pas des choix d'affectation ; CleanMyMap ne garantit pas d'affectation des contributions par catégorie. Aucun montant OnParticipe n'est importé. Le parcours OnParticipe n'a aucun fallback vers Stripe.
+La cagnotte externe ne peut plus être ouverte depuis le site et aucune variable d'environnement ne réactive son lien. Aucun montant OnParticipe n'est importé aux agrégats historiques. La page conserve seulement une mention de désactivation et les alternatives non financières.
 
 ## TARGET — HelloAsso via une association partenaire
 
@@ -37,7 +37,7 @@ L'intégration Stripe existante est conservée techniquement. Une composante fix
 
 Aucun tarif n'est figé dans cette décision : les frais dépendent de l'offre, du pays, du moyen de paiement et des conditions du fournisseur. Ils doivent être vérifiés auprès de Stripe au moment d'une décision opérationnelle.
 
-Le backend Stripe demeure implémenté, mais l'interface publique `/sections/funding` ne propose plus Stripe comme voie de contribution et n'appelle plus `/api/funding/checkout`. Les routes Checkout et de statut, l'agrégat, le webhook, les tables/RPC et la migration restent conservés pour les traitements historiques ou une activation future décidée séparément. La collecte Stripe n'est pas déclarée active. Les agrégats publics qui restent affichés sont libellés comme nets Stripe et ne représentent pas un total global lorsqu'il existe des contributions OnParticipe. Les anciens retours success/cancelled peuvent rester affichés pour des sessions initiées avant le débranchement.
+Le backend Checkout n'accepte plus de nouvelle session : les routes d'ouverture Checkout et de consultation du statut répondent `410 Gone`. Le webhook signé, les RPC/tables et les agrégats restent utilisés uniquement pour les événements historiques tardifs et leur traçabilité. Les agrégats publics sont libellés comme historiques et ne représentent pas un total global.
 
 ### Virement bancaire — possibilité manuelle
 
