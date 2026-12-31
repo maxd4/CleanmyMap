@@ -153,6 +153,18 @@ describe("useAccountSetupController", () => {
     hook.unmount();
   });
 
+  it("distingue les étapes visitées de l'étape courante", () => {
+    const hook = renderHook(props());
+    expect(hook.result.visitedSteps).toEqual(new Set(["identity"]));
+    act(() => { hook.result.handleNext(); });
+    expect(hook.result.currentStep).toBe("usage");
+    expect(hook.result.visitedSteps).toEqual(new Set(["identity", "usage"]));
+    act(() => { hook.result.handlePrevious(); });
+    expect(hook.result.currentStep).toBe("identity");
+    expect(hook.result.visitedSteps).toEqual(new Set(["identity", "usage"]));
+    hook.unmount();
+  });
+
   it("n'avance pas pendant une sauvegarde et navigue selon les modes navigate/refresh", async () => {
     const hook = renderHook(props({ initialResidence: location("Paris") }));
     act(() => { hook.result.handleNext(); });
@@ -161,6 +173,7 @@ describe("useAccountSetupController", () => {
     const currentUser = mocks.clerk.user as ReturnType<typeof user>;
     await act(async () => { await hook.result.handleSubmit(); });
     expect(currentUser.update).toHaveBeenCalledWith({ firstName: "Ada", lastName: "Lovelace" });
+    expect(mocks.preferences.setDisplayMode).toHaveBeenCalledWith("standard");
     expect(mocks.router.replace).toHaveBeenCalledWith("/profil");
     hook.unmount();
 
@@ -184,6 +197,7 @@ describe("useAccountSetupController", () => {
     act(() => { hook.result.handleNext(); });
     await act(async () => { await hook.result.handleSubmit(); });
     expect(hook.result.error).not.toBeNull();
+    expect(hook.result.savedPersistenceSteps).toEqual(new Set(["identity", "displayMode"]));
     await act(async () => { await hook.result.handleSubmit(); });
     expect(currentUser.update).toHaveBeenCalledOnce();
     expect(currentUser.updateMetadata).toHaveBeenCalledTimes(2);

@@ -127,15 +127,80 @@ type AccountSetupSubmissionProps = {
   trimmedFirstName: string;
   trimmedLastName: string;
   completedPersistenceSteps: MutableRefObject<Set<AccountSetupPersistenceStep>>;
+  setSavedPersistenceSteps: Dispatch<SetStateAction<Set<AccountSetupPersistenceStep>>>;
   selectedDisplayMode: DisplayMode;
   setDisplayMode: (mode: DisplayMode) => void;
   router: ReturnType<typeof useRouter>;
   navigateAfterSetup: () => void;
 };
 
-function useAccountSetupSubmission({ user, saveInFlight, setError, setIsSaving, setSubmitAttempted, setIsDirty, isSaving, isDirty, currentStep, handleNext, formIsValid, selectedProfile, ageBand, displayNameMode, activeResidence, activeWork, residence, work, trimmedFirstName, trimmedLastName, completedPersistenceSteps, selectedDisplayMode, setDisplayMode, router, navigateAfterSetup }: AccountSetupSubmissionProps) {
-  const handleDefer = () => deferAccountSetup({ user, saveInFlight, setError, setIsSaving, isDirty, completedPersistenceSteps: completedPersistenceSteps.current, confirmDeferral: (message) => typeof window === "undefined" || window.confirm(message), navigateAfterSetup });
-  const handleSubmit = (event?: Parameters<typeof submitAccountSetup>[0]["event"]) => submitAccountSetup({ event, isSaving, saveInFlight, setError, setIsSaving, user, currentStep, onAdvance: handleNext, setSubmitAttempted, formIsValid, selectedProfile, ageBand, displayNameMode, activeResidence, activeWork, residence, work, trimmedFirstName, trimmedLastName, completedPersistenceSteps: completedPersistenceSteps.current, setIsDirty, updateActiveProfile, updateAgeBand, saveDisplayMode: () => setDisplayMode(selectedDisplayMode), onRetry: () => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleSubmit(); }, onRefresh: () => router.refresh(), navigateAfterSetup });
+function useAccountSetupSubmission({
+  user,
+  saveInFlight,
+  setError,
+  setIsSaving,
+  setSubmitAttempted,
+  setIsDirty,
+  isSaving,
+  isDirty,
+  currentStep,
+  handleNext,
+  formIsValid,
+  selectedProfile,
+  ageBand,
+  displayNameMode,
+  activeResidence,
+  activeWork,
+  residence,
+  work,
+  trimmedFirstName,
+  trimmedLastName,
+  completedPersistenceSteps,
+  setSavedPersistenceSteps,
+  selectedDisplayMode,
+  setDisplayMode,
+  router,
+  navigateAfterSetup,
+}: AccountSetupSubmissionProps) {
+  const handleDefer = () => deferAccountSetup({
+    user,
+    saveInFlight,
+    setError,
+    setIsSaving,
+    isDirty,
+    completedPersistenceSteps: completedPersistenceSteps.current,
+    confirmDeferral: (message) => typeof window === "undefined" || window.confirm(message),
+    navigateAfterSetup,
+  });
+  const handleSubmit = (event?: Parameters<typeof submitAccountSetup>[0]["event"]) => submitAccountSetup({
+    event,
+    isSaving,
+    saveInFlight,
+    setError,
+    setIsSaving,
+    user,
+    currentStep,
+    onAdvance: handleNext,
+    setSubmitAttempted,
+    formIsValid,
+    selectedProfile,
+    ageBand,
+    displayNameMode,
+    activeResidence,
+    activeWork,
+    residence,
+    work,
+    trimmedFirstName,
+    trimmedLastName,
+    completedPersistenceSteps: completedPersistenceSteps.current,
+    setIsDirty,
+    updateActiveProfile,
+    updateAgeBand,
+    saveDisplayMode: () => setDisplayMode(selectedDisplayMode),
+    onRetry: () => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleSubmit(); },
+    onRefresh: () => router.refresh(),
+    navigateAfterSetup,
+  }).then(() => setSavedPersistenceSteps(new Set(completedPersistenceSteps.current)));
   return { handleDefer, handleSubmit };
 }
 
@@ -232,9 +297,44 @@ function useAccountSetupHydration({ user, isLoaded, resolvedInitialResidence, re
 
 type AccountSetupValidation = ReturnType<typeof resolveAccountSetupValidation>;
 
-function useAccountSetupFieldHandlers({ completedPersistenceSteps, setIsDirty, setTouchedFields, submitAttempted, touchedFields, setSelectedProfileCandidate, setFirstNameOverride, setLastNameOverride, setManualDisplayMode, setDisplayNameMode, setResidence, setWork, setResidenceEnabled, setWorkEnabled, setNoneSelected }: { completedPersistenceSteps: MutableRefObject<Set<AccountSetupPersistenceStep>>; setIsDirty: (value: boolean) => void; setTouchedFields: (value: SetStateAction<Set<AccountSetupField>>) => void; submitAttempted: boolean; touchedFields: Set<AccountSetupField>; setSelectedProfileCandidate: (value: AppProfile) => void; setFirstNameOverride: (value: string | null) => void; setLastNameOverride: (value: string | null) => void; setManualDisplayMode: (value: DisplayMode | null) => void; setDisplayNameMode: (value: DisplayNameMode) => void; setResidence: (value: SetStateAction<TerritoryLocationSelection | null>) => void; setWork: (value: SetStateAction<TerritoryLocationSelection | null>) => void; setResidenceEnabled: (value: SetStateAction<boolean>) => void; setWorkEnabled: (value: SetStateAction<boolean>) => void; setNoneSelected: (value: SetStateAction<boolean>) => void }) {
+function useAccountSetupFieldHandlers({
+  completedPersistenceSteps,
+  setSavedPersistenceSteps,
+  setIsDirty,
+  setTouchedFields,
+  submitAttempted,
+  touchedFields,
+  setSelectedProfileCandidate,
+  setFirstNameOverride,
+  setLastNameOverride,
+  setManualDisplayMode,
+  setDisplayNameMode,
+  setResidence,
+  setWork,
+  setResidenceEnabled,
+  setWorkEnabled,
+  setNoneSelected,
+}: {
+  completedPersistenceSteps: MutableRefObject<Set<AccountSetupPersistenceStep>>;
+  setSavedPersistenceSteps: Dispatch<SetStateAction<Set<AccountSetupPersistenceStep>>>;
+  setIsDirty: (value: boolean) => void;
+  setTouchedFields: (value: SetStateAction<Set<AccountSetupField>>) => void;
+  submitAttempted: boolean;
+  touchedFields: Set<AccountSetupField>;
+  setSelectedProfileCandidate: (value: AppProfile) => void;
+  setFirstNameOverride: (value: string | null) => void;
+  setLastNameOverride: (value: string | null) => void;
+  setManualDisplayMode: (value: DisplayMode | null) => void;
+  setDisplayNameMode: (value: DisplayNameMode) => void;
+  setResidence: (value: SetStateAction<TerritoryLocationSelection | null>) => void;
+  setWork: (value: SetStateAction<TerritoryLocationSelection | null>) => void;
+  setResidenceEnabled: (value: SetStateAction<boolean>) => void;
+  setWorkEnabled: (value: SetStateAction<boolean>) => void;
+  setNoneSelected: (value: SetStateAction<boolean>) => void;
+}) {
   function markFormDirty() {
     completedPersistenceSteps.current.clear();
+    setSavedPersistenceSteps(new Set());
     setIsDirty(true);
   }
   function touchField(field: AccountSetupField) {
@@ -264,6 +364,7 @@ function useAccountSetupNavigation({
   currentStep,
   validation,
   setCurrentStep,
+  setVisitedSteps,
   setSubmitAttempted,
   setError,
 }: {
@@ -274,6 +375,7 @@ function useAccountSetupNavigation({
   currentStep: AccountSetupStep;
   validation: Pick<AccountSetupValidation, "firstNameError" | "lastNameError" | "profileError" | "locationError">;
   setCurrentStep: (step: AccountSetupStep) => void;
+  setVisitedSteps: (update: (steps: Set<AccountSetupStep>) => Set<AccountSetupStep>) => void;
   setSubmitAttempted: (attempted: boolean) => void;
   setError: (error: AppError | null) => void;
 }) {
@@ -298,6 +400,7 @@ function useAccountSetupNavigation({
     const nextStep = ACCOUNT_SETUP_STEPS[ACCOUNT_SETUP_STEPS.indexOf(currentStep) + 1];
     if (nextStep) {
       setCurrentStep(nextStep);
+      setVisitedSteps((steps) => new Set(steps).add(nextStep));
       setSubmitAttempted(false);
       setError(null);
     }
@@ -364,6 +467,8 @@ export function useAccountSetupController({
   const [workEnabled, setWorkEnabled] = useState(Boolean(resolvedInitialWork));
   const [noneSelected, setNoneSelected] = useState(!resolvedInitialResidence && !resolvedInitialWork);
   const [currentStep, setCurrentStep] = useState<AccountSetupStep>("identity");
+  const [visitedSteps, setVisitedSteps] = useState<Set<AccountSetupStep>>(() => new Set(["identity"]));
+  const [savedPersistenceSteps, setSavedPersistenceSteps] = useState<Set<AccountSetupPersistenceStep>>(() => new Set());
   const hasHydratedLocations = useRef(hasAuthoritativeInitialLocations || Boolean(resolvedInitialResidence || resolvedInitialWork));
   const hasHydratedDisplayNameMode = useRef(initialDisplayNameMode != null);
   const completedPersistenceSteps = useRef<Set<AccountSetupPersistenceStep>>(new Set());
@@ -374,9 +479,55 @@ export function useAccountSetupController({
   const [error, setError] = useState<AppError | null>(null);
   const saveInFlight = useRef(false);
 
-  useAccountSetupHydration({ user, isLoaded, resolvedInitialResidence, resolvedInitialWork, hasAuthoritativeInitialLocations, initialDisplayNameMode, setResidence, setWork, setResidenceEnabled, setWorkEnabled, setNoneSelected, setDisplayNameMode, hasHydratedLocationsRef: hasHydratedLocations, hasHydratedDisplayNameModeRef: hasHydratedDisplayNameMode });
+  useAccountSetupHydration({
+    user,
+    isLoaded,
+    resolvedInitialResidence,
+    resolvedInitialWork,
+    hasAuthoritativeInitialLocations,
+    initialDisplayNameMode,
+    setResidence,
+    setWork,
+    setResidenceEnabled,
+    setWorkEnabled,
+    setNoneSelected,
+    setDisplayNameMode,
+    hasHydratedLocationsRef: hasHydratedLocations,
+    hasHydratedDisplayNameModeRef: hasHydratedDisplayNameMode,
+  });
 
-  const { markFormDirty, touchField, shouldShowFieldError, handleProfileChange, handleFirstNameChange, handleLastNameChange, handleDisplayModeChange, handleDisplayNameModeChange, updateResidence, updateWork, updateResidenceEnabled, updateWorkEnabled, updateNoneSelected } = useAccountSetupFieldHandlers({ completedPersistenceSteps, setIsDirty, setTouchedFields, submitAttempted, touchedFields, setSelectedProfileCandidate, setFirstNameOverride, setLastNameOverride, setManualDisplayMode, setDisplayNameMode, setResidence, setWork, setResidenceEnabled, setWorkEnabled, setNoneSelected });
+  const {
+    markFormDirty,
+    touchField,
+    shouldShowFieldError,
+    handleProfileChange,
+    handleFirstNameChange,
+    handleLastNameChange,
+    handleDisplayModeChange,
+    handleDisplayNameModeChange,
+    updateResidence,
+    updateWork,
+    updateResidenceEnabled,
+    updateWorkEnabled,
+    updateNoneSelected,
+  } = useAccountSetupFieldHandlers({
+    completedPersistenceSteps,
+    setSavedPersistenceSteps,
+    setIsDirty,
+    setTouchedFields,
+    submitAttempted,
+    touchedFields,
+    setSelectedProfileCandidate,
+    setFirstNameOverride,
+    setLastNameOverride,
+    setManualDisplayMode,
+    setDisplayNameMode,
+    setResidence,
+    setWork,
+    setResidenceEnabled,
+    setWorkEnabled,
+    setNoneSelected,
+  });
 
   const { firstName, lastName, trimmedFirstName, trimmedLastName, publicDisplayName, publicHandle } = resolveAccountSetupIdentityFields({
     user,
@@ -396,6 +547,7 @@ export function useAccountSetupController({
     submitMode,
     isSaving,
     currentStep,
+    setVisitedSteps,
     validation: { firstNameError, lastNameError, profileError, locationError },
     setCurrentStep,
     setSubmitAttempted,
@@ -404,15 +556,54 @@ export function useAccountSetupController({
 
   const handleAgeBandChange = (nextAgeBand: AgeBand) => {
     completedPersistenceSteps.current.clear();
+    setSavedPersistenceSteps(new Set());
     setIsDirty(true);
     setAgeBand(nextAgeBand);
   };
-  const { handleDefer, handleSubmit } = useAccountSetupSubmission({ user, saveInFlight, setError, setIsSaving, setSubmitAttempted, setIsDirty, isSaving, isDirty, currentStep, handleNext, formIsValid, selectedProfile, ageBand, displayNameMode, activeResidence, activeWork, residence, work, trimmedFirstName, trimmedLastName, completedPersistenceSteps, selectedDisplayMode, setDisplayMode, router, navigateAfterSetup });
+  const { handleDefer, handleSubmit } = useAccountSetupSubmission({
+    user,
+    saveInFlight,
+    setError,
+    setIsSaving,
+    setSubmitAttempted,
+    setIsDirty,
+    isSaving,
+    isDirty,
+    currentStep,
+    handleNext,
+    formIsValid,
+    selectedProfile,
+    ageBand,
+    displayNameMode,
+    activeResidence,
+    activeWork,
+    residence,
+    work,
+    trimmedFirstName,
+    trimmedLastName,
+    completedPersistenceSteps,
+    setSavedPersistenceSteps,
+    selectedDisplayMode,
+    setDisplayMode,
+    router,
+    navigateAfterSetup,
+  });
   const getDeferralLabel = useCallback(() => getAccountSetupDeferralLabel(isDirty, completedPersistenceSteps.current.size), [isDirty]);
 
   // The controller exposes event handlers that close over persistence refs.
   // Keep this construction explicit so the React refs lint rule does not
   // interpret the generic result helper as a render-time ref read.
-  const controllerResult = { user, isLoaded, clerkReachable, locale, profileOptions, selectedProfile, ageBand, currentStep, displayNameMode, publicDisplayName, publicHandle, firstName, lastName, selectedDisplayMode, residence, work, residenceEnabled, workEnabled, noneSelected, isSaving, isDirty, error, firstNameError, lastNameError, profileError, locationError, shouldShowFieldError, markFormDirty, touchField, handleFirstNameChange, handleLastNameChange, handleProfileChange, handleDisplayModeChange, handleDisplayNameModeChange, handleAgeBandChange, updateResidence, updateWork, updateResidenceEnabled, updateWorkEnabled, updateNoneSelected, handleDefer, handleSubmit, handleNext, handlePrevious };
+  const controllerResult = {
+    user, isLoaded, clerkReachable, locale, profileOptions, selectedProfile, ageBand,
+    currentStep, visitedSteps, savedPersistenceSteps, displayNameMode, publicDisplayName,
+    publicHandle, firstName, lastName, selectedDisplayMode, residence, work,
+    residenceEnabled, workEnabled, noneSelected, isSaving, isDirty, error,
+    firstNameError, lastNameError, profileError, locationError, shouldShowFieldError,
+    markFormDirty, touchField, handleFirstNameChange, handleLastNameChange,
+    handleProfileChange, handleDisplayModeChange, handleDisplayNameModeChange,
+    handleAgeBandChange, updateResidence, updateWork, updateResidenceEnabled,
+    updateWorkEnabled, updateNoneSelected, handleDefer, handleSubmit, handleNext,
+    handlePrevious,
+  };
   return { ...controllerResult, getDeferralLabel };
 }
