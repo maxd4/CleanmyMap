@@ -373,6 +373,8 @@ Une validation complémentaire `BLOCKED`, `PENDING` ou `NOT_RUN` n'arrête pas l
 publication; rapporter uniquement sa cause, les vérifications faites et la
 preuve restante à obtenir. Corriger les défauts Web démontrés avant publication.
 
+- Pour tout lot touchant les pages légales, le consentement cookies, les formulaires collectant des données personnelles, la rétention, les uploads, les exports PDF, les en-têtes HTTP ou l'accessibilité, consulter aussi la référence datée `documentation/legal/audit-conformite-numerique-2026-12-30.md` (`AUDIT`, remédiation en cours ; vérifier l'état réel dans le code avant toute affirmation de conformité ou de correction).
+
 ## Skills applicables
 
 Charger selon la surface touchée sous `.agents/skills/` : `vercel-composition-patterns` (composants React 19), `vercel-react-best-practices` et `cleanmymap-performance` (conseils de performance React/Next à appliquer seulement après vérification de leur pertinence locale), `web-design-guidelines` (revue UX/a11y/formulaires/copy), `maplibre-gl` (MapLibre v6, Leaflet, GeoJSON), `zod-validation` (schémas Zod v4), `cleanmymap-reports` / `pdf` / `promptfoo-evals` (rapports PDF, brief Markdown IA, ZIP et evals), et `cleanmymap-ui-testing`.

@@ -84,6 +84,7 @@ gouvernance ou une preuve de production.
 | Supabase — données et actualisation | `supabase-refresh-strategy-audit.md` | [Données](../../architecture/data-governance.md), [DB](../../database/README.md) |
 | Supabase — validation éphémère CI | `supabase-ephemeral-validation-2026-11-14.md` | [Plateformes de test](../../development/testing-platforms.md), [guide de tests](../../development/TESTING.md) |
 | Agents et performance locale | `codex-execution-latency-*.md`, `local-workspace-performance-*.md` | Gouvernance racine et [tests](../../development/TESTING.md) |
+| Conformité numérique (LCEN, RGPD, CNIL, DSA, RGAA) | [`../../legal/audit-conformite-numerique-2026-12-30.md`](../../legal/audit-conformite-numerique-2026-12-30.md) (`AUDIT`, en cours de correction) | [Juridique](../../legal/README.md), [Sécurité](../../security/README.md) |
 | Parcours et interactions | `validation-transverse-interactions-2026-08-29.md` | Code, tests et fiche route CURRENT concernés |
 
 Toute récupération de preuve doit identifier sa date, son SHA, sa méthode et ses limites avant d'en tirer une recommandation. Ne jamais agréger des chiffres issus de périodes incompatibles en inventaire CURRENT ni réécrire un audit historique uniquement pour moderniser ses chemins.

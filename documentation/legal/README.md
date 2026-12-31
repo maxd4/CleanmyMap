@@ -44,6 +44,7 @@ fiscal, n'annonce aucune réduction fiscale et ne délivre pas de reçu fiscal.
 ## Audit de conformité en cours de correction (`AUDIT`)
 
 - [Audit de conformité technique et juridique — 30/12/2026](audit-conformite-numerique-2026-12-30.md) : photographie en lecture seule (`AUDIT`, modèle `Gemini 4 Helium avancé`) couvrant les 13 axes (LCEN/pages légales/parcours, cookies CNIL, RGPD/formulaires/rétention, sécurité applicative Next.js, UGC/DSA/uploads/médias, accessibilité RGAA/EAA 2025, protection des mineurs, mobile/Stores, IA/allégations environnementales, emails/webhooks, RLS Supabase, AGPL/ODbL, portée linguistique et territoires francophones), ce qui est déjà conforme et les écarts en cours de remédiation (10 lots d'actions + validations humaines/juridiques). Ce document ne remplace pas les contrats `CURRENT` ci-dessous ni un avis d'avocat ou de DPO.
+- [Audit de provenance et licences des médias publics et externes](media-licenses-audit.md) : inventaire `AUDIT` des fallbacks, assets de marque, SVG et images distantes de la page Ressources ; les licences non établies sont marquées `UNKNOWN_TO_VERIFY` pour vérification propriétaire.
 
 ## Documents spécialisés
 
