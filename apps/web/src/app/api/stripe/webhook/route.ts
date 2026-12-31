@@ -16,7 +16,15 @@ async function applyCheckoutCompleted(event: Stripe.Event, session: Stripe.Check
   if (session.payment_status !== "paid") return;
   const category = session.metadata?.funding_category;
   const paymentIntentId = stripeId(session.payment_intent);
-  if (!isFundingCategory(category) || !paymentIntentId || !session.amount_total || session.amount_total <= 0) {
+  const amountTotal = session.amount_total;
+  if (
+    !isFundingCategory(category)
+    || !paymentIntentId
+    || typeof amountTotal !== "number"
+    || !Number.isSafeInteger(amountTotal)
+    || amountTotal <= 0
+    || session.currency !== "eur"
+  ) {
     throw new Error("Incomplete funding Checkout metadata");
   }
 
@@ -25,8 +33,8 @@ async function applyCheckoutCompleted(event: Stripe.Event, session: Stripe.Check
     p_session_id: session.id,
     p_payment_intent_id: paymentIntentId,
     p_category: category,
-    p_amount_total_cents: session.amount_total,
-    p_currency: session.currency ?? "eur",
+    p_amount_total_cents: amountTotal,
+    p_currency: session.currency,
     p_paid_at: new Date(event.created * 1000).toISOString(),
   });
   if (error) throw error;
@@ -34,7 +42,15 @@ async function applyCheckoutCompleted(event: Stripe.Event, session: Stripe.Check
 
 async function applyChargeRefunded(event: Stripe.Event, charge: Stripe.Charge) {
   const paymentIntentId = stripeId(charge.payment_intent);
-  if (!paymentIntentId || charge.amount_refunded < 0) {
+  if (
+    !paymentIntentId
+    || !Number.isSafeInteger(charge.amount)
+    || charge.amount <= 0
+    || !Number.isSafeInteger(charge.amount_refunded)
+    || charge.amount_refunded < 0
+    || charge.amount_refunded > charge.amount
+    || charge.currency !== "eur"
+  ) {
     throw new Error("Incomplete funding refund metadata");
   }
 
@@ -72,7 +88,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    if (event.type === "checkout.session.completed") {
+    if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       await applyCheckoutCompleted(event, event.data.object as Stripe.Checkout.Session);
     } else if (event.type === "charge.refunded") {
       await applyChargeRefunded(event, event.data.object as Stripe.Charge);
