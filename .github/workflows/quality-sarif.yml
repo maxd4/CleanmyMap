@@ -3,13 +3,16 @@ name: Quality debt SARIF
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "documentation/**"
+      - "**/*.md"
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
   group: quality-sarif-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   quality-sarif:

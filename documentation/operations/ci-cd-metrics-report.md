@@ -9,6 +9,8 @@ npm run metrics:cicd -- --days 30 --github-limit 10 --cache-log-limit 8 --vercel
 
 Le script lit automatiquement `VERCEL_TOKEN`, `VERCEL_ORG_ID` et `VERCEL_PROJECT_ID` depuis l'environnement courant, puis depuis `.env` et `.env.local` à la racine du dépôt si les variables ne sont pas déjà définies.
 
+Pour limiter les exécutions redondantes, regrouper plusieurs petits commits compatibles avant `npm run publish:main`, lorsque le délai de livraison le permet.
+
 ## Sources
 
 - GitHub Actions API via `gh run list`, `gh run view --log`, `gh api .../jobs` et `gh api .../artifacts` (`ci.yml`, `codeql.yml`, `supabase-sql-proof.yml`, `supabase-convergence.yml`)
