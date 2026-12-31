@@ -28,10 +28,16 @@ function deferred<T>(): Deferred<T> {
 function suggestion(label: string): GeoAddressSuggestion {
   return {
     label,
-    subtitle: "Résultat de test",
+    subtitle: "Commune · Code INSEE 77307 · Code postal 77144 · Département Seine-et-Marne (77)",
     latitude: 48.85,
     longitude: 2.35,
     importance: null,
+    kind: "commune",
+    administrativeLevel: "commune",
+    administrativeCode: "77307",
+    departmentCode: "77",
+    departmentName: "Seine-et-Marne",
+    postalCodes: ["77144"],
   };
 }
 
@@ -106,6 +112,7 @@ describe("useTerritorySuggestions request lifecycle", () => {
 
     await act(async () => { vi.advanceTimersByTime(1); });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(new URL(fetchMock.mock.calls[0]?.[0] ?? "/", "https://cleanmymap.test").searchParams.get("scope")).toBe("administrative");
 
     hook.render("nouveau lieu");
     expect(hook.current.suggestions).toEqual([]);

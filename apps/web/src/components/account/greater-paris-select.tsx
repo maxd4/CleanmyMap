@@ -50,6 +50,7 @@ function TerritoryLocationSelector({
     searchQuery,
     compact ? "commune" : selectedLevel,
     selectedCountry,
+    compact,
   );
 
   useSynchronizeTerritorySelection({ value, compact, setSelectedLevel, setSelectedCountry, setCountryDraft, setSearchQuery, setArrondissementCity, setArrondissementValue });

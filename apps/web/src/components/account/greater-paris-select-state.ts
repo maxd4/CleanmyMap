@@ -72,6 +72,7 @@ export function selectTerritorySuggestion(state: TerritorySelectionState, sugges
   const nextSelection = state.compact
     ? buildCompactSelectionFromSuggestion(suggestion, state.selectedCountry)
     : buildSelectionFromSuggestion(state.selectedLevel, suggestion, arrondissementValue, arrondissementCity, state.selectedCountry);
+  if (!nextSelection) return;
   state.commitSelection(nextSelection);
   state.setIsSearchOpen(false);
 }

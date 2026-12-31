@@ -13,6 +13,7 @@ export function useTerritorySuggestions(
   query: string,
   level: TerritoryLocationLevel,
   countryCode = "FR",
+  compact = false,
 ) {
   const [suggestions, setSuggestions] = useState<GeoAddressSuggestion[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -42,6 +43,7 @@ export function useTerritorySuggestions(
           ? getLocalGeoAddressSuggestions(nextTrimmedQuery, 8)
           : [],
         level,
+        compact,
       );
       setSuggestions(localSuggestions);
 
@@ -50,7 +52,8 @@ export function useTerritorySuggestions(
         return;
       }
 
-      fetch(`/api/geo/address-suggestions?q=${encodeURIComponent(nextTrimmedQuery)}&limit=8&country=${encodeURIComponent(countryCode)}`, {
+      const scope = level === "commune" || level === "arrondissement" ? "&scope=administrative" : "";
+      fetch(`/api/geo/address-suggestions?q=${encodeURIComponent(nextTrimmedQuery)}&limit=8&country=${encodeURIComponent(countryCode)}${scope}`, {
         signal: controller.signal,
         headers: {
           Accept: "application/json",
@@ -72,7 +75,7 @@ export function useTerritorySuggestions(
           setSuggestions(
             mergeGeoAddressSuggestions(
               localSuggestions,
-              filterSuggestionsForLevel(items, level),
+              filterSuggestionsForLevel(items, level, compact),
               8,
             ),
           );
@@ -98,7 +101,7 @@ export function useTerritorySuggestions(
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [countryCode, level, query]);
+  }, [compact, countryCode, level, query]);
 
   return {
     suggestions: hasActiveQuery && resolvedRequestKey === requestKey ? suggestions : [],
