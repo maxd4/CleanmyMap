@@ -112,11 +112,13 @@ export function HomeFooter() {
             aria-label="Liens légaux"
             className="cmm-footer-legal-links cmm-ribbon-text font-semibold uppercase tracking-[0.1em] text-white"
           >
-            <Link href="/mentions-legales" prefetch={false} className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50">
+            <Link href="/mentions-legales" hrefLang="fr" lang="fr" prefetch={false} className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50">
               Mentions légales
             </Link>
             <Link
               href="/conditions-generales-utilisation"
+              hrefLang="fr"
+              lang="fr"
               prefetch={false}
               className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50"
             >
@@ -124,6 +126,8 @@ export function HomeFooter() {
             </Link>
             <Link
               href="/politique-confidentialite"
+              hrefLang="fr"
+              lang="fr"
               prefetch={false}
               className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50"
             >
@@ -131,6 +135,8 @@ export function HomeFooter() {
             </Link>
             <Link
               href="/politique-cookies"
+              hrefLang="fr"
+              lang="fr"
               prefetch={false}
               className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50"
             >
@@ -138,6 +144,8 @@ export function HomeFooter() {
             </Link>
             <Link
               href="/signaler-contenu-illicite"
+              hrefLang="fr"
+              lang="fr"
               prefetch={false}
               className="shrink-0 whitespace-nowrap transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50"
             >
@@ -161,19 +169,19 @@ export function HomeFooter() {
                 aria-label="Informations légales et préférences cookies"
                 className="cmm-footer-information-links"
               >
-                <Link href="/mentions-legales" prefetch={false} className="cmm-footer-information-link">
+                <Link href="/mentions-legales" hrefLang="fr" lang="fr" prefetch={false} className="cmm-footer-information-link">
                   Mentions légales
                 </Link>
-                <Link href="/conditions-generales-utilisation" prefetch={false} className="cmm-footer-information-link">
+                <Link href="/conditions-generales-utilisation" hrefLang="fr" lang="fr" prefetch={false} className="cmm-footer-information-link">
                   CGU
                 </Link>
-                <Link href="/politique-confidentialite" prefetch={false} className="cmm-footer-information-link">
+                <Link href="/politique-confidentialite" hrefLang="fr" lang="fr" prefetch={false} className="cmm-footer-information-link">
                   Confidentialité
                 </Link>
-                <Link href="/politique-cookies" prefetch={false} className="cmm-footer-information-link">
+                <Link href="/politique-cookies" hrefLang="fr" lang="fr" prefetch={false} className="cmm-footer-information-link">
                   Politique cookies
                 </Link>
-                <Link href="/signaler-contenu-illicite" prefetch={false} className="cmm-footer-information-link">
+                <Link href="/signaler-contenu-illicite" hrefLang="fr" lang="fr" prefetch={false} className="cmm-footer-information-link">
                   Notification de contenu illicite
                 </Link>
                 <CookiePreferencesButton />

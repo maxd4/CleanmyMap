@@ -3,10 +3,23 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { HomeFooter } from "./accueil-footer";
+import { SitePreferencesProvider } from "@/components/ui/site-preferences-provider";
+
+function renderFooter(locale: "fr" | "en" = "fr") {
+  return renderToStaticMarkup(
+    <SitePreferencesProvider initialLocale={locale}>
+      <HomeFooter />
+    </SitePreferencesProvider>,
+  );
+}
+
+function legalLinkTags(html: string) {
+  return html.match(/<a\b[^>]*href="\/(?:mentions-legales|conditions-generales-utilisation|politique-confidentialite|politique-cookies|signaler-contenu-illicite)"[^>]*>/g) ?? [];
+}
 
 describe("HomeFooter", () => {
   it("renders the exhaustive composition on every route", () => {
-    const html = renderToStaticMarkup(<HomeFooter />);
+    const html = renderFooter();
 
     expect(html).toContain("Politique cookies");
     expect(html).toContain("Gérer mes cookies");
@@ -27,7 +40,7 @@ describe("HomeFooter", () => {
   });
 
   it("uses one desktop/tablet row with a container-driven compact contract", () => {
-    const html = renderToStaticMarkup(<HomeFooter />);
+    const html = renderFooter();
     const getFooterClass = (html: string) =>
       html.match(/<footer[^>]*class="([^"]+)"/)?.[1];
     const layoutCss = readFileSync(
@@ -60,7 +73,7 @@ describe("HomeFooter", () => {
   });
 
   it("preserves the complete legal and contact navigation", () => {
-    const html = renderToStaticMarkup(<HomeFooter />);
+    const html = renderFooter();
 
     expect(html).toContain('href="/contact"');
     expect(html).toMatch(/href="mailto:[^"]+"/);
@@ -71,12 +84,24 @@ describe("HomeFooter", () => {
     expect(html).toContain('href="/politique-confidentialite"');
     expect(html).toContain('href="/politique-cookies"');
     expect(html).toContain('href="/signaler-contenu-illicite"');
-    expect(html.match(/href="\/signaler-contenu-illicite"/g)).toHaveLength(1);
+    expect(html.match(/href="\/signaler-contenu-illicite"/g)).toHaveLength(2);
     expect(html).toContain("Gérer mes cookies");
+    const legalLinks = legalLinkTags(html);
+    expect(legalLinks).toHaveLength(10);
+    expect(legalLinks.every((link) => link.includes('hrefLang="fr"') && link.includes('lang="fr"'))).toBe(true);
+  });
+
+  it("marks the French legal destinations while rendering the cookie control in English", () => {
+    const html = renderFooter("en");
+    expect(html).toContain("Manage cookies");
+    expect(html).not.toContain("Gérer mes cookies");
+    const legalLinks = legalLinkTags(html);
+    expect(legalLinks).toHaveLength(10);
+    expect(legalLinks.every((link) => link.includes('hrefLang="fr"') && link.includes('lang="fr"'))).toBe(true);
   });
 
   it("keeps contact as a text link without the contact bubble", () => {
-    const html = renderToStaticMarkup(<HomeFooter />);
+    const html = renderFooter();
 
     expect(html).toContain('href="/contact"');
     expect(html).toContain(">Contact</span>");

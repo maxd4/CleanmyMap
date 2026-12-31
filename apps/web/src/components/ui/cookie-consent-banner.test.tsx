@@ -10,8 +10,15 @@ import {
   COOKIE_CONSENT_ACTION_CLASS_NAME,
 } from "./cookie-consent-banner";
 
+const preferences = vi.hoisted(() => ({ locale: "fr" as "fr" | "en" }));
+
+vi.mock("./site-preferences-provider", () => ({
+  useSitePreferences: () => ({ locale: preferences.locale }),
+}));
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  preferences.locale = "fr";
 });
 
 function mountBanner() {
@@ -67,6 +74,58 @@ describe("CookieConsentBanner", () => {
     ]);
     expect(buttons[0]).not.toBe(buttons[1]);
     mounted.unmount();
+  });
+
+  it("renders English consent copy and preserves the minor age guard and French legal destinations", () => {
+    preferences.locale = "en";
+    window.localStorage.clear();
+    document.cookie = "";
+
+    const mounted = mountBanner();
+    const banner = mounted.container.querySelector("[data-cmm-cookie-consent-banner]");
+    expect(banner?.querySelector("h2")?.textContent).toBe("Privacy settings");
+    for (const label of [
+      "We use cookies to improve your experience.",
+      "Essential",
+      "Analytics",
+      "Age group for optional processing",
+      "Under 15",
+      "15 or older",
+      "Unknown",
+      "Accept all",
+      "Reject all",
+      "(in French — authoritative version)",
+    ]) expect(banner?.textContent).toContain(label);
+    const legalLinks = Array.from(banner?.querySelectorAll<HTMLAnchorElement>("a") ?? []);
+    expect(legalLinks.map((link) => [link.getAttribute("href"), link.getAttribute("hrefLang")])).toEqual([
+      ["/politique-cookies", "fr"],
+      ["/politique-confidentialite", "fr"],
+    ]);
+    expect(legalLinks.every((link) => link.textContent?.trim().length)).toBe(true);
+    const actionButtons = Array.from(mounted.container.querySelectorAll<HTMLButtonElement>("button"));
+    expect(actionButtons.map((button) => button.className)).toEqual([
+      COOKIE_CONSENT_ACTION_CLASS_NAME,
+      COOKIE_CONSENT_ACTION_CLASS_NAME,
+    ]);
+
+    act(() => mounted.container.querySelector<HTMLInputElement>('input[value="under_15"]')?.click());
+    act(() => actionButtons[0]?.click());
+    expect(JSON.parse(window.localStorage.getItem("cleanmymap_cookie_consent") ?? "{}")).toMatchObject({
+      choice: "accepted",
+      analytics: false,
+      ageBand: "under_15",
+    });
+    mounted.unmount();
+
+    saveConsent("accepted", "unknown");
+    const unknownAge = mountBanner();
+    act(() => unknownAge.container.querySelectorAll<HTMLButtonElement>("button")[0]?.click());
+    expect(JSON.parse(window.localStorage.getItem("cleanmymap_cookie_consent") ?? "{}")).toMatchObject({
+      choice: "accepted",
+      analytics: false,
+      ageBand: "unknown",
+    });
+    unknownAge.unmount();
   });
 
   it("does not render during server rendering", () => {
