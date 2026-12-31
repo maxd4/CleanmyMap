@@ -1,4 +1,5 @@
 import { RUBRIQUE_REGISTRY } from "@/lib/sections-registry";
+import { resolveSafeAuthRedirect } from "@/lib/auth/redirect-url";
 import {
   ADMIN_ROUTE,
   ACCOUNT_EVOLUTION_ROUTE,
@@ -94,6 +95,8 @@ export const SEO_REDIRECT_TARGETS = {
   "/partners/network/pepite": "/sections/annuaire",
   "/prints/report": "/impressions/rapport",
   "/prints/brigade-verte": "/impressions/brigade-verte",
+  "/learn/empreinte-ia": "/reports?tab=empreinte-ia",
+  "/onboarding/localisation": "/onboarding",
 } as const;
 
 export const PUBLIC_INDEXABLE_SECTION_IDS: ReadonlySet<string> = new Set([
@@ -120,9 +123,42 @@ const PRIVATE_SECTION_IDS: ReadonlySet<string> = new Set([
 
 export type SeoRedirectSource = keyof typeof SEO_REDIRECT_TARGETS;
 
+type SeoRedirectPolicy =
+  | { classification: "public_seo"; reviewedOn: "2026-12-31" }
+  | { classification: "public_transition"; reviewedOn: "2026-12-31"; reviewBy: "2027-06-30" }
+  | { classification: "private_transition"; reviewedOn: "2026-12-31"; reviewBy: "2027-06-30"; reason: string };
+
+export const SEO_REDIRECT_POLICIES = {
+  "/admin/godmode": { classification: "private_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30", reason: "Preserve compatibility with the protected administration surface; historical traffic is not verified." },
+  "/en": { classification: "public_seo", reviewedOn: "2026-12-31" },
+  "/conditions-utilisation": { classification: "public_seo", reviewedOn: "2026-12-31" },
+  "/community": { classification: "public_seo", reviewedOn: "2026-12-31" },
+  "/sections/community": { classification: "public_seo", reviewedOn: "2026-12-31" },
+  "/open-data": { classification: "public_seo", reviewedOn: "2026-12-31" },
+  "/messagerie": { classification: "private_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30", reason: "Preserve the established deep link to the authenticated messaging section." },
+  "/gamification": { classification: "private_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30", reason: "Preserve the established deep link to the authenticated progression section." },
+  "/sections/dm": { classification: "private_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30", reason: "Preserve the direct-message tab transition to the authenticated messaging section." },
+  "/sections/actors": { classification: "public_seo", reviewedOn: "2026-12-31" },
+  "/sections/guide": { classification: "public_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30" },
+  "/sections/route": { classification: "public_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30" },
+  "/sections/weather": { classification: "public_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30" },
+  "/sections/rejoindre-un-formulaire": { classification: "public_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30" },
+  "/learn/sentrainer": { classification: "public_seo", reviewedOn: "2026-12-31" },
+  "/partners/network": { classification: "public_seo", reviewedOn: "2026-12-31" },
+  "/partners/network/pepite": { classification: "public_seo", reviewedOn: "2026-12-31" },
+  "/prints/report": { classification: "private_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30", reason: "Keep the legacy URL resolving to the authenticated report surface until references and residual traffic are verified absent." },
+  "/prints/brigade-verte": { classification: "private_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30", reason: "Keep the legacy URL resolving to the authenticated report surface until references and residual traffic are verified absent." },
+  "/learn/empreinte-ia": { classification: "public_seo", reviewedOn: "2026-12-31" },
+  "/onboarding/localisation": { classification: "private_transition", reviewedOn: "2026-12-31", reviewBy: "2027-06-30", reason: "The Clerk sign-up fallback still emits this route; next is sanitized and ref is retained." },
+} satisfies Record<SeoRedirectSource, SeoRedirectPolicy>;
+
 export const SEO_HTTP_REDIRECT_SOURCES = Object.keys(
   SEO_REDIRECT_TARGETS,
 ) as SeoRedirectSource[];
+
+export function isSeoRedirectSource(pathname: string): pathname is SeoRedirectSource {
+  return Object.prototype.hasOwnProperty.call(SEO_REDIRECT_TARGETS, pathname);
+}
 
 type SeoRedirectSearchParams =
   | URLSearchParams
@@ -202,10 +238,29 @@ function buildLegacyCommunityRedirectTarget(
   return serializeRedirectTarget("/sections/rejoindre-une-action", params);
 }
 
+function buildLegacyOnboardingRedirectTarget(
+  searchParams: SeoRedirectSearchParams,
+): string {
+  const params = toSearchParams(searchParams);
+  const safeNextPath = resolveSafeAuthRedirect(params.get("next") ?? undefined);
+  const nextPath = safeNextPath && !safeNextPath.startsWith("/onboarding")
+    ? safeNextPath
+    : "/onboarding";
+  const referralCode = params.get("ref")?.trim();
+  const query = new URLSearchParams();
+  if (nextPath !== "/onboarding") query.set("next", nextPath);
+  if (referralCode) query.set("ref", referralCode);
+  const serializedQuery = query.toString().replace(/\+/g, "%20");
+  return serializedQuery ? `/onboarding?${serializedQuery}` : "/onboarding";
+}
+
 export function buildSeoRedirectTarget(
   source: SeoRedirectSource,
   searchParams: SeoRedirectSearchParams,
 ): string {
+  if (source === "/onboarding/localisation") {
+    return buildLegacyOnboardingRedirectTarget(searchParams);
+  }
   if (
     source === "/community" ||
     source === "/sections/community" ||

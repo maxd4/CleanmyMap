@@ -362,6 +362,8 @@ export const config = {
     "/partners/network/pepite",
     "/prints/report",
     "/prints/brigade-verte",
+    "/learn/empreinte-ia",
+    "/onboarding/localisation",
     "/admin(.*)",
     "/dashboard(.*)",
     "/compte(.*)",
