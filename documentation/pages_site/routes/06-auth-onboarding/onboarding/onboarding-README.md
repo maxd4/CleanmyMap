@@ -207,9 +207,10 @@ précédent.
 ## Contrat d'identité initiale
 
 La configuration initiale exige un prénom et un nom. Le mode d'identité
-publique est facultatif : le mode `full_name` combine ces deux champs, tandis
-que le mode `pseudo` utilise le `handle` CleanMyMap projeté par Supabase. Une
-absence de handle dans le résolveur de nom d'affichage en mode `pseudo`
+publique est facultatif : sans préférence enregistrée, un nouveau compte
+démarre en `pseudo`; le mode `full_name` combine les deux champs lorsqu'il est
+choisi, tandis que le mode `pseudo` utilise le `handle` CleanMyMap projeté par
+Supabase. Une absence de handle dans le résolveur de nom d'affichage en mode `pseudo`
 ne donne pas lieu à une nouvelle source de données ni à une invention de
 pseudonyme : le libellé générique « Membre » remplace le nom réel et
 l'identifiant Clerk. Les pseudos historiques sont conservés tels quels.

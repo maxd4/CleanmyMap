@@ -70,7 +70,10 @@ export function resolveIdentityDisplayNameMode(
     const value = metadata?.display_name_mode ?? metadata?.displayNameMode;
     if (typeof value === "string") return normalizeDisplayNameMode(value);
   }
-  return normalizeDisplayNameMode(storedProfile?.display_name_mode);
+  if (typeof storedProfile?.display_name_mode === "string") {
+    return normalizeDisplayNameMode(storedProfile.display_name_mode);
+  }
+  return "pseudo";
 }
 
 export function resolveIdentityDisplayName(

@@ -27,12 +27,15 @@ export function resolveDisplayNameModeForUser(
   user: User,
   existingProfile: ProfileRow | null,
 ): DisplayNameMode {
-  return (
+  const metadataMode =
     extractDisplayNameModeFromMetadata(user.unsafeMetadata as Record<string, unknown>) ??
     extractDisplayNameModeFromMetadata(user.publicMetadata as Record<string, unknown>) ??
-    extractDisplayNameModeFromMetadata(user.privateMetadata as Record<string, unknown>) ??
-    normalizeDisplayNameMode(existingProfile?.display_name_mode)
-  );
+    extractDisplayNameModeFromMetadata(user.privateMetadata as Record<string, unknown>);
+  if (metadataMode) return metadataMode;
+  if (typeof existingProfile?.display_name_mode === "string") {
+    return normalizeDisplayNameMode(existingProfile.display_name_mode);
+  }
+  return "pseudo";
 }
 
 export function resolveDisplayNameForUser(

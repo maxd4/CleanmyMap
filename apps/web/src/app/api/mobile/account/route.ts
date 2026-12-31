@@ -195,7 +195,7 @@ async function loadAccountProjection(userId: string) {
     identity: {
       userId: identity.userId,
       displayName: identity.displayName,
-      displayNameMode: identity.displayNameMode ?? "full_name",
+      displayNameMode: identity.displayNameMode ?? "pseudo",
       handle: identity.handle,
       firstName: identity.firstName,
       lastName: user.lastName ?? null,

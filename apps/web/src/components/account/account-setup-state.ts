@@ -97,7 +97,9 @@ export function resolveAccountSetupProfileSelection(
 export function resolveAccountSetupDisplayNameMode(
   initialDisplayNameMode: string | null | undefined,
 ): DisplayNameMode {
-  return normalizeDisplayNameMode(initialDisplayNameMode);
+  return initialDisplayNameMode == null
+    ? "pseudo"
+    : normalizeDisplayNameMode(initialDisplayNameMode);
 }
 
 export function shouldHydrateAccountSetupDisplayNameMode(

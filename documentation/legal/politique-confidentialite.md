@@ -36,6 +36,14 @@ Selon les parcours utilisés, CleanMyMap traite notamment :
   Clerk, email, téléphone lorsqu'il est fourni, nom d'affichage, avatar, rôle,
   visibilité, badges, progression, préférence d'opt-in du classement public,
   arrondissement et rattachement de parrainage ;
+
+Le prénom et le nom sont demandés pour relier les contributions au compte et
+assurer les fonctions qui en dépendent. Leur stockage dans l'identité Clerk
+reste distinct du label public choisi. Un nouveau compte sans préférence
+enregistrée utilise le pseudonyme si un handle CleanMyMap valide existe, sinon
+le libellé générique « Membre ». Le pseudonyme masque le nom dans les labels
+qui appliquent cette préférence ; il ne rend pas anonymes toutes les
+contributions ou les données accessibles aux équipes autorisées.
 - **Déclarations personnelles Mon empreinte IA (facultatif après connexion)** :
   fournisseur, modèle et opérateur déclarés, région physique déclarée, période
   UTC, granularité, nombres de requêtes, catégories de tokens, multimodalité,

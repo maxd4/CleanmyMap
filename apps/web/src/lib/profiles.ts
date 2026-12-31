@@ -11,6 +11,19 @@ export type AppRoleLabel = SessionRole;
 export type AppGrantedRole = GrantedRole;
 export type DisplayNameMode = "full_name" | "pseudo";
 
+const RESERVED_PUBLIC_HANDLES = new Set([
+  "admin", "api", "auth", "cleanmymap", "support", "system", "user",
+]);
+
+function resolvePublicHandle(value: string): string {
+  const handle = value.trim();
+  return handle.length >= 1 && handle.length <= 30
+    && /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(handle)
+    && !RESERVED_PUBLIC_HANDLES.has(handle)
+    ? handle
+    : "";
+}
+
 type Localized = Record<Locale, string>;
 
 type ProfileDefinition = {
@@ -35,7 +48,7 @@ export function resolveAccountDisplayName(params: {
   const firstName = params.firstName?.trim() ?? "";
   const lastName = params.lastName?.trim() ?? "";
   const fullName = `${firstName} ${lastName}`.trim();
-  const pseudo = params.username?.trim() ?? "";
+  const pseudo = resolvePublicHandle(params.username ?? "");
   const mode = normalizeDisplayNameMode(params.mode);
 
   if (mode === "pseudo") {
@@ -43,7 +56,7 @@ export function resolveAccountDisplayName(params: {
     return pseudo || "Membre";
   }
 
-  return fullName || pseudo || params.userId;
+  return fullName || pseudo || "Membre";
 }
 
 export const PROFILE_ORDER: AppProfile[] = [

@@ -128,6 +128,17 @@ ont été révoqués par `20261231000014_sec002_server_owned_leaderboard_consent
 car leur admissibilité ne peut pas être établie à partir de la seule base
 Supabase.
 
+La préférence `profiles.display_name_mode` gouverne le label public. Clerk
+reste la source d'identité privée ; `profiles.display_name` est une projection
+de présentation, jamais une preuve d'identité ni un fallback fiable. En mode
+`pseudo`, les consommateurs publics utilisent le handle CleanMyMap valide ou
+`Membre` ; ils n'utilisent ni le prénom/nom, ni un ancien `display_name`, ni
+l'identifiant Clerk en repli. Quand aucun choix n'est enregistré pour un
+nouveau compte, le mode initial est `pseudo`. Une valeur enregistrée
+`full_name`, y compris historique, reste un choix à préserver. Les jointures,
+l'ownership et les contrôles AuthZ continuent de s'appuyer sur l'identifiant
+Clerk côté serveur, sans le transformer en label public.
+
 #### Garanties d'identité applicative et liaison OAuth Clerk
 
 Dans le code applicatif, l'identité de compte et les jointures de profils

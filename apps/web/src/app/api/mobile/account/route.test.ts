@@ -143,6 +143,26 @@ describe("/api/mobile/account", () => {
     expect(payload.counts).toEqual({ registrations: 0, confirmedParticipations: 0, missions: 0, createdActions: 0 });
   });
 
+  it("defaults a missing saved display preference to pseudo on the mobile projection", async () => {
+    identityMock.mockResolvedValueOnce({
+      userId: "user-1",
+      displayName: "Membre",
+      handle: "ada_l",
+      firstName: "Ada",
+      username: null,
+      email: "private@example.org",
+      role: "benevole",
+      activeRole: "benevole",
+      currentLevel: 1,
+    });
+    const { GET } = await import("./route");
+    const response = await GET(new Request("http://localhost/api/mobile/account", { headers: { Authorization: "Bearer clerk" } }));
+    const payload = accountResponseSchema.parse(await response.json());
+    expect(payload.identity.displayNameMode).toBe("pseudo");
+    expect(payload.identity.displayName).not.toContain("Ada");
+    expect(payload.identity.displayName).not.toContain("user-1");
+  });
+
   it("projects a canonical public location over unsafe legacy metadata", async () => {
     const clerk = await clerkClientMock();
     clerk.users.getUser.mockResolvedValue({

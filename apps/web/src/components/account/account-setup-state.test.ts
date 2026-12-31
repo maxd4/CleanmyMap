@@ -29,6 +29,8 @@ describe("account setup initial state", () => {
     expect(shouldHydrateAccountSetupLocations(true, true, false)).toBe(false);
     expect(shouldHydrateAccountSetupLocations(false, false, false, true)).toBe(false);
     expect(shouldHydrateAccountSetupDisplayNameMode(undefined, false)).toBe(true);
+    expect(resolveAccountSetupDisplayNameMode(undefined)).toBe("pseudo");
+    expect(resolveAccountSetupDisplayNameMode("full_name")).toBe("full_name");
     expect(resolveAccountSetupDisplayNameMode("pseudo")).toBe("pseudo");
   });
 

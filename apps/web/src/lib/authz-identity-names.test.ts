@@ -44,6 +44,12 @@ describe("identity username and application handle semantics", () => {
     expect(resolveIdentityDisplayNameMode("user_metadata_mode", storedProfile(), user)).toBe("pseudo");
   });
 
+  it("defaults accounts without a saved mode to pseudo and preserves explicit historical choices", () => {
+    expect(resolveIdentityDisplayNameMode("new-user", null, clerkUser())).toBe("pseudo");
+    expect(resolveIdentityDisplayNameMode("existing-user", storedProfile({ display_name_mode: "full_name" }), clerkUser())).toBe("full_name");
+    expect(resolveIdentityDisplayNameMode("chosen-user", storedProfile({ display_name_mode: "full_name" }), clerkUser({ unsafeMetadata: { display_name_mode: "pseudo" } }))).toBe("pseudo");
+  });
+
   it("does not expose an email as username when Clerk username is absent", () => {
     const parts = resolveIdentityNameParts(
       clerkUser({ primaryEmailAddress: { emailAddress: "private@example.org" } }),
@@ -97,6 +103,10 @@ describe("identity username and application handle semantics", () => {
     ).toBe("Ada Lovelace");
   });
 
+  it("never uses a raw Clerk id when name and handle fallbacks are empty", () => {
+    expect(resolveIdentityDisplayName("", "", null, "", "user_private_id", "full_name", null)).toBe("Membre");
+  });
+
   it("keeps legacy pseudo mode safe without a username", () => {
     const parts = resolveIdentityNameParts(
       clerkUser({
@@ -129,6 +139,12 @@ describe("identity username and application handle semantics", () => {
       "Ada", "Lovelace", null, "", "user_private", "pseudo",
       storedProfile({ display_name: "Ada Lovelace", display_name_mode: "pseudo" }),
     )).toBe("Membre");
+  });
+
+  it("uses only a database-contract-valid handle as a public label", () => {
+    expect(resolveIdentityDisplayName("Ada", "Lovelace", null, "valid_handle", "user_private", "pseudo", null)).toBe("valid_handle");
+    expect(resolveIdentityDisplayName("Ada", "Lovelace", null, "Ada Lovelace", "user_private", "pseudo", null)).toBe("Membre");
+    expect(resolveIdentityDisplayName("Ada", "Lovelace", null, "admin", "user_private", "pseudo", null)).toBe("Membre");
   });
 
   it("preserves historical application handles", () => {

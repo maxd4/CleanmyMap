@@ -65,6 +65,14 @@ préférences partent de Clerk par mise à jour ciblée ; elles préservent les
 clés sans rapport et ne déclarent la synchronisation terminée qu'après la
 projection Supabase relue.
 
+`profiles.display_name_mode` contrôle le label projeté. Le mode `pseudo` doit
+être rendu avec le handle CleanMyMap valide ou `Membre` même si
+`profiles.display_name` contient un nom réel mis en cache par un ancien
+traitement. Le mode `full_name` reste un choix enregistré distinct de
+l'absence de préférence ; un nouveau compte sans préférence démarre en
+`pseudo`. Aucune projection de présentation ne remplace l'identité Clerk ni
+les clés d'ownership privées.
+
 ## 2. Familles de tables observées dans le code ou la documentation
 
 | Famille | Tables / ressources identifiées | Responsabilité | Règle d'accès |
