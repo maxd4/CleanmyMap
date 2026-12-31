@@ -1,5 +1,6 @@
 "use client";
 
+import { PersonalDataPrivacyNotice } from "@/components/personal-data-privacy-notice";
 import { usePartnerOnboarding } from "./onboarding/use-partner-onboarding";
 import { GeneralInfoSection } from "./onboarding/sections/general-info-section";
 import { GeographicCoverageSection } from "./onboarding/sections/geographic-coverage-section";
@@ -236,7 +237,7 @@ export function PartnerOnboardingForm() {
         className="w-full rounded-lg bg-emerald-600 px-4 py-3 cmm-text-small font-semibold text-white hover:bg-emerald-700 disabled:bg-emerald-300"
       >
         {isSubmitting ? "Envoi en cours..." : "Envoyer"}
-      </button>
+      </button><PersonalDataPrivacyNotice locale="fr" purpose="request" />
     </form>
   );
 }

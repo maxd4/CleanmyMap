@@ -28,7 +28,7 @@ const proposalSchema = z.object({
   contactPhone: phoneSchema,
   helpType: z.string().trim().min(1).max(120),
   motivation: z.string().trim().min(10).max(4000),
-  usefulSkills: z.string().trim().min(1).max(2000),
+  usefulSkills: z.string().trim().max(2000).optional().default(""),
   cleanwalkExperience: z.string().trim().max(3000).default(""),
   honeypot: z.string().optional(),
   submittedAt: z.number().finite().optional(),

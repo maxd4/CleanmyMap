@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
+import Link from "next/link";
 import { CmmButton } from "@/components/ui/cmm-button";
 
 type ProposalStatus = "pending" | "accepted" | "rejected" | "withdrawn";
@@ -114,9 +115,9 @@ export function SpogomiVolunteerHelpProposalForm({ eventId, signInHref }: { even
         <p className="text-sm font-bold text-slate-800">Contact <span className="font-normal">— au moins un des deux champs est requis</span></p><div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold text-slate-800">E-mail<input type="email" maxLength={254} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" value={email} onChange={(event) => setEmail(event.target.value)} /></label><label className="block text-sm font-bold text-slate-800">Téléphone<input type="tel" maxLength={40} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" value={phone} onChange={(event) => setPhone(event.target.value)} /></label></div>
         <label className="block text-sm font-bold text-slate-800">Type d’aide souhaitée<select className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" value={helpType} onChange={(event) => setHelpType(event.target.value)}>{HELP_TYPES.map((option) => <option key={option}>{option}</option>)}</select></label>
         <label className="block text-sm font-bold text-slate-800">Motivations<textarea required minLength={10} maxLength={4000} rows={4} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" value={motivation} onChange={(event) => setMotivation(event.target.value)} /></label>
-        <label className="block text-sm font-bold text-slate-800">Compétences utiles mises à disposition<textarea required maxLength={2000} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" value={skills} onChange={(event) => setSkills(event.target.value)} /></label>
+        <label className="block text-sm font-bold text-slate-800">Compétences utiles mises à disposition <span className="font-normal">(facultatif)</span><textarea maxLength={2000} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" value={skills} onChange={(event) => setSkills(event.target.value)} /></label>
         <label className="block text-sm font-bold text-slate-800">Expérience en cleanwalks <span className="font-normal">(facultatif)</span><textarea maxLength={3000} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal" value={experience} onChange={(event) => setExperience(event.target.value)} /></label>
-        <p className="text-xs leading-5 text-slate-600">Vos coordonnées, motivations et expérience sont transmises uniquement à l’organisation habilitée pour cette édition. Conservation maximale : 24 mois après la dernière décision, selon la politique affichée ; vous pouvez demander l’accès, la rectification ou l’effacement via <a className="font-bold underline" href="/contact">le contact</a>.</p>
+        <p className="text-xs leading-5 text-slate-600">Vos coordonnées, motivations et expérience sont transmises uniquement à l’organisation habilitée pour cette édition. Conservation maximale : 24 mois après la dernière décision, selon la politique affichée ; vous pouvez demander l’accès, la rectification ou l’effacement via <a className="font-bold underline" href="/contact">le contact</a> ou consulter notre <Link className="font-bold underline" href="/politique-confidentialite">politique de confidentialité</Link>.</p>
         <CmmButton type="submit" tone="primary" loading={busy} disabled={busy}>Proposer mon aide</CmmButton>
       </form> : null}
       {message ? <p role="status" className="text-sm font-semibold text-emerald-800">{message}</p> : null}

@@ -84,6 +84,8 @@ describe("PromotionRequestForm behavior", () => {
     const onSubmitted = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const renderer = renderForm("benevole", "en", onSubmitted);
+    const privacyLink = renderer.root.findAll((node) => String(node.type) === "a").find((node) => node.props.href === "/politique-confidentialite");
+    expect(privacyLink?.children.join("")).toBe("privacy policy");
     setMotivation(renderer, "A sufficiently detailed motivation");
 
     act(() => {

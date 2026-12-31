@@ -47,6 +47,7 @@ describe("organization team panel", () => {
       { id: membershipId(13), member_role: "manager", state: "revoked", site_id: null, label: "Ancien", is_self: false, expires_at: null },
     ];
     const onMutate = await render(workspace);
+    expect(host.querySelector('a[href="/politique-confidentialite"]')?.textContent).toBe("politique de confidentialité");
     expect(host.textContent).toContain("expire le");
     const revokedItem = [...host.querySelectorAll("li")].find((item) => item.textContent?.includes("Ancien"));
     expect(revokedItem?.querySelector("button")).toBeNull();

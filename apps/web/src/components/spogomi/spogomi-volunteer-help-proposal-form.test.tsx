@@ -39,7 +39,7 @@ describe("SpogomiVolunteerHelpProposalForm", () => {
     setValue(container.querySelectorAll("input")[2]!, testEmail);
     setValue(container.querySelectorAll("input")[3]!, "+33123456789");
     setValue(textareas[0]!, "Je souhaite aider l’équipe locale.");
-    setValue(textareas[1]!, "Organisation.");
+    expect(textareas[1]?.required).toBe(false);
     setValue(textareas[2]!, "Deux collectes locales.");
     const helpType = container.querySelector("select") as HTMLSelectElement;
     helpType.value = "Communication";
@@ -49,8 +49,9 @@ describe("SpogomiVolunteerHelpProposalForm", () => {
     const post = calls.find((call) => (call[1] as RequestInit | undefined)?.method === "POST");
     expect(post).toBeTruthy();
     const payload = JSON.parse(String((post?.[1] as RequestInit).body)) as Record<string, unknown>;
-    expect(payload).toMatchObject({ contactFirstName: "Ada", contactLastName: "Lovelace", contactEmail: testEmail, contactPhone: "+33123456789", helpType: "Communication", motivation: "Je souhaite aider l’équipe locale.", usefulSkills: "Organisation.", cleanwalkExperience: "Deux collectes locales." });
+    expect(payload).toMatchObject({ contactFirstName: "Ada", contactLastName: "Lovelace", contactEmail: testEmail, contactPhone: "+33123456789", helpType: "Communication", motivation: "Je souhaite aider l’équipe locale.", usefulSkills: "", cleanwalkExperience: "Deux collectes locales." });
     expect(payload).not.toHaveProperty("quizVersion");
+    expect(container.querySelector('a[href="/politique-confidentialite"]')?.textContent).toBe("politique de confidentialité");
     await act(async () => root.unmount());
     container.remove();
   });

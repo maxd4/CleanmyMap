@@ -1,5 +1,6 @@
 "use client";
 
+import { PersonalDataPrivacyNotice } from "@/components/personal-data-privacy-notice";
 import { useMemo, useState, type FormEvent } from "react";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { InlineFieldError } from "@/components/ui/inline-field-error";
@@ -235,101 +236,136 @@ function PromotionRequestFormView(props: PromotionRequestFormViewProps) {
             </AnimatePresence>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-4">
-            <div className="flex items-center gap-4">
-               <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                 {fr ? "Canal chiffré" : "Encrypted channel"}
-               </p>
-            </div>
-            
-            <div className="flex items-center gap-4 w-full sm:w-auto">
-              <CmmButton
-                href="/sections/feedback#collaboration"
-                tone="secondary"
-                variant="pill"
-                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest text-white hover:bg-white/10"
-              >
-                {fr ? "Guide Rôles" : "Role Guide"}
-                <ArrowUpRight size={14} />
-              </CmmButton>
-              
-              <CmmButton
-                type="submit"
-                disabled={!canSubmit}
-                tone="primary"
-                variant="pill"
-                className={cn(
-                  "flex-1 sm:flex-none flex items-center justify-center gap-3 px-8 py-3 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] relative overflow-hidden group/btn",
-                  canSubmit ? "" : "cursor-not-allowed"
-                )}
-              >
-                {submitState === "submitting" ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                    <span>{fr ? "Envoi..." : "Sending..."}</span>
-                  </>
-                ) : (
-                  <>
-                    <Send size={14} className="group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform" />
-                    <span>{fr ? "Soumettre" : "Submit Request"}</span>
-                  </>
-                )}
-              </CmmButton>
-            </div>
-          </div>
+          <PromotionRequestActions fr={fr} canSubmit={canSubmit} submitState={submitState} />
 
-          <AnimatePresence>
-            {submitState === "success" && (
-              <motion.div 
-                initial={{ opacity: 1, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-4"
-              >
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400">
-                   <ShieldCheck size={20} />
-                </div>
-                <p className="text-sm font-bold text-emerald-400">
-                  {fr
-                    ? "Demande transmise avec succès. IMU reviendra vers vous prochainement."
-                    : "Request successfully transmitted. IMU will get back to you shortly."}
-                </p>
-              </motion.div>
-            )}
-
-            {error && (
-              <motion.div initial={{ opacity: 1, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-                {error.kind === "permission" ? (
-                  <PermissionErrorState
-                    className="mt-2"
-                    title={fr ? "Connexion requise" : "Sign-in required"}
-                    message={error.message}
-                  />
-                ) : (
-                  <ErrorMessage
-                    className="mt-2"
-                    kind={error.kind}
-                    title={fr ? "Échec de l'envoi" : "Sending failed"}
-                    message={error.message}
-                    actions={
-                      <CmmButton
-                        type="button"
-                        onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ submitRequest(); }}
-                        tone="primary"
-                        variant="pill"
-                        className="rounded-full px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white hover:bg-amber-400"
-                      >
-                        {fr ? "Réessayer" : "Retry"}
-                      </CmmButton>
-                    }
-                  />
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <PromotionRequestFeedback
+            fr={fr}
+            submitState={submitState}
+            error={error}
+            submitRequest={submitRequest}
+          />
+          <PersonalDataPrivacyNotice locale={fr ? "fr" : "en"} purpose="request" />
         </form>
       </div>
     </motion.section>
+  );
+}
+
+function PromotionRequestActions({
+  fr,
+  canSubmit,
+  submitState,
+}: {
+  fr: boolean;
+  canSubmit: boolean;
+  submitState: SubmitState;
+}) {
+  return (
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-4">
+      <div className="flex items-center gap-4">
+        <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+          {fr ? "Canal chiffré" : "Encrypted channel"}
+        </p>
+      </div>
+      <div className="flex items-center gap-4 w-full sm:w-auto">
+        <CmmButton
+          href="/sections/feedback#collaboration"
+          tone="secondary"
+          variant="pill"
+          className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest text-white hover:bg-white/10"
+        >
+          {fr ? "Guide Rôles" : "Role Guide"}
+          <ArrowUpRight size={14} />
+        </CmmButton>
+        <CmmButton
+          type="submit"
+          disabled={!canSubmit}
+          tone="primary"
+          variant="pill"
+          className={cn(
+            "flex-1 sm:flex-none flex items-center justify-center gap-3 px-8 py-3 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] relative overflow-hidden group/btn",
+            canSubmit ? "" : "cursor-not-allowed",
+          )}
+        >
+          {submitState === "submitting" ? (
+            <>
+              <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+              <span>{fr ? "Envoi..." : "Sending..."}</span>
+            </>
+          ) : (
+            <>
+              <Send size={14} className="group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform" />
+              <span>{fr ? "Soumettre" : "Submit Request"}</span>
+            </>
+          )}
+        </CmmButton>
+      </div>
+    </div>
+  );
+}
+
+function PromotionRequestFeedback({
+  fr,
+  submitState,
+  error,
+  submitRequest,
+}: {
+  fr: boolean;
+  submitState: SubmitState;
+  error: AppError | null;
+  submitRequest: () => Promise<void>;
+}) {
+  return (
+    <AnimatePresence>
+      {submitState === "success" && (
+        <motion.div
+          initial={{ opacity: 1, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-4"
+        >
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400">
+            <ShieldCheck size={20} />
+          </div>
+          <p className="text-sm font-bold text-emerald-400">
+            {fr
+              ? "Demande transmise avec succès. IMU reviendra vers vous prochainement."
+              : "Request successfully transmitted. IMU will get back to you shortly."}
+          </p>
+        </motion.div>
+      )}
+      {error && (
+        <motion.div initial={{ opacity: 1, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+          {error.kind === "permission" ? (
+            <PermissionErrorState
+              className="mt-2"
+              title={fr ? "Connexion requise" : "Sign-in required"}
+              message={error.message}
+            />
+          ) : (
+            <ErrorMessage
+              className="mt-2"
+              kind={error.kind}
+              title={fr ? "Échec de l'envoi" : "Sending failed"}
+              message={error.message}
+              actions={
+                <CmmButton
+                  type="button"
+                  onClick={() => {
+                    void /* UI event delegates to the existing stateful action. */ submitRequest();
+                  }}
+                  tone="primary"
+                  variant="pill"
+                  className="rounded-full px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white hover:bg-amber-400"
+                >
+                  {fr ? "Réessayer" : "Retry"}
+                </CmmButton>
+              }
+            />
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 

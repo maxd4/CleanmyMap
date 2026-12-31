@@ -10,9 +10,10 @@ describe("BotID protected route contract", () => {
     expect(BOT_ID_BASIC_PROTECTED_PATHS).toEqual([
       "/api/contact",
       "/api/newsletter/subscribe",
+      "/api/newsletter/unsubscribe",
       "/api/gamification/quiz/pedagogical-metrics",
     ]);
-    expect(BOT_ID_BASIC_PROTECTED_ROUTES).toHaveLength(3);
+    expect(BOT_ID_BASIC_PROTECTED_ROUTES).toHaveLength(4);
     expect(BOT_ID_BASIC_PROTECTED_ROUTES).toEqual(
       expect.arrayContaining(
         BOT_ID_BASIC_PROTECTED_PATHS.map((path) => ({

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PersonalDataPrivacyNotice } from "@/components/personal-data-privacy-notice";
 import { CmmCard } from "@/components/ui/cmm-card";
 import type { OrganizationWorkspace } from "@/lib/organizations/contracts";
 
@@ -24,8 +25,46 @@ export function OrganizationTeamPanel({
   const [assignments, setAssignments] = useState<Record<string, { role: "manager" | "site_manager" | "member"; siteId: string }>>({});
   const english = locale === "en";
   const text = english
-    ? { title: "My team", noMembers: "No active members.", partial: "Partial list.", email: "Collaborator email", role: "Role", site: "Site", choose: "Choose", invite: "Invite", revoke: "Revoke", leave: "Leave organization", transfer: "Transfer responsibility to", activeManager: "Active manager", expires: "expires", assignment: "Local responsibility", save: "Save responsibility", member: "Member", manager: "Manager", localManager: "Site manager" }
-    : { title: "Mon équipe", noMembers: "Aucun membre actif.", partial: "Liste partielle.", email: "Courriel du collaborateur", role: "Rôle", site: "Établissement", choose: "Choisir", invite: "Inviter", revoke: "Révoquer", leave: "Quitter l’organisation", transfer: "Transférer la responsabilité à", activeManager: "Gestionnaire actif", expires: "expire le", assignment: "Responsabilité locale", save: "Enregistrer la responsabilité", member: "Membre", manager: "Gestionnaire", localManager: "Gestionnaire de site" };
+    ? {
+      title: "My team",
+      noMembers: "No active members.",
+      partial: "Partial list.",
+      email: "Collaborator email",
+      role: "Role",
+      site: "Site",
+      choose: "Choose",
+      invite: "Invite",
+      revoke: "Revoke",
+      leave: "Leave organization",
+      transfer: "Transfer responsibility to",
+      activeManager: "Active manager",
+      expires: "expires",
+      assignment: "Local responsibility",
+      save: "Save responsibility",
+      member: "Member",
+      manager: "Manager",
+      localManager: "Site manager",
+    }
+    : {
+      title: "Mon équipe",
+      noMembers: "Aucun membre actif.",
+      partial: "Liste partielle.",
+      email: "Courriel du collaborateur",
+      role: "Rôle",
+      site: "Établissement",
+      choose: "Choisir",
+      invite: "Inviter",
+      revoke: "Révoquer",
+      leave: "Quitter l’organisation",
+      transfer: "Transférer la responsabilité à",
+      activeManager: "Gestionnaire actif",
+      expires: "expire le",
+      assignment: "Responsabilité locale",
+      save: "Enregistrer la responsabilité",
+      member: "Membre",
+      manager: "Gestionnaire",
+      localManager: "Gestionnaire de site",
+    };
   const roleLabel = (role: OrganizationWorkspace["role"] | "site_manager") => {
     const labels = english
       ? { owner: "Owner", manager: "Manager", site_manager: "Site manager", member: "Member" }
@@ -81,6 +120,7 @@ export function OrganizationTeamPanel({
         {activeSites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
       </select></label> : null}
       <button type="submit" disabled={busy || (inviteRole === "site_manager" && !inviteSite)}>{text.invite}</button>
+      <PersonalDataPrivacyNotice locale={english ? "en" : "fr"} purpose="invitation" />
     </form> : null}
     <button className="text-sm underline" type="button" disabled={busy} onClick={() => onMutate(workspace.id, { operation: "leave" })}>{text.leave}</button>
     {workspace.role === "owner" ? <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {

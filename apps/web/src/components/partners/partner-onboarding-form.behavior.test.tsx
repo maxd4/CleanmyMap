@@ -155,6 +155,7 @@ describe("PartnerOnboardingForm behavior", () => {
     expect(typeof sentPayload.submittedAt).toBe("number");
 
     expect(container.textContent).toContain("req-partner-1");
+    expect(container.querySelector('a[href="/politique-confidentialite"]')?.textContent).toBe("politique de confidentialité");
 
     act(() => {
       root.unmount();
