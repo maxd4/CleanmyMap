@@ -15,6 +15,19 @@
       ]
     },
     {
+      "id": "20261231000015",
+      "path": "apps/web/supabase/migrations/20261231000015_secure_public_profile_pseudonyms.sql",
+      "sha256": "7d64467796142b6404b97e3873442e11d46fd3a670bba79b3d54bb6b099dd710",
+      "kind": "BOUNDED_IDEMPOTENT_BACKFILL",
+      "justification": "Replace the public profile display projection with the handle or generic Membre label for every non-full_name mode, and normalize only pseudo or unset cached display names. Preserve explicit full_name choices, store no copied identities, and make replay a no-op after normalization.",
+      "proofs": [
+        {
+          "path": "apps/web/supabase/tests/acc-001-public-profile-pseudonyms.pgtap.sql",
+          "sha256": "c1692b6cefc1e1383db8c1f833b3e5a3c0d32ba5c0a7447456277530783ce3f0"
+        }
+      ]
+    },
+    {
       "id": "20261226000039",
       "path": "apps/web/supabase/migrations/20261226000039_private_ai_action_reference.sql",
       "sha256": "a4f64450c68d84ff052ba11be920628f4e9e6fe9b7cdda925a0bfd93d6b86e0a",
