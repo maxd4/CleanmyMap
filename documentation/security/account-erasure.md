@@ -39,6 +39,10 @@ partagées et objets manquants restent à inventorier dans les lots de domaine.
 | Famille / owner observé | Classification cible | État d'intégration |
 |---|---|---|
 | `account_erasure_requests` (nouvel owner serveur) | `RETAIN_JUSTIFIED` — état minimal et borné de demande/gel; aucune donnée de domaine | `CURRENT` — accès service-role, une demande non terminale par compte |
+| `app_notifications`, `notification_preferences`, `notification_information_mutes`, `quiz_srs`, `quiz_type_progress`, `progression_profiles`, `progression_events` (clé `user_id` = Clerk) | `DELETE` — données/projections individuelles; aucune attribution ni récompense n'est créée pendant le traitement | `CURRENT / ERASURE-PRIVATE` — handler serveur agrégé et borné à 100 lignes par table et passage; suppression synthétique seulement tant que le verrou global est actif |
+| `newsletter_subscriptions` (email, sans clé Clerk), budgets/révisions et déclarations IA | `RETAIN_JUSTIFIED` provisoire — l'identité, les liens d'organisation/action et le retrait des envois ne sont pas prouvés par la seule clé Clerk | `PLAN / TARGET` — rapprochement propriétaire et durée requis; aucun email n'est utilisé comme clé de purge |
+| `avatars` (chemin `profiles/<Clerk id>/...`) | `RETAIN_JUSTIFIED` provisoire — le chemin suggère un propriétaire, mais la suppression du profil est exclue et aucune référence partagée n'est revalidée ici | `PLAN / TARGET` — aucun appel Storage dans ce handler |
+| GPS, missions et lieux visités à clé UUID/profil | `RETAIN_JUSTIFIED` provisoire — les missions et faits de terrain peuvent être collectifs et la correspondance Clerk/UUID n'est pas établie | `PLAN / TARGET` — isolation et partage à démontrer |
 | `profiles` et avatar du compte (`avatars`) | `DELETE` | `PLAN / TARGET` — le gel empêche les écritures; aucune suppression |
 | `contact_requests` de type `erasure` | `ANONYMIZE` après reprise du dossier et retrait des coordonnées/identifiants non nécessaires | `PLAN / TARGET` — la notification reste distincte de l'état métier |
 | `reports`, `report_generations`, `report_generation_pdf_artifacts`, `report_generation_pdf_shares`, `report_generation_publications`, bucket `reports` | `DELETE` pour toutes les portées et variantes appartenant au compte | `PLAN / TARGET` — révocation, FK, Storage et vérification non raccordés |
@@ -103,15 +107,19 @@ navigateur ne lisent ni ne mutent cette table. Le sync Clerk et les écritures
 de `profiles` échouent fermé pendant tout état non terminal.
 
 Les interfaces `dryRun`, `execute` et `verify` des handlers idempotents sont
-définies, mais aucun handler de purge n'est raccordé. L'exécution destructive
-reste explicitement désactivée. Le garde réutilisable protège le profil et la
+définies. Le handler `private-clerk-owned-data` inventorie et vérifie les sept
+relations à clé Clerk ci-dessus et supprime au plus 100 lignes par relation et
+passage. Les reprises sont idempotentes; le dry-run ne renvoie que des nombres
+agrégés. Ce handler n'est pas encore raccordé à l'orchestration et son chemin
+de production appelle le verrou global, qui reste explicitement actif. Les
+tests injectent uniquement un dépôt synthétique. Le garde réutilisable protège le profil et la
 synchronisation; il ne constitue pas encore un intercepteur universel de tous
 les handlers de domaine, jobs ou fournisseurs. Ces intégrations restent
 obligatoires avant de déclarer le gel global complet.
 
 Dès engagement effectif, bloquer écritures, permissions et synchronisations du compte sur Web, Mobile, Data API et jobs, révoquer les sessions et empêcher les anciennes sessions ou requêtes tardives de recréer un profil. La suppression Clerk est une étape de clôture, pas le déclencheur unique. Traiter aussi les suppressions externes à l'application et les comptes critiques, sans rendre l'effacement impossible. Une nouvelle inscription avec la même adresse ne doit pas récupérer les anciennes données, droits ou récompenses.
 
-Traiter les buckets avatars, reports, signalement-evidence, chat-attachments et action-photos, en revalidant les références partagées. Ne pas supprimer directement storage.objects. Réutiliser le [dispositif de sauvegarde chiffrée](../operations/supabase-backup-restore.md) : contrôler les rétentions, préserver les archives immuables selon leur échéance, empêcher la réapparition des données effacées lors d'une restauration avant remise en service. La preuve minimale d'effacement ou le mécanisme de non-réapparition reste protégé, borné en durée et non public.
+Traiter les buckets avatars, reports, signalement-evidence, chat-attachments et action-photos, en revalidant les références partagées. Ne pas supprimer directement storage.objects. Le handler privé actuel ne supprime aucun objet Storage; les avatars restent non résolus. Réutiliser le [dispositif de sauvegarde chiffrée](../operations/supabase-backup-restore.md) : contrôler les rétentions, préserver les archives immuables selon leur échéance, empêcher la réapparition des données effacées lors d'une restauration avant remise en service. La preuve minimale d'effacement ou le mécanisme de non-réapparition reste protégé, borné en durée et non public.
 
 Recenser les fournisseurs effectivement utilisés (Clerk, Supabase, PostHog, Vercel, Sentry, Resend, Stripe, etc.). Distinguer suppression démontrée, traitement manuel requis et exception légale. Ne pas ajouter de cron parallèle au registre de maintenance existant. RLS/grants et RPC doivent empêcher la suppression d'un autre compte ou le contournement par le navigateur. Le dry-run et les logs ne contiennent pas de données personnelles inutiles.
 

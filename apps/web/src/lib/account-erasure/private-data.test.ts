@@ -1,0 +1,57 @@
+import { describe, expect, it, vi } from "vitest";
+import { createPrivateDataAccountErasureHandler, type PrivateDataErasureRepository } from "./private-data";
+
+vi.mock("server-only", () => ({}));
+
+const tables = ["app_notifications", "notification_preferences", "notification_information_mutes", "quiz_srs", "quiz_type_progress", "progression_profiles", "progression_events"] as const;
+type Table = (typeof tables)[number];
+
+function fixture() {
+  const rows = new Map<Table, Map<string, number>>(tables.map((table) => [table, new Map([["target", 2], ["other", 1]])]));
+  const repository: PrivateDataErasureRepository = {
+    resolveRequest: vi.fn(async () => ({ owner: "target", state: "processing" })),
+    count: vi.fn(async (table, owner) => rows.get(table)?.get(owner) ?? 0),
+    deleteBatch: vi.fn(async (table, owner, limit) => {
+      const current = rows.get(table)?.get(owner) ?? 0;
+      const removed = Math.min(current, limit);
+      rows.get(table)?.set(owner, current - removed);
+      return removed;
+    }),
+  };
+  return { repository, rows };
+}
+
+describe("private account erasure handler", () => {
+  it("returns aggregate counts without exposing account identifiers", async () => {
+    const { repository } = fixture();
+    const result = await createPrivateDataAccountErasureHandler({ repository }).dryRun("request-id");
+    expect(result.eligibleRecords).toBe(14);
+    expect(JSON.stringify(result)).not.toContain("target");
+    expect(JSON.stringify(result)).not.toContain("other");
+  });
+
+  it("keeps production execution disabled even with a repository supplied", async () => {
+    const { repository } = fixture();
+    const handler = createPrivateDataAccountErasureHandler({ repository });
+    await expect(handler.execute("request-id", "key")).rejects.toThrow(/disabled/);
+    expect(repository.deleteBatch).not.toHaveBeenCalled();
+  });
+
+  it("deletes only target Clerk rows, resumes safely, and leaves the other identity intact", async () => {
+    const { repository, rows } = fixture();
+    const handler = createPrivateDataAccountErasureHandler({ repository, testExecutionGuard: () => undefined });
+    await handler.execute("request-id", "key-1");
+    await handler.execute("request-id", "key-1");
+    expect(rows.get("progression_events")?.get("target")).toBe(0);
+    expect(rows.get("progression_events")?.get("other")).toBe(1);
+    expect(await handler.verify("request-id")).toEqual({ complete: true, warnings: [expect.stringContaining("remain outside this handler")] });
+  });
+
+  it("fails closed and remains retryable after a repository deletion error", async () => {
+    const { repository } = fixture();
+    vi.mocked(repository.deleteBatch).mockRejectedValueOnce(new Error("synthetic storage failure"));
+    const handler = createPrivateDataAccountErasureHandler({ repository, testExecutionGuard: () => undefined });
+    await expect(handler.execute("request-id", "key-1")).rejects.toThrow("synthetic storage failure");
+    expect((await handler.verify("request-id")).complete).toBe(false);
+  });
+});
