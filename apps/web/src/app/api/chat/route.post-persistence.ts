@@ -1,5 +1,11 @@
+import { after } from "next/server";
 import { handleApiError } from "@/lib/http/api-errors";
+import { env } from "@/lib/env";
 import { createChatNotificationsForMessage } from "@/lib/chat/chat-notifications";
+import {
+  evaluateAndRecordSecretDmReward,
+  shouldAttemptSecretDmEvaluation,
+} from "@/lib/gamification/quest/quest-secret-dm";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseClerkRlsClient } from "@/lib/supabase/clerk-rls";
 import { type ChatRelatedEvent } from "@/lib/chat/announcements";
@@ -102,6 +108,33 @@ export async function persistChatPostAndNotify(
 ): Promise<ChatMessageRow | Response> {
   const message = await persistChatPostMessage(context);
   if (!(message instanceof Response)) {
+    const evaluationContext = {
+      channelType: context.validated.data.channelType,
+      messageKind: context.validated.messageKind,
+      isFeedbackReply: Boolean(context.feedbackReplyContext),
+      senderId: context.userId,
+      recipientId: context.recipientId,
+      ownerUserId: env.CLERK_IMU_OWNER_USER_ID,
+    };
+    if (shouldAttemptSecretDmEvaluation(evaluationContext)) {
+      try {
+        after(async () => {
+          try {
+            await evaluateAndRecordSecretDmReward({
+              client: context.serviceSupabase,
+              context: evaluationContext,
+              content: context.validated.data.content,
+              verificationSalt: env.QUEST_VERIFICATION_SALT,
+              expectedHash: env.QUEST_DM_BONUS_SECRET_HASH,
+            });
+          } catch {
+            console.warn("[POST /api/chat] Secret DM reward evaluation failed.");
+          }
+        });
+      } catch {
+        console.warn("[POST /api/chat] Secret DM reward scheduling failed.");
+      }
+    }
     try {
       await createChatNotificationsForMessage(
         context.serviceSupabase,

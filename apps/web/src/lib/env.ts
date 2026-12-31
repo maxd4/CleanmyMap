@@ -102,6 +102,10 @@ const envSchema = z.object({
   IMPORT_DRY_RUN_SECRET: z.string().optional(),
   ROUTE_PLANNER_PROOF_SECRET: z.string().optional(),
   QUEST_VERIFICATION_SALT: z.string().optional(),
+  QUEST_DM_BONUS_SECRET_HASH: z.preprocess(
+    emptyToUndefined,
+    z.string().regex(/^[a-f0-9]{64}$/i).optional(),
+  ),
   QUEST_PHASE_TWO_VERIFICATION_HASH: z.preprocess(
     emptyToUndefined,
     z.string().regex(/^[a-f0-9]{64}$/i).optional(),
