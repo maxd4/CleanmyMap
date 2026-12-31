@@ -62,6 +62,36 @@ describe("API security boundaries", { timeout: 30_000 }, () => {
     expect(declared).toHaveLength(discovered.length);
   });
 
+  it("keeps the six authenticated quest endpoints on their private request boundary", () => {
+    const expectedKeys = [
+      "gamification/quest GET",
+      "gamification/quest/hints POST",
+      "gamification/quest/discover POST",
+      "gamification/quest/intro POST",
+      "gamification/quest/keys/claim POST",
+      "gamification/quest/final/submit POST",
+    ];
+    const entries = new Map(contractEntries().map(({ key, entry }) => [key, entry]));
+
+    for (const key of expectedKeys) {
+      const entry = entries.get(key);
+      expect(entry, `${key} must have an explicit API authorization contract`).toBeDefined();
+      expect(entry?.dimensions).toContain("authentication");
+      expect(entry?.dimensions).toContain("ownership");
+      expect(entry?.evidence).toContain("questPrivateJson");
+
+      if (key.endsWith(" GET")) {
+        expect(entry?.evidence).toContain("requireAuthenticatedAccess");
+        continue;
+      }
+
+      expect(entry?.actual.toLowerCase()).toContain("strict");
+      expect(entry?.actual.toLowerCase()).toContain("zod");
+      expect(entry?.evidence).toContain("parseJsonBodyWithValidation");
+      expect(entry?.evidence).toContain("enforceServerRateLimitForAuthenticatedUser");
+    }
+  });
+
   it("rejects duplicate route keys before fragment assembly", () => {
     const fragment = (routeKey: string) =>
       ({ [routeKey]: {} }) as ApiAuthorizationContract;
