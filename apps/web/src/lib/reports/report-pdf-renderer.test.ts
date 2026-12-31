@@ -112,7 +112,7 @@ describe("renderOfficialReportPdf", () => {
     expect(renderedPage.setRequestInterception).toHaveBeenCalledWith(true);
     expect(renderedPage.setContent).toHaveBeenCalledWith(
       expect.stringContaining('data-report-theme="scientific"'),
-      { waitUntil: "load" },
+      { waitUntil: "load", timeout: 15_000 },
     );
     expect(renderedPage.emulateMediaType).toHaveBeenCalledWith("print");
     expect(renderedPage.pdf).toHaveBeenCalledWith({
@@ -120,12 +120,13 @@ describe("renderOfficialReportPdf", () => {
       printBackground: true,
       preferCSSPageSize: true,
       displayHeaderFooter: false,
+      timeout: 15_000,
     });
     expect(renderedPage.close).toHaveBeenCalledOnce();
     expect(renderedContext.close).toHaveBeenCalledOnce();
   });
 
-  it("blocks simulated external requests while allowing embedded data resources", async () => {
+  it("allows only bounded PNG, JPEG, and WebP data images and blocks other requests", async () => {
     const renderedPage = page();
     const renderedBrowser = browser(context(renderedPage));
     launchMock.mockResolvedValue(renderedBrowser);
@@ -134,12 +135,24 @@ describe("renderOfficialReportPdf", () => {
     await renderOfficialReportPdf({ payload, theme: "impact" });
 
     const externalRequest = renderedPage.dispatchRequest("https://attacker.example/pixel");
-    const embeddedRequest = renderedPage.dispatchRequest("data:image/png;base64,AA==");
+    const validPng = renderedPage.dispatchRequest("data:image/png;base64,AA==");
+    const validJpeg = renderedPage.dispatchRequest("data:image/jpeg;base64,AA==");
+    const validWebp = renderedPage.dispatchRequest("data:image/webp;base64,AA==");
+    const htmlData = renderedPage.dispatchRequest("data:text/html;base64,PHNjcmlwdD4=");
+    const svgData = renderedPage.dispatchRequest("data:image/svg+xml;base64,PHN2Zz4=");
+    const fileUrl = renderedPage.dispatchRequest("file:///etc/passwd");
+    const oversizedData = renderedPage.dispatchRequest(`data:image/png;base64,${"A".repeat(256 * 1024)}`);
     await Promise.resolve();
     expect(externalRequest.abort).toHaveBeenCalledWith("blockedbyclient");
     expect(externalRequest.continue).not.toHaveBeenCalled();
-    expect(embeddedRequest.continue).toHaveBeenCalledOnce();
-    expect(embeddedRequest.abort).not.toHaveBeenCalled();
+    for (const request of [validPng, validJpeg, validWebp]) {
+      expect(request.continue).toHaveBeenCalledOnce();
+      expect(request.abort).not.toHaveBeenCalled();
+    }
+    for (const request of [htmlData, svgData, fileUrl, oversizedData]) {
+      expect(request.abort).toHaveBeenCalledWith("blockedbyclient");
+      expect(request.continue).not.toHaveBeenCalled();
+    }
   });
 
   it("keeps hostile report values as text in the generated template", async () => {
@@ -219,5 +232,29 @@ describe("renderOfficialReportPdf", () => {
     expect(printFailurePage.close).toHaveBeenCalledOnce();
     expect(loadFailureContext.close).toHaveBeenCalledOnce();
     expect(printFailureContext.close).toHaveBeenCalledOnce();
+  });
+
+  it("uses bounded Chromium timeouts and closes the isolated context after timeout failures", async () => {
+    const loadTimeoutPage = page();
+    loadTimeoutPage.setContent.mockRejectedValueOnce(new Error("Navigation timeout"));
+    const printTimeoutPage = page();
+    printTimeoutPage.pdf.mockRejectedValueOnce(new Error("PDF timeout"));
+    const loadTimeoutContext = context(loadTimeoutPage);
+    const printTimeoutContext = context(printTimeoutPage);
+    launchMock.mockResolvedValue(browser(loadTimeoutContext, printTimeoutContext));
+    const { renderOfficialReportPdf } = await loadRenderer();
+
+    await expect(renderOfficialReportPdf({ payload, theme: "impact" })).rejects.toThrow("Navigation timeout");
+    await expect(renderOfficialReportPdf({ payload, theme: "impact" })).rejects.toThrow("PDF timeout");
+
+    expect(loadTimeoutPage.setContent).toHaveBeenCalledWith(expect.any(String), {
+      waitUntil: "load",
+      timeout: 15_000,
+    });
+    expect(printTimeoutPage.pdf).toHaveBeenCalledWith(expect.objectContaining({ timeout: 15_000 }));
+    expect(loadTimeoutPage.close).toHaveBeenCalledOnce();
+    expect(loadTimeoutContext.close).toHaveBeenCalledOnce();
+    expect(printTimeoutPage.close).toHaveBeenCalledOnce();
+    expect(printTimeoutContext.close).toHaveBeenCalledOnce();
   });
 });

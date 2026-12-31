@@ -63,4 +63,27 @@ describe("creator inbox email", () => {
     );
     expect(sendEmailMock.mock.calls[0][0]).not.toHaveProperty("quotaPolicy", "none");
   });
+
+  it("escapes user controlled values in the email body without creating markup or attributes", async () => {
+    const { sendCreatorInboxEmail } = await import("./creator-inbox-email");
+    const hostile = '<img src=x onerror="alert(1)"><style>body{background:url(javascript:alert(2))}</style>';
+
+    await sendCreatorInboxEmail({
+      actorUserId: "user_123",
+      subject: "Notification",
+      title: hostile,
+      intro: hostile,
+      lines: [{ label: hostile, value: hostile }],
+      footer: hostile,
+    });
+
+    const sentEmail: unknown = sendEmailMock.mock.calls[0]?.[0];
+    const html = sentEmail && typeof sentEmail === "object" && "html" in sentEmail && typeof sentEmail.html === "string"
+      ? sentEmail.html
+      : "";
+    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(html).toContain("&lt;style&gt;body{background:url(javascript:alert(2))}&lt;/style&gt;");
+    expect(html).not.toContain('<img src=x onerror="alert(1)">');
+    expect(html).not.toContain("<style>");
+  });
 });
