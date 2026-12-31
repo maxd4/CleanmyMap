@@ -124,7 +124,10 @@ Les traitements facultatifs reposant sur le consentement, notamment analytics,
 newsletter, classement public et création d'un lien de parrainage, restent désactivés pour une personne déclarée
 âgée de moins de 15 ans sans consentement parental conjoint vérifiable. Le
 statut inconnu est traité avec la même prudence. Ce contrôle ne bloque pas la
-consultation publique et ne supprime pas les données historiques.
+consultation publique. La migration SEC-002 révoque les opt-ins de classement
+antérieurs dont l'âge et le consentement parental n'étaient pas vérifiables ;
+les personnes admissibles peuvent réactiver ce choix depuis `/reglages` après
+la vérification serveur.
 
 La consultation personnelle du résumé de parrainage reste disponible en
 lecture seule. La création du lien d'invitation est une option distincte : le

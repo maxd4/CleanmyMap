@@ -119,7 +119,14 @@ ancienne URL redirige en `308` vers `/onboarding` en transmettant `next` et
 rôles, permissions et contrôles serveur restent indépendants de cette
 navigation.
 
-Les profils Supabase servent aux jointures et aux règles métier.
+Les profils Supabase servent aux jointures et aux règles métier. Le navigateur
+ne peut pas écrire `leaderboard_public_opt_in` : l'API serveur vérifie l'âge et
+le consentement parental dans les métadonnées privées Clerk avant toute
+activation. Le rôle `service_role` conserve l'écriture nécessaire à cette
+route; il ne constitue pas une source de consentement. Les opt-ins historiques
+ont été révoqués par `20261231000014_sec002_server_owned_leaderboard_consent.sql`
+car leur admissibilité ne peut pas être établie à partir de la seule base
+Supabase.
 
 #### Garanties d'identité applicative et liaison OAuth Clerk
 
@@ -173,7 +180,7 @@ l'historique appliqué, que les contraintes de format et de pseudonyme réservé
 sont validées, et que l'index unique `profiles_handle_key` est présent. Les
 grants de colonnes observés pour `authenticated` autorisent `handle` dans les
 insertions et mises à jour owner-scoped ; ils n'autorisent pas l'insertion de
-`role_label` ni de `leaderboard_public_opt_in`. Les preuves d'insertion
+`role_label` ni l'écriture de `leaderboard_public_opt_in`. Les preuves d'insertion
 utilisent uniquement les colonnes accordées et leurs valeurs par défaut ; ces
 constats ne justifient aucun élargissement de privilèges.
 

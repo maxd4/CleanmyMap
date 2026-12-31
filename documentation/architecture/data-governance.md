@@ -57,7 +57,10 @@ La projection publique des profils est limitée à `id`, `display_name`,
 profil, rôles, localisation, consentement leaderboard, referral et projection
 Clerk restent owner-scoped ou côté serveur. Le consentement public du
 leaderboard est `profiles.leaderboard_public_opt_in`, faux par défaut, et ne
-peut pas être fourni comme autorité par le navigateur. Les mutations de
+peut être écrit par les rôles navigateur. Seule l'API serveur peut le modifier
+après vérification de l'éligibilité canonique Clerk; la migration
+`20261231000014_sec002_server_owned_leaderboard_consent.sql` révoque les valeurs
+historiques dont l'âge et l'autorité parentale ne sont pas vérifiables. Les mutations de
 préférences partent de Clerk par mise à jour ciblée ; elles préservent les
 clés sans rapport et ne déclarent la synchronisation terminée qu'après la
 projection Supabase relue.
