@@ -53,6 +53,26 @@ describe("native chat projection", () => {
       ),
     ).toThrow();
   });
+  it("decodes an anonymized DM sender without losing its body or date", () => {
+    const deletedMessage = {
+      ...row,
+      sender_id: null,
+      sender_deleted_at: "2026-12-31T12:00:00Z",
+      deleted_sender_label: "Utilisateur supprimé le 31/12/2026",
+      deleted_sender_thread_id: "00000000-0000-4000-8000-000000000099",
+      sender: null,
+    };
+
+    expect(decodeChatMessage(deletedMessage, "me", scope)).toMatchObject({
+      id,
+      createdAt: row.created_at,
+      content: row.content,
+      author: "Utilisateur supprimé le 31/12/2026",
+      senderId: null,
+      isDeletedSender: true,
+      mine: false,
+    });
+  });
   it("sends only standard text in the selected scope", () => {
     expect(encodeChatText(scope, " Bonjour ")).toEqual({
       channelType: "dm",
@@ -66,6 +86,33 @@ describe("native chat projection", () => {
   it("rejects invalid inbox payload rather than reporting no conversations", () => {
     expect(() => decodeChatInbox({ conversations: null })).toThrow();
     expect(decodeChatInbox({ conversations: [] })).toEqual([]);
+  });
+  it("decodes a deleted-peer inbox row as a non-actionable anonymized conversation", () => {
+    expect(decodeChatInbox({
+      conversations: [{
+        peer: null,
+        deletedSenderThreadId: "00000000-0000-4000-8000-000000000099",
+        deletedSenderLabel: "Utilisateur supprimé le 31/12/2026",
+        lastMessage: {
+          id,
+          content: "Bonjour",
+          createdAt: row.created_at,
+          senderId: null,
+          direction: "received",
+          isDeletedSender: true,
+          deletedSenderLabel: "Utilisateur supprimé le 31/12/2026",
+        },
+        unreadCount: 0,
+      }],
+    })).toEqual([{
+      peerId: null,
+      deletedSenderThreadId: "00000000-0000-4000-8000-000000000099",
+      isDeletedPeer: true,
+      name: "Utilisateur supprimé le 31/12/2026",
+      content: "Bonjour",
+      createdAt: row.created_at,
+      unread: 0,
+    }]);
   });
   it("clears private rows, pagination and draft and blocks composition after an access error", () => {
     expect(clearPrivateThreadAfterError()).toEqual({

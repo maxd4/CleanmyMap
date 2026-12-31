@@ -70,6 +70,45 @@ export function MobileChatScreen({
     />
   );
 }
+function MobileConversationCard({
+  item,
+  onSelect,
+}: {
+  item: ChatConversation;
+  onSelect: (peerId: string, title: string) => void;
+}) {
+  const peerId = item.peerId;
+  const content = (
+    <>
+      <Text style={styles.title}>{item.name}</Text>
+      <Text style={styles.helper} numberOfLines={2}>
+        {item.content}
+      </Text>
+    </>
+  );
+  if (peerId === null) {
+    return (
+      <View
+        key={item.deletedSenderThreadId}
+        accessibilityLabel="Conversation avec un utilisateur supprimé"
+        style={styles.card}
+      >
+        {content}
+      </View>
+    );
+  }
+  return (
+    <TouchableOpacity
+      key={item.peerId}
+      accessibilityRole="button"
+      style={styles.card}
+      onPress={() => onSelect(peerId, item.name)}
+    >
+      {content}
+      <Text style={styles.helper}>{item.unread} non lu(s)</Text>
+    </TouchableOpacity>
+  );
+}
 function ChatDirectory({
   owner,
   actionId,
@@ -180,23 +219,13 @@ function ChatDirectory({
         <Text style={styles.helper}>Aucune conversation privée existante.</Text>
       ) : null}
       {conversations.slice(0, limit).map((item) => (
-        <TouchableOpacity
-          key={item.peerId}
-          accessibilityRole="button"
-          style={styles.card}
-          onPress={() =>
-            setSelected({
-              scope: { channel: "dm", peerId: item.peerId },
-              title: item.name,
-            })
+        <MobileConversationCard
+          key={item.peerId ?? item.deletedSenderThreadId}
+          item={item}
+          onSelect={(peerId, title) =>
+            setSelected({ scope: { channel: "dm", peerId }, title })
           }
-        >
-          <Text style={styles.title}>{item.name}</Text>
-          <Text style={styles.helper} numberOfLines={2}>
-            {item.content}
-          </Text>
-          <Text style={styles.helper}>{item.unread} non lu(s)</Text>
-        </TouchableOpacity>
+        />
       ))}
       {conversations.length > limit ? (
         <DiscoveryButton

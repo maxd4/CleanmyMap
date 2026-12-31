@@ -21,11 +21,16 @@ export type ChatMessage = {
   createdAt: string;
   content: string;
   author: string;
+  senderId: string | null;
+  isDeletedSender: boolean;
+  deletedSenderLabel: string | null;
   mine: boolean;
   extra: boolean;
 };
 export type ChatConversation = {
-  peerId: string;
+  peerId: string | null;
+  deletedSenderThreadId: string | null;
+  isDeletedPeer: boolean;
   name: string;
   content: string;
   createdAt: string;
@@ -69,6 +74,31 @@ function uuid(v: unknown): string {
   if (!UUID.test(id)) throw new Error("Identifiant de message invalide.");
   return id;
 }
+function resolveMessageSender(
+  row: Record<string, unknown>,
+  owner: string,
+  scope: ChatScope,
+): { sender: string | null; isDeletedSender: boolean; deletedSenderLabel: string | null } {
+  if (row.sender_id !== null) {
+    return { sender: required(row.sender_id), isDeletedSender: false, deletedSenderLabel: null };
+  }
+  if (
+    scope.channel !== "dm" ||
+    row.recipient_id !== owner ||
+    typeof row.sender_deleted_at !== "string" ||
+    !Number.isFinite(Date.parse(row.sender_deleted_at)) ||
+    typeof row.deleted_sender_thread_id !== "string" ||
+    !UUID.test(row.deleted_sender_thread_id)
+  ) {
+    throw new Error("Message hors de la conversation.");
+  }
+  const label = row.deleted_sender_label;
+  const deletedSenderLabel =
+    typeof label === "string" && label.trim().length > 0 && label.trim().length <= 128
+      ? label.trim()
+      : "Utilisateur supprimé";
+  return { sender: null, isDeletedSender: true, deletedSenderLabel };
+}
 export function scopeQuery(scope: ChatScope): Record<string, string> {
   if (scope.channel === "community")
     return { channelType: "community", topicId: scope.topic };
@@ -88,15 +118,14 @@ export function decodeChatMessage(
   scope: ChatScope,
 ): ChatMessage {
   const row = record(value);
-  const sender = required(row.sender_id);
+  const { sender, isDeletedSender, deletedSenderLabel } = resolveMessageSender(row, owner, scope);
   if (
     row.channel_type !== scope.channel ||
     (scope.channel === "community" && row.topic_id !== scope.topic) ||
     (scope.channel === "dm" &&
-      !(
-        (sender === owner && row.recipient_id === scope.peerId) ||
-        (sender === scope.peerId && row.recipient_id === owner)
-      ))
+      !isDeletedSender &&
+      !((sender === owner && row.recipient_id === scope.peerId) ||
+        (sender === scope.peerId && row.recipient_id === owner)))
   ) {
     throw new Error("Message hors de la conversation.");
   }
@@ -108,11 +137,15 @@ export function decodeChatMessage(
     id: uuid(row.id),
     createdAt: date(row.created_at),
     content: row.content,
-    author:
+    author: deletedSenderLabel ?? (
       typeof profile.display_name === "string" && profile.display_name.trim()
         ? profile.display_name
-        : "Membre",
-    mine: sender === owner,
+        : "Membre"
+    ),
+    senderId: sender,
+    isDeletedSender,
+    deletedSenderLabel,
+    mine: sender !== null && sender === owner,
     extra: Boolean(
       row.attachment_url ||
       row.attachment_path ||
@@ -158,23 +191,36 @@ export function decodeChatInbox(value: unknown): ChatConversation[] {
     throw new Error("Boîte de réception invalide.");
   const rows = body.conversations.map((raw) => {
     const row = record(raw),
-      peer = record(row.peer),
+      peer = row.peer === null ? null : record(row.peer),
       last = record(row.lastMessage);
+    const deletedSenderThreadId = row.deletedSenderThreadId === null
+      ? null
+      : uuid(row.deletedSenderThreadId);
+    const deletedSenderLabel = typeof row.deletedSenderLabel === "string"
+      ? row.deletedSenderLabel.trim()
+      : null;
     if (
       !Number.isSafeInteger(row.unreadCount) ||
       Number(row.unreadCount) < 0 ||
-      typeof last.content !== "string"
+      typeof last.content !== "string" ||
+      (peer === null && (!deletedSenderThreadId || !deletedSenderLabel)) ||
+      (peer !== null && deletedSenderThreadId !== null)
     )
       throw new Error("Conversation invalide.");
     return {
-      peerId: required(peer.id),
-      name: required(peer.display_name),
+      peerId: peer === null ? null : required(peer.id),
+      deletedSenderThreadId,
+      isDeletedPeer: peer === null,
+      name: peer === null ? deletedSenderLabel ?? "Utilisateur supprimé" : required(peer.display_name),
       content: last.content,
       createdAt: date(last.createdAt),
       unread: Number(row.unreadCount),
     };
   });
-  if (new Set(rows.map((row) => row.peerId)).size !== rows.length)
+  if (
+    new Set(rows.map((row) => row.peerId ?? `deleted:${row.deletedSenderThreadId}`)).size !==
+    rows.length
+  )
     throw new Error("Conversations dupliquées.");
   return rows;
 }
