@@ -24,7 +24,7 @@ import { reservePublicationAttempt } from "./validation-investigation-state.mjs"
 let fixtureTemplate;
 
 function commitCandidate(options) {
-  const runCommand = options.runCommand ?? (() => ({ status: 0, stdout: "LOT_QUALITY_EVIDENCE_JSON={\"exemptedFindings\":[]}\n", stderr: "" }));
+  const runCommand = options.runCommand ?? (() => ({ status: 0, stdout: "LOT_QUALITY_EVIDENCE_JSON={\"exemptedFindings\":[],\"warnings\":[]}\n", stderr: "" }));
   return commitCandidateImpl({ ...options, runCommand, qualityDeltaExemptionReason: options.qualityDeltaExemptionReason ?? "isolated publisher unit fixture" });
 }
 

@@ -186,7 +186,12 @@ export function publicationProof(baseSha) {
   };
 }
 
-export function commitFixture(options) { return commitCandidate({ ...options, runCommand: () => ({ status: 0 }) }); }
+export function commitFixture(options) {
+  return commitCandidate({
+    ...options,
+    runCommand: () => ({ status: 0, stdout: "LOT_QUALITY_EVIDENCE_JSON={\"exemptedFindings\":[],\"warnings\":[]}\n" }),
+  });
+}
 
 export function publicationRuntime(
   root,
