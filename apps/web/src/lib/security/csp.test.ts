@@ -1,5 +1,14 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { CaptureModeInitializer } from "../../components/ui/capture-mode-initializer";
+import { DisplayModeInitializer } from "../../components/ui/display-mode-initializer";
+import {
+  CAPTURE_MODE_INITIALIZER_SCRIPT,
+  DISPLAY_MODE_INITIALIZER_SCRIPT,
+} from "../ui/initializer-scripts";
 import {
   buildContentSecurityPolicyReportOnly,
   buildSentryCspReportEndpoint,
@@ -98,6 +107,7 @@ describe("CSP report-only contract", () => {
     expect(policy).not.toContain("'nonce-");
     expect(policy).not.toMatch(/(?:^|\s)(?:https?:|wss?:|\*)(?:\s|;|$)/);
     expect(directives.get("script-src")).not.toContain("'unsafe-eval'");
+    expect(directives.get("script-src")).not.toContain("'unsafe-inline'");
     expect(directives.has("report-uri")).toBe(false);
     expect(directives.get("script-src")).toContain("https://va.vercel-scripts.com");
     expect(directives.get("connect-src")).toEqual(
@@ -112,6 +122,21 @@ describe("CSP report-only contract", () => {
         "https://*.basemaps.cartocdn.com",
       ]),
     );
+  });
+
+  it("hashes the exact static initializer bytes rendered by both script components", () => {
+    const policy = buildContentSecurityPolicyReportOnly({});
+    const scriptSources = parsePolicy(policy).get("script-src") ?? [];
+    const cases = [
+      [DisplayModeInitializer, DISPLAY_MODE_INITIALIZER_SCRIPT],
+      [CaptureModeInitializer, CAPTURE_MODE_INITIALIZER_SCRIPT],
+    ] as const;
+
+    for (const [component, script] of cases) {
+      const digest = createHash("sha256").update(script, "utf8").digest("base64");
+      expect(scriptSources).toContain(`'sha256-${digest}'`);
+      expect(renderToStaticMarkup(createElement(component))).toContain(script);
+    }
   });
 
   it("derives exact build-time service origins and Supabase realtime", () => {

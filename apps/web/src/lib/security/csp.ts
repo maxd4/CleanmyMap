@@ -1,4 +1,9 @@
+import { createHash } from "node:crypto";
 import { decodeClerkPublishableKeyPayload } from "../auth/clerk-publishable-key";
+import {
+  CAPTURE_MODE_INITIALIZER_SCRIPT,
+  DISPLAY_MODE_INITIALIZER_SCRIPT,
+} from "../ui/initializer-scripts";
 
 type CspEnvironment = {
   [key: string]: string | undefined;
@@ -15,6 +20,11 @@ type CspEnvironment = {
 const POSTHOG_EU_HOST = "https://eu.i.posthog.com";
 const POSTHOG_US_HOST = "https://us.i.posthog.com";
 const VERCEL_SCRIPT_ORIGIN = "https://va.vercel-scripts.com";
+
+function inlineScriptHash(script: string): string {
+  const digest = createHash("sha256").update(script, "utf8").digest("base64");
+  return `'sha256-${digest}'`;
+}
 
 const CLERK_TENANT_SOURCES = [
   "https://*.clerk.accounts.dev",
@@ -207,7 +217,13 @@ function buildSources(environment: CspEnvironment): Record<string, string[]> {
   const postHog = postHogOrigins(environment);
   const connectSources = [...STATIC_CONNECT_SOURCES, ...postHog];
   const imageSources = [...STATIC_IMAGE_SOURCES];
-  const scriptSources = ["'self'", "'unsafe-inline'", VERCEL_SCRIPT_ORIGIN, ...CLERK_SCRIPT_SOURCES];
+  const scriptSources = [
+    "'self'",
+    inlineScriptHash(DISPLAY_MODE_INITIALIZER_SCRIPT),
+    inlineScriptHash(CAPTURE_MODE_INITIALIZER_SCRIPT),
+    VERCEL_SCRIPT_ORIGIN,
+    ...CLERK_SCRIPT_SOURCES,
+  ];
   const frameSources = ["'self'", ...CLERK_FRAME_SOURCES];
 
   for (const origin of configuredClerk) {

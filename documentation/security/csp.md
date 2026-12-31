@@ -34,12 +34,18 @@ La policy contient au minimum `default-src`, `script-src`, `style-src`,
 `base-uri 'self'`, `frame-ancestors 'none'` et `form-action 'self'`.
 Les sources générales `https:`, `http:`, `wss:` et `*` sont interdites.
 
-`script-src` et `style-src` conservent provisoirement `'unsafe-inline'` en
-Report-Only : le layout contient deux initialiseurs inline nécessaires au
-premier rendu (`display-mode` et `capture-mode`), et aucun mécanisme de nonce ou
-de hash n'est introduit dans ce lot. Cette exception ne vaut pas autorisation
-pour passer directement en enforcement ; une future convergence devra mesurer
-les violations et remplacer cette tolérance par des hashes/nonces adaptés.
+`script-src` n'autorise plus `'unsafe-inline'` : les deux initialiseurs inline
+nécessaires au premier rendu (`display-mode` et `capture-mode`) sont autorisés
+par des hashes SHA-256 calculés au build depuis les chaînes exactes exportées
+par `apps/web/src/lib/ui/initializer-scripts.ts`. Les composants et la policy
+importent la même source; les tests comparent les hashes aux octets rendus.
+`style-src` conserve `'unsafe-inline'` à ce stade.
+
+Le header reste `Content-Security-Policy-Report-Only`. Le passage en enforcement
+est `BLOCKED` tant que les rapports Sentry couvrant au moins 14 jours
+calendaires en Production et la revue des parcours principaux ne sont pas
+accessibles et attestés. La réduction des tolérances de scripts ne remplace pas
+cette condition d'observation.
 
 ## Origines justifiées par le runtime
 

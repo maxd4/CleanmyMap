@@ -99,6 +99,9 @@ describe("global ribbon capture contract", () => {
     );
 
     expect(captureSource).not.toContain('searchParams.set("cmmCapture"');
-    expect(initializerSource).toContain('export const CAPTURE_MODE_QUERY_PARAM = "cmmCapture"');
+    expect(initializerSource).toContain('from "@/lib/ui/initializer-scripts"');
+    expect(initializerSource).toMatch(
+      /export\s*\{[^}]*CAPTURE_MODE_QUERY_PARAM[^}]*\}\s*from\s*["']@\/lib\/ui\/initializer-scripts["']/u,
+    );
   });
 });
