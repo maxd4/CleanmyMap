@@ -160,6 +160,7 @@ async function notifyBugReportCreated(
  parsedReportTypeLabel(created.reportType);
  await sendCreatorInboxEmail({
   actorUserId: userId,
+  category: "feedback",
  subject: `[CleanMyMap] Nouveau feedback - ${notificationLabel}`,
  title: "Nouveau feedback reçu",
  intro: "Un questionnaire feedback vient d'arriver dans la file créateur.",

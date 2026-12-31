@@ -6,6 +6,17 @@ import {
 } from "@/lib/email-config";
 import { sendEmail, type EmailPayload } from "@/lib/services/email";
 
+type CreatorInboxEmailCategory =
+  | "feedback"
+  | "contact"
+  | "erasure_rgpd"
+  | "legal_report"
+  | "sentry"
+  | "uptimerobot"
+  | "promotion"
+  | "partner"
+  | "other";
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -42,6 +53,7 @@ export async function sendCreatorInboxEmail(params: {
   quotaPolicy?: EmailPayload["quotaPolicy"];
   replyTo?: string;
   meta?: Record<string, unknown>;
+  category?: CreatorInboxEmailCategory;
 }): Promise<boolean> {
   const from = resolveEmailFrom();
   const to = resolveCreatorInboxRecipients(params.extraRecipients);
@@ -60,16 +72,25 @@ export async function sendCreatorInboxEmail(params: {
     `</table>`,
     params.footer ? `<p style="margin-top:16px;">${escapeHtml(params.footer)}</p>` : "",
   ].join("");
+  const categoryPrefix = params.category ? `[CMM:${params.category.toUpperCase()}]` : null;
+  const subject = categoryPrefix
+    ? `${categoryPrefix} ${params.subject.replace(/^\[CMM:[A-Z0-9_]+\]\s*/iu, "")}`
+    : params.subject;
 
   await sendEmail({
     to,
     from,
     replyTo: params.replyTo?.trim() || resolveCreatorReplyTo(),
-    subject: params.subject,
+    subject,
     html,
     actorUserId: params.actorUserId ?? null,
     quotaPolicy: params.quotaPolicy,
-    meta: params.meta ?? {},
+    ...(params.category
+      ? {
+          headers: { "X-CleanMyMap-Category": params.category },
+          meta: { ...(params.meta ?? {}), category: params.category },
+        }
+      : { meta: params.meta ?? {} }),
   });
   return true;
 }

@@ -107,6 +107,7 @@ describe("account-erasure request flow API", () => {
       source: "web",
     });
     expect(mocks.append).toHaveBeenCalledOnce();
+    expect(mocks.email).toHaveBeenCalledWith(expect.objectContaining({ category: "erasure_rgpd" }));
   });
 
   it("accepts the exact English confirmation phrase on the shared server contract", async () => {

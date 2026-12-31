@@ -177,6 +177,7 @@ describe("POST /api/community/bug-reports", () => {
     expect(sendCreatorInboxEmailMock).toHaveBeenCalledWith(
       expect.objectContaining({
         actorUserId: "user_123",
+        category: "feedback",
         subject: "[CleanMyMap] Nouveau feedback - Bug",
         title: "Nouveau feedback reçu",
       }),

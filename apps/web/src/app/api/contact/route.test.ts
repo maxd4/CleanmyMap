@@ -128,6 +128,7 @@ describe("POST /api/contact", () => {
     expect(sendCreatorInboxEmailMock).toHaveBeenCalledWith(
       expect.objectContaining({
         actorUserId: "user_123",
+        category: "erasure_rgpd",
         replyTo: "alice@example.com",
         subject: "[CleanMyMap] Contact - Droit à l'effacement",
       }),
@@ -160,6 +161,7 @@ describe("POST /api/contact", () => {
 
     expect(response.status).toBe(201);
     expect(appendContactRequestMock).toHaveBeenCalled();
+    expect(sendCreatorInboxEmailMock).toHaveBeenCalledWith(expect.objectContaining({ category: "contact" }));
     expect(updateContactRequestStatusMock).toHaveBeenCalledWith({
       requestId: "contact_123",
       status: "failed",

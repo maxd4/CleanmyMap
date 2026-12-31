@@ -66,6 +66,7 @@ export async function POST(request: Request) {
       });
       await sendCreatorInboxEmail({
         actorUserId: access.actor.userId,
+        category: "erasure_rgpd",
         subject: `[CleanMyMap] Demande d'effacement ${result.requestId}`,
         title: "Demande de suppression de compte",
         intro: "Une demande authentifiée de suppression de compte doit être traitée.",

@@ -62,6 +62,27 @@ describe("creator inbox email", () => {
       expect.objectContaining({ actorUserId: "user_123" }),
     );
     expect(sendEmailMock.mock.calls[0][0]).not.toHaveProperty("quotaPolicy", "none");
+    expect(sendEmailMock.mock.calls[0][0]).toMatchObject({ subject: "Normal notification", meta: {} });
+    expect(sendEmailMock.mock.calls[0][0]).not.toHaveProperty("headers");
+  });
+
+  it("normalizes private account erasure notifications for mailbox filters", async () => {
+    const { sendCreatorInboxEmail } = await import("./creator-inbox-email");
+
+    await sendCreatorInboxEmail({
+      category: "erasure_rgpd",
+      subject: "[CMM:ERASURE_RGPD] [CleanMyMap] Demande d'effacement request_123",
+      title: "Demande de suppression de compte",
+      intro: "Une demande authentifiée doit être traitée.",
+      lines: [{ label: "Identifiant", value: "request_123" }],
+      meta: { source: "account_erasure" },
+    });
+
+    expect(sendEmailMock).toHaveBeenCalledWith(expect.objectContaining({
+      subject: "[CMM:ERASURE_RGPD] [CleanMyMap] Demande d'effacement request_123",
+      headers: { "X-CleanMyMap-Category": "erasure_rgpd" },
+      meta: { source: "account_erasure", category: "erasure_rgpd" },
+    }));
   });
 
   it("escapes user controlled values in the email body without creating markup or attributes", async () => {

@@ -67,6 +67,7 @@ export async function POST(request: Request) {
   try {
     await sendCreatorInboxEmail({
       actorUserId: userId ?? null,
+      category: parsed.data.requestType === "erasure" ? "erasure_rgpd" : "contact",
       subject: `[CleanMyMap] Contact - ${REQUEST_LABELS[parsed.data.requestType].fr}`,
       title: "Nouveau message de contact",
       intro: "Un message du formulaire de contact vient d'arriver.",
