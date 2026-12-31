@@ -8,6 +8,8 @@ export type GeoAddressSuggestion = {
   kind?: "place" | "square" | "park" | "street" | "locality" | "poi" | "commune" | "arrondissement";
   /** Set only when an administrative source identifies a French municipality. */
   administrativeLevel?: "commune" | "arrondissement";
+  /** Provenance required before a suggestion can become a persisted territory selection. */
+  administrativeSource?: "geo.api.gouv.fr/communes";
   administrativeCode?: string;
   departmentCode?: string;
   departmentName?: string;
@@ -46,20 +48,31 @@ function hasSuggestionText(candidate: Partial<GeoAddressSuggestion>): boolean {
 function hasValidSuggestionMetadata(candidate: Partial<GeoAddressSuggestion>): boolean {
   if (candidate.importance !== null
     && (typeof candidate.importance !== "number" || !Number.isFinite(candidate.importance))) return false;
+  if (!hasValidAdministrativeTypeMetadata(candidate) || !hasValidOptionalAddressMetadata(candidate)) return false;
+  return candidate.arrondissementCity === undefined
+    || candidate.arrondissementCity === "Paris"
+    || candidate.arrondissementCity === "Lyon"
+    || candidate.arrondissementCity === "Marseille";
+}
+
+function hasValidOptionalAddressMetadata(candidate: Partial<GeoAddressSuggestion>): boolean {
   if (candidate.matchName !== undefined && typeof candidate.matchName !== "string") return false;
   if (candidate.kind !== undefined && !GEO_ADDRESS_SUGGESTION_KINDS.has(candidate.kind)) return false;
-  if (candidate.administrativeLevel !== undefined
-    && candidate.administrativeLevel !== "commune"
-    && candidate.administrativeLevel !== "arrondissement") return false;
   if (candidate.administrativeCode !== undefined && typeof candidate.administrativeCode !== "string") return false;
   if (candidate.departmentCode !== undefined && typeof candidate.departmentCode !== "string") return false;
   if (candidate.departmentName !== undefined && typeof candidate.departmentName !== "string") return false;
   if (candidate.postalCodes !== undefined
     && (!Array.isArray(candidate.postalCodes) || candidate.postalCodes.some((code) => typeof code !== "string"))) return false;
-  return candidate.arrondissementCity === undefined
-    || candidate.arrondissementCity === "Paris"
-    || candidate.arrondissementCity === "Lyon"
-    || candidate.arrondissementCity === "Marseille";
+  return true;
+}
+
+function hasValidAdministrativeTypeMetadata(candidate: Partial<GeoAddressSuggestion>): boolean {
+  const validLevel = candidate.administrativeLevel === undefined
+    || candidate.administrativeLevel === "commune"
+    || candidate.administrativeLevel === "arrondissement";
+  const validSource = candidate.administrativeSource === undefined
+    || candidate.administrativeSource === "geo.api.gouv.fr/communes";
+  return validLevel && validSource;
 }
 
 function normalizeSearchText(value: string): string {

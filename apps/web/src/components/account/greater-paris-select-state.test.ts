@@ -11,6 +11,7 @@ const montévrain: GeoAddressSuggestion = {
   importance: null,
   kind: "commune",
   administrativeLevel: "commune",
+  administrativeSource: "geo.api.gouv.fr/communes",
   administrativeCode: "77307",
   departmentCode: "77",
   departmentName: "Seine-et-Marne",

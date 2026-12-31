@@ -13,6 +13,7 @@ type AdministrativeResponse = {
     administrativeLevel: string;
     postalCodes: string[];
     arrondissementCity?: string;
+    administrativeSource?: string;
   }>;
 };
 
@@ -40,7 +41,9 @@ describe("/api/geo/address-suggestions", () => {
       ["Chalifert", "77075"],
       ["Montévrain", "77307"],
     ]);
-    expect(body.items.every((item) => item.administrativeLevel === "commune" && item.postalCodes.includes("77144"))).toBe(true);
+    expect(body.items.every((item) => item.administrativeLevel === "commune"
+      && item.administrativeSource === "geo.api.gouv.fr/communes"
+      && item.postalCodes.includes("77144"))).toBe(true);
     expect(body.items[0]?.subtitle).toContain("Code INSEE 77075");
     expect(body.items[0]?.subtitle).toContain("Département Seine-et-Marne (77)");
   });
@@ -57,7 +60,7 @@ describe("/api/geo/address-suggestions", () => {
 
     const response = await GET(new Request("http://localhost/api/geo/address-suggestions?q=Paris%201er%20arrondissement&scope=administrative"));
     const body = await response.json() as AdministrativeResponse;
-    expect(body.items).toEqual([expect.objectContaining({ administrativeLevel: "arrondissement", administrativeCode: "75101", arrondissementCity: "Paris" })]);
+    expect(body.items).toEqual([expect.objectContaining({ administrativeLevel: "arrondissement", administrativeSource: "geo.api.gouv.fr/communes", administrativeCode: "75101", arrondissementCity: "Paris" })]);
   });
 
   it("returns an empty result for a malformed administrative payload and reports provider failure", async () => {

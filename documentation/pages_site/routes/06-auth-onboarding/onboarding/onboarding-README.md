@@ -99,11 +99,12 @@ pendant la navigation :
   enregistre un code pays ISO 3166-1 alpha-2 (`FR` par défaut) et accepte les
   niveaux administratifs propres au pays choisi dans le sélecteur général. Le
   sélecteur compact d'onboarding ne retient que les communes françaises et les
-  arrondissements municipaux qualifiés par le service officiel de découpage
-  administratif, avec code INSEE, code postal lorsqu'il existe et département
-  visibles dans le résultat. Un nom seul, un POI, une rue ou un code postal
-  partagé ne suffit pas à créer un choix. La France conserve ses compatibilités
-  historiques (`France`, départements et arrondissements), mais ces champs ne
+  arrondissements municipaux issus de `geo.api.gouv.fr/communes` et munis d'un
+  code INSEE, d'un code de département et d'un libellé non vide ; le code
+  postal s'affiche lorsqu'il existe. La sélection revérifie cette provenance
+  et ces attributs, sans convertir un libellé en commune. Un POI, une rue ou
+  un code postal partagé ne suffit pas à créer un choix. La France conserve ses
+  compatibilités historiques (`France`, départements et arrondissements), mais ces champs ne
   sont pas imposés aux autres pays ; leurs identifiants administratifs restent
   optionnels. Lorsqu'une saisie est remplacée, les suggestions précédentes
   sont retirées pendant la recherche et une réponse obsolète ne peut pas

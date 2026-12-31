@@ -75,6 +75,7 @@ describe("GreaterParisSelect", () => {
       importance: null,
       kind: "commune" as const,
       administrativeLevel: "commune" as const,
+      administrativeSource: "geo.api.gouv.fr/communes" as const,
       administrativeCode: "77307",
       departmentCode: "77",
       departmentName: "Seine-et-Marne",

@@ -260,6 +260,7 @@ function formatAdministrativeFeature(feature: AdministrativeFeature): GeoAddress
     matchName: name,
     kind: administrativeLevel,
     administrativeLevel,
+    administrativeSource: "geo.api.gouv.fr/communes",
     administrativeCode: code,
     departmentCode,
     departmentName,

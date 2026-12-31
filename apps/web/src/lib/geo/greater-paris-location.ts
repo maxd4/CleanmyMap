@@ -96,6 +96,33 @@ function hasMatchingDepartmentPrefix(code: string, departmentCode: string): bool
   return code.startsWith(departmentCode);
 }
 
+function hasTrustedAdministrativeSource(suggestion: GeoAddressSuggestion): boolean {
+  return Boolean(suggestion.administrativeLevel)
+    && suggestion.administrativeSource === "geo.api.gouv.fr/communes"
+    && suggestion.kind === suggestion.administrativeLevel
+    && Boolean(suggestion.label.trim());
+}
+
+function hasValidAdministrativeCodes(suggestion: GeoAddressSuggestion): boolean {
+  const code = suggestion.administrativeCode?.trim() ?? "";
+  const departmentCode = suggestion.departmentCode?.trim() ?? "";
+  return /^\d{5}$|^2[AB]\d{3}$/.test(code)
+    && /^(?:\d{2,3}|2[AB])$/.test(departmentCode)
+    && Boolean(suggestion.departmentName?.trim())
+    && hasMatchingDepartmentPrefix(code, departmentCode)
+}
+
+function hasQualifiedAdministrativeIdentity(
+  suggestion: GeoAddressSuggestion,
+  requestedLevel: TerritoryLocationLevel | "any",
+  country: CountryCode,
+): boolean {
+  return country === DEFAULT_COUNTRY_CODE
+    && hasTrustedAdministrativeSource(suggestion)
+    && hasValidAdministrativeCodes(suggestion)
+    && (requestedLevel === "any" || requestedLevel === suggestion.administrativeLevel);
+}
+
 function buildAdministrativeSelection(
   suggestion: GeoAddressSuggestion,
   requestedLevel: TerritoryLocationLevel | "any",
@@ -105,10 +132,7 @@ function buildAdministrativeSelection(
   const code = suggestion.administrativeCode?.trim() ?? "";
   const departmentCode = suggestion.departmentCode?.trim() ?? "";
   const departmentName = suggestion.departmentName?.trim() ?? "";
-  if (country !== DEFAULT_COUNTRY_CODE || !level || suggestion.kind !== level || !/^\d{5}$|^2[AB]\d{3}$/.test(code)
-    || !/^(?:\d{2,3}|2[AB])$/.test(departmentCode) || !departmentName
-    || !hasMatchingDepartmentPrefix(code, departmentCode)) return null;
-  if (requestedLevel !== "any" && requestedLevel !== level) return null;
+  if (!hasQualifiedAdministrativeIdentity(suggestion, requestedLevel, country) || !level) return null;
 
   const postalCode = suggestion.postalCodes?.find((value) => /^\d{5}$/.test(value));
   if (level === "commune") {
@@ -160,9 +184,9 @@ export function filterSuggestionsForLevel(
     const selection = buildAdministrativeSelection(item, "any", DEFAULT_COUNTRY_CODE);
     if (!selection || (selection.level !== acceptedLevel
       && !(allowArrondissementsForCommune && acceptedLevel === "commune" && selection.level === "arrondissement"))) return false;
-    const code = item.administrativeCode ?? "";
-    if (seenCodes.has(code)) return false;
-    seenCodes.add(code);
+    const identity = `${selection.level}:${selection.administrativeCode}`;
+    if (seenCodes.has(identity)) return false;
+    seenCodes.add(identity);
     return true;
   });
 }

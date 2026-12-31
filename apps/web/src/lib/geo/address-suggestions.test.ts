@@ -16,11 +16,21 @@ describe("geographic address suggestions", () => {
       ...suggestion("Montévrain", "Montévrain", 48.87),
       kind: "commune",
       administrativeLevel: "commune",
+      administrativeSource: "geo.api.gouv.fr/communes",
       administrativeCode: "77307",
       departmentCode: "77",
       departmentName: "Seine-et-Marne",
       postalCodes: ["77144"],
     })).toBe(true);
+    expect(isGeoAddressSuggestion({
+      ...suggestion("Montévrain", "Montévrain", 48.87),
+      kind: "commune",
+      administrativeLevel: "commune",
+      administrativeSource: "user-supplied",
+      administrativeCode: "77307",
+      departmentCode: "77",
+      departmentName: "Seine-et-Marne",
+    })).toBe(false);
     expect(isGeoAddressSuggestion(suggestion("Rue de Rivoli", "Rue de Rivoli", 48.85))).toBe(true);
   });
 

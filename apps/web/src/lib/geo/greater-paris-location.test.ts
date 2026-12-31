@@ -22,6 +22,7 @@ const parisArrondissement = {
   subtitle: "Arrondissement municipal · Code INSEE 75111 · Département Paris (75)",
   kind: "arrondissement" as const,
   administrativeLevel: "arrondissement" as const,
+  administrativeSource: "geo.api.gouv.fr/communes" as const,
   administrativeCode: "75111",
   departmentCode: "75",
   departmentName: "Paris",
@@ -36,6 +37,7 @@ function commune(label: string, administrativeCode: string, postalCode: string, 
     subtitle: `Commune · Code INSEE ${administrativeCode} · Code postal ${postalCode} · Département ${departmentName} (${departmentCode})`,
     kind: "commune" as const,
     administrativeLevel: "commune" as const,
+    administrativeSource: "geo.api.gouv.fr/communes" as const,
     administrativeCode,
     departmentCode,
     departmentName,
@@ -66,6 +68,7 @@ describe("greater-paris-location", () => {
   it("requires source-qualified administrative metadata at selection", () => {
     expect(buildSelectionFromSuggestion("commune", suggestion, "", null)).toBeNull();
     expect(buildCompactSelectionFromSuggestion(suggestion)).toBeNull();
+    expect(buildCompactSelectionFromSuggestion({ ...commune("Montévrain", "77307", "77144"), administrativeSource: undefined })).toBeNull();
     expect(buildCompactSelectionFromSuggestion(parisArrondissement)).toMatchObject({
       level: "arrondissement",
       label: "Paris 11e arrondissement",
@@ -93,11 +96,13 @@ describe("greater-paris-location", () => {
 
   it("rejects POIs, streets, incomplete metadata, and mismatched administrative levels", () => {
     const poi = { ...commune("Montévrain", "77307", "77144"), kind: "poi" as const };
+    const placeWithCopiedTerritoryMetadata = { ...commune("Église Saint-Jean, Montévrain", "77307", "77144"), kind: "poi" as const };
     const noDepartment = { ...commune("Montévrain", "77307", "77144"), departmentName: "" };
     const wrongLevel = { ...parisArrondissement, administrativeLevel: "commune" as const };
     const street = { ...suggestion, kind: "street" as const, label: "Rue de Montévrain" };
-    expect(filterSuggestionsForLevel([poi, noDepartment, wrongLevel, street], "commune")).toEqual([]);
+    expect(filterSuggestionsForLevel([poi, placeWithCopiedTerritoryMetadata, noDepartment, wrongLevel, street], "commune")).toEqual([]);
     expect(buildCompactSelectionFromSuggestion(poi)).toBeNull();
+    expect(buildCompactSelectionFromSuggestion(placeWithCopiedTerritoryMetadata)).toBeNull();
   });
 
   it("keeps the selected foreign country on a generic territory suggestion", () => {
