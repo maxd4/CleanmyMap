@@ -12,7 +12,6 @@ const state = vi.hoisted(() => ({
   updateMobileActivityStatus: vi.fn(),
   updateMobileDisplayNameMode: vi.fn(),
   updateMobileNotificationPreferences: vi.fn(),
-  requestMobileAccountDeletion: vi.fn(),
 }))
 
 vi.mock('../features/account/mobile-account-service', () => ({
@@ -22,7 +21,6 @@ vi.mock('../features/account/mobile-account-service', () => ({
   updateMobileActivityStatus: state.updateMobileActivityStatus,
   updateMobileDisplayNameMode: state.updateMobileDisplayNameMode,
   updateMobileNotificationPreferences: state.updateMobileNotificationPreferences,
-  requestMobileAccountDeletion: state.requestMobileAccountDeletion,
 }))
 
 import { useAccountController } from '../features/account/use-account-controller'
@@ -63,7 +61,6 @@ describe('mobile account controller runtime', () => {
     state.updateMobileActivityStatus.mockReset().mockResolvedValue({ activityStatus: 'inactive' })
     state.updateMobileDisplayNameMode.mockReset().mockResolvedValue({ displayNameMode: 'pseudo', displayName: 'ada' })
     state.updateMobileNotificationPreferences.mockReset().mockResolvedValue({ informationalEnabled: false, actionRemindersEnabled: true, mutedInformationActionIds: [] })
-    state.requestMobileAccountDeletion.mockReset().mockResolvedValue({ status: 'queued', requestId: 'deletion-1', notificationStatus: 'sent', deletionProcessed: false, message: 'Demande enregistrée.' })
   })
 
   it('hydrates initial account data and rejects an incomplete profile without a mutation', async () => {
@@ -114,13 +111,4 @@ describe('mobile account controller runtime', () => {
     expect(state.loadMobileAccount).toHaveBeenCalled()
   })
 
-  it('submits the explicit deletion confirmation request and clears the local confirmation', async () => {
-    const { getController } = await renderController()
-    await act(async () => { getController().setDeletionConfirmation('SUPPRIMER MON COMPTE'); await Promise.resolve() })
-    await act(async () => { await getController().sendDeletionRequest() })
-    expect(state.requestMobileAccountDeletion).toHaveBeenCalledWith('SUPPRIMER MON COMPTE')
-    expect(getController().deletionRequestId).toBe('deletion-1')
-    expect(getController().deletionNotificationStatus).toBe('sent')
-    expect(getController().deletionConfirmation).toBe('')
-  })
 })

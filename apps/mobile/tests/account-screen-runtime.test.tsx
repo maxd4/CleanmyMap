@@ -14,13 +14,17 @@ const state = vi.hoisted(() => ({
   updateMobileActivityStatus: vi.fn(),
   updateMobileDisplayNameMode: vi.fn(),
   updateMobileNotificationPreferences: vi.fn(),
-  requestMobileAccountDeletion: vi.fn(),
+  prepareMobileAccountErasureRequest: vi.fn(),
+  confirmMobileAccountErasureRequest: vi.fn(),
+  cancelMobileAccountErasureRequest: vi.fn(),
+  reverify: vi.fn(),
   alert: vi.fn(),
 }))
 
 vi.mock('react-native', () => ({
   ActivityIndicator: nativeComponent('ActivityIndicator'),
   Alert: { alert: state.alert },
+  Modal: nativeComponent('Modal'),
   StyleSheet: { create: (styles: unknown) => styles },
   Text: nativeComponent('Text'),
   TextInput: nativeComponent('TextInput'),
@@ -39,6 +43,7 @@ vi.mock('lucide-react-native', () => ({
   Clock3: nativeComponent('Icon'),
   UserRound: nativeComponent('Icon'),
 }))
+vi.mock('@clerk/expo', () => ({ useReverification: state.reverify }))
 vi.mock('../features/account/emergency-contact', () => ({ EmergencyContactPanel: () => React.createElement('EmergencyContactPanel') }))
 vi.mock('../features/notifications/notification-inbox-screen', () => ({ NotificationInboxScreen: ({ ownerId }: { ownerId: string }) => React.createElement('NotificationInboxScreen', { ownerId }) }))
 vi.mock('../features/account/mobile-account-service', () => ({
@@ -48,7 +53,9 @@ vi.mock('../features/account/mobile-account-service', () => ({
   updateMobileActivityStatus: state.updateMobileActivityStatus,
   updateMobileDisplayNameMode: state.updateMobileDisplayNameMode,
   updateMobileNotificationPreferences: state.updateMobileNotificationPreferences,
-  requestMobileAccountDeletion: state.requestMobileAccountDeletion,
+  prepareMobileAccountErasureRequest: state.prepareMobileAccountErasureRequest,
+  confirmMobileAccountErasureRequest: state.confirmMobileAccountErasureRequest,
+  cancelMobileAccountErasureRequest: state.cancelMobileAccountErasureRequest,
 }))
 vi.mock('../features/territorial-legends/mobile-territorial-legends-service', () => ({
   loadMobileTerritorialLegendConsent: vi.fn(async () => ({ status: 'ok', enabled: false, ageBand: 'unknown', activatedAt: null, revokedAt: null })),
@@ -106,7 +113,10 @@ describe('mobile account screen runtime', () => {
     state.updateMobileActivityStatus.mockReset().mockResolvedValue({ activityStatus: 'inactive' })
     state.updateMobileDisplayNameMode.mockReset().mockResolvedValue({ displayNameMode: 'pseudo', displayName: 'ada' })
     state.updateMobileNotificationPreferences.mockReset().mockResolvedValue({ informationalEnabled: false, actionRemindersEnabled: true, mutedInformationActionIds: [] })
-    state.requestMobileAccountDeletion.mockReset().mockResolvedValue({ status: 'queued', requestId: 'deletion-1', notificationStatus: 'sent', deletionProcessed: false, message: 'Demande enregistrée.' })
+    state.prepareMobileAccountErasureRequest.mockReset().mockResolvedValue({ token: 'challenge-token', expiresAt: '2027-01-01T00:10:00.000Z', operation: 'account_erasure_request' })
+    state.confirmMobileAccountErasureRequest.mockReset().mockResolvedValue({ status: 'queued', requestId: 'deletion-1', notificationStatus: 'sent', deletionProcessed: false, message: 'Demande enregistrée.' })
+    state.cancelMobileAccountErasureRequest.mockReset().mockResolvedValue({ cancelled: true, requestId: 'deletion-1', deletionProcessed: false })
+    state.reverify.mockReset().mockImplementation((operation: () => Promise<unknown>) => operation)
     state.alert.mockReset()
   })
 
@@ -176,26 +186,21 @@ describe('mobile account screen runtime', () => {
     expect(onOpenWeb).toHaveBeenCalledWith('/contact')
   })
 
-  it('requires exact deletion confirmation, confirms natively and supports sign-out cancellation', async () => {
-    const onSignOut = vi.fn()
-    const { renderer } = await renderScreen(vi.fn(), onSignOut)
+  it('shows distinct information and confirmation surfaces and states that submission did not delete the account', async () => {
+    const { renderer } = await renderScreen()
     await act(async () => { await callTestHandler(findButton(renderer, 'À propos et informations légales'), 'onPress'); await settle() })
-    const deletion = renderer.root.findByProps({ accessibilityLabel: 'Confirmation de suppression du compte' })
-    const request = findButton(renderer, 'Demander la suppression')
-    expect(testProp<boolean>(request, 'disabled')).toBe(true)
-    await act(async () => { callTestHandler(deletion, 'onChangeText', 'SUPPRIMER MON COMPTE'); await settle() })
-    expect(testProp<boolean>(findButton(renderer, 'Demander la suppression'), 'disabled')).toBe(false)
-    await act(async () => { await callTestHandler(findButton(renderer, 'Demander la suppression'), 'onPress') })
-    const deletionButtons = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    expect(state.alert).toHaveBeenCalledWith('Confirmer la demande', expect.any(String), expect.any(Array))
-    await act(async () => { deletionButtons.find((button) => button.text === 'Envoyer la demande')?.onPress?.(); await settle() })
-    expect(state.requestMobileAccountDeletion).toHaveBeenCalledWith('SUPPRIMER MON COMPTE')
-    expect(renderer.root.findAll((node) => textContent(node).includes('Demande enregistrée : deletion-1'))).not.toHaveLength(0)
-
-    await act(async () => { await callTestHandler(findButton(renderer, 'SE DÉCONNECTER'), 'onPress') })
-    const signOutButtons = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    await act(async () => { signOutButtons.find((button) => button.text === 'Annuler')?.onPress?.() })
-    expect(onSignOut).not.toHaveBeenCalled()
+    await act(async () => { await callTestHandler(findButton(renderer, 'Supprimer mon compte'), 'onPress') })
+    expect(renderer.root.findAll((node) => String(node.type) === 'Modal' && testProp<boolean>(node, 'visible') === true)).toHaveLength(1)
+    expect(renderer.root.findAll((node) => textContent(node).includes('rapports générés'))).not.toHaveLength(0)
+    await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress'); await settle() })
+    const confirmationInput = renderer.root.findByProps({ accessibilityLabel: 'Phrase de confirmation' })
+    expect(testProp<boolean>(confirmationInput, 'autoFocus') === true).toBe(false)
+    expect(state.prepareMobileAccountErasureRequest).toHaveBeenCalledOnce()
+    expect(testProp<boolean>(findButton(renderer, 'Envoyer la demande'), 'disabled')).toBe(true)
+    await act(async () => { callTestHandler(confirmationInput, 'onChangeText', 'SUPPRIMER MON COMPTE'); await settle() })
+    await act(async () => { await callTestHandler(findButton(renderer, 'Envoyer la demande'), 'onPress'); await settle() })
+    expect(state.confirmMobileAccountErasureRequest).toHaveBeenCalledWith('SUPPRIMER MON COMPTE', 'challenge-token')
+    expect(renderer.root.findAll((node) => textContent(node).includes('Suppression effectuée : non'))).not.toHaveLength(0)
   })
 
   it('covers empty server collections, optional values and every legal web destination', async () => {
@@ -221,7 +226,7 @@ describe('mobile account screen runtime', () => {
     }
   })
 
-  it('keeps mutation controls disabled while a server update is pending and displays failed deletion notification', async () => {
+  it('keeps mutation controls disabled while a server update is pending', async () => {
     let resolveRole!: (value: unknown) => void
     state.updateMobileActiveRole.mockReturnValueOnce(new Promise((resolve) => { resolveRole = resolve }))
     const { renderer } = await renderScreen()
@@ -230,14 +235,6 @@ describe('mobile account screen runtime', () => {
     resolveRole({ role: 'benevole', activeRole: 'scientifique', activeProfile: 'scientifique' })
     await act(async () => { await settle() })
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'À propos et informations légales'), 'onPress'); await settle() })
-    state.requestMobileAccountDeletion.mockResolvedValueOnce({ status: 'queued', requestId: 'deletion-2', notificationStatus: 'failed', deletionProcessed: false, message: 'Traitement manuel requis.' })
-    const confirmation = renderer.root.findByProps({ accessibilityLabel: 'Confirmation de suppression du compte' })
-    await act(async () => { callTestHandler(confirmation, 'onChangeText', 'SUPPRIMER MON COMPTE'); await settle() })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Demander la suppression'), 'onPress') })
-    const buttons = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    await act(async () => { buttons.find((button) => button.text === 'Envoyer la demande')?.onPress?.(); await settle() })
-    expect(renderer.root.findAll((node) => textContent(node).includes('en échec, traitement manuel requis'))).not.toHaveLength(0)
   })
 
   it('expires the session on an unauthorized account load', async () => {

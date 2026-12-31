@@ -125,15 +125,29 @@ export async function updateMobileNotificationPreferences(payload: {
   })
 }
 
-export async function requestMobileAccountDeletion(confirmation: string) {
+export async function prepareMobileAccountErasureRequest() {
+  return mobileRequest<{ token: string; expiresAt: string; operation: 'account_erasure_request' }>(
+    '/api/account/deletion-request/prepare',
+    { method: 'POST', body: JSON.stringify({ operation: 'account_erasure_request' }) },
+  )
+}
+
+export async function confirmMobileAccountErasureRequest(confirmation: string, token: string) {
   return mobileRequest<{
     status: 'queued'
     requestId: string
-    notificationStatus: 'sent' | 'failed'
+    notificationStatus: 'sent' | 'failed' | 'not_retried'
     deletionProcessed: false
     message: string
-  }>('/api/mobile/account/deletion-request', {
+  }>('/api/account/deletion-request/confirm', {
     method: 'POST',
-    body: JSON.stringify({ confirmation }),
+    body: JSON.stringify({ confirmation, token }),
   })
+}
+
+export async function cancelMobileAccountErasureRequest(token: string) {
+  return mobileRequest<{ cancelled: boolean; requestId: string | null; deletionProcessed: false }>(
+    '/api/account/deletion-request/cancel',
+    { method: 'POST', body: JSON.stringify({ token }) },
+  )
 }

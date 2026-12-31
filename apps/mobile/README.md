@@ -322,13 +322,16 @@ conception. Chaque point reçoit aussi un `client_point_id` avant
 l'envoi direct ; le même identifiant est conservé dans le buffer et lors du
 rejeu, avec une unicité par mission côté PostgreSQL pour absorber une perte
 d'acquittement sans doublon.
-Dans `Compte > À propos et informations légales`, un utilisateur connecté peut
-confirmer une demande de suppression. La route mobile authentifie le Bearer
-Clerk, limite les abus et enregistre la demande dans `contact_requests` avec un
-identifiant. `notificationStatus=failed` signifie que la demande existe mais
-que la notification doit être reprise ; `deletionProcessed=false` reste affiché
-tant qu'aucun traitement RGPD effectif n'est confirmé. Après désinstallation,
-la même demande reste accessible depuis `/contact` sur le web.
+Dans Compte, une personne connectée suit trois surfaces distinctes pour
+préparer puis confirmer une demande de suppression. Le client Mobile emploie
+les mêmes routes serveur que le Web ; un jeton à durée limitée est lié au
+compte, à la session et à l'opération, et la confirmation requiert une
+réauthentification Clerk récente. L'état durable est enregistré par le
+serveur ; `contact_requests` sert à la notification. `notificationStatus`
+décrit uniquement cette notification et `deletionProcessed=false` signifie
+qu'aucune suppression n'a été effectuée. Une demande encore `requested` peut
+être annulée. Après désinstallation ou sans accès au compte, `/contact` reste
+disponible sur le Web. Le verrou d'effacement réel reste actif.
 Pendant une mission active, le bénévole peut confirmer l'ouverture d'un appel
 vers ce contact ou vers le 112 via `tel:` ; aucune position n'est envoyée
 automatiquement.

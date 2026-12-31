@@ -5,8 +5,10 @@ const requestMock = vi.hoisted(() => vi.fn())
 vi.mock('../shared/lib/mobile-api-client', () => ({ mobileRequest: requestMock }))
 
 import {
+  cancelMobileAccountErasureRequest,
+  confirmMobileAccountErasureRequest,
   loadMobileAccount,
-  requestMobileAccountDeletion,
+  prepareMobileAccountErasureRequest,
   updateMobileAccountProfile,
   updateMobileActiveRole,
   updateMobileActivityStatus,
@@ -49,14 +51,13 @@ describe('mobile account service', () => {
     expect(requestMock).toHaveBeenNthCalledWith(3, '/api/notifications/preferences', { method: 'PATCH', body: JSON.stringify({ informationalEnabled: false }) })
   })
 
-  it('submits deletion as a queued non-destructive request and preserves its identifier', async () => {
-    const result = { status: 'queued', requestId: 'request-1', notificationStatus: 'failed', deletionProcessed: false, message: 'Demande enregistrée.' }
-    requestMock.mockResolvedValue(result)
+  it('uses the shared prepare, confirm and cancel request contract', async () => {
+    await prepareMobileAccountErasureRequest()
+    await confirmMobileAccountErasureRequest('SUPPRIMER MON COMPTE', 'challenge-token')
+    await cancelMobileAccountErasureRequest('challenge-token')
 
-    await expect(requestMobileAccountDeletion('SUPPRIMER MON COMPTE')).resolves.toEqual(result)
-    expect(requestMock).toHaveBeenCalledWith('/api/mobile/account/deletion-request', {
-      method: 'POST',
-      body: JSON.stringify({ confirmation: 'SUPPRIMER MON COMPTE' }),
-    })
+    expect(requestMock).toHaveBeenNthCalledWith(1, '/api/account/deletion-request/prepare', { method: 'POST', body: JSON.stringify({ operation: 'account_erasure_request' }) })
+    expect(requestMock).toHaveBeenNthCalledWith(2, '/api/account/deletion-request/confirm', { method: 'POST', body: JSON.stringify({ confirmation: 'SUPPRIMER MON COMPTE', token: 'challenge-token' }) })
+    expect(requestMock).toHaveBeenNthCalledWith(3, '/api/account/deletion-request/cancel', { method: 'POST', body: JSON.stringify({ token: 'challenge-token' }) })
   })
 })

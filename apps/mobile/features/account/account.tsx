@@ -11,6 +11,7 @@ import { TerritorialLegendConsentSetting } from '../territorial-legends/territor
 import { TerritorialLegendsScreen } from '../territorial-legends/territorial-legends-screen'
 import { useTerritorialLegendsController } from '../territorial-legends/use-territorial-legends-controller'
 import { ProgressionScreen } from './progression-screen'
+import { AccountErasureFlow } from './account-erasure-flow'
 
 type AccountProps = { onSignOut: () => void; onSessionExpired: () => void; onOpenWeb: (path: string) => void; onOpenPlanned?: (id: PlannedCapabilityId) => void }
 const ACCOUNT_SECTIONS: Array<{ id: AccountSection; label: string; description: string; icon: LucideIcon }> = [
@@ -39,11 +40,11 @@ function roleLabel(role: string) {
 export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPlanned }: AccountProps) {
   const {
     account, firstName, lastName, residence, work, loading, saving, error, message,
-    section, deletionConfirmation, deletionRequestId, deletionNotificationStatus,
-    setFirstName, setLastName, setResidence, setWork, setSection, setDeletionConfirmation,
+    section,
+    setFirstName, setLastName, setResidence, setWork, setSection,
     refresh: refreshAsync, saveProfile: saveProfileAsync, changeActiveRole: changeActiveRoleAsync,
     changeDisplayNameMode: changeDisplayNameModeAsync, changeActivityStatus: changeActivityStatusAsync,
-    changeNotification: changeNotificationAsync, sendDeletionRequest: sendDeletionRequestAsync,
+    changeNotification: changeNotificationAsync,
   } = useAccountController({ onSessionExpired })
   const territorialLegends = useTerritorialLegendsController({ ownerId: account?.identity.userId ?? null, shouldLoadOverview: section === 'territorialLegends', onSessionExpired })
 
@@ -55,20 +56,7 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
   const changeNotification = (field: 'informationalEnabled' | 'actionRemindersEnabled', value: boolean) => {
     void changeNotificationAsync(field, value).catch(() => undefined)
   }
-  const sendDeletionRequest = () => { void sendDeletionRequestAsync().catch(() => undefined) }
   const openPlanned = onOpenPlanned ?? (() => undefined)
-
-  function submitDeletionRequest() {
-    if (deletionConfirmation !== 'SUPPRIMER MON COMPTE' || saving) return
-    Alert.alert(
-      'Confirmer la demande',
-      'Cette demande sera enregistrée pour traitement. Elle ne supprime pas immédiatement votre compte ni vos données.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        { text: 'Envoyer la demande', style: 'destructive', onPress: () => void sendDeletionRequest() },
-      ],
-    )
-  }
 
   if (loading) return <View style={styles.state}><ActivityIndicator color="#34d399" /><Text style={styles.helper}>Chargement de votre compte…</Text></View>
   if (!account) return <View style={styles.state}><Text style={styles.error}>{error ?? 'Compte indisponible.'}</Text><TouchableOpacity style={styles.primaryButton} onPress={() => void refresh()} accessibilityRole="button"><Text style={styles.primaryLabel}>Réessayer</Text></TouchableOpacity></View>
@@ -166,17 +154,8 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
       <LinkButton label="Réseau CleanMyMap" onPress={() => onOpenWeb('/sections/annuaire')} />
       <LinkButton label="Groupes de discussion" onPress={() => onOpenWeb('/sections/messagerie')} />
       <PlannedCapabilityMenu ids={['discussions']} onOpen={openPlanned} />
-      <Text style={styles.helper}>La demande d’effacement passe par le workflow RGPD du site ; cette action ne supprime pas immédiatement le compte.</Text>
-      <View style={styles.deletionPanel}>
-        <Text style={styles.label}>Demander la suppression complète</Text>
-        <Text style={styles.helper}>Saisissez exactement SUPPRIMER MON COMPTE pour confirmer. La demande authentifiée est enregistrée avec un identifiant de suivi ; aucune suppression automatique n’est déclenchée.</Text>
-        <TextInput accessibilityLabel="Confirmation de suppression du compte" value={deletionConfirmation} onChangeText={setDeletionConfirmation} autoCapitalize="characters" placeholder="SUPPRIMER MON COMPTE" placeholderTextColor="#94a3b8" style={styles.input} />
-        <TouchableOpacity style={styles.dangerButton} disabled={saving || deletionConfirmation !== 'SUPPRIMER MON COMPTE'} onPress={submitDeletionRequest} accessibilityRole="button" accessibilityState={{ disabled: saving || deletionConfirmation !== 'SUPPRIMER MON COMPTE' }}>
-          <Text style={styles.dangerLabel}>{saving ? 'Enregistrement…' : 'Demander la suppression'}</Text>
-        </TouchableOpacity>
-        {deletionRequestId ? <Text style={styles.helper}>Demande enregistrée : {deletionRequestId}. Notification : {deletionNotificationStatus === 'sent' ? 'transmise' : 'en échec, traitement manuel requis'}. Suppression traitée : non confirmée.</Text> : null}
-        <LinkButton label="Demander après désinstallation via le site" onPress={() => onOpenWeb('/contact')} />
-      </View>
+      <AccountErasureFlow onSessionExpired={onSessionExpired} />
+      <LinkButton label="Demander après désinstallation via le site" onPress={() => onOpenWeb('/contact')} />
     </Card></SectionContent>
 
     <TouchableOpacity style={styles.signOutButton} onPress={() => Alert.alert('Se déconnecter ?', 'La session Clerk sera fermée sur cet appareil.', [{ text: 'Annuler', style: 'cancel' }, { text: 'Se déconnecter', style: 'destructive', onPress: onSignOut }])} accessibilityRole="button"><Text style={styles.signOutLabel}>SE DÉCONNECTER</Text></TouchableOpacity>

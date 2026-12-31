@@ -6,7 +6,6 @@ import {
   updateMobileActivityStatus,
   updateMobileDisplayNameMode,
   updateMobileNotificationPreferences,
-  requestMobileAccountDeletion,
   type MobileAccountPayload,
 } from './mobile-account-service'
 
@@ -34,9 +33,6 @@ export function useAccountController({ onSessionExpired }: AccountControllerProp
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [section, setSection] = useState<AccountSection>('profile')
-  const [deletionConfirmation, setDeletionConfirmation] = useState('')
-  const [deletionRequestId, setDeletionRequestId] = useState<string | null>(null)
-  const [deletionNotificationStatus, setDeletionNotificationStatus] = useState<'sent' | 'failed' | null>(null)
 
   const hydrate = useCallback((next: AccountData) => {
     setAccount(next)
@@ -124,19 +120,11 @@ export function useAccountController({ onSessionExpired }: AccountControllerProp
     )
   }
 
-  async function sendDeletionRequest() {
-    await runMutation(
-      () => requestMobileAccountDeletion(deletionConfirmation),
-      (result) => { setDeletionRequestId(result.requestId); setDeletionNotificationStatus(result.notificationStatus); setMessage(result.message); setDeletionConfirmation('') },
-      'La demande de suppression n’a pas pu être enregistrée.',
-    )
-  }
-
   return {
     account, firstName, lastName, residence, work, loading, saving, error, message,
-    section, deletionConfirmation, deletionRequestId, deletionNotificationStatus,
-    setFirstName, setLastName, setResidence, setWork, setSection, setDeletionConfirmation,
+    section,
+    setFirstName, setLastName, setResidence, setWork, setSection,
     refresh, saveProfile, changeActiveRole, changeDisplayNameMode, changeActivityStatus,
-    changeNotification, sendDeletionRequest,
+    changeNotification,
   }
 }
