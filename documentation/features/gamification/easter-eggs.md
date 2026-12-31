@@ -1,31 +1,34 @@
 # Contenu interactif optionnel lié à la gamification
 
-> **Statut documentaire : `FONDATIONS_IMPLÉMENTÉES_NON_CÂBLÉES`.** Les fondations techniques sont présentes dans le dépôt. La collection n’est pas montée dans un parcours produit ni exposée par une route publique ou la navigation.
+> **Statut documentaire : `FONDATIONS_IMPLÉMENTÉES_NON_CÂBLÉES`.** Les fondations techniques génériques sont présentes dans le dépôt. Le module n’est monté dans aucun parcours produit ni exposé par une route publique ou la navigation.
 
 > **Version publique minimale.** Ce fichier documente uniquement les invariants techniques, de sécurité, de gouvernance des coûts et de confidentialité. La conception produit détaillée et l’ensemble des contenus restent exclusivement dans la documentation privée locale, bloquée hors de Git.
 
 ## État des fondations
 
-- Le dépôt contient des déclencheurs progressifs génériques, un registre de quotas et un validateur strict de fixtures fictives.
-- Les schémas, le store et les RPC définissent l’introduction, la réclamation idempotente des clés de niveau et la validation finale côté serveur. Les routes correspondantes exigent une session authentifiée et appliquent une validation stricte, un rate limit et des réponses privées sans cache.
-- Le client HTTP, le hook de collection et les composants d’espace de quête sont disponibles en FR/EN avec les modes `exhaustif`, `minimaliste` et `sobre`. Ils ne sont montés dans aucune route produit.
-- La migration SQL a été publiée dans Git, mais elle n’a pas été exécutée dans un environnement local ni distant pendant cette intervention. Sa publication ne prouve pas l’état d’une base.
-- Le montage dans un parcours produit, avec son déclencheur et son emplacement validés, reste une étape ultérieure.
+- **Domaine & utilitaires (`apps/web/src/lib/gamification/quest/`)** : types, politiques, validation Zod stricte, store serveur, déclencheurs progressifs génériques, registre de quotas, validateur strict de fixtures et client HTTP typé.
+- **API authentifiées (`apps/web/src/app/api/gamification/quest/`)** : lecture de synthèse, déblocage d’indices, validation de découverte, marquage d’introduction, réclamation idempotente de clés de palier et soumission finale (session authentifiée, validation stricte, rate limit et `Cache-Control: private, no-store`).
+- **Composants UI non montés (`apps/web/src/components/sections/rubriques/gamification/quest/`)** : panneaux, dialogue, coquille de seconde étape, hook et espace de travail en FR/EN compatibles avec les modes `exhaustif`, `minimaliste` et `sobre`.
+- **Base de données (`apps/web/supabase/migrations/`)** : tables `server-only` et RPC atomiques idempotentes ; la convergence distante est suivie par le workflow dédié (`DB_SEMANTICS_NOT_EXECUTED` en local faute de Supabase/Docker local).
+- **Montage produit** : volontairement différé tant que la spécification privée, la configuration serveur et les arbitrages de déclenchement ne sont pas finalisés.
 
 ## 1. Principes d’architecture et de contrat gamification
 
 - **Périmètre** : module facultatif réservé aux comptes authentifiés ; aucun impact sur les visiteurs non connectés.
-- **Séparation des projections** :
-  - les éléments de ce module constituent une **collection séparée**, **hors `badgeTotal`** et **hors `/sections/leaderboard`** afin de ne jamais fausser les classements d’engagement terrain ;
-  - l’**XP** reste strictement **non dépensable** conformément au contrat CURRENT ; toute ressource éventuelle propre au module reste distincte, non achetable et sans lien avec un don ou un avantage de classement ;
+- **Séparation des projections et classements** :
+  - les éléments de ce module constituent une **collection séparée**, **hors `badgeTotal`** et **sans impact sur les classements d’engagement terrain** ;
+  - toute vue de classement éventuellement associée à ce module reste strictement **séparée** (onglet dédié agrégé affichant uniquement un compteur global, sans révéler le détail individuel des validations) ;
+  - l’**XP** reste strictement **non dépensable** conformément au contrat CURRENT ; toute ressource propre au module reste distincte, non achetable et sans lien avec un don ou un avantage de classement terrain ;
   - l’intégration s’appuie sur les propriétaires existants de la gamification (`server-only` / `service_role`), sans moteur parallèle ni seconde source d’AuthZ.
 - **Confidentialité des réponses** : `/api/gamification/me` et les routes associées ne doivent jamais exposer d’éléments privés non débloqués. Les contenus débloqués sont restitués uniquement à la demande, pour le compte propriétaire authentifié.
+- **Surprises purement locales** : les interactions purement visuelles ou décoratives sans récompense persistante fonctionnent côté client sans écriture base de données ni notification.
 - **Accessibilité et design system** : cohérence avec [GAMIFICATION_BADGES_VISUAL_DIRECTION.md](../../design-system/GAMIFICATION_BADGES_VISUAL_DIRECTION.md), compatibilité avec les modes `exhaustif`, `minimaliste` et `sobre`, respect de `prefers-reduced-motion`, navigation clavier complète et prise en charge FR/EN.
 
 ## 2. Sécurité et anti-fuite
 
 - **Données sensibles hors dépôt et hors client** : définitions, textes, conditions et vérificateurs (empreintes/HMAC salés) résident exclusivement côté serveur (tables `server-only` sans accès direct `anon`/`authenticated` et/ou configuration serveur).
-- **Contrôles serveur** : chaque endpoint concerné exige une session authentifiée, une validation stricte des entrées, l’idempotence des mutations (transactions atomiques) et un rate-limit adapté.
+- **Contrôles serveur** : chaque endpoint concerné exige une session authentifiée, une validation stricte des entrées, l’idempotence des mutations (transactions atomiques), un rate-limit adapté et un échec fermé (`503`) si la configuration serveur est absente ou invalide.
+- **Intégrité des données** : aucun mécanisme ne doit inciter à contourner des permissions, accéder à des ressources privées ou créer de fausses données métier en production.
 - **Tests sans spoiler** : les tests unitaires et d’intégration utilisent exclusivement des fixtures fictives.
 - **Surfaces réservées** : toute page privée liée au module applique `ACCESS=PRIVATE`, `SEARCH=NOINDEX`, `CANONICAL=NONE`, `Cache-Control: private, no-store` et reste hors navigation publique, hors sitemap et hors `robots.txt`.
 
