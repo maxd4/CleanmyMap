@@ -141,6 +141,14 @@ autonome oubliée ou de monolithe simplement déplacé dans un helper.
 
 ## Tests de frontière
 
+Lorsqu'une route API est ajoutée ou supprimée, mettre à jour dans le même lot
+le contrat d'autorisation consommé par `api-boundary.test.ts` et justifier
+toute évolution de `scripts/vercel-api-routes-baseline.json`, vérifiée par
+`vercel-regression-gates.test.ts`. Exécuter ces deux tests ciblés avant
+`npm run publish:main`. Si une migration SQL change le sens d'une colonne ou
+d'une RPC, aligner ses consommateurs TypeScript dans le même lot ou le lot
+immédiatement suivant.
+
 Maintenir les tests AuthZ, de validation, d'erreur, de rate limiting et de
 frontière API lorsqu'une route évolue. Les invariants transversaux sont
 notamment couverts par :

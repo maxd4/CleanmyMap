@@ -133,8 +133,11 @@
         if (@($ChangedFiles | Where-Object { $_ -match '(^|/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$' }).Count -gt 0) {
             $criticalChecks += "scripts/checks/check-lockfile-policy.mjs"
         }
+        if (@($ChangedFiles | Where-Object { $_ -match '^apps/web/src/app/api/.*route\.ts$' }).Count -gt 0) {
+            $criticalChecks += "scripts/checks/check-api-route-registries.mjs"
+        }
         if ($criticalChecks.Count -eq 0) {
-            Write-SkippedGuardStep "candidate configuration security checks ($CandidateRef)" "no environment, workflow, or dependency configuration changed"
+            Write-SkippedGuardStep "candidate configuration and API route checks ($CandidateRef)" "no environment, workflow, dependency configuration, or API route changed"
             return
         }
 
