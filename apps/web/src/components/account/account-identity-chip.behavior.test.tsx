@@ -216,6 +216,17 @@ describe("AccountIdentityChip behavior", () => {
     expect(host.querySelector("#account-badges-menu-panel")).toBeNull();
   });
 
+  it("shows the IMU mark only for the server-projected owner identity", () => {
+    render(makeIdentity({ isImuOwner: true }));
+    expect(host.querySelector('[role="img"][aria-label="Repère IMU"]')).not.toBeNull();
+    expect(host.textContent).toContain("IMU");
+
+    act(() => root?.unmount());
+    host?.remove();
+    render(makeIdentity({ role: "benevole", activeRole: "benevole", activeProfile: "benevole", isImuOwner: false }));
+    expect(host.querySelector('[role="img"][aria-label="Repère IMU"]')).toBeNull();
+  });
+
   it("switches to an allowed inactive role and closes on the active role", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse([])));
     mocks.mutation.handleActiveRoleMutation.mockResolvedValue(undefined);
@@ -333,6 +344,25 @@ describe("MobileAccountMenu and shared controller behavior", () => {
       </div>
     );
   }
+
+  it("keeps the owner mark available in the opened mobile account menu", async () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    act(() => {
+      root = createRoot(host);
+      root.render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <SharedAccountHarness identity={makeIdentity({ isImuOwner: true })} />
+        </SWRConfig>,
+      );
+    });
+
+    expect(host.querySelectorAll('[role="img"][aria-label="Repère IMU"]')).toHaveLength(1);
+    act(() => {
+      host.querySelector<HTMLButtonElement>('button[aria-label="Menu du compte"]')?.click();
+    });
+    expect(document.body.querySelectorAll('[role="img"][aria-label="Repère IMU"]')).toHaveLength(2);
+  });
 
   it("mounts only one controller instance and one promotion-requests fetch across open/reopen and identity object changes", async () => {
     mocks.useActiveRoleMutationCalls = 0;

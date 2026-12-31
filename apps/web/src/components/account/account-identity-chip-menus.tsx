@@ -10,6 +10,7 @@ import { getProfileLabel, type AppProfile } from "@/lib/profiles";
 import { getAccountEvolutionLabel } from "./account-identity-chip.helpers";
 import { getRoleMenuGroups } from "./account-identity-chip.helpers";
 import { AccountEvolutionStatusLink } from "./account-evolution-status-link";
+import { ImuCrownMark } from "./imu-crown-mark";
 import { cn } from "@/lib/utils";
 import { useAccountIdentityController, type AccountIdentityController } from "./account-identity-controller";
 
@@ -223,7 +224,10 @@ export function MobileAccountMenuView({
         </button>
       )}
     >
-      <div className="mb-3 border-b border-white/12 pb-3">{accountHeader}</div>
+      <div className="mb-3 border-b border-white/12 pb-3">
+        {identity.isImuOwner ? <ImuCrownMark /> : null}
+        {accountHeader}
+      </div>
       {profileOptions.length > 0 ? (
         <AccountRoleMenuContent
           identity={identity}

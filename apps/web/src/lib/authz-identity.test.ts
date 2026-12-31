@@ -155,6 +155,18 @@ describe("server identity resolution", () => {
     );
   });
 
+  it("projects only the server-resolved owner state, never the configured owner identifier", async () => {
+    mocks.auth.mockResolvedValue({ userId: "owner" });
+    mocks.clerkClient.mockResolvedValue({
+      users: { getUser: vi.fn().mockResolvedValue(clerkUser({ id: "owner", publicMetadata: { role: "max" } })) },
+    });
+
+    await expect(getCurrentUserIdentity({ readOnly: true })).resolves.toMatchObject({
+      role: "max",
+      isImuOwner: true,
+    });
+  });
+
   it("does not resurrect a legacy territory after canonical preferences are cleared", async () => {
     mocks.auth.mockResolvedValue({ userId: "user-1" });
     mocks.clerkClient.mockResolvedValue({

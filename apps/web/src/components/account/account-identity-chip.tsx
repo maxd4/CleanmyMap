@@ -7,6 +7,7 @@ import {
   AccountBadgeMenu,
   AccountRoleMenu,
 } from "./account-identity-chip-menus";
+import { ImuCrownMark } from "./imu-crown-mark";
 export {
   MobileAccountMenu,
   MobileAccountMenuView,
@@ -41,6 +42,7 @@ export function AccountIdentityChipView({
 
   return (
     <div className="flex items-center gap-2">
+      {identity.isImuOwner ? <ImuCrownMark /> : null}
       <AccountRoleMenu
         identity={identity}
         locale={locale}

@@ -60,6 +60,8 @@ export type UserIdentity = {
   activeRole: ActiveRole;
   /** Navigation lens derived from activeRole. Never grants permissions. */
   activeProfile: AppProfile;
+  /** Neutral server projection for the private IMU owner mark; never an identifier. */
+  isImuOwner?: boolean;
   badges: AccountBadge[];
   locationPreference?: UserLocationPreference | null;
 };
@@ -194,6 +196,7 @@ async function buildDevBypassIdentity(devBypass: {
     role,
     activeRole: role,
     activeProfile: role,
+    isImuOwner: false,
     badges: mapBadgeIdsToBadges([getRoleBadgeId(role), getProfileBadgeId(role)]),
     locationPreference: null,
   };
@@ -216,6 +219,7 @@ function buildFallbackIdentity(userId: string): UserIdentity {
     role: resolvedRole,
     activeRole: resolvedRole,
     activeProfile: resolvedRole,
+    isImuOwner: false,
     badges: mapBadgeIdsToBadges([getRoleBadgeId(resolvedRole), getProfileBadgeId(resolvedRole)]),
     locationPreference: null,
   };
@@ -349,6 +353,7 @@ function buildResolvedIdentity(params: {
     role: resolvedRole,
     activeRole,
     activeProfile: activeRole,
+    isImuOwner: resolvedRole === "max",
     badges: resolveIdentityBadges(user, isAdmin, isMax, resolvedRole, activeRole),
     locationPreference: resolveIdentityLocationPreference(user),
   };
