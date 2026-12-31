@@ -61,7 +61,7 @@ describe("FeedbackSection", () => {
 
     expect(markup).toContain("Besoin d&#x27;un contact direct ?");
     expect(markup).toContain("Centre d&#x27;aide");
-    expect(markup).toContain("Soutenir le projet");
+    expect(markup).not.toContain("Soutenir le projet");
     expect(markup).toContain("Choisir un type de retour");
     expect(markup).toContain("/sections/feedback?type=bug&amp;source=feedback_discussion#bug");
     expect(markup).toContain("/sections/feedback?type=idea&amp;source=feedback_discussion#idea");

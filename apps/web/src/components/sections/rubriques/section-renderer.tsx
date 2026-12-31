@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import {
@@ -10,12 +9,10 @@ import {
 import { PendingSection } from "./shared";
 import { CmmSectionGroup } from "@/components/ui/cmm-section";
 import type { FeedbackSectionProps } from "./feedback/feedback-section.shared";
-import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import type { PublicSectionInitialData } from "@/lib/sections/public-section-snapshot-contract";
 
 type SectionRendererProps = {
   section: SectionRubriqueDefinition;
-  fundingOnParticipeUrl?: string;
   publicInitialData?: PublicSectionInitialData;
   initialSearchParams?: FeedbackSectionProps["initialSearchParams"];
 };
@@ -63,30 +60,6 @@ const ConnectSection = dynamic(() =>
   import("./connect-section").then((module) => module.ConnectSection),
 );
 
-function OpenDataFundingLink() {
-  const { locale } = useSitePreferences();
-  const fr = locale === "fr";
-
-  return (
-    <section className="rounded-[2rem] border border-violet-100 bg-white/90 p-6 shadow-[0_18px_54px_-42px_rgba(79,70,229,0.3)]">
-      <h2 className="text-2xl font-black tracking-tight text-[#2f1a78]">
-        {fr ? "Financement du projet" : "Project funding"}
-      </h2>
-      <p className="cmm-text-body cmm-text-primary mt-2 max-w-3xl">
-        {fr
-          ? "Le détail des besoins, contributions et usages du financement est présenté sur la page dédiée."
-          : "The dedicated page presents the details of funding needs, contributions and use."}
-      </p>
-      <Link
-        href="/sections/funding"
-        className="mt-4 inline-flex min-h-11 items-center rounded-full border border-violet-200 px-5 py-3 text-sm font-black uppercase tracking-[0.16em] text-violet-700 transition hover:border-violet-300 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-      >
-        {fr ? "Voir le financement" : "View funding"}
-      </Link>
-    </section>
-  );
-}
-
 export const FINALIZED_SECTION_RENDERERS = {
   feedback: (_fundingOnParticipeUrl, _publicInitialData, initialSearchParams) => (
     <FeedbackSection
@@ -100,14 +73,9 @@ export const FINALIZED_SECTION_RENDERERS = {
     <AnnuaireSection initialTab={initialSearchParams?.tab} />
   ),
   "open-data": () => (
-    <CmmSectionGroup>
-      <OpenDataSection />
-      <OpenDataFundingLink />
-    </CmmSectionGroup>
+    <CmmSectionGroup><OpenDataSection /></CmmSectionGroup>
   ),
-  funding: (fundingOnParticipeUrl?: string) => (
-    <FundingSection onParticipeUrl={fundingOnParticipeUrl} />
-  ),
+  funding: () => <FundingSection />,
   "trash-spotter": () => <TrashSpotterSection />,
   "rejoindre-une-action": () => <JoinFormSection />,
   recycling: (_fundingOnParticipeUrl, initialData) => (
@@ -138,7 +106,6 @@ export const FINALIZED_SECTION_RENDERERS = {
 
 export function SectionRenderer({
   section,
-  fundingOnParticipeUrl,
   publicInitialData,
   initialSearchParams,
 }: SectionRendererProps) {
@@ -155,10 +122,5 @@ export function SectionRenderer({
   const renderSection =
     FINALIZED_SECTION_RENDERERS[section.id as VisibleFinalizedSectionId];
 
-  const exposeFundingUrl =
-    section.id === "funding"
-      ? fundingOnParticipeUrl
-      : undefined;
-
-  return <>{renderSection(exposeFundingUrl, publicInitialData, initialSearchParams)}</>;
+  return <>{renderSection(undefined, publicInitialData, initialSearchParams)}</>;
 }

@@ -150,14 +150,6 @@ export const PROFILE_CTA_CONFIG: Record<Parcours, ProfileCtaConfig> = {
     },
     additionalActions: [
       {
-        href: "/sections/funding",
-        label: { fr: "Soutenir le projet", en: "Support the project" },
-        description: {
-          fr: "Découvrir les possibilités de mécénat",
-          en: "Explore sponsorship opportunities",
-        },
-      },
-      {
         href: REPORTS_ROUTE,
         label: { fr: "Consulter l'impact", en: "Review impact" },
         description: {

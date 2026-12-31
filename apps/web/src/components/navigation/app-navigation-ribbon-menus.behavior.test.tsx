@@ -167,7 +167,7 @@ describe("ribbon utility menus behavior", () => {
     expect(host.querySelector('[data-preferences-open="false"]')).not.toBeNull();
   });
 
-  it("keeps the four Feedback destinations, tracks clicks, and closes before navigation", () => {
+  it("keeps the three Feedback destinations, tracks clicks, and closes before navigation", () => {
     const onTrackNavigation = renderHarness();
     const feedbackTrigger = host.querySelector<HTMLButtonElement>('[aria-label="Menu Feedback"]')!;
 
@@ -181,13 +181,11 @@ describe("ribbon utility menus behavior", () => {
       "/sections/feedback#bug",
       "/sections/feedback#improvement",
       "/sections/feedback#collaboration",
-      "/sections/funding",
     ]);
     expect(links.map((link) => link.textContent?.trim())).toEqual([
       "Signaler un problème technique",
       "Proposer une idée ou suggestion",
       "Nous contacter",
-      "Soutenir CleanMyMap",
     ]);
     expect(links.every((link) => link.className.includes("min-h-10"))).toBe(true);
 

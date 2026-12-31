@@ -11,7 +11,7 @@ function readSource(fileName: string) {
 
 describe("top ribbon dropdown sizing contract", () => {
   it("keeps the role menu slightly narrower while preserving the viewport constraint", () => {
-    const source = readSource("../account/account-identity-chip.tsx");
+    const source = readSource("../account/account-identity-chip-menus.tsx");
 
     expect(source).toContain('w-[min(16rem,calc(100vw-1rem))]');
     expect(source).toContain("account-role-menu-panel");
@@ -28,12 +28,11 @@ describe("top ribbon dropdown sizing contract", () => {
     expect(source).toContain("Signaler un problème technique");
     expect(source).toContain("Proposer une idée ou suggestion");
     expect(source).toContain('label: "Nous contacter"');
-    expect(source).toContain('href: "/sections/funding"');
-    expect(source).toContain('label: "Soutenir CleanMyMap"');
+    expect(source).not.toContain('href: "/sections/funding"');
     expect(source).not.toContain("Nous contacter pour travailler ensemble");
   });
 
-  it("keeps the four Feedback destinations in their documented order", () => {
+  it("keeps the three Feedback destinations in their documented order", () => {
     const source = readSource("app-navigation-ribbon-menus.tsx");
     const feedbackLinksStart = source.indexOf("const FEEDBACK_LINKS = [");
     const feedbackLinksEnd = source.indexOf("  ] as const;", feedbackLinksStart);
@@ -42,13 +41,12 @@ describe("top ribbon dropdown sizing contract", () => {
       "Signaler un problème technique",
       "Proposer une idée ou suggestion",
       "Nous contacter",
-      "Soutenir CleanMyMap",
     ];
 
     expect(feedbackLinks).toContain('href: "/sections/feedback#bug"');
     expect(feedbackLinks).toContain('href: "/sections/feedback#improvement"');
     expect(feedbackLinks).toContain('href: "/sections/feedback#collaboration"');
-    expect(feedbackLinks).toContain('href: "/sections/funding"');
+    expect(feedbackLinks).not.toContain('href: "/sections/funding"');
 
     const labelPositions = labels.map((label) => feedbackLinks.indexOf(`label: "${label}"`));
     expect(labelPositions.every((position) => position >= 0)).toBe(true);
@@ -111,7 +109,7 @@ describe("top ribbon dropdown sizing contract", () => {
     const menusSource = readSource("app-navigation-ribbon-menus.tsx");
     const treeSource = readSource("app-navigation-tree-menu.tsx");
     const accountSource = readSource("app-navigation-ribbon-account.tsx");
-    const identitySource = readSource("../account/account-identity-chip.tsx");
+    const identitySource = readSource("../account/account-identity-chip-menus.tsx");
 
     expect(menusSource).toContain("hidden font-semibold min-[1440px]:inline");
     expect(menusSource).not.toContain("hidden font-semibold lg:inline");

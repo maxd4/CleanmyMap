@@ -1,4 +1,4 @@
-import { ArrowRight, Heart, Laptop, PackageCheck, ShieldCheck, Users } from "lucide-react";
+import { Heart, Laptop, PackageCheck, ShieldCheck, Users } from "lucide-react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmCard } from "@/components/ui/cmm-card";
 import {
@@ -6,15 +6,12 @@ import {
   FUNDING_CATEGORY_DESCRIPTIONS,
   FUNDING_CATEGORY_LABELS,
   formatFundingAmount,
-  resolveOnParticipeFundingDestination,
   type FundingCategory,
 } from "@/lib/funding/config";
 import type { useFundingPublicSummary } from "./use-funding-public-summary";
 
 type Locale = "fr" | "en";
 type FundingAggregate = NonNullable<ReturnType<typeof useFundingPublicSummary>["aggregate"]>;
-type FundingDestination = ReturnType<typeof resolveOnParticipeFundingDestination>;
-
 const ICONS = { equipment: PackageCheck, development: Laptop } satisfies Record<FundingCategory, typeof PackageCheck>;
 const USES: Record<FundingCategory, Record<Locale, string[]>> = {
   equipment: {
@@ -27,7 +24,7 @@ const USES: Record<FundingCategory, Record<Locale, string[]>> = {
   },
 };
 
-export function FundingCampaignCard({ fr, destination }: { fr: boolean; destination: FundingDestination }) {
+export function FundingCampaignCard({ fr }: { fr: boolean }) {
   return (
     <CmmCard as="section" tone="family" variant="default" size="lg" className="space-y-4" data-funding-campaign>
       <div className="flex items-start gap-3">
@@ -36,37 +33,11 @@ export function FundingCampaignCard({ fr, destination }: { fr: boolean; destinat
           <h2 className="text-xl font-bold cmm-text-primary">{fr ? "Contribuer au projet" : "Contribute to the project"}</h2>
           <p className="text-sm leading-relaxed cmm-text-primary">
             {fr
-              ? "Une contribution volontaire aide à financer les besoins de terrain et les coûts réels de fonctionnement. CleanMyMap est un projet étudiant actuellement porté par une personne physique ; son développement repose largement sur le bénévolat."
-              : "A voluntary contribution helps fund field needs and operating costs. CleanMyMap is a student project currently operated by an individual; development relies largely on volunteering."}
+              ? "Le financement en ligne par Stripe et la cagnotte OnParticipe sont désactivés sur ce site. Aucune nouvelle contribution financière n’est collectée ici."
+              : "Online funding through Stripe and the OnParticipe campaign are disabled on this site. No new financial contributions are collected here."}
           </p>
         </div>
       </div>
-      {destination.configured ? (
-        <div className="space-y-2">
-          <CmmButton href={destination.url} prefetch={false} tone="primary" width="wide">
-            {fr ? "Soutenir via OnParticipe" : "Support via OnParticipe"} <ArrowRight size={16} aria-hidden="true" />
-          </CmmButton>
-          <p className="text-sm cmm-text-primary">
-            {fr
-              ? "Cagnotte commune hébergée par OnParticipe. Le montant est choisi sur le site du fournisseur ; CleanMyMap ne traite pas le paiement."
-              : "Shared campaign hosted by OnParticipe. Choose the amount on the provider’s website; CleanMyMap does not process the payment."}
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-2 rounded-lg border border-[var(--cmm-surface-border)] p-3">
-          <p role="status" className="text-sm cmm-text-primary">
-            {fr ? "La cagnotte n’est pas accessible depuis cette page actuellement." : "The campaign is not accessible from this page at present."}
-          </p>
-          <CmmButton href="/contact" tone="secondary" size="sm">
-            {fr ? "Nous contacter pour contribuer" : "Contact us to contribute"}
-          </CmmButton>
-        </div>
-      )}
-      <p className="text-sm cmm-text-primary">
-        {fr
-          ? "La cagnotte OnParticipe est commune. Les besoins ci-dessous ne constituent pas une affectation des contributions par catégorie."
-          : "The OnParticipe campaign is shared. The needs below do not constitute earmarked contributions by category."}
-      </p>
     </CmmCard>
   );
 }
@@ -132,20 +103,20 @@ export function FundingTransparencyCard({
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1 rounded-lg border border-[var(--cmm-surface-border)] p-3">
-          <h3 className="text-sm font-semibold cmm-text-primary">{fr ? "Total net confirmé par Stripe" : "Net total confirmed by Stripe"}</h3>
+          <h3 className="text-sm font-semibold cmm-text-primary">{fr ? "Totaux historiques Stripe" : "Historical Stripe totals"}</h3>
           {total !== null
             ? <p className="text-2xl font-bold tabular-nums cmm-text-primary" data-funding-stripe-total>{formatFundingAmount(total, locale)}</p>
             : <p role="status" className="text-sm cmm-text-primary">{unavailable}</p>}
           <p className="text-sm cmm-text-primary">
             {fr
-              ? "Montants cumulés depuis le suivi Stripe (pas de période comptable distincte ni de date d’arrêté). Paiements confirmés moins remboursements enregistrés, hors frais de paiement et dépenses : ce montant n’est pas un solde disponible."
-              : "Cumulative totals since Stripe tracking began (no separate accounting period or closing date). Confirmed payments less recorded refunds, excluding payment fees and expenses: this is not an available balance."}
+              ? "Agrégats des opérations historiques encore suivies par Stripe, sans période comptable distincte ni date d’arrêté. Paiements confirmés moins remboursements enregistrés, hors frais et dépenses : ce montant n’est pas un solde disponible et aucune nouvelle collecte n’est proposée."
+              : "Aggregates for historical operations still tracked through Stripe, without a separate accounting period or closing date. Confirmed payments less recorded refunds, excluding fees and expenses: this is not an available balance, and no new collection is offered."}
           </p>
           {aggregate ? (
             <p className="text-sm cmm-text-primary" data-funding-updated-at>
               {formattedUpdatedAt
-                ? (fr ? `Dernière mise à jour des totaux Stripe : ${formattedUpdatedAt}` : `Stripe totals last updated: ${formattedUpdatedAt}`)
-                : (fr ? "Date de dernière mise à jour des totaux Stripe non renseignée." : "Stripe totals last update timestamp not provided.")}
+                ? (fr ? `Dernière mise à jour des agrégats historiques : ${formattedUpdatedAt}` : `Historical aggregates last updated: ${formattedUpdatedAt}`)
+                : (fr ? "Date de mise à jour des agrégats historiques non renseignée." : "Historical aggregate update timestamp not provided.")}
             </p>
           ) : null}
           {aggregateState === "error" ? (
@@ -155,12 +126,12 @@ export function FundingTransparencyCard({
           ) : null}
         </div>
         <div className="space-y-1 rounded-lg border border-[var(--cmm-surface-border)] p-3">
-          <h3 className="text-sm font-semibold cmm-text-primary">{fr ? "Contributions OnParticipe" : "OnParticipe contributions"}</h3>
-          <p className="text-sm font-semibold cmm-text-primary">{fr ? "Non intégrées aux totaux" : "Not included in totals"}</p>
+          <h3 className="text-sm font-semibold cmm-text-primary">{fr ? "Cagnotte OnParticipe" : "OnParticipe campaign"}</h3>
+          <p className="text-sm font-semibold cmm-text-primary">{fr ? "Désactivée" : "Disabled"}</p>
           <p className="text-sm cmm-text-primary">
             {fr
-              ? "Aucun montant OnParticipe n’est importé. Le financement global, les dépenses réalisées et la trésorerie ne sont donc pas calculés sur cette page."
-              : "No OnParticipe amount is imported. Overall funding, actual spending and cash balances are therefore not calculated here."}
+              ? "Aucun montant OnParticipe n’est importé aux agrégats historiques. Le financement global, les dépenses réalisées et la trésorerie ne sont donc pas calculés sur cette page."
+              : "No OnParticipe amounts are included in the historical aggregates. Overall funding, actual spending and cash balances are not calculated on this page."}
           </p>
         </div>
       </div>
@@ -222,8 +193,8 @@ export function FundingTermsCard({ fr }: { fr: boolean }) {
       </p>
       <p className="text-sm cmm-text-primary">
         {fr
-          ? "La confirmation ou le reçu Stripe n’est pas un reçu fiscal. CleanMyMap n’annonce ni réduction fiscale ni mécénat fiscal."
-          : "A Stripe confirmation or receipt is not a tax receipt. CleanMyMap does not advertise tax relief or tax-deductible sponsorship."}
+          ? "Aucun reçu fiscal n’a été délivré. Une confirmation ou un reçu technique Stripe n’est pas un reçu fiscal ; aucune réduction fiscale ni aucun mécénat fiscal ne sont annoncés."
+          : "No tax receipt has been issued. A Stripe confirmation or technical receipt is not a tax receipt; no tax relief or tax-deductible sponsorship is advertised."}
       </p>
       <CmmButton href="/conditions-generales-utilisation" tone="tertiary" size="sm">
         {fr ? "Conditions d’utilisation" : "Terms of use"}

@@ -24,7 +24,7 @@ const EXPECTED_PROFILE_ACTIONS: Record<AppProfile, readonly string[]> = {
   benevole: ["/actions/new", "/sections/rejoindre-une-action", "/actions/map", "/learn/comprendre"],
   coordinateur: ["/actions/new", DASHBOARD_ROUTE, "/sections/messagerie", "/reports"],
   scientifique: ["/reports", "/sections/open-data", "/methodologie", "/impressions/rapport"],
-  entreprise: [SPONSOR_PORTAL_ROUTE, "/sections/annuaire", "/sections/funding", "/reports"],
+  entreprise: [SPONSOR_PORTAL_ROUTE, "/sections/annuaire", "/reports"],
   elu: ["/sections/elus", "/reports", "/actions/map", "/impressions/rapport"],
   admin: [ADMIN_ROUTE, "/reports", DASHBOARD_ROUTE],
   max: [ADMIN_CONSOLE_ROUTE, ADMIN_ROUTE, DASHBOARD_ROUTE, "/impressions/rapport"],

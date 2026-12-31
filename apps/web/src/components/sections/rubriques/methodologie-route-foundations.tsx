@@ -153,8 +153,8 @@ const FOUNDATIONS: Partial<Record<string, MethodologyFoundation>> = {
     source: "04-reseau-discussions/open-data/open-data-README.md",
   },
   funding: {
-    data: { fr: "Besoins présentés, agrégats Stripe nets confirmés et lien externe OnParticipe lorsqu'il est configuré.", en: "Presented funding needs, confirmed net Stripe aggregates and an external OnParticipe link when configured." },
-    method: { fr: "Les flux de financement restent séparés : la cagnotte externe n'est ni importée ni additionnée aux agrégats Stripe. Les besoins présentés n'impliquent pas une affectation garantie.", en: "Funding flows remain separate: external fundraiser amounts are neither imported nor added to Stripe aggregates. Presented needs do not imply guaranteed allocation." },
+    data: { fr: "Besoins présentés et agrégats des opérations historiques Stripe ; aucune collecte en ligne n'est actuellement proposée.", en: "Presented needs and aggregates for historical Stripe operations; no online collection is currently offered." },
+    method: { fr: "Stripe Checkout et la cagnotte OnParticipe sont désactivés pour toute nouvelle collecte. Les agrégats historiques restent séparés et ne démontrent ni trésorerie disponible ni affectation garantie.", en: "Stripe Checkout and the OnParticipe campaign are disabled for new collections. Historical aggregates remain separate and do not demonstrate available cash or guaranteed allocation." },
     limits: { fr: "Un don ne constitue pas une quantité d'impact écologique et n'accorde aucun droit de modération. Les montants non suivis restent non renseignés.", en: "A donation is not a quantity of ecological impact and grants no moderation rights. Untracked amounts remain unknown." },
     source: "04-reseau-discussions/funding/funding-README.md",
   },

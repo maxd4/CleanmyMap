@@ -77,12 +77,3 @@ export function fundingAggregateFromRows(value: unknown): FundingAggregateRespon
     updatedAt: latestIsoTimestamp(timestamps),
   });
 }
-
-export type FundingReturnState = "pending" | "paid" | "partially_refunded" | "refunded" | "unavailable";
-
-export function parseFundingReturn(value: unknown): FundingReturnState {
-  const body = record(value);
-  if (body?.confirmed === false && body.state === "pending") return "pending";
-  if (body?.confirmed === true && (body.state === "paid" || body.state === "partially_refunded" || body.state === "refunded")) return body.state;
-  return "unavailable";
-}

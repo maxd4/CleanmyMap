@@ -5,7 +5,6 @@ import { SectionRenderer } from "@/components/sections/rubriques/section-rendere
 import { ClerkRequiredGate } from "@/components/ui/clerk-required-gate";
 import { getSafeAuthSession } from "@/lib/auth/safe-session";
 import { GovernancePage } from "@/components/sections/rubriques/governance-page";
-import { env } from "@/lib/env";
 import {
   getSectionRubriqueById,
   getSectionRouteParams,
@@ -111,10 +110,6 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
   if (section.id === "elus") return <GovernancePage searchParams={await searchParams} />;
 
   const accessMode = section.anonymousPresentation;
-  const fundingOnParticipeUrl =
-    section.id === "funding" || section.id === "open-data"
-      ? env.FUNDING_ONPARTICIPE_URL
-      : undefined;
   const publicInitialData = await loadPublicSectionInitialData(section.id);
 
   if (accessMode === "visible") {
@@ -124,7 +119,6 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
       <Suspense fallback={null}>
         <SectionRenderer
           section={section}
-          fundingOnParticipeUrl={fundingOnParticipeUrl}
           publicInitialData={publicInitialData}
           initialSearchParams={initialSearchParams}
         />
@@ -154,14 +148,12 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
         lockedPreview={
           <SectionRenderer
             section={section}
-            fundingOnParticipeUrl={fundingOnParticipeUrl}
             publicInitialData={publicInitialData}
           />
         }
       >
         <SectionRenderer
           section={section}
-          fundingOnParticipeUrl={fundingOnParticipeUrl}
           publicInitialData={publicInitialData}
         />
       </ClerkRequiredGate>
@@ -177,7 +169,6 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
       >
         <SectionRenderer
           section={section}
-          fundingOnParticipeUrl={fundingOnParticipeUrl}
           publicInitialData={publicInitialData}
         />
       </ClerkRequiredGate>
@@ -187,7 +178,6 @@ export default async function SectionPage({ params, searchParams }: SectionPageP
   return (
     <SectionRenderer
       section={section}
-      fundingOnParticipeUrl={fundingOnParticipeUrl}
       publicInitialData={publicInitialData}
     />
   );

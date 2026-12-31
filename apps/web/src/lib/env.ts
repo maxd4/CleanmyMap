@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { isHttpsUrl } from "@/lib/funding/config";
 
 const emptyToUndefined = (value: unknown) => {
   if (typeof value === "string" && value.trim().length === 0) {
@@ -36,11 +35,6 @@ const optionalUrl = z.preprocess((value) => {
   }
   return normalizeUrlCandidate(normalized);
 }, z.string().url().optional());
-
-const optionalHttpsUrl = z.preprocess(
-  emptyToUndefined,
-  z.string().trim().url().refine(isHttpsUrl, "URL must use HTTPS").optional(),
-);
 
 const optionalBoolean = z.preprocess((value) => {
   const normalized = emptyToUndefined(value);
@@ -79,8 +73,6 @@ const envSchema = z.object({
   NEXT_PUBLIC_SENTRY_ENVIRONMENT: z.enum(["production", "preview", "development"]).optional(),
   NEXT_PUBLIC_CONTACT_EMAIL: z.string().email().optional(),
   NEXT_PUBLIC_ENABLE_SUPABASE_CHAT_REALTIME: optionalBoolean,
-  FUNDING_ONPARTICIPE_URL: optionalHttpsUrl,
-
   CLERK_SECRET_KEY: z.string().optional(),
   CLERK_IMU_OWNER_USER_ID: z.string().optional(),
   CLERK_ALLOWED_PARTIES: z.string().optional(),

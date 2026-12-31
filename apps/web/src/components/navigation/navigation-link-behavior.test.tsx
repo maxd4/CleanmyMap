@@ -46,11 +46,11 @@ function propsOf<Props>(node: ReactTestInstance): Props {
 }
 
 const item: NavigationItem = {
-  id: "funding",
-  href: "/sections/funding",
-  label: { fr: "Soutenir CleanMyMap", en: "Support CleanMyMap" },
-  description: { fr: "Soutenir le projet", en: "Support the project" },
-  routeId: "funding",
+  id: "join-action",
+  href: "/sections/rejoindre-une-action",
+  label: { fr: "Rejoindre une action", en: "Join an action" },
+  description: { fr: "Participer sur le terrain", en: "Join field actions" },
+  routeId: "rejoindre-une-action",
 };
 
 const space: NavigationSpace = {
@@ -176,8 +176,8 @@ describe("navigation link activation", () => {
 
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(mocks.router.push).toHaveBeenCalledTimes(1);
-    expect(mocks.router.push).toHaveBeenCalledWith("/sections/funding");
-    expect(track).toHaveBeenCalledWith("/sections/funding", "Soutenir CleanMyMap", "network");
+    expect(mocks.router.push).toHaveBeenCalledWith("/sections/rejoindre-une-action");
+    expect(track).toHaveBeenCalledWith("/sections/rejoindre-une-action", "Rejoindre une action", "network");
     expect(renderer.root.findByProps({ "data-dropdown-open": "false" })).toBeTruthy();
     renderer.unmount();
   });
@@ -190,7 +190,7 @@ describe("navigation link activation", () => {
     propsOf<AnchorProps>(anchor(renderer)).onClick(event);
 
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
-    expect(mocks.router.push).toHaveBeenCalledWith("/sections/funding");
+    expect(mocks.router.push).toHaveBeenCalledWith("/sections/rejoindre-une-action");
     expect(track).toHaveBeenCalledTimes(1);
     renderer.unmount();
   });

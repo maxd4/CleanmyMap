@@ -3,7 +3,6 @@
 import {
   Bug,
   ChevronDown,
-  HandCoins,
   Lightbulb,
   MessageSquare,
   Settings2,
@@ -54,12 +53,6 @@ const FEEDBACK_LINKS = [
     label: "Nous contacter",
     icon: UsersRound,
     iconClassName: "text-emerald-300",
-  },
-  {
-    href: "/sections/funding",
-    label: "Soutenir CleanMyMap",
-    icon: HandCoins,
-    iconClassName: "text-cyan-300",
   },
 ] as const;
 

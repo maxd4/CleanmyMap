@@ -62,19 +62,17 @@ describe("composed Climate heading contract", () => {
     expect(compare).toContain('headingLevel="h2"');
   });
 
-  it("keeps Open Data primary and links to the dedicated Funding page", () => {
+  it("keeps Open Data separate from historical Funding", () => {
     const renderer = read("./section-renderer.tsx");
     const openData = read("./open-data-section.tsx");
     const funding = read("./funding-section.tsx");
 
     expect(renderer).toContain("<OpenDataSection />");
     const openDataRenderer = renderer.match(/"open-data": \(\) => \([\s\S]*?\n  \),\n  funding:/)?.[0] ?? "";
-    expect(openDataRenderer).toContain("<OpenDataFundingLink />");
+    expect(openDataRenderer).not.toContain("<OpenDataFundingLink />");
     expect(openDataRenderer).not.toContain("<FundingSection");
-    expect(renderer).toContain('href="/sections/funding"');
-    expect(renderer).toContain(
-      "funding: (fundingOnParticipeUrl?: string) => (\n    <FundingSection onParticipeUrl={fundingOnParticipeUrl} />",
-    );
+    expect(renderer).not.toContain('href="/sections/funding"');
+    expect(renderer).toContain("funding: () => <FundingSection />");
     expect(openData).toContain("<PageHeader");
     expect(funding).toContain("headingLevel={headingLevel}");
   });
@@ -160,11 +158,11 @@ describe("composed Climate heading contract", () => {
     expect(markup).not.toContain("data-dynamic-section");
   });
 
-  it("keeps private initial data and the funding capability on their owning renderers", () => {
+  it("keeps private initial data and historical funding on their owning renderers", () => {
     const annuaire = FINALIZED_SECTION_RENDERERS.annuaire(undefined, undefined, { tab: "map" }) as React.ReactElement<{ initialTab?: unknown }>;
-    const funding = FINALIZED_SECTION_RENDERERS.funding("/actions/new?source=funding") as React.ReactElement<{ onParticipeUrl?: string }>;
+    const funding = FINALIZED_SECTION_RENDERERS.funding() as React.ReactElement<{ onParticipeUrl?: string }>;
 
     expect(annuaire.props.initialTab).toBe("map");
-    expect(funding.props.onParticipeUrl).toBe("/actions/new?source=funding");
+    expect(funding.props.onParticipeUrl).toBeUndefined();
   });
 });

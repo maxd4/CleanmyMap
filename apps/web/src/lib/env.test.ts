@@ -144,12 +144,7 @@ describe("env configuration", { timeout: 30_000 }, () => {
     );
   });
 
-  it("requires HTTPS for funding URLs and valid email and enum values", async () => {
-    expect((await loadEnv({ FUNDING_ONPARTICIPE_URL: "https://funding.example.test/path" })).env.FUNDING_ONPARTICIPE_URL)
-      .toBe("https://funding.example.test/path");
-    await expect(loadEnv({ FUNDING_ONPARTICIPE_URL: "http://funding.example.test" })).rejects.toThrow(
-      "Invalid environment configuration: FUNDING_ONPARTICIPE_URL",
-    );
+  it("validates email and enum values", async () => {
     await expect(loadEnv({ CONTACT_EMAIL: "invalid-email" })).rejects.toThrow(
       "Invalid environment configuration: CONTACT_EMAIL",
     );

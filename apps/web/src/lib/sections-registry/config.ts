@@ -340,10 +340,10 @@ export const RUBRIQUE_REGISTRY = [
     kind: "section",
     anonymousPresentation: "visible",
     route: "/sections/funding",
-    label: { fr: "Soutenir CleanMyMap", en: "Support CleanMyMap" },
+    label: { fr: "Historique financier", en: "Funding history" },
     description: {
-      fr: "Contribuer aux actions terrain et au développement",
-      en: "Support field actions and development",
+      fr: "Consulter les agrégats financiers historiques et les formes d’aide non financières",
+      en: "Review historical financial aggregates and non-financial ways to help",
     },
     availability: "available",
     implementation: "finalized",
