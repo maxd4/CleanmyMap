@@ -407,5 +407,13 @@ function buildActionInsertRecord(
 
 export function buildActionInsertPayload(params: ActionInsertParams) {
   const { recordType, routeTopology } = resolveCreateActionRouteTopology(params.payload);
-  return buildActionInsertRecord(params, recordType, routeTopology, resolveInsertPreparationData(params, recordType, routeTopology));
+  return addCollaborationDeclaration(buildActionInsertRecord(params, recordType, routeTopology, resolveInsertPreparationData(params, recordType, routeTopology)), params.payload);
+}
+
+function addCollaborationDeclaration<T extends Record<string, unknown>>(
+  record: T,
+  payload: CreateActionPayload,
+): T & { cleanmymap_collaboration_declared: boolean } {
+  const declaration = payload.organizerType !== "spontaneous" && payload.cleanmymapCollaborationDeclared === true;
+  return { ...record, cleanmymap_collaboration_declared: declaration };
 }

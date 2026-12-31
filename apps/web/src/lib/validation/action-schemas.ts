@@ -434,6 +434,7 @@ const createActionContractSchema = z.object({
   organizationLink: organizationLinkSchema.optional(),
   type: z.enum(["action", "clean_place", "spot"]),
   source: z.string().min(1).max(80),
+  cleanmymapCollaborationDeclared: z.boolean().optional(),
   location: z.object({
     label: z.string().min(2).max(200),
     latitude: z.number().min(-90).max(90).optional(),

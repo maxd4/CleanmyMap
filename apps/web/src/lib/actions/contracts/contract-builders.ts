@@ -27,6 +27,7 @@ export type ActionContractCreatePayload = {
   organizationLink?: CreateActionPayload["organizationLink"];
   type: ActionRecordType;
   source: string;
+  cleanmymapCollaborationDeclared?: boolean;
   createdByClerkId?: string | null;
   location: {
     label: string;
@@ -179,9 +180,9 @@ function buildContractMetadata(
 /**
  * Prépare le payload pour la création d'un contrat via l'API.
  */
-export function toContractCreatePayload(
+function buildActionContractPayloadBase(
   payload: CreateActionPayload,
-): ActionContractCreatePayload {
+): Omit<ActionContractCreatePayload, "cleanmymapCollaborationDeclared"> {
   return {
     ...(payload.personalAiDeclarationId ? { personalAiDeclarationId: payload.personalAiDeclarationId } : {}),
     ...(payload.collectiveEnvironmentalLink ? { collectiveEnvironmentalLink: payload.collectiveEnvironmentalLink } : {}),
@@ -197,6 +198,13 @@ export function toContractCreatePayload(
     geometry: buildContractGeometry(payload),
     dates: buildContractDates(payload),
     metadata: buildContractMetadata(payload),
+  };
+}
+
+export function toContractCreatePayload(payload: CreateActionPayload): ActionContractCreatePayload {
+  return {
+    ...buildActionContractPayloadBase(payload),
+    cleanmymapCollaborationDeclared: payload.organizerType === "spontaneous" ? false : payload.cleanmymapCollaborationDeclared,
   };
 }
 
@@ -307,6 +315,7 @@ function buildNormalizedIdentityFields(
         ? undefined
         : payload.metadata.associationName),
     groupJoinEnabled: payload.metadata.groupJoinEnabled,
+    cleanmymapCollaborationDeclared: payload.cleanmymapCollaborationDeclared,
     accessMode: payload.metadata.accessMode ?? "public",
     actionPhase: payload.metadata.actionPhase ?? undefined,
     actionContext: payload.metadata.actionContext ?? undefined,

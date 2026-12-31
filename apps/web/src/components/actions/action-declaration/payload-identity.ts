@@ -102,6 +102,7 @@ export function buildCreateActionPayloadIdentityFields(
     actionContext: form.actionContext || undefined,
     schoolContextConfirmed: form.schoolContextConfirmed,
     groupJoinEnabled: form.groupJoinEnabled,
+    cleanmymapCollaborationDeclared: form.organizerType === "spontaneous" ? false : form.cleanmymapCollaborationDeclared,
     accessMode: form.accessMode,
     actionPhase: declarationMode === "quick" ? "pre_action" : "post_action_complete",
     actionDate: form.actionDate,

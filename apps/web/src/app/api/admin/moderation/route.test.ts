@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerActionFormScenario } from "./route.test.action-form-scenario";
 import { registerActionLifecycleScenarios } from "./route.test.action-lifecycle-scenarios";
 import { registerActionTransitionScenarios } from "./route.test.action-transition-scenarios";
@@ -142,6 +142,37 @@ describe("POST /api/admin/moderation", () => {
         cleaned_at: null,
       },
     });
+  });
+
+  it("confirms direct collaboration through the existing admin-only moderation route", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [{ confirmed_at: "2026-12-30T12:00:00Z" }], error: null });
+    getSupabaseAdminClientMock.mockReturnValue({ rpc });
+    const { POST } = await import("./route");
+    const response = await POST(new Request("http://localhost/api/admin/moderation", {
+      method: "POST",
+      body: JSON.stringify({ entityType: "action", id: "action-1", status: "approved", collaborationOperation: "confirm", confirmPhrase: "CONFIRMER MODERATION", reason: "Confirmation vérifiée", edits: {} }),
+    }));
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("moderate_action_cleanmymap_collaboration", expect.objectContaining({
+      p_action_id: "action-1", p_actor_clerk_id: "admin-1", p_operation: "confirm", p_reason: "Confirmation vérifiée",
+    }));
+    expect(appendAdminOperationAuditMock).toHaveBeenCalledTimes(1);
+    const auditEntry: unknown = appendAdminOperationAuditMock.mock.calls[0]?.[0];
+    expect(auditEntry).toMatchObject({ outcome: "success", details: { operation: "confirm_cleanmymap_collaboration" } });
+  });
+
+  it("rejects a non-admin collaboration confirmation before RPC or confirmation audit", async () => {
+    requireAdminAccessMock.mockResolvedValue({ ok: false, status: 403, code: "forbidden" });
+    const rpc = vi.fn();
+    getSupabaseAdminClientMock.mockReturnValue({ rpc });
+    const { POST } = await import("./route");
+    const response = await POST(new Request("http://localhost/api/admin/moderation", {
+      method: "POST",
+      body: JSON.stringify({ entityType: "action", id: "action-1", status: "approved", collaborationOperation: "confirm", confirmPhrase: "CONFIRMER MODERATION", reason: "Confirmation vérifiée", edits: {} }),
+    }));
+    expect(response.status).toBe(403);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(appendAdminOperationAuditMock).not.toHaveBeenCalled();
   });
 
   afterAll(() => {

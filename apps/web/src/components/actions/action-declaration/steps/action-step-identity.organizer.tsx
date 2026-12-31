@@ -400,7 +400,7 @@ export function ActionOrganizerSection({
   }
 
   function handleOrganizerTypeChange(nextType: FormState["organizerType"]) {
-    updateFields({ organizerType: nextType });
+    updateFields({ organizerType: nextType, ...(nextType === "spontaneous" ? { cleanmymapCollaborationDeclared: false } : {}) });
   }
 
   const renderProps = {

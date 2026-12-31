@@ -7,6 +7,7 @@ import { adminAccessErrorJsonResponse } from "@/lib/http/auth-responses";
 import {
   moderateAction,
 } from "./route.action";
+import { moderateActionCollaboration } from "./route.action-collaboration";
 import { moderateCleanPlace } from "./route.clean-place";
 import {
   MODERATION_CONFIRM_PHRASE,
@@ -127,6 +128,16 @@ async function executeModeration(value: PreparedModeration, userId: string, oper
 
   try {
     if (value.payload.entityType === "action") {
+      if (value.payload.collaborationOperation) {
+        return await moderateActionCollaboration({
+          supabase,
+          payload: value.payload,
+          operationId,
+          actorUserId: userId,
+          reason: value.reason,
+          appendAuditOnce,
+        });
+      }
       return await moderateAction({
         supabase,
         payload: value.payload,

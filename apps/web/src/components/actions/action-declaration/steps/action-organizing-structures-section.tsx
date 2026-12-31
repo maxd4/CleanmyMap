@@ -45,6 +45,7 @@ function buildOrganizerTypeUpdates(nextValue: string, form: FormState, legacyCou
     const currentTotal = resolvedTotal !== undefined && resolvedTotal > 0 ? resolvedTotal : 1;
     return {
       organizerType: nextType,
+      cleanmymapCollaborationDeclared: false,
       organizerTypeDrafts: form.organizerTypeDrafts,
       organizerId: null,
       organizerName: SPONTANEOUS_PENDING_ORGANIZER_LABEL,

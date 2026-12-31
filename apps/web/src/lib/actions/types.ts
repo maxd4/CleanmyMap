@@ -552,6 +552,7 @@ export type CreateActionPayload = {
   organizerAccounts?: string[];
   participantAccounts?: string[];
   groupJoinEnabled?: boolean;
+  cleanmymapCollaborationDeclared?: boolean;
   accessMode?: ActionAccessMode;
   actionPhase?: ActionPhase;
   preparationData?: ActionPreparationData | null;

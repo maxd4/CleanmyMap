@@ -240,6 +240,13 @@ function buildTimingFields(
   return updateData;
 }
 
+function buildCleanMyMapCollaborationField(body: ActionUpdateInput): Record<string, unknown> {
+  if (body.organizerType === "spontaneous") return { cleanmymap_collaboration_declared: false };
+  return body.cleanmymapCollaborationDeclared === undefined
+    ? {}
+    : { cleanmymap_collaboration_declared: body.cleanmymapCollaborationDeclared };
+}
+
 export async function buildActionUpdateFields(params: {
   current: ActionRow;
   body: ActionUpdateInput;
@@ -248,6 +255,7 @@ export async function buildActionUpdateFields(params: {
   const updateData: Record<string, unknown> = {};
   Object.assign(updateData, buildPhaseAndPreparationFields(current, body));
   Object.assign(updateData, buildScalarFields(body));
+  Object.assign(updateData, buildCleanMyMapCollaborationField(body));
   Object.assign(updateData, await buildDepartmentFields(current, body));
   Object.assign(updateData, buildTimingFields(current, body));
   if (body.accessMode !== undefined) updateData["access_mode"] = body.accessMode;

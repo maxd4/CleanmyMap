@@ -23,8 +23,9 @@ import { IdentityAndSharingSection } from "./identity-and-sharing-section";
 
 let host: HTMLDivElement;
 let root: Root;
-function setControlValue(element: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")?.set;
+function setControlValue(element: HTMLInputElement | HTMLSelectElement, value: string) {
+  const prototype = element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
   setter?.call(element, value);
   element.dispatchEvent(new Event("input", { bubbles: true }));
   element.dispatchEvent(new Event("change", { bubbles: true }));
@@ -49,6 +50,33 @@ function props(overrides: Record<string, unknown> = {}) {
 }
 
 describe("IdentityAndSharingSection organization access", () => {
+  it("keeps declaration optional, persists its change, and clears it when switching to spontaneous", async () => {
+    const updateField = vi.fn();
+    const updateFields = vi.fn();
+    const value = props({
+      form: { ...initialState, recordType: "action", organizerType: "association", cleanmymapCollaborationDeclared: false },
+      organizationScoped: false,
+      isExistingAction: false,
+      updateField,
+      updateFields,
+    });
+    await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
+    const declaration = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    if (!declaration) throw new Error("collaboration declaration checkbox was not rendered");
+    await act(async () => {
+      declaration.click();
+    });
+    expect(updateField).toHaveBeenCalledWith("cleanmymapCollaborationDeclared", true);
+
+    const organizerType = host.querySelector<HTMLSelectElement>("#before-organizer-type");
+    if (!organizerType) throw new Error("organizer type control was not rendered");
+    await act(async () => setControlValue(organizerType, "spontaneous"));
+    expect(updateFields).toHaveBeenCalledWith(expect.objectContaining({
+      organizerType: "spontaneous",
+      cleanmymapCollaborationDeclared: false,
+    }));
+  });
+
   it("shows the primary structure before optional co-organizers and derives the forecast total", async () => {
     vi.spyOn(crypto, "randomUUID").mockReturnValue("8c9c4daa-3aa8-4c28-9a9a-3ca10ad1a201");
     const value = props({

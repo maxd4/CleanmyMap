@@ -95,5 +95,13 @@ describe("action declaration payload identity and organisation", () => {
     expect(payload.organizerAccounts).toEqual(["alice", "bob"]);
   });
 
+  it("persists an explicit collaboration declaration only for a non-spontaneous action", () => {
+    const form = buildBaseForm();
+    form.cleanmymapCollaborationDeclared = true;
+    expect(buildActionPayload(form).cleanmymapCollaborationDeclared).toBe(true);
+    form.organizerType = "spontaneous";
+    expect(buildActionPayload(form).cleanmymapCollaborationDeclared).toBe(false);
+  });
+
 
 });

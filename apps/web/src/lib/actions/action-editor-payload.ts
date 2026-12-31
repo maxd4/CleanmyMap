@@ -65,6 +65,7 @@ function buildEditorOrganizerFields(row: ActionRow, metadata: ActionEditorMetada
   return {
     associationName: metadata.associationName,
     organizerType: row.organizer_type,
+    cleanmymapCollaborationDeclared: row.cleanmymap_collaboration_declared === true,
     organizerId: row.organizer_id ?? null,
     organizerName:
       row.organizer_name ??

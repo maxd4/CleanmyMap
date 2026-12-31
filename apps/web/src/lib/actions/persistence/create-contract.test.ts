@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CreateActionPayload } from "../types";
-import { resolveCreateActionRouteTopology } from "./create-contract";
+import { buildActionInsertPayload, buildCreateActionGeometry, resolveCreateActionRouteTopology } from "./create-contract";
 
 function createPayload(overrides: Partial<CreateActionPayload> = {}): CreateActionPayload {
   return {
@@ -15,6 +15,13 @@ function createPayload(overrides: Partial<CreateActionPayload> = {}): CreateActi
 }
 
 describe("create-action route topology contract", () => {
+  it("persists a spontaneous client-forced declaration as false", () => {
+    const payload = createPayload({ organizerType: "spontaneous", cleanmymapCollaborationDeclared: true });
+    const persistedGeometry = buildCreateActionGeometry(payload, null);
+    const insert = buildActionInsertPayload({ userId: "creator-1", payload, persistedGeometry, finalDrawing: null, status: "pending" });
+    expect(insert.cleanmymap_collaboration_declared).toBe(false);
+  });
+
   it("uses the explicit topology before preparation or legacy arrival inference", () => {
     expect(
       resolveCreateActionRouteTopology(

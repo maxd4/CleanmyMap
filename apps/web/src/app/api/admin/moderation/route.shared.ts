@@ -13,6 +13,7 @@ const actionPayloadSchema = z.object({
   id: z.string().trim().min(1),
   status: z.enum(["pending", "approved", "rejected"]),
   moderationVisibility: z.enum(["visible", "hidden"]).optional(),
+  collaborationOperation: z.enum(["confirm", "revoke"]).optional(),
   confirmPhrase: z.string().trim().max(120).optional(),
   reason: z.string().trim().max(500).optional(),
   edits: actionEditsSchema,
@@ -51,7 +52,9 @@ export type ActionModerationOperation =
   | "reject_action"
   | "hide_action"
   | "restore_after_sanction"
-  | "correct_impact";
+  | "correct_impact"
+  | "confirm_cleanmymap_collaboration"
+  | "revoke_cleanmymap_collaboration";
 
 export type ActionImpactValues = {
   createdByClerkId: string | null;
@@ -104,6 +107,8 @@ export function hasSensitiveImpactEdit(edits: ActionEdits | undefined): boolean 
 export function resolveActionModerationOperation(
   payload: ActionModerationPayload,
 ): ActionModerationOperation | null {
+  if (payload.collaborationOperation === "confirm") return "confirm_cleanmymap_collaboration";
+  if (payload.collaborationOperation === "revoke") return "revoke_cleanmymap_collaboration";
   if (payload.moderationVisibility === "hidden") {
     return "hide_action";
   }

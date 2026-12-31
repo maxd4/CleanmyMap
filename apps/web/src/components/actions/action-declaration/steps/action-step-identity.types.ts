@@ -14,6 +14,7 @@ export interface ActionStepIdentityProps {
     username?: string;
   };
   recordType: FormState["recordType"];
+  locale?: "fr" | "en";
   hasAttemptedSubmit?: boolean;
   isExistingAction?: boolean;
   manualInvitationStatuses?: readonly ActionManualInvitationStatusRecord[];

@@ -222,6 +222,8 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 
 **Dépendances et limites.** Le rôle entreprise ne donne pas une adhésion ou un droit privé. Les acteurs, établissements, données et actions restent dans le scope serveur vérifié. Pas de certification ESG ou reporting CSRD automatique. 08 doit étendre les campagnes existantes si nécessaire, 09 porte les rapports, 11 les éventuels bilans IA ; ne pas créer de moteur, compte ou modèle d'organisation concurrent.
 
+Le [formulaire Actions CURRENT](../features/action-preparation-form-CURRENT.md) décrit également la déclaration facultative d’une collaboration directe avec CleanMyMap. Elle reste distincte de l’approbation d’une action, exige une confirmation de modération auditée et ne crée aucun droit d’organisation, d’adhésion ou d’accès.
+
 **Réception proposée.** Requalifier les manifestes de réception contre le checkout actuel, ne pas réintégrer aveuglément leurs patches. Traiter les reliquats réels avec preuves de scope, concurrence et usage ; préserver le socle déjà intégré et les limites de la base distante.
 
 ## 11. Empreinte environnementale de l'IA

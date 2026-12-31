@@ -57,6 +57,7 @@ export type FormState = {
  fieldRoleSelections: Record<string, ActionFieldRoleCode[]>;
  participantAccounts: string[];
  groupJoinEnabled: boolean;
+ cleanmymapCollaborationDeclared: boolean;
  accessMode: ActionAccessMode;
  wasteCategories?: WasteCategorySlug[];
  actionTitle: string;
@@ -214,6 +215,7 @@ export const initialState: FormState = {
  fieldRoleSelections: {},
  participantAccounts:[],
  groupJoinEnabled: false,
+ cleanmymapCollaborationDeclared: false,
  accessMode: "public",
  wasteCategories: [],
  actionTitle:"",

@@ -17,6 +17,7 @@ import { hasValidationIssue, type BaseSectionProps } from "./section-contract";
 import { PrivateActionAccessSection } from "./private-action-access-section";
 import { ACTION_FIELD_ROLE_OPTIONS, normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
 import { ActionOrganizingStructuresSection } from "../steps/action-organizing-structures-section";
+import { CleanMyMapCollaborationDeclaration } from "../cleanmymap-collaboration-declaration";
 
 type IdentityAndSharingSectionProps = BaseSectionProps & {
   updateFields: NonNullable<BaseSectionProps["updateFields"]>;
@@ -36,6 +37,7 @@ type IdentityAndSharingSectionProps = BaseSectionProps & {
   organizationName?: string;
   isExistingAction?: boolean;
   unifiedPreparation?: boolean;
+  locale?: "fr" | "en";
 };
 
 export function IdentityAndSharingSection({
@@ -52,6 +54,7 @@ export function IdentityAndSharingSection({
   organizationName,
   isExistingAction = false,
   unifiedPreparation = false,
+  locale = "fr",
   hasAttemptedSubmit,
   validationIssueFields,
 }: IdentityAndSharingSectionProps) {
@@ -81,6 +84,7 @@ export function IdentityAndSharingSection({
           missingVolunteersCount={Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "volunteersCount"))}
           unifiedPreparation={unifiedPreparation}
         />
+        <CleanMyMapCollaborationDeclaration form={form} updateField={updateField} locale={locale} />
         {unifiedPreparation ? <div className="space-y-2">
           <InterventionModeFields form={form} updateFields={applyUpdates} />
           {!actionId ? <CmmButton type="submit" tone="secondary" size="sm">Enregistrer pour gérer les équipes</CmmButton> : null}

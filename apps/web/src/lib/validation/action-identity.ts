@@ -28,6 +28,7 @@ export const commonActionIdentitySchemaFields = {
   organizerAccounts: z.array(z.string().min(1).max(120)).max(20).optional(),
   participantAccounts: accountTokensSchema,
   groupJoinEnabled: z.boolean().optional(),
+  cleanmymapCollaborationDeclared: z.boolean().optional(),
 };
 
 export const userMetadataSchema = z.object({

@@ -347,6 +347,13 @@ export async function GET(
       );
     }
 
+    const collaborationDeclaration = await supabase
+      .from("actions")
+      .select("cleanmymap_collaboration_declared")
+      .eq("id", trimmedActionId)
+      .maybeSingle();
+    if (collaborationDeclaration.error) throw new Error("Unable to load the private collaboration declaration.");
+
     const participantAccounts = await loadManualRegistrationIdsForAction(
       supabase,
       trimmedActionId,
@@ -365,7 +372,10 @@ export async function GET(
     );
     const organizerRows = await loadActionOrganizerRowsForAction(supabase, trimmedActionId);
     const primaryOrganizerName = organizerRows.find((organizer) => organizer.is_primary)?.organizer_label?.trim();
-    const editorPayload = buildActionEditorPayload(row);
+    const editorPayload = buildActionEditorPayload({
+      ...row,
+      cleanmymap_collaboration_declared: collaborationDeclaration.data?.cleanmymap_collaboration_declared === true,
+    });
     const action = {
       ...editorPayload,
       revision: row.updated_at,

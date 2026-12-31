@@ -73,6 +73,28 @@ describe("ActionStepIdentity", () => {
     expect(html).toContain("Ajouter un partenaire");
   });
 
+  it("shows the optional direct collaboration declaration only for a selected non-spontaneous action organizer", () => {
+    const form = createInitialFormState("Aperçu local", "action");
+    expect(renderIdentity(form)).not.toContain("collaboration directe avec CleanMyMap");
+    form.organizerType = "association";
+    const html = renderIdentity(form);
+    expect(html).toContain("Collaboration directe avec CleanMyMap");
+    expect(html).toContain("Cette déclaration seule ne rend aucun lien public");
+    form.organizerType = "spontaneous";
+    expect(renderIdentity(form)).not.toContain("Collaboration directe avec CleanMyMap");
+  });
+
+  it("shows the English declaration copy when the action step locale is English", () => {
+    const form = createInitialFormState("Local preview", "action");
+    form.organizerType = "association";
+    const html = readableMarkup(renderToStaticMarkup(React.createElement(ActionStepIdentity, {
+      form, updateField: () => undefined, updateFields: () => undefined,
+      userMetadata: { userId: "preview-local" }, recordType: "action", locale: "en",
+    })));
+    expect(html).toContain("Direct collaboration with CleanMyMap");
+    expect(html).toContain("This declaration alone does not publish a relationship");
+  });
+
   it("keeps an ambiguous historical collection place visible until explicit reclassification", () => {
     const form = createInitialFormState("Aperçu local", "action");
     const blankHtml = renderIdentity(form);

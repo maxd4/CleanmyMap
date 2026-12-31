@@ -65,6 +65,12 @@ contrats distincts.
   Après publication, la modification est explicite et auditée par une RPC
   autorisée. Les effectifs prévisionnels sont globaux.
 - Les comptes organisateurs restent séparés des structures et des partenaires.
+- La déclaration facultative de collaboration directe avec CleanMyMap est
+  conservée dans le brouillon et le payload, mais ne publie aucun lien. Une
+  confirmation distincte par la modération est nécessaire; l’approbation
+  générale d’une action ne vaut pas confirmation. La déclaration est remise à
+  `false` pour une action spontanée. Un changement d’organisateur ou une
+  révocation invalide la confirmation; l’audit de transition reste privé.
 - « Action spontanée » désigne le cadre global sans structure organisatrice.
   Ses participants sont individuels et le créateur conserve la gestion sans
   être inscrit par défaut. Après l’action, une réclamation confirmée permet
