@@ -91,18 +91,24 @@ pendant la navigation :
   scientifique et entreprise. Les parcours `elu`, `admin` et `max` sont
   affichés uniquement lorsque le rôle correspondant est réellement attribué
   par Clerk. La sélection ne modifie que `ACTIVE_ROLE`.
-- `Localisation` permet de renseigner séparément une ville de résidence et une
-  ville de travail, ou de sélectionner explicitement l'absence de zone. Aucune
-  adresse précise n'est demandée.
+- `Localisation` permet de renseigner indépendamment une ville de résidence et
+  une ville de travail, éventuellement les deux, ou de sélectionner l'absence
+  de lieu comme choix distinct et exclusif. Aucune adresse précise n'est
+  demandée.
 - Les recherches de territoire sont débouncées et annulables. Le formulaire
   enregistre un code pays ISO 3166-1 alpha-2 (`FR` par défaut) et accepte les
-  niveaux administratifs propres au pays choisi. La France conserve ses
-  compatibilités historiques (`France`, départements et arrondissements), mais
-  ces champs ne sont pas imposés aux autres pays ; leurs identifiants
-  administratifs restent optionnels. Lorsqu'une saisie est remplacée, les
-  suggestions précédentes sont retirées pendant la recherche et une réponse
-  obsolète ne peut pas réécrire la saisie courante ; un échec réseau reste
-  signalé sans inventer de résultat.
+  niveaux administratifs propres au pays choisi dans le sélecteur général. Le
+  sélecteur compact d'onboarding ne retient que les communes françaises et les
+  arrondissements municipaux qualifiés par le service officiel de découpage
+  administratif, avec code INSEE, code postal lorsqu'il existe et département
+  visibles dans le résultat. Un nom seul, un POI, une rue ou un code postal
+  partagé ne suffit pas à créer un choix. La France conserve ses compatibilités
+  historiques (`France`, départements et arrondissements), mais ces champs ne
+  sont pas imposés aux autres pays ; leurs identifiants administratifs restent
+  optionnels. Lorsqu'une saisie est remplacée, les suggestions précédentes
+  sont retirées pendant la recherche et une réponse obsolète ne peut pas
+  réécrire la saisie courante ; un échec réseau reste signalé sans inventer de
+  résultat.
 
 `/onboarding/localisation` reste une route historique sécurisée qui redirige
 vers `/onboarding` ; l'étape Localisation est désormais intégrée à ce parcours

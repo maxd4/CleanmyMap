@@ -8,16 +8,16 @@ import { buildCompactSelectionFromSuggestion } from "@/lib/geo/greater-paris-loc
 function getSuggestionDisplay(
   suggestion: GeoAddressSuggestion,
   compact: boolean,
-): { label: string; subtitle: string | null } {
+): { label: string; subtitle: string | null } | null {
   if (!compact) {
     return { label: suggestion.label, subtitle: suggestion.subtitle || null };
   }
 
   const selection = buildCompactSelectionFromSuggestion(suggestion);
-  const detail = suggestion.subtitle.split("·")[1]?.trim() || null;
+  if (!selection) return null;
   return {
     label: selection.label,
-    subtitle: selection.arrondissementCity ? selection.subtitle : detail,
+    subtitle: selection.subtitle,
   };
 }
 
@@ -35,14 +35,13 @@ function SuggestionOption({
   onPick: () => void;
 }) {
   const display = getSuggestionDisplay(suggestion, compact);
+  if (!display) return null;
 
   return (
     <button
       type="button"
-      onMouseDown={(event) => {
-        event.preventDefault();
-        onPick();
-      }}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onPick}
       className={cn(
         "flex w-full items-start gap-3 rounded-lg px-3 py-3 text-left transition-colors",
         isLight ? "hover:bg-slate-50" : "hover:bg-white/[0.07]",
@@ -157,7 +156,7 @@ export function TerritorySuggestionList({
         <div className="max-h-72 overflow-auto p-2">
           {suggestions.map((suggestion) => (
             <SuggestionOption
-              key={`${suggestion.label}-${suggestion.latitude}-${suggestion.longitude}`}
+              key={`${suggestion.administrativeCode ?? suggestion.label}-${suggestion.latitude}-${suggestion.longitude}`}
               suggestion={suggestion}
               compact={compact}
               isLight={isLight}
