@@ -37,6 +37,30 @@ describe("private account erasure handler", () => {
     expect(repository.deleteBatch).not.toHaveBeenCalled();
   });
 
+  it.each(["", "   ", "x".repeat(256)])("rejects an invalid idempotency key before repository access", async (key) => {
+    const { repository } = fixture();
+    const handler = createPrivateDataAccountErasureHandler({ repository, testExecutionGuard: () => undefined });
+    await expect(handler.execute("request-id", key)).rejects.toBeInstanceOf(TypeError);
+    expect(repository.resolveRequest).not.toHaveBeenCalled();
+    expect(repository.deleteBatch).not.toHaveBeenCalled();
+  });
+
+  it("requires a synthetic repository when a test execution guard is injected", async () => {
+    const handler = createPrivateDataAccountErasureHandler({ testExecutionGuard: () => undefined });
+    await expect(handler.execute("request-id", "key-1")).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it.each(["requested", "frozen", "closed"]) (
+    "refuses to delete rows while the request is %s",
+    async (state) => {
+      const { repository } = fixture();
+      vi.mocked(repository.resolveRequest).mockResolvedValue({ owner: "target", state });
+      const handler = createPrivateDataAccountErasureHandler({ repository, testExecutionGuard: () => undefined });
+      await expect(handler.execute("request-id", "key-1")).rejects.toThrow("not in an executable state");
+      expect(repository.deleteBatch).not.toHaveBeenCalled();
+    },
+  );
+
   it("deletes only target Clerk rows, resumes safely, and leaves the other identity intact", async () => {
     const { repository, rows } = fixture();
     const handler = createPrivateDataAccountErasureHandler({ repository, testExecutionGuard: () => undefined });
@@ -55,5 +79,17 @@ describe("private account erasure handler", () => {
     const handler = createPrivateDataAccountErasureHandler({ repository, testExecutionGuard: () => undefined });
     await expect(handler.execute("request-id", "key-1")).rejects.toThrow("synthetic storage failure");
     expect((await handler.verify("request-id")).complete).toBe(false);
+  });
+
+  it("reports remaining rows after a bounded execute pass", async () => {
+    const { repository, rows } = fixture();
+    rows.get("quiz_srs")?.set("target", 101);
+    const handler = createPrivateDataAccountErasureHandler({ repository, testExecutionGuard: () => undefined });
+    await handler.execute("request-id", "key-1");
+    await expect(handler.verify("request-id")).resolves.toEqual({
+      complete: false,
+      warnings: [expect.stringContaining("records remain and require another bounded execution pass")],
+    });
+    expect(await repository.count("quiz_srs", "target")).toBe(1);
   });
 });

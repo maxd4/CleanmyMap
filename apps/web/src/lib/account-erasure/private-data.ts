@@ -105,10 +105,10 @@ export function createPrivateDataAccountErasureHandler(params: {
   repository?: PrivateDataErasureRepository;
   testExecutionGuard?: () => void;
 } = {}): AccountErasureDomainHandler {
-  const repository = params.repository ?? createRepository();
   return {
     id: "private-clerk-owned-data",
     async dryRun(requestId): Promise<AccountErasureDryRun> {
+      const repository = params.repository ?? createRepository();
       const request = await repository.resolveRequest(requestId);
       const counts = await Promise.all(PRIVATE_TABLES.map((table) => repository.count(table, request.owner)));
       return {
@@ -122,11 +122,13 @@ export function createPrivateDataAccountErasureHandler(params: {
     async execute(requestId, idempotencyKey): Promise<void> {
       assertSafeKey(idempotencyKey);
       assertTestSeam(params);
+      const repository = params.repository ?? createRepository();
       const request = await repository.resolveRequest(requestId);
       if (!["processing", "retrying", "verifying"].includes(request.state)) throw new Error("Account erasure request is not in an executable state.");
       for (const table of PRIVATE_TABLES) await repository.deleteBatch(table, request.owner, BATCH_SIZE);
     },
     async verify(requestId): Promise<{ complete: boolean; warnings: string[] }> {
+      const repository = params.repository ?? createRepository();
       const request = await repository.resolveRequest(requestId);
       const counts = await Promise.all(PRIVATE_TABLES.map((table) => repository.count(table, request.owner)));
       const remaining = counts.reduce((total, count) => total + count, 0);
