@@ -173,6 +173,9 @@ export function HomeFooter() {
                 <Link href="/politique-cookies" prefetch={false} className="cmm-footer-information-link">
                   Politique cookies
                 </Link>
+                <Link href="/signaler-contenu-illicite" prefetch={false} className="cmm-footer-information-link">
+                  Notification de contenu illicite
+                </Link>
                 <CookiePreferencesButton />
               </nav>
             </div>

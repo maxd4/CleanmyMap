@@ -141,16 +141,21 @@ const legalSections: LegalSection[] = [
         <p>
           Le financement en ligne est désactivé sur le site : aucune nouvelle
           contribution financière ne peut être engagée via Stripe Checkout ou la
-          cagnotte externe OnParticipe. Les besoins présentés sur la page
-          d&apos;historique financier ne constituent pas une proposition de paiement.
+          cagnotte externe OnParticipe, qui est affichée comme désactivée et
+          n&apos;est reliée par aucun lien actif. OnParticipe reste une plateforme
+          distincte : tout paiement réalisé directement sur celle-ci serait
+          traité par OnParticipe et non par CleanMyMap. Les besoins présentés
+          sur la page d&apos;historique financier ne constituent pas une
+          proposition de paiement ni une affectation garantie par catégorie.
         </p>
         <p>
           Les identifiants, montants, statuts et événements associés à des
           opérations Stripe historiques peuvent rester conservés pour leur
           traçabilité. Le webhook vérifié peut encore traiter des événements ou
-          remboursements tardifs correspondants ; cela ne permet pas de créer une
-          nouvelle session Checkout. Aucune donnée de carte n&apos;est stockée par
-          CleanMyMap. Aucun reçu fiscal n&apos;a été délivré.
+          remboursements tardifs correspondants ; l&apos;endpoint
+          `/api/funding/checkout` reste présent mais renvoie 410 et ne crée pas
+          de nouvelle session Checkout. Aucune donnée de carte n&apos;est stockée
+          par CleanMyMap. Aucun reçu fiscal n&apos;est émis ni promis.
         </p>
         <p>
           Une question concernant une opération historique peut être adressée via le{" "}

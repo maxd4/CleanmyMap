@@ -10,6 +10,7 @@ vi.mock("@/components/sections/rubriques/rgpd-request-form", () => ({
 }));
 
 const publicPolicy = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
+const publicSections = readFileSync(new URL("./page.sections.tsx", import.meta.url), "utf8");
 const documentedPolicy = readFileSync(
   new URL("../../../../../documentation/legal/politique-confidentialite.md", import.meta.url),
   "utf8",
@@ -51,7 +52,6 @@ describe("privacy policy contract", () => {
       /\b5 ans\b/iu,
       /\b10 ans\b/iu,
       /\b2 ans\b/iu,
-      /dpo/iu,
       /serveurs?[^.\n]*\bue\b/iu,
       /sauvegardes?[^.\n]*(chiffr|crypt)/iu,
     ];
@@ -87,6 +87,23 @@ describe("privacy policy contract", () => {
       expect(source).toMatch(/ne stocke pas (?:le\s+numéro de carte|de données de carte)/iu);
       expect(source).toMatch(/aucune nouvelle session Checkout n'est créée/iu);
     }
+  });
+
+  it("discloses the current DPO status and the real funding and external service flows", () => {
+    const markup = renderToStaticMarkup(createElement(PolitiqueConfidentialitePage));
+
+    expect(markup).toMatch(/Aucun délégué à la protection des données \(DPO\) n&#x27;est désigné/iu);
+    expect(markup).toContain("référent RGPD");
+    for (const service of [
+      "Upstash", "Redis", "OnParticipe", "OpenStreetMap", "tile.openstreetmap.fr",
+      "CARTO", "Nominatim", "Photon", "routing.openstreetmap.de", "geo.api.gouv.fr",
+      "Open-Meteo", "Cloudflare", "adresse IP", "coordonnées", "zone affichée",
+    ]) {
+      expect(markup).toContain(service);
+    }
+    expect(markup).toContain("cagnotte est désactivée");
+    expect(markup).toContain("Opérations financières Stripe historiques");
+    expect(publicSections).toContain("la cagnotte OnParticipe est externe mais actuellement désactivée");
   });
 
   it("states which retention targets are not yet automated", () => {

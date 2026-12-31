@@ -46,7 +46,8 @@ function PrivacyIdentityAndData({ contactEmail }: { contactEmail: string }) {
             >
               {contactEmail}
             </a>
-            .
+            . Aucun délégué à la protection des données (DPO) n&apos;est désigné
+            à ce jour ; ce contact est le référent RGPD et n&apos;est pas un DPO.
           </p>
         </div>
         <div className="space-y-2">
@@ -125,7 +126,7 @@ function PrivacyIdentityAndData({ contactEmail }: { contactEmail: string }) {
             "Notifications, progression, événements de service et journaux d'opérations d'administration nécessaires au fonctionnement et à la sécurité.",
             "Classement public sur opt-in : seul un label public autorisé, le niveau, l'XP validée et les compteurs de badges peuvent être projetés. Les identifiants Clerk, emails, metadata, rôles, XP pending, contributions détaillées, impact personnel, historique et données de modération restent exclus.",
             "Les traitements facultatifs reposant sur le consentement (notamment analytics, newsletter et classement public) restent désactivés pour une personne déclarée âgée de moins de 15 ans sans consentement parental conjoint vérifiable ; un statut inconnu est traité avec la même prudence. Les données historiques ne sont pas supprimées par ce contrôle.",
-            "Opérations financières Stripe historiques : identifiants de session Checkout et PaymentIntent, catégorie, montants total et remboursé, devise, statut, dates, identifiants et métadonnées techniques d'événements webhook et agrégats publics par catégorie. Stripe Checkout et OnParticipe sont désactivés pour toute nouvelle collecte ; le webhook signé reste disponible pour des événements ou remboursements historiques tardifs. CleanMyMap ne stocke pas de données de carte.",
+            "Financement : les données conservées concernent des opérations Stripe historiques (identifiants de session Checkout et PaymentIntent, catégorie, montants total et remboursé, devise, statut, dates, identifiants et métadonnées techniques d'événements webhook et agrégats publics par catégorie). Aucune nouvelle session Checkout n'est créée. OnParticipe est une plateforme externe distincte, mais sa cagnotte est désactivée et aucun lien de collecte n'est actuellement proposé par le site. Le webhook Stripe signé reste disponible pour des événements ou remboursements historiques tardifs. CleanMyMap ne stocke pas de données de carte.",
           ]}
         />
         <p className="cmm-text-body">
@@ -176,7 +177,13 @@ function PrivacyProcessingSections() {
             "Resend : envoi des emails transactionnels, de support et de notification.",
             "PostHog : mesure d'audience et analytics seulement avec consentement, sur des événements explicites autorisés et sans autocapture ni session replay.",
             "Sentry : observabilité et sécurité uniquement si la DSN est configurée.",
-            "Stripe : traitement technique limité aux opérations historiques persistées et aux événements ou remboursements tardifs vérifiés. Aucune nouvelle session Checkout n'est créée et OnParticipe n'est plus lié depuis le site.",
+            "Upstash : Redis utilisé pour appliquer des limites de débit ; les identifiants de limitation et compteurs techniques sont temporaires.",
+            "Stripe : traitement technique limité aux opérations historiques persistées et aux événements ou remboursements tardifs vérifiés. L'endpoint `/api/funding/checkout` reste présent mais renvoie 410 et ne crée aucune nouvelle session.",
+            "OnParticipe : plateforme externe de cagnotte, affichée comme désactivée ; aucun lien actif ni nouvelle contribution OnParticipe n'est proposé depuis le site. Un paiement réalisé directement sur cette plateforme ne serait pas traité par CleanMyMap.",
+            "Cartes : OpenStreetMap (dont `tile.openstreetmap.fr`) et CARTO servent des tuiles chargées directement dans le navigateur. Les fournisseurs de tuiles reçoivent l'adresse IP et les tuiles consultées, qui révèlent la zone affichée.",
+            "Recherche et météo : Nominatim et Open-Meteo peuvent être interrogés depuis le navigateur ; leurs requêtes exposent l'adresse IP et, selon l'usage, le texte recherché ou les coordonnées transmises.",
+            "Photon, `routing.openstreetmap.de` et `geo.api.gouv.fr` sont appelés côté serveur : leurs requêtes peuvent contenir une recherche de lieu, une zone ou des coordonnées, mais partent de l'infrastructure CleanMyMap.",
+            "Cloudflare intervient dans le contrôle anti-abus chargé par Clerk ; la requête expose des données réseau et techniques du navigateur, sans requête cartographique CleanMyMap.",
             "Autorités compétentes ou autres destinataires : uniquement lorsque la loi ou le traitement concerné le justifie.",
           ]}
         />
@@ -223,7 +230,7 @@ function PrivacyProcessingSections() {
             "Comptes inactifs : aucune purge automatique après trois ans n'est démontrée. Une demande d'effacement suit un workflow de demande et de revue ; l'orchestrateur destructif reste verrouillé et la suppression du profil/compte n'est pas exécutée automatiquement. Un suivi manuel reste nécessaire.",
             "Journaux techniques et empreintes IP : le dépôt ne démontre ni job de purge à un an ni configuration effective des fournisseurs garantissant cette durée. Les durées appliquées par les prestataires restent à vérifier dans leurs paramètres et contrats.",
             "Profils, actions, lieux, médias de signalement, rapports, notifications, progression et audit : aucun mécanisme générique de suppression périodique n'est identifié dans ce dépôt ; conservation selon le fonctionnement du service et examen au cas par cas lors d'une demande de droits.",
-            "Faits de paiement et événements Stripe historiques : conservés selon les besoins de traçabilité et de traitement de remboursements tardifs. Aucun mécanisme de purge ni délai fixe propre à ces tables n'est démontré par le dépôt ; les agrégats publics sont des projections de montants sans données de carte ni PII. Aucune collecte financière nouvelle n'est proposée.",
+            "Faits de paiement et événements Stripe historiques : conservés selon les besoins de traçabilité et de traitement de remboursements tardifs. Aucun mécanisme de purge ni délai fixe propre à ces tables n'est démontré par le dépôt ; les agrégats publics sont des projections de montants sans données de carte ni PII. La cagnotte externe OnParticipe est actuellement désactivée et aucune nouvelle collecte n'est proposée depuis le site.",
             "Newsletter : une demande de retrait en ligne envoie, si l'adresse est inscrite, un email de confirmation. Le lien signé expire après 30 minutes ; il ouvre une confirmation sans modifier l'abonnement tant que la personne n'a pas ressaisi son adresse et confirmé. La réponse initiale est identique pour une adresse inscrite ou inconnue. Après confirmation, le statut passe à unsubscribed ; l'adresse n'est pas effacée par cette opération.",
             "Déclarations Mon empreinte IA : conservées dans l'espace privé du compte jusqu'à suppression par l'utilisateur ou traitement d'une demande de droits ; aucun délai automatique d'expiration ou de purge n'est configuré. Chaque déclaration peut être supprimée depuis sa page de gestion.",
             "PostHog, Vercel et Sentry : la durée de conservation des données chez ces fournisseurs n'est pas configurée par ce dépôt ; elle dépend de leurs paramètres et conditions applicables et n'est pas présentée comme une durée CleanMyMap.",

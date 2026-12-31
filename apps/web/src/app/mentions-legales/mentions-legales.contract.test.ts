@@ -1,5 +1,8 @@
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import MentionsLegalesPage from "./page";
 
 const publicPage = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
 const legalDocumentation = readFileSync(
@@ -63,6 +66,8 @@ describe("mentions légales contract", () => {
   });
 
   it("separates publication, hosting and technical services without inventing a phone", () => {
+    const markup = renderToStaticMarkup(createElement(MentionsLegalesPage));
+
     expect(publicPage).toContain("Édition et publication");
     expect(publicPage).toContain("Hébergement");
     expect(publicPage).toContain("Services techniques");
@@ -78,8 +83,14 @@ describe("mentions légales contract", () => {
     expect(publicPage).toMatch(/Aucun numéro de téléphone général de Vercel n&apos;est publié/iu);
     expect(publicPage).not.toContain("Hébergement et services techniques");
     expect(publicPage).not.toMatch(/\b\d{10}\b/u);
+    expect(markup).toContain('href="mailto:contact@cleanmymap.fr"');
+    expect(markup).not.toMatch(/(?:téléphone|phone)[^<]{0,80}\+?\d[\d ()-]{7,}/iu);
 
-    for (const service of ["Supabase", "Clerk", "Resend", "Stripe", "PostHog", "Sentry"]) {
+    for (const service of [
+      "Supabase", "Clerk", "Resend", "Stripe", "PostHog", "Sentry", "Upstash",
+      "OnParticipe", "OpenStreetMap", "tile.openstreetmap.fr", "CARTO", "Nominatim",
+      "Photon", "routing.openstreetmap.de", "geo.api.gouv.fr", "Open-Meteo", "Cloudflare",
+    ]) {
       expect(publicPage).toContain(service);
     }
   });
@@ -93,7 +104,8 @@ describe("mentions légales contract", () => {
     expect(publicPage).toMatch(
       /href="\/contact"[\s\S]*?hover:border-emerald-300 hover:bg-emerald-50\/70[\s\S]*?Demandes juridiques[\s\S]*?Accéder à la page de contact pour une demande RGPD, une question juridique ou un besoin de support\./u,
     );
-    expect(publicPage).not.toContain("mailto:");
+    expect(publicPage).toContain("resolvePublicContactEmail");
+    expect(publicPage).toContain("mailto:");
     expect(publicPage).toContain('href="/signaler-contenu-illicite"');
     expect(publicPage).toContain("border-amber-200 bg-amber-50");
     expect(contactPage).toContain(

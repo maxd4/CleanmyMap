@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { CmmPageLayout, CmmSectionGroup } from "@/components/ui/cmm-section";
+import { resolvePublicContactEmail } from "@/lib/email-config";
 import { buildPageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = buildPageMetadata("/mentions-legales", {
@@ -22,6 +23,8 @@ export const metadata: Metadata = buildPageMetadata("/mentions-legales", {
 });
 
 export default function MentionsLegalesPage() {
+  const contactEmail = resolvePublicContactEmail();
+
   return (
     <div>
       <CmmPageLayout>
@@ -139,6 +142,15 @@ export default function MentionsLegalesPage() {
               Directeur de la publication : <strong>Maxence Deroome</strong>,
               conformément à l&apos;article 93-2 de la loi du 29 juillet 1982.
             </p>
+            {contactEmail ? (
+              <p>
+                Point de contact public :{" "}
+                <a href={`mailto:${contactEmail}`} className="font-medium text-emerald-700 hover:underline">
+                  {contactEmail}
+                </a>
+                .
+              </p>
+            ) : null}
             <p className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
               Les éléments personnels de l&apos;éditeur ne sont pas publiés ici.
               Le régime d&apos;anonymat prévu à l&apos;article 1-1 II de la LCEN est
@@ -177,10 +189,17 @@ export default function MentionsLegalesPage() {
             Supabase (base de données et stockage), Clerk (identité et
             authentification), Resend (emails), Stripe (traitement historique
             d&apos;événements et de remboursements), PostHog (analytics avec
-            consentement) et Sentry (observabilité et sécurité lorsqu&apos;activé)
-            sont des prestataires techniques distincts. Stripe Checkout pour de
-            nouvelles contributions est désactivé ; OnParticipe n&apos;est plus lié
-            depuis le site. Ils ne sont pas présentés comme l&apos;hébergeur du site.
+            consentement), Sentry (observabilité et sécurité lorsqu&apos;activé) et
+            Upstash (Redis pour la limitation de débit) sont des prestataires
+            techniques distincts. La cagnotte OnParticipe est une plateforme
+            externe, actuellement désactivée et sans lien actif depuis le site ;
+            CleanMyMap n&apos;y traite pas de paiement. Les cartes utilisent
+            OpenStreetMap (dont `tile.openstreetmap.fr`) et CARTO. Selon les
+            fonctionnalités, les services géographiques Nominatim, Photon,
+            `routing.openstreetmap.de`, `geo.api.gouv.fr` et Open-Meteo sont
+            également sollicités. Clerk peut charger le contrôle anti-abus
+            Cloudflare. Ces services ne sont pas présentés comme l&apos;hébergeur
+            du site.
           </p>
         </section>
 

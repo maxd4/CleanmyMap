@@ -70,6 +70,12 @@ describe("HomeFooter behavior", () => {
     expect(host.querySelector('a[href="https://instagram.com/cleanmymap.fr"]')).not.toBeNull();
     expect(host.querySelector('a[href="https://github.com/maxd4/CleanMyMap"]')?.getAttribute("target")).toBe("_blank");
     expect(host.querySelector('nav[aria-label="Liens légaux"]')).not.toBeNull();
+    const mobileInformation = host.querySelector(
+      'nav[aria-label="Informations légales et préférences cookies"]',
+    );
+    expect(
+      mobileInformation?.querySelector('a[href="/signaler-contenu-illicite"]')?.textContent,
+    ).toContain("Notification de contenu illicite");
     expect(host.querySelector('summary[aria-label]')).toBeNull();
     expect(host.textContent).toContain("Informations");
   });
