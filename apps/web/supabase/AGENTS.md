@@ -184,6 +184,9 @@ une migration ordinaire.
 
 - Priorité : `supabase_mcp` pour les diagnostics en lecture seule; `npx supabase` lié pour le préflight et la convergence protégée; GitHub Actions pour les preuves éphémères et le postflight.
 - Si l'authentification CLI échoue, diagnostiquer via MCP puis demander une reconnexion humaine; ne transmettre aucun token ni code.
+- Avant de qualifier un connecteur MCP multi-projets d'ambigu, lire `apps/web/supabase/.temp/project-ref` et recouper explicitement cette valeur avec le `project_id` de chaque candidat retourné par `list_projects`. Le projet MCP attendu est celui dont l'identifiant correspond exactement à ce marqueur canonique; ne pas utiliser le marqueur éventuel de `supabase/.temp/project-ref` racine pour le remplacer.
+- Si la CLI Supabase locale est absente, cassée ou non authentifiée, basculer immédiatement vers `supabase_mcp` en lecture seule avant toute qualification `BLOQUE`: `list_projects` pour confirmer le `project_id` attendu, `execute_sql` uniquement avec le SELECT fixe émis par l'inspecteur, et `get_advisors` pour les diagnostics requis. L'inspecteur affiche la cause structurée et le project-ref attendu pour permettre ce recoupement; ne pas transmettre de secret dans les diagnostics.
+- Aucune mutation distante manuelle (SQL, CLI ou MCP) n'est permise hors du workflow protégé `supabase-convergence.yml`, sauf autorisation explicite du propriétaire prévue par R02.
 - Vérifier localement l'orthographe `SUPABASE_DB_PASSWORD`; ne jamais afficher ni committer sa valeur.
 - Les migrations canoniques conformes suivent l'application automatique bornée décrite dans le [runbook](../../../documentation/operations/runbook-supabase-convergence.md); toute écriture distante hors de cette file exige une demande explicite du propriétaire selon R02.
 

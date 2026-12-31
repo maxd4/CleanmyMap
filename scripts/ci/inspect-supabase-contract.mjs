@@ -18,6 +18,57 @@ const CLI_MAX_BUFFER_BYTES = 8 * 1024 * 1024;
 const SAFE_SCHEMAS = new Set(["public", "private", "storage"]);
 const MIGRATION_PATTERN = /^(\d{14})_(.+)\.sql$/u;
 
+class InspectionEnvironmentError extends Error {
+  constructor(cause, expectedProjectRef = null, details = {}) {
+    super(cause);
+    this.name = "InspectionEnvironmentError";
+    this.causeCode = cause;
+    this.expectedProjectRef = expectedProjectRef;
+    this.details = details;
+  }
+}
+
+function readProjectRef(filePath) {
+  try {
+    const value = readFileSync(filePath, "utf8").trim();
+    return /^[a-z0-9]{20}$/u.test(value) ? value : null;
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export function resolveLinkedProject({ root = repositoryRoot } = {}) {
+  const expectedProjectRef = readProjectRef(path.join(root, "apps/web/supabase/.temp/project-ref"));
+  if (!expectedProjectRef) throw new InspectionEnvironmentError("PROJECT_REF_MISSING");
+  const rootProjectRef = readProjectRef(path.join(root, "supabase/.temp/project-ref"));
+  return {
+    expectedProjectRef,
+    rootProjectRef,
+    rootProjectRefDiverges: rootProjectRef !== null && rootProjectRef !== expectedProjectRef,
+  };
+}
+
+function classifyCliFailure(result, expectedProjectRef, rootProjectRefDiverges = false) {
+  const cliOutput = `${result?.stderr ?? ""}\n${result?.stdout ?? ""}`;
+  const authMissing = /(?:not logged in|not authenticated|authentication required|access token.*(?:missing|not set)|login with supabase login|invalid.*(?:token|access token)|unauthorized)/iu.test(cliOutput);
+  const cause = authMissing ? "CLI_AUTH_MISSING" : "CLI_EXECUTION_FAILED";
+  return new InspectionEnvironmentError(cause, expectedProjectRef, { rootProjectRefDiverges });
+}
+
+export function formatInspectionDiagnostic(error) {
+  if (!(error instanceof InspectionEnvironmentError)) {
+    return { status: "FAIL", cause: "INSPECTION_FAILED" };
+  }
+  return {
+    status: "FAIL",
+    cause: error.causeCode,
+    expectedProjectRef: error.expectedProjectRef,
+    ...(error.details.rootProjectRefDiverges ? { rootProjectRefDiverges: true } : {}),
+    mcpFallback: "Use the expected project_id with read-only Supabase MCP tools (list_projects, execute_sql, get_advisors).",
+  };
+}
+
 function parseArgs(argv) {
   const targets = [];
   let queryOnly = false;
@@ -174,8 +225,11 @@ function gitHeadAndMigrationState() {
 }
 
 export function executeCatalogQuery(sql, { root = repositoryRoot, cliPath = supabaseCliPath, runCommand = spawnSync } = {}) {
+  const linkedProject = resolveLinkedProject({ root });
   if (!statSync(cliPath, { throwIfNoEntry: false })?.isFile()) {
-    throw new Error("HOST_ENVIRONMENT: locked Supabase CLI entrypoint is unavailable.");
+    throw new InspectionEnvironmentError("CLI_BINARY_MISSING", linkedProject.expectedProjectRef, {
+      rootProjectRefDiverges: linkedProject.rootProjectRefDiverges,
+    });
   }
   const lifecycle = createCandidateMaterialization({
     repositoryRoot: root,
@@ -189,7 +243,8 @@ export function executeCatalogQuery(sql, { root = repositoryRoot, cliPath = supa
     writeFileSync(queryPath, sql, { encoding: "utf8", flag: "wx" });
     const result = runCommand(process.execPath, [
       cliPath,
-      "db", "query", "--linked", "--workdir", "apps/web", "--output-format", "json", "--agent", "yes", "--file", queryPath,
+      "db", "query", "--linked", "--project-ref", linkedProject.expectedProjectRef,
+      "--workdir", "apps/web", "--output-format", "json", "--agent", "yes", "--file", queryPath,
     ], {
       cwd: root,
       encoding: "utf8",
@@ -198,8 +253,15 @@ export function executeCatalogQuery(sql, { root = repositoryRoot, cliPath = supa
       windowsHide: true,
     });
     if (result.error || result.status !== 0 || result.signal) {
-      const category = result.error?.code === "ETIMEDOUT" ? "SUPABASE_QUERY_TIMEOUT" : "SUPABASE_LINKED_QUERY_FAILED";
-      throw new Error(`${category}: linked read-only schema inspection failed; CLI output withheld.`);
+      if (result.error?.code === "ENOENT") {
+        throw new InspectionEnvironmentError("CLI_BINARY_MISSING", linkedProject.expectedProjectRef, {
+          rootProjectRefDiverges: linkedProject.rootProjectRefDiverges,
+        });
+      }
+      if (result.error?.code === "ETIMEDOUT") {
+        throw new InspectionEnvironmentError("SUPABASE_QUERY_TIMEOUT", linkedProject.expectedProjectRef);
+      }
+      throw classifyCliFailure(result, linkedProject.expectedProjectRef, linkedProject.rootProjectRefDiverges);
     }
     return result.stdout;
   } finally {
@@ -272,8 +334,8 @@ export async function main(argv = process.argv.slice(2), write = (value) => proc
     write(`${JSON.stringify(context, null, 2)}\n`);
     return 0;
   } catch (error) {
-    const safeMessage = error instanceof Error ? error.message : "Supabase inspection failed.";
-    process.stderr.write(`SUPABASE_CONTRACT_INSPECTION: FAIL ${safeMessage}\n`);
+    const diagnostic = formatInspectionDiagnostic(error);
+    process.stderr.write(`SUPABASE_CONTRACT_INSPECTION: ${JSON.stringify(diagnostic)}\n`);
     return 1;
   }
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -12,6 +12,8 @@ import {
   parseCatalogRows,
   executeCatalogQuery,
   inspectSupabaseContract,
+  resolveLinkedProject,
+  formatInspectionDiagnostic,
 } from "./inspect-supabase-contract.mjs";
 import { validateSqlText } from "./validate-sql-syntax.mjs";
 
@@ -68,6 +70,9 @@ test("sends the read-only query with --file and removes its owned temporary cand
   const root = mkdtempSync(path.join(os.tmpdir(), "cleanmymap-supabase-inspection-"));
   const cliPath = path.join(root, "supabase.js");
   const sql = "-- Read-only SQL catalog query\nSELECT 1;\n";
+  const projectRefPath = path.join(root, "apps/web/supabase/.temp/project-ref");
+  mkdirSync(path.dirname(projectRefPath), { recursive: true });
+  writeFileSync(projectRefPath, "abcdefghijklmnopqrst\n");
   writeFileSync(cliPath, "// fixture CLI\n");
   try {
     let args;
@@ -84,10 +89,79 @@ test("sends the read-only query with --file and removes its owned temporary cand
     });
     assert.equal(fileSql, sql);
     assert.equal(args.includes("--file"), true);
+    assert.deepEqual(args.slice(args.indexOf("--project-ref"), args.indexOf("--project-ref") + 2), ["--project-ref", "abcdefghijklmnopqrst"]);
     assert.equal(args.at(-1), args[args.indexOf("--file") + 1]);
     assert.equal(args.includes(sql), false);
     assert.match(output, /rows/);
     assert.equal(existsSync(path.join(root, "artifacts", "validation", "supabase-inspection")), false);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("resolves only the web project ref and reports a divergent root ref", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "cleanmymap-supabase-project-ref-"));
+  const writeRef = (relativePath, value) => {
+    const filePath = path.join(root, relativePath);
+    mkdirSync(path.dirname(filePath), { recursive: true });
+    writeFileSync(filePath, value);
+  };
+  try {
+    writeRef("apps/web/supabase/.temp/project-ref", "abcdefghijklmnopqrst\n");
+    writeRef("supabase/.temp/project-ref", "zyxwvutsrqponmlkjihg\n");
+    assert.deepEqual(resolveLinkedProject({ root }), {
+      expectedProjectRef: "abcdefghijklmnopqrst",
+      rootProjectRef: "zyxwvutsrqponmlkjihg",
+      rootProjectRefDiverges: true,
+    });
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("fails with an exact missing-project-ref cause before invoking the CLI", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "cleanmymap-supabase-project-ref-missing-"));
+  try {
+    assert.throws(() => executeCatalogQuery("SELECT 1;", {
+      root,
+      cliPath: path.join(root, "missing-supabase.js"),
+      runCommand: () => { throw new Error("must not run"); },
+    }), (error) => error.causeCode === "PROJECT_REF_MISSING");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("fails with a structured missing-CLI cause and preserves the canonical project ref", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "cleanmymap-supabase-cli-missing-"));
+  const projectRefPath = path.join(root, "apps/web/supabase/.temp/project-ref");
+  mkdirSync(path.dirname(projectRefPath), { recursive: true });
+  writeFileSync(projectRefPath, "abcdefghijklmnopqrst\n");
+  try {
+    assert.throws(() => executeCatalogQuery("SELECT 1;", {
+      root,
+      cliPath: path.join(root, "missing-supabase.js"),
+    }), (error) => {
+      assert.deepEqual(formatInspectionDiagnostic(error), {
+        status: "FAIL",
+        cause: "CLI_BINARY_MISSING",
+        expectedProjectRef: "abcdefghijklmnopqrst",
+        mcpFallback: "Use the expected project_id with read-only Supabase MCP tools (list_projects, execute_sql, get_advisors).",
+      });
+      return true;
+    });
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("classifies missing CLI authentication without exposing CLI output", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "cleanmymap-supabase-auth-missing-"));
+  const projectRefPath = path.join(root, "apps/web/supabase/.temp/project-ref");
+  const cliPath = path.join(root, "supabase.js");
+  mkdirSync(path.dirname(projectRefPath), { recursive: true });
+  writeFileSync(projectRefPath, "abcdefghijklmnopqrst\n");
+  writeFileSync(cliPath, "// fixture CLI\n");
+  try {
+    assert.throws(() => executeCatalogQuery("SELECT 1;", {
+      root,
+      cliPath,
+      runCommand: () => ({ status: 1, stdout: "", stderr: "Access token missing. private detail" }),
+    }), (error) => error.causeCode === "CLI_AUTH_MISSING"
+      && error.expectedProjectRef === "abcdefghijklmnopqrst"
+      && !error.message.includes("private detail"));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
