@@ -203,6 +203,35 @@ it("reads independent residence and work selections from the canonical object", 
   expect(result.work?.arrondissement).toBe(11);
 });
 
+const montévrainPreference = {
+  country: "FR",
+  level: "commune",
+  label: "Montévrain",
+  subtitle: "Commune · Code INSEE 77307",
+  arrondissement: null,
+  arrondissementCity: null,
+  administrativeCode: "77307",
+} as const;
+const chalifertPreference = {
+  country: "FR",
+  level: "commune",
+  label: "Chalifert",
+  subtitle: "Commune · Code INSEE 77075",
+  arrondissement: null,
+  arrondissementCity: null,
+  administrativeCode: "77075",
+} as const;
+
+it.each([
+  ["residence only", { residence: montévrainPreference, work: null }],
+  ["work only", { residence: null, work: chalifertPreference }],
+  ["both", { residence: montévrainPreference, work: chalifertPreference }],
+  ["none", { residence: null, work: null }],
+] as const)("persists isolated %s preference values without cross-filling", (_name, preferences) => {
+  const metadata = createLocationPreferencesMetadata(preferences);
+  expect(extractLocationPreferencesFromMetadata(metadata)).toEqual(preferences);
+});
+
 it("maps the legacy single preference to its matching independent field", () => {
   const result = extractLocationPreferencesFromMetadata({
     territoryLabel: "Lyon",

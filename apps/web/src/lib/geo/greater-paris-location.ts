@@ -48,7 +48,10 @@ export function buildSelectionFromSuggestion(
   arrondissementValue: string,
   arrondissementCity: ArrondissementCity | null,
   country: CountryCode = DEFAULT_COUNTRY_CODE,
-): TerritoryLocationSelection {
+): TerritoryLocationSelection | null {
+  if (level === "commune" || level === "arrondissement") {
+    return buildAdministrativeSelection(suggestion, level, country);
+  }
   const parsedFromLabel = extractArrondissementFromLabel(suggestion.label);
   const parsedFromDraft = extractArrondissementFromLabel(arrondissementValue);
   const arrondissement =
@@ -70,93 +73,96 @@ export function buildSelectionFromSuggestion(
   };
 }
 
-function getCompactArrondissement(
+function parseAdministrativeArrondissementNumber(value: string): ParisArrondissement | null {
+  const match = value.match(/\b(?:Paris|Lyon|Marseille)\s+(1er|\d{1,2})(?:e|ème|eme)?\s+arrondissement\b/i);
+  if (!match) return null;
+  return parseTerritoryArrondissement(match[1].match(/\d+/)?.[0]) as ParisArrondissement | null;
+}
+
+function hasExpectedMunicipalArrondissementCode(
+  city: ArrondissementCity,
+  number: ParisArrondissement,
+  code: string,
+): boolean {
+  const expectedCode = city === "Paris"
+    ? `751${String(number).padStart(2, "0")}`
+    : city === "Lyon"
+      ? `6938${number}`
+      : `132${String(number).padStart(2, "0")}`;
+  return code === expectedCode;
+}
+
+function hasMatchingDepartmentPrefix(code: string, departmentCode: string): boolean {
+  return code.startsWith(departmentCode);
+}
+
+function buildAdministrativeSelection(
   suggestion: GeoAddressSuggestion,
-): { city: ArrondissementCity; arrondissement: ParisArrondissement } | null {
-  const sources = [suggestion.subtitle, suggestion.label];
-  for (const source of sources) {
-    const match = source.match(
-      /\b(Paris|Lyon|Marseille)\s+(\d{1,2})(?:er|e|ème|eme)?\b/i,
-    );
-    if (match) {
-      const arrondissement = parseTerritoryArrondissement(
-        Number.parseInt(match[2], 10),
-      );
-      const city = parseSelectedArrondissementCity(match[1]);
-      if (city && arrondissement && arrondissement <= getArrondissementCityCount(city)) {
-        return { city, arrondissement };
-      }
-    }
+  requestedLevel: TerritoryLocationLevel | "any",
+  country: CountryCode,
+): TerritoryLocationSelection | null {
+  const level = suggestion.administrativeLevel;
+  const code = suggestion.administrativeCode?.trim() ?? "";
+  const departmentCode = suggestion.departmentCode?.trim() ?? "";
+  const departmentName = suggestion.departmentName?.trim() ?? "";
+  if (country !== DEFAULT_COUNTRY_CODE || !level || suggestion.kind !== level || !/^\d{5}$|^2[AB]\d{3}$/.test(code)
+    || !/^(?:\d{2,3}|2[AB])$/.test(departmentCode) || !departmentName
+    || !hasMatchingDepartmentPrefix(code, departmentCode)) return null;
+  if (requestedLevel !== "any" && requestedLevel !== level) return null;
+
+  const postalCode = suggestion.postalCodes?.find((value) => /^\d{5}$/.test(value));
+  if (level === "commune") {
+    return {
+      country,
+      level,
+      label: suggestion.label.trim(),
+      subtitle: ["Commune", `Code INSEE ${code}`, postalCode ? `Code postal ${postalCode}` : "", `Département ${departmentName} (${departmentCode})`]
+        .filter(Boolean).join(" · "),
+      arrondissement: null,
+      arrondissementCity: null,
+      administrativeCode: code,
+    };
   }
 
-  const postalMatch = suggestion.label.match(/\b(75|69|13)(\d{3})\b/);
-  if (postalMatch) {
-    const city =
-      postalMatch[1] === "75"
-        ? "Paris"
-        : postalMatch[1] === "69"
-          ? "Lyon"
-          : "Marseille";
-    const arrondissement = parseTerritoryArrondissement(
-      Number.parseInt(postalMatch[2].slice(1), 10),
-    );
-    if (arrondissement && arrondissement <= getArrondissementCityCount(city)) {
-      return { city, arrondissement };
-    }
-  }
-
-  return null;
+  const city = suggestion.arrondissementCity ?? null;
+  const number = parseAdministrativeArrondissementNumber(suggestion.label);
+  const expectedDepartment = city === "Paris" ? "75" : city === "Lyon" ? "69" : city === "Marseille" ? "13" : "";
+  if (!city || !number || number > getArrondissementCityCount(city)
+    || departmentCode !== expectedDepartment || !hasExpectedMunicipalArrondissementCode(city, number, code)) return null;
+  return {
+    country,
+    level,
+    label: getArrondissementMunicipalLabel(city, number),
+    subtitle: ["Arrondissement municipal", `Code INSEE ${code}`, postalCode ? `Code postal ${postalCode}` : "", `Département ${departmentName} (${departmentCode})`]
+      .filter(Boolean).join(" · "),
+    arrondissement: number,
+    arrondissementCity: city,
+    administrativeCode: code,
+  };
 }
 
 export function buildCompactSelectionFromSuggestion(
   suggestion: GeoAddressSuggestion,
   country: CountryCode = DEFAULT_COUNTRY_CODE,
-): TerritoryLocationSelection {
-  const arrondissement = getCompactArrondissement(suggestion);
-  const inferredCity =
-    arrondissement?.city ??
-    inferArrondissementCityFromLabel(suggestion.subtitle) ??
-    inferArrondissementCityFromLabel(suggestion.label);
-  const subtitleCity = suggestion.subtitle
-    .split("·")[0]
-    ?.split(",")[0]
-    ?.trim();
-  const labelCity = suggestion.label
-    .split(",")
-    .at(-1)
-    ?.replace(/\b\d{5}\b/, "")
-    .trim();
-  const label = arrondissement
-    ? getArrondissementMunicipalLabel(arrondissement.city, arrondissement.arrondissement)
-    : subtitleCity || labelCity || suggestion.label;
-
-  return {
-    country,
-    level: arrondissement ? "arrondissement" : "commune",
-    label,
-    subtitle: inferredCity ?? null,
-    arrondissement: arrondissement?.arrondissement ?? null,
-    arrondissementCity: inferredCity,
-  };
+): TerritoryLocationSelection | null {
+  return buildAdministrativeSelection(suggestion, "any", country);
 }
 
 export function filterSuggestionsForLevel(
   items: GeoAddressSuggestion[],
   level: TerritoryLocationLevel,
+  allowArrondissementsForCommune = false,
 ): GeoAddressSuggestion[] {
-  return level === "arrondissement"
-    ? items
-        .filter((item) => {
-          const label = normalizeTerritorySearchText(item.label);
-          return (
-            Boolean(extractArrondissementFromLabel(item.label)) ||
-            label.includes("arrondissement")
-          );
-        })
-        .sort((left, right) => {
-          const leftScore = extractArrondissementFromLabel(left.label) ? 1 : 0;
-          const rightScore = extractArrondissementFromLabel(right.label) ? 1 : 0;
-          return rightScore - leftScore;
-        })
-    : items;
+  const acceptedLevel = level === "commune" ? "commune" : level === "arrondissement" ? "arrondissement" : null;
+  if (!acceptedLevel) return items;
+  const seenCodes = new Set<string>();
+  return items.filter((item) => {
+    const selection = buildAdministrativeSelection(item, "any", DEFAULT_COUNTRY_CODE);
+    if (!selection || (selection.level !== acceptedLevel
+      && !(allowArrondissementsForCommune && acceptedLevel === "commune" && selection.level === "arrondissement"))) return false;
+    const code = item.administrativeCode ?? "";
+    if (seenCodes.has(code)) return false;
+    seenCodes.add(code);
+    return true;
+  });
 }
