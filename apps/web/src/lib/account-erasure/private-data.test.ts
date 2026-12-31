@@ -44,7 +44,7 @@ describe("private account erasure handler", () => {
     await handler.execute("request-id", "key-1");
     expect(rows.get("progression_events")?.get("target")).toBe(0);
     expect(rows.get("progression_events")?.get("other")).toBe(1);
-    expect(await handler.verify("request-id")).toEqual({ complete: true, warnings: [expect.stringContaining("remain outside this handler")] });
+    expect(await handler.verify("request-id")).toEqual({ complete: false, warnings: [expect.stringContaining("other personal-data families remain unresolved")] });
   });
 
   it("fails closed and remains retryable after a repository deletion error", async () => {

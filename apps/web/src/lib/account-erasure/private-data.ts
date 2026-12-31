@@ -115,8 +115,10 @@ export function createPrivateDataAccountErasureHandler(params: {
       const counts = await Promise.all(PRIVATE_TABLES.map((table) => repository.count(table, request.owner)));
       const remaining = counts.reduce((total, count) => total + count, 0);
       return {
-        complete: remaining === 0,
-        warnings: remaining === 0 ? ["Non-Clerk-keyed and potentially shared personal-data families remain outside this handler and require separate resolution."] : ["Private Clerk-keyed records remain and require another bounded execution pass."],
+        complete: false,
+        warnings: remaining === 0
+          ? ["Private Clerk-keyed rows are clear, but other personal-data families remain unresolved outside this handler."]
+          : ["Private Clerk-keyed records remain and require another bounded execution pass; other personal-data families are also unresolved."],
       };
     },
   };

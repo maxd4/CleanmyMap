@@ -110,7 +110,8 @@ Les interfaces `dryRun`, `execute` et `verify` des handlers idempotents sont
 définies. Le handler `private-clerk-owned-data` inventorie et vérifie les sept
 relations à clé Clerk ci-dessus et supprime au plus 100 lignes par relation et
 passage. Les reprises sont idempotentes; le dry-run ne renvoie que des nombres
-agrégés. Ce handler n'est pas encore raccordé à l'orchestration et son chemin
+agrégés. `verify` reste volontairement à `complete: false` tant que les autres
+familles personnelles ne sont pas traitées. Ce handler n'est pas encore raccordé à l'orchestration et son chemin
 de production appelle le verrou global, qui reste explicitement actif. Les
 tests injectent uniquement un dépôt synthétique. Le garde réutilisable protège le profil et la
 synchronisation; il ne constitue pas encore un intercepteur universel de tous
