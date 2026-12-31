@@ -1,6 +1,6 @@
 import React from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { callTestHandler, testProp } from './test-renderer-helpers'
 import { nativeComponent } from './support/native-component'
 import type { AccountData } from '../features/account/use-account-controller'
@@ -105,6 +105,11 @@ async function renderScreen(onSessionExpired = vi.fn(), onSignOut = vi.fn(), onO
   return { renderer, onSessionExpired, onSignOut, onOpenWeb }
 }
 
+function useFrenchDeviceLocale() {
+  const DateTimeFormat = Intl.DateTimeFormat
+  vi.spyOn(Intl, 'DateTimeFormat').mockImplementation((_locales, options) => new DateTimeFormat('fr-FR', options))
+}
+
 describe('mobile account screen runtime', () => {
   beforeEach(() => {
     state.loadMobileAccount.mockReset().mockResolvedValue(account)
@@ -118,6 +123,10 @@ describe('mobile account screen runtime', () => {
     state.cancelMobileAccountErasureRequest.mockReset().mockResolvedValue({ cancelled: true, requestId: 'deletion-1', deletionProcessed: false })
     state.reverify.mockReset().mockImplementation((operation: () => Promise<unknown>) => operation)
     state.alert.mockReset()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('mounts the notification inbox only in activity and scopes it to the current Clerk account', async () => {
@@ -187,6 +196,7 @@ describe('mobile account screen runtime', () => {
   })
 
   it('shows distinct information and confirmation surfaces and states that submission did not delete the account', async () => {
+    useFrenchDeviceLocale()
     const { renderer } = await renderScreen()
     await act(async () => { await callTestHandler(findButton(renderer, 'À propos et informations légales'), 'onPress'); await settle() })
     await act(async () => { await callTestHandler(findButton(renderer, 'Supprimer mon compte'), 'onPress'); await settle() })

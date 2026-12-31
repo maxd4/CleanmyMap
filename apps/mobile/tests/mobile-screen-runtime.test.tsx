@@ -245,6 +245,7 @@ describe('mobile native shell runtime', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs()
+    vi.restoreAllMocks()
   })
 
   it('reports a rejected mission start from the action button', async () => {
@@ -368,6 +369,8 @@ describe('mobile native shell runtime', () => {
   })
 
   it('keeps account deletion explicit, confirmation-gated and server-owned', async () => {
+    const NativeDateTimeFormat = Intl.DateTimeFormat
+    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation((_locales, options) => new NativeDateTimeFormat('fr-FR', options))
     const renderer = await renderShell()
     const aboutTab = renderer.root.findAllByProps({ accessibilityRole: 'tab' }).find((tab) => textContent(tab).includes('À propos'))
     await act(async () => { await callTestHandler(aboutTab, 'onPress') })
