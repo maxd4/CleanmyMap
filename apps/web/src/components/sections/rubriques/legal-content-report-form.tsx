@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { readLegalContentReportContext } from "@/lib/legal-content-report/context";
 
 type FormState = "idle" | "submitting" | "success" | "error";
 
@@ -9,6 +10,12 @@ export function LegalContentReportForm() {
   const [trackingId, setTrackingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [identityException, setIdentityException] = useState(false);
+  const search = useSyncExternalStore(
+    () => () => undefined,
+    () => window.location.search,
+    () => "",
+  );
+  const reportContext = readLegalContentReportContext(new URLSearchParams(search));
   const formStartedAt = useRef<number | null>(null);
 
   useEffect(() => {
@@ -126,17 +133,17 @@ export function LegalContentReportForm() {
 
       <label className="space-y-1 text-sm font-medium text-slate-700">
         <span>URL exacte du contenu *</span>
-        <input name="contentUrl" type="url" required maxLength={2048} placeholder="https://..." className="w-full rounded-xl border border-slate-300 px-3 py-2" />
+        <input name="contentUrl" type="url" required maxLength={2048} defaultValue={reportContext.contentUrl} placeholder="https://..." className="w-full rounded-xl border border-slate-300 px-3 py-2" />
       </label>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="space-y-1 text-sm font-medium text-slate-700">
           <span>Type de contenu (facultatif)</span>
-          <input name="contentType" maxLength={120} placeholder="Publication, commentaire..." className="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          <input name="contentType" maxLength={120} defaultValue={reportContext.contentType} placeholder="Publication, commentaire..." className="w-full rounded-xl border border-slate-300 px-3 py-2" />
         </label>
         <label className="space-y-1 text-sm font-medium text-slate-700">
           <span>Identifiant technique (facultatif)</span>
-          <input name="contentId" maxLength={160} className="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          <input name="contentId" maxLength={160} defaultValue={reportContext.contentId} className="w-full rounded-xl border border-slate-300 px-3 py-2" />
         </label>
       </div>
 

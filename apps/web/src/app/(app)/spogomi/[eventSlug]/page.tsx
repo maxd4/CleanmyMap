@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { loadPublishedSpogomiEventBySlug } from "@/lib/spogomi/public-service";
 import { buildPageMetadata } from "@/lib/metadata";
+import { buildLegalContentReportHref } from "@/lib/legal-content-report/context";
 import { isSpogomiCachanDemoEvent } from "@/lib/spogomi/demo-scenario";
 import { SpogomiSyntheticDemoNotice } from "@/components/spogomi/spogomi-synthetic-demo-notice";
 import { SpogomiEventJourneyPanel } from "@/components/spogomi/spogomi-event-journey-panel";
@@ -207,6 +208,16 @@ export default async function SpogomiPublicEventPage({
             { label: "Visibilité", value: resultsLabel },
           ]}
         />
+        <Link
+          href={buildLegalContentReportHref({
+            contentPath: `/spogomi/${encodeURIComponent(event.slug)}`,
+            contentType: "Événement SPOGOMI public",
+            contentId: event.id,
+          })}
+          className="inline-flex min-h-9 items-center rounded-md text-sm font-semibold text-slate-600 underline decoration-slate-400 underline-offset-2 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+        >
+          Signaler ce contenu
+        </Link>
         {selectedDivision ? <CmmCard tone="emerald" variant="glass" className="space-y-3 p-5" aria-labelledby="spogomi-edition-regulation-title">
           <div>
             <h2 id="spogomi-edition-regulation-title" className="text-lg font-black text-emerald-950">Règlements et documents · {selectedDivisionType === "world_cup" ? "World Cup" : "Casual"}</h2>

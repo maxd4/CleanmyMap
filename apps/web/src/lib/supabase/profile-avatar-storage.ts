@@ -6,6 +6,19 @@ const PROFILE_AVATAR_BUCKET = "avatars";
 const CLERK_AVATAR_HOSTS = new Set(["img.clerk.com", "images.clerk.dev"]);
 const PROFILE_AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 const PROFILE_AVATAR_TIMEOUT_MS = 4_000;
+type RasterAvatarMimeType = "image/jpeg" | "image/png" | "image/webp" | "image/gif" | "image/avif";
+
+function resolveRasterAvatarMimeType(contentType: string | null): RasterAvatarMimeType | null {
+  const mimeType = contentType?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+  if (
+    mimeType === "image/jpeg" ||
+    mimeType === "image/png" ||
+    mimeType === "image/webp" ||
+    mimeType === "image/gif" ||
+    mimeType === "image/avif"
+  ) return mimeType;
+  return null;
+}
 
 function isHttpUrl(value: string | null | undefined): value is string {
   if (!value) {
@@ -52,25 +65,12 @@ function isSupabaseAvatarPublicUrl(value: string | null | undefined): boolean {
 }
 
 function resolveAvatarExtension(contentType: string | null, fallbackUrl: string): string {
-  const normalizedContentType = contentType?.trim().toLowerCase() ?? "";
-  if (normalizedContentType.includes("png")) {
-    return "png";
-  }
-  if (normalizedContentType.includes("webp")) {
-    return "webp";
-  }
-  if (normalizedContentType.includes("gif")) {
-    return "gif";
-  }
-  if (normalizedContentType.includes("avif")) {
-    return "avif";
-  }
-  if (normalizedContentType.includes("svg")) {
-    return "svg";
-  }
-  if (normalizedContentType.includes("jpeg") || normalizedContentType.includes("jpg")) {
-    return "jpg";
-  }
+  const mimeType = resolveRasterAvatarMimeType(contentType);
+  if (mimeType === "image/png") return "png";
+  if (mimeType === "image/webp") return "webp";
+  if (mimeType === "image/gif") return "gif";
+  if (mimeType === "image/avif") return "avif";
+  if (mimeType === "image/jpeg") return "jpg";
 
   const pathname = new URL(fallbackUrl).pathname.toLowerCase();
   const matched = pathname.match(/\.([a-z0-9]+)$/);
@@ -81,7 +81,6 @@ function resolveAvatarExtension(contentType: string | null, fallbackUrl: string)
       extension === "webp" ||
       extension === "gif" ||
       extension === "avif" ||
-      extension === "svg" ||
       extension === "jpg" ||
       extension === "jpeg"
     ) {
@@ -125,6 +124,23 @@ async function readAvatarBlobWithLimit(
     : null;
 }
 
+async function matchesRasterAvatarSignature(blob: Blob, mimeType: RasterAvatarMimeType): Promise<boolean> {
+  const bytes = new Uint8Array(await blob.slice(0, 32).arrayBuffer());
+  const ascii = (start: number, length: number) => String.fromCharCode(...bytes.subarray(start, start + length));
+  switch (mimeType) {
+    case "image/png":
+      return bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
+    case "image/jpeg":
+      return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    case "image/gif":
+      return bytes.length >= 6 && (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a");
+    case "image/webp":
+      return bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP";
+    case "image/avif":
+      return bytes.length >= 16 && ascii(4, 4) === "ftyp" && /avif|avis/.test(ascii(8, bytes.length - 8));
+  }
+}
+
 async function loadTrustedClerkAvatar(sourceUrl: string): Promise<{
   contentType: string;
   blob: Blob;
@@ -137,17 +153,19 @@ async function loadTrustedClerkAvatar(sourceUrl: string): Promise<{
     });
     if (!response.ok) return null;
 
-    const contentType = response.headers.get("content-type");
+    const contentType = resolveRasterAvatarMimeType(response.headers.get("content-type"));
     const declaredSize = Number(response.headers.get("content-length") ?? "");
     if (
-      !contentType?.toLowerCase().startsWith("image/") ||
+      !contentType ||
       (Number.isFinite(declaredSize) && declaredSize > PROFILE_AVATAR_MAX_BYTES)
     ) {
       return null;
     }
 
     const blob = await readAvatarBlobWithLimit(response, contentType);
-    return blob ? { contentType, blob } : null;
+    return blob && await matchesRasterAvatarSignature(blob, contentType)
+      ? { contentType, blob }
+      : null;
   } catch {
     return null;
   }

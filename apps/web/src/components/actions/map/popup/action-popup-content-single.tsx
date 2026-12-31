@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import type {
   CurrentPlaceState,
   CurrentPlaceStateMode,
@@ -21,6 +22,7 @@ import {
 import { isSignalementMapItem } from "./action-popup-content.helpers";
 import { computeActionImpactKpis } from "@/lib/actions/impact-calculators";
 import { ActionCollectionBalanceView } from "../../action-collection-balance";
+import { buildLegalContentReportHref } from "@/lib/legal-content-report/context";
 
 export type SingleActionPopupContentProps = {
   item: ActionMapItem;
@@ -201,6 +203,16 @@ function SingleActionPopupView({
         geometryKind={geometry.geometryView.kind}
         compact={compact}
       />
+      <Link
+        href={buildLegalContentReportHref({
+          contentPath: "/actions/map",
+          contentType: identity.isAction ? "Action publique" : "Signalement public",
+          contentId: details.itemId,
+        })}
+        className="mx-3 mb-3 inline-flex min-h-9 items-center rounded-md text-xs font-semibold text-slate-600 underline decoration-slate-400 underline-offset-2 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+      >
+        Signaler ce contenu
+      </Link>
     </>
   );
 }

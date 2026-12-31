@@ -24,6 +24,17 @@ function createSupabaseMock() {
   };
 }
 
+function rasterBytes(mimeType: string): ArrayBuffer {
+  switch (mimeType) {
+    case "image/png": return new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0]).buffer;
+    case "image/jpeg": return new Uint8Array([0xff, 0xd8, 0xff, 0, 0]).buffer;
+    case "image/gif": return new Uint8Array([71, 73, 70, 56, 57, 97, 0]).buffer;
+    case "image/webp": return new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80]).buffer;
+    case "image/avif": return new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 97, 118, 105, 102, 0, 0, 0, 0]).buffer;
+    default: return new Uint8Array([0]).buffer;
+  }
+}
+
 describe("profile avatar remote fetch boundary", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -48,7 +59,7 @@ describe("profile avatar remote fetch boundary", () => {
 
   it("fetches only the exact trusted Clerk host without following redirects", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(new Blob(["avatar"]), {
+      new Response(rasterBytes("image/png"), {
         status: 200,
         headers: {
           "content-type": "image/png",
@@ -125,7 +136,7 @@ describe("profile avatar remote fetch boundary", () => {
   });
 
   it("does not claim a normalized URL when Storage upload fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(new Blob(["avatar"]), {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(rasterBytes("image/webp"), {
       status: 200,
       headers: { "content-type": "image/webp" },
     })));
@@ -168,15 +179,15 @@ describe("profile avatar remote fetch boundary", () => {
     await expect(prepareProfileAvatarUrl({ supabase: supabase.client, userId: "user-1", sourceUrl: "not a URL", existingAvatarUrl: "https://fallback.test/a" })).resolves.toBe("https://fallback.test/a");
   });
 
-  it("accepts a trusted Clerk response without content-length and maps image MIME extensions", async () => {
+  it("accepts matching raster signatures and maps their MIME extensions", async () => {
     const supabase = createSupabaseMock();
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     for (const [mimeType, expectedExtension] of [
       ["image/png", "png"], ["image/webp", "webp"], ["image/gif", "gif"],
-      ["image/avif", "avif"], ["image/svg+xml", "svg"], ["image/jpeg", "jpg"],
+      ["image/avif", "avif"], ["image/jpeg", "jpg"],
     ]) {
-      fetchMock.mockResolvedValueOnce(new Response(new Blob(["avatar"]), { status: 200, headers: { "content-type": mimeType } }));
+      fetchMock.mockResolvedValueOnce(new Response(rasterBytes(mimeType), { status: 200, headers: { "content-type": mimeType } }));
       await prepareProfileAvatarUrl({ supabase: supabase.client, userId: "user-1", sourceUrl: `https://img.clerk.com/avatar.${expectedExtension}` });
       expect(supabase.upload).toHaveBeenLastCalledWith(
         `profiles/user-1/avatar.${expectedExtension}`,
@@ -186,13 +197,28 @@ describe("profile avatar remote fetch boundary", () => {
     }
   });
 
-  it("uses a safe filename fallback and rejects empty or oversized streamed bodies", async () => {
+  it.each([
+    ["image/svg+xml", new Uint8Array([60, 115, 118, 103, 62]).buffer],
+    ["image/png", new Uint8Array([60, 115, 118, 103, 62]).buffer],
+  ])("rejects SVG and payloads that do not match their declared MIME type (%s)", async (mimeType, body) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, {
+      status: 200,
+      headers: { "content-type": mimeType },
+    })));
+    const supabase = createSupabaseMock();
+    const sourceUrl = "https://img.clerk.com/avatar.png";
+
+    await expect(prepareProfileAvatarUrl({ supabase: supabase.client, userId: "user-1", sourceUrl })).resolves.toBe(sourceUrl);
+    expect(supabase.upload).not.toHaveBeenCalled();
+  });
+
+  it("rejects unknown image MIME types and empty or oversized streamed bodies", async () => {
     const supabase = createSupabaseMock();
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockResolvedValueOnce(new Response(new Blob(["avatar"]), { status: 200, headers: { "content-type": "image/x-custom" } }));
-    await expect(prepareProfileAvatarUrl({ supabase: supabase.client, userId: "user-1", sourceUrl: "https://img.clerk.com/avatar.unknown" })).resolves.toBe("https://supabase.test/avatar");
-    expect(supabase.upload).toHaveBeenLastCalledWith("profiles/user-1/avatar.jpg", expect.any(Blob), expect.any(Object));
+    await expect(prepareProfileAvatarUrl({ supabase: supabase.client, userId: "user-1", sourceUrl: "https://img.clerk.com/avatar.unknown" })).resolves.toBe("https://img.clerk.com/avatar.unknown");
+    expect(supabase.upload).not.toHaveBeenCalled();
 
     const emptyResponse = { ok: true, body: null, headers: new Headers({ "content-type": "image/png" }), blob: vi.fn().mockResolvedValue(new Blob([])) } as unknown as Response;
     fetchMock.mockResolvedValueOnce(emptyResponse);
@@ -202,7 +228,9 @@ describe("profile avatar remote fetch boundary", () => {
   });
 
   it("keeps a usable fallback when public URL resolution or upload throws", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob(["avatar"]), { status: 200, headers: { "content-type": "image/png" } }));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(rasterBytes("image/png"), { status: 200, headers: { "content-type": "image/png" } }))
+      .mockResolvedValueOnce(new Response(rasterBytes("image/png"), { status: 200, headers: { "content-type": "image/png" } }));
     vi.stubGlobal("fetch", fetchMock);
     const supabase = createSupabaseMock();
     supabase.getPublicUrl.mockImplementationOnce(() => { throw new Error("public URL unavailable"); });
