@@ -94,10 +94,22 @@ function input(overrides: Partial<ReportGenerationHistoryInput> = {}): ReportGen
 }
 
 describe("buildAiMarkdownExport", () => {
+  it("includes the verified branding captured in the report snapshot", () => {
+    const base = input();
+    const markdown = buildAiMarkdownExport(input({ payload: { ...base.payload, data: {
+      ...base.payload.data,
+      verifiedOrganizationBranding: [{ organizationId: "11111111-1111-4111-8111-111111111111", kind: "verified_organizer", organizationName: "Association vérifiée",
+        logoDataUrl: "data:image/png;base64,iVBORw0KGgo=", logoMime: "image/png", version: 3, websiteHttps: "https://example.test",
+        publicContact: {}, socialLinks: {} }],
+    } } }));
+    expect(markdown).toContain("Association vérifiée");
+    expect(markdown).toContain("data:image/png;base64,iVBORw0KGgo=");
+    expect(markdown).not.toContain("organizationId");
+  });
   it("projects canonical KPI values while excluding arbitrary text and identifying fields", () => {
     const markdown = buildAiMarkdownExport(input());
 
-    expect(markdown).toContain('"schemaVersion": 7');
+    expect(markdown).toContain('"schemaVersion": 8');
     const headings = [
       "## 1. Objectif et livrable", "## 2. Contraintes impératives", "## 3. Configuration effective",
       "## 4. Composition et gabarit", "## 5. Données et ressources autorisées",
@@ -330,8 +342,8 @@ describe("buildReportAiPackage", () => {
       expect(`${brief}\n${csv}\n${JSON.stringify(manifest)}`).not.toContain(forbidden);
     }
     expect(manifest.packageStatus).toBe("PARTIAL");
-    expect(manifest.briefSchemaVersion).toBe(7);
-    expect(manifest.files.find((file) => file.path === "brief.md")?.version).toBe(7);
+    expect(manifest.briefSchemaVersion).toBe(8);
+    expect(manifest.files.find((file) => file.path === "brief.md")?.version).toBe(8);
     expect(manifest.files.every((file) => file.sizeBytes > 0 && file.status === "AVAILABLE")).toBe(true);
     expect(manifest.files.find((file) => file.path === "manifest.json")?.sizeBytes).toBe(files["manifest.json"]?.byteLength);
     expect(manifest.files.map((file) => file.path).sort()).toEqual(Object.keys(files).sort());

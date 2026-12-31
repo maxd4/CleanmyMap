@@ -1,0 +1,17 @@
+begin;
+select plan(13);
+select ok((select relrowsecurity from pg_class where oid='public.organization_branding_versions'::regclass),'branding versions use RLS');
+select ok(not has_table_privilege('anon','public.organization_branding_versions','SELECT'),'anonymous cannot read branding versions');
+select ok(not has_table_privilege('authenticated','public.organization_branding_versions','SELECT'),'authenticated cannot read branding versions directly');
+select ok(has_table_privilege('service_role','public.organization_branding_versions','SELECT'),'server can read branding versions');
+select ok(not has_table_privilege('authenticated','public.organization_branding_versions','INSERT'),'browser cannot insert versions');
+select ok(not has_table_privilege('authenticated','public.organization_branding_versions','UPDATE'),'browser cannot update versions');
+select ok(not has_function_privilege('authenticated','public.create_organization_branding_draft(uuid,text,boolean,text,jsonb,boolean,jsonb,jsonb)','EXECUTE'),'browser cannot create drafts through privileged RPC');
+select ok(has_function_privilege('service_role','public.create_organization_branding_draft(uuid,text,boolean,text,jsonb,boolean,jsonb,jsonb)','EXECUTE'),'server can create drafts after route authorization');
+select ok(not has_function_privilege('authenticated','public.validate_organization_branding(uuid,text)','EXECUTE'),'browser cannot validate branding');
+select ok(not has_function_privilege('authenticated','public.revoke_organization_branding(uuid,text,text)','EXECUTE'),'browser cannot revoke branding');
+select ok(not has_function_privilege('authenticated','public.project_verified_action_organization_branding(uuid[])','EXECUTE'),'browser cannot invoke unscoped projection');
+select ok(has_function_privilege('service_role','public.project_verified_action_organization_branding(uuid[])','EXECUTE'),'server can invoke verified projection');
+select ok((select not public from storage.buckets where id='organization-branding'),'branding bucket is private');
+select * from finish();
+rollback;

@@ -10,6 +10,12 @@ au runtime et à ses tests, pas à une copie documentaire.
 
 ## `CURRENT`
 
+- Les générations mono-action et multi-actions peuvent inclure le branding
+  vérifié actif des organisateurs. Le multi-actions ne conserve que les
+  structures présentes pour toutes les actions retenues. Le HTML/PDF et le
+  brief Markdown réutilisent le snapshot de génération; les snapshots
+  historiques ne sont pas modifiés et aucune valeur KPI ne vient du branding.
+
 - Les rapports organisationnels restent privés et sont exclus de l'historique
   personnel. Leur historique dédié revalide les permissions organisationnelles
   courantes. Les PDF peuvent être repris par un gestionnaire actuellement

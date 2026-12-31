@@ -101,7 +101,11 @@ aucune instruction libre ajoutée par une action.
 Le JSON contient `configuration`, `package`, `sources`, `context`, `execution`,
 `wasteCategories`, `participation`, `measurements`, `analyses`, `methodology`,
 `chapters`, `limitations`, `ownerContext`, `localization` et
-`productionFootprint`. Les valeurs scientifiques ne sont pas supprimées pour
+`productionFootprint`. `verifiedOrganizationBranding` contient les logos en
+data URL bornés et les attributs publics des structures vérifiées capturées
+dans le snapshot; une projection multi-actions ne garde que les organismes
+communs à toutes les actions retenues. Le JSON ne transmet pas leur identifiant
+canonique. Les valeurs scientifiques ne sont pas supprimées pour
 réduire le prompt : seules les répétitions de configuration, sélection et
 provenance ont été retirées. Les modules sélectionnés sont définis uniquement
 par `configuration.modules`; le compte d'actions est dans `execution`; les
@@ -310,7 +314,7 @@ implémentation de la projection ou du moteur scientifique.
 ```json
 {
   "schema": "cleanmymap.ai-report-input",
-  "schemaVersion": 6,
+  "schemaVersion": 8,
   "configuration": {
     "type": "single_action",
     "scopeKind": "single_action",

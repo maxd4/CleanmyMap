@@ -37,6 +37,10 @@ vi.mock("@/lib/reports/report-pdf-data", () => ({
 vi.mock("@/lib/reports/page-data-export", () => ({
   toReportsExportRow: mocks.toReportsExportRow,
 }));
+vi.mock("@/lib/partners/organization-branding", () => ({
+  projectVerifiedActionBranding: vi.fn(async (actionIds: string[]) => actionIds.map((actionId) => ({ actionId, organizations: [] }))),
+  commonActionBranding: vi.fn(() => []),
+}));
 
 import {
   buildMultiActionReportGenerationInput,

@@ -3,6 +3,7 @@ import { ActionRetrospectivePanel } from "@/components/actions/action-retrospect
 import { ActionRoleAttestationsPanel } from "@/components/actions/action-role-attestations-panel";
 import { ActionMediaProofs } from "@/components/actions/action-media/action-media-proofs";
 import { ActionHistoryAiReportExport } from "@/components/actions/action-history-ai-report-export";
+import { VerifiedActionBranding } from "@/components/actions/verified-action-branding";
 import { CmmButton } from "@/components/ui/cmm-button";
 import type { AdminOperationAuditEntry } from "@/lib/admin/audit/operation-audit";
 import type { ActionParticipationReviewItem } from "@/lib/actions/participation/group-participation";
@@ -94,6 +95,7 @@ function ActionHistoryEvidenceSections({
   selectedItem: NonNullable<ActionsHistoryListDetailsProps["selectedItem"]>;
 }) {
   return <>
+    {selectedItem.record_type === "action" ? <VerifiedActionBranding actionId={actionId} locale={fr ? "fr" : "en"} /> : null}
     {selectedItem.record_type === "action" ? (
       <div className="mt-4">
         <ActionRetrospectivePanel

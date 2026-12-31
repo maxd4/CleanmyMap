@@ -1,6 +1,7 @@
 import { normalizeDeliverableRubrique } from "@/lib/reports/deliverable-name";
 import type { ReportGenerationSnapshotMetadata } from "@/lib/reports/report-generation-snapshot";
 import { formatPdfValue } from "./format-pdf-value";
+import type { VerifiedOrganizationBranding } from "@/lib/partners/organization-branding-contract";
 
 type PdfReportColumn = {
   key: string;
@@ -38,6 +39,7 @@ export type PdfReportData = {
     to: string;
     timeZone: string;
   };
+  verifiedOrganizationBranding?: VerifiedOrganizationBranding[];
 };
 
 export type PdfReportPayload = {

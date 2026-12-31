@@ -208,6 +208,13 @@ Une demande seule n’accorde aucun droit. La révocation de la fiche source
 suspend l’accès à l’organisation. Le scénario CleanMyMap 2027 peut être
 initialisé après attestation explicite du fondateur par l’administration.
 
+Le propriétaire actif peut soumettre une version de branding (logo JPEG, PNG
+ou WebP jusqu’à 128 Kio, site HTTPS, réseaux facultatifs et contact public
+avec consentement explicite). Les logos sont décodés et conservés dans le
+bucket privé. Seul un admin CleanMyMap valide ou révoque une version. Le
+branding n’accorde aucun rôle et n’est projeté dans Actions que si la relation
+d’organisateur ou de coorganisation et le mandat canonique sont vérifiés.
+
 Les bilans restent privés par défaut. Chaque version publiée est sélectionnée
 indépendamment et sa révocation la retire des lectures publiques. Un brouillon
 d’impact agrégé peut être créé depuis le périmètre RSE autorisé avec au moins

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { OrganizationBrandingSubmission } from "@/components/pilotage/organization-branding-submission";
 
 const profileSchema = z.object({ entryId: z.string().min(1), description: z.string().nullable(), websiteUrl: z.string().nullable() });
 type Profile = z.infer<typeof profileSchema>;
@@ -41,5 +42,6 @@ export function OrganizationDirectoryProfile({ organizationId, canManage, locale
         <button disabled={busy}>{fr ? "Enregistrer la fiche" : "Save profile"}</button>
       </form>
     </details>}
+    <OrganizationBrandingSubmission organizationId={organizationId} locale={locale} />
   </section>;
 }

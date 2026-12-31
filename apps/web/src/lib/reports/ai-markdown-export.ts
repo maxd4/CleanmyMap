@@ -10,7 +10,7 @@ import {
 } from "@/lib/reports/report-ai-presentation";
 
 export const MAX_AI_MARKDOWN_EXPORT_BYTES = 1024 * 1024;
-export const REPORT_AI_BRIEF_SCHEMA_VERSION = 7;
+export const REPORT_AI_BRIEF_SCHEMA_VERSION = 8;
 
 export type ReportAiPackageSummary = {
   container: "markdown" | "zip";
@@ -212,6 +212,17 @@ function projectAiData(input: ReportGenerationHistoryInput, locale: ReportAiLoca
   };
 }
 
+function projectVerifiedBranding(input: ReportGenerationHistoryInput) {
+  return (input.payload.data.verifiedOrganizationBranding ?? []).map((brand) => ({
+    organizationName: brand.organizationName,
+    logo: `![Logo de ${brand.organizationName}](${brand.logoDataUrl})`,
+    version: brand.version,
+    websiteHttps: brand.websiteHttps,
+    publicContact: brand.publicContact,
+    socialLinks: brand.socialLinks,
+  }));
+}
+
 export function buildAiMarkdownExport(
   input: ReportGenerationHistoryInput,
   requestedPresentation?: Partial<ReportAiPresentation>,
@@ -262,6 +273,7 @@ function buildReportInput(
       provenance: actionCount === null ? [] : ["public.actions"],
     },
     context: projected.context,
+    verifiedOrganizationBranding: projectVerifiedBranding(input),
     execution: projected.execution,
     wasteCategories: projected.wasteCategories,
     ownerContext: ownerContext ?? {

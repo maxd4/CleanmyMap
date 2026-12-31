@@ -119,11 +119,32 @@ function buildWebReportMain(
   payload: PdfReportPayload,
 ): string {
   return `      <div class="cmm-web-main">
+        ${renderVerifiedBranding(payload)}
         ${renderWebHero(heroChapter, payload)}
         ${sectionChapters.map((chapter, index) => renderChapter(chapter, index + 2)).join("\n")}
         ${renderRows(payload)}
       </div>
 `;
+}
+
+function renderVerifiedBranding(payload: PdfReportPayload): string {
+  const brands = payload.data.verifiedOrganizationBranding ?? [];
+  if (!brands.length) return "";
+  return `<section class="cmm-card" aria-label="Organisateurs vérifiés"><h2>Organisateurs vérifiés</h2>${brands.map((brand) => {
+    const logo = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(brand.logoDataUrl) ? brand.logoDataUrl : "";
+    const website = brand.websiteHttps && /^https:\/\//.test(brand.websiteHttps) ? brand.websiteHttps : "";
+    const contact = [brand.publicContact.label, brand.publicContact.email, brand.publicContact.phone].filter(Boolean).map(escapeHtml).join(" · ");
+    const socials = Object.entries(brand.socialLinks).filter(([, url]) => /^https:\/\//.test(url))
+      .map(([network, url]) => `<a href="${escapeHtml(url)}">${escapeHtml(network)}</a>`).join(" · ");
+    return `<article>
+      <img src="${escapeHtml(logo)}" alt="Logo ${escapeHtml(brand.organizationName)}" width="96" height="72" />
+      <strong>${escapeHtml(brand.organizationName)}</strong>
+      ${website ? ` · <a href="${escapeHtml(website)}">${escapeHtml(website)}</a>` : ""}
+      ${contact ? `<p>${contact}</p>` : ""}
+      ${socials ? `<p>${socials}</p>` : ""}
+      <span> · Branding vérifié v${brand.version}</span>
+    </article>`;
+  }).join("")}</section>`;
 }
 
 export function buildWebReportHtml(

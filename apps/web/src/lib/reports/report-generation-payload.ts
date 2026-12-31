@@ -7,6 +7,7 @@ import {
   REPORT_TEMPLATE_VERSION,
 } from "./report-generation-snapshot";
 import { getReportGenerationPeriodTimeZone, REPORT_GENERATION_FILTERS_VERSION } from "./generation-period";
+import { verifiedOrganizationBrandingSchema } from "@/lib/partners/organization-branding-contract";
 import {
   REPORT_ADVANCED_FILTERS_VERSION,
   reportAdvancedFiltersSchema,
@@ -50,6 +51,7 @@ const pdfReportDataSchema = z.object({
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     timeZone: z.enum(["UTC", "Europe/Paris"]),
   }).strict().optional(),
+  verifiedOrganizationBranding: z.array(verifiedOrganizationBrandingSchema).max(3).optional(),
 }).passthrough();
 
 const moduleStateSchema = z.object({

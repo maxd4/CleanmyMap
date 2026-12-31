@@ -23,6 +23,7 @@ import {
 import { reportSelectionSchema } from "@/lib/reports/report-selection";
 import { OrganizationServiceError } from "@/lib/organizations/service";
 import { buildOrganizationReportGenerationInput } from "@/lib/reports/organization-report-generation";
+import { projectVerifiedActionBranding } from "@/lib/partners/organization-branding";
 
 const MAX_REPORT_GENERATION_REQUEST_BYTES = 2 * 1024 * 1024;
 const detailLevelSchema = z.enum(["concis", "default", "exhaustif"]);
@@ -135,19 +136,17 @@ async function resolveSingleActionInput(
 ): Promise<{ input: ReportGenerationHistoryInput } | { response: NextResponse }> {
   try {
     const contract = await resolveSingleActionReportContract(parsed.request.input.actionId);
-    return {
-      input: {
-        ...buildSingleActionReportGenerationInput({
+    const input = buildSingleActionReportGenerationInput({
           request: parsed.request.input,
           contract,
           detailLevel: parsed.request.detailLevel,
           modules: parsed.request.modules,
           generationId,
           now: new Date(),
-        }),
-        theme: parsed.request.theme ?? "impact",
-      },
-    };
+        });
+    const projection = await projectVerifiedActionBranding([parsed.request.input.actionId]);
+    input.payload.data.verifiedOrganizationBranding = projection[0]?.organizations ?? [];
+    return { input: { ...input, theme: parsed.request.theme ?? "impact" } };
   } catch (error) {
     const unavailable = error instanceof SingleActionReportTargetUnavailableError;
     if (auditFailures) await auditReportGenerationError(operationId, actorUserId, {

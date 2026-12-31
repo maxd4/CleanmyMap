@@ -8,6 +8,7 @@ import type { ReportScope, ReportScopeKind } from "@/lib/reports/scope";
 import { resolveMultiActionReportSelection } from "@/lib/reports/multi-action-report-selection";
 import { buildMultiActionReportGenerationResult } from "@/lib/reports/multi-action-report-builder";
 import { buildWasteProfile } from "@/lib/reports/report-model/waste-profile";
+import { commonActionBranding, projectVerifiedActionBranding } from "@/lib/partners/organization-branding";
 
 export type MultiActionReportRequest = {
   type: "multi_action";
@@ -37,7 +38,7 @@ export async function buildMultiActionReportGenerationInput(params: {
     now: params.now,
     readerUserId: params.readerUserId,
   });
-  return buildMultiActionReportGenerationResult({
+  const result = buildMultiActionReportGenerationResult({
     selection,
     detailLevel: params.detailLevel,
     modules: params.modules,
@@ -48,4 +49,7 @@ export async function buildMultiActionReportGenerationInput(params: {
       (contract) => contract.metadata.wasteBreakdown,
     ),
   });
+  const projection = await projectVerifiedActionBranding(selection.filteredContracts.map((contract) => contract.id));
+  result.payload.data.verifiedOrganizationBranding = commonActionBranding(projection);
+  return result;
 }

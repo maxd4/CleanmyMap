@@ -3,6 +3,7 @@ import { requireAdminAccess } from "@/lib/authz";
 import { getServerLocale } from "@/lib/server-preferences";
 import { PageHeader } from "@/components/ui/page-header";
 import { OrganizationBootstrapReviewPanel } from "./organization-bootstrap-review-panel";
+import { OrganizationBrandingReviewPanel } from "./organization-branding-review-panel";
 
 // Justification: cette page dynamique privée renouvelle l'autorisation admin à chaque requête.
 export const dynamic = "force-dynamic";
@@ -25,5 +26,6 @@ export default async function AdminOrganizationsPage() {
         : "Vérifiez l'identité légale, la référence d'organisateur et le compte déposant avant activation."}
     />
     <OrganizationBootstrapReviewPanel locale={locale} />
+    <OrganizationBrandingReviewPanel locale={locale} />
   </div>;
 }
