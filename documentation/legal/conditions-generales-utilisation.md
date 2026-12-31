@@ -186,7 +186,9 @@ Les CGU peuvent être mises à jour pour tenir compte de l'évolution du service
 de la sécurité ou des exigences légales. La version publiée indique sa date de
 mise à jour.
 
-Elles sont régies par le droit français, sous réserve des règles impératives
-applicables. Pour toute question, utilisez le [formulaire de
+En cas de divergence avec des libellés traduits en anglais, la version
+française fait foi, sans priver personne des droits impératifs applicables
+dans son territoire. Elles sont régies par le droit français, sous réserve
+des règles impératives applicables. Pour toute question, utilisez le [formulaire de
 contact](https://cleanmymap.fr/contact) ou l'adresse
 <contact@cleanmymap.fr>.

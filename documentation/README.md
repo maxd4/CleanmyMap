@@ -73,6 +73,7 @@ domaines métier.
 | Rédaction des prompts et revue de commits | [Protocole de rédaction](operations/PROMPT_AUTHORING_PROTOCOL.md), [protocole de revue](operations/COMMIT_REVIEW_PROTOCOL.md) |
 | Application mobile : EAS, APK et contrôles Android | `../apps/mobile/README.md` |
 | Sécurité | `security/README.md` |
+| Juridique et conformité | `legal/README.md` et [audit 13 axes du 30/12/2026](legal/audit-conformite-numerique-2026-12-30.md) (`AUDIT`, en cours de correction) |
 | Pages et routes | `pages_site/README.md` puis `pages_site/INDEX.md` |
 | SEO | `seo/README.md` |
 

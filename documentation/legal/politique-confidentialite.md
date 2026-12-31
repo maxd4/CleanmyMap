@@ -15,7 +15,18 @@ n'exploite actuellement le service.
 
 Pour toute question, demande de droit ou retrait d'un consentement, le point
 de contact est <contact@cleanmymap.fr>. Le domicile et le téléphone personnels
-de l'éditeur ne sont pas publiés.
+de l'éditeur ne sont pas publiés. Aucun DPO n'est désigné à ce jour ; ce
+contact est le référent RGPD. Pour les personnes résidant au Québec, il assure
+aussi le rôle de responsable de la protection des renseignements personnels
+(RPRP) au sens de la Loi 25.
+
+Le service est actuellement ciblé en France. Il peut être consulté depuis
+d'autres territoires, sans ciblage commercial actif au Royaume-Uni, aux
+États-Unis ou au Maroc. Le seuil de 15 ans appliqué aux traitements concernés
+correspond au cadre français ; le seuil de consentement numérique autonome
+peut varier selon le pays, par exemple 16 ans au Luxembourg. La version
+française de cette politique fait foi en cas de divergence avec un libellé
+d'interface traduit, sous réserve des droits impératifs applicables localement.
 
 ## 2. Catégories de données traitées
 
@@ -190,14 +201,22 @@ du compte et des paramètres du fournisseur.
 Ces prestataires sont distincts les uns des autres et ne sont pas tous
 l'hébergeur du site.
 
-## 6. Transferts hors EEE
+## 6. Transferts hors EEE, du Québec et de Suisse
 
 Le dépôt ne permet pas de vérifier de manière exhaustive la localisation
 effective de chaque fournisseur, de chaque environnement ou de chaque flux.
 Il ne publie donc pas de liste de pays, de décision d'adéquation ou de garantie
 contractuelle précise non vérifiée. Lorsqu'un transfert hors EEE intervient,
 il doit être encadré par le mécanisme légal et les garanties applicables au
-fournisseur et à la configuration concernés.
+fournisseur et à la configuration concernés. Selon les prestataires et leur
+configuration, des données peuvent aussi être traitées ou transférées hors de
+l'EEE, du Québec ou de la Suisse ; leur localisation effective n'est pas
+exhaustivement vérifiable depuis le dépôt. Une évaluation formelle des facteurs
+relatifs à la vie privée (EFVP) pour les transferts hors Québec reste à réaliser
+avant tout ciblage actif du Québec. Au vu du périmètre et des traitements
+actuellement établis, aucun représentant en Suisse n'est requis à ce jour au
+titre de l'article 14 nLPD ; cette appréciation devra être réexaminée si la
+situation change.
 
 ## 7. Conservation et critères
 

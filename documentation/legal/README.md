@@ -41,6 +41,10 @@ fiscal, n'annonce aucune réduction fiscale et ne délivre pas de reçu fiscal.
 
 - [Plan de transition vers une association loi 1901 relevant de l'ESS](association-ess-transition-plan.md) : **PLAN**, démarches, pièces légales, gouvernance, conventions, RGPD et impacts futurs. Aucune création ou migration n'est réputée effectuée.
 
+## Audit de conformité en cours de correction (`AUDIT`)
+
+- [Audit de conformité technique et juridique — 30/12/2026](audit-conformite-numerique-2026-12-30.md) : photographie en lecture seule (`AUDIT`, modèle `Gemini 4 Helium avancé`) couvrant les 13 axes (LCEN/pages légales/parcours, cookies CNIL, RGPD/formulaires/rétention, sécurité applicative Next.js, UGC/DSA/uploads/médias, accessibilité RGAA/EAA 2025, protection des mineurs, mobile/Stores, IA/allégations environnementales, emails/webhooks, RLS Supabase, AGPL/ODbL, portée linguistique et territoires francophones), ce qui est déjà conforme et les écarts en cours de remédiation (10 lots d'actions + validations humaines/juridiques). Ce document ne remplace pas les contrats `CURRENT` ci-dessous ni un avis d'avocat ou de DPO.
+
 ## Documents spécialisés
 
 | Document | Rôle | Page publique |

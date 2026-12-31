@@ -45,6 +45,8 @@
 
 ## Preuves historiques (non CURRENT)
 
+- [`../legal/audit-conformite-numerique-2026-12-30.md`](../legal/audit-conformite-numerique-2026-12-30.md) : audit `AUDIT` daté du 30/12/2026 (13 axes : LCEN/RGPD/CNIL/DSA/RGAA, sécurité applicative Next.js, mineurs, mobile/Stores, IA, emails/webhooks, RLS Supabase, AGPL/ODbL et portée linguistique/territoires francophones), en cours de correction ; ne vaut pas contrat `CURRENT` ni validation juridique finale.
+- [`incident-and-transfer-register.md`](./incident-and-transfer-register.md) : `PLAN / TEMPLATE` vierge pour consigner un incident réel et préparer l'EFVP requise avant tout ciblage actif du Québec ; ne contient aucune donnée personnelle ni aucun incident constaté.
 - [`github-audit-backlog.md`](./github-audit-backlog.md), [`supabase-linked-advisories-2026-05-20.md`](./supabase-linked-advisories-2026-05-20.md), [`sql-injection-hardening-audit.md`](./sql-injection-hardening-audit.md) : audits / snapshots à relire sur le SHA et le service pertinents.
 - Autres contrôles de sécurité (`dom-xss-prevention.md`, `dependency-advisory-governance.md`, etc.) : appliquer leur état explicite, pas un statut supposé depuis cet index.
 - Registre des contrôles de déception et anti-abus : [`SECURITY.md`](./SECURITY.md) et `scripts/checks/security-deception-registry.json`. Honeypot de formulaire, canary de sécurité et preuve de production ne sont pas interchangeables.
