@@ -18,20 +18,34 @@ function getQuestSupabaseClient(): QuestServerSupabase {
         return {
           eq: (column, value) => {
             const filtered = query.eq(column, value);
-            return Object.assign(Promise.resolve(filtered), {
-              order: (orderColumn: string, options: { ascending: boolean }) =>
-                Promise.resolve(filtered.order(orderColumn, options)),
-              maybeSingle: () => Promise.resolve(filtered.maybeSingle()),
-              eq: (secondColumn: string, secondValue: string | boolean) => {
-                const singleFiltered = filtered.eq(secondColumn, secondValue);
-                return { maybeSingle: () => Promise.resolve(singleFiltered.maybeSingle()) };
+            return {
+              then: (onfulfilled, onrejected) => filtered.then(onfulfilled, onrejected),
+              order: (orderColumn, options) => {
+                const ordered = filtered.order(orderColumn, options);
+                return { then: (onfulfilled, onrejected) => ordered.then(onfulfilled, onrejected) };
               },
-            });
+              maybeSingle: () => {
+                const single = filtered.maybeSingle();
+                return { then: (onfulfilled, onrejected) => single.then(onfulfilled, onrejected) };
+              },
+              eq: (secondColumn, secondValue) => {
+                const singleFiltered = filtered.eq(secondColumn, secondValue);
+                return {
+                  maybeSingle: () => {
+                    const single = singleFiltered.maybeSingle();
+                    return { then: (onfulfilled, onrejected) => single.then(onfulfilled, onrejected) };
+                  },
+                };
+              },
+            };
           },
         };
       },
     }),
-    rpc: (fn, args) => Promise.resolve(supabase.rpc(fn, args)),
+    rpc: (fn, args) => {
+      const result = supabase.rpc(fn, args);
+      return { then: (onfulfilled, onrejected) => result.then(onfulfilled, onrejected) };
+    },
   };
 }
 

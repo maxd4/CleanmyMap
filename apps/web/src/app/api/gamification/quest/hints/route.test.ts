@@ -74,6 +74,10 @@ describe("POST /api/gamification/quest/hints", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(clientMock).toHaveBeenCalledWith(true);
-    expect(unlockMock).toHaveBeenCalledTimes(1);
+    expect(unlockMock).toHaveBeenCalledWith(expect.anything(), "user-1", {
+      scope: "location",
+      itemCode: "slot-a",
+      level: 1,
+    });
   });
 });
