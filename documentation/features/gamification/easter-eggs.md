@@ -1,8 +1,16 @@
 # Contenu interactif optionnel lié à la gamification
 
-> **Statut documentaire : `PLAN`.** Aucun runtime, route API, migration SQL ni composant UI n’est implémenté à ce stade.
+> **Statut documentaire : `FONDATIONS_IMPLÉMENTÉES_NON_CÂBLÉES`.** Les fondations techniques sont présentes dans le dépôt. La collection n’est pas montée dans un parcours produit ni exposée par une route publique ou la navigation.
 
 > **Version publique minimale.** Ce fichier documente uniquement les invariants techniques, de sécurité, de gouvernance des coûts et de confidentialité. La conception produit détaillée et l’ensemble des contenus restent exclusivement dans la documentation privée locale, bloquée hors de Git.
+
+## État des fondations
+
+- Le dépôt contient des déclencheurs progressifs génériques, un registre de quotas et un validateur strict de fixtures fictives.
+- Les schémas, le store et les RPC définissent l’introduction, la réclamation idempotente des clés de niveau et la validation finale côté serveur. Les routes correspondantes exigent une session authentifiée et appliquent une validation stricte, un rate limit et des réponses privées sans cache.
+- Le client HTTP, le hook de collection et les composants d’espace de quête sont disponibles en FR/EN avec les modes `exhaustif`, `minimaliste` et `sobre`. Ils ne sont montés dans aucune route produit.
+- La migration SQL a été publiée dans Git, mais elle n’a pas été exécutée dans un environnement local ni distant pendant cette intervention. Sa publication ne prouve pas l’état d’une base.
+- Le montage dans un parcours produit, avec son déclencheur et son emplacement validés, reste une étape ultérieure.
 
 ## 1. Principes d’architecture et de contrat gamification
 
