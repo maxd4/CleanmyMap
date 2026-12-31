@@ -233,6 +233,31 @@ de conservation.
 
 ## Restauration contrôlée
 
+### Verrou d'effacement avant remise en service
+
+Les archives R2 sont conservées de manière pérenne. Le contrôle actuel de
+restauration prouve le rejeu isolé du dump et des autorisations, mais il ne
+rejoue aucun registre externe d'effacement. Il n'existe pas encore de registre
+de tombstones durable hors de l'archive ni de preuve de suppression post-restore
+des comptes, objets Storage, jobs et accès fournisseurs. Le registre
+`account_erasure_requests` seul ne suffit pas : une archive antérieure à la
+demande ne le contient pas.
+
+En conséquence, toute cible restaurée reste isolée et ne peut pas être remise
+en service tant que le responsable n'a pas fourni un registre protégé, son
+empreinte/version, sa période de couverture et une preuve de rejeu idempotent
+qui vérifie aussi l'absence des données et tâches associées. Un HMAC d'identité
+reste une donnée pseudonymisée et ne constitue pas un identifiant anonyme. La
+durée de conservation du registre doit couvrir les archives restaurables; avec
+des archives pérennes, aucune durée bornée n'est actuellement justifiée. Il
+faut d'abord décider une échéance d'archive ou une conservation durable et
+protégée du registre. Cette étape n'est pas couverte par `RESTORE_VERIFIED`.
+
+Le moteur d'orchestration d'effacement exige un handler
+`restoration-suppression`; son absence bloque la clôture. Il n'est raccordé à
+aucun stockage externe et ne transforme pas le contrôle actuel en preuve de
+non-réapparition.
+
 Restaurer d'abord sur un nouveau projet Supabase isolé ou une instance PostgreSQL
 éphémère autorisée, jamais sur Production. Rejouer les migrations canoniques
 compatibles, puis appliquer le schéma et les données en contrôlant les extensions,

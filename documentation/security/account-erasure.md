@@ -125,6 +125,22 @@ Traiter les buckets avatars, reports, signalement-evidence, chat-attachments et 
 
 Recenser les fournisseurs effectivement utilisés (Clerk, Supabase, PostHog, Vercel, Sentry, Resend, Stripe, etc.). Distinguer suppression démontrée, traitement manuel requis et exception légale. Ne pas ajouter de cron parallèle au registre de maintenance existant. RLS/grants et RPC doivent empêcher la suppression d'un autre compte ou le contournement par le navigateur. Le dry-run et les logs ne contiennent pas de données personnelles inutiles.
 
+### Registre fournisseur vérifié dans le dépôt
+
+| Fournisseur | Preuve dans le dépôt | Action d'effacement | État / preuve attendue |
+|---|---|---|---|
+| Clerk | SDK `@clerk/nextjs`; identité et sessions utilisées par Web | Révocation des sessions, puis suppression du compte en dernier | Automatisation possible par owner serveur; aucun adaptateur d'effacement n'est raccordé. Preuve future : résultat et relecture de l'absence par identifiant de compte, sans journaliser l'identifiant. |
+| Supabase | SDK serveur/client, PostgreSQL, Auth et Storage | Handlers par domaine et API Storage officielle | Automatisation partielle : `ERASURE-PRIVATE` et `ERASURE-REPORTS` ont des seams synthétiques; le registre complet manque. Preuve future : vérifications de chaque handler et de l'inaccessibilité Storage. |
+| PostHog | `posthog-js` et `posthog-node` déclarés; provider client conditionné au consentement | Révocation du consentement et suppression de données/personne chez le fournisseur si applicable | Aucun adaptateur d'effacement vérifié. Confirmer l'identifiant effectivement envoyé, le mécanisme de suppression et le reçu fournisseur; sinon traitement manuel suivi. |
+| Vercel | Analytics et Speed Insights déclarés | Pas de profil applicatif démontré; vérifier logs/diagnostics et leur durée | Aucune suppression par compte démontrée. Preuve attendue : périmètre de télémétrie et politique de conservation applicables. |
+| Sentry | SDK `@sentry/nextjs`; capture d'erreurs côté serveur | Éviter les identifiants dans événements; demander suppression fournisseur si un événement les contient | Aucun flux de suppression par compte démontré. Preuve attendue : vérification des champs `user`/extra et ticket ou confirmation de suppression si nécessaire. |
+| Resend | SDK `resend`; envoi de courriels applicatifs | Supprimer les coordonnées et contenus applicatifs; traiter les journaux/copies du fournisseur selon le contrat | Aucun adaptateur d'effacement démontré. Preuve attendue : suppression ou exception documentée par type de message et échéance fournisseur. |
+| Stripe | SDK `stripe`, route checkout funding et webhook présents, même si le checkout est indiqué désactivé dans l'interface | Vérifier qu'aucun client ou paiement n'est associé; sinon dissocier/effacer ou retenir sur base légale | L'état d'interface ne prouve pas l'absence de données Stripe. Aucune purge d'effacement reliée n'est démontrée; revue manuelle nécessaire avant clôture. |
+
+Les exceptions légales ne sont pas présumées par fournisseur : le responsable doit enregistrer le jeu de données minimal, le fondement, l'accès restreint, l'échéance et la preuve de purge. Répondre à la demande sans retard indu et au plus tard dans le mois; une prolongation de deux mois supplémentaires n'est recevable que si nécessaire compte tenu de la complexité ou du nombre de demandes, avec motifs communiqués dans le premier mois ([RGPD, article 12, paragraphe 3](https://eur-lex.europa.eu/eli/reg/2016/679/2016-05-04/eng/pdf#page=12)). Ce délai de réponse ne définit pas la durée de conservation des tombstones.
+
+Le moteur `closure.ts` séquence les handlers requis, vérifie chacun, révoque les sessions, puis demande la suppression du profil et enfin de Clerk. Il reste inaccessible en production via `assertDestructiveExecutionDisabled()`; son seam ne fonctionne qu'avec dépôt et finaliseur synthétiques. Le registre de production est volontairement incomplet : `collective-data`, `message-data`, `provider-data`, `report-data` et `restoration-suppression` doivent être raccordés aux owners reçus avant toute clôture. Le trigger actuel de gel empêche aussi le `DELETE` du profil pendant `verifying`; aucune migration ne l'assouplit dans ce lot.
+
 ## 8. Séquencement et réception
 
 - ERASURE-BASE : `CURRENT` couvre l'état durable unique, le gel de profil, la sérialisation des demandes et l'interface de handlers; le catalogue complet et les gardes de chaque domaine restent `PLAN / TARGET`. Mutation destructive désactivée.
