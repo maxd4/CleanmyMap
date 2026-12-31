@@ -66,6 +66,7 @@ export default async function AboutPage() {
             </p>
             <FounderSignature
               label={isEn ? "Founder’s editorial signature" : "Signature éditoriale du fondateur"}
+              text="Maxence Deroome, alias IMU"
             />
           </CmmCard>
         </section>

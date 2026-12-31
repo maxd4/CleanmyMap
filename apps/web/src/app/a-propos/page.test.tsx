@@ -19,7 +19,7 @@ describe("public About page", () => {
 
     expect(markup).toContain("Mission et origine");
     expect(markup).toContain("Le fondateur");
-    expect(markup).toContain("M.D. / IMU");
+    expect(markup).toContain("Maxence Deroome, alias IMU");
     expect(markup).toContain("L’équipe et l’association");
     expect(markup).toContain('href="/methodologie"');
     expect(markup).toContain('href="/contact"');
@@ -35,7 +35,7 @@ describe("public About page", () => {
     expect(markup).toContain("Mission and origins");
     expect(markup).toContain("The founder");
     expect(markup).toContain("The team and the association");
-    expect(markup).toContain("M.D. / IMU");
+    expect(markup).toContain("Maxence Deroome, alias IMU");
   });
 
   it("keeps one clean canonical path and localizes the page metadata", async () => {
