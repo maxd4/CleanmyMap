@@ -43,6 +43,20 @@ describe("/api/organizations", () => {
     expect((await POST(request({ operation: "claim_directory", entryId: "entry" }))).status).toBe(200);
     expect(mocks.rpc).toHaveBeenCalledWith("request_organization_directory_claim", { p_entry: "entry", p_actor: "clerk-session-user" });
   });
+  it("binds public action consent to the authenticated manager session", async () => {
+    const { POST } = await import("./route");
+    const id = "00000000-0000-4000-8000-000000000001";
+    mocks.rpc.mockResolvedValue({ data: null, error: null });
+    const request = (body: object) => new Request("https://example.test/api/organizations", { method: "POST", body: JSON.stringify(body) });
+    expect((await POST(request({ operation: "set_public_action_contributions_consent", organizationId: id, enabled: true, actor: "forged" }))).status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect((await POST(request({ operation: "set_public_action_contributions_consent", organizationId: id, enabled: true }))).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("set_organization_public_action_contributions_consent", {
+      p_org: id, p_actor: "clerk-session-user", p_enabled: true,
+    });
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+    expect((await POST(request({ operation: "set_public_action_contributions_consent", organizationId: id, enabled: false }))).status).toBe(403);
+  });
   it("denies directory access and rejects unsafe public URLs", async () => {
     const { GET, POST } = await import("./route");
     mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });

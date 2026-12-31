@@ -10,7 +10,44 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PUBLIC_NO_STORE_HEADERS = { "Cache-Control": "no-store" };
-type PublicReportRequest = { entryId: string | null; organizationId: string | null; view: string | null };
+type PublicReportRequest = {
+  entryId: string | null;
+  organizationId: string | null;
+  view: string | null;
+  offset: number;
+  pageSize: number;
+};
+
+const directoryContributionPageSchema = z.object({
+  totals: z.object({
+    actionCount: z.number().int().nonnegative(),
+    wasteKg: z.object({ value: z.number().nonnegative().nullable(), known: z.number().int().nonnegative(), total: z.number().int().nonnegative() }),
+    cigaretteButts: z.object({ value: z.number().nonnegative().nullable(), known: z.number().int().nonnegative(), total: z.number().int().nonnegative() }),
+    participants: z.object({ value: z.number().nonnegative().nullable(), known: z.number().int().nonnegative(), total: z.number().int().nonnegative() }),
+    period: z.object({ from: z.string().nullable(), to: z.string().nullable() }),
+  }),
+  actions: z.array(z.object({
+    id: z.string().uuid(),
+    date: z.string(),
+    titleKey: z.enum(["citizen", "company", "school", "general"]),
+    territory: z.string().nullable(),
+    role: z.enum(["organizer", "coorganizer"]),
+    measures: z.object({
+      wasteKg: z.number().nonnegative().nullable(),
+      cigaretteButts: z.number().nonnegative().nullable(),
+      participants: z.number().nonnegative().nullable(),
+    }),
+    provenance: z.literal("real"),
+    status: z.literal("approved"),
+  }).strict()).max(50),
+  offset: z.number().int().nonnegative(),
+  pageSize: z.number().int().positive().max(50),
+  hasMore: z.boolean(),
+}).strict();
+const publicDirectoryParams = z.object({
+  offset: z.coerce.number().int().min(0).max(10000).default(0),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20),
+});
 
 function parsePublicReportRequest(request: Request): PublicReportRequest | Response {
   const params = new URL(request.url).searchParams;
@@ -23,10 +60,18 @@ function parsePublicReportRequest(request: Request): PublicReportRequest | Respo
   if (organizationValue !== null && !organization.success) {
     return NextResponse.json({ error: "Organisation invalide." }, { status: 400, headers: PUBLIC_NO_STORE_HEADERS });
   }
+  const pagination = publicDirectoryParams.safeParse({
+    offset: params.get("offset") ?? undefined,
+    pageSize: params.get("pageSize") ?? undefined,
+  });
+  if (!pagination.success) {
+    return NextResponse.json({ error: "Pagination invalide." }, { status: 400, headers: PUBLIC_NO_STORE_HEADERS });
+  }
   return {
     entryId,
     organizationId: organization.success ? organization.data : null,
     view: params.get("view"),
+    ...pagination.data,
   };
 }
 
@@ -40,7 +85,9 @@ async function loadContributionActions(
   entryId: string,
 ): Promise<Response> {
   const reportIds = async () => {
-    const { data, error } = await client.rpc("public_environmental_reports_by_entry", { p_entry: entryId });
+    const result = await client.rpc("public_environmental_reports_by_entry", { p_entry: entryId });
+    const data: unknown = result.data;
+    const { error } = result;
     if (error) throw Error();
     return z.array(z.object({ id: z.string().uuid() })).max(100).parse(data).map((row) => row.id);
   };
@@ -75,26 +122,39 @@ async function loadContributionActions(
   }
 }
 
-async function loadDirectoryActions(
+async function loadDirectoryContributions(
+  client: ReturnType<typeof getSupabaseServerClient>,
+  entryId: string,
+  offset: number,
+  pageSize: number,
+): Promise<Response> {
+  const [{ data, error }, { data: managed, error: managedError }] = await Promise.all([
+    client.rpc("public_organization_directory_contribution_page", {
+      p_entry: entryId,
+      p_offset: offset,
+      p_page_size: pageSize,
+    }),
+    client.rpc("public_organization_directory_managed", { p_entry: entryId }),
+  ]);
+  if (error || managedError || typeof managed !== "boolean") {
+    return NextResponse.json({ error: "Service indisponible." }, { status: 503, headers: PUBLIC_NO_STORE_HEADERS });
+  }
+  const projection = directoryContributionPageSchema.safeParse(data);
+  if (!projection.success || projection.data.offset !== offset || projection.data.pageSize !== pageSize) {
+    return NextResponse.json({ error: "Actions indisponibles." }, { status: 503, headers: PUBLIC_NO_STORE_HEADERS });
+  }
+  return NextResponse.json({ managed, ...projection.data }, { headers: PUBLIC_NO_STORE_HEADERS });
+}
+
+async function loadDirectoryManaged(
   client: ReturnType<typeof getSupabaseServerClient>,
   entryId: string,
 ): Promise<Response> {
-  const [{ data: ids, error: idsError }, { data: managed, error: managedError }] = await Promise.all([
-    client.rpc("public_organization_directory_action_ids", { p_entry: entryId }),
-    client.rpc("public_organization_directory_managed", { p_entry: entryId }),
-  ]);
-  if (idsError || managedError) return NextResponse.json({ error: "Service indisponible." }, { status: 503, headers: PUBLIC_NO_STORE_HEADERS });
-  const parsed = z.array(z.object({ action_id: z.string().uuid() })).max(100).safeParse(ids);
-  if (!parsed.success) return NextResponse.json({ error: "Actions indisponibles." }, { status: 503, headers: PUBLIC_NO_STORE_HEADERS });
-  try {
-    const actionIds = parsed.data.map((row) => row.action_id);
-    const rows = actionIds.length
-      ? await fetchActionRows(client, { actionIds, limit: actionIds.length, status: "approved", requirePublicCompletedActions: true })
-      : [];
-    return NextResponse.json({ managed: managed === true, actions: publicActionSummaries(rows) }, { headers: PUBLIC_NO_STORE_HEADERS });
-  } catch {
-    return NextResponse.json({ error: "Actions indisponibles." }, { status: 503, headers: PUBLIC_NO_STORE_HEADERS });
+  const { data, error } = await client.rpc("public_organization_directory_managed", { p_entry: entryId });
+  if (error || typeof data !== "boolean") {
+    return NextResponse.json({ error: "Service indisponible." }, { status: 503, headers: PUBLIC_NO_STORE_HEADERS });
   }
+  return NextResponse.json({ managed: data }, { headers: PUBLIC_NO_STORE_HEADERS });
 }
 
 async function loadPublicReports(
@@ -126,9 +186,13 @@ export async function GET(request: Request): Promise<Response> {
     if (!parsed.entryId) return NextResponse.json({ error: "Référence invalide." }, { status: 400, headers: PUBLIC_NO_STORE_HEADERS });
     return loadContributionActions(client, parsed.entryId);
   }
-  if (parsed.view === "directory") {
+  if (parsed.view === "directory" || parsed.view === "directory_contributions") {
     if (!parsed.entryId) return NextResponse.json({ error: "Référence invalide." }, { status: 400, headers: PUBLIC_NO_STORE_HEADERS });
-    return loadDirectoryActions(client, parsed.entryId);
+    return loadDirectoryContributions(client, parsed.entryId, parsed.offset, parsed.pageSize);
+  }
+  if (parsed.view === "directory_managed") {
+    if (!parsed.entryId) return NextResponse.json({ error: "Référence invalide." }, { status: 400, headers: PUBLIC_NO_STORE_HEADERS });
+    return loadDirectoryManaged(client, parsed.entryId);
   }
   return loadPublicReports(client, parsed);
 }

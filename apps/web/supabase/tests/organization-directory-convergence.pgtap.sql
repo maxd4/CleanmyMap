@@ -1,5 +1,5 @@
 begin;
-select plan(35);
+select plan(49);
 select ok((select relrowsecurity from pg_class where oid='public.organization_directory_claims'::regclass),'claims use RLS');
 select ok(not has_table_privilege('authenticated','public.organization_directory_claims','SELECT'),'claims are private');
 select ok(not has_table_privilege('service_role','public.organization_directory_claims','INSERT'),'claims require checked RPC');
@@ -23,6 +23,58 @@ select lives_ok($$select public.review_organization_directory_claim(
   'dir-ref','admin',true,'00000000-0000-4000-8000-000000000922',false)$$,'review creates canonical organization');
 select is((select count(*)::int from public.organizations where partner_entry_id='test-directory-convergence'),1,'one identity');
 select is(public.organization_actor_role((select id from public.organizations where partner_entry_id='test-directory-convergence'),'claimant'),'owner','review grants owner');
+select is((select public_action_contributions_consent from public.organizations where partner_entry_id='test-directory-convergence'),false,'public action contribution consent defaults off');
+select throws_ok($$select public.set_organization_public_action_contributions_consent(
+  (select id from public.organizations where partner_entry_id='test-directory-convergence'),'other',true)$$,
+  '42501',null,'outsider cannot enable public action contributions');
+select lives_ok($$select public.set_organization_public_action_contributions_consent(
+  (select id from public.organizations where partner_entry_id='test-directory-convergence'),'claimant',true)$$,
+  'owner enables public action contributions');
+select set_config('cleanmymap.action_creation_provenance','real',true);
+create temp table public_contribution_fixture(id uuid primary key, role text);
+insert into public.actions(id,created_by_clerk_id,action_date,location_label,status,action_phase,published_at,
+  organizer_type,organizer_id,organizer_name,waste_kg,cigarette_butts,volunteers_count)
+values
+  ('00000000-0000-4000-8000-000000000941','fixture',current_date-2,'Private street address test',
+    'approved','post_action_complete',now(),'association',
+    (select organizer_ref from public.organizations where partner_entry_id='test-directory-convergence'),
+    'Directory association',0,null,null),
+  ('00000000-0000-4000-8000-000000000942','fixture',current_date-1,'Private street address test',
+    'approved','post_action_complete',now(),'association','unverified-homonym-id',
+    'Directory association',2,5,0),
+  ('00000000-0000-4000-8000-000000000943','fixture',current_date,'Private street address test',
+    'approved','post_action_complete',now(),'company','other-verified-organizer',
+    'Another organizer',null,null,null);
+insert into public.action_organizations(action_id,organization_id,linked_by_clerk_id)
+select '00000000-0000-4000-8000-000000000941',id,'claimant' from public.organizations where partner_entry_id='test-directory-convergence';
+insert into public.action_organizations(action_id,organization_id,linked_by_clerk_id)
+select '00000000-0000-4000-8000-000000000943',id,'claimant' from public.organizations where partner_entry_id='test-directory-convergence';
+insert into public_contribution_fixture values
+  ('00000000-0000-4000-8000-000000000941','organizer'),
+  ('00000000-0000-4000-8000-000000000943','coorganizer');
+select is((public.public_organization_directory_contribution_page('test-directory-convergence',0,20)->'totals'->>'actionCount')::int,2,
+  'projection deduplicates canonical organizer and organization relation and excludes name homonyms');
+select is((select item->>'role' from jsonb_array_elements(public.public_organization_directory_contribution_page('test-directory-convergence',0,20)->'actions') item
+  where item->>'id'='00000000-0000-4000-8000-000000000943'),'coorganizer','canonical organization link is labeled co-organizer');
+select is((public.public_organization_directory_contribution_page('test-directory-convergence',0,20)->'totals'->'wasteKg'->>'value')::numeric,0,
+  'known zero waste remains zero');
+select is((public.public_organization_directory_contribution_page('test-directory-convergence',0,20)->'totals'->'wasteKg'->>'known')::int,1,
+  'unknown waste is excluded from known coverage');
+select is((public.public_organization_directory_contribution_page('test-directory-convergence',0,20)->'totals'->'cigaretteButts'->>'value')::numeric,5,
+  'known cigarette butt total excludes null values');
+select is((public.public_organization_directory_contribution_page('test-directory-convergence',0,20)->'totals'->'participants'->>'value')::numeric,0,
+  'declared zero participants remains zero');
+select ok((public.public_organization_directory_contribution_page('test-directory-convergence',0,1)->>'hasMore')::boolean,
+  'contribution projection exposes stable pagination');
+select ok(not ((public.public_organization_directory_contribution_page('test-directory-convergence',0,20)->'actions'->0) ? 'actor_name')
+  and not ((public.public_organization_directory_contribution_page('test-directory-convergence',0,20)->'actions'->0) ? 'location'),
+  'projection excludes actor identity and street-level location');
+select lives_ok($$select public.set_organization_public_action_contributions_consent(
+  (select id from public.organizations where partner_entry_id='test-directory-convergence'),'claimant',false)$$,
+  'owner revokes public action contributions');
+select is((select public_action_contributions_consent from public.organizations where partner_entry_id='test-directory-convergence'),false,'revoked consent is stored');
+select is((public.public_organization_directory_contribution_page('test-directory-convergence',0,20)->'totals'->>'actionCount')::int,0,
+  'revoked consent suppresses every public action');
 select is(public.organization_actor_role((select id from public.organizations where partner_entry_id='test-directory-convergence'),'original'),null,'original submitter has no implicit role');
 select throws_ok($$select public.request_organization_directory_claim('test-directory-convergence','other')$$,'23514',null,'managed entry cannot be claimed');
 select throws_ok($$select public.update_organization_directory_profile(

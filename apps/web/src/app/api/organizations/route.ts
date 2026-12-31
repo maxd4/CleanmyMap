@@ -20,6 +20,7 @@ function unavailable(error: unknown) {
 const query = z.object({ organizationId: z.string().uuid().optional(), entryId: z.string().min(1).max(255).optional(), offset: z.coerce.number().int().min(0).max(10000).default(0), view: z.enum(["workspace", "campaign_calendar", "directory_profile", "directory_access"]).default("workspace") });
 const directoryCommand = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("claim_directory"), entryId: z.string().trim().min(1).max(255) }).strict(),
+  z.object({ operation: z.literal("set_public_action_contributions_consent"), organizationId: z.string().uuid(), enabled: z.boolean() }).strict(),
   z.object({ operation: z.literal("update_directory"), organizationId: z.string().uuid(),
     description: z.string().trim().min(1).max(1000), websiteUrl: z.string().max(2048).nullable() }).strict(),
 ]);
@@ -68,8 +69,14 @@ export async function POST(request: Request) {
     const client = getSupabaseServerClient(true);
     const result = c.operation === "claim_directory"
       ? await client.rpc("request_organization_directory_claim", { p_entry: c.entryId, p_actor: access.userId })
-      : await client.rpc("update_organization_directory_profile", { p_org: c.organizationId, p_actor: access.userId,
-        p_description: c.description, p_website: c.websiteUrl });
+      : c.operation === "set_public_action_contributions_consent"
+        ? await client.rpc("set_organization_public_action_contributions_consent", {
+          p_org: c.organizationId,
+          p_actor: access.userId,
+          p_enabled: c.enabled,
+        })
+        : await client.rpc("update_organization_directory_profile", { p_org: c.organizationId, p_actor: access.userId,
+          p_description: c.description, p_website: c.websiteUrl });
     if (result.error) return directoryFailure(result.error);
     const id: unknown = result.data;
     return json({ ok: true, id });
