@@ -85,16 +85,16 @@ La quête s’appuie sur l’infrastructure gamification existante sans créer d
 - **Tests sans spoiler** : les tests unitaires et d’intégration utilisent uniquement des fixtures fictives.
 - **Limite assumée** : cette architecture empêche une IA lisant le dépôt public ou un inspecteur réseau passif d’extraire les solutions, clés et indices des pièces classées *IA ne peut pas trouver*. Sur le web, « autoriser ou non l’IA » reste une règle de fair-play affichée (on ne peut pas empêcher techniquement le copier-coller d’un indice dans une IA externe), ni le partage communautaire humain.
 
-### Sobriété de quotas Supabase et Vercel
+### Suivi et transparence des quotas Supabase et Vercel
 
-Conformément à la [gouvernance des coûts plateforme](../../operations/platform-cost-governance.md), les easter eggs et le système de clés relèvent de la **catégorie B (facultative, à la demande)** :
+Les easter eggs et le système de clés ne doivent **pas** être bridés au point de restreindre la créativité : la priorité est de **mesurer, documenter et arbitrer** l’impact réel plutôt que d’interdire par principe. Conformément à la [gouvernance des coûts plateforme](../../operations/platform-cost-governance.md) :
 
-- **Zéro requête pour les visiteurs sans compte** : aucun appel API, aucune lecture Supabase et aucun bundle dédié ne part tant que l’utilisateur n’est pas authentifié.
-- **Zéro cron, zéro polling et zéro Realtime** : aucun job programmé ni rafraîchissement périodique pour les clés ou les indices. Les clés dérivées d’états existants (ex. passage de niveau) sont réconciliées **à la lecture** lors de l’ouverture volontaire de la zone dédiée ou par delta événementiel déjà existant.
-- **Zéro écriture par interaction intermédiaire banale** : les compteurs intermédiaires non sensibles sont suivis localement (mémoire ou état client borné) ; **un seul appel serveur** part lorsque la condition candidate est atteinte, avec validation et écriture idempotentes côté serveur.
-- **Lecture groupée et chargement paresseux** : la zone dédiée charge un seul résumé agrégé léger (compteur `k / 10`, solde de clés, progression de badge, états neutres des 10 emplacements). Les textes d’indices et contenus de découverte ne sont chargés qu’au clic, jamais préchargés.
-- **Coût Vercel minimal** : composants et logique chargés en *lazy import* uniquement quand la zone ou le déclencheur est concerné ; aucun asset média lourd, aucune route Edge dédiée inutile et pas de source de génération de cache infini.
-- **Stockage compact et borné** : une table d’état légère par compte (découvertes, niveaux d’indices ouverts, journal/compteur borné des clés et défis annexes) avec clés d’idempotence, sans stockage de logs verbeux d’interactions UI.
+- **Documentation obligatoire par mécanique** : pour **chaque** easter egg et **chaque** mécanisme de clé implémenté, documenter sa consommation attendue (et observée lorsque mesurable) sur :
+  - **Supabase** : lectures, écritures, stockage, RPC, éventuels triggers / Realtime / tâches planifiées ;
+  - **Vercel** : invocations serverless, poids ajouté au bundle client, bande passante et cache.
+- **Vision globale et optimisation** : maintenir une vue consolidée permettant de comparer les coûts cumulés, de repérer les optimisations faciles (ex. suivi local avant appel serveur unique, chargement paresseux, lecture groupée, absence d’appel anonyme) et d’éviter toute dépense accidentelle.
+- **Exceptions gourmandes autorisées** : quelques easter eggs plus coûteux en quota peuvent être autorisés **de façon exceptionnelle** lorsqu’ils apportent une vraie valeur créative, à condition que leur coût, leurs bornes et les alternatives étudiées soient explicitement documentés et validés.
+- **Rôle d’accompagnement de l’IA** : lors de la conception ou de l’implémentation de chaque pièce, l’agent doit indiquer clairement si la mécanique est légère, modérée ou gourmande, expliquer pourquoi en termes simples, et proposer le meilleur compromis entre effet ludique et quota.
 
 ## 7. Séparation documentation publique / privée
 
@@ -130,9 +130,9 @@ Conformément à la [gouvernance des coûts plateforme](../../operations/platfor
 - **Étant donné** une réponse réseau initiale ou une inspection du dépôt public.
 - **Quand** un tiers lit le code source ou la projection initiale de `/api/gamification/me`.
 - **Alors** aucune solution, aucun déclencheur privé et aucun indice d’une pièce non découverte ne sont exposés (seules les pistes assumées publiques de la catégorie *Code GitHub* peuvent exister dans le dépôt).
-- **Étant donné** un visiteur anonyme ou un utilisateur authentifié qui n’ouvre jamais la zone d’enquête.
-- **Quand** il navigue sur les pages standards du site.
-- **Alors** aucun appel API d’easter egg, aucun polling, aucun cron et aucune écriture de compteur intermédiaire dans Supabase ne sont déclenchés.
+- **Étant donné** une nouvelle mécanique d’easter egg ou de clé ajoutée au projet.
+- **Quand** elle est conçue ou implémentée.
+- **Alors** sa consommation attendue (Supabase et Vercel), son niveau de coût (léger / modéré / gourmand exceptionnel), ses bornes et le compromis retenu sont consignés dans la fiche consolidée de suivi des quotas.
 - **Étant donné** une tentative de `git add -f` dans `documentation/features/gamification/easter-eggs-private/`.
 - **Quand** `secret-audit.mjs` s’exécute au `pre-commit`, au `pre-push` ou en CI.
 - **Alors** le contrôle échoue en `BLOCKING/critical` et empêche la publication dans l’historique Git.
