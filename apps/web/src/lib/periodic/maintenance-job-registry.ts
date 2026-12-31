@@ -26,6 +26,9 @@ import {
 } from "@/lib/actions/pollution/pollution-score-reference-snapshot";
 import { runActionRemindersJob } from "./action-reminders-job";
 import { runActionRetentionJob } from "./action-retention-job";
+import { runContactRetentionJob } from "./contact-retention-job";
+import { runVolunteerProposalRetentionJob } from "./volunteer-proposal-retention-job";
+import { runNewsletterSubscriptionRetentionJob } from "./newsletter-subscription-retention-job";
 import { readLatestPublicSurfaceSnapshot } from "@/lib/public-surface-snapshots";
 import { getUtcDayStart, getUtcMonthStart, getUtcWeekStart } from "./periodic-job-calendar";
 import { runTerritorialLegendDailyReconciliation } from "@/lib/gamification/territorial-legends/daily-reconciliation-job";
@@ -41,6 +44,9 @@ export const MAINTENANCE_JOB_IDS = [
   "territorial-legends",
   "action-reminders",
   "action-retention",
+  "contact-retention",
+  "volunteer-proposal-retention",
+  "newsletter-subscription-retention",
   "external-action-sync",
   "impact-terrain",
   "platform-usage",
@@ -56,7 +62,8 @@ type MaintenanceJobSkipReason =
   | "reused"
   | "not_due"
   | "dependency_unavailable"
-  | "insufficient_data";
+  | "insufficient_data"
+  | "dry_run_only";
 
 type MaintenanceJobOutcome = {
   job: MaintenanceJobId;
@@ -84,6 +91,7 @@ export type MaintenanceJobDefinition = {
 function deferredReason(value: unknown): MaintenanceJobSkipReason | null {
   if (!value || typeof value !== "object") return null;
   const result = value as { status?: unknown; reason?: unknown };
+  if (result.status === "dry_run") return "dry_run_only";
   if (result.status !== "deferred") return null;
   if (result.reason !== "dependency_unavailable" && result.reason !== "insufficient_data") {
     throw new Error("Maintenance job returned an invalid deferred reason.");
@@ -207,6 +215,30 @@ export const MAINTENANCE_JOB_REGISTRY: readonly MaintenanceJobDefinition[] = [
     // candidate list before each physical deletion. Retry is intentional.
     isProduced: async () => false,
     run: async (now) => runActionRetentionJob({ now }),
+  },
+  {
+    id: "contact-retention",
+    cadence: "daily",
+    getPeriod: getUtcDayStart,
+    isProduced: async () => false,
+    // The production scheduler only inventories until a reviewed SQL RPC is deployed.
+    run: async (now) => runContactRetentionJob({ now, dryRun: true }),
+  },
+  {
+    id: "volunteer-proposal-retention",
+    cadence: "daily",
+    getPeriod: getUtcDayStart,
+    isProduced: async () => false,
+    // The production scheduler only inventories until a reviewed SQL RPC is deployed.
+    run: async (now) => runVolunteerProposalRetentionJob({ now, dryRun: true }),
+  },
+  {
+    id: "newsletter-subscription-retention",
+    cadence: "daily",
+    getPeriod: getUtcDayStart,
+    isProduced: async () => false,
+    // The deployed schema has no unsubscribe timestamp or reviewed purge RPC.
+    run: async (now) => runNewsletterSubscriptionRetentionJob({ now, dryRun: true }),
   },
   {
     id: "external-action-sync",

@@ -48,10 +48,8 @@ describe("privacy policy contract", () => {
       /bcrypt/iu,
       /position floue/iu,
       /mode anonyme/iu,
-      /\b3 ans\b/iu,
       /\b5 ans\b/iu,
       /\b10 ans\b/iu,
-      /\b12 mois\b/iu,
       /\b2 ans\b/iu,
       /dpo/iu,
       /serveurs?[^.\n]*\bue\b/iu,
@@ -88,6 +86,17 @@ describe("privacy policy contract", () => {
       expect(source).toContain("session Checkout");
       expect(source).toMatch(/ne stocke pas (?:le\s+numéro de carte|de données de carte)/iu);
       expect(source).toMatch(/aucune nouvelle session Checkout n'est créée/iu);
+    }
+  });
+
+  it("states which retention targets are not yet automated", () => {
+    for (const source of [publicPolicy, documentedPolicy]) {
+      expect(source).toMatch(/aucune purge automatique[^.\n]*trois ans|aucune purge automatique[^.\n]*3 ans/iu);
+      expect(source).toMatch(/journaux techniques/iu);
+      expect(source).toMatch(/purge à un an|purge à un an des journaux/iu);
+      expect(source).toContain("deferred");
+      expect(source).toContain("suivi manuel");
+      expect(source).toContain("unsubscribed");
     }
   });
 

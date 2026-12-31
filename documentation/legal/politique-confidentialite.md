@@ -210,9 +210,12 @@ runtime :
   droits. Elles peuvent être modifiées, exclues, réactivées ou supprimées depuis
   leur page. Aucun délai automatique d'expiration ni purge périodique n'est
   configuré pour ces déclarations ;
-- `contact_requests` est couvert par le script de nettoyage générique. Son
-  seuil par défaut est de 120 jours lorsqu'il est exécuté ; le dépôt ne prouve
-  pas une exécution planifiée ni une durée garantie pour chaque demande ;
+- `contact_requests` a une cible de 120 jours après clôture ou envoi. Le schéma
+  distant observé ne fournit pas d'horodatage d'envoi et aucune RPC de purge
+  sûre n'est déployée. Le job quotidien de maintenance fonctionne en dry-run et
+  renvoie `deferred` tant que cette dépendance manque. Le script manuel
+  générique a un seuil par défaut de 120 jours, mais ne prouve pas une
+  exécution planifiée ni ne distingue toutes les demandes encore actives ;
 - le nettoyage générique traite aussi, selon sa configuration, des données de
   messages, événements, feedback, demandes de promotion et onboarding, ainsi
   que certains objets de stockage. Les archives qu'il produit sont des
@@ -244,18 +247,29 @@ runtime :
   n'est annoncée ;
 - les propositions d'aide SPOGOMI portent une borne `retention_until` de 24 mois
   après leur création, prolongée de 24 mois après une décision. Cette borne
-  rend la suppression éligible et vérifiable ; le dépôt ne prouve pas encore
-  l'exécution planifiée d'un job de purge. L'accès, la rectification et
-  l'effacement peuvent être demandés via le contact RGPD ; aucune coordonnée
-  n'est publiée.
+  rend la suppression éligible et vérifiable. Le job quotidien de contrôle est
+  enregistré, mais reste en dry-run et renvoie `deferred` tant que la RPC de
+  purge revue n'est pas déployée ; aucune suppression automatique n'est
+  démontrée. L'accès, la rectification et l'effacement peuvent être demandés
+  via le contact RGPD ; aucune coordonnée n'est publiée ;
 - les faits de paiement et événements Stripe historiques persistés dans les
   tables serveur suivent les besoins de traçabilité et de traitement de
   remboursements tardifs. Aucun mécanisme de purge ni délai fixe propre à ces
   tables n'est démontré par le dépôt ; aucune collecte nouvelle n'est proposée.
   Les agrégats publics restent des projections de montants sans données de carte
   ni PII ;
-- la newsletter reste active jusqu'au retrait ou à la mise à jour de
-  l'inscription. Le retrait peut être demandé via le contact ;
+- après confirmation d'un retrait de newsletter, le statut devient
+  `unsubscribed`, mais l'adresse reste en base. Le schéma ne porte pas de date
+  de désinscription et aucune RPC de purge n'est déployée ; le job quotidien
+  enregistré reste en dry-run et renvoie `deferred`. Aucune durée de purge
+  après retrait n'est donc actuellement appliquée ;
+- aucune purge automatique des comptes inactifs après trois ans n'est
+  démontrée. Le verrou `assertDestructiveExecutionDisabled()` reste actif ;
+  une demande de suppression de compte nécessite encore le workflow de demande
+  et un suivi manuel, car la suppression destructive n'est pas exécutée ;
+- aucune purge à un an des journaux techniques ou empreintes IP n'est
+  démontrée dans le dépôt, et les paramètres effectifs des prestataires ne
+  sont pas vérifiés ici ;
 - les durées de conservation appliquées directement par Clerk, Supabase,
   Vercel, Resend, PostHog et Sentry dépendent de leurs configurations et
   conditions propres et ne sont pas fixées par ce dépôt.
