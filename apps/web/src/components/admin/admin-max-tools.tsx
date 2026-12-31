@@ -3,7 +3,7 @@ import { listManagedRoleAccounts } from "@/lib/admin/role-management";
 import type { UserIdentity } from "@/lib/authz";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmButton } from "@/components/ui/cmm-button";
-import { ADMIN_GODMODE_ROUTE } from "@/lib/accueil-pilotage-routes";
+import { ADMIN_CONSOLE_ROUTE } from "@/lib/accueil-pilotage-routes";
 
 export async function AdminMaxTools({ displayName, identity }: { displayName: string; identity: UserIdentity | null }) {
   const managedRoleAccounts = await listManagedRoleAccounts();
@@ -13,7 +13,7 @@ export async function AdminMaxTools({ displayName, identity }: { displayName: st
         <h2 className="text-xl font-bold cmm-text-primary">Administration avancée</h2>
         <p className="text-sm cmm-text-secondary">Compte actif : {displayName}. Accès aux outils sensibles selon les contrôles existants.</p>
         <div className="flex flex-wrap gap-2">
-          <CmmButton href={ADMIN_GODMODE_ROUTE} tone="important">Contrôle système</CmmButton>
+          <CmmButton href={ADMIN_CONSOLE_ROUTE} tone="important">Contrôle système</CmmButton>
           <CmmButton href="/admin/brigade-verte" tone="secondary">Brigade Verte</CmmButton>
           <CmmButton href="/admin/services" tone="secondary">Services et santé</CmmButton>
           <CmmButton href="/api/health" tone="secondary">État des endpoints</CmmButton>

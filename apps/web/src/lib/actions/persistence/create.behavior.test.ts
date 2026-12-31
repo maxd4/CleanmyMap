@@ -46,11 +46,11 @@ function payload(overrides: Partial<CreateActionPayload> = {}): CreateActionPayl
 
 function harness(result: { action_id: string; replayed?: boolean }) {
   const calls: Array<[string, Record<string, unknown>?]> = [];
-  const rpc = vi.fn(async (...rpcArgs: [string, Record<string, unknown>?]) => {
+  const rpc = vi.fn(async (...rpcArgs: [string, Record<string, unknown>?]): Promise<{ data: unknown; error: null }> => {
     calls.push(rpcArgs);
     return { data: [result], error: null };
   });
-  return { rpc, calls, client: { rpc } as SupabaseClient };
+  return { rpc, calls, client: { rpc } as unknown as SupabaseClient };
 }
 
 describe("createAction behavioral persistence orchestration", () => {
@@ -82,6 +82,8 @@ describe("createAction behavioral persistence orchestration", () => {
         department_code: "75",
         data_provenance: "real",
       }),
+    }));
+    expect(fixture.rpc).toHaveBeenCalledWith("create_action_with_relations", expect.objectContaining({
       p_action: expect.not.objectContaining({ creation_origin: expect.anything() }),
     }));
     expect(recordCreateActionTrainingExampleMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ actionId: "action-1" }));

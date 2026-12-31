@@ -233,6 +233,14 @@ export const coreActionAuthorizationContract = {
       evidenceScope: "module",
     },
   },
+  "actions/[actionId]/branding": {
+    GET: {
+      expected: "Public-safe verified organization branding for one action, with malformed identifiers returning an empty projection",
+      dimensions: ["public-safe"],
+      actual: "UUID validation precedes projectVerifiedActionBranding; the bounded projection exposes only verified organizations and responses do not enter a shared cache",
+      evidence: ["projectVerifiedActionBranding", "Cache-Control", "private, no-store"],
+    },
+  },
   "actions/[actionId]/administrative-requirements": {
     GET: {
       expected: "Public future pre-actions expose only administrative status; admin/max/elu and canonical organizers also receive canValidate",

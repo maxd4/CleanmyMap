@@ -115,4 +115,28 @@ export const accountAnalyticsAuthorizationContract = {
       evidence: ["requireAdminAccess"],
     },
   },
+  "account/deletion-request/prepare": {
+    POST: {
+      expected: "Authenticated account owner prepares a bounded deletion confirmation challenge without deleting the account",
+      dimensions: ["authentication", "ownership"],
+      actual: "resolveAccountErasureActor + authenticated rate limit + strict operation schema + private no-store challenge response",
+      evidence: ["resolveAccountErasureActor", "enforceServerRateLimitForAuthenticatedUser", "prepareAccountErasureConfirmation", "no-store"],
+    },
+  },
+  "account/deletion-request/confirm": {
+    POST: {
+      expected: "Recently reverified authenticated account owner submits a strict confirmation token to request account erasure; no deletion is performed by this route",
+      dimensions: ["authentication", "ownership"],
+      actual: "resolveAccountErasureActor + authenticated rate limit + strict confirmation/token schema + strict recent reverification before recording the request",
+      evidence: ["resolveAccountErasureActor", "enforceServerRateLimitForAuthenticatedUser", "recentlyReverified", "confirmAccountErasureConfirmation"],
+    },
+  },
+  "account/deletion-request/cancel": {
+    POST: {
+      expected: "Authenticated account owner cancels only their own pending erasure confirmation with a strict token",
+      dimensions: ["authentication", "ownership"],
+      actual: "resolveAccountErasureActor + authenticated rate limit + strict token schema + owner-scoped cancellation and private no-store response",
+      evidence: ["resolveAccountErasureActor", "enforceServerRateLimitForAuthenticatedUser", "cancelAccountErasureConfirmation", "no-store"],
+    },
+  },
 } as const satisfies ApiAuthorizationContract;

@@ -70,7 +70,7 @@ describe("Supabase external sync creation origin", () => {
           eq: vi.fn(() => ({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: "owner-1" }, error: null }) })),
         })),
       })),
-    } as SupabaseClient;
+    } as unknown as SupabaseClient;
 
     await createSupabaseExternalActionSyncStore(client).createPreAction({
       subscription,

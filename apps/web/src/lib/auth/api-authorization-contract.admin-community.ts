@@ -140,6 +140,22 @@ export const adminCommunityAuthorizationContract = {
       ],
     },
   },
+  "admin/organizations/branding": {
+    GET: {
+      expected: "Admin-only read of organization branding applications with authenticated rate limiting and private no-store responses",
+      dimensions: ["admin/creator role"],
+      actual: "requireAdminAccess + authenticated rate limit + listAdminOrganizationBranding + private no-store response",
+      evidence: ["requireAdminAccess", "enforceServerRateLimitForAuthenticatedUser", "listAdminOrganizationBranding", "private, no-store"],
+    },
+    PATCH: {
+      expected: "Admin-only review of one strictly validated organization branding decision with authenticated rate limiting and private no-store responses",
+      dimensions: ["admin/creator role", "audit"],
+      actual: "requireAdminAccess + authenticated rate limit + organizationBrandingReviewSchema + reviewOrganizationBranding + private no-store response",
+      evidence: ["requireAdminAccess", "enforceServerRateLimitForAuthenticatedUser", "safeParse", "reviewOrganizationBranding", "private, no-store"],
+      evidenceScope: "module",
+      handlerEvidence: ["requireAdminAccess", "enforceServerRateLimitForAuthenticatedUser", "safeParse", "reviewOrganizationBranding"],
+    },
+  },
   "admin/partners/institutional-relations": {
     GET: {
       expected: "Admin-like role for private institutional relations read",
