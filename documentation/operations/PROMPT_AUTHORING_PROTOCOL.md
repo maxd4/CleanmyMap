@@ -149,6 +149,10 @@ cas positifs et négatifs pertinents et les commandes exécutables depuis le
 répertoire indiqué. Un résultat attendu demeure une attente jusqu'à son
 exécution.
 
+Pour `apps/mobile/`, demander `npm run mobile:coverage` en local et la
+correction avant publication de tout échec imputable ; pour `apps/web/`, garder
+les tests ciblés en local et laisser la suite complète à la CI.
+
 Exemple pour une modification documentaire préparée dans l'index
 
 - Étant donné que les fichiers du lot sont indexés.

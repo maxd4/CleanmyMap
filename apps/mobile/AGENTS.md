@@ -243,7 +243,16 @@ réaligner les contrats, tests et documentation concernés. Ne pas transformer
 une capacité ouverte en fonctionnalité finalisée par simple modification de ce
 fichier.
 
-Commandes de validation mobile ciblée :
+Avant toute publication d'un lot qui modifie du code ou des tests sous
+`apps/mobile/`, exécuter depuis la racine `npm run mobile:coverage` et
+`npm run mobile:typecheck`. Les tests isolés ne remplacent pas la couverture
+complète. Si `mobile:coverage` échoue, établir la cause racine, corriger les
+défauts imputables au lot sans affaiblir les assertions ni masquer de défaut,
+puis relancer jusqu'au `PASS`. Seul un échec démontré strictement étranger et
+préexistant peut rester non corrigé ; le consigner précisément dans
+`LIMITES / ATTENTION_REVUE`.
+
+Commandes de validation mobile complémentaires :
 
 ```bash
 npm run mobile:typecheck
@@ -263,10 +272,9 @@ l'identité, tester le changement de `userId` Clerk et vérifier que les
 requêtes, abonnements et données de l'ancien propriétaire sont nettoyés avant
 que le nouvel utilisateur reçoive son état.
 
-La CI peut exécuter la suite mobile et publier ses rapports. Une suite complète
-ou la couverture V8 ne conditionne pas un push conforme; tests, typecheck,
-sécurité et lint restent des preuves distinctes. Le producteur V8 est disponible
-sur demande :
+`npm run mobile:coverage` aligne la validation locale obligatoire sur la suite
+Mobile de la CI ; typecheck, sécurité et lint restent des preuves distinctes.
+Le producteur V8 détaillé est disponible sur demande :
 
 ```bash
 npm run quality:mobile-coverage
