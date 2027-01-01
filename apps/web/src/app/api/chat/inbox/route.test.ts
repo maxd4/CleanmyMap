@@ -5,6 +5,8 @@ const authMock = vi.hoisted(() => vi.fn());
 const getCurrentUserIdentityMock = vi.hoisted(() => vi.fn());
 const getSupabaseClerkRlsClientMock = vi.hoisted(() => vi.fn());
 const rpcMock = vi.hoisted(() => vi.fn());
+const profileRows = vi.hoisted(() => ({ data: [] as Array<{ id: string; previous_handle: string | null }>, error: null as { message?: string } | null }));
+const fromMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@clerk/nextjs/server", () => ({ auth: authMock }));
 vi.mock("@/lib/authz", () => ({ getCurrentUserIdentity: getCurrentUserIdentityMock }));
@@ -24,7 +26,16 @@ describe("/api/chat/inbox", () => {
     vi.clearAllMocks();
     authMock.mockResolvedValue({ userId: "user-1" });
     getCurrentUserIdentityMock.mockResolvedValue({ userId: "user-1" });
-    getSupabaseClerkRlsClientMock.mockResolvedValue({ rpc: rpcMock });
+    profileRows.data = [];
+    profileRows.error = null;
+    fromMock.mockImplementation(() => {
+      const query = {
+        select: () => query,
+        in: async () => profileRows,
+      };
+      return query;
+    });
+    getSupabaseClerkRlsClientMock.mockResolvedValue({ rpc: rpcMock, from: fromMock });
   });
 
   it("returns normalized conversations from the RLS-scoped RPC", async () => {
@@ -47,11 +58,12 @@ describe("/api/chat/inbox", () => {
       ],
       error: null,
     });
+    profileRows.data = [{ id: "peer-1", previous_handle: "ancien_alex" }];
 
     const response = assertResponse(await GET(new Request("http://localhost/api/chat/inbox")));
     const body = (await response.json()) as {
       conversations: Array<{
-        peer: { id: string; display_name: string; handle: string };
+        peer: { id: string; display_name: string; handle: string; previous_handle: string | null };
         lastMessage: { direction: string };
         unreadCount: number;
       }>;
@@ -59,7 +71,7 @@ describe("/api/chat/inbox", () => {
 
     expect(response.status).toBe(200);
     expect(body.conversations[0]).toMatchObject({
-      peer: { id: "peer-1", display_name: "Alex", handle: "alex" },
+      peer: { id: "peer-1", display_name: "Alex", handle: "alex", previous_handle: "ancien_alex" },
       lastMessage: { direction: "received" },
       unreadCount: 2,
     });

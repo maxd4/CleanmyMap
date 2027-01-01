@@ -25,11 +25,12 @@ const PRIVATE_NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store",
 };
 
-function normalizeConversation(row: DmInboxRuntimeRow): DmConversation {
+function normalizeConversation(row: DmInboxRuntimeRow, previousHandle: string | null = null): DmConversation {
   const peer: ChatUser | null = row.peer_id === null ? null : {
     id: row.peer_id,
     display_name: row.peer_display_name?.trim() || row.peer_handle?.trim() || "Membre",
     handle: row.peer_handle?.trim() || row.peer_id,
+    previous_handle: previousHandle,
     avatar_url: row.peer_avatar_url,
   };
   const deletedSenderLabel = row.deleted_sender_label?.trim() || null;
@@ -110,10 +111,20 @@ export async function GET(request: Request): Promise<Response> {
       return handleApiError(result.error, "GET /api/chat/inbox");
     const rows = parseChatRows(result.data, isDmInboxRuntimeRow);
     if (!rows) throw new Error("La réponse de l'inbox DM est invalide.");
+    const peerIds = [...new Set(rows.map((row) => row.peer_id).filter((id): id is string => Boolean(id)))];
+    const previousHandles = new Map<string, string | null>();
+    if (peerIds.length > 0) {
+      const profiles = await client.supabase
+        .from("public_profiles")
+        .select("id, previous_handle")
+        .in("id", peerIds);
+      if (profiles.error) throw profiles.error;
+      for (const profile of profiles.data ?? []) previousHandles.set(profile.id, profile.previous_handle);
+    }
 
     return NextResponse.json(
       {
-        conversations: rows.map(normalizeConversation),
+        conversations: rows.map((row) => normalizeConversation(row, row.peer_id ? previousHandles.get(row.peer_id) ?? null : null)),
       },
       { headers: PRIVATE_NO_STORE_HEADERS },
     );

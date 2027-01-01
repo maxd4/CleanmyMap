@@ -17,6 +17,7 @@ import type {
 } from "./chat-types";
 import { ChatAvatar } from "./chat-avatar";
 import { CmmCountBadge } from "@/components/ui/cmm-count-badge";
+import { IdentityName } from "@/components/profile/identity-name";
 
 type DmInboxProps = {
   conversations: DmConversation[];
@@ -162,7 +163,7 @@ function ConversationItem({
           <span
             className={`break-words text-sm ${hasUnread || isActive ? "font-black" : "font-bold"} ${isLight ? "text-slate-900" : "text-white"}`}
           >
-            {displayName}
+            {peer ? <IdentityName label={displayName} previousHandle={peer.previous_handle} /> : displayName}
           </span>
           <span
             className={`shrink-0 cmm-text-caption ${isLight ? "text-slate-400" : "text-slate-500"}`}
