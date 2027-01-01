@@ -454,6 +454,20 @@ export const platformAuthorizationContract = {
       evidence: ["requireAuthenticatedAccess", "userId", "getSupabaseServerClient", ".eq(\"id\", userId)"],
     },
   },
+  "users/profile/public-page-settings": {
+    GET: {
+      expected: "Authenticated owner reads only their own private optional public-page choices",
+      dimensions: ["authentication", "ownership"],
+      actual: "requireAuthenticatedAccess binds settings lookup to the Clerk userId; private no-store response and server eligibility gate",
+      evidence: ["requireAuthenticatedAccess", "getProfilePublicationSettings", "access.userId", "headers: privateHeaders"],
+    },
+    PATCH: {
+      expected: "Authenticated owner writes only their own strict public-page choices; activation requires verified optional-treatment eligibility",
+      dimensions: ["authentication", "ownership", "audit"],
+      actual: "requireAuthenticatedAccess binds the service-only upsert to the Clerk userId; strict schema and age eligibility gate; private no-store response",
+      evidence: ["requireAuthenticatedAccess", "parseJsonBodyWithValidation", "saveProfilePublicationSettings", "access.userId", "isOptionalConsentTreatmentAllowed"],
+    },
+  },
   "users/profile/territorial-legend-consent": {
     GET: {
       expected: "Authenticated current-user territorial legend consent read",

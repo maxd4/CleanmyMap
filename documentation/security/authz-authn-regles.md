@@ -155,6 +155,15 @@ ont été révoqués par `20261231000014_sec002_server_owned_leaderboard_consent
 car leur admissibilité ne peut pas être établie à partir de la seule base
 Supabase.
 
+La page de membre publique est distincte du classement et ne réutilise jamais
+son consentement. Son API de réglages est liée au seul identifiant Clerk de la
+session, valide un schéma strict et écrit via le service côté serveur. Les
+choix sont stockés hors des profils publics; la lecture de page applique la
+projection consentie et revalide l'éligibilité facultative auprès de Clerk.
+Une indisponibilité de cette vérification ferme la page. Aucun contenu de
+`profiles.metadata`, donnée d'XP en attente ou affiliation privée n'est lu ou
+exposé.
+
 La préférence `profiles.display_name_mode` gouverne le label public. Clerk
 reste la source d'identité privée ; `profiles.display_name` est une projection
 de présentation, jamais une preuve d'identité ni un fallback fiable. En mode

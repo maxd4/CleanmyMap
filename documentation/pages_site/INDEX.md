@@ -85,6 +85,7 @@ tests runtime restent la preuve opérationnelle de cet alignement.
 | /spogomi | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /spogomi/reglements-documents | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /spogomi/[eventSlug] | `PUBLIC` | `INDEX` | `INTERNAL_ONLY` | `SELF` |
+| /membres/[handle] | `PUBLIC` | `INDEX` | `INTERNAL_ONLY` | `SELF` |
 | /methodologie | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /explorer | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
 | /learn/ateliers | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
@@ -359,6 +360,7 @@ Feedback, mais ne fait pas partie de ce bloc.
 | `/sections/annuaire` | [Annuaire des acteurs](./routes/04-reseau-discussions/annuaire/annuaire-README.md) | `public-visible` ; consultation publique ; référencement via un parcours séparé | violet | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/sections/open-data` | [Données publiques](./routes/04-reseau-discussions/open-data/open-data-README.md) | `public-visible` | violet | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/sections/funding` | [Soutenir CleanMyMap](./routes/04-reseau-discussions/funding/funding-README.md) | `public-visible` | réseau-discussions | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
+| `/membres/[handle]` | [Profil public facultatif](./routes/04-reseau-discussions/membres-publics/membres-publics-README.md) | `public-visible` ; page accessible uniquement après activation explicite et éligibilité vérifiée | réseau-discussions | `apps/web/src/app/membres/[handle]/page.tsx` |
 
 ### Destinations directes conservées hors du bloc
 

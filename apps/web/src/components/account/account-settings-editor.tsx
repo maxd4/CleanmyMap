@@ -8,6 +8,7 @@ import type { UserLocationPreferences } from "@/lib/user-location-preference";
 import type { Locale } from "@/lib/ui/preferences";
 import type { AgeBand } from "@/lib/minor-consent";
 import { AccountSettingsView } from "./account-settings-editor.view";
+import { PublicProfileSettingsEditor } from "./public-profile-settings-editor";
 import { useAccountHandleEditor } from "./use-account-handle-editor";
 
 export type SaveState = "idle" | "saving" | "saved" | "pending" | "error";
@@ -386,7 +387,7 @@ export function AccountSettingsEditor({ locale, initialData }: { locale: Locale;
     await persistAgeBand(nextAgeBand, ageBandState, setAgeBand, setAgeBandState);
   }
 
-  return <AccountSettingsView
+  return <div className="space-y-6"><AccountSettingsView
     copy={copy}
     locale={locale}
     initialData={initialData}
@@ -420,5 +421,5 @@ export function AccountSettingsEditor({ locale, initialData }: { locale: Locale;
     ageBand={ageBand}
     ageBandState={ageBandState}
     onSaveAgeBand={(value) => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ saveAgeBand(value); }}
-  />;
+  /><PublicProfileSettingsEditor locale={locale} handle={initialData.handle} displayName={displayNameMode === "pseudo" ? initialData.handle : `${firstName} ${lastName}`.trim() || initialData.handle} imageUrl={initialData.imageUrl} /></div>;
 }

@@ -127,6 +127,7 @@ parrainage ou un contenu.
 | Attribution de parrainage et progression | Relier une invitation utilisée et fournir les éléments de progression | Exécution du service ; intérêt légitime d'animation |
 | Proposition d'aide SPOGOMI | Recevoir, examiner et suivre une proposition privée pour une édition choisie | Mesures précontractuelles et exécution du service demandées ; intérêt légitime de sécurité |
 | Classement public sur opt-in | Afficher une projection publique limitée du profil lorsque la personne active son choix | Consentement ou choix explicite de la personne ; retrait possible depuis `/reglages` |
+| Page de membre publique facultative | Afficher les seuls éléments choisis séparément dans `/reglages` | Choix explicite indépendant du classement ; désactivation depuis `/reglages` |
 
 Les traitements facultatifs reposant sur le consentement, notamment analytics,
 newsletter, classement public et création d'un lien de parrainage, restent désactivés pour une personne déclarée
@@ -141,6 +142,16 @@ La consultation personnelle du résumé de parrainage reste disponible en
 lecture seule. La création du lien d'invitation est une option distincte : le
 serveur la refuse lorsque l'âge est `under_15` sans consentement parental
 vérifié, ou lorsque l'âge est `unknown`.
+
+La page de membre publique est un traitement facultatif indépendant du
+classement public. Elle est désactivée par défaut et n'est publiée qu'après
+activation explicite depuis les réglages. La personne peut choisir séparément
+sa présentation (500 caractères au maximum), sa progression validée, son
+activité confirmée et son territoire à l'échelle de la ville. Le consentement
+au classement ne vaut pas consentement à cette page. Les affiliations ne sont
+pas projetées tant qu'une source publique autorisée n'existe pas. La page est
+indisponible lorsque l'éligibilité facultative ne peut pas être vérifiée;
+aucun parcours de vérification parentale n'est actuellement proposé.
 
 Lorsque le choix est activé, la projection du classement public peut contenir
 uniquement un label public autorisé, le niveau, l'XP validée et les compteurs de
