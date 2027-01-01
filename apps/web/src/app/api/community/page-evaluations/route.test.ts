@@ -7,6 +7,7 @@ const { auth, getSupabaseServerClient, query } = vi.hoisted(() => ({
     select: vi.fn(),
     eq: vi.fn(),
     maybeSingle: vi.fn(),
+    limit: vi.fn(),
     upsert: vi.fn(),
     single: vi.fn(),
     delete: vi.fn(),
@@ -41,6 +42,7 @@ describe("community page evaluation API", () => {
     query.upsert.mockReturnValue(query);
     query.delete.mockReturnValue(query);
     query.maybeSingle.mockReturnValue(query);
+    query.limit.mockReturnValue(query);
     query.single.mockReturnValue(query);
     query.then.mockImplementation((resolve: (value: unknown) => unknown) => resolve({ data: null, error: null }));
   });
@@ -67,6 +69,8 @@ describe("community page evaluation API", () => {
     expect(response.status).toBe(200);
     expect(body).toEqual({ status: "insufficient", responseCount: null, utility: null, priority: null, frequency: null });
     expect(JSON.stringify(body)).not.toContain("private-user");
+    expect(JSON.stringify(body)).not.toContain("submitted_by_user_id");
+    expect(query.limit).toHaveBeenCalledWith(1000);
   });
 
   it("requires authentication for a personal evaluation read", async () => {
@@ -74,6 +78,32 @@ describe("community page evaluation API", () => {
     const response = await GET(makeRequest("GET", "https://cleanmymap.test/api/community/page-evaluations?pageId=page-actions-new&mine=true"));
     expect(response.status).toBe(401);
     expect(getSupabaseServerClient).not.toHaveBeenCalled();
+  });
+
+  it("returns only the authenticated account's personal evaluation without shared caching", async () => {
+    auth.mockResolvedValue({ userId: "clerk-owner" });
+    query.then.mockImplementation((resolve: (value: unknown) => unknown) => resolve({ data: {
+      submitted_by_user_id: "clerk-owner",
+      utility_score: 8,
+      requested_priority: "medium",
+      declared_frequency: "weekly",
+      created_at: "2027-01-01T00:00:00Z",
+      updated_at: "2027-01-01T00:00:00Z",
+    }, error: null }));
+
+    const response = await GET(makeRequest("GET", "https://cleanmymap.test/api/community/page-evaluations?pageId=page-actions-new&mine=true"));
+
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(query.eq).toHaveBeenNthCalledWith(2, "submitted_by_user_id", "clerk-owner");
+    expect(await response.json()).toEqual({
+      evaluation: {
+        utilityScore: 8,
+        requestedPriority: "medium",
+        declaredFrequency: "weekly",
+        createdAt: "2027-01-01T00:00:00Z",
+        updatedAt: "2027-01-01T00:00:00Z",
+      },
+    });
   });
 
   it("rejects anonymous create and removal before accessing the database", async () => {
@@ -90,9 +120,26 @@ describe("community page evaluation API", () => {
     expect(getSupabaseServerClient).not.toHaveBeenCalled();
   });
 
-  it("derives evaluation ownership from Clerk and upserts the unique page/account record", async () => {
+  it("rejects unexpected PUT fields before writing", async () => {
+    auth.mockResolvedValue({ userId: "clerk-owner" });
+    for (const unexpectedField of ["submittedByUserId", "submitted_by_user_id"]) {
+      const response = await PUT(makeRequest("PUT", undefined, {
+        pageId: "page-actions-new",
+        utilityScore: 8,
+        requestedPriority: "medium",
+        declaredFrequency: "weekly",
+        [unexpectedField]: "other-user",
+      }));
+      expect(response.status).toBe(400);
+    }
+    expect(getSupabaseServerClient).not.toHaveBeenCalled();
+    expect(query.upsert).not.toHaveBeenCalled();
+  });
+
+  it("derives evaluation ownership from Clerk, caches privately, and returns the account evaluation", async () => {
     auth.mockResolvedValue({ userId: "clerk-owner" });
     query.then.mockImplementation((resolve: (value: unknown) => unknown) => resolve({ data: {
+      submitted_by_user_id: "clerk-owner",
       utility_score: 8,
       requested_priority: "medium",
       declared_frequency: "weekly",
@@ -104,13 +151,32 @@ describe("community page evaluation API", () => {
       utilityScore: 8,
       requestedPriority: "medium",
       declaredFrequency: "weekly",
-      submittedByUserId: "forged-user",
     }));
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(query.upsert).toHaveBeenCalledWith(expect.objectContaining({ submitted_by_user_id: "clerk-owner" }), {
       onConflict: "page_id,submitted_by_user_id",
     });
-    expect(JSON.stringify(await response.json())).not.toContain("forged-user");
+    expect(await response.json()).toEqual({
+      evaluation: {
+        utilityScore: 8,
+        requestedPriority: "medium",
+        declaredFrequency: "weekly",
+        createdAt: "2027-01-01T00:00:00Z",
+        updatedAt: "2027-01-01T00:00:00Z",
+      },
+    });
+  });
+
+  it("rejects unexpected DELETE fields before writing", async () => {
+    auth.mockResolvedValue({ userId: "clerk-owner" });
+    const response = await DELETE(makeRequest("DELETE", undefined, {
+      pageId: "page-actions-new",
+      submitted_by_user_id: "other-user",
+    }));
+    expect(response.status).toBe(400);
+    expect(getSupabaseServerClient).not.toHaveBeenCalled();
+    expect(query.delete).not.toHaveBeenCalled();
   });
 
   it("scopes removal to the authenticated account and selected page", async () => {

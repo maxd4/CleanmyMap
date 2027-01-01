@@ -19,13 +19,14 @@ const evaluationSchema = z.object({
   utilityScore: z.number().int().min(0).max(10).nullable(),
   requestedPriority: z.enum(PAGE_EVALUATION_PRIORITIES).nullable(),
   declaredFrequency: z.enum(PAGE_EVALUATION_FREQUENCIES).nullable(),
-}).refine((value) =>
+}).strict().refine((value) =>
   value.utilityScore !== null || value.requestedPriority !== null || value.declaredFrequency !== null,
   "At least one evaluation field is required.",
 );
 
-const removeSchema = z.object({ pageId: pageIdSchema });
+const removeSchema = z.object({ pageId: pageIdSchema }).strict();
 const EVALUATION_COLUMNS = "page_id, submitted_by_user_id, utility_score, requested_priority, declared_frequency, created_at, updated_at";
+const PUBLIC_EVALUATION_READ_LIMIT = 1000;
 
 function parsePageId(value: unknown): string | null {
   const parsed = pageIdSchema.safeParse(value);
@@ -76,7 +77,8 @@ export async function GET(request: Request) {
     const { data, error } = await getSupabaseServerClient(true)
       .from("community_page_evaluations")
       .select("submitted_by_user_id, utility_score, requested_priority, declared_frequency")
-      .eq("page_id", pageId);
+      .eq("page_id", pageId)
+      .limit(PUBLIC_EVALUATION_READ_LIMIT);
     if (error) throw error;
     const rawRows: unknown = data ?? [];
     const records = Array.isArray(rawRows)
@@ -133,7 +135,10 @@ export async function PUT(request: Request) {
         .select(EVALUATION_COLUMNS)
         .single();
       if (error) throw error;
-      return NextResponse.json({ evaluation: projectEvaluation(data) }, { status: 200 });
+      return NextResponse.json({ evaluation: projectEvaluation(data) }, {
+        status: 200,
+        headers: { "Cache-Control": "private, no-store" },
+      });
     } catch (error) {
       return handleApiError(error, "PUT /api/community/page-evaluations");
     }
