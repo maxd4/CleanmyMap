@@ -624,7 +624,7 @@ test("SQL evidence binds migration and proof file hashes to the checked-out cand
   const proof = result.records.find(({ path }) => path === "apps/web/supabase/tests/action-attendance-registry.pgtap.sql");
   assert.equal(report, result);
   assert.equal(migration.contentSha256, "2f4b4ea37497fa05d67b3566a78b57ef927644c70b41a2983b2487958d885234");
-  assert.equal(proof.contentSha256, "3b3d5bfec34afd22791042476c57bae958efadb5ea26249a4893998ba2df203b");
+  assert.equal(proof.contentSha256, "2b3c0db2ce830b823c8659f78eeeb4b9d4ba15e011dad0567d9cc74b32404691");
 });
 
 test("SQL completion markers cannot precede a later assertion", () => {

@@ -56,6 +56,12 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - name: Set up Python for node coverage tests
+        if: matrix.scope == 'node'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+
       - name: Verify Node runtime contract
         if: matrix.runtime == 'node'
         run: node scripts/checks/check-node-version-contract.mjs

@@ -158,7 +158,7 @@ export function validatePathIntegrity({ trackedFiles, baseline }) {
 
 export function runPathIntegrityCheck({ root = repositoryRoot, baselinePath = DEFAULT_BASELINE_PATH } = {}) {
   return validatePathIntegrity({
-    trackedFiles: listTrackedFiles(root, { normalize: false }),
+    trackedFiles: listTrackedFiles(root, { normalize: false, includeMissing: true }),
     baseline: loadBaseline(root, baselinePath),
   });
 }

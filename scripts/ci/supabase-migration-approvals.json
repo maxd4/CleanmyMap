@@ -273,7 +273,7 @@
       "kind": "BOUNDED_IDEMPOTENT_BACKFILL",
       "justification": "Backfills confirmed registrations into the private attendance registry using an action-scoped unique Clerk identity and ON CONFLICT DO NOTHING; no status is inferred beyond unknown.",
       "proofs": [
-        { "path": "apps/web/supabase/tests/action-attendance-registry.pgtap.sql", "sha256": "3b3d5bfec34afd22791042476c57bae958efadb5ea26249a4893998ba2df203b" },
+        { "path": "apps/web/supabase/tests/action-attendance-registry.pgtap.sql", "sha256": "2b3c0db2ce830b823c8659f78eeeb4b9d4ba15e011dad0567d9cc74b32404691" },
         { "path": "e2e/action-attendance-registry-concurrency.mjs", "sha256": "c7b8f2f44964473d1ded9573b7e80b1aec32e17e2edcd6c6f0ebdf63364f2f61" }
       ]
     },
