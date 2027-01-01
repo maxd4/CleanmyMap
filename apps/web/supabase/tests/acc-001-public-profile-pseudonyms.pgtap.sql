@@ -28,7 +28,10 @@ select ok(has_table_privilege('anon', 'public.public_profiles', 'SELECT'), 'anon
 select ok(has_table_privilege('authenticated', 'public.public_profiles', 'SELECT'), 'authenticated keeps the public view SELECT grant');
 select ok(has_table_privilege('service_role', 'public.public_profiles', 'SELECT'), 'service_role keeps the public view SELECT grant');
 select ok(
-  position('public_profile_display_name(' in lower(pg_get_viewdef('public.public_profiles'::regclass, true))) > 0,
+  (
+    position('public.public_profile_display_name(id)' in lower(pg_get_viewdef('public.public_profiles'::regclass, true))) > 0
+    or position('public.public_profile_display_name(p.id)' in lower(pg_get_viewdef('public.public_profiles'::regclass, true))) > 0
+  ),
   'public profile view delegates label projection to the safe helper'
 );
 select ok(
