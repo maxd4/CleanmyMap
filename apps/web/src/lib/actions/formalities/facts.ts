@@ -63,6 +63,8 @@ export const actionFormalitiesFactsSchema = z
       .strict(),
     isCleanwalk: z.boolean(),
     isPublicRoadwayActivity: z.union([z.boolean(), z.literal("unknown")]),
+    // This is a declared fact, never inferred from the action geometry.
+    isOpenToPublicSpace: z.union([z.boolean(), z.literal("unknown")]).optional().default("unknown"),
     // Optional only for reading persisted v1 snapshots; new derived facts always provide it.
     isCortegeOrGathering: z.union([z.boolean(), z.literal("unknown")]).optional().default("unknown"),
     isItinerant: z.union([z.boolean(), z.literal("unknown")]),
@@ -84,6 +86,7 @@ export type FormalitiesFactsSnapshot = Pick<
   | "manager"
   | "isCleanwalk"
   | "isPublicRoadwayActivity"
+  | "isOpenToPublicSpace"
   | "isCortegeOrGathering"
   | "isItinerant"
   | "isClaiming"
@@ -302,6 +305,7 @@ export function deriveActionFormalitiesFacts(params: {
     manager: { kind: "unknown", label: null },
     isCleanwalk: ["nettoyage", "collecte_mégots", "action_mixte"].includes(objective),
     isPublicRoadwayActivity: "unknown",
+    isOpenToPublicSpace: "unknown",
     isCortegeOrGathering: "unknown",
     isItinerant: "unknown",
     isClaiming: "unknown",

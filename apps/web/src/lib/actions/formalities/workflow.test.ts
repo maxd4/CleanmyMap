@@ -602,7 +602,7 @@ describe("formalities workflow validation", () => {
     expect(isFormalitiesPublicationBlocked(qualification, workflow)).toBe(false);
   });
 
-  it("requalifies a formerly declared cleanwalk without losing its historical sent proof", () => {
+  it("keeps a formerly declared non-roadway gathering unresolved without losing its historical sent proof", () => {
     const manifestationFacts = parisFacts({
       isCleanwalk: true,
       isPublicRoadwayActivity: true,
@@ -623,19 +623,26 @@ describe("formalities workflow validation", () => {
       transition: { formalityId: policeId, kind: "declare_sent", proofReference: "déclaration déclarée par l’organisateur" },
       now: "2026-11-23T10:01:00.000Z",
     });
-    const ordinaryFacts = { ...manifestationFacts, isCortegeOrGathering: false };
-    const ordinaryQualification = qualifyActionFormalities(ordinaryFacts);
+    const requalifiedFacts = {
+      ...manifestationFacts,
+      isPublicRoadwayActivity: false,
+      isOpenToPublicSpace: true,
+    };
+    const requalifiedQualification = qualifyActionFormalities(requalifiedFacts);
     const requalified = buildFormalitiesWorkflowState({
-      facts: ordinaryFacts,
-      qualification: ordinaryQualification,
+      facts: requalifiedFacts,
+      qualification: requalifiedQualification,
       previous: sent,
       now: "2026-11-23T10:02:00.000Z",
     });
     const historicalPolice = requalified.progress.find((item) => item.formalityId === policeId);
 
-    expect(ordinaryQualification.formalities.some((item) => item.id === policeId)).toBe(false);
-    expect(ordinaryQualification.formalities.some((item) => item.requirementStatus === "not_required")).toBe(true);
-    expect(isFormalitiesPublicationBlocked(ordinaryQualification, requalified)).toBe(false);
+    expect(requalifiedQualification.formalities.some((item) => item.id === policeId)).toBe(false);
+    expect(requalifiedQualification.formalities.some((item) => item.requirementStatus === "unknown")).toBe(true);
+    expect(requalifiedQualification.unresolvedQuestions).toContain(
+      "quelle qualification préfectorale s'applique au rassemblement hors voie publique dans cet espace ouvert au public ?",
+    );
+    expect(isFormalitiesPublicationBlocked(requalifiedQualification, requalified)).toBe(false);
     expect(historicalPolice).toMatchObject({ active: false, validForQualification: false, userStatus: "sent" });
     expect(historicalPolice?.proof?.reference).toBe("déclaration déclarée par l’organisateur");
     expect(requalified.progress.filter((item) => item.active).every((item) => item.userStatus === "not_started")).toBe(true);

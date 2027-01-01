@@ -1,5 +1,5 @@
 export const ACTION_FORMALITIES_SCHEMA_VERSION = "action-formalities-qualification-v1" as const;
-export const FORMALITIES_RULE_VERIFIED_ON = "2026-11-23" as const;
+export const FORMALITIES_RULE_VERIFIED_ON = "2027-01-01" as const;
 
 export type FormalityRuleScope =
   | {
@@ -153,6 +153,8 @@ export type ActionFormalitiesFacts = {
   };
   isCleanwalk: boolean;
   isPublicRoadwayActivity: FormalitiesBoolean;
+  /** Explicit access fact for a non-road venue; absent legacy snapshots stay unknown. */
+  isOpenToPublicSpace?: FormalitiesBoolean;
   isCortegeOrGathering: FormalitiesBoolean;
   isItinerant: FormalitiesBoolean;
   isClaiming: FormalitiesBoolean;

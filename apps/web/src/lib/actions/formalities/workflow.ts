@@ -167,6 +167,7 @@ function dependencyKeysForFormality(formalityId: string): Array<keyof Formalitie
       return [
         "publicSpace",
         "isPublicRoadwayActivity",
+        "isOpenToPublicSpace",
         "isClaiming",
         "isCortegeOrGathering",
         "isItinerant",
@@ -186,6 +187,7 @@ function dependencyKeysForFormality(formalityId: string): Array<keyof Formalitie
         "manager",
         "isCleanwalk",
         "isPublicRoadwayActivity",
+        "isOpenToPublicSpace",
         "isItinerant",
         "isClaiming",
         "isCortegeOrGathering",

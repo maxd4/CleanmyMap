@@ -11,7 +11,7 @@ import type {
 } from "./qualification-contract";
 import type { AdministrativeFormalityRule, AdministrativeRuleContract, FormalityRuleScope } from "./rules";
 
-const PARIS_FORMALITIES_RULESET_VERSION = "paris-public-space-formalities-2026-11-23" as const;
+const PARIS_FORMALITIES_RULESET_VERSION = "paris-public-space-formalities-2027-01-01" as const;
 const PARIS_FORMALITIES_RULE_ID = "paris-public-space-formalities" as const;
 const PARIS_FORMALITIES_RULE_SCOPE: FormalityRuleScope = {
   kind: "special_territory",
@@ -321,8 +321,21 @@ type ParisOccupationFlags = {
   hasOtherManagerOccupation: boolean;
 };
 
+function assessParisPoliceManifestation(facts: ActionFormalitiesFacts): {
+  establishedPublicExpression: boolean;
+  nonRoadwayRegimeNeedsConfirmation: boolean;
+} {
+  const establishedPublicExpression = facts.isClaiming === true || facts.isCortegeOrGathering === true;
+  return {
+    establishedPublicExpression,
+    nonRoadwayRegimeNeedsConfirmation: facts.isPublicRoadwayActivity === false &&
+      establishedPublicExpression && facts.isOpenToPublicSpace !== false,
+  };
+}
+
 function getParisOccupationFlags(facts: ActionFormalitiesFacts): ParisOccupationFlags {
   const hasPublicDomainFacts = facts.publicSpace === "public_domain";
+  const policeManifestation = assessParisPoliceManifestation(facts);
   return {
     hasPublicDomainFacts,
     hasCityOccupation:
@@ -330,11 +343,9 @@ function getParisOccupationFlags(facts: ActionFormalitiesFacts): ParisOccupation
       facts.manager.kind === "paris_city" &&
       (facts.hasInstallations === true || facts.requiresPhysicalOccupation === true),
     hasPoliceManifestation:
-      hasPublicDomainFacts &&
-      (facts.isClaiming === true ||
-        (facts.isCleanwalk
-          ? facts.isPublicRoadwayActivity === true && facts.isCortegeOrGathering === true
-          : facts.isPublicRoadwayActivity === true || facts.isCortegeOrGathering === true)),
+      facts.isPublicRoadwayActivity === true &&
+      policeManifestation.establishedPublicExpression &&
+      facts.localCustomaryUse !== true,
     hasOtherManagerOccupation:
       hasPublicDomainFacts &&
       facts.manager.kind !== "paris_city" &&
@@ -402,15 +413,22 @@ function addParisUnknownFormalities(
     (formality) => formality.requirementStatus !== "recommended",
   );
   if (!hasDeterminativeFormality) {
+    const openPublicPoliceScopeUncertainty = assessParisPoliceManifestation(facts).nonRoadwayRegimeNeedsConfirmation;
     formalities.push(
       buildUnknownFormality(
         "paris-formality-scope-undetermined",
-        facts.publicSpace === "public_domain" ? SERVICE_PUBLIC_MANIFESTATION_SOURCE : null,
+        openPublicPoliceScopeUncertainty
+          ? POLICE_MANIFESTATION_SOURCE
+          : facts.publicSpace === "public_domain" ? SERVICE_PUBLIC_MANIFESTATION_SOURCE : null,
         facts.isCleanwalk
-          ? "Cleanwalk parisienne sans installation dont la forme juridique et l'occupation effective ne sont pas suffisamment caractérisées."
+          ? openPublicPoliceScopeUncertainty
+            ? "Cleanwalk parisienne organisée hors voie publique : l'accès du lieu au public ou la qualification du rassemblement doit être confirmé."
+            : "Cleanwalk parisienne sans installation dont la forme juridique et l'occupation effective ne sont pas suffisamment caractérisées."
           : "Action parisienne dont les faits ne permettent pas encore de sélectionner une formalité.",
-        facts.isCleanwalk
-          ? "Les sources officielles consultées ne créent pas une AOT automatique pour une simple cleanwalk et ne suffisent pas, sans autres faits, à conclure à une exemption ou à une déclaration précise."
+        openPublicPoliceScopeUncertainty
+          ? "La voie publique n'est pas établie. La page de la Préfecture vise aussi les espaces ouverts au public, mais les critères détaillés applicables hors voie publique ne sont pas suffisamment établis ici. Confirmer l'accès public et le régime auprès de l'autorité compétente ; aucune déclaration n'est présumée obligatoire."
+          : facts.isCleanwalk
+            ? "Les sources officielles consultées ne créent pas une AOT automatique pour une simple cleanwalk et ne suffisent pas, sans autres faits, à conclure à une exemption ou à une déclaration précise."
           : "Aucune règle officielle suffisamment précise n'est applicable aux faits fournis.",
       ),
     );
@@ -419,14 +437,19 @@ function addParisUnknownFormalities(
 }
 
 function getParisMissingFactQuestion(facts: ActionFormalitiesFacts): string[] {
+  const openPublicPoliceScopeQuestion = assessParisPoliceManifestation(facts).nonRoadwayRegimeNeedsConfirmation
+    ? facts.isOpenToPublicSpace !== true
+      ? "l'espace hors voie publique est-il ouvert au public ?"
+      : "quelle qualification préfectorale s'applique au rassemblement hors voie publique dans cet espace ouvert au public ?"
+    : null;
   return facts.publicSpace === "unknown" ||
     facts.hasInstallations === "unknown" ||
     facts.isPublicRoadwayActivity === "unknown" ||
     facts.isCortegeOrGathering === "unknown" ||
     facts.isClaiming === "unknown" ||
     facts.requiresPhysicalOccupation === "unknown"
-    ? ["faits manquants sur le lieu, l'installation ou la manifestation"]
-    : [];
+    ? [...(openPublicPoliceScopeQuestion ? [openPublicPoliceScopeQuestion] : []), "faits manquants sur le lieu, l'installation ou la manifestation"]
+    : openPublicPoliceScopeQuestion ? [openPublicPoliceScopeQuestion] : [];
 }
 
 export function qualifyParisFormalities(

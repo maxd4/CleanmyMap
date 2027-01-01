@@ -810,12 +810,18 @@ moteur spécialisé.
 
 Le cadre national conserve une formalité `unknown` tant que la compétence ou
 la procédure locale n'est pas vérifiée. Avec une preuve de point géocodé en
-commune métropolitaine, il qualifie aussi une manifestation caractérisée sur
-voie publique (faits de cortège/rassemblement ou revendication, hors usage
-local) et une occupation du domaine public au-delà de l'usage commun. Une
-simple collecte, un itinéraire ou un point non prouvé ne suffit pas. Le
-gestionnaire effectif, les délais et le canal restent à confirmer. Une preuve
-de point n'est jamais étendue aux communes traversées par un parcours.
+commune métropolitaine, il qualifie une manifestation caractérisée sur voie
+publique à partir d'un cortège/rassemblement ou d'une revendication, hors usage
+local, ainsi qu'une occupation du domaine public au-delà de l'usage commun. À
+Paris, la déclaration de manifestation exige une activité explicitement
+qualifiée sur la voie publique et un cortège/rassemblement organisé ou une
+dimension revendicative. Le déplacement géométrique d'une cleanwalk et un
+rendez-vous logistique ne suffisent pas. Hors voie publique, l'accès public et
+la portée exacte du régime préfectoral restent `unknown` jusqu'à confirmation ;
+aucune déclaration n'est inventée. L'AOT municipale reste une formalité
+distincte. Le gestionnaire effectif, les délais et le canal restent à
+confirmer. Une preuve de point n'est jamais étendue aux communes traversées
+par un parcours.
 
 Pour une occupation événementielle du domaine municipal parisien, la
 qualification expose séparément l'AOT de la Ville et l'accord d'ordre public

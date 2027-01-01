@@ -57,8 +57,10 @@ describe("ActionFormalitiesQualificationView", () => {
     );
 
     expect(markup).toContain("Activité sur la voie publique");
-    expect(markup).toContain("Cortège, défilé ou rassemblement organisé");
-    expect(markup).toContain("Une cleanwalk en déplacement ne devient pas un cortège pour ce seul motif");
+    expect(markup).toContain("Espace hors voie publique ouvert au public");
+    expect(markup).toContain("Cortège, défilé ou rassemblement public organisé");
+    expect(markup).toContain("La géométrie ne le prouve pas");
+    expect(markup).toContain("Une cleanwalk itinérante ne devient pas un cortège par son déplacement seul");
     expect(markup).toContain("Les gants et sacs de collecte ne sont pas une installation événementielle");
     expect(markup).toContain("pas une formalité administrative obligatoire");
   });

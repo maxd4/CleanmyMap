@@ -130,9 +130,10 @@ describe("action formalities qualification", () => {
       ...parisFacts,
       isCleanwalk: false,
       isPublicRoadwayActivity: true,
+      isCortegeOrGathering: true,
     });
 
-    expect(result.formalities[0]).toMatchObject({
+    expect(result.formalities.find((item) => item.procedureKind === "police_declaration")).toMatchObject({
       requirementStatus: "required",
       procedureKind: "police_declaration",
     });
@@ -141,6 +142,7 @@ describe("action formalities qualification", () => {
   it("requires a police declaration for a claiming activity on its own", () => {
     const result = qualifyActionFormalities({
       ...parisFacts,
+      isPublicRoadwayActivity: true,
       isClaiming: true,
     });
 
@@ -209,9 +211,59 @@ describe("action formalities qualification", () => {
   });
 
   it("requires police review for a revendicative cleanwalk", () => {
-    const result = qualifyActionFormalities({ ...parisFacts, isClaiming: true });
+    const result = qualifyActionFormalities({ ...parisFacts, isPublicRoadwayActivity: true, isClaiming: true });
     expect(result.formalities.some((item) => item.procedureKind === "police_declaration" && item.requirementStatus === "required")).toBe(true);
     expect(result.formalities.some((item) => item.id === "paris-participatory-cleaning-no-declaration")).toBe(false);
+  });
+
+  it("keeps a non-roadway organized gathering unknown even when the venue is explicitly open to the public", () => {
+    const result = qualifyActionFormalities({
+      ...parisFacts,
+      isPublicRoadwayActivity: false,
+      isOpenToPublicSpace: true,
+      isCortegeOrGathering: true,
+    });
+
+    expect(result.formalities.some((item) => item.procedureKind === "police_declaration")).toBe(false);
+    expect(result.formalities.some((item) => item.requirementStatus === "unknown" && item.justification.includes("critères détaillés applicables hors voie publique"))).toBe(true);
+    expect(result.unresolvedQuestions).toContain("quelle qualification préfectorale s'applique au rassemblement hors voie publique dans cet espace ouvert au public ?");
+  });
+
+  it("asks whether a non-roadway gathering venue is open to the public instead of inferring it", () => {
+    const result = qualifyActionFormalities({
+      ...parisFacts,
+      isPublicRoadwayActivity: false,
+      isCortegeOrGathering: true,
+    });
+
+    expect(result.formalities.some((item) => item.procedureKind === "police_declaration")).toBe(false);
+    expect(result.unresolvedQuestions).toContain("l'espace hors voie publique est-il ouvert au public ?");
+  });
+
+  it("does not classify a logistical rendezvous or ordinary itinerant cleaning as a police gathering", () => {
+    const result = qualifyActionFormalities({
+      ...parisFacts,
+      isOpenToPublicSpace: true,
+      isItinerant: true,
+      isCortegeOrGathering: false,
+      isClaiming: false,
+    });
+
+    expect(result.formalities.some((item) => item.procedureKind === "police_declaration")).toBe(false);
+    expect(result.formalities.some((item) => item.id === "paris-participatory-cleaning-no-declaration")).toBe(true);
+    expect(result.unresolvedQuestions).toEqual([]);
+  });
+
+  it("preserves the local customary-use exception for a public-roadway outing", () => {
+    const result = qualifyActionFormalities({
+      ...parisFacts,
+      isPublicRoadwayActivity: true,
+      isCortegeOrGathering: true,
+      localCustomaryUse: true,
+    });
+
+    expect(result.formalities.some((item) => item.procedureKind === "police_declaration")).toBe(false);
+    expect(result.formalities.some((item) => item.id === "local-customary-public-roadway-outing")).toBe(true);
   });
 
   it("keeps the ordinary-cleaning classification unknown when the manager is unknown", () => {
@@ -224,11 +276,13 @@ describe("action formalities qualification", () => {
     const { actionFormalitiesFactsSchema } = await import("./facts");
     const legacy = { ...parisFacts } as Partial<ActionFormalitiesFacts>;
     delete (legacy as Record<string, unknown>).isCortegeOrGathering;
+    delete (legacy as Record<string, unknown>).isOpenToPublicSpace;
     const parsed = actionFormalitiesFactsSchema.safeParse(legacy);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
 
     const result = qualifyActionFormalities({ ...parsed.data, isCortegeOrGathering: "unknown" });
+    expect(parsed.data.isOpenToPublicSpace).toBe("unknown");
     expect(result.formalities.some((item) => item.id === "paris-participatory-cleaning-no-declaration")).toBe(false);
     expect(result.formalities.some((item) => item.procedureKind === "police_declaration")).toBe(false);
     expect(result.formalities.some((item) => item.requirementStatus === "unknown")).toBe(true);
