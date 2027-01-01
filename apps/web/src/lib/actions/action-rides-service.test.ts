@@ -227,26 +227,26 @@ describe("action ride service business paths [EXECUTED_BEHAVIOR]", () => {
       select: {
         action_rides: { data: [baseRide], error: null },
         action_ride_requests: { data: requests, error: null },
-        profiles: { data: [{ id: "driver-1", display_name: " Conducteur ", handle: "driver" }, { id: "passenger-1", display_name: null, handle: "passenger" }, { id: "passenger-2", display_name: "Passager 2", handle: null }], error: null },
+        public_profiles: { data: [{ id: "driver-1", display_name: "Conducteur", handle: "driver", previous_handle: "chauffeur" }, { id: "passenger-1", display_name: "passenger", handle: "passenger", previous_handle: null }, { id: "passenger-2", display_name: "Passager 2", handle: null, previous_handle: null }], error: null },
       },
       rpc: { action_ride_capacity: { data: [{ ride_id: "ride-1", seats_total: 3, seats_reserved: 2, seats_available: -1 }], error: null } },
     });
 
     const passenger = await listActionRides(supabase as never, { actionId: "action-1", userId: "passenger-1" });
-    expect(passenger.rides[0]).toMatchObject({ driverDisplayName: "Conducteur", isDriver: false, seatsAvailable: 0 });
+    expect(passenger.rides[0]).toMatchObject({ driverDisplayName: "Conducteur", driverPreviousHandle: "chauffeur", isDriver: false, seatsAvailable: 0 });
     expect(passenger.rides[0]?.myRequests).toEqual([{ id: "mine", seatsRequested: 1, message: "à moi", status: "pending", resolvedAt: null }]);
     expect(passenger.rides[0]?.requests).toEqual([]);
 
     const driver = await listActionRides(supabase as never, { actionId: "action-1", userId: "driver-1" });
     expect(driver.rides[0]?.requests).toHaveLength(2);
-    expect(driver.rides[0]?.requests[1]).toMatchObject({ id: "other", passengerDisplayName: "Passager 2" });
+    expect(driver.rides[0]?.requests[1]).toMatchObject({ id: "other", passengerDisplayName: "Passager 2", passengerPreviousHandle: null });
     expect(JSON.stringify(passenger)).not.toContain("passenger_user_id");
   });
 
   it.each([
     ["ride list", "action_rides", { action_rides: { data: null, error: { message: "failed" } } }],
     ["request list", "action_ride_requests", { action_ride_requests: { data: null, error: { message: "failed" } } }],
-    ["profile list", "profiles", { profiles: { data: null, error: { message: "failed" } } }],
+    ["profile list", "public_profiles", { public_profiles: { data: null, error: { message: "failed" } } }],
   ])("returns a bounded service error when the %s read fails", async (_label, table, select) => {
     const supabase = makeSupabase(baseRide, { select: { action_rides: { data: [baseRide], error: null }, ...select } });
     if (table === "action_ride_requests") {
@@ -356,7 +356,7 @@ describe("action ride service business paths [EXECUTED_BEHAVIOR]", () => {
     const supabase = makeSupabase(baseRide, {
       select: {
         action_ride_requests: { data: [accepted], error: null },
-        profiles: { data: [{ id: "passenger-1", display_name: " ", handle: "passenger" }], error: null },
+        public_profiles: { data: [{ id: "passenger-1", display_name: "passenger", handle: "passenger", previous_handle: "ancien" }], error: null },
       },
     });
     await expect(resolveActionRideContact(supabase as never, { actionId: "action-1", rideId: "ride-1", userId: "driver-1", requestId: "request-1" }))
@@ -373,7 +373,7 @@ describe("action ride service business paths [EXECUTED_BEHAVIOR]", () => {
     const supabase = makeSupabase(baseRide, {
       select: {
         action_ride_requests: { data: [accepted], error: null },
-        profiles: { data: [{ id: "driver-1", display_name: null, handle: null }], error: null },
+        public_profiles: { data: [{ id: "driver-1", display_name: null, handle: null, previous_handle: null }], error: null },
       },
     });
     await expect(resolveActionRideContact(supabase as never, { actionId: "action-1", rideId: "ride-1", userId: "passenger-1" }))
@@ -391,7 +391,7 @@ describe("action ride service business paths [EXECUTED_BEHAVIOR]", () => {
     await expect(transitionActionRide(readFailure as never, { actionId: "action-1", rideId: "ride-1", userId: "driver-1", status: "closed" }))
       .rejects.toMatchObject({ status: 409 });
     const profileFailure = makeSupabase(baseRide, {
-      select: { action_ride_requests: { data: [{ id: "r", ride_id: "ride-1", passenger_user_id: "passenger-1", status: "accepted" }], error: null }, profiles: { data: null, error: { message: "profile unavailable" } } },
+      select: { action_ride_requests: { data: [{ id: "r", ride_id: "ride-1", passenger_user_id: "passenger-1", status: "accepted" }], error: null }, public_profiles: { data: null, error: { message: "profile unavailable" } } },
     });
     await expect(resolveActionRideContact(profileFailure as never, { actionId: "action-1", rideId: "ride-1", userId: "driver-1" }))
       .rejects.toMatchObject({ status: 409 });

@@ -43,7 +43,7 @@ type ActionRideCapacityRow = {
   seats_available: number;
 };
 
-type ProfileRow = { id: string; display_name: string | null; handle: string | null };
+type ProfileRow = { id: string; display_name: string | null; handle: string | null; previous_handle: string | null };
 
 type ActionRideRequestProjection = {
   id: string;
@@ -52,6 +52,7 @@ type ActionRideRequestProjection = {
   status: ActionRideRequestStatus;
   resolvedAt: string | null;
   passengerDisplayName?: string;
+  passengerPreviousHandle?: string | null;
 };
 
 export type ActionRideProjection = {
@@ -63,6 +64,7 @@ export type ActionRideProjection = {
   note: string | null;
   status: ActionRideStatus;
   driverDisplayName: string;
+  driverPreviousHandle: string | null;
   isDriver: boolean;
   myRequests: ActionRideRequestProjection[];
   requests: ActionRideRequestProjection[];
@@ -166,7 +168,7 @@ async function loadCapacity(supabase: RideClient, rideId: string): Promise<Actio
 async function loadProfiles(supabase: RideClient, userIds: string[]): Promise<Map<string, ProfileRow>> {
   const ids = [...new Set(userIds.map((id) => id.trim()).filter(Boolean))];
   if (ids.length === 0) return new Map();
-  const result = await supabase.from("profiles").select("id, display_name, handle").in("id", ids);
+  const result = await supabase.from("public_profiles").select("id, display_name, handle, previous_handle").in("id", ids);
   if (result.error) throw new ActionRideServiceError("Les profils publics sont temporairement indisponibles.", 409);
   return new Map(normalizeRows<ProfileRow>(result.data).map((row) => [row.id, row]));
 }
@@ -222,15 +224,16 @@ export async function listActionRides(
         note: ride.note,
         status: ride.status,
         driverDisplayName: displayName(profiles, ride.driver_user_id),
+        driverPreviousHandle: profiles.get(ride.driver_user_id)?.previous_handle ?? null,
         isDriver,
         myRequests: mine.map((request) => projectRequest(request)),
-        requests: isDriver ? rideRequests.map((request) => projectRequest(request, displayName(profiles, request.passenger_user_id))) : [],
+        requests: isDriver ? rideRequests.map((request) => projectRequest(request, displayName(profiles, request.passenger_user_id), profiles.get(request.passenger_user_id)?.previous_handle ?? null)) : [],
       };
     }),
   };
 }
 
-function projectRequest(request: ActionRideRequestRow, passengerDisplayName?: string): ActionRideRequestProjection {
+function projectRequest(request: ActionRideRequestRow, passengerDisplayName?: string, passengerPreviousHandle: string | null = null): ActionRideRequestProjection {
   return {
     id: request.id,
     seatsRequested: request.seats_requested,
@@ -238,6 +241,7 @@ function projectRequest(request: ActionRideRequestRow, passengerDisplayName?: st
     status: request.status,
     resolvedAt: request.resolved_at,
     ...(passengerDisplayName ? { passengerDisplayName } : {}),
+    ...(passengerDisplayName ? { passengerPreviousHandle } : {}),
   };
 }
 

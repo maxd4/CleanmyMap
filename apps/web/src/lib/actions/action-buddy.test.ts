@@ -184,7 +184,7 @@ describe("loadActionBuddyState proposal privacy", () => {
     const state = await loadActionBuddyState(fakeSupabase(rows), { actionId, userId: "mentor-1" });
     expect(state.openRequests).toEqual([{ id: "request-open", created_at: "2998-12-02T10:00:00.000Z" }]);
     expect(state.matchedRequest?.id).toBe("request-matched");
-    expect(state.matchedPartner).toEqual({ userId: "requester-2", displayName: "Membre", handle: null });
+    expect(state.matchedPartner).toEqual({ userId: "requester-2", displayName: "Membre", handle: null, previousHandle: null });
     expect(state.proposals).toEqual([{ id: "proposal-shared", status: "pending" }]);
   });
 
@@ -270,11 +270,11 @@ describe("loadActionBuddyState proposal privacy", () => {
       created_at: "2998-12-02T10:00:00.000Z",
       resolved_at: "2998-12-03T10:00:00.000Z",
     }];
-    rows.profiles = [{ id: "mentor-1", display_name: "Mentor privé", handle: "mentor" }];
+    rows.public_profiles = [{ id: "mentor-1", display_name: "Mentor public", handle: "mentor", previous_handle: "mentor-ancien" }];
 
     const state = await loadActionBuddyState(fakeSupabase(rows), { actionId, userId: "requester-1" });
 
-    expect(state.matchedPartner).toEqual({ userId: "mentor-1", displayName: "Mentor privé", handle: "mentor" });
+    expect(state.matchedPartner).toEqual({ userId: "mentor-1", displayName: "Mentor public", handle: "mentor", previousHandle: "mentor-ancien" });
     expect(state.proposals).toEqual([{ id: "proposal-accepted", status: "accepted" }]);
     expect(state.proposals[0]).not.toHaveProperty("mentor_user_id");
   });

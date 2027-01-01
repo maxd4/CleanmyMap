@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import useSWR from "swr";
 import type { ActionBuddyState } from "@/lib/actions/action-buddy";
+import { IdentityName } from "@/components/profile/identity-name";
 
 type BuddyResponse = { status: "ok" } & ActionBuddyState;
 
@@ -35,7 +36,7 @@ function BuddyActionButtons({ request, availability, pendingKey, endpoint, mutat
 
 function BuddyMatchedCard({ data, contactHref, pendingKey, endpoint, mutateBuddy }: { data: BuddyResponse; contactHref: string | null; pendingKey: string | null; endpoint: string; mutateBuddy: BuddyMutation }) {
   if (!data.matchedRequest || !data.matchedPartner) return null;
-   return <div className="mt-4 rounded-xl border border-emerald-300 bg-white p-3"><p className="text-sm font-bold text-emerald-950">Binôme formé avec {data.matchedPartner.displayName}{data.matchedPartner.handle ? ` (@${data.matchedPartner.handle})` : ""}.</p><div className="mt-3 flex flex-wrap gap-2"><span className="rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800">Match confirmé</span>{contactHref ? <Link href={contactHref} className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Contacter mon binôme</Link> : null}<button type="button" disabled={pendingKey !== null} onClick={() => { runBuddyMutation(mutateBuddy("cancel-matched", endpoint, { method: "DELETE" })); }} className="rounded-full border border-rose-200 bg-white px-4 py-2 text-sm font-bold text-rose-800 disabled:opacity-50">Annuler le binôme</button></div></div>;
+   return <div className="mt-4 rounded-xl border border-emerald-300 bg-white p-3"><p className="text-sm font-bold text-emerald-950">Binôme formé avec <IdentityName label={`${data.matchedPartner.displayName}${data.matchedPartner.handle ? ` (@${data.matchedPartner.handle})` : ""}`} previousHandle={data.matchedPartner.previousHandle} suffixClassName="font-normal text-emerald-800/70" />.</p><div className="mt-3 flex flex-wrap gap-2"><span className="rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800">Match confirmé</span>{contactHref ? <Link href={contactHref} className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Contacter mon binôme</Link> : null}<button type="button" disabled={pendingKey !== null} onClick={() => { runBuddyMutation(mutateBuddy("cancel-matched", endpoint, { method: "DELETE" })); }} className="rounded-full border border-rose-200 bg-white px-4 py-2 text-sm font-bold text-rose-800 disabled:opacity-50">Annuler le binôme</button></div></div>;
 }
 
 function BuddyProposalLists({ data, pendingKey, endpoint, mutateBuddy }: { data: BuddyResponse; pendingKey: string | null; endpoint: string; mutateBuddy: BuddyMutation }) {

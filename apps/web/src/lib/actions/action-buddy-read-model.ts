@@ -41,6 +41,7 @@ export type ActionBuddyState = {
     userId: string;
     displayName: string;
     handle: string | null;
+    previousHandle: string | null;
   } | null;
 };
 
@@ -195,12 +196,12 @@ export async function loadMatchedPartner(
     ? request.matched_mentor_user_id
     : request.requester_user_id;
   const result = await supabase
-    .from("profiles")
-    .select("id, display_name, handle")
+    .from("public_profiles")
+    .select("id, display_name, handle, previous_handle")
     .eq("id", partnerUserId)
     .maybeSingle();
   if (result.error) throwDatabaseError(result.error);
-  if (!result.data) return { userId: partnerUserId, displayName: "Membre", handle: null };
+  if (!result.data) return { userId: partnerUserId, displayName: "Membre", handle: null, previousHandle: null };
   return {
     userId: partnerUserId,
     displayName: typeof result.data.display_name === "string" && result.data.display_name.trim()
@@ -208,6 +209,9 @@ export async function loadMatchedPartner(
       : "Membre",
     handle: typeof result.data.handle === "string" && result.data.handle.trim()
       ? result.data.handle.trim()
+      : null,
+    previousHandle: typeof result.data.previous_handle === "string" && result.data.previous_handle.trim()
+      ? result.data.previous_handle.trim()
       : null,
   };
 }
