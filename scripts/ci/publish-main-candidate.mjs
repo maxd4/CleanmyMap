@@ -5,6 +5,7 @@ import process from "node:process";
 import { packageManagerInvocation } from "./package-manager-invocation.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import { assertMain, assertNoOperationInProgress } from "./publish-main-push.mjs";
+import { gitExecutable } from "./git-executable.mjs";
 import { finalizeCommitAttribution, prepareCommitAttributionIntent, verifyCommitAttributionIntent } from "./publish-commit-attribution.mjs";
 import {
   CALLER_INDEX_LOCK_TIMEOUT_MS,
@@ -93,16 +94,20 @@ export function captureWorktreeCandidate({ repositoryRoot = process.cwd(), candi
 }
 
 export function makeCandidateRevalidationError(repositoryRoot, baseSha, currentSha, candidateFiles, phase = "finalization") {
-  const commits = gitTextAt(repositoryRoot, ["rev-list", "--reverse", `${baseSha}..${currentSha}`]).split(/\r?\n/).filter(Boolean);
-  const advancedPaths = new Set();
-  for (const commitSha of commits) {
-    const paths = gitTextAt(repositoryRoot, ["diff-tree", "--no-renames", "--no-commit-id", "--name-only", "-z", "-r", "-m", commitSha]).split("\0").filter(Boolean);
-    for (const file of paths) advancedPaths.add(file);
-  }
+  const changedPathOutput = runGitAt(repositoryRoot, [
+    "log",
+    "--format=",
+    "--name-only",
+    "--no-renames",
+    "-z",
+    `${baseSha}..${currentSha}`,
+    "--",
+  ]).stdout;
+  const advancedPaths = new Set(changedPathOutput.split("\0").filter(Boolean));
   const overlaps = sortedUnique(candidateFiles).filter((file) => advancedPaths.has(file));
   const error = new Error(overlaps.length > 0
     ? `DEPLOY_PUBLICATION_CANDIDATE_PATH_CONFLICT: ${phase}; parent advanced ${baseSha} -> ${currentSha} and touched attributed paths ${overlaps.join(", ")}.`
-    : `DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE: ${phase}; rebuild and revalidate candidate from ${currentSha} (previous parent ${baseSha}).`);
+    : `DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE: ${phase}; disjoint paths; rebuild and revalidate from ${currentSha} to bind quality evidence and attribution to the new parent.`);
   error.code = overlaps.length > 0 ? "DEPLOY_PUBLICATION_CANDIDATE_PATH_CONFLICT" : "DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE";
   error.baseSha = baseSha;
   error.currentSha = currentSha;
@@ -149,6 +154,19 @@ function runCandidateLotQualityGate({ repositoryRoot, candidate, qualityDeltaExe
   }
   return { kind: "lot-quality-delta", files: candidate.actualPaths, baseSha: candidate.baseSha,
     exemptedFindings: report.exemptedFindings, warnings: report.warnings };
+}
+
+function runCandidateDiffCheck(runCommand, candidate, commitEnv) {
+  const result = runCommand(
+    gitExecutable(),
+    ["diff", "--check", candidate.baseSha, candidate.candidateTreeSha, "--"],
+    commitEnv,
+    { capture: true },
+  );
+  if ((result?.status ?? 1) !== 0) {
+    const detail = [result?.stderr, result?.stdout].filter(Boolean).join("\n").trim();
+    throw new Error(`DEPLOY_PUBLICATION_DIFF_CHECK_FAILED: the isolated candidate contains whitespace errors.${detail ? `\n${detail}` : ""}`);
+  }
 }
 
 function assertFinalizationCandidateState({ repositoryRoot, candidate, commitEnv, callerIndexReconciliation, phase }) {
@@ -251,11 +269,15 @@ export function commitCandidate({
   },
 } = {}) {
   if (!candidate?.candidateFiles?.length) throw new Error("DEPLOY_PUBLICATION_CANDIDATE_EMPTY");
+  const commitEnv = { ...candidate.indexEnv, ...process.env, GIT_INDEX_FILE: candidate.indexPath };
+  runCandidateDiffCheck(runCommand, candidate, commitEnv);
   const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
   const finalizationLock = acquirePublicationFinalizationLock({ repositoryRoot, candidateSha: candidate.candidateTreeSha });
-  if (finalizationLock) process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
+  if (finalizationLock) {
+    process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
+    commitEnv.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
+  }
   try {
-    const commitEnv = { ...candidate.indexEnv, ...process.env, GIT_INDEX_FILE: candidate.indexPath };
     const recoverySnapshots = [];
     const preserveSharedIndexBeforeRecovery = (phase) => {
       const snapshot = preserveCallerIndexBeforeRecovery({ repositoryRoot, candidate, phase });

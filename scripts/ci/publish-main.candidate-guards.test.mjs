@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import * as support from "./publish-main.test-support.mjs";
 import {
   acquireCallerIndexLock,
@@ -186,15 +187,21 @@ test("candidate revalidation distinguishes overlapping and independent parent ch
   t.after(() => removePathWithRetry(root, { recursive: true }));
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   const base = git("rev-parse", "HEAD");
-  fs.writeFileSync(path.join(root, "README.md"), "advanced\n");
+  const readmePath = path.join(root, "README.md");
+  const originalReadme = fs.readFileSync(readmePath, "utf8");
+  fs.writeFileSync(readmePath, "advanced\n");
   git("add", "--", "README.md");
   git("commit", "--quiet", "-m", "advance parent");
+  fs.writeFileSync(readmePath, originalReadme);
+  git("add", "--", "README.md");
+  git("commit", "--quiet", "-m", "restore parent file");
   const advanced = git("rev-parse", "HEAD");
   const overlap = makeCandidateRevalidationError(root, base, advanced, ["README.md"]);
   assert.equal(overlap.code, "DEPLOY_PUBLICATION_CANDIDATE_PATH_CONFLICT");
   assert.deepEqual(overlap.advancedPaths, ["README.md"]);
   const independent = makeCandidateRevalidationError(root, base, advanced, ["other.txt"]);
   assert.equal(independent.code, "DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE");
+  assert.match(independent.message, /disjoint paths.*revalidate/i);
   assert.equal(independent.baseSha, base);
   assert.equal(independent.currentSha, advanced);
 });
@@ -249,14 +256,50 @@ test("commitCandidate runs the lot quality gate before attribution and blocks on
   const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["README.md"] });
   t.after(() => candidate.cleanup());
   let gateArgs;
+  const commandOrder = [];
   assert.throws(() => commitCandidateImpl({
     repositoryRoot: root,
     candidate,
     runPreCommit: false,
-    runCommand: (_executable, args) => { gateArgs = args; return { status: 1, stderr: "complexity: README.md:4" }; },
+    runCommand: (_executable, args) => {
+      if (args[0] === "diff" && args[1] === "--check") { commandOrder.push("diff-check"); return { status: 0, stdout: "", stderr: "" }; }
+      commandOrder.push("quality");
+      gateArgs = args;
+      return { status: 1, stderr: "complexity: README.md:4" };
+    },
   }), /DEPLOY_LOT_QUALITY_DELTA_FAILED.*complexity: README\.md:4/s);
   assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), baseSha);
+  assert.deepEqual(commandOrder, ["diff-check", "quality"]);
   assert.deepEqual(gateArgs.slice(1), ["--base-ref=" + baseSha, "--files=README.md"]);
+});
+
+test("commitCandidate rejects candidate whitespace before invoking lot quality", (t) => {
+  const root = fixtureRepository();
+  t.after(() => removePathWithRetry(root, { recursive: true }));
+  fs.writeFileSync(path.join(root, "README.md"), "candidate with blank EOF\n\n");
+  const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["README.md"] });
+  t.after(() => candidate.cleanup());
+  let qualityCalled = false;
+  let diffCheckMs = 0;
+
+  assert.throws(() => commitCandidateImpl({
+    repositoryRoot: root,
+    candidate,
+    runPreCommit: false,
+    runCommand: (executable, args, env) => {
+      if (args[0] === "diff" && args[1] === "--check") {
+        const startedAt = performance.now();
+        const result = support.spawnSync(executable, args, { cwd: root, env, encoding: "utf8", windowsHide: true });
+        diffCheckMs = performance.now() - startedAt;
+        return { status: result.status ?? 1, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
+      }
+      qualityCalled = true;
+      return { status: 0, stdout: "LOT_QUALITY_EVIDENCE_JSON={\"exemptedFindings\":[],\"warnings\":[]}\n", stderr: "" };
+    },
+  }), /DEPLOY_PUBLICATION_DIFF_CHECK_FAILED.*blank line at EOF/s);
+
+  assert.equal(qualityCalled, false);
+  assert.ok(diffCheckMs < 1_000, `isolated candidate whitespace check took ${diffCheckMs.toFixed(1)} ms`);
 });
 
 test("snapshot creation and verification reject unsafe filesystem entries", (t) => {

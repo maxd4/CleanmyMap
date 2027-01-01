@@ -35,6 +35,27 @@ export { verifyCallerIndexRecoverySnapshot, preserveCallerIndexBeforeRecovery } 
 export { captureWorktreeCandidate, makeCandidateRevalidationError, assertWorktreeCandidateStable, assertCandidateFilesStable, commitCandidate } from "./publish-main-candidate.mjs";
 export { validatePushBypassAcknowledgement } from "./publish-main-push.mjs";
 
+export function logPushHookTimings(pushOutput, log = console.log, enabled = process.env.PUBLISH_TIMINGS === "1") {
+  if (!enabled) return 0;
+  const timingPrefixes = [
+    "GUARD_STEP_SECONDS:",
+    "PREPUSH_TOTAL_SECONDS:",
+    "PREPUSH_STATIC_RUNNER_INVOCATIONS:",
+    "PREPUSH_GUARD_STEPS:",
+    "STATIC_CANDIDATE_PREPARATION_SECONDS:",
+    "STATIC_CANDIDATE_CLEANUP_SECONDS:",
+    "STATIC_CANDIDATE_TOTAL_SECONDS:",
+    "STATIC_CANDIDATE_CHECKS:",
+    "STATIC_CANDIDATE_CHECKS_EXECUTED:",
+    "STATIC_CANDIDATE_MATERIALIZATIONS:",
+  ];
+  const timingLines = String(pushOutput ?? "").split(/\r?\n/).filter((line) =>
+    timingPrefixes.some((prefix) => line.trim().startsWith(prefix)),
+  );
+  for (const line of timingLines) log(`PUBLISH_HOOK_TIMING: ${line.trim()}`);
+  return timingLines.length;
+}
+
 export async function publishMain({
   repositoryRoot = process.cwd(),
   runGitCommand = runGit,
@@ -258,6 +279,7 @@ export async function publishMain({
       const push = runGitCommand(["push", "origin", `${publishSha}:refs/heads/main`]);
       logElapsed("PUBLISH_PUSH_WITH_HOOKS", pushStartedAt);
       const pushOutput = `${push.stdout ?? ""}\n${push.stderr ?? ""}`;
+      logPushHookTimings(pushOutput, log);
       const authorizedUpdateBypass = validatePushBypassAcknowledgement(pushOutput);
       if (authorizedUpdateBypass) log("GitHub acknowledged the configured main update ruleset bypass; pre-push guards remain mandatory.");
       if (push.status === 0) {

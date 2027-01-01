@@ -1,4 +1,5 @@
 import * as support from "./publish-main.test-support.mjs";
+import { logPushHookTimings } from "./publish-main.mjs";
 const {
   assert,
   execFileSync,
@@ -21,6 +22,25 @@ const {
   publishMain,
   pushCalls,
 } = support;
+
+test("push timing diagnostics surface pre-push substeps only when enabled", () => {
+  const output = [
+    "GUARD_STEP_SECONDS: secret audit = 0.355",
+    "PREPUSH_TOTAL_SECONDS: 1.757",
+    "STATIC_CANDIDATE_PREPARATION_SECONDS: 0.002",
+    "ordinary hook output",
+  ].join("\n");
+  const logs = [];
+
+  assert.equal(logPushHookTimings(output, (line) => logs.push(line), false), 0);
+  assert.deepEqual(logs, []);
+  assert.equal(logPushHookTimings(output, (line) => logs.push(line), true), 3);
+  assert.deepEqual(logs, [
+    "PUBLISH_HOOK_TIMING: GUARD_STEP_SECONDS: secret audit = 0.355",
+    "PUBLISH_HOOK_TIMING: PREPUSH_TOTAL_SECONDS: 1.757",
+    "PUBLISH_HOOK_TIMING: STATIC_CANDIDATE_PREPARATION_SECONDS: 0.002",
+  ]);
+});
 
 function commitCandidate(options = {}) {
   const runCommand = options.runCommand ?? (() => ({ status: 0, stdout: "LOT_QUALITY_EVIDENCE_JSON={\"exemptedFindings\":[]}\n", stderr: "" }));
@@ -248,21 +268,25 @@ test("the isolated commit primitive records its exact tree and leaves V8 to the 
     const result = commitCandidate({
       repositoryRoot: root,
       candidate,
-      runCommand: (executable, args) => {
-        commands.push([executable, args]);
+      runCommand: (executable, args, env) => {
+        commands.push([executable, args, env]);
         const warnings = [{ family: "complexity", file: "apps/web/src/undercovered.ts", metric: "complexity" }];
         const evidence = { exemptedFindings: [], warnings };
         return { status: 0, stdout: `quick integrity/security checks passed\nLOT_QUALITY_EVIDENCE_JSON=${JSON.stringify(evidence)}\n`, stderr: "" };
       },
     });
     assert.match(result.commitSha, /^[0-9a-f]{40}$/);
-    assert.match(commands[0][1][0], /scripts[\\/]checks[\\/]check-lot-quality-delta\.mjs$/);
-    assert.deepEqual(commands[0][1].slice(1), [
+    assert.deepEqual(commands[0][1].slice(0, 2), ["diff", "--check"]);
+    assert.equal(commands[0][1][2], candidate.baseSha);
+    assert.equal(commands[0][1][3], candidate.candidateTreeSha);
+    assert.match(commands[1][1][0], /scripts[\\/]checks[\\/]check-lot-quality-delta\.mjs$/);
+    assert.deepEqual(commands[1][1].slice(1), [
       `--base-ref=${candidate.baseSha}`,
       "--files=apps/web/src/undercovered.ts",
       "--top-heavy-review-margin-exemption=isolated publisher unit fixture",
     ]);
-    assert.deepEqual(commands[1][1], ["run", "precommit:guard"]);
+    assert.deepEqual(commands[2][1], ["run", "precommit:guard"]);
+    assert.match(commands[2][2].CMM_FINALIZATION_LOCK_TOKEN, /^[0-9a-f-]{36}$/i);
     const queued = readPublicationQueue({ repositoryRoot: root }).find(({ commitSha }) => commitSha === result.commitSha);
     assert.deepEqual(queued.evidence.find(({ kind }) => kind === "lot-quality-delta").warnings, [
       { family: "complexity", file: "apps/web/src/undercovered.ts", metric: "complexity" },
@@ -304,7 +328,10 @@ test("rejects an isolated index whose complete diff exceeds its authorized paths
     let hookCalled = false;
 
     assert.throws(
-      () => commitCandidate({ repositoryRoot: root, candidate, runCommand: () => { hookCalled = true; return { status: 0 }; } }),
+      () => commitCandidate({ repositoryRoot: root, candidate, runCommand: (_executable, args) => {
+        if (args[0] !== "diff") hookCalled = true;
+        return { status: 0 };
+      } }),
       /DEPLOY_PUBLICATION_ATTRIBUTION_CHANGED/,
     );
     assert.equal(hookCalled, false);
