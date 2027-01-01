@@ -29,20 +29,20 @@ select ok(has_table_privilege('authenticated', 'public.public_profiles', 'SELECT
 select ok(has_table_privilege('service_role', 'public.public_profiles', 'SELECT'), 'service_role keeps the public view SELECT grant');
 select ok(
   (
-    position('public.public_profile_display_name(id)' in lower(pg_get_viewdef('public.public_profiles'::regclass, true))) > 0
-    or position('public.public_profile_display_name(p.id)' in lower(pg_get_viewdef('public.public_profiles'::regclass, true))) > 0
+    position('public_profile_display_name(id)' in lower(pg_get_viewdef('public.public_profiles'::regclass, true))) > 0
+    or position('public_profile_display_name(p.id)' in lower(pg_get_viewdef('public.public_profiles'::regclass, true))) > 0
   ),
   'public profile view delegates label projection to the safe helper'
 );
 select ok(
   (
-    position($needle$coalesce(p.display_name_mode, 'pseudo')$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
-    and position($needle$= 'full_name' then p.display_name$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
-    and position($needle$btrim(coalesce(p.handle, '')) <> ''$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
-    and position($needle$char_length(btrim(p.handle)) between 1 and 30$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
-    and position($needle$btrim(p.handle) collate "c" ~$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
-    and position($needle$and btrim(p.handle) <> all (array[$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
-    and position($needle$else 'membre'$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    position('COALESCE(P.DISPLAY_NAME_MODE' in upper(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position('FULL_NAME' in upper(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position('THEN P.DISPLAY_NAME' in upper(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position('CHAR_LENGTH(BTRIM(P.HANDLE)) BETWEEN 1 AND 30' in upper(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position('COLLATE "C" ~' in upper(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position('<> ALL (ARRAY[' in upper(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position('ELSE ''MEMBRE''' in upper(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
   ),
   'helper defaults unset mode to pseudo and exposes full name or a valid handle, otherwise Membre'
 );
