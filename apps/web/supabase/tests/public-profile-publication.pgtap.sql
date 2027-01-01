@@ -75,8 +75,8 @@ insert into public.action_participant_visibility_consents(action_id, user_id, co
 values
   ('00000000-0000-4000-8000-000000000901', 'cc006-public-profile-member', now(), true, null),
   ('00000000-0000-4000-8000-000000000902', 'cc006-public-profile-member', now(), true, null),
-  ('00000000-0000-4000-8000-000000000903', 'cc006-public-profile-member', now(), true, now()),
-  ('00000000-0000-4000-8000-000000000904', 'cc006-public-profile-member', now(), false, null),
+  ('00000000-0000-4000-8000-000000000903', 'cc006-public-profile-member', now(), false, now()),
+  ('00000000-0000-4000-8000-000000000904', 'cc006-public-profile-member', null, false, null),
   ('00000000-0000-4000-8000-000000000905', 'cc006-public-profile-member', now(), true, null),
   ('00000000-0000-4000-8000-000000000907', 'cc006-public-profile-member', now(), true, null);
 insert into public.action_participant_visibility_consents(action_id, user_id, consented_at, age_eligible, revoked_at)
