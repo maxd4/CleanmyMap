@@ -93,6 +93,14 @@ test("redacts file and process sentinels from stdout, stderr, JSON, and Markdown
     SystemRoot: process.env.SystemRoot,
     TRIAGE_AGENT_READ_TOKEN: sentinel,
   };
+  const helper = runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir,
+    processEnv: { TRIAGE_AGENT_READ_TOKEN: sentinel } });
+  return helper.then((helperResult) => {
+    assert.equal(Object.hasOwn(helperResult, "redactionValues"), false);
+    assert.doesNotMatch(JSON.stringify(helperResult), new RegExp(sentinel));
+    const helperArtifacts = [helperResult.jsonPath, helperResult.markdownPath].map((file) => readFileSync(file, "utf8")).join("\n");
+    assert.doesNotMatch(helperArtifacts, new RegExp(sentinel));
+
   const result = spawnSync(process.execPath, [scriptPath, `--env-file=${files.envFile}`, `--output-dir=${files.outputDir}`], {
     cwd: repositoryRoot, encoding: "utf8", env: childEnv, timeout: 30000, windowsHide: true,
   });
@@ -103,6 +111,7 @@ test("redacts file and process sentinels from stdout, stderr, JSON, and Markdown
   assert.doesNotMatch(result.stdout, new RegExp(sentinel));
   assert.doesNotMatch(result.stderr, new RegExp(sentinel));
   assert.doesNotMatch(generated, new RegExp(sentinel));
+  });
 });
 
 test("strict mode exits nonzero for critical findings while keeping the report redacted", () => {
@@ -120,28 +129,70 @@ test("strict mode exits nonzero for critical findings while keeping the report r
   assert.doesNotMatch(`${result.stdout}\n${result.stderr}\n${JSON.stringify(report)}`, /SENTINEL_PUBLIC_SECRET_123456/);
 });
 
-test("does not probe by default; opt-in probe failures have no response detail", async () => {
-  const files = fixture("NEXT_PUBLIC_APP_URL=https://app.example.test\nNEXT_PUBLIC_SUPABASE_URL=https://supabase.example.test\n");
+test("does not probe by default; the opted-in request uses the checked public address", async () => {
+  const files = fixture("NEXT_PUBLIC_APP_URL=https://app.example.test\n");
   let fetchCalls = 0;
   let lookupCalls = 0;
   const offline = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {},
-    fetchImpl: async () => { fetchCalls += 1; throw new Error("offline sentinel value"); },
+    requestImpl: async () => { fetchCalls += 1; throw new Error("offline sentinel value"); },
     lookupHost: async () => { lookupCalls += 1; return []; } });
   assert.equal(fetchCalls, 0);
   assert.equal(lookupCalls, 0);
   assert.deepEqual(offline.report.probes, []);
 
   const probed = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {}, probe: true,
-    fetchImpl: async (_url, options) => { fetchCalls += 1; assert.equal(options.method, "GET"); throw new Error("offline sentinel value"); },
+    requestImpl: async (url, options) => {
+      fetchCalls += 1;
+      assert.equal(url.hostname, "app.example.test");
+      options.lookup(url.hostname, {}, (error, address, family) => {
+        assert.equal(error, null);
+        assert.equal(address, "93.184.216.34");
+        assert.equal(family, 4);
+      });
+      throw new Error("offline sentinel value");
+    },
     lookupHost: async () => { lookupCalls += 1; return [{ address: "93.184.216.34", family: 4 }]; } });
   assert.equal(fetchCalls, 1);
-  assert.equal(lookupCalls, 2);
+  assert.equal(lookupCalls, 1);
   assert.equal(probed.report.probes.find(({ key }) => key === "NEXT_PUBLIC_APP_URL").status, "PROBE_FAILED");
   assert.doesNotMatch(JSON.stringify(probed.report), /offline sentinel value/);
 
   const blocked = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {}, probe: true,
-    fetchImpl: async () => { fetchCalls += 1; throw new Error("unexpected request"); },
+    requestImpl: async () => { fetchCalls += 1; throw new Error("unexpected request"); },
     lookupHost: async () => [{ address: "10.0.0.8", family: 4 }] });
   assert.equal(fetchCalls, 1);
   assert.equal(blocked.report.probes.find(({ key }) => key === "NEXT_PUBLIC_APP_URL").status, "PROBE_FAILED");
+});
+
+test("rejects private IPv4-mapped IPv6 DNS answers before request", async () => {
+  const files = fixture("NEXT_PUBLIC_APP_URL=https://app.example.test\n");
+  for (const address of ["::ffff:10.0.0.8", "::ffff:a00:8", "0:0:0:0:0:ffff:0a00:0008", "::ffff:192.168.1.9"]) {
+    let requests = 0;
+    const result = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {}, probe: true,
+      requestImpl: async () => { requests += 1; return { ok: true }; },
+      lookupHost: async () => [{ address, family: 6 }] });
+    assert.equal(requests, 0, address);
+    assert.equal(result.report.probes.find(({ key }) => key === "NEXT_PUBLIC_APP_URL").status, "PROBE_FAILED", address);
+  }
+});
+
+test("a DNS change after validation cannot replace the address pinned to the request", async () => {
+  const files = fixture("NEXT_PUBLIC_APP_URL=https://app.example.test\n");
+  let lookupCalls = 0;
+  let pinnedAddress;
+  const result = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {}, probe: true,
+    requestImpl: async (_url, options) => {
+      options.lookup("app.example.test", {}, (error, address) => {
+        assert.equal(error, null);
+        pinnedAddress = address;
+      });
+      return { ok: true };
+    },
+    lookupHost: async () => {
+      lookupCalls += 1;
+      return [{ address: lookupCalls === 1 ? "93.184.216.34" : "10.0.0.8", family: 4 }];
+    } });
+  assert.equal(lookupCalls, 1);
+  assert.equal(pinnedAddress, "93.184.216.34");
+  assert.equal(result.report.probes.find(({ key }) => key === "NEXT_PUBLIC_APP_URL").status, "PROBE_OK");
 });

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { lookup } from "node:dns/promises";
+import { request as httpsRequest } from "node:https";
 import fs from "node:fs";
 import { isIP } from "node:net";
 import path from "node:path";
@@ -112,9 +113,45 @@ function isNonPublicAddress(address) {
   if (version === 4) return isNonPublicIpv4(address);
   if (version !== 6) return false;
   const normalized = address.toLowerCase();
-  const mappedIpv4 = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)?.[1];
+  const mappedIpv4 = ipv4FromMappedIpv6(normalized);
   if (mappedIpv4) return isNonPublicIpv4(mappedIpv4);
-  return /^(?:::|::1|fc|fd|fe[89ab])/i.test(normalized);
+  return /^(?:::|::1|fc|fd|fe[89ab]|ff)/i.test(normalized);
+}
+
+function ipv4FromMappedIpv6(address) {
+  const expandedTail = address.includes(".")
+    ? address.replace(/(\d{1,3}(?:\.\d{1,3}){3})$/, (ipv4) => {
+      const octets = ipv4.split(".").map(Number);
+      return `${((octets[0] << 8) | octets[1]).toString(16)}:${((octets[2] << 8) | octets[3]).toString(16)}`;
+    })
+    : address;
+  const parts = expandedTail.split("::");
+  const left = parts[0] ? parts[0].split(":") : [];
+  const right = parts.length > 1 && parts[1] ? parts[1].split(":") : [];
+  const missing = parts.length > 1 ? 8 - left.length - right.length : 0;
+  const words = [...left, ...Array(missing).fill("0"), ...right].map((part) => Number.parseInt(part, 16));
+  if (words.length !== 8 || words.slice(0, 5).some((part) => part !== 0) || words[5] !== 0xffff) return null;
+  return [words[6] >> 8, words[6] & 0xff, words[7] >> 8, words[7] & 0xff].join(".");
+}
+
+function pinnedLookup(address) {
+  const family = isIP(address);
+  return (_hostname, options, callback) => {
+    if (options?.all) callback(null, [{ address, family }]);
+    else callback(null, address, family);
+  };
+}
+
+function requestPinnedHttps(url, options) {
+  return new Promise((resolve, reject) => {
+    const request = httpsRequest(url, { method: "GET", agent: false, lookup: options.lookup }, (response) => {
+      response.resume();
+      resolve({ ok: response.statusCode >= 200 && response.statusCode < 300 });
+    });
+    request.setTimeout(5000, () => request.destroy(new Error("PROBE_TIMEOUT")));
+    request.once("error", reject);
+    request.end();
+  });
 }
 
 function findDeclaredHealth({ contractKeys, selectedMap, templateMap, processEnv, mode }) {
@@ -225,7 +262,7 @@ function findDeclaredHealth({ contractKeys, selectedMap, templateMap, processEnv
   return { records, issues: uniqueIssues, aliases };
 }
 
-async function probeEndpoints({ selectedMap, processEnv, fetchImpl = globalThis.fetch, lookupHost = lookup }) {
+async function probeEndpoints({ selectedMap, processEnv, requestImpl = requestPinnedHttps, lookupHost = lookup }) {
   const probes = [];
   const appValue = selectedMap.get("NEXT_PUBLIC_APP_URL")?.[0]?.value || processEnv.NEXT_PUBLIC_APP_URL || "";
   if (!appValue) {
@@ -233,17 +270,12 @@ async function probeEndpoints({ selectedMap, processEnv, fetchImpl = globalThis.
   } else {
     try {
       const appUrl = normalizeConfiguredUrl(appValue);
-      if (!publicUrlIsAuthorized(appUrl)) throw new Error("PROBE_TARGET_NOT_AUTHORIZED");
-      if (!(["localhost", "127.0.0.1", "[::1]"].includes(appUrl.hostname))) {
-        const addresses = await withTimeout(lookupHost(appUrl.hostname, { all: true, verbatim: true }), 5000);
-        if (!Array.isArray(addresses) || addresses.length === 0 || addresses.some(({ address }) => isNonPublicAddress(address))) {
-          throw new Error("PROBE_TARGET_NOT_PUBLIC");
-        }
+      if (!publicUrlIsAuthorized(appUrl) || appUrl.protocol !== "https:") throw new Error("PROBE_TARGET_NOT_AUTHORIZED");
+      const addresses = await withTimeout(lookupHost(appUrl.hostname, { all: true, verbatim: true }), 5000);
+      if (!Array.isArray(addresses) || addresses.length === 0 || addresses.some(({ address }) => isNonPublicAddress(address))) {
+        throw new Error("PROBE_TARGET_NOT_PUBLIC");
       }
-      const response = await fetchImpl(new URL("/api/uptime", appUrl), {
-        method: "GET", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(5000),
-      });
-      await response.body?.cancel();
+      const response = await requestImpl(new URL("/api/uptime", appUrl), { lookup: pinnedLookup(addresses[0].address) });
       probes.push({ key: "NEXT_PUBLIC_APP_URL", status: response.ok ? "PROBE_OK" : "PROBE_FAILED" });
     } catch {
       probes.push({ key: "NEXT_PUBLIC_APP_URL", status: "PROBE_FAILED" });
@@ -307,8 +339,8 @@ function renderMarkdown(report) {
   ].join("\n");
 }
 
-export async function runEnvHealth({ repositoryRoot = REPO_ROOT, envFile = null, outputDir = null, strict = false, probe = false,
-  processEnv = process.env, fetchImpl = globalThis.fetch, lookupHost = lookup, now = new Date() } = {}) {
+async function runEnvHealthInternal({ repositoryRoot = REPO_ROOT, envFile = null, outputDir = null, strict = false, probe = false,
+  processEnv = process.env, requestImpl = requestPinnedHttps, lookupHost = lookup, now = new Date() } = {}) {
   const templatePath = path.join(repositoryRoot, TEMPLATE_PATH);
   const selectedPath = envFile ? path.resolve(repositoryRoot, envFile) : fs.existsSync(path.join(repositoryRoot, LOCAL_PATH)) ? path.join(repositoryRoot, LOCAL_PATH) : templatePath;
   const templateSource = fs.readFileSync(templatePath, "utf8");
@@ -325,7 +357,7 @@ export async function runEnvHealth({ repositoryRoot = REPO_ROOT, envFile = null,
   if (!contract.ok) addIssue(issues, "ENV_CONTRACT_MISMATCH", "environment-contract", "critical");
   const malformedLines = invalidAssignmentLines(selectedSource);
   if (malformedLines.length) addIssue(issues, "INVALID_ENV_LINE", "selected-env-file", "warning", malformedLines);
-  const probes = probe ? await probeEndpoints({ selectedMap, processEnv: declaredProcessEnv, fetchImpl, lookupHost }) : [];
+  const probes = probe ? await probeEndpoints({ selectedMap, processEnv: declaredProcessEnv, requestImpl, lookupHost }) : [];
   const generatedAt = now.toISOString();
   const timestamp = generatedAt.replaceAll(":", "-").replaceAll(".", "-");
   const report = {
@@ -366,11 +398,16 @@ export async function runEnvHealth({ repositoryRoot = REPO_ROOT, envFile = null,
   return { report, jsonPath, markdownPath, redactionValues };
 }
 
+export async function runEnvHealth(options = {}) {
+  const { redactionValues: _redactionValues, ...result } = await runEnvHealthInternal(options);
+  return result;
+}
+
 async function main(argv = process.argv.slice(2), dependencies = {}) {
   let redactionValues = [];
   try {
     const options = parseArgs(argv);
-    const result = await runEnvHealth({ ...options, ...dependencies });
+    const result = await runEnvHealthInternal({ ...options, ...dependencies });
     redactionValues = result.redactionValues;
     const output = redactSecretValues(JSON.stringify({
       status: result.report.strictFailed ? "FAIL" : result.report.issues.length ? "PASS_WITH_WARNINGS" : "PASS",
