@@ -10,17 +10,17 @@ signalements validés ou nettoyés. Les notes et identifiants internes restent
 hors des lectures directes. `map-http.ts` conserve `/api/actions/map` en fast
 path et `actions_map_feed` en secours. La RPC reste une projection SQL publique
 bornée qui assainit les notes et données de préparation. L'inspection distante
-en lecture seule du 1 janvier 2027 a confirmé que la version liée ne retourne
-pas encore `action_phase`, `published_at`, `department_code`, `department_name`,
-`action_timezone`, `event_start_at`, `event_start_time` ni `event_end_time`.
-Une migration forward-only candidate ajoute ces champs publics en conservant
-les prédicats et grants actuels; jusqu'à sa convergence vérifiée, le secours RPC
-ne peut pas recevoir les pré-actions futures publiées comme la route API. Le
-code aligne les deux projections sur cette règle et projette ces actions avec
-le statut public `approved` après convergence. Les coordonnées des pré-actions
-scolaires futures restent exclues des deux chemins. Aucune parité opérationnelle
-complète ni mesure comparative des invocations, lectures et octets n'autorise
-encore le passage en RPC-first.
+en lecture seule du 1 janvier 2027 a d'abord confirmé l'absence de
+`action_phase`, `published_at`, `department_code`, `department_name`,
+`action_timezone`, `event_start_at`, `event_start_time` et `event_end_time`.
+La migration forward-only `20270102000000` est maintenant appliquée et
+recontrôlée dans le catalogue lié; ces champs publics sont retournés par la
+RPC sans élargir les grants de tables. Le secours RPC aligne désormais la
+visibilité des pré-actions futures publiées et projette leur statut en
+`approved`, comme l'API. Les coordonnées des pré-actions scolaires futures
+restent exclues des deux chemins. L'API demeure fast path : les mesures
+comparatives des invocations, lectures et octets n'ont pas établi une parité
+opérationnelle/coût justifiant RPC-first.
 
 Ce document décrit la méthodologie de lecture de la carte d'actions de CleanMyMap.
 
