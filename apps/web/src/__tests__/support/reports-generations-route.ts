@@ -97,11 +97,6 @@ vi.mock("@/lib/reports/multi-action-report", () => ({
   MultiActionReportSourceUnavailableError: MultiActionReportSourceUnavailableErrorMock,
 }));
 
-vi.mock("@/lib/reports/single-action-report", () => ({
-  resolveSingleActionReportContract: resolveSingleActionReportContractMock,
-  buildSingleActionReportGenerationInput: buildSingleActionReportGenerationInputMock,
-  SingleActionReportTargetUnavailableError: SingleActionReportTargetUnavailableErrorMock,
-}));
 vi.mock("@/lib/partners/organization-branding", () => ({
   projectVerifiedActionBranding: projectVerifiedActionBrandingMock,
 }));
