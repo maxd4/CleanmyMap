@@ -24,6 +24,22 @@ export type ActionPollutionScoreAvailability =
   | "department_unavailable"
   | "department_insufficient_data";
 
+export type PollutionScoreDisplayMethod = "maximum" | "average" | "butts" | "waste";
+export const DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD: PollutionScoreDisplayMethod = "maximum";
+
+function resolveHistoricalScoreByMethod(
+  method: PollutionScoreDisplayMethod,
+  scores: { wasteScore: number | null; buttsScore: number | null; severityScore: number | null },
+): number | null {
+  if (method === "maximum") return scores.severityScore;
+  if (method === "average") {
+    return scores.wasteScore === null || scores.buttsScore === null
+      ? null
+      : (scores.wasteScore + scores.buttsScore) / 2;
+  }
+  return method === "butts" ? scores.buttsScore : scores.wasteScore;
+}
+
 export type ScopedActionPollutionScore = {
   score: number | null;
   historicalScore: number | null;
@@ -85,6 +101,7 @@ function resolveGlobalActionScore(
   now: string | Date | number,
   displayMode: CurrentPlaceStateMode,
   currentPlaceState: CurrentPlaceState | null,
+  method: PollutionScoreDisplayMethod,
 ): ScopedActionPollutionScore {
   if (!references) {
     return unavailableGlobalScore();
@@ -104,19 +121,19 @@ function resolveGlobalActionScore(
     references.global,
   );
   const historicalScore = scores.severityScore;
-  if (historicalScore === null) {
+  const historicalDisplayScore = resolveHistoricalScoreByMethod(method, scores);
+  if (historicalDisplayScore === null) {
     return unavailableGlobalScore();
   }
-  const observedScore = mapItemPostActionPollutionScore(item) ?? historicalScore;
-  const score = currentPlaceState?.score ??
-    (displayMode === "observed"
-      ? observedScore
-      : presentActionPollutionProjection(
-          historicalScore,
+  const mayProject = method === "maximum" && displayMode === "projected_today";
+  const score = mayProject
+    ? currentPlaceState?.score ?? presentActionPollutionProjection(
+          historicalDisplayScore,
           mapItemObservedAt(item) ?? item.contract?.dates.observedAt ?? "",
           now,
           { postActionScore: mapItemPostActionPollutionScore(item) },
-        ).projectedPollutionScore);
+        ).projectedPollutionScore
+    : historicalDisplayScore;
 
   return {
     score,
@@ -132,6 +149,7 @@ function resolveGlobalActionScore(
 function resolveDepartmentActionScore(
   item: ActionMapItem,
   references: PollutionScoreReferences | null | undefined,
+  method: PollutionScoreDisplayMethod,
 ): ScopedActionPollutionScore {
   const departmentCode = resolveDepartmentCode(item);
   const departmentReference = departmentCode
@@ -174,7 +192,7 @@ function resolveDepartmentActionScore(
     },
     departmentScoringReference,
   );
-  const departmentRelativeScore = scores.severityScore;
+  const departmentRelativeScore = resolveHistoricalScoreByMethod(method, scores);
   if (departmentRelativeScore === null) {
     return unavailableDepartmentScore();
   }
@@ -199,8 +217,10 @@ export function resolveActionPollutionScore(
     now?: string | Date | number;
     displayMode?: CurrentPlaceStateMode;
     currentPlaceState?: CurrentPlaceState | null;
+    method?: PollutionScoreDisplayMethod;
   } = {},
 ): ScopedActionPollutionScore {
+  const method = options.method ?? DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD;
   if (mapItemType(item) !== "action") {
     return options.scope === "department"
       ? unavailableDepartmentScore()
@@ -208,20 +228,22 @@ export function resolveActionPollutionScore(
           item,
           references,
           options.now ?? new Date(),
-          options.displayMode ?? "projected_today",
+          options.displayMode ?? "observed",
           options.currentPlaceState ?? null,
+          method,
         );
   }
 
   if (options.scope === "department") {
-    return resolveDepartmentActionScore(item, references);
+    return resolveDepartmentActionScore(item, references, method);
   }
 
   return resolveGlobalActionScore(
     item,
     references,
     options.now ?? new Date(),
-    options.displayMode ?? "projected_today",
+    options.displayMode ?? "observed",
     options.currentPlaceState ?? null,
+    method,
   );
 }

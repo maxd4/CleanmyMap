@@ -10,7 +10,11 @@ import type {
  CurrentPlaceState,
  CurrentPlaceStateMode,
 } from "@/lib/actions/pollution/current-place-state";
-import { resolveActionPollutionScore } from "./map/scores/pollution-score-scope";
+import {
+  DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD,
+  resolveActionPollutionScore,
+  type PollutionScoreDisplayMethod,
+} from "./map/scores/pollution-score-scope";
 
 export type MarkerCategory =
  |"orange"
@@ -115,14 +119,16 @@ export type MarkerCategoryResolutionOptions = {
  now?: string | Date | number;
  currentPlaceState?: CurrentPlaceState | null;
  referencesLoading?: boolean;
+  scoreMethod?: PollutionScoreDisplayMethod;
 };
 
-type ActionColorReason = "measurements_missing" | "zero_collection" | "reference_unavailable" | "loading";
+type ActionColorReason = "measurements_missing" | "zero_collection" | "reference_unavailable" | "method_data_unavailable" | "loading";
 
 export const ACTION_COLOR_REASON_LABELS: Record<ActionColorReason, string> = {
  measurements_missing: "Mesures absentes",
  zero_collection: "Collecte nulle déclarée",
  reference_unavailable: "Référence indisponible",
+  method_data_unavailable: "Donnée requise par cette méthode indisponible",
  loading: "Référence en cours de chargement",
 };
 
@@ -147,8 +153,21 @@ export function resolveActionColorReason(
  if (mapItemType(item) !== "action") return null;
  const collectionExclusion = resolveActionCollectionColorExclusion(item);
  if (collectionExclusion) return collectionExclusion;
+  const scoreMethod = options.scoreMethod ?? DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD;
+  const hasMethodMeasurements = hasMeasurementsForMethod(item, scoreMethod);
+  if (!hasMethodMeasurements) return "method_data_unavailable";
  if (options.referencesLoading && !references) return "loading";
  return resolveCategoryScore(item, references, options) === null ? "reference_unavailable" : null;
+}
+
+function hasMeasurementsForMethod(item: ActionMapItem, method: PollutionScoreDisplayMethod): boolean {
+  if (method === "maximum") return true;
+  const waste = mapItemWasteKg(item);
+  const butts = mapItemCigaretteButts(item);
+  if (method === "average") return waste !== null && waste !== undefined && butts !== null && butts !== undefined;
+  return method === "butts"
+    ? butts !== null && butts !== undefined
+    : waste !== null && waste !== undefined;
 }
 
 function resolveCategoryScore(
@@ -168,8 +187,9 @@ function resolveCategoryScore(
  return resolveActionPollutionScore(item, references, {
    scope: options.scoreScope ?? "global",
    now: options.now ?? new Date(),
-   displayMode: options.displayMode ?? "projected_today",
+   displayMode: options.displayMode ?? "observed",
    currentPlaceState: options.currentPlaceState ?? null,
+   method: options.scoreMethod ?? DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD,
  }).score;
 }
 

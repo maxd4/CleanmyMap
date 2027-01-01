@@ -105,6 +105,15 @@ describe("map marker categories", () => {
     expect(ACTION_COLOR_REASON_LABELS.reference_unavailable).toBe("Référence indisponible");
   });
 
+  it("keeps missing method components unavailable without changing collection measurements", () => {
+    const item = buildItem({ waste_kg: 2, cigarette_butts: null });
+    expect(resolveActionColorReason(item, references, { scoreMethod: "average" })).toBe("method_data_unavailable");
+    expect(resolveActionColorReason(item, references, { scoreMethod: "butts" })).toBe("method_data_unavailable");
+    expect(resolveActionColorReason(item, references, { scoreMethod: "waste" })).toBeNull();
+    expect(resolveActionColorReason(item, references, { scoreMethod: "maximum" })).toBeNull();
+    expect(resolveActionColorReason(item, null, { scoreMethod: "average", referencesLoading: true })).toBe("method_data_unavailable");
+  });
+
   it("keeps a missing V2 reference explicitly unavailable", () => {
     expect(classifyPollutionColor(buildItem({ waste_kg: 20 }))).toBe("unavailable");
     expect(deriveMarkerCategories(buildItem({ waste_kg: 20 }))).toContain("unavailable");

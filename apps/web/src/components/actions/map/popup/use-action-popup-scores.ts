@@ -13,7 +13,9 @@ import type {
   CurrentPlaceStateMode,
 } from "@/lib/actions/pollution/current-place-state";
 import {
+  DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD,
   resolveActionPollutionScore,
+  type PollutionScoreDisplayMethod,
   type ScopedActionPollutionScore,
 } from "../scores/pollution-score-scope";
 import { getScoreReading, type ScoreReading } from "./action-popup-content.helpers";
@@ -28,6 +30,7 @@ type UseActionPopupScoresParams = {
   volunteersCount: number | null;
   scoreScope?: PollutionScoreScope;
   displayMode?: CurrentPlaceStateMode;
+  scoreMethod?: PollutionScoreDisplayMethod;
   currentPlaceState?: CurrentPlaceState | null;
 };
 
@@ -52,7 +55,8 @@ export function useActionPopupScores({
   cigaretteButts,
   volunteersCount,
   scoreScope = "global",
-  displayMode = "projected_today",
+  displayMode = "observed",
+  scoreMethod = DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD,
   currentPlaceState = null,
 }: UseActionPopupScoresParams): UseActionPopupScoresResult {
   const { references, isLoading, error } = useActionPollutionScoreReferences();
@@ -100,9 +104,10 @@ export function useActionPopupScores({
             scope: "global",
             displayMode,
             currentPlaceState,
+            method: scoreMethod,
           })
         : null,
-    [currentPlaceState, displayMode, item, references],
+    [currentPlaceState, displayMode, item, references, scoreMethod],
   );
   const departmentActionScore = useMemo(
     () =>
@@ -111,9 +116,10 @@ export function useActionPopupScores({
             scope: "department",
             displayMode,
             currentPlaceState,
+            method: scoreMethod,
           })
         : null,
-    [currentPlaceState, displayMode, item, references],
+    [currentPlaceState, displayMode, item, references, scoreMethod],
   );
   const scopedActionScore = scoreScope === "department"
     ? departmentActionScore
@@ -122,10 +128,11 @@ export function useActionPopupScores({
   const colorReason = resolveActionColorReason(item, references, {
     scoreScope,
     displayMode,
+    scoreMethod,
     currentPlaceState,
     referencesLoading: isLoading && !references,
   });
-  const scoreLoading = hasPollution && colorReason === "loading";
+  const scoreLoading = colorReason === "loading";
   const isScoreUnavailable = isAction && colorReason !== null && !scoreLoading;
   const scoreValues = resolvePopupScoreValues({
     isAction,

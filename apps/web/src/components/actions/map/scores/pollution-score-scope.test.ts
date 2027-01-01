@@ -11,6 +11,7 @@ import {
   resolveDynamicColor,
 } from "@/components/actions/map-marker-categories";
 import type { PollutionScoreReferences } from "@/lib/actions/pollution/pollution-score";
+import type { CurrentPlaceState } from "@/lib/actions/pollution/current-place-state";
 
 const references: PollutionScoreReferences = {
   global: {
@@ -174,6 +175,52 @@ describe("pollution score scope", () => {
     expect(result.historicalScore).toBe(100);
     expect(result.wasteScore).toBe(100);
     expect(result.buttsScore).toBe(100);
+  });
+
+  it("keeps all four coloring methods on historical components unless Maximum projection is explicitly selected", () => {
+    const mixed = toActionMapItem(buildActionDataContract({
+      id: "method-action",
+      type: "action",
+      status: "approved",
+      source: "actions",
+      observedAt: "2026-09-13",
+      locationLabel: "Lieu méthode",
+      latitude: 48.85,
+      longitude: 2.35,
+      wasteKg: 10,
+      cigaretteButts: 200,
+      volunteersCount: 2,
+      durationMinutes: 45,
+    }));
+    const historicalWithLaterObservation = {
+      source: "observed",
+      date: "2026-09-14",
+      score: 7,
+      scoreKind: "measured",
+      stateLabel: "Pollution observée",
+    } as CurrentPlaceState;
+    const scoreFor = (method: "maximum" | "average" | "butts" | "waste", displayMode: "observed" | "projected_today" = "observed", currentPlaceState: CurrentPlaceState | null = null) =>
+      resolveActionPollutionScore(mixed, references, { method, displayMode, currentPlaceState, now: "2026-10-13" });
+
+    const maximum = scoreFor("maximum");
+    expect(maximum.score).toBe(maximum.historicalScore);
+    expect(maximum.wasteScore).not.toBeNull();
+    expect(maximum.buttsScore).not.toBeNull();
+    const wasteScore = maximum.wasteScore ?? Number.NaN;
+    const buttsScore = maximum.buttsScore ?? Number.NaN;
+    expect(scoreFor("average").score).toBe((wasteScore + buttsScore) / 2);
+    expect(scoreFor("waste").score).toBe(maximum.wasteScore);
+    expect(scoreFor("butts").score).toBe(maximum.buttsScore);
+    expect(scoreFor("maximum", "observed", historicalWithLaterObservation).score).toBe(maximum.historicalScore);
+    expect(scoreFor("maximum", "projected_today", historicalWithLaterObservation).score).toBe(7);
+
+    const missingWaste = toActionMapItem(buildActionDataContract({
+      id: "method-missing-waste", type: "action", status: "approved", source: "actions",
+      observedAt: "2026-09-13", locationLabel: "Lieu méthode", latitude: 48.85, longitude: 2.35,
+      wasteKg: null, cigaretteButts: 200, volunteersCount: 2, durationMinutes: 45,
+    }));
+    expect(resolveActionPollutionScore(missingWaste, references, { method: "average", displayMode: "observed" }).score).toBeNull();
+    expect(resolveActionPollutionScore(missingWaste, references, { method: "butts", displayMode: "observed" }).score).not.toBeNull();
   });
 
   it("keeps an unknown department explicitly unavailable", () => {

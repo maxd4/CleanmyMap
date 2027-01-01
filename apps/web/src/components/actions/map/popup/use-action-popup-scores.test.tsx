@@ -42,7 +42,7 @@ function actionItem(wasteKg: number | null, cigaretteButts: number | null): Acti
   } as ActionMapItem;
 }
 
-function runPopupScores(item: ActionMapItem, options: { isLoading?: boolean; hasPollution?: boolean } = {}) {
+function runPopupScores(item: ActionMapItem, options: { isLoading?: boolean; hasPollution?: boolean; scoreMethod?: "maximum" | "average" | "butts" | "waste" } = {}) {
   referenceState.isLoading = options.isLoading ?? false;
   const result: { current?: ReturnType<typeof useActionPopupScores> } = {};
   function HookProbe() {
@@ -53,6 +53,7 @@ function runPopupScores(item: ActionMapItem, options: { isLoading?: boolean; has
       cigaretteButts: item.cigarette_butts ?? 0,
       volunteersCount: item.volunteers_count ?? null,
       displayMode: "observed",
+      scoreMethod: options.scoreMethod,
     });
     return null;
   }
@@ -120,5 +121,16 @@ describe("useActionPopupScores collection availability", () => {
     expect(result.scoreLoading).toBe(false);
     expect(result.scoreUnavailable).toBe(true);
     expect(result.scoreUnavailableReason).toBe("Référence indisponible");
+  });
+
+  it("keeps method component availability explicit in popup scores", () => {
+    const result = runPopupScores(actionItem(1, null), { scoreMethod: "average" });
+    expect(result.scoreUnavailable).toBe(true);
+    expect(result.scoreUnavailableReason).toBe("Donnée requise par cette méthode indisponible");
+    expect(result.score).toBe(0);
+
+    const wasteOnly = runPopupScores(actionItem(1, null), { scoreMethod: "waste" });
+    expect(wasteOnly.scoreUnavailable).toBe(false);
+    expect(wasteOnly.scoreUnavailableReason).toBeNull();
   });
 });
