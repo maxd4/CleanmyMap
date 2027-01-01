@@ -505,6 +505,26 @@ test("distingue une mesure Web globale d'une preuve de publication ciblée", () 
   assert.match(markdown(reference), /\| web \| GLOBAL \| TARGETED \|/);
 });
 
+test("publie le même compte instrumenté sous le même champ JSON/Markdown pour chaque scope", () => {
+  const { reference } = buildFixture({ webMethod: "vitest-full", mobile: true, python: true });
+  reference.campaigns = {
+    runs: [{ scope: "Web", command: "npm run test:coverage", status: "FAIL", detail: "Échecs conservés." }],
+  };
+  const json = JSON.parse(JSON.stringify(reference));
+  const rendered = markdown(reference);
+
+  for (const scopeName of ["web", "node", "mobile", "python"]) {
+    const scope = json.scopes.find((entry) => entry.scope === scopeName);
+    assert.ok(Object.hasOwn(scope.measurement, "instrumentedFileCount"), scopeName);
+    assert.equal(Object.hasOwn(scope.measurement, "targetedFileCount"), false, scopeName);
+    assert.equal(scope.measurement.instrumentedFileCount, scopeName === "web" ? 1 : scope.observed.files.length, scopeName);
+    assert.deepEqual(scope.metrics, reference.scopes.find((entry) => entry.scope === scopeName).metrics, scopeName);
+    assert.match(rendered, new RegExp(`\\| ${scopeName} \\| [^\\n]* \\| ${scope.measurement.instrumentedFileCount} \\|`));
+  }
+  assert.equal(json.campaigns.runs[0].status, "FAIL");
+  assert.match(rendered, /\| Web \| `npm run test:coverage` \| FAIL \| Échecs conservés\. \|/);
+});
+
 test("classe une mesure full-suite non attestée comme globale dans le JSON et les deux tableaux Markdown", () => {
   const fixture = createFixture();
   fs.rmSync(fixture.webProof.proofPath);
@@ -535,10 +555,35 @@ test("garde Node BLOCKED et ignore les rapports présents sans preuve de la mesu
 
   assert.equal(node.state, "BLOCKED");
   assert.equal(node.measurement.kind, "NOT_RUN");
+  assert.equal(node.measurement.instrumentedFileCount, null);
   assert.deepEqual(node.files, []);
+  assert.deepEqual(node.metrics, { statements: { covered: 0, total: 0, uncovered: 0, pct: null }, branches: { covered: 0, total: 0, uncovered: 0, pct: null }, functions: { covered: 0, total: 0, uncovered: 0, pct: null }, lines: { covered: 0, total: 0, uncovered: 0, pct: null } });
   assert.deepEqual(reference.provenance.node.reportHashes, {});
   assert.equal(reference.provenance.node.campaignOrigin, "NOT_RUN");
   assert.equal(reference.provenance.node.excludedReports[0].path, "scripts/coverage/coverage-summary.json (2026-12-23)");
+});
+
+test("neutralise les motifs et chemins Node dangereux sans les copier dans JSON ou Markdown", () => {
+  const fixture = createFixture();
+  try {
+    fixture.args["node-unavailable"] = "BLOCKED";
+    const sensitiveToken = ["ghp", "x".repeat(36)].join("_");
+    const unsafeReason = `C:\\Users\\sophi\\private.txt\r\n| injected | contact sophie@example.test token=${sensitiveToken}`;
+    const unsafePath = `C:\\Users\\sophi\\coverage-summary.json\n| injected | ${sensitiveToken}.json`;
+    fixture.args["node-unavailable-reason"] = unsafeReason;
+    fixture.args["node-excluded-report"] = unsafePath;
+    const reference = buildReference({ args: fixture.args });
+    const exported = JSON.stringify(reference) + markdown(reference);
+
+    assert.equal(exported.includes(unsafeReason), false);
+    assert.equal(exported.includes(unsafePath), false);
+    assert.match(reference.provenance.node.validation.diagnostics[0].message, /Motif fourni non exporté/);
+    assert.deepEqual(reference.provenance.node.excludedReports, []);
+    assert.equal(reference.scopes.find((scope) => scope.scope === "node").state, "BLOCKED");
+    assert.deepEqual(reference.provenance.node.reportHashes, {});
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
 });
 
 test("ne transforme pas un compteur BRDA négatif invalide en preuve attested", () => {

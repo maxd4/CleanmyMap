@@ -2233,7 +2233,7 @@
         "kind": "GLOBAL",
         "method": "scope-wide report",
         "publicationProofKind": "NOT_APPLICABLE",
-        "targetedFileCount": null
+        "instrumentedFileCount": 103
       },
       "state": "EVIDENCE_UNVERIFIED",
       "proofState": "EVIDENCE_UNVERIFIED",
@@ -18485,7 +18485,7 @@
         "kind": "GLOBAL",
         "method": "scope-wide report",
         "publicationProofKind": "NOT_APPLICABLE",
-        "targetedFileCount": null
+        "instrumentedFileCount": 44
       },
       "state": "EVIDENCE_UNVERIFIED",
       "proofState": "EVIDENCE_UNVERIFIED",

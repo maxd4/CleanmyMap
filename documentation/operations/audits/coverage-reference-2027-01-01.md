@@ -172,8 +172,8 @@ Les lignes ci-dessous sont des points de branchement instrumentés non couverts 
 | --- | --- | --- | ---: | --- | --- | --- |
 | web | GLOBAL | vitest-full | 10 | UNATTESTED_WORKTREE | `N/A` | Aucune divergence |
 | node | NOT_RUN | not-run | N/A | NOT_RUN | `N/A` | Aucune divergence |
-| mobile | GLOBAL | scope-wide report | N/A | UNATTESTED_WORKTREE | `N/A` | Aucune divergence |
-| python | GLOBAL | scope-wide report | N/A | CURRENT_SHA_RUN | `cc13be33af941de45795e4e0d0681b39182a176f` | Aucune divergence |
+| mobile | GLOBAL | scope-wide report | 103 | UNATTESTED_WORKTREE | `N/A` | Aucune divergence |
+| python | GLOBAL | scope-wide report | 44 | CURRENT_SHA_RUN | `cc13be33af941de45795e4e0d0681b39182a176f` | Aucune divergence |
 
 ## Instrumentation et artefacts
 

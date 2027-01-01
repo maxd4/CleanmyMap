@@ -22,6 +22,18 @@ import {
 
 const METRICS = ["statements", "branches", "functions", "lines"];
 const CI_SOURCE_PREFIX = "/home/runner/work/CleanmyMap/CleanmyMap/";
+const MAX_NODE_METADATA_LENGTH = 240;
+const UNSAFE_NODE_METADATA_FALLBACK = "Motif fourni non exporté : valeur refusée par le filtre de sécurité.";
+const UNSAFE_NODE_METADATA_PATTERNS = [
+  /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff|`<>]/u,
+  /(?:^|[\s("'])[A-Z]:[\\/]/i,
+  /(?:^|[\s("'])\\\\[^\\/]+[\\/][^\\/]+/u,
+  /(?:^|[\s("'])\/(?:Users|home|root|private|tmp|var|mnt|workspace)(?:\/|\s|$)/i,
+  /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i,
+  /\b(?:bearer\s+\S+|(?:password|token|secret|api[-_ ]?key)\s*[:=]\s*\S+)/i,
+  /(?:\+?\d{1,3}[ .-]?)?(?:\(?0?\d{2,3}\)?[ .-]?)\d{2}[ .-]?\d{2}[ .-]?\d{2}[ .-]?\d{2}\b/,
+  /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sb_(?:secret|publishable)_[A-Za-z0-9_-]{20,}|sk_(?:live|test)_[A-Za-z0-9]{16,})\b/i,
+];
 
 function parseArgs(argv) {
   const result = {};
@@ -410,6 +422,28 @@ function blockedScope({ scope, reason, excludedReports = [] }) {
   };
 }
 
+function hasUnsafeNodeMetadataText(value) {
+  if (value.length > MAX_NODE_METADATA_LENGTH) return true;
+  for (const pattern of UNSAFE_NODE_METADATA_PATTERNS) {
+    if (pattern.test(value)) return true;
+  }
+  return false;
+}
+
+function safeNodeUnavailableReason(value) {
+  if (typeof value !== "string" || !value || hasUnsafeNodeMetadataText(value)) return UNSAFE_NODE_METADATA_FALLBACK;
+  return value;
+}
+
+function safeNodeExcludedReportPath(value) {
+  if (typeof value !== "string" || !value || value.length > MAX_NODE_METADATA_LENGTH) return null;
+  const normalized = value.replaceAll("\\", "/");
+  if (normalized.startsWith("/") || normalized.startsWith("~") || /^[A-Z]:/i.test(normalized)
+    || normalized.split("/").includes("..") || hasUnsafeNodeMetadataText(normalized)
+    || !/^[A-Za-z0-9._ ()/-]+$/.test(normalized)) return null;
+  return normalized;
+}
+
 export function topDelta(files) {
   return files
     .filter((file) => Object.values(file.deficits).some((entry) => entry.deltaPp !== null && entry.deltaPp > 0))
@@ -697,6 +731,7 @@ export function buildReference({ args = parseArgs(process.argv), now = new Date(
   const nodeProofFile = nodeUnavailable ? null : args["node-proof"] ? resolveCliPath(args["node-proof"], "node-proof") : resolvePathWithinRoot(nodeRoot, `artifacts/coverage-publication/${auditedSha}/node/coverage-publication-proof.json`, { label: "node proof" });
   const mobileProofFile = optionalProofFile(args, "mobile-proof", mobileRoot, auditedSha, "mobile");
   const pythonProofFile = optionalProofFile(args, "python-proof", pythonRoot, auditedSha, "python");
+  const nodeExcludedReport = safeNodeExcludedReportPath(args["node-excluded-report"]);
   const webSummary = resolvePathWithinRoot(webRoot, "apps/web/coverage/coverage-summary.json", { label: "web coverage summary" });
   const webLcov = resolvePathWithinRoot(webRoot, "apps/web/coverage/lcov.info", { label: "web LCOV" });
   const webCoverageFinal = resolvePathWithinRoot(webRoot, "apps/web/coverage/coverage-final.json", { label: "web Istanbul coverage" });
@@ -705,8 +740,10 @@ export function buildReference({ args = parseArgs(process.argv), now = new Date(
   const nodeScope = nodeUnavailable
     ? blockedScope({
       scope: "node",
-      reason: args["node-unavailable-reason"] ?? "Aucun rapport Node récent et rattaché à la mesure demandée n'est disponible.",
-      excludedReports: args["node-excluded-report"] ? [{ path: args["node-excluded-report"], reason: "Rapport antérieur exclu : identité du candidat non démontrée." }] : [],
+      reason: safeNodeUnavailableReason(args["node-unavailable-reason"] ?? "Aucun rapport Node récent et rattaché à la mesure demandée n'est disponible."),
+      excludedReports: nodeExcludedReport
+        ? [{ path: nodeExcludedReport, reason: "Rapport antérieur exclu : identité du candidat non démontrée." }]
+        : [],
     })
     : buildScope({
       scope: "node", root: nodeRoot, repositoryRoot, summaryFile: nodeSummary, lcovFile: nodeLcov, auditedSha,
