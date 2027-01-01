@@ -47,6 +47,62 @@ test("calibrates single-use helpers around UI contracts, guards, and instruction
   assert.equal(find(report, "SINGLE_USE_TRIVIAL_HELPER", "oneInstruction")?.confidence, "medium");
 });
 
+test("reports small named extractions separately at low confidence", () => {
+  const report = analyzeSources(new Map([["apps/web/src/small-extractions.ts", `
+    function small(value) { if (value) return true; return false; }
+    function onlyConsumer(value) { return small(value); }
+    function reusedSmall(value) { if (value) return true; return false; }
+    function firstReusedConsumer(value) { return reusedSmall(value); }
+    function secondReusedConsumer(value) { return reusedSmall(value); }
+    function complex(value) { if (value) { if (value.ready) return true; } return false; }
+    function complexConsumer(value) { return complex(value); }
+    function manyStatements(value) { const first = Boolean(value); if (first) return true; const second = false; return second; }
+    function manyStatementsConsumer(value) { return manyStatements(value); }
+  `]]));
+
+  const small = find(report, "SINGLE_USE_SMALL_EXTRACTION", "small");
+  assert.equal(small?.confidence, "low");
+  assert.equal(small?.consumerCount, 1);
+  assert.equal(small?.cognitiveComplexity, 1);
+  assert.equal(small?.instructionCount, 2);
+  assert.equal(find(report, "SINGLE_USE_TRIVIAL_HELPER", "small"), undefined);
+  assert.equal(find(report, "SINGLE_USE_SMALL_EXTRACTION", "reusedSmall"), undefined);
+  assert.equal(find(report, "SINGLE_USE_SMALL_EXTRACTION", "complex"), undefined);
+  assert.equal(find(report, "SINGLE_USE_SMALL_EXTRACTION", "manyStatements"), undefined);
+});
+
+test("applies UI, hook, guard, public, security, and callback exclusions to small extractions", () => {
+  const report = analyzeSources(new Map([
+    ["apps/web/src/components/small-extractions.tsx", `
+      function InfoCard(value) { if (value) return <article />; return <section />; }
+      function componentCaller() { return InfoCard(true); }
+      function assertValidRange(value) { if (value) return true; return false; }
+      function guardCaller() { return assertValidRange(true); }
+    `],
+    ["apps/web/src/hooks/small-extractions.controller.ts", `
+      function useSmallExtraction(value) { if (value) return true; return false; }
+      function hookCaller() { return useSmallExtraction(true); }
+    `],
+    ["apps/web/src/contracts/small-extractions.ts", `
+      export function publicSmallExtraction(value) { if (value) return true; return false; }
+      function publicCaller() { return publicSmallExtraction(true); }
+      function authorizationSmallExtraction(value) { if (value) return true; return false; }
+      function authorizationCaller() { return authorizationSmallExtraction(true); }
+      function callbackSmallExtraction(value) { if (value) return true; return false; }
+      function registerCallback() { registerHandler(callbackSmallExtraction); }
+    `],
+  ]));
+
+  for (const name of ["InfoCard", "assertValidRange", "useSmallExtraction"]) {
+    assert.equal(find(report, "SINGLE_USE_SMALL_EXTRACTION", name), undefined, name);
+  }
+  for (const name of ["publicSmallExtraction", "authorizationSmallExtraction", "callbackSmallExtraction"]) {
+    const finding = find(report, "SINGLE_USE_SMALL_EXTRACTION", name);
+    assert.equal(finding?.status, "excluded", name);
+    assert.ok(finding.exclusionReason, name);
+  }
+});
+
 test("detects one complete three-delegation forwarding chain", () => {
   const report = analyzeSources(new Map([["apps/web/src/data.ts", `
     function loadActions(id) { return fetchActions(id); }

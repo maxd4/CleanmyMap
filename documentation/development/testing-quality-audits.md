@@ -1046,6 +1046,12 @@ les helpers de formatage, d’icône et de libellé UI, ainsi que les gardes et
 assertions métier. Sa confiance reste `medium` pour un corps à une instruction
 et passe à `low` pour deux ou trois instructions. `integrations.consumers`
 précise que le comptage est limité au même fichier source.
+`SINGLE_USE_SMALL_EXTRACTION` est une piste de revue informative `low` pour
+les fonctions nommées à un seul consommateur, de complexité cognitive 1 ou 2
+et d’au plus trois instructions. Elle reste distincte de la règle des helpers
+triviaux et n’est jamais bloquante; elle sert à repérer d’éventuelles
+micro-extractions artificielles. `analyze-single-use-helpers.mjs` permet de
+ventiler l’une ou l’autre règle avec `--rule=...`.
 
 Décision de politique : conserver l’audit de complexité maximale; ne pas
 introduire de complexité minimale obligatoire; envisager un ratchet bloquant

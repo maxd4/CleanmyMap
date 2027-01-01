@@ -8,6 +8,9 @@ import { normalizeKnipReport, runKnipReport } from "../checks/dead-code-policy.m
 export const OVER_FRAGMENTATION_CONFIG = Object.freeze({
   singleUseMaxCyclomatic: 1,
   singleUseMaxStatements: 3,
+  smallExtractionMinCognitiveComplexity: 1,
+  smallExtractionMaxCognitiveComplexity: 2,
+  smallExtractionMaxStatements: 3,
   forwardingChainMinDelegations: 3,
   sourceRoots: ["apps/web/src", "apps/mobile"],
   excludedDirectories: ["node_modules", ".expo", ".next", "dist", "build", "out", "vendor", "__tests__", "tests", "test", "__fixtures__", "fixtures", "generated", "coverage"],
@@ -292,9 +295,11 @@ function rulesFor(record, { config, knipFindings, incomingForwarders, chain, exc
   if (record.call?.forwards && record.consumers < 2 && !record.returnedByHook && !usesIntlFormatting) {
     rules.push(["TRIVIAL_WRAPPER", "transmet ses paramètres et son résultat sans transformation", "high"]);
   }
-  if (!singleUseTrivialExclusion(record) && !usesIntlFormatting && record.complexity.cyclomatic <= config.singleUseMaxCyclomatic && record.instructionCount <= config.singleUseMaxStatements && record.consumers === 1) {
-    rules.push(["SINGLE_USE_TRIVIAL_HELPER", "fonction triviale avec un seul consommateur interne", record.instructionCount === 1 ? "medium" : "low"]);
-  }
+  const excludedSingleUse = singleUseTrivialExclusion(record) || usesIntlFormatting;
+  const trivialHelper = singleUseTrivialRule(record, config, excludedSingleUse);
+  if (trivialHelper) rules.push(trivialHelper);
+  const smallExtraction = singleUseSmallExtractionRule(record, config, excludedSingleUse);
+  if (smallExtraction) rules.push(smallExtraction);
   const forwarding = forwardingChainRule(record, config, incomingForwarders, chain);
   if (forwarding) rules.push(forwarding);
   const empty = emptyImplementationRule(record);
@@ -302,6 +307,22 @@ function rulesFor(record, { config, knipFindings, incomingForwarders, chain, exc
   const unreachable = unreachableRule(record, knipFindings, dynamic, excluded);
   if (unreachable) rules.push(unreachable);
   return rules;
+}
+
+function singleUseTrivialRule(record, config, excluded) {
+  if (excluded || record.consumers !== 1 || record.complexity.cognitive !== 0) return null;
+  if (record.complexity.cyclomatic > config.singleUseMaxCyclomatic) return null;
+  if (record.instructionCount > config.singleUseMaxStatements) return null;
+  const confidence = record.instructionCount === 1 ? "medium" : "low";
+  return ["SINGLE_USE_TRIVIAL_HELPER", "fonction triviale avec un seul consommateur interne", confidence];
+}
+
+function singleUseSmallExtractionRule(record, config, excluded) {
+  if (excluded || record.consumers !== 1 || record.name.startsWith("<anonymous")) return null;
+  if (record.complexity.cognitive < config.smallExtractionMinCognitiveComplexity) return null;
+  if (record.complexity.cognitive > config.smallExtractionMaxCognitiveComplexity) return null;
+  if (record.instructionCount > config.smallExtractionMaxStatements) return null;
+  return ["SINGLE_USE_SMALL_EXTRACTION", "petite extraction nommée à un seul consommateur, à examiner", "low"];
 }
 
 function forwardingChainRule(record, config, incomingForwarders, chain) {
