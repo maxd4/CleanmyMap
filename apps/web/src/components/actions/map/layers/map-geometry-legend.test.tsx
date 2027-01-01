@@ -68,13 +68,13 @@ describe("MapGeometryLegend", () => {
     expect(markup).not.toContain("28 + 152");
   });
 
-  it("explains the department reference without changing geometry grammar", () => {
+  it("explains the region reference without changing geometry grammar", () => {
     const markup = renderToStaticMarkup(
-      <MapGeometryLegend scoreScope="department" />,
+      <MapGeometryLegend scoreScope="region" />,
     );
 
     expect(markup).toContain(
-      "Les couleurs comparent le score d’une action à la référence de son département.",
+      "Les couleurs comparent le score d’une action à la référence de son région.",
     );
     expect(markup).toContain(
       "Trait plein : trace GPS enregistrée, trace GPX fournie ou couverture observée",

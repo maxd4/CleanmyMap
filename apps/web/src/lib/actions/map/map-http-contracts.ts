@@ -51,6 +51,9 @@ export type ActionsMapFeedRow = {
   location_label: string;
   department_code?: string | null;
   department_name?: string | null;
+  region_country_code?: string | null;
+  region_code?: string | null;
+  region_name?: string | null;
   latitude: number | string | null;
   longitude: number | string | null;
   waste_kg: number | string | null;
@@ -164,6 +167,9 @@ function toActionContractFromMapFeedRow(row: ActionsMapFeedRow): ActionDataContr
     longitude: toFiniteNumber(row.longitude),
     departmentCode: row.department_code ?? null,
     departmentName: row.department_name ?? null,
+    regionCountryCode: row.region_country_code ?? null,
+    regionCode: row.region_code ?? null,
+    regionName: row.region_name ?? null,
     wasteKg: toFiniteNumber(row.waste_kg),
     cigaretteButtsKg: parsedMetadata.cigaretteButtsKg,
     cigaretteButts: toFiniteNumber(row.cigarette_butts),

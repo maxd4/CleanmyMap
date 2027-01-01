@@ -2,14 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   type PollutionScoreReference,
   type PollutionScoreReferences,
-  type DepartmentPollutionScoreReference,
+  type RegionalPollutionScoreReference,
 } from "./pollution-score";
 import { POLLUTION_SCORE_REFERENCE_FORMULA_VERSION } from "@/lib/impact/scientific-projection-versions";
 
 type PollutionScoreReferenceRow = {
   scope?: string | null;
-  department_code?: string | null;
-  department_name?: string | null;
+  region_country_code?: string | null;
+  region_code?: string | null;
+  region_name?: string | null;
   waste_per_volunteer?: number | null;
   butts_per_volunteer?: number | null;
   waste_source_count?: number | null;
@@ -68,11 +69,14 @@ function toGlobalReference(row: PollutionScoreReferenceRow): PollutionScoreRefer
   };
 }
 
-function toDepartmentReference(
+function toRegionalReference(
   row: PollutionScoreReferenceRow,
-): { code: string; reference: DepartmentPollutionScoreReference } | null {
-  const code = typeof row.department_code === "string"
-    ? row.department_code.trim().toUpperCase()
+): { key: string; reference: RegionalPollutionScoreReference } | null {
+  const countryCode = typeof row.region_country_code === "string"
+    ? row.region_country_code.trim().toUpperCase()
+    : "";
+  const regionCode = typeof row.region_code === "string"
+    ? row.region_code.trim().toUpperCase()
     : "";
   const eligibleActionCount = toNonNegativeInteger(row.eligible_action_count);
   const wasteSourceCount = toNonNegativeInteger(row.waste_source_count);
@@ -81,7 +85,8 @@ function toDepartmentReference(
   const buttsReference = Number(row.butts_per_volunteer);
 
   if (
-    !code ||
+    countryCode !== "FR" ||
+    !regionCode ||
     eligibleActionCount === null ||
     wasteSourceCount === null ||
     buttsSourceCount === null
@@ -90,11 +95,13 @@ function toDepartmentReference(
   }
 
   return {
-    code,
+    key: `${countryCode}:${regionCode}`,
     reference: {
-      departmentName:
-        typeof row.department_name === "string" && row.department_name.trim().length > 0
-          ? row.department_name.trim()
+      countryCode,
+      regionCode,
+      regionName:
+        typeof row.region_name === "string" && row.region_name.trim().length > 0
+          ? row.region_name.trim()
           : null,
       wastePerVolunteer:
         Number.isFinite(wasteReference) && wasteReference > 0 ? wasteReference : null,
@@ -148,7 +155,7 @@ export function invalidateActionPollutionScoreReferencesCache(): void {
 async function fetchUncachedActionPollutionScoreReferences(
   supabase: SupabaseClient,
 ): Promise<PollutionScoreReferences | null> {
-  const result = await supabase.rpc("action_pollution_score_references_v2");
+  const result = await supabase.rpc("action_pollution_score_references_v3");
 
   if (result.error) {
     throw result.error;
@@ -158,22 +165,23 @@ async function fetchUncachedActionPollutionScoreReferences(
   const row = rows.find(
     (candidate) =>
       candidate.scope === "global" &&
-      candidate.department_code === null &&
-      candidate.department_name === null,
+      candidate.region_code === null &&
+      candidate.region_country_code === null &&
+      candidate.region_name === null,
   );
   const global = row ? toGlobalReference(row) : null;
   if (!global || row?.formula_version !== POLLUTION_SCORE_REFERENCE_FORMULA_VERSION) {
     return null;
   }
 
-  const departmentReferences = rows.reduce<Record<string, DepartmentPollutionScoreReference>>(
+  const regionalReferences = rows.reduce<Record<string, RegionalPollutionScoreReference>>(
     (references, candidate) => {
-      if (candidate.scope !== "department") {
+      if (candidate.scope !== "region") {
         return references;
       }
-      const department = toDepartmentReference(candidate);
-      if (department) {
-        references[department.code] = department.reference;
+      const region = toRegionalReference(candidate);
+      if (region) {
+        references[region.key] = region.reference;
       }
       return references;
     },
@@ -182,7 +190,7 @@ async function fetchUncachedActionPollutionScoreReferences(
 
   return {
     global,
-    departmentReferences,
+    regionalReferences,
     formulaVersion: POLLUTION_SCORE_REFERENCE_FORMULA_VERSION,
   };
 }

@@ -334,18 +334,18 @@ describe("action popup presentation", () => {
           historicalScore: 80,
           wasteScore: 74,
           buttsScore: 86,
-          departmentRelativeScore: null,
+          regionRelativeScore: null,
           availability: "available",
           source: "global",
         },
-        departmentScore: {
+        regionScore: {
           score: null,
           historicalScore: null,
           wasteScore: null,
           buttsScore: null,
-          departmentRelativeScore: null,
-          availability: "department_unavailable",
-          source: "department",
+          regionRelativeScore: null,
+          availability: "region_unavailable",
+          source: "region",
         },
       }),
     );
@@ -358,16 +358,16 @@ describe("action popup presentation", () => {
     expect(markup).toContain("Indisponible");
     expect(markup).not.toContain("Pollution constatée avant l&#x27;action");
     expect(markup).not.toContain("Estimation à partir des dernières données disponibles");
-    expect(markup).not.toContain("Aucune référence départementale disponible");
+    expect(markup).not.toContain("Aucune référence régionale disponible");
   });
 
-  it("shows global and department score references together", () => {
-    const score = (source: "global" | "department", value: number): ScopedActionPollutionScore => ({
+  it("shows global and region score references together", () => {
+    const score = (source: "global" | "region", value: number): ScopedActionPollutionScore => ({
       score: value,
-      historicalScore: source === "department" ? null : value,
+      historicalScore: source === "region" ? null : value,
       wasteScore: value - 4,
       buttsScore: value + 4,
-      departmentRelativeScore: source === "department" ? value : null,
+      regionRelativeScore: source === "region" ? value : null,
       availability: "available",
       source,
     });
@@ -403,11 +403,11 @@ describe("action popup presentation", () => {
         wasteMeasurement: { massKnown: true, method: "estimation_visuelle" },
         butts: 42,
         actionProjection: null,
-        scoreScope: "department",
+        scoreScope: "region",
         scoreUnavailable: false,
         globalScore: score("global", 48),
-        departmentScore: score("department", 62),
-        departmentName: "Paris",
+        regionScore: score("region", 62),
+        regionName: "Paris",
       }),
     );
 
@@ -415,7 +415,7 @@ describe("action popup presentation", () => {
     expect(markup).toContain("Déchets 44 %");
     expect(markup).toContain("Mégots 52 %");
     expect(markup).toContain("Score global 48 %");
-    expect(markup).toContain("Comparaison départementale");
+    expect(markup).toContain("Comparaison régionale");
     expect(markup).toContain("Score relatif 62 %");
     expect(markup).toContain("Référence Paris");
     expect(markup).toContain("Valeur estimée, non pesée");
@@ -453,15 +453,15 @@ describe("action popup presentation", () => {
       actionProjection: null,
       scoreScope: "global",
       scoreUnavailable: false,
-      globalScore: { score: 52, historicalScore: 52, wasteScore: null, buttsScore: 52, departmentRelativeScore: null, availability: "available", source: "global" },
-      departmentScore: null,
+      globalScore: { score: 52, historicalScore: 52, wasteScore: null, buttsScore: 52, regionRelativeScore: null, availability: "available", source: "global" },
+      regionScore: null,
     }));
 
     expect(markup).toContain("Mégots 52 %");
     expect(markup).not.toContain("Score déchets : Valeur estimée, non pesée");
   });
 
-  it("states when the department reference is unavailable without falling back", () => {
+  it("states when the region reference is unavailable without falling back", () => {
     const markup = renderToStaticMarkup(
       React.createElement(ActionPopupContentHeader, {
         recordTypeLabel: "Action terrain",
@@ -476,7 +476,7 @@ describe("action popup presentation", () => {
           guidance: "Référence insuffisante",
           tone: "sky",
         },
-        scoreSourceLabel: "Score départemental indisponible",
+        scoreSourceLabel: "Score régional indisponible",
         wasteScore: 0,
         buttsScore: 0,
         statusLabel: "Validée",
@@ -493,26 +493,25 @@ describe("action popup presentation", () => {
         wasteKg: 5,
         butts: 42,
         actionProjection: null,
-        scoreScope: "department",
+        scoreScope: "region",
         scoreUnavailable: true,
         globalScore: null,
-        departmentScore: {
+        regionScore: {
           score: null,
           historicalScore: null,
           wasteScore: null,
           buttsScore: null,
-          departmentRelativeScore: null,
-          availability: "department_insufficient_data",
-          source: "department",
+          regionRelativeScore: null,
+          availability: "region_unavailable",
+          source: "region",
         },
-        departmentName: "Paris",
+        regionName: "Paris",
       }),
     );
 
-    expect(markup).toContain("Données départementales insuffisantes");
-    expect(markup).toContain("Au moins deux actions éligibles sont nécessaires.");
-    expect(markup).toContain("Référence départementale");
-    expect(markup).toContain("Score départemental indisponible");
+    expect(markup).toContain("Comparaison régionale indisponible");
+    expect(markup).toContain("Référence régionale");
+    expect(markup).toContain("Score régional indisponible");
   });
 
   it("offers explicit trace framing when the map provides the action", () => {

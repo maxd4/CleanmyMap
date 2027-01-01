@@ -920,7 +920,7 @@ Des RPC PostgreSQL existent déjà, notamment :
 
 | Surface | Contrat observé | Fonction |
 |---|---|---|
-| Références de pollution | `action_pollution_score_references_v2()` | Agrégation de références globales/départementales sur des actions admissibles, avec `GROUP BY` SQL |
+| Références de pollution | `action_pollution_score_references_v3()` | Maximum global conservé et maxima régionaux FR par code COG officiel sur les versions statistiques admissibles |
 | Synthèse publique accueil | `load_public_landing_action_summary(date)` et variante incrémentale documentée | Synthèse d'actions, déjà calculée en SQL selon le contrat versionné |
 | Snapshots | `public_surface_snapshots` | Projection persistée dérivée et reconstituable |
 | Progression | `progression_profiles`, `progression_events`, `user_badge_totals` | Valeurs persistées et journal, pas de reconstruction globale automatique |
@@ -1115,7 +1115,7 @@ les identifiants administratifs contradictoires.
 | Réseau piéton local importé et projections de risque de marche | Réseau et instantanés géographiques décrits dans les sections de gouvernance dédiées, notamment Île-de-France | Hors de la zone/version disponible, aucune donnée du réseau local ne doit être extrapolée |
 | Infrastructures logistiques et points d'apport | Instantané logistique Cleanwalk limité à Paris ; les jeux nationaux sources ne rendent pas l'instantané mondial | Hors du périmètre de l'instantané, ne pas afficher de lieu substitué ni de corbeille fictive |
 | Prévisions météorologiques | Requête Open-Meteo avec coordonnées du lieu et cache de requête existant | La réponse du fournisseur est la seule preuve de disponibilité ; une absence ou erreur reste indisponible |
-| Références de pollution | La référence globale suit la population réellement admissible ; la référence départementale n'existe que pour un département/composante admissible selon les règles actuelles | Le runtime courant offre Global/Département ; aucun statut de réception d'ACT-016 ou référence Global/Région n'est établi dans les contrats CURRENT consultés |
+| Références de pollution | La référence globale conserve sa population admissible ; la référence régionale française utilise pays + code COG et n'impose pas de minimum d'échantillon | Le runtime consomme Global/Région et fournit au modèle temporel le score historique régional. La migration V3 est en attente de convergence distante ; tant qu'elle n'est pas appliquée, les références régionales et leur projection restent indisponibles |
 
 Une emprise traversant l'antiméridien est représentée comme deux intervalles
 longitude bornés pour ses lectures publiques. Les deux appels restent limités

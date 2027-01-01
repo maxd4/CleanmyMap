@@ -42,7 +42,7 @@ export function CompactActionHeaderLead({
           color={color}
           score={score}
           scoreLoading={scoreLoading}
-          label={scoreScope === "department" ? "Département" : "Score"}
+          label={scoreScope === "region" ? "Région" : "Score"}
           showValue={false}
         />
       ) : null}
@@ -74,8 +74,8 @@ export function CompactActionHeaderScore({
         </div>
         <div className="flex flex-wrap justify-end gap-1.5">
           <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-300">
-            {scoreScope === "department"
-              ? "Département"
+            {scoreScope === "region"
+              ? "Région"
               : isDisplayedProjection
                 ? "Projection estimée"
                 : "Observé"}
@@ -91,7 +91,7 @@ export function CompactActionHeaderScore({
         <CompactMetric label="Constaté" value={historicalScoreLabel} />
         <CompactMetric
           label={
-            scoreScope === "department"
+            scoreScope === "region"
               ? "Relatif"
               : isDisplayedProjection
                 ? "Projeté"
@@ -110,14 +110,14 @@ export function CompactActionHeaderDetails({
   wasteScore,
   buttsScore,
   globalScore,
-  departmentScore,
-  departmentName,
+  regionScore,
+  regionName,
   placeType,
   quality,
   geometryLabel,
   geometryTone,
 }: CompactActionHeaderProps) {
-  const departmentValue = departmentScore?.score;
+  const regionValue = regionScore?.score;
   const detailScoreUnavailable = historicalScoreLabel === "Indisponible";
   return (
     <>
@@ -149,11 +149,11 @@ export function CompactActionHeaderDetails({
         </div>
         <div className="space-y-1.5">
           <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-            Comparaison départementale
+            Comparaison régionale
           </p>
-          {departmentValue !== null && departmentValue !== undefined ? (
+          {regionValue !== null && regionValue !== undefined ? (
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-              {departmentName ?? "Département"} · {formatScorePercent(Math.round(departmentValue))}
+              {regionName ?? "Région"} · {formatScorePercent(Math.round(regionValue))}
             </p>
           ) : (
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">

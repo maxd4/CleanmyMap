@@ -176,8 +176,8 @@ function SingleActionPopupView({
         scoreUnavailable={scores.scoreUnavailable}
         scoreUnavailableReason={scores.scoreUnavailableReason}
         globalScore={scores.globalScore}
-        departmentScore={scores.departmentScore}
-        departmentName={contract?.location.departmentName ?? null}
+        regionScore={scores.regionScore}
+        regionName={contract?.location.regionName ?? null}
         hasQuantifiedPollutionScore={hasQuantifiedPollutionScore}
         compact={compact}
       />

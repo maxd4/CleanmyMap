@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MapScoreScopeControl } from "./map-score-scope-control";
 
 describe("MapScoreScopeControl", () => {
-  it("exposes an accessible Global/Département button group", () => {
+  it("exposes an accessible Global/Région button group", () => {
     const markup = renderToStaticMarkup(
       React.createElement(MapScoreScopeControl, {
         value: "global",
@@ -16,7 +16,7 @@ describe("MapScoreScopeControl", () => {
     expect(markup).toContain('aria-pressed="true"');
     expect(markup).toContain('aria-pressed="false"');
     expect(markup).toContain("Global");
-    expect(markup).toContain("Département");
+    expect(markup).toContain("Région");
     expect(markup).toContain("focus-visible:ring-2");
     expect(markup).toContain('type="button"');
   });

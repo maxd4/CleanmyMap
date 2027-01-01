@@ -20,8 +20,8 @@ export type CompactActionHeaderProps = {
   wasteScore: number;
   buttsScore: number;
   globalScore?: ScopedActionPollutionScore | null;
-  departmentScore?: ScopedActionPollutionScore | null;
-  departmentName?: string | null;
+  regionScore?: ScopedActionPollutionScore | null;
+  regionName?: string | null;
   placeType: string | null;
   quality: string | null;
   geometryLabel: string;

@@ -177,11 +177,17 @@ async function buildDepartmentFields(
         },
     existingDepartmentCode: current.department_code,
     existingDepartmentName: current.department_name,
+    existingRegionCountryCode: current.region_country_code,
+    existingRegionCode: current.region_code,
+    existingRegionName: current.region_name,
     spatiallyChanged: coordinatesChanged,
   });
   return {
     department_code: department.departmentCode,
     department_name: department.departmentName,
+    region_country_code: department.regionCountryCode,
+    region_code: department.regionCode,
+    region_name: department.regionName,
   };
 }
 

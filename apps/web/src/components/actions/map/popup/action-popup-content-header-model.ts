@@ -38,8 +38,8 @@ function resolveDisplayedScoreLabel({
     return "Chargement du score";
   }
   if (scoreUnavailable) {
-    return scoreScope === "department"
-      ? "Score départemental indisponible"
+    return scoreScope === "region"
+      ? "Score régional indisponible"
       : "Score global indisponible";
   }
   if (scopedCurrentPlaceState?.scoreKind === "unavailable") {

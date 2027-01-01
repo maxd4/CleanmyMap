@@ -177,6 +177,9 @@ export type ActionRow = {
   location_label: string;
   department_code?: string | null;
   department_name?: string | null;
+  region_country_code?: string | null;
+  region_code?: string | null;
+  region_name?: string | null;
   latitude: number | null;
   longitude: number | null;
   derived_geometry_kind: "point" | "polyline" | "polygon" | "multiline" | null;

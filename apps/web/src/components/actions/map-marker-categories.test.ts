@@ -166,7 +166,7 @@ describe("map marker categories", () => {
         status: "approved",
         source: "actions",
         dates: { observedAt: "2026-01-01" },
-        location: { departmentCode: "99" },
+        location: { regionCode: "99" },
         metadata: {
           wasteKg: 20,
           cigaretteButts: 800,
@@ -175,7 +175,7 @@ describe("map marker categories", () => {
       } as never,
     });
 
-    for (const scoreScope of ["global", "department"] as const) {
+    for (const scoreScope of ["global", "region"] as const) {
       for (const displayMode of ["observed", "projected_today"] as const) {
         const category = classifyPollutionColor(item, references, {
           scoreScope,
@@ -183,7 +183,9 @@ describe("map marker categories", () => {
           now: "2026-09-17",
         });
 
-        if (scoreScope === "department") {
+        if (scoreScope === "region") {
+          expect(category).toBe("unavailable");
+        } else if (displayMode === "projected_today") {
           expect(category).toBe("unavailable");
         } else {
           expect(category).not.toBe("unavailable");

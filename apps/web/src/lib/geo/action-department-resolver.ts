@@ -20,6 +20,9 @@ export type ActionDepartmentResolutionInput = {
   geometry?: ActionDepartmentGeometry | null;
   departmentCode?: string | null;
   departmentName?: string | null;
+  regionCountryCode?: string | null;
+  regionCode?: string | null;
+  regionName?: string | null;
 };
 
 type DepartmentPersistenceInput = ActionDepartmentResolutionInput & {
@@ -31,12 +34,18 @@ type DepartmentPersistenceInput = ActionDepartmentResolutionInput & {
   departmentName?: string | null;
   existingDepartmentCode?: string | null;
   existingDepartmentName?: string | null;
+  existingRegionCountryCode?: string | null;
+  existingRegionCode?: string | null;
+  existingRegionName?: string | null;
   spatiallyChanged?: boolean;
 };
 
 export type ResolvedDepartment = {
-  departmentCode: string;
-  departmentName: string;
+  departmentCode: string | null;
+  departmentName: string | null;
+  regionCountryCode?: string | null;
+  regionCode?: string | null;
+  regionName?: string | null;
 };
 
 export type FetchLike = typeof fetch;
@@ -254,7 +263,7 @@ function emptyDepartment(): {
   return { departmentCode: null, departmentName: null };
 }
 
-function parseCommunePayload(value: unknown): string | null {
+function parseCommunePayload(value: unknown): { departmentCode: string; regionCode: string | null } | null {
   if (!isUnknownArray(value) || value.length === 0) {
     return null;
   }
@@ -262,7 +271,10 @@ function parseCommunePayload(value: unknown): string | null {
   if (!isRecord(first)) {
     return null;
   }
-  return readStringField(first.codeDepartement);
+  const departmentCode = readStringField(first.codeDepartement);
+  return departmentCode
+    ? { departmentCode, regionCode: readStringField(first.codeRegion) }
+    : null;
 }
 
 function parseDepartmentPayload(value: unknown): ResolvedDepartment | null {
@@ -281,26 +293,39 @@ async function resolveFromCoordinates(
   const communeUrl = new URL(`${ACTION_DEPARTMENT_GEO_API_BASE_URL}/communes`);
   communeUrl.searchParams.set("lat", String(latitude));
   communeUrl.searchParams.set("lon", String(longitude));
-  communeUrl.searchParams.set("fields", "nom,code,codeDepartement");
+  communeUrl.searchParams.set("fields", "nom,code,codeDepartement,codeRegion");
   communeUrl.searchParams.set("format", "json");
   communeUrl.searchParams.set("limit", "1");
 
-  const codeDepartement = parseCommunePayload(
+  const commune = parseCommunePayload(
     await fetchJsonWithTimeout(fetchImpl, communeUrl.toString()),
   );
-  if (!codeDepartement) {
+  if (!commune) {
     return null;
   }
 
   const departmentUrl = new URL(
-    `${ACTION_DEPARTMENT_GEO_API_BASE_URL}/departements/${encodeURIComponent(codeDepartement)}`,
+    `${ACTION_DEPARTMENT_GEO_API_BASE_URL}/departements/${encodeURIComponent(commune.departmentCode)}`,
   );
   departmentUrl.searchParams.set("fields", "nom,code");
   departmentUrl.searchParams.set("format", "json");
 
-  return parseDepartmentPayload(
+  const department = parseDepartmentPayload(
     await fetchJsonWithTimeout(fetchImpl, departmentUrl.toString()),
   );
+  if (!department || !commune.regionCode) return department;
+  const regionUrl = new URL(`${ACTION_DEPARTMENT_GEO_API_BASE_URL}/regions/${encodeURIComponent(commune.regionCode)}`);
+  regionUrl.searchParams.set("fields", "nom,code");
+  regionUrl.searchParams.set("format", "json");
+  const region = parseDepartmentPayload(await fetchJsonWithTimeout(fetchImpl, regionUrl.toString()));
+  return region
+    ? {
+        ...department,
+        regionCountryCode: "FR",
+        regionCode: region.departmentCode,
+        regionName: region.departmentName,
+      }
+    : department;
 }
 
 async function resolveActionDepartmentFromCoordinates(
@@ -340,7 +365,7 @@ export async function resolveActionDepartment(
 export async function resolveActionDepartmentForPersistence(
   input: DepartmentPersistenceInput,
   options: { fetchImpl?: FetchLike } = {},
-): Promise<{ departmentCode: string | null; departmentName: string | null }> {
+): Promise<{ departmentCode: string | null; departmentName: string | null; regionCountryCode?: string | null; regionCode?: string | null; regionName?: string | null }> {
   const resolved = await resolveActionDepartment(input, options);
   if (resolved) {
     return resolved;
@@ -351,16 +376,23 @@ export async function resolveActionDepartmentForPersistence(
 
 function resolveExistingDepartmentOrEmpty(
   input: DepartmentPersistenceInput,
-): { departmentCode: string | null; departmentName: string | null } {
+): ResolvedDepartment {
   if (input.spatiallyChanged !== false) {
     return emptyDepartment();
   }
-  return (
-    readCompleteDepartment(
-      input.existingDepartmentCode,
-      input.existingDepartmentName,
-    ) ?? emptyDepartment()
-  );
+  const department = readCompleteDepartment(
+    input.existingDepartmentCode,
+    input.existingDepartmentName,
+  ) ?? emptyDepartment();
+  return input.existingRegionCountryCode !== undefined ||
+    input.existingRegionCode !== undefined || input.existingRegionName !== undefined
+    ? {
+        ...department,
+        regionCountryCode: input.existingRegionCountryCode ?? null,
+        regionCode: input.existingRegionCode ?? null,
+        regionName: input.existingRegionName ?? null,
+      }
+    : department;
 }
 
 /**
@@ -371,11 +403,18 @@ function resolveExistingDepartmentOrEmpty(
 export async function resolveTrustedActionDepartmentForPersistence(
   input: DepartmentPersistenceInput,
   options: { fetchImpl?: FetchLike } = {},
-): Promise<{ departmentCode: string | null; departmentName: string | null }> {
+): Promise<{ departmentCode: string | null; departmentName: string | null; regionCountryCode?: string | null; regionCode?: string | null; regionName?: string | null }> {
   if (input.spatiallyChanged !== true) {
     const explicit = readCompleteDepartment(input.departmentCode, input.departmentName);
     if (explicit) {
-      return explicit;
+      return input.regionCountryCode === undefined
+        ? explicit
+        : {
+            ...explicit,
+            regionCountryCode: input.regionCountryCode === "FR" ? "FR" : null,
+            regionCode: input.regionCountryCode === "FR" ? input.regionCode ?? null : null,
+            regionName: input.regionCountryCode === "FR" ? input.regionName ?? null : null,
+          };
     }
   }
 

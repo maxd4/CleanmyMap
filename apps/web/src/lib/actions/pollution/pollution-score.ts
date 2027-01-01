@@ -1,4 +1,4 @@
-export type PollutionScoreScope = "global" | "department";
+export type PollutionScoreScope = "global" | "region";
 
 export type PollutionScoreReference = {
   wastePerVolunteer: number | null;
@@ -7,14 +7,16 @@ export type PollutionScoreReference = {
   buttsSourceCount: number;
 };
 
-export type DepartmentPollutionScoreReference = PollutionScoreReference & {
-  departmentName: string | null;
+export type RegionalPollutionScoreReference = PollutionScoreReference & {
+  countryCode: string;
+  regionCode: string;
+  regionName: string | null;
   eligibleActionCount: number;
 };
 
 export type PollutionScoreReferences = {
   global: PollutionScoreReference;
-  departmentReferences?: Readonly<Record<string, DepartmentPollutionScoreReference>>;
+  regionalReferences?: Readonly<Record<string, RegionalPollutionScoreReference>>;
   /** Version of the maximum-reference calculation used by the projection. */
   formulaVersion?: string;
 };

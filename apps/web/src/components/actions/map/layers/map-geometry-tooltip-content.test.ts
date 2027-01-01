@@ -117,7 +117,7 @@ describe("geometry tooltip action reading", () => {
     expect(markup).toContain("Projeté aujourd’hui");
   });
 
-  it("shows a department-relative tooltip without projection or global fallback", () => {
+  it("shows a region-relative tooltip without projection or global fallback", () => {
     const markup = renderToStaticMarkup(
       React.createElement(GeometryTooltipContent, {
         title: "Action · Parcours",
@@ -126,14 +126,14 @@ describe("geometry tooltip action reading", () => {
         geometryMetricLabel: "Longueur ~ 1 km",
         color: "#8b5cf6",
         actionReading: {
-          scoreScope: "department",
+          scoreScope: "region",
           historicalScore: 62,
           projectedScore: 62,
-          departmentScore: 62,
-          departmentWasteScore: 58,
-          departmentButtsScore: 66,
-          departmentName: "Paris",
-          departmentUnavailable: false,
+          regionScore: 62,
+          regionWasteScore: 58,
+          regionButtsScore: 66,
+          regionName: "Paris",
+          regionUnavailable: false,
           elapsedDays: 12,
           isEstimate: false,
           projectionConfidenceLabel: "Confiance moyenne",
@@ -144,13 +144,13 @@ describe("geometry tooltip action reading", () => {
     expect(markup).toContain("Score relatif : 62 %");
     expect(markup).toContain("Déchets : 58 %");
     expect(markup).toContain("Mégots : 66 %");
-    expect(markup).toContain("Département : Paris");
-    expect(markup).toContain("Comparaison au maximum départemental");
+    expect(markup).toContain("Région : Paris");
+    expect(markup).toContain("Comparaison au maximum régional");
     expect(markup).not.toContain("Pollution projetée");
     expect(markup).not.toContain("Confiance moyenne");
   });
 
-  it("keeps department unavailability explicit", () => {
+  it("keeps region unavailability explicit", () => {
     const markup = renderToStaticMarkup(
       React.createElement(GeometryTooltipContent, {
         title: "Action · Point",
@@ -159,10 +159,10 @@ describe("geometry tooltip action reading", () => {
         geometryMetricLabel: null,
         color: "#94a3b8",
         actionReading: {
-          scoreScope: "department",
+          scoreScope: "region",
           historicalScore: 0,
           projectedScore: 0,
-          departmentUnavailable: true,
+          regionUnavailable: true,
           elapsedDays: 0,
           isEstimate: false,
           projectionConfidenceLabel: "Confiance indisponible",
@@ -170,7 +170,7 @@ describe("geometry tooltip action reading", () => {
       }),
     );
 
-    expect(markup).toContain("Comparaison départementale indisponible");
-    expect(markup).toContain("Aucune référence départementale disponible.");
+    expect(markup).toContain("Comparaison régionale indisponible");
+    expect(markup).toContain("Aucune référence régionale disponible.");
   });
 });

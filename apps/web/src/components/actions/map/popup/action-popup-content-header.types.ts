@@ -40,8 +40,8 @@ export type ActionPopupContentHeaderProps = {
   scoreUnavailable?: boolean;
   scoreUnavailableReason?: string | null;
   globalScore?: ScopedActionPollutionScore | null;
-  departmentScore?: ScopedActionPollutionScore | null;
-  departmentName?: string | null;
+  regionScore?: ScopedActionPollutionScore | null;
+  regionName?: string | null;
   hasQuantifiedPollutionScore?: boolean;
   compact?: boolean;
 };

@@ -364,6 +364,9 @@ async function resolveCreateActionDepartment(
     geometry: { kind: persistedGeometry.kind, coordinates: persistedGeometry.coordinates },
     departmentCode: payload.departmentCode,
     departmentName: payload.departmentName,
+    regionCountryCode: payload.regionCountryCode,
+    regionCode: payload.regionCode,
+    regionName: payload.regionName,
     spatiallyChanged: params.departmentAttribution?.trust !== "trusted",
   });
 }
@@ -420,6 +423,9 @@ async function resolveCreateActionPersistenceContext(
     ...payloadWithCoordinates,
     departmentCode: department.departmentCode ?? undefined,
     departmentName: department.departmentName ?? undefined,
+    regionCountryCode: department.regionCountryCode ?? undefined,
+    regionCode: department.regionCode ?? undefined,
+    regionName: department.regionName ?? undefined,
   };
   const baseInsert = buildActionInsertPayload({ userId: params.userId, payload: payloadWithDepartment, persistedGeometry, finalDrawing, routeGeometry: resolvedDrawing.routeGeometry, status: params.status });
   return { payload: payloadWithDepartment, baseInsert };

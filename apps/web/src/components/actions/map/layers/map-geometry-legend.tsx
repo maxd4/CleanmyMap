@@ -99,33 +99,33 @@ function resolveLegendScoreContext(
   scoreMethod: PollutionScoreDisplayMethod,
   locale: "fr" | "en",
 ) {
-  const isDepartmentScope = scoreScope === "department";
+  const isRegionScope = scoreScope === "region";
   const isProjection = isMapProjectionAvailable(scoreScope, scoreMethod) && displayMode === "projected_today";
   const methodLabel = ACTIONS_MAP_SCORE_METHODS.find((option) => option.value === scoreMethod)?.label[locale] ?? "Maximum";
-  const readingLabel = isDepartmentScope
-    ? locale === "en" ? "Department comparison" : "Comparaison départementale"
+  const readingLabel = isRegionScope
+    ? locale === "en" ? "Region comparison" : "Comparaison régionale"
     : isProjection
       ? locale === "en" ? "Projected score today" : "Score projeté aujourd’hui"
       : locale === "en" ? "Action-day historical score" : "Score historique le jour de l’action";
-  const readingIntro = isDepartmentScope
-    ? locale === "en" ? "Colors compare an action score with its department reference." : "Les couleurs comparent le score d’une action à la référence de son département."
+  const readingIntro = isRegionScope
+    ? locale === "en" ? "Colors compare an action score with its region reference." : "Les couleurs comparent le score d’une action à la référence de son région."
     : isProjection
       ? locale === "en" ? "Estimated from the action and available history; a later eligible observation replaces the projection." : "Estimation à partir de l’action et de l’historique ; une observation admissible plus récente remplace la projection."
       : locale === "en" ? "Calculated from this action’s collection, independently of later measurements." : "Calculé à partir des collectes de cette action, indépendamment des mesures ultérieures.";
   return {
-    isDepartmentScope,
+    isRegionScope,
     isProjection,
     methodLabel,
     readingLabel,
     readingIntro,
-    referenceLabel: isDepartmentScope
-      ? locale === "en" ? "Department reference" : "Référence départementale"
+    referenceLabel: isRegionScope
+      ? locale === "en" ? "Region reference" : "Référence régionale"
       : locale === "en" ? "Global reference" : "Référence globale",
     temporalLabel: isProjection
       ? locale === "en" ? "Projection today" : "Projection aujourd’hui"
       : locale === "en" ? "Action day" : "Jour de l’action",
-    legendIntro: isDepartmentScope
-      ? locale === "en" ? "Thresholds are specific to each department. Compare actions within one department." : "Les seuils sont propres à chaque département. Comparez les actions d’un même département."
+    legendIntro: isRegionScope
+      ? locale === "en" ? "Thresholds are specific to each region. Compare actions within one region." : "Les seuils sont propres à chaque région. Comparez les actions d’un même région."
       : locale === "en" ? "The same scale applies across the map." : "La même échelle s’applique à toute la carte.",
   };
 }

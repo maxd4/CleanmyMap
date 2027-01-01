@@ -21,8 +21,7 @@ import {
 export type ActionPollutionScoreAvailability =
   | "available"
   | "global_unavailable"
-  | "department_unavailable"
-  | "department_insufficient_data";
+  | "region_unavailable";
 
 export type PollutionScoreDisplayMethod = "maximum" | "average" | "butts" | "waste";
 export const DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD: PollutionScoreDisplayMethod = "maximum";
@@ -45,41 +44,29 @@ export type ScopedActionPollutionScore = {
   historicalScore: number | null;
   wasteScore: number | null;
   buttsScore: number | null;
-  departmentRelativeScore: number | null;
+  regionRelativeScore: number | null;
   availability: ActionPollutionScoreAvailability;
   source: PollutionScoreScope;
 };
 
 export const POLLUTION_SCORE_UNAVAILABLE_COLOR = "#94a3b8";
 
-function resolveDepartmentCode(item: ActionMapItem): string | null {
-  const value = item.contract?.location.departmentCode;
-  return typeof value === "string" && value.trim().length > 0
+function resolveRegionCode(item: ActionMapItem): string | null {
+  const value = item.contract?.location.regionCode;
+  return item.contract?.location.regionCountryCode === "FR" && typeof value === "string" && value.trim().length > 0
     ? value.trim().toUpperCase()
     : null;
 }
 
-function unavailableDepartmentScore(): ScopedActionPollutionScore {
+function unavailableRegionScore(): ScopedActionPollutionScore {
   return {
     score: null,
     historicalScore: null,
     wasteScore: null,
     buttsScore: null,
-    departmentRelativeScore: null,
-    availability: "department_unavailable",
-    source: "department",
-  };
-}
-
-function insufficientDepartmentScore(): ScopedActionPollutionScore {
-  return {
-    score: null,
-    historicalScore: null,
-    wasteScore: null,
-    buttsScore: null,
-    departmentRelativeScore: null,
-    availability: "department_insufficient_data",
-    source: "department",
+    regionRelativeScore: null,
+    availability: "region_unavailable",
+    source: "region",
   };
 }
 
@@ -89,7 +76,7 @@ function unavailableGlobalScore(): ScopedActionPollutionScore {
     historicalScore: null,
     wasteScore: null,
     buttsScore: null,
-    departmentRelativeScore: null,
+    regionRelativeScore: null,
     availability: "global_unavailable",
     source: "global",
   };
@@ -126,13 +113,28 @@ function resolveGlobalActionScore(
     return unavailableGlobalScore();
   }
   const mayProject = method === "maximum" && displayMode === "projected_today";
+  const regionCode = resolveRegionCode(item);
+  const regionalReference = regionCode
+    ? references.regionalReferences?.[`FR:${regionCode}`]
+    : undefined;
+  const regionalScores = regionalReference
+    ? computePollutionScoresRelativeToReferences({
+        wasteKg: mapItemWasteKg(item),
+        cigaretteButts: mapItemCigaretteButts(item),
+        volunteersCount: mapItemVolunteersCount(item),
+        actionType: mapItemType(item),
+      }, regionalReference)
+    : null;
+  const regionalHistoricalScore = regionalScores?.severityScore ?? null;
   const score = mayProject
-    ? currentPlaceState?.score ?? presentActionPollutionProjection(
-          historicalDisplayScore,
-          mapItemObservedAt(item) ?? item.contract?.dates.observedAt ?? "",
-          now,
-          { postActionScore: mapItemPostActionPollutionScore(item) },
-        ).projectedPollutionScore
+    ? currentPlaceState?.score ?? (regionalHistoricalScore === null
+        ? null
+        : presentActionPollutionProjection(
+            regionalHistoricalScore,
+            mapItemObservedAt(item) ?? item.contract?.dates.observedAt ?? "",
+            now,
+            { postActionScore: mapItemPostActionPollutionScore(item) },
+          ).projectedPollutionScore)
     : historicalDisplayScore;
 
   return {
@@ -140,44 +142,41 @@ function resolveGlobalActionScore(
     historicalScore,
     wasteScore: scores.wasteScore,
     buttsScore: scores.buttsScore,
-    departmentRelativeScore: null,
-    availability: "available",
+    regionRelativeScore: null,
+    availability: mayProject && score === null ? "region_unavailable" : "available",
     source: "global",
   };
 }
 
-function resolveDepartmentActionScore(
+function resolveRegionActionScore(
   item: ActionMapItem,
   references: PollutionScoreReferences | null | undefined,
+  now: string | Date | number,
+  displayMode: CurrentPlaceStateMode,
+  currentPlaceState: CurrentPlaceState | null,
   method: PollutionScoreDisplayMethod,
 ): ScopedActionPollutionScore {
-  const departmentCode = resolveDepartmentCode(item);
-  const departmentReference = departmentCode
-    ? references?.departmentReferences?.[departmentCode]
+  const observedFallback = (): ScopedActionPollutionScore => ({
+    score: currentPlaceState?.score ?? null,
+    historicalScore: null,
+    wasteScore: null,
+    buttsScore: null,
+    regionRelativeScore: null,
+    availability: currentPlaceState?.score === null || currentPlaceState?.score === undefined
+      ? "region_unavailable"
+      : "available",
+    source: "region",
+  });
+  const regionCode = resolveRegionCode(item);
+  const regionReference = regionCode
+    ? references?.regionalReferences?.[`FR:${regionCode}`]
     : undefined;
 
-  if (!departmentReference) {
-    return unavailableDepartmentScore();
+  if (!regionReference) {
+    return displayMode === "projected_today" ? observedFallback() : unavailableRegionScore();
   }
 
-  if (
-    !Number.isFinite(departmentReference.eligibleActionCount) ||
-    departmentReference.eligibleActionCount < 2
-  ) {
-    return insufficientDepartmentScore();
-  }
-
-  const departmentScoringReference = {
-    ...departmentReference,
-    wastePerVolunteer:
-      departmentReference.wasteSourceCount >= 2
-        ? departmentReference.wastePerVolunteer
-        : null,
-    buttsPerVolunteer:
-      departmentReference.buttsSourceCount >= 2
-        ? departmentReference.buttsPerVolunteer
-        : null,
-  };
+  const regionScoringReference = regionReference;
 
   const scores = computePollutionScoresRelativeToReferences(
     {
@@ -190,22 +189,30 @@ function resolveDepartmentActionScore(
       status: item.status,
       actionPhase: item.contract?.metadata.actionPhase,
     },
-    departmentScoringReference,
+    regionScoringReference,
   );
-  const departmentRelativeScore = resolveHistoricalScoreByMethod(method, scores);
-  if (departmentRelativeScore === null) {
-    return unavailableDepartmentScore();
+  const regionRelativeScore = resolveHistoricalScoreByMethod(method, scores);
+  if (regionRelativeScore === null) {
+    return displayMode === "projected_today" ? observedFallback() : unavailableRegionScore();
   }
+  const mayProject = method === "maximum" && displayMode === "projected_today";
+  const score = mayProject
+    ? currentPlaceState?.score ?? presentActionPollutionProjection(
+        scores.severityScore ?? regionRelativeScore,
+        mapItemObservedAt(item) ?? item.contract?.dates.observedAt ?? "",
+        now,
+        { postActionScore: mapItemPostActionPollutionScore(item) },
+      ).projectedPollutionScore
+    : regionRelativeScore;
 
   return {
-    score: departmentRelativeScore,
-    // Relative departmental values never become temporal model input.
-    historicalScore: null,
+    score,
+    historicalScore: scores.severityScore,
     wasteScore: scores.wasteScore,
     buttsScore: scores.buttsScore,
-    departmentRelativeScore,
+    regionRelativeScore,
     availability: "available",
-    source: "department",
+    source: "region",
   };
 }
 
@@ -222,8 +229,8 @@ export function resolveActionPollutionScore(
 ): ScopedActionPollutionScore {
   const method = options.method ?? DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD;
   if (mapItemType(item) !== "action") {
-    return options.scope === "department"
-      ? unavailableDepartmentScore()
+    return options.scope === "region"
+      ? unavailableRegionScore()
       : resolveGlobalActionScore(
           item,
           references,
@@ -234,8 +241,15 @@ export function resolveActionPollutionScore(
         );
   }
 
-  if (options.scope === "department") {
-    return resolveDepartmentActionScore(item, references, method);
+  if (options.scope === "region") {
+    return resolveRegionActionScore(
+      item,
+      references,
+      options.now ?? new Date(),
+      options.displayMode ?? "observed",
+      options.currentPlaceState ?? null,
+      method,
+    );
   }
 
   return resolveGlobalActionScore(

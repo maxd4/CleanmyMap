@@ -454,6 +454,9 @@ export type ActionListItem = {
       longitude: number | null;
       departmentCode?: string | null;
       departmentName?: string | null;
+      regionCountryCode?: string | null;
+      regionCode?: string | null;
+      regionName?: string | null;
     };
     geometry: {
       kind: ActionGeometryKind;
@@ -565,6 +568,9 @@ export type CreateActionPayload = {
   locationLabel: string;
   departmentCode?: string | null;
   departmentName?: string | null;
+  regionCountryCode?: string | null;
+  regionCode?: string | null;
+  regionName?: string | null;
   departureLocationLabel?: string;
   arrivalLocationLabel?: string;
   routeTopology?: ActionRouteTopology;

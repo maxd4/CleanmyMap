@@ -20,9 +20,9 @@ describe("fetchActionPollutionScoreReferences", () => {
   it("reads the canonical V2 global row and keeps the reference units", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [{
-        scope: "global",
-        department_code: null,
-        department_name: null,
+        scope: "global", region_country_code: null,
+        region_code: null,
+        region_name: null,
         waste_per_volunteer: "12",
         butts_per_volunteer: "345",
         waste_source_count: 7,
@@ -35,21 +35,21 @@ describe("fetchActionPollutionScoreReferences", () => {
 
     const references = await fetchActionPollutionScoreReferences({ rpc } as never);
 
-    expect(rpc).toHaveBeenCalledWith("action_pollution_score_references_v2");
+    expect(rpc).toHaveBeenCalledWith("action_pollution_score_references_v3");
     expect(references).toEqual({
       global: globalReference,
-      departmentReferences: {},
+      regionalReferences: {},
       formulaVersion: POLLUTION_SCORE_REFERENCE_FORMULA_VERSION,
     });
   });
 
-  it("normalizes distinct string department codes and keeps insufficient rows", async () => {
+  it("normalizes distinct string region codes and keeps insufficient rows", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [
         {
-          scope: "global",
-          department_code: null,
-          department_name: null,
+          scope: "global", region_country_code: null,
+          region_code: null,
+          region_name: null,
           waste_per_volunteer: 20,
           butts_per_volunteer: 400,
           waste_source_count: 8,
@@ -58,9 +58,9 @@ describe("fetchActionPollutionScoreReferences", () => {
           formula_version: POLLUTION_SCORE_REFERENCE_FORMULA_VERSION,
         },
         {
-          scope: "department",
-          department_code: "01",
-          department_name: "Ain",
+          scope: "region", region_country_code: "FR",
+          region_code: "01",
+          region_name: "Ain",
           waste_per_volunteer: 12,
           butts_per_volunteer: 220,
           waste_source_count: 2,
@@ -68,9 +68,9 @@ describe("fetchActionPollutionScoreReferences", () => {
           eligible_action_count: 2,
         },
         {
-          scope: "department",
-          department_code: "2a",
-          department_name: "Corse-du-Sud",
+          scope: "region", region_country_code: "FR",
+          region_code: "94",
+          region_name: "Corse",
           waste_per_volunteer: 4,
           butts_per_volunteer: null,
           waste_source_count: 2,
@@ -78,9 +78,9 @@ describe("fetchActionPollutionScoreReferences", () => {
           eligible_action_count: 2,
         },
         {
-          scope: "department",
-          department_code: "2B",
-          department_name: "Haute-Corse",
+          scope: "region", region_country_code: "FR",
+          region_code: "11",
+          region_name: "Corse",
           waste_per_volunteer: 8,
           butts_per_volunteer: 180,
           waste_source_count: 1,
@@ -88,9 +88,9 @@ describe("fetchActionPollutionScoreReferences", () => {
           eligible_action_count: 1,
         },
         {
-          scope: "department",
-          department_code: "974",
-          department_name: "La Réunion",
+          scope: "region", region_country_code: "FR",
+          region_code: "04",
+          region_name: "Guadeloupe",
           waste_per_volunteer: 10,
           butts_per_volunteer: 200,
           waste_source_count: 2,
@@ -103,33 +103,33 @@ describe("fetchActionPollutionScoreReferences", () => {
 
     const references = await fetchActionPollutionScoreReferences({ rpc } as never);
 
-    expect(references?.departmentReferences).toEqual({
-      "01": {
-        departmentName: "Ain",
+    expect(references?.regionalReferences).toEqual({
+      "FR:01": { countryCode: "FR", regionCode: "01",
+        regionName: "Ain",
         wastePerVolunteer: 12,
         buttsPerVolunteer: 220,
         wasteSourceCount: 2,
         buttsSourceCount: 2,
         eligibleActionCount: 2,
       },
-      "2A": {
-        departmentName: "Corse-du-Sud",
+      "FR:94": { countryCode: "FR", regionCode: "94",
+        regionName: "Corse",
         wastePerVolunteer: 4,
         buttsPerVolunteer: null,
         wasteSourceCount: 2,
         buttsSourceCount: 0,
         eligibleActionCount: 2,
       },
-      "2B": {
-        departmentName: "Haute-Corse",
+      "FR:11": { countryCode: "FR", regionCode: "11",
+        regionName: "Corse",
         wastePerVolunteer: 8,
         buttsPerVolunteer: 180,
         wasteSourceCount: 1,
         buttsSourceCount: 1,
         eligibleActionCount: 1,
       },
-      "974": {
-        departmentName: "La Réunion",
+      "FR:04": { countryCode: "FR", regionCode: "04",
+        regionName: "Guadeloupe",
         wastePerVolunteer: 10,
         buttsPerVolunteer: 200,
         wasteSourceCount: 2,
@@ -139,12 +139,12 @@ describe("fetchActionPollutionScoreReferences", () => {
     });
   });
 
-  it("does not accept a department row as the global source", async () => {
+  it("does not accept a region row as the global source", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [{
-        scope: "department",
-        department_code: "01",
-        department_name: "Ain",
+        scope: "region", region_country_code: "FR",
+        region_code: "01",
+        region_name: "Ain",
         waste_per_volunteer: 12,
         butts_per_volunteer: 345,
         waste_source_count: 2,
@@ -159,9 +159,9 @@ describe("fetchActionPollutionScoreReferences", () => {
   it("does not serve a global reference fetched with an obsolete formula version", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [{
-        scope: "global",
-        department_code: null,
-        department_name: null,
+        scope: "global", region_country_code: null,
+        region_code: null,
+        region_name: null,
         waste_per_volunteer: 12,
         butts_per_volunteer: 345,
         waste_source_count: 7,
@@ -177,9 +177,9 @@ describe("fetchActionPollutionScoreReferences", () => {
   it("returns no reference when both components have no positive source", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [{
-        scope: "global",
-        department_code: null,
-        department_name: null,
+        scope: "global", region_country_code: null,
+        region_code: null,
+        region_name: null,
         waste_per_volunteer: null,
         butts_per_volunteer: 0,
         waste_source_count: 0,

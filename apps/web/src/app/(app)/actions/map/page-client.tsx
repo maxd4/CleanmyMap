@@ -166,8 +166,8 @@ function useActionsMapPageModel() {
   const isViewUnavailable = Boolean(initialViewportError || (mapFeedDataForView.error && loadedCount === 0));
   const isViewLoading = !isViewUnavailable && (!isInitialViewportResolved || (mapFeedDataForView.isLoading && loadedCount === 0));
   const modeStatusLabel =
-    scoreScope === "department"
-      ? "Comparaison départementale active."
+    scoreScope === "region"
+      ? "Comparaison régionale active."
       : displayMode === "observed"
         ? "Score de pollution le jour de l’action actif."
         : "Mode projection actif.";

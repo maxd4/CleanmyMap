@@ -34,6 +34,9 @@ type ActionDataLocation = {
   longitude: number | null;
   departmentCode: string | null;
   departmentName: string | null;
+  regionCountryCode?: string | null;
+  regionCode?: string | null;
+  regionName?: string | null;
 };
 
 type ActionDataGeometry = {
@@ -134,6 +137,9 @@ export type BuildActionContractParams = {
   longitude: number | null;
   departmentCode?: string | null;
   departmentName?: string | null;
+  regionCountryCode?: string | null;
+  regionCode?: string | null;
+  regionName?: string | null;
   wasteKg?: number | null;
   cigaretteButtsKg?: number | null;
   cigaretteButts?: number | null;
@@ -439,6 +445,9 @@ export function buildActionDataContract(
       longitude,
       departmentCode: params.departmentCode ?? null,
       departmentName: params.departmentName ?? null,
+      regionCountryCode: params.regionCountryCode ?? null,
+      regionCode: params.regionCode ?? null,
+      regionName: params.regionName ?? null,
     },
     geometry: persistedGeometry,
     dates: buildActionDates(params),

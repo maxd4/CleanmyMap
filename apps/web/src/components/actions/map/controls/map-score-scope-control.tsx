@@ -22,7 +22,7 @@ export function MapScoreScopeControl({
       <span className="px-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
         {locale === "en" ? "Score reference" : "Référence du score"}
       </span>
-      {(["global", "department"] as const).map((option) => (
+      {(["global", "region"] as const).map((option) => (
         <button
           key={option}
           type="button"
@@ -35,7 +35,7 @@ export function MapScoreScopeControl({
           aria-pressed={value === option}
           onClick={() => onChange(option)}
         >
-          {option === "global" ? "Global" : locale === "en" ? "Department" : "Département"}
+          {option === "global" ? "Global" : locale === "en" ? "Region" : "Région"}
         </button>
       ))}
     </div>

@@ -36,7 +36,7 @@ Explorer les actions et hotspots, filtrer la vue, sélectionner une action et li
 - `Filtrer` regroupe la recherche locale dans les éléments chargés, la période,
   le contexte d'action, les catégories réellement filtrables et la
   réinitialisation ;
-- `Affichage` regroupe la référence `Global`/`Département`, le mode
+- `Affichage` regroupe la référence `Global`/`Région`, le mode
   `Observé`/`Projeté`, les calques et le fond clair/contrasté ;
 - sélection d'action ;
 - KPI compacts et secondaires : résultats terrain (`kg`, mégots, bénévoles) et

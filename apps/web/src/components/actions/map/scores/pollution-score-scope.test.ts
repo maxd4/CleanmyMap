@@ -12,6 +12,7 @@ import {
 } from "@/components/actions/map-marker-categories";
 import type { PollutionScoreReferences } from "@/lib/actions/pollution/pollution-score";
 import type { CurrentPlaceState } from "@/lib/actions/pollution/current-place-state";
+import { presentActionPollutionProjection } from "@/lib/actions/pollution/revisit-priority";
 
 const references: PollutionScoreReferences = {
   global: {
@@ -20,33 +21,37 @@ const references: PollutionScoreReferences = {
     wasteSourceCount: 3,
     buttsSourceCount: 3,
   },
-  departmentReferences: {
-    "01": {
-      departmentName: "Ain",
+  regionalReferences: {
+    "FR:01": {
+      countryCode: "FR", regionCode: "01",
+      regionName: "Ain",
       wastePerVolunteer: 20,
       buttsPerVolunteer: 400,
       wasteSourceCount: 2,
       buttsSourceCount: 2,
       eligibleActionCount: 2,
     },
-    "2A": {
-      departmentName: "Corse-du-Sud",
+    "FR:94": {
+      countryCode: "FR", regionCode: "94",
+      regionName: "Corse",
       wastePerVolunteer: 40,
       buttsPerVolunteer: 800,
       wasteSourceCount: 2,
       buttsSourceCount: 2,
       eligibleActionCount: 2,
     },
-    "2B": {
-      departmentName: "Haute-Corse",
+    "FR:11": {
+      countryCode: "FR", regionCode: "11",
+      regionName: "Corse",
       wastePerVolunteer: null,
       buttsPerVolunteer: 400,
       wasteSourceCount: 0,
       buttsSourceCount: 2,
       eligibleActionCount: 2,
     },
-    "974": {
-      departmentName: "La Réunion",
+    "FR:04": {
+      countryCode: "FR", regionCode: "04",
+      regionName: "Guadeloupe",
       wastePerVolunteer: 40,
       buttsPerVolunteer: 800,
       wasteSourceCount: 1,
@@ -56,10 +61,10 @@ const references: PollutionScoreReferences = {
   },
 };
 
-function buildAction(departmentCode?: string | null): ActionMapItem {
+function buildAction(regionCode?: string | null): ActionMapItem {
   return toActionMapItem(
     buildActionDataContract({
-      id: `action-${departmentCode ?? "none"}`,
+      id: `action-${regionCode ?? "none"}`,
       type: "action",
       status: "approved",
       source: "actions",
@@ -67,7 +72,8 @@ function buildAction(departmentCode?: string | null): ActionMapItem {
       locationLabel: "Lieu test",
       latitude: 48.85,
       longitude: 2.35,
-      departmentCode,
+      regionCode,
+      regionCountryCode: "FR",
       wasteKg: 40,
       cigaretteButts: 800,
       volunteersCount: 2,
@@ -153,12 +159,12 @@ describe("pollution score scope", () => {
         locationLabel: "Lieu test",
         latitude: 48.85,
         longitude: 2.35,
-        departmentCode: "01",
+        regionCode: "01",
         wasteKg,
         cigaretteButts,
         volunteersCount: 1,
       }));
-      for (const scope of ["global", "department"] as const) {
+      for (const scope of ["global", "region"] as const) {
         expect(classifyPollutionColor(item, references, { scoreScope: scope, displayMode: "observed" })).toBe("unavailable");
         expect(resolvePointColor(item, references, "2026-09-13", "observed", null, scope)).toBe(POLLUTION_SCORE_UNAVAILABLE_COLOR);
         expect(resolvePointColor(item, null, "2026-09-13", "observed", null, scope, true)).toBe(POLLUTION_SCORE_UNAVAILABLE_COLOR);
@@ -187,6 +193,8 @@ describe("pollution score scope", () => {
       locationLabel: "Lieu méthode",
       latitude: 48.85,
       longitude: 2.35,
+      regionCountryCode: "FR",
+      regionCode: "01",
       wasteKg: 10,
       cigaretteButts: 200,
       volunteersCount: 2,
@@ -223,13 +231,13 @@ describe("pollution score scope", () => {
     expect(resolveActionPollutionScore(missingWaste, references, { method: "butts", displayMode: "observed" }).score).not.toBeNull();
   });
 
-  it("keeps an unknown department explicitly unavailable", () => {
+  it("keeps an unknown region explicitly unavailable", () => {
     const result = resolveActionPollutionScore(buildAction("99"), references, {
-      scope: "department",
+      scope: "region",
     });
 
     expect(result.score).toBeNull();
-    expect(result.availability).toBe("department_unavailable");
+    expect(result.availability).toBe("region_unavailable");
     expect(
       resolvePointColor(
         buildAction("99"),
@@ -237,66 +245,100 @@ describe("pollution score scope", () => {
         new Date(),
         "projected_today",
         null,
-        "department",
+        "region",
       ),
     ).toBe(POLLUTION_SCORE_UNAVAILABLE_COLOR);
   });
 
   it("uses distinct relative references without changing the global score", () => {
-    const globalWithDepartments = resolveActionPollutionScore(buildAction("01"), references, {
+    const globalWithRegions = resolveActionPollutionScore(buildAction("01"), references, {
       now: "2026-09-13",
     });
-    const globalWithoutDepartments = resolveActionPollutionScore(
+    const globalWithoutRegions = resolveActionPollutionScore(
       buildAction("01"),
       { global: references.global },
       { now: "2026-09-13" },
     );
     const ain = resolveActionPollutionScore(buildAction("01"), references, {
-      scope: "department",
+      scope: "region",
     });
-    const corse = resolveActionPollutionScore(buildAction("2A"), references, {
-      scope: "department",
+    const corse = resolveActionPollutionScore(buildAction("94"), references, {
+      scope: "region",
     });
-    const corseLowercase = resolveActionPollutionScore(buildAction("2a"), references, {
-      scope: "department",
+    const corseLowercase = resolveActionPollutionScore(buildAction("94"), references, {
+      scope: "region",
     });
 
-    expect(globalWithDepartments).toMatchObject({ source: "global", historicalScore: 100 });
-    expect(globalWithDepartments).toEqual(globalWithoutDepartments);
-    expect(ain).toMatchObject({ score: 100, departmentRelativeScore: 100 });
-    expect(corse).toMatchObject({ score: 50, departmentRelativeScore: 50 });
+    expect(globalWithRegions).toMatchObject({ source: "global", historicalScore: 100 });
+    expect(globalWithRegions).toEqual(globalWithoutRegions);
+    expect(ain).toMatchObject({ score: 100, regionRelativeScore: 100 });
+    expect(corse).toMatchObject({ score: 50, regionRelativeScore: 50 });
     expect(corseLowercase).toEqual(corse);
-    expect(corse.historicalScore).toBeNull();
+    expect(corse.historicalScore).toBe(50);
   });
 
-  it("keeps the maximum departmental component and clamps above-reference values", () => {
+  it("feeds the temporal model from the regional historical score even in Global comparison", () => {
+    const item = buildAction("01");
+    const referencesWithDifferentMaxima: PollutionScoreReferences = {
+      ...references,
+      regionalReferences: {
+        ...references.regionalReferences,
+        "FR:01": {
+          ...references.regionalReferences!["FR:01"],
+          wastePerVolunteer: 80,
+          buttsPerVolunteer: 1_600,
+        },
+      },
+    };
+    const globalProjection = resolveActionPollutionScore(item, referencesWithDifferentMaxima, {
+      scope: "global",
+      displayMode: "projected_today",
+      now: "2026-10-13",
+    });
+    const regionProjection = resolveActionPollutionScore(item, referencesWithDifferentMaxima, {
+      scope: "region",
+      displayMode: "projected_today",
+      now: "2026-10-13",
+    });
+    const expectedRegionalProjection = presentActionPollutionProjection(
+      25,
+      "2026-09-13",
+      "2026-10-13",
+    ).projectedPollutionScore;
+
+    expect(globalProjection.historicalScore).toBe(100);
+    expect(globalProjection.score).toBe(expectedRegionalProjection);
+    expect(regionProjection.score).toBe(expectedRegionalProjection);
+  });
+
+  it("keeps the maximum regional component and clamps above-reference values", () => {
     const relative = resolveActionPollutionScore(
       buildAction("01"),
       {
         ...references,
-        departmentReferences: {
-          ...references.departmentReferences,
-          "01": {
-            ...references.departmentReferences!["01"],
+        regionalReferences: {
+          ...references.regionalReferences,
+          "FR:01": {
+            ...references.regionalReferences!["FR:01"],
             wastePerVolunteer: 10,
             buttsPerVolunteer: 400,
           },
         },
       },
-      { scope: "department" },
+      { scope: "region" },
     );
 
     expect(relative.wasteScore).toBe(100);
     expect(relative.buttsScore).toBe(100);
-    expect(relative.departmentRelativeScore).toBe(100);
+    expect(relative.regionRelativeScore).toBe(100);
   });
 
-  it("keeps one documented component available and marks one-action departments insufficient", () => {
-    const oneComponent = resolveActionPollutionScore(buildAction("2B"), references, {
-      scope: "department",
+  it("keeps one positive source available without a regional sample minimum", () => {
+    const oneComponent = resolveActionPollutionScore(buildAction("11"), references, {
+      scope: "region",
     });
-    const insufficient = resolveActionPollutionScore(buildAction("974"), references, {
-      scope: "department",
+    const insufficient = resolveActionPollutionScore(buildAction("04"), references, {
+      scope: "region",
     });
 
     expect(oneComponent).toMatchObject({
@@ -306,23 +348,23 @@ describe("pollution score scope", () => {
       availability: "available",
     });
     expect(insufficient).toMatchObject({
-      score: null,
-      departmentRelativeScore: null,
-      availability: "department_insufficient_data",
+      score: 50,
+      regionRelativeScore: 50,
+      availability: "available",
     });
   });
 
   it("returns an explicit global unavailable state without a V2 reference", () => {
-    const result = resolveActionPollutionScore(buildAction("2B"), null);
+    const result = resolveActionPollutionScore(buildAction("11"), null);
 
     expect(result.score).toBeNull();
     expect(result.availability).toBe("global_unavailable");
   });
 
-  it("keeps Global/Department x Observed/Projected aligned for unavailable scores", () => {
+  it("keeps Global/Region x Observed/Projected aligned for unavailable scores", () => {
     const item = buildAction("99");
 
-    for (const scope of ["global", "department"] as const) {
+    for (const scope of ["global", "region"] as const) {
       for (const displayMode of ["observed", "projected_today"] as const) {
         const resolved = resolveActionPollutionScore(item, references, {
           scope,
@@ -343,7 +385,7 @@ describe("pollution score scope", () => {
           scope,
         );
 
-        if (scope === "department") {
+        if (scope === "region" || displayMode === "projected_today") {
           expect(resolved.score).toBeNull();
           expect(category).toBe("unavailable");
           expect(color).toBe(POLLUTION_SCORE_UNAVAILABLE_COLOR);

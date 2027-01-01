@@ -1,6 +1,6 @@
 import { fetchActionPollutionScoreReferences } from "./pollution-score-references";
 import type {
-  DepartmentPollutionScoreReference,
+  RegionalPollutionScoreReference,
   PollutionScoreReference,
   PollutionScoreReferences,
 } from "./pollution-score";
@@ -17,15 +17,15 @@ import { getUtcWeekStart } from "@/lib/periodic/periodic-job-calendar";
 import { POLLUTION_SCORE_REFERENCE_FORMULA_VERSION } from "@/lib/impact/scientific-projection-versions";
 
 export const MAP_POLLUTION_REFERENCES_SNAPSHOT_KEY = "map-pollution-score-references";
-export const MAP_POLLUTION_REFERENCES_VERSION = "map-pollution-score-references-2026.09-v6-pre77-approved-visible-population";
+export const MAP_POLLUTION_REFERENCES_VERSION = "map-pollution-score-references-2027.01-v7-global-regional-approved-visible-population";
 
 export type PollutionScoreReferenceSnapshotPayload = {
   references: {
     global: PollutionScoreReference;
-    departments: Readonly<Record<string, DepartmentPollutionScoreReference>>;
+    regions: Readonly<Record<string, RegionalPollutionScoreReference>>;
   };
   formulaVersion: typeof POLLUTION_SCORE_REFERENCE_FORMULA_VERSION;
-  source: "action_pollution_score_references_v2";
+  source: "action_pollution_score_references_v3";
   weekStart: string;
 };
 
@@ -62,11 +62,11 @@ function isValidGlobalReference(value: unknown): value is PollutionScoreReferenc
   );
 }
 
-function isValidDepartmentReference(value: unknown): value is DepartmentPollutionScoreReference {
+function isValidRegionalReference(value: unknown): value is RegionalPollutionScoreReference {
   if (!value || typeof value !== "object") {
     return false;
   }
-  const candidate = value as Partial<DepartmentPollutionScoreReference>;
+  const candidate = value as Partial<RegionalPollutionScoreReference>;
   const eligibleActionCount = Number(candidate.eligibleActionCount);
   const wasteSourceCount = Number(candidate.wasteSourceCount);
   const buttsSourceCount = Number(candidate.buttsSourceCount);
@@ -74,7 +74,10 @@ function isValidDepartmentReference(value: unknown): value is DepartmentPollutio
   const hasButtsReference = isValidReference(candidate.buttsPerVolunteer);
 
   return (
-    (candidate.departmentName === null || typeof candidate.departmentName === "string") &&
+    candidate.countryCode === "FR" &&
+    typeof candidate.regionCode === "string" &&
+    candidate.regionCode.trim().length > 0 &&
+    (candidate.regionName === null || typeof candidate.regionName === "string") &&
     (candidate.wastePerVolunteer === null || hasWasteReference) &&
     (candidate.buttsPerVolunteer === null || hasButtsReference) &&
     Number.isInteger(eligibleActionCount) &&
@@ -91,21 +94,21 @@ function isValidPayload(value: unknown): value is PollutionScoreReferenceSnapsho
     return false;
   }
   const payload = value as Partial<PollutionScoreReferenceSnapshotPayload>;
-  const departments = payload.references?.departments;
-  if (!departments || Array.isArray(departments)) {
+  const regions = payload.references?.regions;
+  if (!regions || Array.isArray(regions)) {
     return false;
   }
   return (
     payload.formulaVersion === POLLUTION_SCORE_REFERENCE_FORMULA_VERSION &&
-    payload.source === "action_pollution_score_references_v2" &&
+    payload.source === "action_pollution_score_references_v3" &&
     typeof payload.weekStart === "string" &&
     Boolean(payload.references) &&
     isValidGlobalReference(payload.references?.global) &&
-    Object.entries(departments).every(
+    Object.entries(regions).every(
       ([code, reference]) =>
-        code.trim().length > 0 &&
+        code.startsWith("FR:") &&
         code === code.trim().toUpperCase() &&
-        isValidDepartmentReference(reference),
+        isValidRegionalReference(reference),
     )
   );
 }
@@ -115,21 +118,21 @@ export function buildPollutionScoreReferenceSnapshot(params: {
   references: PollutionScoreReferences;
 }): PublicSurfaceSnapshotRecord<PollutionScoreReferenceSnapshotPayload> {
   if (!isValidGlobalReference(params.references.global)) {
-    throw new Error("Une référence globale V2 valide est nécessaire pour le snapshot.");
+    throw new Error("Une référence globale V3 valide est nécessaire pour le snapshot.");
   }
   if (params.references.formulaVersion !== POLLUTION_SCORE_REFERENCE_FORMULA_VERSION) {
-    throw new Error("Une version courante des références V2 est nécessaire pour le snapshot.");
+    throw new Error("Une version courante des références V3 est nécessaire pour le snapshot.");
   }
-  const departments = params.references.departmentReferences ?? {};
+  const regions = params.references.regionalReferences ?? {};
   if (
-    !Object.entries(departments).every(
+    !Object.entries(regions).every(
       ([code, reference]) =>
-        code.trim().length > 0 &&
+        code.startsWith("FR:") &&
         code === code.trim().toUpperCase() &&
-        isValidDepartmentReference(reference),
+        isValidRegionalReference(reference),
     )
   ) {
-    throw new Error("Les références départementales V2 sont invalides.");
+    throw new Error("Les références régionales V3 sont invalides.");
   }
 
   const weekStart = getUtcWeekStart(params.now);
@@ -142,15 +145,15 @@ export function buildPollutionScoreReferenceSnapshot(params: {
     version: MAP_POLLUTION_REFERENCES_VERSION,
     title: "Référence hebdomadaire du score pollution",
     payload: {
-      references: { global: params.references.global, departments },
+      references: { global: params.references.global, regions },
       formulaVersion: POLLUTION_SCORE_REFERENCE_FORMULA_VERSION,
-      source: "action_pollution_score_references_v2",
+      source: "action_pollution_score_references_v3",
       weekStart,
     },
     meta: {
       job: "MAP_POLLUTION_REFERENCES",
       cadence: "weekly",
-      formula: "action_pollution_score_references_v2()",
+      formula: "action_pollution_score_references_v3()",
       population: "status=approved AND moderation_visibility=visible",
     },
   };
@@ -187,7 +190,7 @@ export async function runPollutionScoreReferencesJob(params: {
     fetchActionPollutionScoreReferences(getSupabaseServerClient(true)));
   const references = await loadReferences();
   if (!references) {
-    throw new Error("Aucune référence globale V2 valide à capturer.");
+    throw new Error("Aucune référence globale V3 valide à capturer.");
   }
   const snapshot = buildPollutionScoreReferenceSnapshot({ now, references });
   const writeSnapshot =
@@ -220,7 +223,7 @@ export async function loadPollutionScoreReferencesForMap(params: {
     return {
       references: {
         global: snapshot.payload.references.global,
-        departmentReferences: snapshot.payload.references.departments,
+        regionalReferences: snapshot.payload.references.regions,
         formulaVersion: POLLUTION_SCORE_REFERENCE_FORMULA_VERSION,
       },
       source: "weekly_snapshot",
@@ -245,6 +248,6 @@ export async function loadPollutionScoreReferencesForMap(params: {
     generatedAt: null,
     warning: references
       ? "Référence hebdomadaire indisponible : fallback RPC V2 utilisé."
-      : "Aucune référence V2 valide : score pollution indisponible.",
+      : "Aucune référence V3 valide : score pollution indisponible.",
   };
 }

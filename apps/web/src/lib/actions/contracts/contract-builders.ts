@@ -35,6 +35,9 @@ export type ActionContractCreatePayload = {
     longitude?: number;
     departmentCode?: string | null;
     departmentName?: string | null;
+    regionCountryCode?: string | null;
+    regionCode?: string | null;
+    regionName?: string | null;
   };
   departureLocationLabel?: string;
   arrivalLocationLabel?: string;
@@ -104,6 +107,9 @@ function buildContractLocation(payload: CreateActionPayload): ActionContractCrea
     longitude: payload.longitude,
     departmentCode: payload.departmentCode ?? null,
     departmentName: payload.departmentName ?? null,
+    regionCountryCode: payload.regionCountryCode ?? null,
+    regionCode: payload.regionCode ?? null,
+    regionName: payload.regionName ?? null,
   };
 }
 

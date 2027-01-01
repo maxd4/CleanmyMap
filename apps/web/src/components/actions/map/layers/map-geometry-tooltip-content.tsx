@@ -4,18 +4,18 @@ import { formatScorePercent } from "@/lib/formatters/score";
 import type { ActionPollutionScoreAvailability } from "../scores/pollution-score-scope";
 
 export type GeometryTooltipReading = {
-  scoreScope?: "global" | "department";
+  scoreScope?: "global" | "region";
   historicalScore: number;
   projectedScore: number;
   globalScore?: number | null;
   globalWasteScore?: number | null;
   globalButtsScore?: number | null;
-  departmentScore?: number | null;
-  departmentWasteScore?: number | null;
-  departmentButtsScore?: number | null;
-  departmentName?: string | null;
-  departmentUnavailable?: boolean;
-  departmentAvailability?: ActionPollutionScoreAvailability;
+  regionScore?: number | null;
+  regionWasteScore?: number | null;
+  regionButtsScore?: number | null;
+  regionName?: string | null;
+  regionUnavailable?: boolean;
+  regionAvailability?: ActionPollutionScoreAvailability;
   elapsedDays: number;
   isEstimate: boolean;
   projectionConfidenceLabel: string;
@@ -56,20 +56,19 @@ function CurrentDisplaySummary({ reading }: { reading: GeometryTooltipReading })
   </>;
 }
 
-function DepartmentScoreSummary({ reading }: { reading: GeometryTooltipReading }) {
-  if (reading.departmentUnavailable) {
-    const insufficient = reading.departmentAvailability === "department_insufficient_data";
+function RegionScoreSummary({ reading }: { reading: GeometryTooltipReading }) {
+  if (reading.regionUnavailable) {
     return <>
-      <p>{insufficient ? "Données départementales insuffisantes" : "Comparaison départementale indisponible"}</p>
-      <p>{insufficient ? "Au moins deux actions éligibles sont nécessaires." : "Aucune référence départementale disponible."}</p>
+      <p>Comparaison régionale indisponible</p>
+      <p>Aucune référence régionale disponible.</p>
     </>;
   }
   return <>
-    <p>Score relatif : {formatScorePercent(Math.round(reading.departmentScore ?? 0))}</p>
-    <p>Déchets : {formatScorePercent(Math.round(reading.departmentWasteScore ?? 0))}</p>
-    <p>Mégots : {formatScorePercent(Math.round(reading.departmentButtsScore ?? 0))}</p>
-    <p>Département : {reading.departmentName ?? "non renseigné"}</p>
-    <p>Comparaison au maximum départemental</p>
+    <p>Score relatif : {formatScorePercent(Math.round(reading.regionScore ?? 0))}</p>
+    <p>Déchets : {formatScorePercent(Math.round(reading.regionWasteScore ?? 0))}</p>
+    <p>Mégots : {formatScorePercent(Math.round(reading.regionButtsScore ?? 0))}</p>
+    <p>Région : {reading.regionName ?? "non renseigné"}</p>
+    <p>Comparaison au maximum régional</p>
   </>;
 }
 
@@ -98,7 +97,7 @@ function HistoricalScoreSummary({ reading }: { reading: GeometryTooltipReading }
 }
 
 function GeometryTooltipReadingSummary({ reading }: { reading: GeometryTooltipReading }) {
-  if (reading.scoreScope === "department") return <DepartmentScoreSummary reading={reading} />;
+  if (reading.scoreScope === "region") return <RegionScoreSummary reading={reading} />;
   if (reading.scoreScope === "global") return <GlobalScoreSummary reading={reading} />;
   if (reading.displayMode) return <CurrentDisplaySummary reading={reading} />;
   return <HistoricalScoreSummary reading={reading} />;

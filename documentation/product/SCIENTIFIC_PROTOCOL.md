@@ -323,8 +323,11 @@ une normalisation par bénévole-heure ; cette formule n'est donc pas consacrée
 La migration append-only
 `20260913000009_restore_pre77_pollution_reference_population.sql` a restauré la
 population historique. La correction CURRENT utilise les snapshots statistiques
-admissibles pour les références globales et départementales, sans modifier le
-quotient par bénévole ni supprimer les références départementales.
+admissibles pour la référence globale et les maxima régionaux français de la
+V3. Les maxima régionaux sont calculés séparément par code COG officiel, sans
+minimum d'échantillon et sans modifier le quotient par bénévole. La V1/V2
+historique reste conservée ; les références régionales ne sont pas définies
+hors France.
 
 ## Rendement des cleanwalks — recherche non normative
 

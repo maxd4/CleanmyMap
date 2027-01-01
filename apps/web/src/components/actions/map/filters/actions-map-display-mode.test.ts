@@ -15,6 +15,6 @@ describe("actions map display mode", () => {
   it("allows projection only for the global maximum method", () => {
     expect(isMapProjectionAvailable("global", "maximum")).toBe(true);
     expect(isMapProjectionAvailable("global", "average")).toBe(false);
-    expect(isMapProjectionAvailable("department", "maximum")).toBe(false);
+    expect(isMapProjectionAvailable("region", "maximum")).toBe(false);
   });
 });

@@ -432,8 +432,9 @@ produits. Les propriétaires actuels sont distincts :
   calculée par personne ayant effectivement ramassé ;
 - `contextual-effective-units-v1` pour les moyennes contextualisées
   `citizen`, `company` et `school` du formulaire ;
-- `pollution-score-references-v2` pour les maxima globaux et départementaux du
-  score cartographique ;
+- `pollution-score-references-v3` pour le maximum global indépendant et les
+  maxima régionaux français calculés par code COG officiel ; V1/V2 restent des
+  versions historiques ;
 - `impact-terrain-public-2026.09-v7` pour l'état incrémental et les agrégats,
   dont la répartition publique des mégots par état et la masse par état issue
   des résultats de lots persistés. Le moteur TypeScript fournit les résultats
@@ -709,16 +710,23 @@ sources :
   lecture.
 
 La provenance affichée est donc « Observé le … » ou « Projeté aujourd'hui ·
-dernière observation le … ». Cette lecture temporelle reste disponible
-uniquement avec la référence globale.
+dernière observation le … ». Une projection T80/P(t) utilise exclusivement le
+score historique régional de l'action. Le choix Global/Région ne modifie que la
+comparaison affichée ; si la région ou sa référence positive manque, la
+projection est indisponible. Une observation post-action réelle peut toujours
+être présentée avec sa provenance et sa date.
 
 ### Références de score
 
-Le contrat expose une référence **Globale** et, lorsque les données le
-permettent, une référence départementale. Elles sont produites ensemble par la
-RPC versionnée `action_pollution_score_references_v2()` et capturées une fois
-par semaine dans le snapshot `map-pollution-score-references` ; la carte lit ce
-snapshot une seule fois et ne fait aucun fetch par action.
+Le contrat expose une référence **Globale** et une référence **Région** pour
+les actions françaises disposant d'un pays `FR` et d'un code COG officiel. La
+RPC `action_pollution_score_references_v3()` conserve la population globale
+admissible existante et calcule les maxima régionaux indépendamment, sans
+minimum d'actions ni de sources. Le snapshot versionné
+`map-pollution-score-references-2027.01-v7-global-regional-approved-visible-population`
+est lu une fois ; aucun fetch de référence n'est fait par action. Les
+attributions inconnues ou étrangères ne sont pas déduites d'une langue, d'un
+nom ou d'un code départemental.
 
 Pour chaque action de référence, l'intensité est calculée avec l'effectif
 d'action explicitement enregistré, entier et compris entre 1 et 500 :
@@ -811,26 +819,11 @@ Une omission de lots lors d'un PATCH d'une action qui en possède déjà est
 ambiguë et n'autorise pas le remplacement silencieux ; les historiques
 ambigus conservent leurs valeurs et leur provenance disponibles.
 
-Le score `departmentRelativeScore` est une comparaison relative interne à un
-`department_code` conservé comme chaîne (par exemple `01`, `2A`, `2B` ou un
-code ultramarin). Sa référence est le maximum de l'intensité par bénévole
-dans ce département, avec un nombre de sources conservé séparément pour les
-déchets et les mégots. Une comparaison départementale exige au moins deux
-actions éligibles. Lorsqu'un département ou une composante n'atteint pas ce
-minimum, le statut `insufficient_data` est exposé et aucun score artificiel de
-100 n'est produit ; une autre composante suffisamment documentée peut toutefois
-rester exploitable. Un département absent des références reste indisponible.
+Le `regionRelativeScore` compare l'intensité par bénévole au maximum de sa région, séparément pour déchets et mégots. Une seule action admissible peut fournir le maximum d'une composante. Une métrique `NULL` n'entre pas dans le maximum ; une mesure explicite égale à zéro reste admissible, mais ne peut pas à elle seule fournir une référence positive exploitable. Les codes régionaux sont ceux du COG français (dont Corse `94` et Réunion `04`). Hors France, ou sans attribution régionale vérifiée, le score régional est indisponible.
 
-`departmentRelativeScore` ne signifie donc pas « pollution actuelle » et ne
-remplace jamais le score global. Il est interdit de le transmettre à `T80(S)`,
-à la calibration locale de re-pollution, au ledger d'évaluation ou à un modèle
-de projection. La projection temporelle reçoit exclusivement le
-`combinedGlobalScore` global historique, puis applique exactement la formule de
-re-pollution existante.
+La comparaison Global/Région ne change pas les données ni les formules. Pour le modèle temporel, `S` est toujours le score historique régional calculé avec les références V3 de l'action. Il est interdit d'utiliser le score global comme entrée de `T80(S)` ou `P(t)`. Sans région ou sans référence positive, la projection reste indisponible, sans fallback national ni zéro fictif. Une observation réelle ultérieure conserve priorité et provenance ; elle n'est pas présentée comme une projection.
 
-Sans référence globale v2 positive, aucun ancien défaut d'unité différente
-n'est réutilisé : le score reste indisponible. La référence globale conserve
-la projection temporelle décrite ci-dessus.
+Sans référence globale V3 positive, aucun ancien défaut d'unité différente n'est réutilisé : la comparaison globale reste indisponible. La référence globale ne fournit jamais l'entrée du modèle temporel régional.
 Les polylines restent hors du rapprochement point/zone ; un spot ponctuel ne
 peut pas recolorer un parcours.
 

@@ -13,8 +13,10 @@ const global = {
   wasteSourceCount: 7,
   buttsSourceCount: 6,
 };
-const department = {
-  departmentName: "Ain",
+const region = {
+  countryCode: "FR",
+  regionCode: "01",
+  regionName: "Ain",
   wastePerVolunteer: 10,
   buttsPerVolunteer: 300,
   wasteSourceCount: 2,
@@ -23,7 +25,7 @@ const department = {
 };
 const references = {
   global,
-  departmentReferences: { "01": department },
+  regionalReferences: { "FR:01": region },
   formulaVersion: POLLUTION_SCORE_REFERENCE_FORMULA_VERSION,
 };
 
@@ -36,9 +38,9 @@ function snapshot(date = "2026-09-07") {
     version: MAP_POLLUTION_REFERENCES_VERSION,
     title: "Référence hebdomadaire du score pollution",
     payload: {
-      references: { global, departments: references.departmentReferences },
+      references: { global, regions: references.regionalReferences },
       formulaVersion: POLLUTION_SCORE_REFERENCE_FORMULA_VERSION,
-      source: "action_pollution_score_references_v2" as const,
+      source: "action_pollution_score_references_v3" as const,
       weekStart: date,
     },
     meta: {},
@@ -68,10 +70,10 @@ describe("pollution score reference snapshot V2", () => {
     expect(writeSnapshot).toHaveBeenCalledOnce();
     expect(first.snapshot.snapshotDate).toBe("2026-09-07");
     expect(first.snapshot.version).toBe(MAP_POLLUTION_REFERENCES_VERSION);
-    expect(first.snapshot.payload.source).toBe("action_pollution_score_references_v2");
+    expect(first.snapshot.payload.source).toBe("action_pollution_score_references_v3");
     expect(first.snapshot.payload.references).toEqual({
       global,
-      departments: references.departmentReferences,
+      regions: references.regionalReferences,
     });
     expect(first.snapshot.meta.population).toBe(
       "status=approved AND moderation_visibility=visible",
@@ -85,9 +87,9 @@ describe("pollution score reference snapshot V2", () => {
     });
 
     expect(snapshot.payload).toEqual({
-      references: { global, departments: references.departmentReferences },
+      references: { global, regions: references.regionalReferences },
       formulaVersion: POLLUTION_SCORE_REFERENCE_FORMULA_VERSION,
-      source: "action_pollution_score_references_v2",
+      source: "action_pollution_score_references_v3",
       weekStart: "2026-09-14",
     });
     expect(JSON.stringify(snapshot.payload)).not.toMatch(/"(?:actionId|score|color|projection)"/i);
@@ -108,7 +110,7 @@ describe("pollution score reference snapshot V2", () => {
     });
   });
 
-  it("reads one valid V6 payload and exposes global and department references", async () => {
+  it("reads one valid V6 payload and exposes global and region references", async () => {
     const loadFallback = vi.fn();
     const result = await loadPollutionScoreReferencesForMap({
       readSnapshot: async () => snapshot(),
@@ -118,7 +120,7 @@ describe("pollution score reference snapshot V2", () => {
     expect(result.source).toBe("weekly_snapshot");
     expect(result.references).toEqual({
       global,
-      departmentReferences: references.departmentReferences,
+      regionalReferences: references.regionalReferences,
       formulaVersion: POLLUTION_SCORE_REFERENCE_FORMULA_VERSION,
     });
     expect(loadFallback).not.toHaveBeenCalled();
@@ -165,7 +167,7 @@ describe("pollution score reference snapshot V2", () => {
         readSnapshot: async () => null,
         writeSnapshot,
       }),
-    ).rejects.toThrow("Aucune référence globale V2 valide");
+    ).rejects.toThrow("Aucune référence globale V3 valide");
     expect(writeSnapshot).not.toHaveBeenCalled();
   });
 

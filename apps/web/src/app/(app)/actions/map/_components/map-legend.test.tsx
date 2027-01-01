@@ -80,17 +80,17 @@ describe("MapLegend", () => {
     expect(markup).not.toContain("rounded-2xl border border-sky-100");
   });
 
-  it("explains the department reference without changing the canonical stops", () => {
+  it("explains the region reference without changing the canonical stops", () => {
     const markup = renderToStaticMarkup(
-      React.createElement(MapLegend, { scoreScope: "department" }),
+      React.createElement(MapLegend, { scoreScope: "region" }),
     );
 
-    expect(markup).toContain("Comparaison départementale");
+    expect(markup).toContain("Comparaison régionale");
     expect(markup).toContain(
-      "Les couleurs comparent le score d’une action à la référence de son département.",
+      "Les couleurs comparent le score d’une action à la référence de son région.",
     );
     expect(markup).toContain(
-      "Les seuils sont propres à chaque département. Comparez les actions d’un même département.",
+      "Les seuils sont propres à chaque région. Comparez les actions d’un même région.",
     );
     expect(markup).toContain("Détails de la légende");
     expect(markup).toContain("Lieu propre");

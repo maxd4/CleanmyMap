@@ -55,8 +55,8 @@ export function ActionPopupContentActionLead({
         <div className="grid gap-2 sm:grid-cols-3">
           <div>
             <p className="cmm-text-caption font-black uppercase tracking-[0.12em] text-slate-500">
-              {scoreScope === "department"
-                ? "Référence départementale"
+              {scoreScope === "region"
+                ? "Référence régionale"
                 : "Pollution constatée avant l'action"}
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-50">
@@ -79,7 +79,7 @@ export function ActionPopupContentActionLead({
           </div>
           <div>
             <p className="cmm-text-caption font-black uppercase tracking-[0.12em] text-slate-500">
-              {scoreScope === "department"
+              {scoreScope === "region"
                 ? "Score relatif"
                 : isDisplayedProjection
                   ? "Estimation de la pollution"
@@ -94,7 +94,7 @@ export function ActionPopupContentActionLead({
           color={color}
           score={displayedScore}
           scoreLoading={scoreLoading}
-          label={scoreScope === "department" ? "Département" : isDisplayedProjection ? "Estimation" : "Observé"}
+          label={scoreScope === "region" ? "Région" : isDisplayedProjection ? "Estimation" : "Observé"}
         />
       </div>
     </>
@@ -115,8 +115,8 @@ export function ActionPopupContentActionScoreDetails({
   wasteScore,
   buttsScore,
   wasteMeasurement,
-  departmentScore,
-  departmentName,
+  regionScore,
+  regionName,
 }: ActionPopupContentActionHeaderProps) {
   return (
     <>
@@ -135,8 +135,8 @@ export function ActionPopupContentActionScoreDetails({
         score={score}
         wasteScore={wasteScore}
         buttsScore={buttsScore}
-        departmentScore={departmentScore}
-        departmentName={departmentName}
+        regionScore={regionScore}
+        regionName={regionName}
         wasteMeasurement={wasteMeasurement}
       />
     </>
@@ -169,11 +169,11 @@ function ActionPopupContentActionScoreNotice({
         {scoreLoading
           ? scoreUnavailableReason ?? "Référence du score en cours de chargement"
           : scoreUnavailable
-          ? scoreUnavailableReason ?? (scoreScope === "department"
-            ? "Référence départementale insuffisante pour comparer cette action"
+          ? scoreUnavailableReason ?? (scoreScope === "region"
+            ? "Référence régionale insuffisante pour comparer cette action"
             : "Référence globale V2 indisponible pour comparer cette action")
-          : scoreScope === "department"
-          ? "Score comparé aux actions du département"
+          : scoreScope === "region"
+          ? "Score comparé aux actions du région"
           : isDisplayedProjection
           ? "Estimation à partir des dernières données disponibles"
           : scopedCurrentPlaceState?.scoreKind === "unavailable"
@@ -194,15 +194,15 @@ function ActionPopupContentActionReferences({
   globalScore,
   wasteScore,
   buttsScore,
-  departmentScore,
-  departmentName,
+  regionScore,
+  regionName,
   wasteMeasurement,
 }: Pick<
   ActionPopupContentActionHeaderProps,
-  | "score" | "globalScore" | "wasteScore" | "buttsScore" | "departmentScore" | "departmentName"
+  | "score" | "globalScore" | "wasteScore" | "buttsScore" | "regionScore" | "regionName"
   | "wasteMeasurement"
 >) {
-  const disclosesEstimatedWaste = shouldDiscloseEstimatedWaste(wasteMeasurement, globalScore?.wasteScore, departmentScore?.wasteScore);
+  const disclosesEstimatedWaste = shouldDiscloseEstimatedWaste(wasteMeasurement, globalScore?.wasteScore, regionScore?.wasteScore);
   return (
     <div
         className="grid gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/85 p-3 dark:border-slate-800 dark:bg-slate-900/45 sm:grid-cols-2"
@@ -221,27 +221,23 @@ function ActionPopupContentActionReferences({
         </div>
         <div className="space-y-2">
           <p className="cmm-text-caption font-black uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
-            Comparaison départementale
+            Comparaison régionale
           </p>
-          {departmentScore?.score !== null && departmentScore?.score !== undefined ? (
+          {regionScore?.score !== null && regionScore?.score !== undefined ? (
             <div className="space-y-1 cmm-text-small font-semibold text-slate-700 dark:text-slate-200">
-              <p>Déchets {formatScorePercent(Math.round(departmentScore.wasteScore ?? 0))}</p>
-              <p>Mégots {formatScorePercent(Math.round(departmentScore.buttsScore ?? 0))}</p>
-              <p>Score relatif {formatScorePercent(Math.round(departmentScore.score))}</p>
-              <p>Référence {departmentName ?? "département"}</p>
+              <p>Déchets {formatScorePercent(Math.round(regionScore.wasteScore ?? 0))}</p>
+              <p>Mégots {formatScorePercent(Math.round(regionScore.buttsScore ?? 0))}</p>
+              <p>Score relatif {formatScorePercent(Math.round(regionScore.score))}</p>
+              <p>Référence {regionName ?? "région"}</p>
               {disclosesEstimatedWaste ? <EstimatedWasteScoreNotice /> : null}
             </div>
           ) : (
             <div className="space-y-1 cmm-text-small font-semibold text-slate-600 dark:text-slate-300">
               <p>
-                {departmentScore?.availability === "department_insufficient_data"
-                  ? "Données départementales insuffisantes"
-                  : "Comparaison départementale indisponible"}
+                Comparaison régionale indisponible
               </p>
               <p>
-                {departmentScore?.availability === "department_insufficient_data"
-                  ? "Au moins deux actions éligibles sont nécessaires."
-                  : "Aucune référence départementale disponible."}
+                Aucune référence régionale disponible.
               </p>
             </div>
           )}
@@ -253,9 +249,9 @@ function ActionPopupContentActionReferences({
 function shouldDiscloseEstimatedWaste(
   measurement: ActionPopupContentActionHeaderProps["wasteMeasurement"],
   globalWasteScore: number | null | undefined,
-  departmentWasteScore: number | null | undefined,
+  regionWasteScore: number | null | undefined,
 ): boolean {
-  return (globalWasteScore != null || departmentWasteScore != null) &&
+  return (globalWasteScore != null || regionWasteScore != null) &&
     measurement?.massKnown === true &&
     isVisualWasteEstimate(measurement.method);
 }

@@ -55,7 +55,7 @@ export function ActionPopupContentHeader({
   currentPlaceState = null, scoreScope = "global", scoreUnavailable = false,
   scoreMethod = "maximum",
   scoreUnavailableReason = null,
-  globalScore = null, departmentScore = null, departmentName = null,
+  globalScore = null, regionScore = null, regionName = null,
   hasQuantifiedPollutionScore = true,
   compact = false,
 }: ActionPopupContentHeaderProps) {
@@ -93,8 +93,8 @@ export function ActionPopupContentHeader({
           wasteScore={wasteScore}
           buttsScore={buttsScore}
           globalScore={globalScore}
-          departmentScore={departmentScore}
-          departmentName={departmentName}
+          regionScore={regionScore}
+          regionName={regionName}
           placeType={placeType}
           quality={quality}
           geometryLabel={geometryLabel}
@@ -129,8 +129,8 @@ export function ActionPopupContentHeader({
         scoreUnavailable={scoreUnavailable}
         scoreUnavailableReason={scoreUnavailableReason}
         globalScore={globalScore}
-        departmentScore={departmentScore}
-        departmentName={departmentName}
+        regionScore={regionScore}
+        regionName={regionName}
         displayedScore={model.displayedScore}
         displayedScoreLabel={model.displayedScoreLabel}
         displayedDate={model.displayedDate}

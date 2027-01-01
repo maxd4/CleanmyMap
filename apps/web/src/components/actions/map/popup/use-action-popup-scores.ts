@@ -45,7 +45,7 @@ type UseActionPopupScoresResult = {
   scoreUnavailable: boolean;
   scoreUnavailableReason: string | null;
   globalScore: ScopedActionPollutionScore | null;
-  departmentScore: ScopedActionPollutionScore | null;
+  regionScore: ScopedActionPollutionScore | null;
 };
 
 export function useActionPopupScores({
@@ -109,11 +109,11 @@ export function useActionPopupScores({
         : null,
     [currentPlaceState, displayMode, item, references, scoreMethod],
   );
-  const departmentActionScore = useMemo(
+  const regionActionScore = useMemo(
     () =>
       mapItemType(item) === "action"
         ? resolveActionPollutionScore(item, references, {
-            scope: "department",
+            scope: "region",
             displayMode,
             currentPlaceState,
             method: scoreMethod,
@@ -121,8 +121,8 @@ export function useActionPopupScores({
         : null,
     [currentPlaceState, displayMode, item, references, scoreMethod],
   );
-  const scopedActionScore = scoreScope === "department"
-    ? departmentActionScore
+  const scopedActionScore = scoreScope === "region"
+    ? regionActionScore
     : globalActionScore;
   const isAction = mapItemType(item) === "action";
   const colorReason = resolveActionColorReason(item, references, {
@@ -151,7 +151,7 @@ export function useActionPopupScores({
     scoreUnavailable: isScoreUnavailable,
     scoreUnavailableReason: colorReason ? ACTION_COLOR_REASON_LABELS[colorReason] : null,
     globalScore: globalActionScore,
-    departmentScore: departmentActionScore,
+    regionScore: regionActionScore,
   };
 }
 
@@ -179,7 +179,7 @@ function resolveHistoricalScore({ isScoreUnavailable, scoreScope, scopedActionSc
   isAction: boolean;
   pollutionScores: ReturnType<typeof computePollutionScores>;
 }) {
-  if (isScoreUnavailable || scoreScope === "department") return null;
+  if (isScoreUnavailable || scoreScope === "region") return null;
   return scopedActionScore?.historicalScore ?? (isAction ? null : pollutionScores.severityScore);
 }
 
@@ -192,6 +192,6 @@ function resolveScoreSourceLabel({ hasPollution, scoreLoading, isScoreUnavailabl
 }) {
   if (!hasPollution) return "Aucun calcul nécessaire";
   if (scoreLoading) return "Chargement de la référence globale";
-  if (isScoreUnavailable) return scoreScope === "department" ? "Score départemental indisponible" : "Score global indisponible";
+  if (isScoreUnavailable) return scoreScope === "region" ? "Score régional indisponible" : "Score global indisponible";
   return error ? "Référence locale" : "Référence terrain";
 }
