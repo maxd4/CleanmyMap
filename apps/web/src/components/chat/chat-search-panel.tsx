@@ -100,7 +100,7 @@ export function ChatSearchPanel({
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className={`break-words text-xs font-bold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-                        {result.author.displayName} <span className="font-normal text-slate-500">@{result.author.handle}</span>
+                        {result.author.displayName} <span className="font-normal text-slate-500">@{result.author.handle}</span>{result.author.previousHandle ? <span className="ml-1 font-normal text-slate-400">[ex {result.author.previousHandle}]</span> : null}
                       </span>
                       <time className="shrink-0 text-[10px] text-slate-500" dateTime={result.createdAt}>
                         {formatDistanceToNow(new Date(result.createdAt), { locale: fr, addSuffix: true })}

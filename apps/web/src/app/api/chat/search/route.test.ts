@@ -342,7 +342,7 @@ describe("GET /api/chat/search", () => {
     expect(result?.excerpt).toBe("Relais important");
     expect(result?.messageKind).toBe("message");
     expect(result?.topicId).toBe("relais_associatif");
-    expect(result?.author).toEqual({ displayName: "Alex", handle: "alex", avatarUrl: null });
+    expect(result?.author).toEqual({ displayName: "Alex", handle: "alex", previousHandle: null, avatarUrl: null });
     expect(supabaseMock.calls.ilike).toHaveBeenCalledWith("content", "%important%");
   });
 

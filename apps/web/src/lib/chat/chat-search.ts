@@ -12,6 +12,7 @@ export type ChatSearchResult = {
   author: {
     displayName: string;
     handle: string;
+    previousHandle?: string | null;
     avatarUrl: string | null;
   };
   createdAt: string;

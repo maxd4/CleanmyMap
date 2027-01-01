@@ -26,6 +26,7 @@ import {
 } from "@/lib/chat/chat-search";
 import { isChatMessageKind, type ChatMessageKind } from "@/lib/chat/announcements";
 import { parseChatTopicIdForChannel } from "@/lib/chat/topics";
+import { resolveActivePreviousHandle } from "@/lib/profiles";
 import { loadChatAccessContext } from "../route.data";
 import {
   parseArrondissement,
@@ -45,10 +46,14 @@ type SearchMessageRow = {
     display_name: string | null;
     handle: string | null;
     avatar_url: string | null;
+    previous_handle?: string | null;
+    previous_handle_expires_at?: string | null;
   } | Array<{
     display_name: string | null;
     handle: string | null;
     avatar_url: string | null;
+    previous_handle?: string | null;
+    previous_handle_expires_at?: string | null;
   }> | null;
 };
 
@@ -58,7 +63,7 @@ type SearchQueryResult = PromiseLike<{
 }>;
 
 const searchSelect =
-  "id, created_at, content, channel_type, topic_id, message_kind, sender:profiles!sender_id(display_name, handle, avatar_url)";
+  "id, created_at, content, channel_type, topic_id, message_kind, sender:profiles!sender_id(display_name, handle, avatar_url, previous_handle, previous_handle_expires_at)";
 
 async function runSearchQuery(query: SearchQueryResult): Promise<SearchMessageRow[]> {
   const { data, error } = await query;
@@ -78,6 +83,7 @@ function toSearchResult(row: SearchMessageRow, query: string): ChatSearchResult 
       displayName: sender?.display_name?.trim() || "Membre",
       handle: sender?.handle?.trim() || "membre",
       avatarUrl: sender?.avatar_url ?? null,
+      previousHandle: resolveActivePreviousHandle({ previousHandle: sender?.previous_handle, expiresAt: sender?.previous_handle_expires_at }),
     },
     createdAt: row.created_at,
     channelType: row.channel_type,
