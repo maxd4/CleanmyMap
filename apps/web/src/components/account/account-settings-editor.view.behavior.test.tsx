@@ -16,10 +16,8 @@ afterEach(() => {
 });
 
 const requestCookieConsentPreferencesMock = vi.hoisted(() => vi.fn());
-const clerkMock = vi.hoisted(() => ({ openUserProfile: vi.fn() }));
-
 vi.mock("@clerk/nextjs", () => ({
-  useClerk: () => ({ openUserProfile: clerkMock.openUserProfile }),
+  useReverification: (callback: (...args: unknown[]) => unknown) => callback,
 }));
 vi.mock("@/components/auth/clerk-account-user-button", () => ({
   ClerkAccountUserButton: () => <button type="button" aria-label="user-account">User account</button>,
@@ -93,6 +91,7 @@ const copy: AccountSettingsCopy = {
   security: "Security",
   securityDescription: "Security description",
   clerkSecurity: "Clerk security",
+  contactSupport: "Contact CleanMyMap",
   publicProfile: "CleanMyMap profile",
   privacy: "Privacy policy",
   deletion: "Delete account",
@@ -186,12 +185,14 @@ function buttonWithText(renderer: ReactTestRenderer, text: string): ReactTestIns
 }
 
 describe("AccountSettingsView rendered behavior", () => {
-  it("opens Clerk security directly and gives the modal a route back to the CleanMyMap profile", () => {
+  it("keeps Clerk security instructions in settings while the account menu owns direct Clerk access", () => {
     const renderer = renderView();
-    const button = buttonWithText(renderer, copy.clerkSecurity);
+    const securitySection = renderer.root.findAllByType("section").find((section) =>
+      section.findAllByType("h2").some((heading) => textContent(heading) === copy.security),
+    );
 
-    expect(button.props.type).toBe("button");
-    expect(button.props["aria-haspopup"]).toBe("dialog");
+    expect(textContent(securitySection)).toContain(copy.clerkSecurity);
+    expect(securitySection?.findAllByType("button").some((button) => textContent(button) === copy.clerkSecurity)).toBe(false);
   });
 
   it("renders all sensitive account sections and observable save/error statuses", () => {

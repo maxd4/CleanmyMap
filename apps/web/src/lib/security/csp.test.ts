@@ -110,6 +110,7 @@ describe("CSP report-only contract", () => {
     expect(directives.get("script-src")).not.toContain("'unsafe-inline'");
     expect(directives.has("report-uri")).toBe(false);
     expect(directives.get("script-src")).toContain("https://va.vercel-scripts.com");
+    expect(directives.get("script-src")).toContain("https://eu-assets.i.posthog.com");
     expect(directives.get("connect-src")).toEqual(
       expect.arrayContaining([
         "https://eu.i.posthog.com",
@@ -162,6 +163,27 @@ describe("CSP report-only contract", () => {
     expect(directives.get("script-src")).toContain("https://tenant.clerk.com");
     expect(directives.get("frame-src")).toContain("https://tenant.clerk.com");
     expect(directives.get("img-src")).toContain("https://project.supabase.co");
+  });
+
+  it("allows only the regional PostHog asset host to load scripts", () => {
+    const eu = parsePolicy(
+      buildContentSecurityPolicyReportOnly({ NEXT_PUBLIC_POSTHOG_REGION: "eu" }),
+    );
+    const us = parsePolicy(
+      buildContentSecurityPolicyReportOnly({ NEXT_PUBLIC_POSTHOG_REGION: "us" }),
+    );
+    const custom = parsePolicy(
+      buildContentSecurityPolicyReportOnly({
+        NEXT_PUBLIC_POSTHOG_HOST: "https://analytics.example.test",
+      }),
+    );
+
+    expect(eu.get("script-src")).toContain("https://eu-assets.i.posthog.com");
+    expect(eu.get("script-src")).not.toContain("https://us-assets.i.posthog.com");
+    expect(us.get("script-src")).toContain("https://us-assets.i.posthog.com");
+    expect(us.get("script-src")).not.toContain("https://eu-assets.i.posthog.com");
+    expect(custom.get("script-src")).not.toContain("https://eu-assets.i.posthog.com");
+    expect(custom.get("script-src")).not.toContain("https://us-assets.i.posthog.com");
   });
 
   it("keeps the production Clerk origin explicitly allowlisted", () => {

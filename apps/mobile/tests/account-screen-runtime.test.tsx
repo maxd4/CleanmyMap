@@ -118,7 +118,7 @@ describe('mobile account screen runtime', () => {
     state.updateMobileActivityStatus.mockReset().mockResolvedValue({ activityStatus: 'inactive' })
     state.updateMobileDisplayNameMode.mockReset().mockResolvedValue({ displayNameMode: 'pseudo', displayName: 'ada' })
     state.updateMobileNotificationPreferences.mockReset().mockResolvedValue({ informationalEnabled: false, actionRemindersEnabled: true, mutedInformationActionIds: [] })
-    state.prepareMobileAccountErasureRequest.mockReset().mockResolvedValue({ token: 'challenge-token', expiresAt: '2027-01-01T00:10:00.000Z', operation: 'account_erasure_request' })
+    state.prepareMobileAccountErasureRequest.mockReset().mockResolvedValue({ token: 'challenge-token', expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(), operation: 'account_erasure_request' })
     state.confirmMobileAccountErasureRequest.mockReset().mockResolvedValue({ status: 'queued', requestId: 'deletion-1', notificationStatus: 'sent', deletionProcessed: false, message: 'Demande enregistrée.' })
     state.cancelMobileAccountErasureRequest.mockReset().mockResolvedValue({ cancelled: true, requestId: 'deletion-1', deletionProcessed: false })
     state.reverify.mockReset().mockImplementation((operation: () => Promise<unknown>) => operation)
@@ -206,7 +206,10 @@ describe('mobile account screen runtime', () => {
     expect(renderer.root.findAll((node) => textContent(node).includes('rapports générés'))).not.toHaveLength(0)
     await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress'); await settle() })
     expect(erasureModals.filter((modal) => testProp<boolean>(modal, 'visible') === true)).toHaveLength(1)
-    expect(erasureModals.map((modal) => testProp<boolean>(modal, 'visible'))).toEqual([false, true])
+    const confirmationModal = erasureModals.find((modal) =>
+      modal.findAll((node) => testProp<string>(node, 'accessibilityLabel') === 'Phrase de confirmation').length > 0,
+    )
+    expect(confirmationModal ? testProp<boolean>(confirmationModal, 'visible') : false).toBe(true)
     const confirmationInput = renderer.root.findByProps({ accessibilityLabel: 'Phrase de confirmation' })
     expect(testProp<boolean>(confirmationInput, 'autoFocus') === true).toBe(false)
     expect(state.prepareMobileAccountErasureRequest).toHaveBeenCalledOnce()

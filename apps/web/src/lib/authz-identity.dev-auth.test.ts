@@ -16,6 +16,7 @@ import { getDevAuthBypassSession } from "./authz-identity";
 describe("getDevAuthBypassSession", () => {
   beforeEach(() => {
     vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("HOSTNAME", "localhost");
     mocks.headers.mockResolvedValue(new Headers({ host: "localhost:3000" }));
     mocks.auth.mockResolvedValue({ userId: null });
   });

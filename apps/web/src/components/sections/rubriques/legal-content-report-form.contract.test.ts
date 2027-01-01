@@ -5,7 +5,7 @@ const form = readFileSync(new URL("./legal-content-report-form.tsx", import.meta
 
 describe("legal content report form anti-spam contract", () => {
   it("sends the form start time instead of the click time", () => {
-    expect(form).toContain('import { useEffect, useRef, useState } from "react";');
+    expect(form).toContain('import { useEffect, useRef, useState, useSyncExternalStore } from "react";');
     expect(form).toMatch(/useEffect\(\(\) => \{\s*formStartedAt\.current = Date\.now\(\);\s*\}, \[\]\);/);
     expect(form).toContain("submittedAt: formStartedAt.current ?? Date.now(),");
     expect(form).not.toContain("submittedAt: Date.now(),");

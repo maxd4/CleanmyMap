@@ -69,7 +69,7 @@ describe("HomeFooter behavior", () => {
     expect(host.querySelector('a[href="mailto:contact@cleanmymap.fr"]')).not.toBeNull();
     expect(host.querySelector('a[href="https://instagram.com/cleanmymap.fr"]')).not.toBeNull();
     expect(host.querySelector('a[href="https://github.com/maxd4/CleanMyMap"]')?.getAttribute("target")).toBe("_blank");
-    expect(host.querySelector('nav[aria-label="Liens légaux"]')).not.toBeNull();
+    expect(host.querySelector('nav[aria-label="Liens du site et informations légales"]')).not.toBeNull();
     const mobileInformation = host.querySelector(
       'nav[aria-label="Informations légales et préférences cookies"]',
     );

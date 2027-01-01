@@ -32,6 +32,7 @@ import {
 } from "./deferred-global-chrome";
 import { RootLayoutChrome } from "./root-layout-chrome";
 import { HomeFooter } from "@/components/accueil/accueil-footer";
+import { SitePreferencesProvider } from "@/components/ui/site-preferences-provider";
 import { readFileSync } from "node:fs";
 
 describe("global chrome on onboarding", () => {
@@ -42,7 +43,11 @@ describe("global chrome on onboarding", () => {
   });
 
   it("keeps the semantic global footer in the server tree", () => {
-    const markup = renderToStaticMarkup(<HomeFooter />);
+    const markup = renderToStaticMarkup(
+      <SitePreferencesProvider initialLocale="fr">
+        <HomeFooter />
+      </SitePreferencesProvider>,
+    );
 
     expect(markup).toContain("<footer");
     expect(markup).toContain('href="/mentions-legales"');

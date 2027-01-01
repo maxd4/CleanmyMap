@@ -66,21 +66,21 @@ describe("desktop ribbon control geometry", () => {
   it("aligns first-level menus, notification, profile and account controls only on desktop", () => {
     const menusSource = readSource("app-navigation-ribbon-menus.tsx");
     const notificationSource = readSource("notification-bell.tsx");
-    const accountSource = readSource("../account/account-identity-chip.tsx");
+    const accountSource = readSource("../account/account-identity-chip-menus.tsx");
     const ribbonAccountSource = readSource("app-navigation-ribbon-account.tsx");
 
     expect(menusSource.match(/xl:h-10/g)).toHaveLength(2);
     expect(notificationSource).toContain("xl:h-10 xl:w-10");
     expect(accountSource).toContain("min-[1440px]:h-10 min-[1440px]:min-h-0");
-    expect(ribbonAccountSource).toContain("xl:h-10 xl:py-0");
-    expect(ribbonAccountSource).toContain("xl:h-8 xl:w-8");
+    expect(ribbonAccountSource).toContain("xl:h-10 xl:min-h-0");
+    expect(ribbonAccountSource).toContain("h-8 w-8 shrink-0");
   });
 
   it("makes the right control zone shrinkable while compacting labels below xl", () => {
     const shellSource = readSource("app-navigation-ribbon-shell.tsx");
     const menusSource = readSource("app-navigation-ribbon-menus.tsx");
     const accountSource = readSource("app-navigation-ribbon-account.tsx");
-    const identitySource = readSource("../account/account-identity-chip.tsx");
+    const identitySource = readSource("../account/account-identity-chip-menus.tsx");
     const accountGroup = shellSource.match(
       /className="([^\"]*xl:col-start-3[^\"]*)"/,
     )?.[1];
@@ -97,7 +97,8 @@ describe("desktop ribbon control geometry", () => {
     expect(menusSource).toContain("xl:h-10");
     expect(menusSource).not.toContain("lg:w-auto");
     expect(menusSource).not.toContain("lg:px-3");
-    expect(accountSource).toContain('showDetails ? "block" : "hidden min-[1440px]:block"');
+    expect(accountSource).toContain("data-navigation-account-full-name");
+    expect(accountSource).toContain("<MobileAccountMenuView");
     expect(identitySource).toContain("min-[1440px]:w-auto min-[1440px]:min-w-0");
   });
 

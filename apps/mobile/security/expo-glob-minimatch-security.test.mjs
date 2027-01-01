@@ -19,22 +19,22 @@ function assertGlobVersions(lockfile) {
         || /^node_modules\/(eslint-plugin-(import|jsx-a11y|react)|eslint|@eslint\/(config-array|eslintrc))\/node_modules\/minimatch$/.test(packagePath);
       const isExpoFingerprint = packagePath === "node_modules/@expo/fingerprint/node_modules/minimatch";
       if (isExpoFingerprint) {
-        assert.equal(packageInfo.version, "11.0.10", packagePath);
+        assert.equal(packageInfo.version, "11.0.25", packagePath);
       } else if (isLegacyEslintConsumer) {
         assert.equal(packageInfo.version, "3.1.5", packagePath);
       } else {
-        assert.equal(packageInfo.version, "11.0.10", packagePath);
+        assert.equal(packageInfo.version, "11.0.25", packagePath);
       }
     }
   }
 }
 
 function assertWebSocketVersions(lockfile) {
-  assert.equal(lockfile.packages["node_modules/ws"].version, "8.23.0");
-  assert.equal(lockfile.packages["node_modules/react-native/node_modules/ws"].version, "7.5.14");
+  assert.equal(lockfile.packages["node_modules/ws"].version, "8.23.4");
+  assert.equal(lockfile.packages["node_modules/react-native/node_modules/ws"].version, "7.5.16");
   for (const [packagePath, packageInfo] of Object.entries(lockfile.packages)) {
     if (packagePath === "node_modules/ws" || packagePath.endsWith("/node_modules/ws")) {
-      assert.ok(["7.5.14", "8.23.0"].includes(packageInfo.version), `${packagePath} resolved ${packageInfo.version}`);
+      assert.ok(["7.5.16", "8.23.4"].includes(packageInfo.version), `${packagePath} resolved ${packageInfo.version}`);
     }
   }
 }
@@ -44,23 +44,23 @@ test("pins the Expo and Sentry glob/minimatch chains to patched versions", async
   const lockfile = JSON.parse(fs.readFileSync(path.join(repositoryRoot, "package-lock.json"), "utf8"));
 
   assert.deepEqual(rootPackage.overrides.glob, {
-    ".": "^14.0.6",
-    minimatch: "^11.0.8",
+    ".": "14.0.9",
+    minimatch: "^11.0.25",
   });
-  assert.equal(rootPackage.overrides.minimatch, "11.0.10");
+  assert.equal(rootPackage.overrides.minimatch, "11.0.25");
   assert.equal(rootPackage.overrides["minimatch@^3.0.0"]["."], "3.1.5");
   assert.equal(rootPackage.overrides["minimatch@^3.0.0"]["brace-expansion"], "1.1.21");
-  assert.equal(rootPackage.overrides["@stryker-mutator/core@10.1.1"].minimatch, "11.0.10");
-  assert.equal(rootPackage.overrides["test-exclude@8.0.0"].minimatch, "11.0.10");
-  assert.equal(rootPackage.overrides["minimatch@^11.0.0"], "11.0.10");
-  assert.equal(lockfile.packages["node_modules/glob"].version, "14.0.7");
+  assert.equal(rootPackage.overrides["@stryker-mutator/core@10.1.1"].minimatch, "11.0.25");
+  assert.equal(rootPackage.overrides["test-exclude@8.0.0"].minimatch, "11.0.25");
+  assert.equal(rootPackage.overrides["minimatch@^11.0.0"], "11.0.25");
+  assert.equal(lockfile.packages["node_modules/glob"].version, "14.0.9");
   assert.equal(lockfile.packages["node_modules/minimatch/node_modules/brace-expansion"].version, "1.1.21");
   const viemPackagePath = rootRequire.resolve("viem/package.json");
   const viemRequire = createRequire(viemPackagePath);
   const viemWsPath = viemRequire.resolve("ws/package.json");
-  assert.equal(JSON.parse(fs.readFileSync(viemWsPath, "utf8")).version, "8.23.0");
+  assert.equal(JSON.parse(fs.readFileSync(viemWsPath, "utf8")).version, "8.23.4");
   const viemWsLockPath = path.relative(repositoryRoot, path.dirname(viemWsPath)).split(path.sep).join("/");
-  assert.equal(lockfile.packages[viemWsLockPath].version, "8.23.0");
+  assert.equal(lockfile.packages[viemWsLockPath].version, "8.23.4");
   const rootMinimatchVersion = lockfile.packages["node_modules/minimatch"].version;
   assert.ok(rootMinimatchVersion === "3.1.5" || Number(rootMinimatchVersion.split(".")[2]) >= 8);
   const legacyMinimatchPath = rootRequire.resolve("minimatch/package.json");
@@ -88,7 +88,7 @@ test("pins the Expo and Sentry glob/minimatch chains to patched versions", async
     const consumerRequire = createRequire(consumerPkg);
     const globPkgPath = consumerRequire.resolve("glob/package.json");
     const globPkg = JSON.parse(fs.readFileSync(globPkgPath, "utf8"));
-    assert.equal(globPkg.version, "14.0.7", `${consumer} -> glob`);
+    assert.equal(globPkg.version, "14.0.9", `${consumer} -> glob`);
 
     const globRequire = createRequire(globPkgPath);
     const minimatchPkg = JSON.parse(fs.readFileSync(globRequire.resolve("minimatch/package.json"), "utf8"));
@@ -98,13 +98,13 @@ test("pins the Expo and Sentry glob/minimatch chains to patched versions", async
   const fingerprintPackage = rootRequire.resolve("@expo/fingerprint/package.json");
   const fingerprintRequire = createRequire(fingerprintPackage);
   const fingerprintMinimatchPath = fingerprintRequire.resolve("minimatch/package.json");
-  assert.equal(JSON.parse(fs.readFileSync(fingerprintMinimatchPath, "utf8")).version, "11.0.10");
+  assert.equal(JSON.parse(fs.readFileSync(fingerprintMinimatchPath, "utf8")).version, "11.0.25");
   const fingerprint = fingerprintRequire(".");
   const { isIgnoredPath, isIgnoredPathWithMatchObjects } = fingerprintRequire("./build/utils/Path.js");
   const strykerPackage = rootRequire.resolve("@stryker-mutator/core/package.json");
   const strykerRequire = createRequire(strykerPackage);
   const minimatch11 = strykerRequire("minimatch");
-  assert.equal(JSON.parse(fs.readFileSync(strykerRequire.resolve("minimatch/package.json"), "utf8")).version, "11.0.10");
+  assert.equal(JSON.parse(fs.readFileSync(strykerRequire.resolve("minimatch/package.json"), "utf8")).version, "11.0.25");
   const minimatch11IgnoreObjects = fingerprint.DEFAULT_IGNORE_PATHS.map((pattern) => new minimatch11.Minimatch(pattern, { dot: true }));
   assert.equal(isIgnoredPath("apps/mobile/android/build/outputs/app.apk", fingerprint.DEFAULT_IGNORE_PATHS), true);
   assert.equal(isIgnoredPath("apps/mobile/src/index.ts", fingerprint.DEFAULT_IGNORE_PATHS), false);

@@ -59,7 +59,10 @@ pas à partir d'une allowlist générique :
   pour Realtime et la même origine pour les images Storage ;
 - Sentry : origine extraite de `NEXT_PUBLIC_SENTRY_DSN` ;
 - PostHog : `NEXT_PUBLIC_POSTHOG_HOST` ou la région EU/US du contrat existant,
-  plus l'hôte d'assets régional utilisé par `posthog-js` ;
+  plus l'hôte d'assets régional utilisé par `posthog-js` dans `connect-src` et
+  `script-src`. Cet hôte n'est ajouté à `script-src` que pour l'API PostHog
+  régionale officielle correspondante ; une API personnalisée n'ouvre pas les
+  hôtes d'assets EU/US ;
 - Vercel Analytics et Speed Insights : `https://va.vercel-scripts.com` pour
   les scripts ; leurs endpoints `/_vercel/...` restent same-origin ;
 - Stripe : `js.stripe.com`/origines Stripe nécessaires aux composants Clerk,
@@ -83,6 +86,28 @@ ajoutée dans l'owner `csp.ts`, avec un test ciblé et une justification dans ce
 document. Les tests prouvent la forme de la policy et ses dérivations
 build-time ; ils ne prouvent pas à eux seuls l'absence de violation dans tous
 les navigateurs ou toutes les configurations Vercel.
+
+### Qualification des rapports Sentry
+
+Pour examiner des violations, rechercher les issues CSP récentes du projet Web
+et lire un événement représentatif de chaque groupe. Comparer sa disposition,
+la directive effective, l'URI bloquée, l'URL de document, le navigateur,
+l'environnement et la release à la policy réellement servie et au code de la
+release concernée. Les compteurs de la recherche sont bornés par sa fenêtre ;
+ils ne doivent pas être présentés comme des totaux historiques.
+
+Une disposition `report` confirme un rapport sous la policy Report-Only, pas un
+blocage du navigateur. Une source same-origin déjà couverte par `'self'`, un
+script d'extension ou une source tierce non appelée par l'application ne
+justifie pas à elle seule une ouverture CSP. En cas d'écart confirmé dans un
+parcours voulu, ajouter l'origine exacte à son owner, écrire un test de policy
+et documenter le consommateur. Ne pas ajouter `'unsafe-inline'`, `'unsafe-eval'`,
+un wildcard ou une famille d'hôtes pour faire disparaître un groupe Sentry.
+
+Cette qualification a confirmé que `posthog-js` peut charger son script de
+surveys depuis l'hôte d'assets de sa région après consentement analytics.
+L'origine était déjà présente dans `connect-src` mais absente de `script-src`;
+le contrat et le test ciblé couvrent désormais les deux régions officielles.
 
 ## EXIT CONDITION — sortie du Report-Only
 

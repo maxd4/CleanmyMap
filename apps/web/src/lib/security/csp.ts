@@ -19,6 +19,8 @@ type CspEnvironment = {
 
 const POSTHOG_EU_HOST = "https://eu.i.posthog.com";
 const POSTHOG_US_HOST = "https://us.i.posthog.com";
+const POSTHOG_EU_ASSETS_HOST = "https://eu-assets.i.posthog.com";
+const POSTHOG_US_ASSETS_HOST = "https://us-assets.i.posthog.com";
 const VERCEL_SCRIPT_ORIGIN = "https://va.vercel-scripts.com";
 
 function inlineScriptHash(script: string): string {
@@ -177,21 +179,26 @@ function websocketOrigin(origin: string): string | undefined {
   }
 }
 
-function postHogOrigins(environment: CspEnvironment): string[] {
+function postHogSources(environment: CspEnvironment): {
+  connect: string[];
+  scripts: string[];
+} {
   const apiOrigin =
     parseHttpOrigin(environment.NEXT_PUBLIC_POSTHOG_HOST) ??
     (environment.NEXT_PUBLIC_POSTHOG_REGION === "us"
       ? POSTHOG_US_HOST
       : POSTHOG_EU_HOST);
+  const assetOrigin =
+    apiOrigin === POSTHOG_EU_HOST
+      ? POSTHOG_EU_ASSETS_HOST
+      : apiOrigin === POSTHOG_US_HOST
+        ? POSTHOG_US_ASSETS_HOST
+        : undefined;
 
-  const origins = [apiOrigin];
-  if (apiOrigin === POSTHOG_EU_HOST) {
-    origins.push("https://eu-assets.i.posthog.com");
-  }
-  if (apiOrigin === POSTHOG_US_HOST) {
-    origins.push("https://us-assets.i.posthog.com");
-  }
-  return origins;
+  return {
+    connect: [apiOrigin, ...(assetOrigin ? [assetOrigin] : [])],
+    scripts: assetOrigin ? [assetOrigin] : [],
+  };
 }
 
 function configuredClerkOrigins(environment: CspEnvironment): string[] {
@@ -214,14 +221,15 @@ function buildSources(environment: CspEnvironment): Record<string, string[]> {
   const sentryCspReportEndpoint = buildSentryCspReportEndpoint(
     environment.NEXT_PUBLIC_SENTRY_DSN,
   );
-  const postHog = postHogOrigins(environment);
-  const connectSources = [...STATIC_CONNECT_SOURCES, ...postHog];
+  const postHog = postHogSources(environment);
+  const connectSources = [...STATIC_CONNECT_SOURCES, ...postHog.connect];
   const imageSources = [...STATIC_IMAGE_SOURCES];
   const scriptSources = [
     "'self'",
     inlineScriptHash(DISPLAY_MODE_INITIALIZER_SCRIPT),
     inlineScriptHash(CAPTURE_MODE_INITIALIZER_SCRIPT),
     VERCEL_SCRIPT_ORIGIN,
+    ...postHog.scripts,
     ...CLERK_SCRIPT_SOURCES,
   ];
   const frameSources = ["'self'", ...CLERK_FRAME_SOURCES];

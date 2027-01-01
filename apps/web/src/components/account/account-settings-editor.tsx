@@ -63,6 +63,7 @@ export type AccountSettingsCopy = {
   security: string;
   securityDescription: string;
   clerkSecurity: string;
+  contactSupport: string;
   publicProfile: string;
   privacy: string;
   deletion: string;
@@ -126,6 +127,7 @@ const COPY: Record<Locale, AccountSettingsCopy> = {
     security: "Sécurité et données",
     securityDescription: "Email, mot de passe, connexions Google ou LinkedIn et appareils actifs se gèrent dans Clerk. La demande de suppression suit le parcours CleanMyMap et n’efface pas immédiatement le compte.",
     clerkSecurity: "Sécurité & connexion",
+    contactSupport: "Contacter CleanMyMap",
     publicProfile: "Profil CleanMyMap",
     privacy: "Politique de confidentialité",
     deletion: "Demande de suppression du compte",
@@ -187,6 +189,7 @@ const COPY: Record<Locale, AccountSettingsCopy> = {
     security: "Security and data",
     securityDescription: "Email, password, Google or LinkedIn connections, and active devices are managed in Clerk. Account deletion requests use the CleanMyMap flow and do not erase the account immediately.",
     clerkSecurity: "Security & sign-in",
+    contactSupport: "Contact CleanMyMap",
     publicProfile: "CleanMyMap profile",
     privacy: "Privacy policy",
     deletion: "Account deletion request",

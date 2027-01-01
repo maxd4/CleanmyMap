@@ -190,8 +190,8 @@ describe("syncClerkUserToSupabase", () => {
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         handle: "custom_handle",
-        display_name: "Maxence Demo",
-        display_name_mode: "full_name",
+        display_name: "custom_handle",
+        display_name_mode: "pseudo",
       }),
       { onConflict: "id" },
     );
@@ -220,8 +220,8 @@ describe("syncClerkUserToSupabase", () => {
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         handle: "max_8385344e03390f66",
-        display_name: "Max",
-        display_name_mode: "full_name",
+        display_name: "max_8385344e03390f66",
+        display_name_mode: "pseudo",
       }),
       { onConflict: "id" },
     );
@@ -250,8 +250,8 @@ describe("syncClerkUserToSupabase", () => {
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         role_label: "benevole",
-        display_name: "Ada Admin",
-        display_name_mode: "full_name",
+        display_name: "Membre",
+        display_name_mode: "pseudo",
       }),
       { onConflict: "id" },
     );
@@ -280,8 +280,8 @@ describe("syncClerkUserToSupabase", () => {
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         role_label: "max",
-        display_name: "Max Owner",
-        display_name_mode: "full_name",
+        display_name: "max",
+        display_name_mode: "pseudo",
       }),
       { onConflict: "id" },
     );
@@ -363,7 +363,7 @@ describe("syncClerkUserToSupabase", () => {
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         handle: "user_t_only",
-        display_name: "Contact Only",
+        display_name: "user_t_only",
       }),
       { onConflict: "id" },
     );
@@ -597,7 +597,7 @@ describe("syncClerkUserToSupabase", () => {
     });
     getSupabaseAdminClientMock.mockReturnValue(supabase);
     requestAllowedServerResourceMock.mockResolvedValue(
-      new Response(new Blob(["avatar-bytes"], { type: "image/jpeg" }), {
+      new Response(new Blob([Uint8Array.of(0xff, 0xd8, 0xff, 0xd9)], { type: "image/jpeg" }), {
         status: 200,
         headers: { "content-type": "image/jpeg" },
       }),
@@ -609,7 +609,7 @@ describe("syncClerkUserToSupabase", () => {
       clerkUser({
         id: "user_clerk_avatar",
         username: "avatar_user",
-        imageUrl: "https://img.clerk.com/avatar.png",
+        imageUrl: "https://img.clerk.com/avatar.jpg",
         firstName: "Avatar",
         lastName: "User",
       }) as never,

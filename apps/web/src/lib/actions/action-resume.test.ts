@@ -125,7 +125,6 @@ describe("resolveActionResumePhase", () => {
     mocks.loadActionResumeRowById.mockResolvedValue(null);
     mocks.loadActionById.mockResolvedValue(
       makeResumeRow({
-        created_by_clerk_id: "owner-1",
         published_at: null,
         moderation_visibility: "hidden",
       }),
@@ -174,7 +173,6 @@ describe("resolveActionResumePhase", () => {
     mocks.getSupabaseClerkRlsClient.mockResolvedValue({});
     mocks.loadActionResumeRowById.mockResolvedValue(null);
     mocks.loadActionById.mockResolvedValue(makeResumeRow({
-      created_by_clerk_id: "owner-1",
       published_at: null,
       moderation_visibility: "hidden",
     }));

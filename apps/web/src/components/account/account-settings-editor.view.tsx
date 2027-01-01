@@ -156,6 +156,9 @@ function SecuritySection({ copy, locale }: { copy: AccountSettingsCopy; locale: 
         <Link href="/politique-confidentialite" className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm font-bold text-sky-800 hover:bg-sky-100">
           <Shield className="mb-2 h-5 w-5" aria-hidden="true" />{copy.privacy}
         </Link>
+        <Link href="/contact" className="rounded-2xl border border-slate-200 bg-white p-4 text-sm font-bold text-slate-800 hover:bg-slate-50">
+          {copy.contactSupport}
+        </Link>
         <div className="sm:col-span-2"><AccountErasureFlow locale={locale} /></div>
       </div>
     </SectionCard>

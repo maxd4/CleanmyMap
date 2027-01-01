@@ -432,7 +432,8 @@ describe("ReportsWebDocumentPreparation", () => {
 
     expect(mocks.useReportsWebDocumentModel).toHaveBeenCalledWith(
       expect.objectContaining({
-        initialContracts: [approvedContract],
+        initialContracts: [],
+        initialScopeContracts: [approvedContract, pendingContract],
         initialIsTruncated: false,
         initialCommunityEvents: [],
       }),

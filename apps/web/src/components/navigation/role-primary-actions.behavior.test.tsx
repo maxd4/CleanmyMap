@@ -198,7 +198,7 @@ describe("RolePrimaryActions behavior", () => {
     expect(host.querySelector("section")?.className).not.toContain("bg-[linear-gradient");
     expect(host.querySelector("section")?.className).toContain("transition-none");
     expect(host.querySelector("h2")?.textContent).toBe("Partenariats");
-    expect(host.querySelectorAll("a")).toHaveLength(4);
+    expect(host.querySelectorAll("a")).toHaveLength(getProfileActions("entreprise").length);
     expect(host.textContent).toContain("Ouvrir l’espace entreprise");
   });
 });
