@@ -98,6 +98,24 @@ describe("AccountMenuActions behavior", () => {
     expect(clerkMocks.signOut).toHaveBeenCalledWith({ redirectUrl: "/" });
   });
 
+  it("shows a localized sign-out error and keeps the menu usable after rejection", async () => {
+    clerkMocks.signOut.mockRejectedValueOnce(new Error("Clerk unavailable"));
+    const { onActivityStatusChange } = render();
+
+    await act(async () => {
+      [...host.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')]
+        .find((button) => button.textContent?.includes("Se déconnecter"))
+        ?.click();
+    });
+
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("La déconnexion n’a pas abouti. Réessayez.");
+    expect(host.querySelector('button[role="menuitem"]')?.isConnected).toBe(true);
+    const status = host.querySelector<HTMLButtonElement>('button[role="switch"]');
+    expect(status?.disabled).toBe(false);
+    act(() => status?.click());
+    expect(onActivityStatusChange).toHaveBeenCalledOnce();
+  });
+
   it("exposes switch, saving, loading and error states accessibly", () => {
     const { onActivityStatusChange } = render({
       isUpdatingActivityStatus: true,

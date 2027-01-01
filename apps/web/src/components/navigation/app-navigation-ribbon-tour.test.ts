@@ -143,6 +143,46 @@ describe("guided navigation ribbon tutorial contract", () => {
     }
   });
 
+  it.each([
+    {
+      locale: "fr" as const,
+      preferences: "Adaptez l’affichage et la langue de l’application.",
+      account: "Accédez aux notifications, à votre profil, à votre statut et aux réglages de votre compte. Connectez-vous si ces options ne sont pas encore disponibles.",
+      accountSettings: "réglages de votre compte",
+    },
+    {
+      locale: "en" as const,
+      preferences: "Adjust the app’s display and language.",
+      account: "Access notifications, your profile, your status and your account settings. Sign in if these options are not available yet.",
+      accountSettings: "account settings",
+    },
+  ])("describes preferences and account settings in $locale", async ({ locale, preferences, account, accountSettings }) => {
+    const mounted = mountTutorial({ locale });
+    try {
+      act(() => mounted.trigger().click());
+      await flushPositioning();
+      for (let step = 0; step < 2; step += 1) {
+        act(() => buttonWithText(mounted.panel() ?? mounted.host, locale === "fr" ? "Suivant" : "Next").click());
+        await flushPositioning();
+      }
+
+      expect(mounted.panel()?.querySelector("h2")?.textContent).toBe(locale === "fr" ? "Préférences" : "Preferences");
+      expect(mounted.panel()?.querySelector("p")?.textContent).toBe(preferences);
+      expect(mounted.panel()?.textContent?.toLocaleLowerCase()).not.toContain(accountSettings);
+
+      for (let step = 0; step < 3; step += 1) {
+        act(() => buttonWithText(mounted.panel() ?? mounted.host, locale === "fr" ? "Suivant" : "Next").click());
+        await flushPositioning();
+      }
+
+      expect(mounted.panel()?.querySelector("h2")?.textContent).toBe(locale === "fr" ? "Profil et espace personnel" : "Profile and personal space");
+      expect(mounted.panel()?.querySelector("p")?.textContent).toBe(account);
+      expect(mounted.panel()?.textContent?.toLocaleLowerCase()).toContain(accountSettings);
+    } finally {
+      mounted.cleanup();
+    }
+  });
+
   it("keeps quit on the left and adjacent previous/next actions on the right", () => {
     expect(source).toContain("copy.quit");
     expect(source).toContain("data-navigation-ribbon-tour-actions");
