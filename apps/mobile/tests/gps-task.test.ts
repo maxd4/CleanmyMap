@@ -31,6 +31,7 @@ vi.mock('../shared/lib/supabase', () => ({
 }))
 
 vi.mock('../shared/lib/storage', () => ({
+  GPS_POINT_UPSERT_BATCH_SIZE: 100,
   getStoredActiveMissionContext: vi.fn(async () => state.missionId && state.contextOwnerId ? { missionId: state.missionId, ownerId: state.contextOwnerId } : null),
   bufferPoint: vi.fn(async (...args: [string, unknown]) => {
     const point = args[1]
@@ -57,7 +58,8 @@ async function runGpsTaskWithInsert(
 
 function expectGpsPointInsert(insert: ReturnType<typeof vi.fn>) {
   const call = (insert.mock.calls as unknown[][])[0]
-  const payload = call?.[0] as Record<string, unknown> | undefined
+  const rows = call?.[0] as Record<string, unknown>[] | undefined
+  const payload = rows?.[0]
   expect(payload).toMatchObject({
     mission_id: 'mission-1', latitude: 48.8566, longitude: 2.3522,
     accuracy_m: 5, altitude_m: 35, recorded_at: '2026-10-02T10:00:00.000Z',
@@ -111,12 +113,36 @@ describe('mobile GPS TaskManager task', () => {
 
     await state.task?.({ data: { locations: [location, secondLocation] } })
 
-    expect(upsert).toHaveBeenCalledTimes(2)
-    const payloads = (upsert.mock.calls as unknown[][]).map((call) => call[0] as Record<string, unknown>)
+    expect(upsert).toHaveBeenCalledOnce()
+    const payloads = (upsert.mock.calls as unknown[][])[0]?.[0] as Record<string, unknown>[]
     expect(payloads[0]).toMatchObject({ mission_id: 'mission-1', latitude: 48.8566, recorded_at: '2026-10-02T10:00:00.000Z' })
     expect(payloads[1]).toMatchObject({ mission_id: 'mission-1', latitude: 48.857, recorded_at: '2026-10-02T10:00:05.000Z' })
     expect(payloads[0]?.client_point_id).not.toBe(payloads[1]?.client_point_id)
     expect(state.flushCount).toBe(1)
+  })
+
+  it('sends an OS batch in bounded ordered requests and keeps every point once', async () => {
+    const locations = Array.from({ length: 205 }, (_, index) => ({
+      ...location,
+      coords: { ...location.coords, latitude: 48 + index / 10_000 },
+      timestamp: location.timestamp + index * 1000,
+    }))
+    const upsert = vi.fn(async () => ({ error: null }))
+    state.client = { from: vi.fn(() => ({ upsert })) }
+
+    await state.task?.({ data: { locations } })
+
+    expect(upsert).toHaveBeenCalledTimes(3)
+    const batches = (upsert.mock.calls as unknown[][]).map((call) => call[0] as Record<string, unknown>[])
+    expect(batches.map((batch) => batch.length)).toEqual([100, 100, 5])
+    const points = batches.flat()
+    expect(points).toHaveLength(205)
+    expect(points.map((point) => point.latitude)).toEqual(locations.map((item) => item.coords.latitude))
+    expect(new Set(points.map((point) => point.client_point_id)).size).toBe(205)
+    expect((upsert.mock.calls as unknown[][])[0]?.[1]).toEqual({
+      onConflict: 'mission_id,client_point_id',
+      ignoreDuplicates: true,
+    })
   })
 
   it('buffers the whole batch when the Clerk identity disappears before emission', async () => {
@@ -131,6 +157,33 @@ describe('mobile GPS TaskManager task', () => {
     expect(state.flushCount).toBe(0)
   })
 
+  it('buffers points from later lots if the Clerk identity changes during a large task batch', async () => {
+    const locations = Array.from({ length: 101 }, (_, index) => ({
+      ...location,
+      coords: { ...location.coords, latitude: 48 + index / 10_000 },
+      timestamp: location.timestamp + index * 1000,
+    }))
+    const upsert = vi.fn(async () => {
+      state.currentUserId = 'user_b'
+      return { error: null }
+    })
+    state.client = { from: vi.fn(() => ({ upsert })) }
+
+    await state.task?.({ data: { locations } })
+
+    const remainingLocation = locations.at(-1)
+    if (!remainingLocation) throw new Error('Expected one location after the first GPS batch')
+    expect(upsert).toHaveBeenCalledOnce()
+    expect((upsert.mock.calls as unknown[][])[0]?.[0]).toHaveLength(100)
+    expect(state.bufferedPoints).toHaveLength(1)
+    expect(state.bufferedPoints[0]).toMatchObject({
+      mission_id: 'mission-1',
+      latitude: remainingLocation.coords.latitude,
+      recorded_at: new Date(remainingLocation.timestamp).toISOString(),
+    })
+    expect(state.flushCount).toBe(0)
+  })
+
   it('buffers a point when the headless GPS insert fails', async () => {
     const insertError = new Error('network unavailable')
     const upsert = vi.fn(async () => ({ error: insertError }))
@@ -142,9 +195,30 @@ describe('mobile GPS TaskManager task', () => {
     const bufferedPoint = state.bufferedPoints[0] as Record<string, unknown> | undefined
     expect(bufferedPoint).toMatchObject({ mission_id: 'mission-1' })
     expect(typeof bufferedPoint?.client_point_id).toBe('string')
-    const directPoint = ((upsert.mock.calls as unknown[][])[0]?.[0] as { client_point_id: string } | undefined)
+    const directPoints = ((upsert.mock.calls as unknown[][])[0]?.[0] as { client_point_id: string }[] | undefined)
     expect((state.bufferedPoints[0] as { client_point_id: string }).client_point_id)
-      .toBe(directPoint?.client_point_id)
+      .toBe(directPoints?.[0]?.client_point_id)
+    expect(state.flushCount).toBe(1)
+  })
+
+  it('buffers the failed and remaining points after one rejected batch without sending later batches', async () => {
+    const locations = Array.from({ length: 205 }, (_, index) => ({
+      ...location,
+      coords: { ...location.coords, latitude: 48 + index / 10_000 },
+      timestamp: location.timestamp + index * 1000,
+    }))
+    const upsert = vi.fn(async () => ({ error: new Error('network unavailable') }))
+    state.client = { from: vi.fn(() => ({ upsert })) }
+
+    await state.task?.({ data: { locations } })
+
+    expect(upsert).toHaveBeenCalledOnce()
+    expect((upsert.mock.calls as unknown[][])[0]?.[0]).toHaveLength(100)
+    expect(state.bufferedPoints).toHaveLength(205)
+    expect(state.bufferedPoints.map((point) => (point as { latitude: number }).latitude))
+      .toEqual(locations.map((item) => item.coords.latitude))
+    expect(new Set(state.bufferedPoints.map((point) => (point as { client_point_id: string }).client_point_id)).size)
+      .toBe(205)
     expect(state.flushCount).toBe(1)
   })
 
@@ -181,9 +255,9 @@ describe('mobile GPS TaskManager task', () => {
 
     expect(upsert).toHaveBeenCalledOnce()
     expect(state.bufferedPoints).toHaveLength(1)
-    const attemptedPoint = (upsert.mock.calls as unknown[][])[0]?.[0] as { client_point_id: string }
+    const attemptedPoints = (upsert.mock.calls as unknown[][])[0]?.[0] as { client_point_id: string }[]
     const bufferedPoint = state.bufferedPoints[0] as { client_point_id: string }
-    expect(bufferedPoint.client_point_id).toBe(attemptedPoint.client_point_id)
+    expect(bufferedPoint.client_point_id).toBe(attemptedPoints[0]?.client_point_id)
     expect(state.flushCount).toBe(1)
   })
 

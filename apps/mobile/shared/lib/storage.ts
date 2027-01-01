@@ -344,6 +344,8 @@ export async function clearStoredEmergencyContact(): Promise<void> {
 
 // Buffer GPS
 
+export const GPS_POINT_UPSERT_BATCH_SIZE = 100;
+
 export async function bufferPoint(ownerId: string, point: MissionLocationInsert): Promise<void> {
   try {
     const indexKey = ownerScopedKey(GPS_BUFFER_INDEX_KEY_PREFIX, ownerId);
@@ -497,16 +499,26 @@ async function flushBufferOnce(ownerId: string): Promise<ServiceResult> {
     }
     if (buffer.length > 0) {
       console.log(`[Storage] Flush GPS : ${buffer.length} points`);
-      const { error } = await client.from('gps_points').upsert(buffer, {
-        onConflict: 'mission_id,client_point_id',
-        ignoreDuplicates: true,
-      });
-      if (error) {
-        return recoverGpsUpsertFailure(client, ownerId, indexKey, keys, buffer, error);
-      }
+      for (let offset = 0; offset < buffer.length; offset += GPS_POINT_UPSERT_BATCH_SIZE) {
+        if (await getClerkUserId() !== ownerId) {
+          return { ok: false, error: 'Identité Clerk obsolète : synchronisation interrompue.' };
+        }
 
-      await removeGpsBufferRecords(ownerId, indexKey, new Set(keys));
-      console.log('[Storage] Buffer GPS vidé');
+        const batch = buffer.slice(offset, offset + GPS_POINT_UPSERT_BATCH_SIZE);
+        const batchKeys = keys.slice(offset, offset + GPS_POINT_UPSERT_BATCH_SIZE);
+        const { error } = await client.from('gps_points').upsert(batch, {
+          onConflict: 'mission_id,client_point_id',
+          ignoreDuplicates: true,
+        });
+        if (error) {
+          const recovery = await recoverGpsUpsertFailure(client, ownerId, indexKey, batchKeys, batch, error);
+          if (!recovery.ok) return recovery;
+          continue;
+        }
+
+        await removeGpsBufferRecords(ownerId, indexKey, new Set(batchKeys));
+      }
+      console.log('[Storage] Buffer GPS synchronisé');
     }
   } catch (e) {
     console.error('[Storage] flush GPS error', e);

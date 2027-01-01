@@ -21,7 +21,12 @@
 import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import { getAuthenticatedSupabaseClient, getClerkUserId } from '../shared/lib/supabase';
-import { getStoredActiveMissionContext, bufferPoint, flushBuffer } from '../shared/lib/storage';
+import {
+  getStoredActiveMissionContext,
+  bufferPoint,
+  flushBuffer,
+  GPS_POINT_UPSERT_BATCH_SIZE,
+} from '../shared/lib/storage';
 import { createGpsPointId } from '../features/tracking/gps-point-identity';
 import { GPS_TASK_NAME } from '../features/tracking/tracking-service';
 import type { MissionLocationInsert } from '../features/tracking/mission';
@@ -39,6 +44,16 @@ function toMissionLocationInsert(
     altitude_m: location.coords.altitude,
     recorded_at: new Date(location.timestamp).toISOString(),
   };
+}
+
+async function bufferLocations(
+  ownerId: string,
+  missionId: string,
+  locations: Location.LocationObject[],
+): Promise<void> {
+  for (const location of locations) {
+    await bufferPoint(ownerId, toMissionLocationInsert(missionId, location));
+  }
 }
 
 // Enregistrement de la tâche — doit être au top-level du module
@@ -68,16 +83,12 @@ TaskManager.defineTask(GPS_TASK_NAME, async ({ data, error }) => {
   if (!client) {
     // Un réveil headless sans session Clerk valide ne doit jamais basculer vers
     // Supabase Auth anonyme. Les points restent dans le buffer local.
-    for (const loc of locations) {
-      await bufferPoint(ownerId, toMissionLocationInsert(missionId, loc));
-    }
+    await bufferLocations(ownerId, missionId, locations);
     return;
   }
   const verifiedUserId = await getClerkUserId();
   if (!verifiedUserId) {
-    for (const loc of locations) {
-      await bufferPoint(ownerId, toMissionLocationInsert(missionId, loc));
-    }
+    await bufferLocations(ownerId, missionId, locations);
     return;
   }
   if (verifiedUserId !== ownerId) {
@@ -85,12 +96,18 @@ TaskManager.defineTask(GPS_TASK_NAME, async ({ data, error }) => {
     return;
   }
 
-  for (const loc of locations) {
-    const point = toMissionLocationInsert(missionId, loc);
+  for (let offset = 0; offset < locations.length; offset += GPS_POINT_UPSERT_BATCH_SIZE) {
+    const batchLocations = locations.slice(offset, offset + GPS_POINT_UPSERT_BATCH_SIZE);
+    const points = batchLocations.map((location) => toMissionLocationInsert(missionId, location));
+    if (await getClerkUserId() !== ownerId) {
+      for (const point of points) await bufferPoint(ownerId, point);
+      await bufferLocations(ownerId, missionId, locations.slice(offset + batchLocations.length));
+      return;
+    }
 
     let insertError: Error | null = null;
     try {
-      const result = await client.from('gps_points').upsert(point, {
+      const result = await client.from('gps_points').upsert(points, {
         onConflict: 'mission_id,client_point_id',
         ignoreDuplicates: true,
       });
@@ -100,11 +117,14 @@ TaskManager.defineTask(GPS_TASK_NAME, async ({ data, error }) => {
     }
 
     if (insertError) {
-      // Hors ligne ou erreur réseau : buffer local
+      // L'upsert batché est idempotent : bufferiser tout le lot échoué couvre
+      // aussi une perte d'acquittement après commit, puis arrêter les envois.
       console.warn('[GPS Task] Insert échoué, buffer:', insertError.message);
-      await bufferPoint(ownerId, point);
+      for (const point of points) await bufferPoint(ownerId, point);
+      await bufferLocations(ownerId, missionId, locations.slice(offset + batchLocations.length));
+      break;
     } else {
-      console.log('[GPS Task] Point enregistré');
+      console.log(`[GPS Task] Lot de ${points.length} points enregistré`);
     }
   }
 

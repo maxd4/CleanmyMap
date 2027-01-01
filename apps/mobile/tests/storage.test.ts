@@ -22,6 +22,7 @@ import {
   getStoredMissionOwnerId,
   removePendingLinkedMissionReconciliation,
   setStoredMissionId,
+  GPS_POINT_UPSERT_BATCH_SIZE,
 } from '../shared/lib/storage'
 
 const point = {
@@ -44,11 +45,15 @@ function resetStorageState() {
 
 function createGpsClient(options: {
   upsertError?: Error | null
+  upsertErrors?: Array<Error | null>
   persistedPointKeys?: string[]
   readError?: Error | null
   changeUserIdOnRead?: string
 }) {
-  const upsert = vi.fn(async () => ({ error: resolveUpsertError(options) }))
+  let upsertIndex = 0
+  const upsert = vi.fn<(rows: unknown[], options: unknown) => Promise<{ error: Error | null }>>(
+    async () => ({ error: options.upsertErrors?.[upsertIndex++] ?? resolveUpsertError(options) }),
+  )
   const select = vi.fn(() => buildGpsSelectMock())
 
   function buildGpsSelectMock() {
@@ -69,7 +74,7 @@ function createGpsClient(options: {
     return { maybeSingle: vi.fn(async () => readPersistedPoint(options, value, clientPointId)) }
   }
 
-  return { from: vi.fn(() => ({ upsert, select })) }
+  return { from: vi.fn(() => ({ upsert, select })), upsert }
 }
 
 function resolveUpsertError(options: Parameters<typeof createGpsClient>[0]) {
@@ -384,6 +389,65 @@ it('keeps owner data when the replay request throws before confirmation', async 
       error: 'Synchronisation GPS impossible : connection reset',
     })
     expect(await getPendingGpsPointCount(ownerId)).toBe(1)
+})
+
+it('replays a large GPS buffer in bounded ordered batches', async () => {
+  const points = Array.from({ length: GPS_POINT_UPSERT_BATCH_SIZE * 2 + 5 }, (_, index) => ({
+    ...point,
+    client_point_id: `point-${index}`,
+    latitude: 48 + index / 10_000,
+    recorded_at: new Date(Date.parse(point.recorded_at) + index * 1000).toISOString(),
+  }))
+  for (const bufferedPoint of points) await bufferPoint(ownerId, bufferedPoint)
+  const client = createGpsClient({})
+  state.client = client
+
+  await flushBuffer(ownerId)
+
+  expect(client.upsert).toHaveBeenCalledTimes(3)
+  const sentBatches = client.upsert.mock.calls.map(([rows]) => rows as typeof points)
+  expect(sentBatches.map((batch) => batch.length)).toEqual([GPS_POINT_UPSERT_BATCH_SIZE, GPS_POINT_UPSERT_BATCH_SIZE, 5])
+  expect(sentBatches.flat().map((entry) => entry.client_point_id)).toEqual(points.map((entry) => entry.client_point_id))
+  expect(await getPendingGpsPointCount(ownerId)).toBe(0)
+})
+
+it('keeps failed and unconfirmed batch points for an idempotent later replay', async () => {
+  const points = Array.from({ length: GPS_POINT_UPSERT_BATCH_SIZE * 2 + 1 }, (_, index) => ({
+    ...point,
+    client_point_id: `point-${index}`,
+    latitude: 48 + index / 10_000,
+  }))
+  for (const bufferedPoint of points) await bufferPoint(ownerId, bufferedPoint)
+  const partiallyPersisted = points.slice(GPS_POINT_UPSERT_BATCH_SIZE, GPS_POINT_UPSERT_BATCH_SIZE + 3)
+    .map((entry) => `${entry.mission_id}:${entry.client_point_id}`)
+  const failedClient = createGpsClient({
+    upsertErrors: [null, new Error('partial batch acknowledgement failed')],
+    persistedPointKeys: partiallyPersisted,
+  })
+  state.client = failedClient
+
+  await expect(flushBuffer(ownerId)).resolves.toMatchObject({ ok: false })
+
+  expect(failedClient.upsert).toHaveBeenCalledTimes(2)
+  expect(failedClient.upsert.mock.calls.map(([rows]) => (rows as typeof points).length))
+    .toEqual([GPS_POINT_UPSERT_BATCH_SIZE, GPS_POINT_UPSERT_BATCH_SIZE])
+  expect(await getPendingGpsPointCount(ownerId)).toBe(GPS_POINT_UPSERT_BATCH_SIZE - 2)
+
+  const retryClient = createGpsClient({})
+  state.client = retryClient
+  await flushBuffer(ownerId)
+
+  const retriedPoints = retryClient.upsert.mock.calls.flatMap(([rows]) => rows as typeof points)
+  expect(retriedPoints.map((entry) => entry.client_point_id)).toEqual([
+    ...points.slice(GPS_POINT_UPSERT_BATCH_SIZE + 3).map((entry) => entry.client_point_id),
+  ])
+  const persistedIds = new Set([
+    ...points.slice(0, GPS_POINT_UPSERT_BATCH_SIZE).map((entry) => entry.client_point_id),
+    ...points.slice(GPS_POINT_UPSERT_BATCH_SIZE, GPS_POINT_UPSERT_BATCH_SIZE + 3).map((entry) => entry.client_point_id),
+    ...retriedPoints.map((entry) => entry.client_point_id),
+  ])
+  expect(persistedIds.size).toBe(points.length)
+  expect(await getPendingGpsPointCount(ownerId)).toBe(0)
 })
 
 it('retries a point after a lost acknowledgement with the same stable identity', async () => {
