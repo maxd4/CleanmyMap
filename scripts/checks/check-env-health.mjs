@@ -292,9 +292,9 @@ async function probeEndpoints({ selectedMap, processEnv, requestImpl = requestPi
       const endpoint = normalizeConfiguredUrl(configured);
       if (!allowedProbeProtocol(endpoint)) throw new Error("PROBE_TARGET_NOT_AUTHORIZED");
       await withTimeout(lookupHost(endpoint.hostname, { all: true, verbatim: true }), 5000);
-      probes.push({ key, status: "PROBE_OK" });
+      probes.push({ key, status: "DNS_RESOLVED" });
     } catch {
-      probes.push({ key, status: "PROBE_FAILED" });
+      probes.push({ key, status: "DNS_RESOLUTION_FAILED" });
     }
   }
   return probes;

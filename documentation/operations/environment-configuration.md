@@ -50,12 +50,20 @@ npm run check:env-health -- --env-file=apps/web/.env.local.example
 ou un nom de secret sous `NEXT_PUBLIC_`. Sans `--strict`, le rapport reste
 consultatif et la commande retourne 0 si l'audit a pu s'exécuter.
 
-Les sondes réseau sont désactivées par défaut. `--probe` effectue seulement un
-`GET` sans en-tête d'authentification vers `/api/uptime` sur l'origine
-`NEXT_PUBLIC_APP_URL` lorsqu'elle est HTTPS (ou localhost), puis résout les
-hôtes des endpoints publics configurés. Il ne suit pas les redirections, ne
-envoie aucun corps et limite chaque opération à cinq secondes. Les erreurs ne
-contiennent ni valeur de configuration ni détail de réponse.
+Les sondes sont désactivées par défaut. Avec `--probe`, l'origine HTTPS de
+`NEXT_PUBLIC_APP_URL` reçoit un `GET` sans authentification vers `/api/uptime`.
+`PROBE_OK` signifie qu'une réponse HTTP acceptable (2xx) a été reçue;
+`PROBE_FAILED` signifie que cette sonde HTTP a échoué ou que sa cible n'a pas
+pu être validée. Les adresses DNS non publiques sont refusées, et la requête
+utilise l'adresse publique vérifiée sans refaire de résolution; les
+redirections ne sont pas suivies.
+
+Les autres variables d'endpoint configurées sont seulement résolues par DNS;
+aucun service n'est appelé. Le JSON et le Markdown marquent ces contrôles
+`DNS_RESOLVED` après une résolution réussie et `DNS_RESOLUTION_FAILED` si elle
+échoue. Ces statuts ne mesurent jamais la disponibilité HTTP du service.
+Chaque opération est limitée à cinq secondes. Les erreurs ne contiennent ni
+valeur de configuration ni détail de réponse.
 
 ## Environnements et sources
 

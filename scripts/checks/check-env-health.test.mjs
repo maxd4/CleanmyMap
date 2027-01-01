@@ -196,3 +196,24 @@ test("a DNS change after validation cannot replace the address pinned to the req
   assert.equal(pinnedAddress, "93.184.216.34");
   assert.equal(result.report.probes.find(({ key }) => key === "NEXT_PUBLIC_APP_URL").status, "PROBE_OK");
 });
+
+test("reports DNS-only endpoint checks separately from HTTP health", async () => {
+  const files = fixture("NEXT_PUBLIC_SUPABASE_URL=https://supabase.example.test\n");
+  let requests = 0;
+  const resolved = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {}, probe: true,
+    requestImpl: async () => { requests += 1; return { ok: true }; },
+    lookupHost: async () => [{ address: "93.184.216.34", family: 4 }] });
+  const key = "NEXT_PUBLIC_SUPABASE_URL";
+  assert.equal(requests, 0);
+  assert.equal(resolved.report.probes.find((probe) => probe.key === key).status, "DNS_RESOLVED");
+  assert.equal(JSON.parse(readFileSync(resolved.jsonPath, "utf8")).probes.find((probe) => probe.key === key).status, "DNS_RESOLVED");
+  assert.match(readFileSync(resolved.markdownPath, "utf8"), /`NEXT_PUBLIC_SUPABASE_URL`: DNS_RESOLVED/);
+
+  const failed = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {}, probe: true,
+    requestImpl: async () => { requests += 1; return { ok: true }; },
+    lookupHost: async () => { throw new Error("synthetic DNS failure"); } });
+  assert.equal(requests, 0);
+  assert.equal(failed.report.probes.find((probe) => probe.key === key).status, "DNS_RESOLUTION_FAILED");
+  assert.equal(JSON.parse(readFileSync(failed.jsonPath, "utf8")).probes.find((probe) => probe.key === key).status, "DNS_RESOLUTION_FAILED");
+  assert.match(readFileSync(failed.markdownPath, "utf8"), /`NEXT_PUBLIC_SUPABASE_URL`: DNS_RESOLUTION_FAILED/);
+});
