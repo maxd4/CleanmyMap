@@ -70,9 +70,10 @@ const historyQuerySchema = z.object({
 function projectPersonalFeedback(
  report: BugReportRecord,
 ): PersonalFeedbackItem {
+ const contextPageId = resolveFeedbackPageTarget(report.contextPageId)?.pageId;
  return {
   id: report.id,
-  contextPageId: resolveFeedbackPageTarget(report.contextPageId)?.pageId ?? null,
+  ...(contextPageId ? { contextPageId } : {}),
   title: report.title,
   type: report.reportType,
   createdAt: report.createdAt,
