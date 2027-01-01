@@ -548,7 +548,7 @@ test("classe une mesure full-suite non attestée comme globale dans le JSON et l
 test("garde Node BLOCKED et ignore les rapports présents sans preuve de la mesure candidate", () => {
   const fixture = createFixture();
   fixture.args["node-unavailable"] = "BLOCKED";
-  fixture.args["node-unavailable-reason"] = "Exécution interrompue sans rapport récent pour le candidat.";
+  fixture.args["node-unavailable-reason"] = "RUN_INTERRUPTED";
   fixture.args["node-excluded-report"] = "scripts/coverage/coverage-summary.json (2026-12-23)";
   const reference = buildReference({ args: fixture.args });
   const node = reference.scopes.find((scope) => scope.scope === "node");
@@ -561,6 +561,7 @@ test("garde Node BLOCKED et ignore les rapports présents sans preuve de la mesu
   assert.deepEqual(reference.provenance.node.reportHashes, {});
   assert.equal(reference.provenance.node.campaignOrigin, "NOT_RUN");
   assert.equal(reference.provenance.node.excludedReports[0].path, "scripts/coverage/coverage-summary.json (2026-12-23)");
+  assert.equal(reference.provenance.node.validation.diagnostics[0].message, "Exécution interrompue sans rapport récent pour le candidat.");
 });
 
 test("neutralise les motifs et chemins Node dangereux sans les copier dans JSON ou Markdown", () => {
@@ -568,7 +569,7 @@ test("neutralise les motifs et chemins Node dangereux sans les copier dans JSON 
   try {
     fixture.args["node-unavailable"] = "BLOCKED";
     const sensitiveToken = ["ghp", "x".repeat(36)].join("_");
-    const unsafeReason = `C:\\Users\\sophi\\private.txt\r\n| injected | contact sophie@example.test token=${sensitiveToken}`;
+    const unsafeReason = `Diagnostic Node : C:\\Users\\sophi\\private.txt | contact sophie@example.test token=${sensitiveToken}`;
     const unsafePath = `C:\\Users\\sophi\\coverage-summary.json\n| injected | ${sensitiveToken}.json`;
     fixture.args["node-unavailable-reason"] = unsafeReason;
     fixture.args["node-excluded-report"] = unsafePath;
@@ -578,6 +579,8 @@ test("neutralise les motifs et chemins Node dangereux sans les copier dans JSON 
     assert.equal(exported.includes(unsafeReason), false);
     assert.equal(exported.includes(unsafePath), false);
     assert.match(reference.provenance.node.validation.diagnostics[0].message, /Motif fourni non exporté/);
+    assert.equal(exported.includes("C:\\Users\\sophi\\private.txt"), false);
+    assert.equal(exported.includes(sensitiveToken), false);
     assert.deepEqual(reference.provenance.node.excludedReports, []);
     assert.equal(reference.scopes.find((scope) => scope.scope === "node").state, "BLOCKED");
     assert.deepEqual(reference.provenance.node.reportHashes, {});

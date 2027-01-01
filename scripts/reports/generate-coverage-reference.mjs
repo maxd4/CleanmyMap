@@ -24,6 +24,10 @@ const METRICS = ["statements", "branches", "functions", "lines"];
 const CI_SOURCE_PREFIX = "/home/runner/work/CleanmyMap/CleanmyMap/";
 const MAX_NODE_METADATA_LENGTH = 240;
 const UNSAFE_NODE_METADATA_FALLBACK = "Motif fourni non exporté : valeur refusée par le filtre de sécurité.";
+const NODE_UNAVAILABLE_REASON_MESSAGES = Object.freeze({
+  NO_CANDIDATE_REPORT: "Aucun rapport Node récent et rattaché à la mesure demandée n'est disponible.",
+  RUN_INTERRUPTED: "Exécution interrompue sans rapport récent pour le candidat.",
+});
 const UNSAFE_NODE_METADATA_PATTERNS = [
   /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff|`<>]/u,
   /(?:^|[\s("'])[A-Z]:[\\/]/i,
@@ -431,8 +435,10 @@ function hasUnsafeNodeMetadataText(value) {
 }
 
 function safeNodeUnavailableReason(value) {
-  if (typeof value !== "string" || !value || hasUnsafeNodeMetadataText(value)) return UNSAFE_NODE_METADATA_FALLBACK;
-  return value;
+  if (typeof value !== "string" || !Object.hasOwn(NODE_UNAVAILABLE_REASON_MESSAGES, value)) {
+    return UNSAFE_NODE_METADATA_FALLBACK;
+  }
+  return NODE_UNAVAILABLE_REASON_MESSAGES[value];
 }
 
 function safeNodeExcludedReportPath(value) {
@@ -740,7 +746,7 @@ export function buildReference({ args = parseArgs(process.argv), now = new Date(
   const nodeScope = nodeUnavailable
     ? blockedScope({
       scope: "node",
-      reason: safeNodeUnavailableReason(args["node-unavailable-reason"] ?? "Aucun rapport Node récent et rattaché à la mesure demandée n'est disponible."),
+      reason: safeNodeUnavailableReason(args["node-unavailable-reason"] ?? "NO_CANDIDATE_REPORT"),
       excludedReports: nodeExcludedReport
         ? [{ path: nodeExcludedReport, reason: "Rapport antérieur exclu : identité du candidat non démontrée." }]
         : [],
