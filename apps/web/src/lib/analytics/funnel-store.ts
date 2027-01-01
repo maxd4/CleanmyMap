@@ -48,6 +48,8 @@ type FunnelPersistenceRow = {
   meta: Record<string, unknown> | null;
 };
 
+const FUNNEL_EVENTS_PAGE_SIZE = 1000;
+
 function isFunnelPersistenceRow(value: unknown): value is FunnelPersistenceRow {
   if (!isRecord(value) || typeof value.at !== "string" || typeof value.session_id !== "string" || (value.user_id !== null && typeof value.user_id !== "string") || !isSafeAnalyticsSessionId(value.session_id)) return false;
   return (value.step === "view_new" || value.step === "page_view" || value.step === "start_form" || value.step === "submit_success") && (value.mode === "quick" || value.mode === "complete") && (value.meta === null || isRecord(value.meta));
@@ -172,32 +174,48 @@ export async function listFunnelEvents(
   assertPersistenceAvailable("funnel_events");
 
   const { nowMs, floor, floorIso } = getRecentTimeWindow(periodDays);
+  const nowIso = new Date(nowMs).toISOString();
 
   if (canUseSupabaseServerPersistence()) {
     try {
       const supabase = getSupabaseServerClient(true);
-      const result = await supabase
-        .from("funnel_events")
-        .select("at, session_id, user_id, step, mode, meta")
-        .gte("at", floorIso)
-        .order("at", { ascending: false })
-        .limit(12000);
+      const rows: unknown[] = [];
+      let offset = 0;
 
-      if (!result.error) {
-        const rows = Array.isArray(result.data) ? result.data.filter(isFunnelPersistenceRow) : [];
-        return rows
-          .filter((entry) => isFunnelEventInWindow(entry, floor, nowMs))
-          .map((entry) => ({
+      while (true) {
+        const result = await supabase
+          .from("funnel_events")
+          .select("at, session_id, user_id, step, mode, meta")
+          .gte("at", floorIso)
+          .lte("at", nowIso)
+          .order("at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(offset, offset + FUNNEL_EVENTS_PAGE_SIZE - 1);
+
+        if (result.error) {
+          if (!shouldFallbackToLocalStoreForFunnelEvents(result.error)) {
+            throw new Error(result.error.message);
+          }
+          break;
+        }
+
+        const page = Array.isArray(result.data) ? result.data : [];
+        rows.push(...page);
+        if (page.length < FUNNEL_EVENTS_PAGE_SIZE) {
+          return rows
+            .filter(isFunnelPersistenceRow)
+            .filter((entry) => isFunnelEventInWindow(entry, floor, nowMs))
+            .map((entry) => ({
             at: entry.at,
             sessionId: entry.session_id,
             userId: entry.user_id,
             step: entry.step,
             mode: entry.mode,
             ...(entry.meta && isRecord(entry.meta) ? { meta: entry.meta } : {}),
-          }));
-      }
-      if (!shouldFallbackToLocalStoreForFunnelEvents(result.error)) {
-        throw new Error(result.error.message);
+            }));
+        }
+
+        offset += FUNNEL_EVENTS_PAGE_SIZE;
       }
     } catch (error) {
       throwIfFunnelPersistenceCannotFallback(error);

@@ -31,19 +31,31 @@ vi.mock("@/lib/supabase/server", () => ({
 function createSupabaseMock(params: {
   insertResult?: { error: unknown };
   rows?: unknown[] | null;
+  pages?: Array<unknown[] | { error: unknown }>;
   listError?: unknown;
 } = {}) {
+  let pageIndex = 0;
   const listQuery = {
     select: vi.fn(() => listQuery),
     gte: vi.fn(() => listQuery),
+    lte: vi.fn(() => listQuery),
     order: vi.fn(() => listQuery),
-    limit: vi.fn(async () => ({ data: params.rows ?? [], error: params.listError ?? null })),
+    range: vi.fn(async () => {
+      const currentPage = pageIndex++;
+      const response = params.pages?.[currentPage];
+      if (response && "error" in response) return { data: null, error: response.error };
+      if (response) return { data: response, error: null };
+      return { data: currentPage === 0 ? params.rows ?? [] : [], error: currentPage === 0 ? params.listError ?? null : null };
+    }),
+  };
+  const table = {
+    insert: vi.fn(async () => params.insertResult ?? { error: null }),
+    select: vi.fn(() => listQuery),
   };
   return {
-    from: vi.fn(() => ({
-      insert: vi.fn(async () => params.insertResult ?? { error: null }),
-      select: vi.fn(() => listQuery),
-    })),
+    from: vi.fn(() => table),
+    table,
+    listQuery,
   };
 }
 
@@ -76,7 +88,8 @@ describe("funnel store persistence and safety boundaries", () => {
   });
 
   it("writes valid events to Supabase without creating a duplicate local effect", async () => {
-    getSupabaseServerClientMock.mockReturnValue(createSupabaseMock());
+    const client = createSupabaseMock();
+    getSupabaseServerClientMock.mockReturnValue(client);
     const { appendFunnelEvent } = await import("./funnel-store");
     const event = {
       at: "2026-10-31T11:59:00.000Z",
@@ -88,9 +101,8 @@ describe("funnel store persistence and safety boundaries", () => {
     };
 
     await expect(appendFunnelEvent(event)).resolves.toBeUndefined();
-    const client = getSupabaseServerClientMock.mock.results[0]?.value;
     expect(client.from).toHaveBeenCalledWith("funnel_events");
-    expect(client.from.mock.results[0]?.value.insert).toHaveBeenCalledWith({
+    expect(client.table.insert).toHaveBeenCalledWith({
       at: event.at,
       session_id: event.sessionId,
       user_id: event.userId,
@@ -148,7 +160,7 @@ describe("funnel store persistence and safety boundaries", () => {
   });
 
   it("filters Supabase rows by the requested time window and rejects invalid persistence shapes", async () => {
-    getSupabaseServerClientMock.mockReturnValue(createSupabaseMock({
+    const client = createSupabaseMock({
       rows: [
         { at: "2026-10-30T12:00:00.000Z", session_id: "550e8400-e29b-41d4-a716-446655440001", user_id: null, step: "page_view", mode: "complete", meta: { routeKind: "actions" } },
         { at: "2026-10-20T12:00:00.000Z", session_id: "550e8400-e29b-41d4-a716-446655440002", user_id: null, step: "page_view", mode: "complete", meta: null },
@@ -156,7 +168,8 @@ describe("funnel store persistence and safety boundaries", () => {
         { at: "2026-10-30T12:00:00.000Z", session_id: "personne@example.com", user_id: null, step: "page_view", mode: "complete", meta: null },
         { at: "2026-10-30T12:00:00.000Z", session_id: "550e8400-e29b-41d4-a716-446655440004", user_id: null, step: "invalid", mode: "complete", meta: null },
       ],
-    }));
+    });
+    getSupabaseServerClientMock.mockReturnValue(client);
     const { listFunnelEvents } = await import("./funnel-store");
 
     await expect(listFunnelEvents(7)).resolves.toEqual([{
@@ -167,11 +180,56 @@ describe("funnel store persistence and safety boundaries", () => {
       mode: "complete",
       meta: { routeKind: "actions" },
     }]);
-    const client = getSupabaseServerClientMock.mock.results[0]?.value;
-    const table = client.from.mock.results[0]?.value;
-    const query = table.select.mock.results[0]?.value;
-    expect(table.select).toHaveBeenCalledWith("at, session_id, user_id, step, mode, meta");
-    expect(query.limit).toHaveBeenCalledWith(12_000);
+    expect(client.table.select).toHaveBeenCalledWith("at, session_id, user_id, step, mode, meta");
+    expect(client.listQuery.gte).toHaveBeenCalledWith("at", "2026-10-24T12:00:00.000Z");
+    expect(client.listQuery.lte).toHaveBeenCalledWith("at", "2026-10-31T12:00:00.000Z");
+    expect(client.listQuery.order).toHaveBeenNthCalledWith(1, "at", { ascending: false });
+    expect(client.listQuery.order).toHaveBeenNthCalledWith(2, "id", { ascending: false });
+    expect(client.listQuery.range).toHaveBeenCalledWith(0, 999);
+    expect(readLocalRecordStoreMock).not.toHaveBeenCalled();
+  });
+
+  it("reads every Supabase page and stops after the terminal page", async () => {
+    const makeRow = (index: number) => ({
+      at: "2026-10-30T12:00:00.000Z",
+      session_id: `550e8400-e29b-41d4-a716-${String(index).padStart(12, "0")}`,
+      user_id: null,
+      step: "page_view",
+      mode: "complete",
+      meta: null,
+    });
+    const pages = Array.from({ length: 12 }, (_, pageIndex) =>
+      Array.from({ length: 1000 }, (_, index) => makeRow(pageIndex * 1000 + index)),
+    );
+    pages.push([makeRow(12_000)]);
+    const client = createSupabaseMock({ pages });
+    getSupabaseServerClientMock.mockReturnValue(client);
+    const { listFunnelEvents } = await import("./funnel-store");
+
+    const events = await listFunnelEvents(7);
+
+    expect(events).toHaveLength(12_001);
+    expect(events[12_000]?.sessionId).toBe(makeRow(12_000).session_id);
+    expect(client.listQuery.range).toHaveBeenNthCalledWith(1, 0, 999);
+    expect(client.listQuery.range).toHaveBeenNthCalledWith(13, 12_000, 12_999);
+    expect(readLocalRecordStoreMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects when a later page fails instead of returning received pages as complete", async () => {
+    const firstPage = Array.from({ length: 1000 }, (_, index) => ({
+      at: "2026-10-30T12:00:00.000Z",
+      session_id: `550e8400-e29b-41d4-a716-${String(index).padStart(12, "0")}`,
+      user_id: null,
+      step: "page_view",
+      mode: "complete",
+      meta: null,
+    }));
+    getSupabaseServerClientMock.mockReturnValue(createSupabaseMock({
+      pages: [firstPage, { error: { code: "XX000", message: "page two failed" } }],
+    }));
+    const { listFunnelEvents } = await import("./funnel-store");
+
+    await expect(listFunnelEvents(7)).rejects.toThrow("page two failed");
     expect(readLocalRecordStoreMock).not.toHaveBeenCalled();
   });
 
