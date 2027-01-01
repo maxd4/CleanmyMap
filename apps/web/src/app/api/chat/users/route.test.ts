@@ -83,6 +83,10 @@ describe("GET /api/chat/users", () => {
         pattern: "%test@example.com' OR '1'='1%",
       },
       {
+        column: "previous_handle",
+        pattern: "%test@example.com' OR '1'='1%",
+      },
+      {
         column: "display_name",
         pattern: "%test@example.com' OR '1'='1%",
       },

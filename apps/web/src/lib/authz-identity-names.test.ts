@@ -6,6 +6,7 @@ import {
   resolveIdentityHandle,
   resolveIdentityNameParts,
 } from "./authz-identity-names";
+import { buildFallbackHandle } from "@/lib/domain/auth/identity-handle";
 
 function clerkUser(overrides: Record<string, unknown> = {}) {
   return {
@@ -57,7 +58,7 @@ describe("identity username and application handle semantics", () => {
     const handle = resolveIdentityHandle(parts.username, "user_email_only", null);
 
     expect(parts.username).toBeNull();
-    expect(handle).toBe("user_l_only");
+    expect(handle).toBe(buildFallbackHandle("user_email_only"));
     expect(handle).not.toContain("private@example.org");
     expect(resolveIdentityActorNameOptions("", parts.username, handle)).toEqual([
       handle,

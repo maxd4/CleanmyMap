@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildFallbackHandle } from "@/lib/domain/auth/identity-handle";
 
 const fetchMock = vi.fn();
 
@@ -35,7 +36,7 @@ describe("fetchCurrentAccountIdentity", () => {
       userId: "user_ABC123",
       displayName: " Ada Lovelace ",
       displayNameMode: "full_name",
-      handle: "user_abc123",
+      handle: buildFallbackHandle("user_ABC123"),
       username: "ada",
       firstName: "Ada",
       email: null,
@@ -70,10 +71,10 @@ describe("fetchCurrentAccountIdentity", () => {
 
     const { fetchCurrentAccountIdentity } = await import("./current-account-identity");
     await expect(fetchCurrentAccountIdentity()).resolves.toMatchObject({
-      handle: "user_abc123",
+      handle: buildFallbackHandle("user_ABC123"),
       displayNameMode: "pseudo",
       currentLevel: 1,
-      actorNameOptions: ["user_abc123"],
+      actorNameOptions: [buildFallbackHandle("user_ABC123")],
       role: "admin",
       activeRole: "admin",
       activeProfile: "admin",

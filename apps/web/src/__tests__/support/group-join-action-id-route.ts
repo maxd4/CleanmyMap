@@ -67,7 +67,7 @@ vi.mock("@/lib/actions/moderation-audit", () => ({
 }));
 export type GroupJoinActionRow = { id: string; created_by_clerk_id: string | null; status: "pending" | "approved" | "rejected" | "cancelled"; notes: string | null; access_mode?: "public" | "invite_link" | "internal" | null; action_phase?: "pre_action" | "post_action_draft" | "post_action_complete"; published_at?: string | null; moderation_visibility?: "visible" | "hidden" | null; action_date?: string; event_start_time?: string | null };
 export type GroupJoinParticipantRow = { id: string; created_at: string; updated_at?: string; action_id: string; user_id: string; joined_at?: string; participation_status?: "pending" | "confirmed" | "cancelled"; participation_source?: "group_form" | "admin" | "admin_override" | "import" | "post_action_claim"; registered_at?: string; registration_status?: "pending" | "confirmed" | "cancelled"; registration_source?: "group_form" | "admin" | "admin_override" | "import" };
-export type GroupJoinProfileRow = { id: string; display_name: string | null; handle: string | null };
+export type GroupJoinProfileRow = { id: string; display_name: string | null; handle: string | null; previous_handle?: string | null };
 export type GroupJoinSupabaseErrors = { actionLookup?: string; actionUpdate?: string; participantLookup?: string; participantUpdate?: string; participantInsert?: string; participantCount?: string };
 type GroupJoinRegistrationSource = "group_form" | "admin" | "admin_override" | "import";
 function toRegistrationSource(source: GroupJoinParticipantRow["participation_source"] | GroupJoinRegistrationSource | undefined): GroupJoinRegistrationSource { return source === "post_action_claim" || !source ? "group_form" : source; }
@@ -166,8 +166,8 @@ export function createGroupJoinParticipant(params: { id?: string; created_at: st
     registration_source: toRegistrationSource(params.registration_source ?? params.participation_source),
   };
 }
-export function createGroupJoinProfile(params: { id: string; display_name: string | null; handle: string | null }): GroupJoinProfileRow {
-  return { id: params.id,display_name: params.display_name,handle: params.handle };
+export function createGroupJoinProfile(params: { id: string; display_name: string | null; handle: string | null; previous_handle?: string | null }): GroupJoinProfileRow {
+  return { id: params.id,display_name: params.display_name,handle: params.handle,previous_handle: params.previous_handle ?? null };
 }
 export function createGroupJoinSupabaseMock(params: { action: GroupJoinActionRow; participants?: GroupJoinParticipantRow[]; registrations?: GroupJoinParticipantRow[]; profiles?: GroupJoinProfileRow[]; errors?: GroupJoinSupabaseErrors }) {
   return {
@@ -765,6 +765,9 @@ function createProfilesChain(profiles: GroupJoinProfileRow[]) {
           if (state.eqFilters["handle"] && profile["handle"] !== state.eqFilters["handle"]) {
             return false;
           }
+          if (state.eqFilters["previous_handle"] && profile["previous_handle"] !== state.eqFilters["previous_handle"]) {
+            return false;
+          }
           const allowedIds = state.inFilters["id"];
           if (allowedIds && !allowedIds.includes(profile["id"])) {
             return false;
@@ -773,7 +776,8 @@ function createProfilesChain(profiles: GroupJoinProfileRow[]) {
             const needle = state.orExpression.match(/%([^%]+)%/)?.[1]?.toLowerCase() ?? "";
             const display = (profile["display_name"] ?? "").toLowerCase();
             const handle = (profile["handle"] ?? "").toLowerCase();
-            if (!display.includes(needle) && !handle.includes(needle)) {
+            const previousHandle = (profile["previous_handle"] ?? "").toLowerCase();
+            if (!display.includes(needle) && !handle.includes(needle) && !previousHandle.includes(needle)) {
               return false;
             }
           }
@@ -797,6 +801,9 @@ function createProfilesChain(profiles: GroupJoinProfileRow[]) {
           if (state.eqFilters["handle"] && profile["handle"] !== state.eqFilters["handle"]) {
             return false;
           }
+          if (state.eqFilters["previous_handle"] && profile["previous_handle"] !== state.eqFilters["previous_handle"]) {
+            return false;
+          }
           const allowedIds = state.inFilters["id"];
           if (allowedIds && !allowedIds.includes(profile["id"])) {
             return false;
@@ -805,7 +812,8 @@ function createProfilesChain(profiles: GroupJoinProfileRow[]) {
             const needle = state.orExpression.match(/%([^%]+)%/)?.[1]?.toLowerCase() ?? "";
             const display = (profile["display_name"] ?? "").toLowerCase();
             const handle = (profile["handle"] ?? "").toLowerCase();
-            if (!display.includes(needle) && !handle.includes(needle)) {
+            const previousHandle = (profile["previous_handle"] ?? "").toLowerCase();
+            if (!display.includes(needle) && !handle.includes(needle) && !previousHandle.includes(needle)) {
               return false;
             }
           }
