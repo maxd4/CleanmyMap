@@ -17,11 +17,29 @@ const RESERVED_PUBLIC_HANDLES = new Set([
 
 function resolvePublicHandle(value: string): string {
   const handle = value.trim();
-  return handle.length >= 1 && handle.length <= 30
+  return handle.length >= 3 && handle.length <= 30
     && /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(handle)
     && !RESERVED_PUBLIC_HANDLES.has(handle)
     ? handle
     : "";
+}
+
+export function resolveActivePreviousHandle(params: {
+  previousHandle: string | null | undefined;
+  expiresAt: string | null | undefined;
+  now?: Date;
+}): string | null {
+  const previousHandle = resolvePublicHandle(params.previousHandle ?? "");
+  const expiresAt = params.expiresAt ? Date.parse(params.expiresAt) : Number.NaN;
+  const now = params.now ?? new Date();
+  return previousHandle && Number.isFinite(expiresAt) && expiresAt > now.getTime()
+    ? previousHandle
+    : null;
+}
+
+export function formatPreviousHandleSuffix(previousHandle: string | null | undefined): string | null {
+  const handle = resolvePublicHandle(previousHandle ?? "");
+  return handle ? `[ex ${handle}]` : null;
 }
 
 type Localized = Record<Locale, string>;

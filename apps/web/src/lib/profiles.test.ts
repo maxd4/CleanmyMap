@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   getProfileActions,
+  formatPreviousHandleSuffix,
   getProfileLabel,
+  resolveAccountDisplayName,
+  resolveActivePreviousHandle,
   normalizeProfileRole,
   resolveProfile,
   PROFILE_ORDER,
@@ -31,6 +34,32 @@ const EXPECTED_PROFILE_ACTIONS: Record<AppProfile, readonly string[]> = {
 };
 
 describe("profile aliases", () => {
+  it("keeps a valid previous handle as separate presentation data only during its exclusive reservation", () => {
+    const now = new Date("2027-01-08T12:00:00.000Z");
+    expect(resolveActivePreviousHandle({
+      previousHandle: "old_handle",
+      expiresAt: "2027-01-08T12:00:00.001Z",
+      now,
+    })).toBe("old_handle");
+    expect(resolveActivePreviousHandle({
+      previousHandle: "old_handle",
+      expiresAt: "2027-01-08T12:00:00.000Z",
+      now,
+    })).toBeNull();
+    expect(formatPreviousHandleSuffix("old_handle")).toBe("[ex old_handle]");
+    expect(formatPreviousHandleSuffix("bad handle")).toBeNull();
+  });
+
+  it.each(["ab", "admin", "invalid-handle"])("does not project an invalid or reserved pseudo %s", (username) => {
+    expect(resolveAccountDisplayName({
+      firstName: "Private",
+      lastName: "Name",
+      username,
+      userId: "user-1",
+      mode: "pseudo",
+    })).toBe("Membre");
+  });
+
   it("keeps profile definitions free from the retired rubrique space taxonomy", () => {
     for (const definition of Object.values(PROFILE_DEFINITIONS)) {
       expect(Object.prototype.hasOwnProperty.call(definition, "spacePriority")).toBe(

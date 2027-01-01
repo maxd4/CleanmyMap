@@ -21,6 +21,7 @@ function toParticipationSearchItem(row: ParticipantSearchRow): ActionParticipati
     userId: row.id,
     displayName: row.display_name?.trim() || row.handle?.trim() || row.id,
     handle: row.handle?.trim() || null,
+    previousHandle: row.previous_handle?.trim() || null,
   };
 }
 
@@ -266,13 +267,18 @@ export async function searchActionParticipationCandidates(
   const exactQueries = await Promise.all([
     supabase
       .from("public_profiles")
-      .select("id, display_name, handle")
+      .select("id, display_name, handle, previous_handle")
       .eq("id", term)
       .limit(cappedLimit),
     supabase
       .from("public_profiles")
-      .select("id, display_name, handle")
+      .select("id, display_name, handle, previous_handle")
       .eq("handle", term)
+      .limit(cappedLimit),
+    supabase
+      .from("public_profiles")
+      .select("id, display_name, handle, previous_handle")
+      .eq("previous_handle", term)
       .limit(cappedLimit),
   ]);
 
@@ -289,8 +295,8 @@ export async function searchActionParticipationCandidates(
   const pattern = `%${escapeSearchPattern(term)}%`;
   const partial = await supabase
     .from("public_profiles")
-    .select("id, display_name, handle")
-    .or(`handle.ilike.${pattern},display_name.ilike.${pattern}`)
+    .select("id, display_name, handle, previous_handle")
+    .or(`handle.ilike.${pattern},previous_handle.ilike.${pattern},display_name.ilike.${pattern}`)
     .order("display_name", { ascending: true })
     .limit(cappedLimit);
 

@@ -39,6 +39,7 @@ import {
 } from "@/lib/actions/action-collection-reference-averages";
 import { runActionCollectionContextReferenceJob } from "./action-collection-context-reference-job";
 import { runExternalActionSyncMaintenanceJob } from "./external-action-sync-job";
+import { runProfileHandleRetentionJob } from "./profile-handle-retention-job";
 
 export const MAINTENANCE_JOB_IDS = [
   "territorial-legends",
@@ -47,6 +48,7 @@ export const MAINTENANCE_JOB_IDS = [
   "contact-retention",
   "volunteer-proposal-retention",
   "newsletter-subscription-retention",
+  "profile-handle-retention",
   "external-action-sync",
   "impact-terrain",
   "platform-usage",
@@ -239,6 +241,13 @@ export const MAINTENANCE_JOB_REGISTRY: readonly MaintenanceJobDefinition[] = [
     isProduced: async () => false,
     // The deployed schema has no unsubscribe timestamp or reviewed purge RPC.
     run: async (now) => runNewsletterSubscriptionRetentionJob({ now, dryRun: true }),
+  },
+  {
+    id: "profile-handle-retention",
+    cadence: "daily",
+    getPeriod: getUtcDayStart,
+    isProduced: async () => false,
+    run: async (now) => runProfileHandleRetentionJob({ now }),
   },
   {
     id: "external-action-sync",

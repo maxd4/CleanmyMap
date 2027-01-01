@@ -2,6 +2,8 @@
 
 **État : `PLAN / TARGET`, décision produit validée le 28 novembre 2026.** Contrat cible de modification du handle public, pas une preuve de comportement livré. Owner : identité publique et cycle de vie du profil. Web et Mobile partagent le même contrat serveur. Voir [suppression de compte](./account-erasure.md) et [AuthN/AuthZ données](./authz-authn-donnees.md).
 
+La migration versionnée et ses consommateurs restent soumis à la convergence protégée Supabase; leur présence dans Git ne prouve pas l'activation runtime.
+
 ## 1. Identité stable
 
 - profiles.id / identité Clerk est immuable. Le handle est un attribut public modifiable, jamais une clé d'autorisation, de relation, de permission, de calcul scientifique ou de progression.
@@ -62,9 +64,88 @@ Confirmation simple avant enregistrement : le nouveau pseudo apparaît sur les c
 
 ## 6. Séquencement et preuves
 
-- HANDLE-BASE : transaction, délai, transition, réservation, fermeture des écritures directes, préservation du mode et de la synchronisation.
-- HANDLE-PROJECTION : owner de projection partagé, consommateurs, recherche, caches et interaction avec l'effacement.
-- HANDLE-UI : confirmation, dates, erreurs, réception sur deux sessions et documentation.
+- **HANDLE-BASE — owner transactionnel et écriture sûre**
+  1. Observer `public.profiles`, ses grants/colonnes, ses policies et le
+     trigger `prevent_frozen_profile_write`, ainsi que la signature et les
+     droits de `request_account_erasure`. Le verrou de transition doit rester
+     `account-erasure:<Clerk id>` et lire `account_erasure_requests`; ne pas
+     ajouter un second drapeau d'effacement.
+  2. Ajouter à `profiles` seulement `handle_changed_at`, `previous_handle` et
+     `previous_handle_expires_at`. Garder l'index UNIQUE du handle courant,
+     borner les nouveaux handles à 3–30 caractères et garder les données
+     précédentes privées. L'initialisation reste possible sans démarrer le
+     délai.
+  3. Faire de la transaction PostgreSQL appelée par PATCH l'unique mutation
+     d'un handle existant. Elle authentifie l'appelant service, verrouille le
+     profil puis le même verrou advisory d'effacement que le trigger, sérialise
+     les handles demandés dans un ordre stable, vérifie les handles actifs et
+     les réservations encore valides, puis met à jour handle, précédent,
+     échéance et display_name pseudo atomiquement.
+  4. Le no-op retourne l'état canonique avant le contrôle du délai et n'écrit
+     aucune date. Un changement effectif accepte exactement `handle_changed_at
+     + 168 hours`; l'expiration ajoute trois mois calendaires en UTC, en
+     ajustant les fins de mois. Le remplacement libère l'ancien précédent et
+     renouvelle uniquement le précédent immédiat.
+  5. Retirer `INSERT(handle)` et `UPDATE(handle)` à `authenticated`. Garder la
+     synchronisation Clerk pour les profils nouveaux; sur conflit, omettre le
+     handle chargé d'un profil existant et faire protéger aussi les anciens
+     upserts par le trigger. Les autres champs de synchronisation continuent
+     sans rétablir le pseudo lu avant une mutation concurrente. Retirer aussi
+     le DELETE de profil aux rôles authentifiés. Seul le service peut supprimer
+     le profil pendant l'état `verifying` de l'effacement, sous le même verrou
+     `account-erasure:<Clerk id>`.
+  6. Faire correspondre les erreurs DB à des codes HTTP distincts pour le
+     format/réservation, le délai et l'effacement. La route utilise l'ID Clerk
+     courant, appelle l'RPC server-only et renvoie les dates DB, jamais une
+     estimation de l'horloge client.
+  7. Protéger ces choix avec Vitest route/synchronisation, pgTAP transactionnel
+     et un test PostgreSQL deux sessions. Le test de course utilise l'RPC et
+     vérifie un seul gagnant, l'identité des deux profils et l'absence de
+     perte d'état. Ne pas exécuter ce test de concurrence en Production.
+- **HANDLE-PROJECTION — owner de lecture dynamique**, après HANDLE-BASE.
+  Rechercher et converger les lecteurs par ID Clerk, pas les textes historiques.
+  Lire `previous_handle` uniquement dans les projections serveur déjà autorisées;
+  la vue `public_profiles` ne projette que l'alias encore actif et laisse les
+  colonnes brutes privées. Le job quotidien commun purge les valeurs expirées
+  par lots bornés, après un aperçu et une revalidation explicite des IDs;
+  rendre le suffixe comme champ de présentation séparé, jamais dans `handle`,
+  `display_name`, URL, clé métier, mention stockée ou snapshot. La recherche
+  ajoute une correspondance bornée par `previous_handle_expires_at > now()` au
+  scope existant puis déduplique sur l'ID stable. Les lectures pseudo restent
+  pseudonymes; les lectures `full_name` gardent leur règle actuelle. Les caches
+  expirent au plus tard à la date DB et la réponse après mutation invalide les
+  seuls tags concernés. Les rapports déjà produits restent immuables.
+- **HANDLE-UI — parcours utilisateur**, après l'API et le contrat de projection.
+  L'éditeur affiche les dates renvoyées par le serveur, désactive uniquement
+  une mutation effective avant `next_change_at`, distingue les erreurs métier,
+  confirme le remplacement du précédent et conserve les trois modes
+  d'affichage. Tester clavier/focus et FR/EN dans les composants; toute
+  réception authentifiée E2E reste un lot séparé et soumis à sa politique.
+
+### Déblocage et limites d'environnement
+
+- L'inspecteur CLI est le premier outil read-only. Si le CLI n'est pas
+  authentifié, identifier le projet par le `project-ref` du checkout Web,
+  appeler `get_project`, puis inspecter les seules colonnes, grants, policies,
+  fonctions et migrations nécessaires via MCP Supabase read-only. Ne jamais
+  utiliser un projet choisi par son nom approximatif ni déduire le schéma
+  distant des seules migrations locales.
+- Si CLI et MCP sont indisponibles, continuer les travaux applicatifs et les
+  preuves locales qui ne dépendent pas du catalogue; publier le lot Git
+  conforme et qualifier la convergence distante `BLOCKED`. Ne pas appeler une
+  RPC non observée comme si elle existait, inventer des colonnes, contourner
+  les privilèges ou lancer une DDL manuelle.
+- Avant toute convergence, préflight de toute la file publiée, sauvegarde selon
+  le risque, preuve PostgreSQL ciblée, puis postflight `ALIGNED`, historique de
+  migrations et Advisors. Une migration antérieure étrangère qui bloque la
+  file reste chez son owner : diagnostiquer et réparer par migration forward
+  selon son contrat, sans réordonner, supprimer, réparer l'historique ou
+  contourner le workflow. Un blocage de DB n'empêche pas la publication Git du
+  lot conforme; il empêche seulement de déclarer la migration appliquée.
+- Ne pas lancer Supabase local/Docker, FULL, campagnes E2E, migration manuelle,
+  déploiement ou campagne globale pour obtenir une preuve. Les contrôles ciblés
+  Web, les tests pgTAP de lane éphémère et la convergence protégée restent
+  séparés et portent chacun leur statut observé.
 
 Tests : deux utilisateurs convoitant le même handle, réservation concurrente, première modification, no-op, requête refusée, double appel, seuil exact 168 heures, trois mois calendaires (fin de mois et année bissextile), changement successif, retour à son propre handle, expiration exacte, tentative directe SQL/Data API, synchronisation tardive, changement de mode, ancien pseudo en recherche, cache expiré, sessions distinctes, confidentialité, compte effacé, invariants XP/droits/contributions, rapports historiques inchangés. Exécuter preuves PostgreSQL, comportementales et navigateur avec couverture pertinente Web/Mobile. Mettre à jour les fiches CURRENT et la politique de confidentialité à mesure de la réception, sans présenter ce PLAN comme livré.
 
@@ -72,4 +153,12 @@ STOP CONDITION : règle hebdomadaire non contournable, réservation atomique, se
 
 ## 7. Owners existants
 
-Code relu le 28 novembre 2026 : apps/web/src/app/api/users/profile/handle/route.ts, apps/web/src/app/api/users/profile/display-name-mode/route.ts, apps/web/src/lib/auth/sync-handle.ts, apps/web/src/lib/auth/sync-orchestration.ts, apps/web/src/lib/auth/sync-persistence.ts, apps/web/src/lib/authz-identity-names.ts, apps/web/src/app/api/chat/route.shared.ts, apps/web/src/lib/chat/user-search.ts, apps/web/src/lib/gamification/progression/progression-ranking.ts et composants account. Les index d'unicité et les privilèges du schéma lié ont été relus ; les nouvelles règles temporelles et réservations ne sont pas démontrées sur le runtime actuel.
+Owners à maintenir ensemble : `apps/web/src/app/api/users/profile/handle/route.ts`,
+`apps/web/src/app/api/users/profile/display-name-mode/route.ts`,
+`apps/web/src/lib/auth/sync-handle.ts`, `sync-orchestration.ts`,
+`sync-persistence.ts`, `apps/web/src/lib/account-erasure/server.ts`,
+`apps/web/src/lib/authz-identity-names.ts`, les lecteurs identifiés dans Chat,
+Actions, gamification et les consommateurs Web/Mobile, plus les migrations et
+preuves sous `apps/web/supabase/`. Le catalogue distant est une observation
+distincte de Git; une migration publiée ne devient `OBSERVED_REMOTE` qu'après
+le postflight protégé.

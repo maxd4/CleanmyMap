@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { env } from "./env";
 import {
   resolveActiveRole,
+  resolveActivePreviousHandle,
   type AppProfile,
   type DisplayNameMode,
 } from "./profiles";
@@ -49,6 +50,7 @@ export type UserIdentity = {
   displayName: string;
   displayNameMode?: DisplayNameMode;
   handle: string;
+  previousHandle?: string | null;
   firstName: string | null;
   username: string | null;
   email: string | null;
@@ -127,6 +129,8 @@ type StoredProfileRow = {
   display_name: string | null;
   display_name_mode: string | null;
   handle: string | null;
+  previous_handle: string | null;
+  previous_handle_expires_at: string | null;
 };
 
 async function loadStoredProfile(userId: string, strict: boolean): Promise<StoredProfileRow | null> {
@@ -134,7 +138,7 @@ async function loadStoredProfile(userId: string, strict: boolean): Promise<Store
     const supabase = getSupabaseServerClient(true);
     const result = await supabase
       .from("profiles")
-      .select("display_name, display_name_mode, handle")
+      .select("display_name, display_name_mode, handle, previous_handle, previous_handle_expires_at")
       .eq("id", userId)
       .maybeSingle();
     if (result.error) {
@@ -211,6 +215,7 @@ function buildFallbackIdentity(userId: string): UserIdentity {
     displayName: handle,
     displayNameMode: "full_name",
     handle,
+    previousHandle: null,
     firstName: null,
     username: null,
     email: null,
@@ -345,6 +350,10 @@ function buildResolvedIdentity(params: {
     displayName,
     displayNameMode,
     handle,
+    previousHandle: resolveActivePreviousHandle({
+      previousHandle: storedProfile?.previous_handle,
+      expiresAt: storedProfile?.previous_handle_expires_at,
+    }),
     firstName: firstName || null,
     username,
     email,

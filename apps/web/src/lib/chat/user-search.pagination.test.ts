@@ -9,6 +9,7 @@ vi.mock("@/lib/auth/e2e-account-server", () => ({
 
 function makeSupabase(rows: ChatUserRow[]) {
   const ranges: Array<[number, number]> = [];
+  const queriedColumns: string[] = [];
   const supabase = {
     from: vi.fn(() => {
       const filters: Array<{ column: string; value: string; pattern?: boolean }> = [];
@@ -27,6 +28,7 @@ function makeSupabase(rows: ChatUserRow[]) {
           return query;
         }),
         ilike: vi.fn((column: string, value: string) => {
+          queriedColumns.push(column);
           filters.push({ column, value, pattern: true });
           return query;
         }),
@@ -43,7 +45,7 @@ function makeSupabase(rows: ChatUserRow[]) {
       return query;
     }),
   };
-  return { supabase, ranges };
+  return { supabase, ranges, queriedColumns };
 }
 
 describe("fetchCachedChatUsers bounded E2E filtering", () => {
@@ -95,5 +97,22 @@ describe("fetchCachedChatUsers bounded E2E filtering", () => {
 
     await expect(fetchCachedChatUsers("viewer", "", supabase as never))
       .rejects.toThrow("Clerk unavailable");
+  });
+
+  it("searches the active public previous-handle projection and returns the current profile once", async () => {
+    const { supabase, queriedColumns } = makeSupabase([{
+      id: "current-owner",
+      handle: "current_name",
+      previous_handle: "old_name",
+      display_name: "current_name",
+      avatar_url: null,
+    }]);
+    const { fetchCachedChatUsers } = await import("./user-search");
+
+    const result = await fetchCachedChatUsers("viewer", "old_name", supabase as never);
+
+    expect(queriedColumns).toContain("previous_handle");
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ id: "current-owner", handle: "current_name", previous_handle: "old_name" });
   });
 });

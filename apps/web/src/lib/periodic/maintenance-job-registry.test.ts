@@ -37,6 +37,8 @@ function makeJobs(params: {
     ["contact-retention", "daily", getUtcDayStart],
     ["volunteer-proposal-retention", "daily", getUtcDayStart],
     ["newsletter-subscription-retention", "daily", getUtcDayStart],
+    ["profile-handle-retention", "daily", getUtcDayStart],
+    ["external-action-sync", "daily", getUtcDayStart],
     ["impact-terrain", "monthly", getUtcMonthStart],
     ["platform-usage", "weekly", getUtcWeekStart],
     ["map-pollution-references", "weekly", getUtcWeekStart],
@@ -49,7 +51,7 @@ function makeJobs(params: {
     cadence,
     getPeriod,
     isProduced: async (period: string) => {
-      if (["action-reminders", "action-retention", "contact-retention", "volunteer-proposal-retention", "newsletter-subscription-retention", "territorial-legends"].includes(id)) return false;
+      if (["action-reminders", "action-retention", "contact-retention", "volunteer-proposal-retention", "newsletter-subscription-retention", "profile-handle-retention", "external-action-sync", "territorial-legends"].includes(id)) return false;
       return produced.has(`${id}:${period}`);
     },
     run: async (now: Date) => {
@@ -124,11 +126,12 @@ describe("maintenance job registry", () => {
     ).toBe(true);
   });
 
-  it("déclare exactement les douze jobs et leurs cadences", () => {
+  it("déclare exactement les treize jobs et leurs cadences", () => {
     expect(MAINTENANCE_JOB_REGISTRY.map((job) => job.id)).toEqual([
       ...MAINTENANCE_JOB_IDS,
     ]);
     expect(MAINTENANCE_JOB_REGISTRY.map((job) => job.cadence)).toEqual([
+      "daily",
       "daily",
       "daily",
       "daily",
@@ -175,6 +178,8 @@ describe("maintenance job registry", () => {
       expect.objectContaining({ job: "contact-retention", period: "2026-09-07", status: "executed" }),
       expect.objectContaining({ job: "volunteer-proposal-retention", period: "2026-09-07", status: "executed" }),
       expect.objectContaining({ job: "newsletter-subscription-retention", period: "2026-09-07", status: "executed" }),
+      expect.objectContaining({ job: "profile-handle-retention", period: "2026-09-07", status: "executed" }),
+      expect.objectContaining({ job: "external-action-sync", period: "2026-09-07", status: "executed" }),
       expect.objectContaining({
         job: "impact-terrain",
         period: "2026-09-01",
@@ -208,6 +213,7 @@ describe("maintenance job registry", () => {
     expect(calls.get("contact-retention")).toBe(1);
     expect(calls.get("volunteer-proposal-retention")).toBe(1);
     expect(calls.get("newsletter-subscription-retention")).toBe(1);
+    expect(calls.get("profile-handle-retention")).toBe(1);
     expect(calls.get("territorial-legends")).toBe(1);
     expect(calls.get("platform-usage")).toBe(1);
     expect(calls.get("map-pollution-references")).toBe(1);
@@ -246,6 +252,8 @@ describe("maintenance job registry", () => {
       "contact-retention",
       "volunteer-proposal-retention",
       "newsletter-subscription-retention",
+      "profile-handle-retention",
+      "external-action-sync",
       "impact-terrain",
       "action-collection-context-references",
       "governance-report",
@@ -267,14 +275,15 @@ describe("maintenance job registry", () => {
     expect(second.jobs.find((job) => job.job === "contact-retention")).toMatchObject({ status: "executed" });
     expect(second.jobs.find((job) => job.job === "volunteer-proposal-retention")).toMatchObject({ status: "executed" });
     expect(second.jobs.find((job) => job.job === "newsletter-subscription-retention")).toMatchObject({ status: "executed" });
-    expect(second.jobs.filter((job) => !["action-reminders", "action-retention", "contact-retention", "volunteer-proposal-retention", "newsletter-subscription-retention", "territorial-legends"].includes(job.job)).every((job) => job.status === "skipped" && job.reason === "reused")).toBe(true);
+    expect(second.jobs.filter((job) => !["action-reminders", "action-retention", "contact-retention", "volunteer-proposal-retention", "newsletter-subscription-retention", "profile-handle-retention", "external-action-sync", "territorial-legends"].includes(job.job)).every((job) => job.status === "skipped" && job.reason === "reused")).toBe(true);
     expect(state.calls.get("action-reminders")).toBe(2);
     expect(state.calls.get("action-retention")).toBe(2);
     expect(state.calls.get("contact-retention")).toBe(2);
     expect(state.calls.get("volunteer-proposal-retention")).toBe(2);
     expect(state.calls.get("newsletter-subscription-retention")).toBe(2);
+    expect(state.calls.get("profile-handle-retention")).toBe(2);
     expect(state.calls.get("territorial-legends")).toBe(2);
-    expect([...state.calls.entries()].filter(([id]) => !["action-reminders", "action-retention", "contact-retention", "volunteer-proposal-retention", "newsletter-subscription-retention", "territorial-legends"].includes(id)).map(([, count]) => count)).toEqual([1, 1, 1, 1, 1]);
+    expect([...state.calls.entries()].filter(([id]) => !["action-reminders", "action-retention", "contact-retention", "volunteer-proposal-retention", "newsletter-subscription-retention", "profile-handle-retention", "external-action-sync", "territorial-legends"].includes(id)).map(([, count]) => count)).toEqual([1, 1, 1, 1, 1]);
   });
 
   it("rattrape un échec du lundi lors de l'appel quotidien suivant", async () => {
@@ -312,6 +321,8 @@ describe("maintenance job registry", () => {
       "contact-retention",
       "volunteer-proposal-retention",
       "newsletter-subscription-retention",
+      "profile-handle-retention",
+      "external-action-sync",
       "impact-terrain",
       "map-pollution-references",
       "action-collection-context-references",

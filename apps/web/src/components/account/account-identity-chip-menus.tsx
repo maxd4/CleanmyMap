@@ -6,7 +6,7 @@ import { BadgePictogram, getAccountBadgeIconName } from "@/components/gamificati
 import { BadgeSurface } from "@/components/gamification/badge-surface";
 import { CmmDropdown } from "@/components/ui/cmm-dropdown";
 import { buildProfileRoute } from "@/lib/accueil-pilotage-routes";
-import { getProfileLabel, type AppProfile } from "@/lib/profiles";
+import { formatPreviousHandleSuffix, getProfileLabel, type AppProfile } from "@/lib/profiles";
 import { getAccountEvolutionLabel } from "./account-identity-chip.helpers";
 import { getRoleMenuGroups } from "./account-identity-chip.helpers";
 import { AccountEvolutionStatusLink } from "./account-evolution-status-link";
@@ -223,6 +223,7 @@ export function MobileAccountMenuView({
           </span>
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-xs font-bold">{identity.handle} · {locale === "fr" ? "Niv." : "Lvl."} {identity.currentLevel}</span>
+            {formatPreviousHandleSuffix(identity.previousHandle) ? <span className="block truncate text-[10px] text-slate-400">{formatPreviousHandleSuffix(identity.previousHandle)}</span> : null}
             <span className="block truncate text-xs text-slate-300">{identity.displayName}</span>
           </span>
           <ChevronDown

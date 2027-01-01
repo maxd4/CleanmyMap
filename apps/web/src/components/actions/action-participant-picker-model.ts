@@ -1,6 +1,7 @@
 export type ActionAccountOption = {
   id: string;
   handle: string | null;
+  previous_handle?: string | null;
   display_name: string | null;
   image_url?: string | null;
 };

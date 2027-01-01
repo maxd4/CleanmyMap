@@ -20,12 +20,14 @@ export type ProfileLookupRow = {
   id: string;
   display_name: string | null;
   handle: string | null;
+  previous_handle?: string | null;
 };
 
 export type ParticipantSearchRow = {
   id: string;
   display_name: string | null;
   handle: string | null;
+  previous_handle?: string | null;
 };
 
 export type ActionPreviewRow = Pick<
@@ -255,7 +257,7 @@ export async function loadParticipantProfilesForUserIds(
 
   const result = await supabase
     .from("public_profiles")
-    .select("id, display_name, handle")
+    .select("id, display_name, handle, previous_handle")
     .in("id", uniqueUserIds)
     .limit(uniqueUserIds.length);
 

@@ -2,19 +2,34 @@ import type { User } from "@clerk/nextjs/server";
 import { describe, expect, it, vi } from "vitest";
 import { resolveUniqueHandle } from "./sync-handle";
 
-function makeSupabase(occupiedHandles: ReadonlySet<string>) {
+function makeSupabase(
+  occupiedHandles: ReadonlySet<string>,
+  reservedHandles: ReadonlySet<string> = new Set(),
+) {
   const supabase = {
-    from: vi.fn(() => ({
-      select: vi.fn(() => ({
-        eq: vi.fn((_column: string, handle: string) => ({
-          maybeSingle: vi.fn().mockResolvedValue(
-            occupiedHandles.has(handle)
-              ? { data: { id: "another-user" }, error: null }
-              : { data: null, error: null },
-          ),
-        })),
-      })),
-    })),
+    from: vi.fn(() => {
+      let column = "";
+      let handle = "";
+      const chain = {
+        select: vi.fn(() => chain),
+        eq: vi.fn((nextColumn: string, value: string) => {
+          column = nextColumn;
+          handle = value;
+          return chain;
+        }),
+        gt: vi.fn(() => chain),
+        neq: vi.fn(() => chain),
+        maybeSingle: vi.fn(async () => {
+          const matches = column === "previous_handle"
+            ? reservedHandles.has(handle)
+            : occupiedHandles.has(handle);
+          return matches
+            ? { data: { id: "another-user" }, error: null }
+            : { data: null, error: null };
+        }),
+      };
+      return chain;
+    }),
   };
   return supabase as never;
 }
@@ -28,6 +43,30 @@ describe("resolveUniqueHandle", () => {
     await expect(
       resolveUniqueHandle(makeSupabase(new Set()), clerkUser("user_new", "changed"), "chosen_name"),
     ).resolves.toBe("chosen_name");
+  });
+
+  it("does not assign a handle reserved as another profile's current previous handle", async () => {
+    const handle = await resolveUniqueHandle(
+      makeSupabase(new Set(), new Set(["reserved_name"])),
+      clerkUser("user_reserved", "reserved_name"),
+      null,
+    );
+
+    expect(handle).not.toBe("reserved_name");
+    expect(handle).toMatch(/^reserved_name_[a-f0-9]{16}$/u);
+  });
+
+  it.each(["ab", "admin", "@@invalid", ""])("replaces a short, invalid, or reserved Clerk username with a safe initial handle: %s", async (username) => {
+    const handle = await resolveUniqueHandle(
+      makeSupabase(new Set()),
+      clerkUser("x", username),
+      null,
+    );
+
+    expect(handle).toMatch(/^[a-z0-9]+(?:_[a-z0-9]+)*$/u);
+    expect(handle.length).toBeGreaterThanOrEqual(3);
+    expect(handle.length).toBeLessThanOrEqual(30);
+    expect(handle).not.toBe("admin");
   });
 
   it("uses stable Clerk identity when long usernames normalize to the same handle", async () => {

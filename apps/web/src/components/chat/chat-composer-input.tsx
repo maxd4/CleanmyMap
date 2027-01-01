@@ -84,7 +84,35 @@ export function ChatComposerMentions({
   onInsertMention: (handle: string) => void;
 }) {
   if (mentionSuggestions.length === 0) return null;
-  return <div className={`mb-3 rounded-2xl border p-2 shadow-2xl ${isLight ? "border-rose-100 bg-white" : "border-white/10 bg-slate-900"}`}>{mentionSuggestions.map((candidate) => <button key={candidate.id} type="button" onClick={() => onInsertMention(candidate.handle)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-white/5"><ChatAvatar src={candidate.avatar_url} name={candidate.display_name} size="sm" tone={isLight ? "light" : "dark"} className={isLight ? "bg-rose-50 text-rose-700" : "bg-white/10 text-white"} /><div className="min-w-0"><p className={`break-words text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>{candidate.display_name}</p><p className={`cmm-text-caption break-words ${isLight ? "text-slate-500" : "text-slate-400"}`}>@{candidate.handle}</p></div></button>)}</div>;
+  return (
+    <div className={`mb-3 rounded-2xl border p-2 shadow-2xl ${isLight ? "border-rose-100 bg-white" : "border-white/10 bg-slate-900"}`}>
+      {mentionSuggestions.map((candidate) => (
+        <button
+          key={candidate.id}
+          type="button"
+          onClick={() => onInsertMention(candidate.handle)}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-white/5"
+        >
+          <ChatAvatar
+            src={candidate.avatar_url}
+            name={candidate.display_name}
+            size="sm"
+            tone={isLight ? "light" : "dark"}
+            className={isLight ? "bg-rose-50 text-rose-700" : "bg-white/10 text-white"}
+          />
+          <div className="min-w-0">
+            <p className={`break-words text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+              {candidate.display_name}
+            </p>
+            <p className={`cmm-text-caption break-words ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+              @{candidate.handle}
+              {candidate.previous_handle ? ` [ex ${candidate.previous_handle}]` : ""}
+            </p>
+          </div>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function ChatComposerAttachmentPreview({

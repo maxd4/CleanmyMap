@@ -6,6 +6,8 @@ const token = randomUUID().replaceAll("-", "").slice(0, 20);
 const ownerA = `profiles-handle-race-a-${token}`;
 const ownerB = `profiles-handle-race-b-${token}`;
 const handle = `race_${token}`;
+const initialA = `owner_${token}a`;
+const initialB = `owner_${token}b`;
 const applicationA = `profiles_handle_race_a_${token}`;
 const applicationB = `profiles_handle_race_b_${token}`;
 const pauseMs = 2_000;
@@ -27,10 +29,10 @@ async function waitForActivity(predicateSql, label) {
 const setup = `
   set role service_role;
   select set_config('request.jwt.claims', '{"role":"service_role","sub":"profiles-handle-race-setup"}', false);
-  insert into public.profiles (id, display_name, role_label, display_name_mode, metadata, leaderboard_public_opt_in)
+  insert into public.profiles (id, display_name, role_label, display_name_mode, metadata, leaderboard_public_opt_in, handle)
   values
-    ('${ownerA}', 'Race Owner A', 'benevole', 'full_name', '{}'::jsonb, false),
-    ('${ownerB}', 'Race Owner B', 'benevole', 'full_name', '{}'::jsonb, false);
+    ('${ownerA}', '${initialA}', 'benevole', 'pseudo', '{}'::jsonb, false, '${initialA}'),
+    ('${ownerB}', '${initialB}', 'benevole', 'pseudo', '{}'::jsonb, false, '${initialB}');
 `;
 
 const cleanup = `
@@ -46,10 +48,10 @@ try {
 
   writerA = query(`
     begin;
-    set local role authenticated;
-    select set_config('request.jwt.claims', '{"role":"authenticated","sub":"${ownerA}"}', true);
+    set local role service_role;
+    select set_config('request.jwt.claims', '{"role":"service_role","sub":"${ownerA}"}', true);
     select set_config('application_name', '${applicationA}', true);
-    update public.profiles set handle = '${handle}' where id = '${ownerA}';
+    select * from public.change_profile_handle('${ownerA}', '${handle}');
     select pg_sleep(${pauseMs / 1000});
     commit;
   `);
@@ -65,10 +67,10 @@ try {
 
   writerB = query(`
     begin;
-    set local role authenticated;
-    select set_config('request.jwt.claims', '{"role":"authenticated","sub":"${ownerB}"}', true);
+    set local role service_role;
+    select set_config('request.jwt.claims', '{"role":"service_role","sub":"${ownerB}"}', true);
     select set_config('application_name', '${applicationB}', true);
-    update public.profiles set handle = '${handle}' where id = '${ownerB}';
+    select * from public.change_profile_handle('${ownerB}', '${handle}');
     commit;
   `);
   writerBOutcome = writerB.then(
@@ -85,8 +87,7 @@ try {
   assert.equal(firstWriter.status, "fulfilled", firstWriter.reason?.message);
   const secondWriter = await writerBOutcome;
   assert.equal(secondWriter.status, "rejected", "the second writer must lose the unique-handle race");
-  assert.match(secondWriter.reason.message, /ERROR:\s+23505:/u);
-  assert.match(secondWriter.reason.message, /profiles_handle_key/u);
+  assert.match(secondWriter.reason.message, /ERROR:\s+PTH02:/u);
 
   const persisted = await query(
     `select id || ':' || coalesce(handle, '<null>') from public.profiles where id = any(array['${ownerA}', '${ownerB}']::text[]) order by id`,
@@ -94,9 +95,9 @@ try {
   );
   assert.deepEqual(persisted.stdout.trim().split(/\r?\n/u), [
     `${ownerA}:${handle}`,
-    `${ownerB}:<null>`,
+    `${ownerB}:${initialB}`,
   ]);
-  console.log("EXECUTED_DB_CONTRACT: profiles.handle authenticated two-session uniqueness race preserved both profile identities.");
+  console.log("EXECUTED_DB_CONTRACT: service-only handle RPC serialized two competing reservations and preserved both profile identities.");
 } finally {
   await Promise.allSettled([writerA, writerB].filter(Boolean));
   await query(cleanup);

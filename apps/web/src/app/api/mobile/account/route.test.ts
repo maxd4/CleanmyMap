@@ -86,6 +86,7 @@ describe("/api/mobile/account", () => {
       displayName: "Ada Curie",
       displayNameMode: "full_name",
       handle: "ada",
+      previousHandle: "old_ada",
       firstName: "Ada",
       username: "ada",
       email: "ada@example.com",
@@ -139,6 +140,7 @@ describe("/api/mobile/account", () => {
     const payload = accountResponseSchema.parse(await response.json());
     expect(response.status).toBe(200);
     expect(payload.identity).toMatchObject({ grantedRole: "benevole", activeRole: "benevole", currentLevel: 2 });
+    expect(payload.identity).toMatchObject({ handle: "ada", previousHandle: "old_ada" });
     expect(payload.onboarding.completed).toBe(false);
     expect(payload.counts).toEqual({ registrations: 0, confirmedParticipations: 0, missions: 0, createdActions: 0 });
   });

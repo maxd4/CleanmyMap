@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildFallbackHandle } from "@/lib/domain/auth/identity-handle";
 
 const getSupabaseAdminClientMock = vi.hoisted(() => vi.fn());
 const getSupabaseClerkRlsClientMock = vi.hoisted(() => vi.fn(async () => null));
@@ -59,6 +60,7 @@ function createSupabaseMock(options: {
     paris_arrondissement?: number | null;
   } | null;
   takenHandles?: Record<string, string | null>;
+  reservedHandles?: Record<string, string | null>;
   upsertError?: unknown;
 }) {
   const state: MockState = {
@@ -103,6 +105,14 @@ function createSupabaseMock(options: {
       };
     }
 
+    if (state.select === "id" && state.filterColumn === "previous_handle") {
+      const matchedId = options.reservedHandles?.[state.filterValue ?? ""];
+      return {
+        data: matchedId ? { id: matchedId } : null,
+        error: null,
+      };
+    }
+
     return { data: null, error: null };
   });
 
@@ -120,6 +130,8 @@ function createSupabaseMock(options: {
   const chain = {
     select,
     eq,
+    gt: vi.fn(() => chain),
+    neq: vi.fn(() => chain),
     maybeSingle,
     upsert,
   };
@@ -189,7 +201,6 @@ describe("syncClerkUserToSupabase", () => {
 
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        handle: "custom_handle",
         display_name: "custom_handle",
         display_name_mode: "pseudo",
       }),
@@ -198,6 +209,7 @@ describe("syncClerkUserToSupabase", () => {
     const [payload] = upsert.mock.calls[0] as unknown as [Record<string, unknown>];
     expect(payload).not.toHaveProperty("leaderboard_public_opt_in");
     expect(payload).not.toHaveProperty("notification_preferences");
+    expect(payload).not.toHaveProperty("handle");
     expect(consoleErrorSpy).not.toHaveBeenCalled();
     expect(consoleWarnSpy).not.toHaveBeenCalled();
   });
@@ -250,7 +262,7 @@ describe("syncClerkUserToSupabase", () => {
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         role_label: "benevole",
-        display_name: "Membre",
+        display_name: buildFallbackHandle("user_admin"),
         display_name_mode: "pseudo",
       }),
       { onConflict: "id" },
@@ -362,8 +374,8 @@ describe("syncClerkUserToSupabase", () => {
 
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        handle: "user_t_only",
-        display_name: "user_t_only",
+        handle: buildFallbackHandle("user_contact_only"),
+        display_name: buildFallbackHandle("user_contact_only"),
       }),
       { onConflict: "id" },
     );
@@ -530,12 +542,13 @@ describe("syncClerkUserToSupabase", () => {
 
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        handle: "custom_handle",
         display_name_mode: "pseudo",
         display_name: "custom_handle",
       }),
       { onConflict: "id" },
     );
+    const [payload] = upsert.mock.calls.at(-1) as unknown as [Record<string, unknown>];
+    expect(payload).not.toHaveProperty("handle");
     expect(consoleErrorSpy).not.toHaveBeenCalled();
     expect(consoleWarnSpy).not.toHaveBeenCalled();
   });
@@ -561,9 +574,9 @@ describe("syncClerkUserToSupabase", () => {
 
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        handle: "user_t_only",
+        handle: buildFallbackHandle("user_contact_only"),
         display_name_mode: "pseudo",
-        display_name: "user_t_only",
+        display_name: buildFallbackHandle("user_contact_only"),
       }),
       { onConflict: "id" },
     );

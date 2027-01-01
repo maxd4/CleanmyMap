@@ -45,8 +45,8 @@ describe("action participant picker search adapter", () => {
       ok: true,
       json: async () => ({
         users: [
-          { id: "user-1", handle: "alice", display_name: "Alice" },
-          { id: "user-1", handle: "alice", display_name: "Alice" },
+          { id: "user-1", handle: "alice", previous_handle: "alice-old", display_name: "Alice" },
+          { id: "user-1", handle: "alice", previous_handle: "alice-old", display_name: "Alice" },
           { id: "user-2", handle: null, display_name: "Bob" },
         ],
         nextOffset: 20,
@@ -57,7 +57,7 @@ describe("action participant picker search adapter", () => {
 
     await expect(fetchParticipantPage("/api/chat/users", "alice", 0)).resolves.toEqual({
       items: [
-        { id: "user-1", handle: "alice", display_name: "Alice" },
+        { id: "user-1", handle: "alice", previous_handle: "alice-old", display_name: "Alice" },
         { id: "user-2", handle: null, display_name: "Bob" },
       ],
       nextOffset: 20,

@@ -33,7 +33,20 @@ export function ParticipantResultsMenu({ model }: { model: ParticipantPickerMode
 }
 
 function ParticipantResult({ user, selected, onAdd }: { user: ChatUserOption; selected: boolean; onAdd: (user: ChatUserOption) => void }) {
-  return <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white px-3 py-2" role="listitem"><div className="min-w-0"><p className="truncate text-sm font-semibold text-emerald-950">{labelForUser(user)}</p><p className="truncate text-xs text-emerald-900">{user.handle ? `@${user.handle}` : user.id}</p></div><button type="button" onClick={() => onAdd(user)} disabled={selected} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"><Plus size={13} />{selected ? "Ajouté" : "Ajouter"}</button></div>;
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white px-3 py-2" role="listitem">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-emerald-950">{labelForUser(user)}</p>
+        <p className="truncate text-xs text-emerald-900">
+          {user.handle ? `@${user.handle}` : user.id}
+          {user.previous_handle ? <span className="ml-1 text-emerald-700/65">[ex {user.previous_handle}]</span> : null}
+        </p>
+      </div>
+      <button type="button" onClick={() => onAdd(user)} disabled={selected} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">
+        <Plus size={13} />{selected ? "Ajouté" : "Ajouter"}
+      </button>
+    </div>
+  );
 }
 
 export function SingleAccountResults({ model, onSelect, onSelectOther }: { model: ParticipantPickerModel; onSelect: (user: ChatUserOption) => void; onSelectOther: () => void }) {
@@ -56,7 +69,20 @@ export function SingleAccountResults({ model, onSelect, onSelectOther }: { model
 }
 
 function SingleAccountResult({ user, selected, onSelect }: { user: ChatUserOption; selected: boolean; onSelect: (user: ChatUserOption) => void }) {
-  return <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white px-3 py-2" role="option" aria-selected={selected}><div className="min-w-0"><p className="truncate text-sm font-semibold text-emerald-950">{labelForUser(user)}</p><p className="truncate text-xs text-emerald-900">{user.handle ? `@${user.handle}` : user.id}</p></div><button type="button" onClick={() => onSelect(user)} disabled={selected} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">{selected ? "Sélectionné" : "Sélectionner"}</button></div>;
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white px-3 py-2" role="option" aria-selected={selected}>
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-emerald-950">{labelForUser(user)}</p>
+        <p className="truncate text-xs text-emerald-900">
+          {user.handle ? `@${user.handle}` : user.id}
+          {user.previous_handle ? <span className="ml-1 text-emerald-700/65">[ex {user.previous_handle}]</span> : null}
+        </p>
+      </div>
+      <button type="button" onClick={() => onSelect(user)} disabled={selected} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">
+        {selected ? "Sélectionné" : "Sélectionner"}
+      </button>
+    </div>
+  );
 }
 
 const INVITATION_STATUS_LABELS: Record<InvitationStatus["status"], string> = {
@@ -94,7 +120,65 @@ export function SelectedParticipants({ users, onRemove, readOnly = false, emptyM
       [userId]: [...current],
     });
   };
-  return <div className="space-y-2"><p className="text-xs font-semibold text-emerald-950">{readOnly ? "Comptes concernés" : "Membres sélectionnés"}</p><div className="space-y-3">{users.map((user) => { const status = statusByUserId.get(user.id); const registration = registrationByUserId.get(user.id); const label = labelForUser(user) || user.id; return <div key={user.id} className="rounded-2xl border border-emerald-200 bg-white px-3 py-2"><div className="flex items-center gap-2 text-xs font-medium text-emerald-950">{user.image_url ? <Image src={user.image_url} alt="" width={28} height={28} unoptimized className="h-7 w-7 rounded-full object-cover" /> : <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-xs font-black text-emerald-800">{label.slice(0, 1).toUpperCase()}</span>}<span className="min-w-0 flex-1 truncate">{label}{user.handle ? <span className="ml-1 text-emerald-700/65">@{user.handle}</span> : null}</span>{registration ? <span className="text-emerald-800/70">{REGISTRATION_STATUS_LABELS[registration.status]}</span> : status ? <span className="text-emerald-800/70">{INVITATION_STATUS_LABELS[status]}</span> : null}{!readOnly ? <button type="button" onClick={() => onRemove(user.id)} aria-label={`Retirer ${label}`} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100"><X size={12} /></button> : null}</div>{registration ? <p className="mt-1 text-xs text-emerald-900/60">Source : {REGISTRATION_SOURCE_LABELS[registration.source]}</p> : null}{!readOnly && roleOptions.length > 0 ? <fieldset className="mt-2 grid gap-2 sm:grid-cols-2"><legend className="sr-only">Responsabilités pour {label}</legend>{roleOptions.map((option) => <label key={option.code} className="flex items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50/45 px-2.5 py-2 text-xs text-emerald-950"><input type="checkbox" checked={(roleSelections[user.id] ?? []).includes(option.code)} onChange={(event) => updateRoles(user.id, option.code, event.target.checked)} className="mt-0.5 accent-emerald-600" /><span><span className="block font-semibold">{option.label}</span><span className="block text-emerald-900/60">{option.description}</span></span></label>)}</fieldset> : null}</div>; })}</div>{!readOnly && roleOptions.length > 0 ? <p className="text-xs text-amber-700">Ces choix sont des intentions de responsabilité conservées dans la préparation. L’affectation effective reste soumise au workflow après confirmation de l’inscription.</p> : null}</div>;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-emerald-950">
+        {readOnly ? "Comptes concernés" : "Membres sélectionnés"}
+      </p>
+      <div className="space-y-3">
+        {users.map((user) => {
+          const status = statusByUserId.get(user.id);
+          const registration = registrationByUserId.get(user.id);
+          const label = labelForUser(user) || user.id;
+          return (
+            <div key={user.id} className="rounded-2xl border border-emerald-200 bg-white px-3 py-2">
+              <div className="flex items-center gap-2 text-xs font-medium text-emerald-950">
+                {user.image_url ? (
+                  <Image src={user.image_url} alt="" width={28} height={28} unoptimized className="h-7 w-7 rounded-full object-cover" />
+                ) : (
+                  <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-xs font-black text-emerald-800">
+                    {label.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span className="min-w-0 flex-1 truncate">
+                  {label}
+                  {user.handle ? <span className="ml-1 text-emerald-700/65">@{user.handle}</span> : null}
+                  {user.previous_handle ? <span className="ml-1 text-emerald-700/65">[ex {user.previous_handle}]</span> : null}
+                </span>
+                {registration ? <span className="text-emerald-800/70">{REGISTRATION_STATUS_LABELS[registration.status]}</span> : null}
+                {!registration && status ? <span className="text-emerald-800/70">{INVITATION_STATUS_LABELS[status]}</span> : null}
+                {!readOnly ? (
+                  <button type="button" onClick={() => onRemove(user.id)} aria-label={`Retirer ${label}`} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100">
+                    <X size={12} />
+                  </button>
+                ) : null}
+              </div>
+              {registration ? <p className="mt-1 text-xs text-emerald-900/60">Source : {REGISTRATION_SOURCE_LABELS[registration.source]}</p> : null}
+              {!readOnly && roleOptions.length > 0 ? (
+                <fieldset className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <legend className="sr-only">Responsabilités pour {label}</legend>
+                  {roleOptions.map((option) => (
+                    <label key={option.code} className="flex items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50/45 px-2.5 py-2 text-xs text-emerald-950">
+                      <input type="checkbox" checked={(roleSelections[user.id] ?? []).includes(option.code)} onChange={(event) => updateRoles(user.id, option.code, event.target.checked)} className="mt-0.5 accent-emerald-600" />
+                      <span>
+                        <span className="block font-semibold">{option.label}</span>
+                        <span className="block text-emerald-900/60">{option.description}</span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      {!readOnly && roleOptions.length > 0 ? (
+        <p className="text-xs text-amber-700">
+          Ces choix sont des intentions de responsabilité conservées dans la préparation. L’affectation effective reste soumise au workflow après confirmation de l’inscription.
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function InvitationStatusList({ statuses, selectedIds }: { statuses: readonly InvitationStatus[]; selectedIds: readonly string[] }) {

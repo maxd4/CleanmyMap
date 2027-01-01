@@ -4,6 +4,7 @@ import { escapePostgrestLikePattern } from "./postgrest";
 export type ChatUserRow = {
   id: string;
   handle: string | null;
+  previous_handle?: string | null;
   display_name: string | null;
   avatar_url: string | null;
 };
@@ -26,7 +27,7 @@ function buildChatUserQuery(
 ) {
   return supabase
     .from("public_profiles")
-    .select("id, handle, display_name, avatar_url")
+    .select("id, handle, previous_handle, display_name, avatar_url")
     .neq("id", userId)
     .order("display_name")
     .order("id")
@@ -38,7 +39,7 @@ async function loadChatUserPage(
   userId: string,
   query: string,
   offset: number,
-  source: "all" | "handle" | "id" | "display_name",
+  source: "all" | "handle" | "previous_handle" | "id" | "display_name",
 ): Promise<ChatUserRow[]> {
   if (source === "all") {
     const { data, error } = await buildChatUserQuery(supabase, userId, offset);
@@ -64,7 +65,7 @@ async function loadChatUserPage(
 }
 
 type ChatUserSource = {
-  kind: "all" | "handle" | "id" | "display_name";
+  kind: "all" | "handle" | "previous_handle" | "id" | "display_name";
   offset: number;
   exhausted: boolean;
   matchedIds: Set<string>;
@@ -84,7 +85,7 @@ async function loadVerifiedChatUsers(
   query: string,
 ): Promise<ChatUserRow[]> {
   const kinds: ChatUserSource["kind"][] = query.length >= 2
-    ? ["handle", "id", "display_name"]
+    ? ["handle", "previous_handle", "id", "display_name"]
     : ["all"];
   const sources: ChatUserSource[] = kinds.map((kind) => ({
     kind,

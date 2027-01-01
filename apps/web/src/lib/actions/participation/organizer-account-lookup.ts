@@ -7,6 +7,7 @@ type ProfileLookupRow = {
   id: string;
   display_name: string | null;
   handle: string | null;
+  previous_handle?: string | null;
 };
 
 function normalizeComparable(value: string | null | undefined): string {
@@ -17,6 +18,7 @@ export type ResolvedActionAccount = {
   userId: string;
   displayName: string;
   handle: string | null;
+  previousHandle?: string | null;
   isPrimary?: boolean;
   sourceToken: string | null;
 };
@@ -91,6 +93,7 @@ function normalizeProfileRow(row: ProfileLookupRow): ResolvedActionAccount {
       row.handle?.trim() ||
       buildFallbackHandle(row.id),
     handle: row.handle?.trim() || buildFallbackHandle(row.id),
+    previousHandle: row.previous_handle?.trim() || null,
     sourceToken: null,
   };
 }
@@ -104,16 +107,21 @@ async function lookupProfileByToken(
     return null;
   }
 
-  const [directId, directHandle] = await Promise.all([
+  const [directId, directHandle, directPreviousHandle] = await Promise.all([
     supabase
       .from("public_profiles")
-      .select("id, display_name, handle")
+      .select("id, display_name, handle, previous_handle")
       .eq("id", normalized)
       .maybeSingle(),
     supabase
       .from("public_profiles")
-      .select("id, display_name, handle")
+      .select("id, display_name, handle, previous_handle")
       .eq("handle", normalized)
+      .maybeSingle(),
+    supabase
+      .from("public_profiles")
+      .select("id, display_name, handle, previous_handle")
+      .eq("previous_handle", normalized)
       .maybeSingle(),
   ]);
 
@@ -124,16 +132,16 @@ async function lookupProfileByToken(
     };
   }
 
-  if (directHandle.data) {
+  if (directHandle.data || directPreviousHandle.data) {
     return {
-      ...normalizeProfileRow(directHandle.data as ProfileLookupRow),
+      ...normalizeProfileRow((directHandle.data ?? directPreviousHandle.data) as ProfileLookupRow),
       sourceToken: token,
     };
   }
 
   const displayNameMatch = await supabase
     .from("public_profiles")
-    .select("id, display_name, handle")
+    .select("id, display_name, handle, previous_handle")
     .ilike("display_name", normalized)
     .limit(20);
 

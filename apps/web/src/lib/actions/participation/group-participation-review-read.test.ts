@@ -123,16 +123,17 @@ describe("action participation review read", () => {
 
 describe("participation candidate search and review evidence", () => {
   it("prefers exact identities, deduplicates results and bounds the query", async () => {
-    const row = { id: "user", display_name: "  Alice  ", handle: " alice " };
+    const row = { id: "user", display_name: "  Alice  ", handle: " alice ", previous_handle: " old_alice " };
     const eq = vi.fn(() => chain);
     const limit = vi.fn(async () => ({ data: [row], error: null }));
     const chain = { select: () => chain, eq, limit };
     const supabase = { from: vi.fn(() => chain) } as unknown as SupabaseClient;
     expect(await searchActionParticipationCandidates(supabase, " alice ", 100)).toEqual([
-      { userId: "user", displayName: "Alice", handle: "alice" },
+      { userId: "user", displayName: "Alice", handle: "alice", previousHandle: "old_alice" },
     ]);
     expect(eq).toHaveBeenCalledWith("id", "alice");
     expect(eq).toHaveBeenCalledWith("handle", "alice");
+    expect(eq).toHaveBeenCalledWith("previous_handle", "alice");
     expect(limit).toHaveBeenCalledWith(20);
     expect(await searchActionParticipationCandidates(supabase, "  ")).toEqual([]);
   });
@@ -145,7 +146,7 @@ describe("participation candidate search and review evidence", () => {
         { id: "fallback", display_name: " ", handle: null }], error: null } : { data: null, error: { message: "unavailable" } }) };
     const supabase = { from: () => chain } as unknown as SupabaseClient;
     expect(await searchActionParticipationCandidates(supabase, "a%_")).toEqual([
-      { userId: "fallback", displayName: "fallback", handle: null },
+      { userId: "fallback", displayName: "fallback", handle: null, previousHandle: null },
     ]);
     expect(or).toHaveBeenCalledWith(expect.stringContaining("a\\%\\_"));
     chain.limit.mockResolvedValue({ data: null, error: { message: "unavailable" } });

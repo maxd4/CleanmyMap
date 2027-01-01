@@ -28,6 +28,7 @@ export type MobileAccountPayload = {
     displayName: string
     displayNameMode: 'full_name' | 'pseudo'
     handle: string
+    previousHandle: string | null
     firstName: string | null
     lastName: string | null
     username: string | null

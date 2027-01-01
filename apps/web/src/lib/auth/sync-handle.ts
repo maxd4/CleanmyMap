@@ -5,6 +5,9 @@ import { buildFallbackHandle } from "@/lib/domain/auth/identity-handle";
 
 const MAX_HANDLE_LENGTH = 30;
 const HANDLE_CANDIDATE_ATTEMPTS = 8;
+const RESERVED_PUBLIC_HANDLES = new Set([
+  "admin", "api", "auth", "cleanmymap", "support", "system", "user",
+]);
 
 function normalizeHandleSegment(value: string): string {
   let normalized = value
@@ -18,6 +21,13 @@ function normalizeHandleSegment(value: string): string {
   return normalized.slice(0, MAX_HANDLE_LENGTH);
 }
 
+function isValidHandleCandidate(handle: string): boolean {
+  return handle.length >= 3
+    && handle.length <= MAX_HANDLE_LENGTH
+    && /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(handle)
+    && !RESERVED_PUBLIC_HANDLES.has(handle);
+}
+
 async function isHandleAvailable(
   supabase: ReturnType<typeof getSupabaseAdminClient>,
   handle: string,
@@ -27,9 +37,20 @@ async function isHandleAvailable(
     .from("profiles")
     .select("id")
     .eq("handle", handle)
+    .neq("id", userId)
     .maybeSingle();
   if (error) throw error;
-  return !data || data.id === userId;
+  if (data) return false;
+
+  const { data: reservedData, error: reservedError } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("previous_handle", handle)
+    .gt("previous_handle_expires_at", new Date().toISOString())
+    .neq("id", userId)
+    .maybeSingle();
+  if (reservedError) throw reservedError;
+  return !reservedData;
 }
 
 export async function resolveUniqueHandle(
@@ -40,7 +61,11 @@ export async function resolveUniqueHandle(
   const preservedHandle = existingHandle?.trim() ?? "";
   if (preservedHandle.length > 0) return preservedHandle;
   const baseHandleSource = user.username?.trim() || buildFallbackHandle(user.id);
-  const baseHandle = normalizeHandleSegment(baseHandleSource) || buildFallbackHandle(user.id);
+  const normalizedBaseHandle = normalizeHandleSegment(baseHandleSource);
+  const fallbackHandle = buildFallbackHandle(user.id);
+  const baseHandle = isValidHandleCandidate(normalizedBaseHandle)
+    ? normalizedBaseHandle
+    : fallbackHandle;
   if (await isHandleAvailable(supabase, baseHandle, user.id)) return baseHandle;
 
   // Clerk user IDs are the stable identity input; names, email addresses and

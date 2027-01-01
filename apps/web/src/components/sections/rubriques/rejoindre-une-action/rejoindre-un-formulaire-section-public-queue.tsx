@@ -103,6 +103,7 @@ function QueueSearchPanel({
                   <p className="truncate text-sm font-semibold text-slate-900">{candidate.displayName}</p>
                   <p className="text-xs text-slate-500">
                     {candidate.handle ? `@${candidate.handle}` : candidate.userId}
+                    {candidate.previousHandle ? ` [ex ${candidate.previousHandle}]` : ""}
                   </p>
                 </div>
                 <CmmButton

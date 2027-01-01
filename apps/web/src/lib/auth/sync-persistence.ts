@@ -32,6 +32,7 @@ export async function upsertSyncedProfile(
     displayName: string;
     displayNameMode: DisplayNameMode;
     handle: string;
+    initializeHandle: boolean;
     persistedProfile: string;
     activeRole: AppProfile;
     avatarUrl: string | null;
@@ -47,7 +48,7 @@ export async function upsertSyncedProfile(
         id: userId,
         display_name: payload.displayName,
         display_name_mode: payload.displayNameMode,
-        handle: payload.handle,
+        ...(payload.initializeHandle ? { handle: payload.handle } : {}),
         role_label: payload.persistedProfile,
         active_role_label: payload.activeRole,
         role_projection_source: "clerk_public_metadata_role",

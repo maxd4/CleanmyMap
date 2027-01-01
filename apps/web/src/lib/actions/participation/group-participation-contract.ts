@@ -156,4 +156,5 @@ export type ActionParticipationSearchItem = {
   userId: string;
   displayName: string;
   handle: string | null;
+  previousHandle?: string | null;
 };

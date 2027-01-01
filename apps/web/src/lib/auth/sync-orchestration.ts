@@ -55,6 +55,7 @@ export async function syncClerkUserToSupabase(
     displayName,
     displayNameMode,
     handle,
+    initializeHandle: existingProfile?.handle == null,
     persistedProfile: profile,
     activeRole,
     avatarUrl: avatarUrl ?? user.imageUrl,
