@@ -163,13 +163,6 @@ async function persistDeclarationSubmission(
   };
 }
 
-async function retryActionMediaUploadBatch(
-  createdId: string,
-  failed: ActionMediaUploadFailure[],
-): Promise<Awaited<ReturnType<typeof uploadActionMedia>>> {
-  return uploadActionMedia(createdId, failed);
-}
-
 function submissionErrorMessage(error: unknown): string {
   return error instanceof Error && error.message
     ? error.message
@@ -373,7 +366,7 @@ export function useActionDeclarationSubmission(
   async function retryActionMediaUploads() {
     if (!createdId || actionMediaUpload.failed.length === 0) return;
     setActionMediaUpload((current) => ({ ...current, status: "uploading" }));
-    const result = await retryActionMediaUploadBatch(
+    const result = await uploadActionMedia(
       createdId,
       actionMediaUpload.failed,
     );

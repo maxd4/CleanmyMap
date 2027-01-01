@@ -44,10 +44,6 @@ function requirePollVoteSummary(messageId: string, payload: unknown) {
   return summary;
 }
 
-async function fetchPollVoteSummary(messageId: string, optionId: string | null) {
-  return requirePollVoteSummary(messageId, await fetchPollVotePayload(messageId, optionId));
-}
-
 function updatePollCache(
   mutateMessages: KeyedMutator<ChatMessagesResponse>,
   messageId: string,
@@ -158,7 +154,7 @@ export function useChatShellPollVoting({
         if (!isCurrentRequest()) return;
         await updatePollCache(mutateMessages, messageId, isCurrentRequest, (message) => applyOptimisticChatPollVote(message, optionId));
         if (!isCurrentRequest()) return;
-        const summary = await fetchPollVoteSummary(messageId, optionId);
+        const summary = requirePollVoteSummary(messageId, await fetchPollVotePayload(messageId, optionId));
 
         if (!isCurrentRequest()) {
           return;

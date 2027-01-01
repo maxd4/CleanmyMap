@@ -107,18 +107,6 @@ export type ActionDeclarationBaseState = {
   invalidateValidation: () => void;
 };
 
-function resolveFormGeometry(
-  lifecycle: ReturnType<typeof useActionDeclarationFormLifecycle>,
-) {
-  return resolveActionDeclarationGeometryState({
-    form: lifecycle.form,
-    manualDrawing: lifecycle.manualDrawing,
-    manualDrawingSource: lifecycle.manualDrawingSource,
-    persistedDrawing: lifecycle.persistedDrawing,
-    persistedDrawingSource: lifecycle.persistedDrawingSource,
-  });
-}
-
 export function useActionDeclarationBaseState(props: Omit<UseActionDeclarationFormProps, "isAuthenticated" | "linkedEventId"> & { initialActionId: string | null; initialRecordType: "action"; qaPreview: boolean }): ActionDeclarationBaseState {
   const validationInvalidationRef = useRef<() => void>(() => undefined);
   const invalidateValidation = () => validationInvalidationRef.current();
@@ -132,7 +120,13 @@ export function useActionDeclarationBaseState(props: Omit<UseActionDeclarationFo
     onBusinessDataChange: invalidateValidation,
   });
   const media = useActionDeclarationFormMedia({ onPhotoMutation: invalidateValidation });
-  const geometry = resolveFormGeometry(lifecycle);
+  const geometry = resolveActionDeclarationGeometryState({
+    form: lifecycle.form,
+    manualDrawing: lifecycle.manualDrawing,
+    manualDrawingSource: lifecycle.manualDrawingSource,
+    persistedDrawing: lifecycle.persistedDrawing,
+    persistedDrawingSource: lifecycle.persistedDrawingSource,
+  });
   return { lifecycle, media, geometry, validationInvalidationRef, invalidateValidation };
 }
 

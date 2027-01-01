@@ -275,14 +275,13 @@ export function resolveShapeLayerGeometryModel(input: GeometryModelInput) {
     const targetPositions = resolveShapeLayerFitPositions(targetGeometry);
     if (targetPositions.length > 1) fitActionGeometryBounds(map, targetPositions);
   };
-  const resolveCurrentPlaceStateForItem = (targetItem: ActionMapItem) => resolveMapPlaceStateForItem(currentPlaceStateViews, targetItem, displayMode);
   const resolveColorForItem = (targetItem: ActionMapItem) =>
     resolvePointColor(
       targetItem,
       references,
       now,
       displayMode,
-      resolveCurrentPlaceStateForItem(targetItem),
+      resolveMapPlaceStateForItem(currentPlaceStateViews, targetItem, displayMode),
       scoreScope,
       referencesLoading && !references,
       scoreMethod,
@@ -295,7 +294,8 @@ export function resolveShapeLayerGeometryModel(input: GeometryModelInput) {
     corridorHistory: corridorHistory ?? undefined,
     onViewGeometry,
     onViewGeometryForItem,
-    resolveCurrentPlaceStateForItem,
+    resolveCurrentPlaceStateForItem: (targetItem: ActionMapItem) =>
+      resolveMapPlaceStateForItem(currentPlaceStateViews, targetItem, displayMode),
     resolveColorForItem,
     endpointMarkers: geometry.kind === "polyline" && (isSelected || isHovered) ? resolvePolylineEndpointMarkers(geometry) : null,
     directionMarkers: geometry.kind === "polyline" && isSelected ? resolvePolylineDirectionMarkers(geometry.positions) : [],

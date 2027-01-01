@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { GeoAddressSuggestion } from "@/lib/geo/address-suggestions";
 import type { ArrondissementCity } from "@/lib/geo/paris-arrondissements";
 import {
   type CountryCode,
@@ -55,8 +54,6 @@ function TerritoryLocationSelector({
 
   useSynchronizeTerritorySelection({ value, compact, setSelectedLevel, setSelectedCountry, setCountryDraft, setSearchQuery, setArrondissementCity, setArrondissementValue });
 
-  const commitSelection = (nextSelection: TerritoryLocationSelection | null) => commitTerritorySelection(nextSelection, { compact, onChange, setSelectedLevel, setSearchQuery, setArrondissementCity, setArrondissementValue });
-
   const selectionState: TerritorySelectionState = {
     compact,
     selectedLevel,
@@ -69,11 +66,8 @@ function TerritoryLocationSelector({
     setIsSearchOpen,
     setArrondissementCity,
     onChange,
-    commitSelection,
+    commitSelection: (nextSelection) => commitTerritorySelection(nextSelection, { compact, onChange, setSelectedLevel, setSearchQuery, setArrondissementCity, setArrondissementValue }),
   };
-  const handleLevelChange = (nextLevel: TerritoryLocationLevel) => changeTerritoryLevel(selectionState, nextLevel);
-  const handleCountryChange = (draft: string) => changeTerritoryCountry(selectionState, draft);
-  const handlePickSuggestion = (suggestion: GeoAddressSuggestion) => selectTerritorySuggestion(selectionState, suggestion, arrondissementValue, arrondissementCity);
 
   const isLight = appearance === "light";
   const controlClassName = isLight
@@ -88,16 +82,16 @@ function TerritoryLocationSelector({
       compact={compact}
       isLight={isLight}
       selectedLevel={selectedLevel}
-      onLevelChange={handleLevelChange}
+      onLevelChange={(nextLevel) => changeTerritoryLevel(selectionState, nextLevel)}
       countryCode={countryDraft}
-      onCountryCodeChange={handleCountryChange}
+      onCountryCodeChange={(draft) => changeTerritoryCountry(selectionState, draft)}
       currentConfig={currentConfig}
       controlClassName={controlClassName}
       arrondissementCity={arrondissementCity}
       arrondissementValue={arrondissementValue}
       setArrondissementCity={setArrondissementCity}
       setArrondissementValue={setArrondissementValue}
-      commitSelection={commitSelection}
+      commitSelection={selectionState.commitSelection}
       isSearchOpen={isSearchOpen}
       setIsSearchOpen={setIsSearchOpen}
       searchQuery={searchQuery}
@@ -106,7 +100,7 @@ function TerritoryLocationSelector({
       isLoading={isLoading}
       errorMessage={errorMessage}
       trimmedQuery={trimmedQuery}
-      onPickSuggestion={handlePickSuggestion}
+      onPickSuggestion={(suggestion) => selectTerritorySuggestion(selectionState, suggestion, arrondissementValue, arrondissementCity)}
     />
   );
 }
