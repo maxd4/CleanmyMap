@@ -327,7 +327,7 @@ Cette table relie le programme de 23 prompts supprimé en `3584f186` et le class
 | 19/23 Q3 — pédagogie liée aux diagnostics | **PLAN** dans les owners pédagogie/Actions de l'[index des chantiers](index-chantiers-fonctionnels.md) ; pas d'activation implicite par l'ancien prompt. |
 | 20/23 Q4 — contributions associatives démontrées | **PLAN** chez les owners [Annuaire](../pages_site/routes/04-reseau-discussions/annuaire/annuaire-README.md) et [Organisations](../features/enterprise-organizations-CURRENT.md), sous preuve et consentement ; la fiche annuaire actuelle décrit la surface livrée. |
 | 21/23 Q5 — comparaisons contextualisées | **PLAN** dans les [décisions en attente](decisions-en-attente.md) et le [protocole scientifique](SCIENTIFIC_PROTOCOL.md) ; aucune comparaison non défendable n'est réintroduite. |
-| 22/23 A1 — estimation photo de déchets | **PLAN uniquement**, comme le demandait déjà le prompt ; owner à requalifier dans les chantiers cartographiques/IA 04, 05 et 11 avant toute implémentation. |
+| 22/23 A1 — estimation photo de déchets | **PLAN uniquement** dans le [pilote photographique](../plans/estimation-photographique-dechets.md), coordonné avec les owners Cartographie 04, planner 05 et empreinte IA 11. Le contrat ACT-020 reste un prérequis ; aucune analyse n’est activée. |
 | 23/23 SONAR — scan final du programme | **remplacé** comme jalon produit par les gates qualité et procédures de validation actuels ; la demande historique de scan différé ne modifie ni les seuils, ni les conditions du publisher, ni le périmètre de cette indexation produit. |
 
 ### Classeur historique `rubriques_cleanmymap.xlsx`

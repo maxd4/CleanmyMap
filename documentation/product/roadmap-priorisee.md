@@ -103,6 +103,11 @@ décrit le format et ses limites.
 → relecture humaine facultative`. Aucun fournisseur, coût, gain, appel de modèle
 ou PDF rédigé par IA n'est `CURRENT` sans intégration et preuve.
 
+Le pilote distinct d’estimation photographique de masse des déchets hors
+mégots reste `PLAN` dans le [cadrage ACT-004](../plans/estimation-photographique-dechets.md).
+Il attend le contrat de provenance ACT-020 et une évaluation scientifique
+consentie ; aucune estimation photo n’est activée dans le parcours actuel.
+
 ### P0 — Validation commerciale et structuration
 
 La validation commerciale reste une hypothèse `PLAN` : une preuve nécessite un

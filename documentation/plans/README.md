@@ -18,6 +18,7 @@ Ce tableau oriente vers les documents conservés pour leurs contrats, sources, h
 | Science planner | [Calibration scientifique du planner](./calibration-scientifique-planner.md) | `PLAN / RECHERCHE` — hypothèses, unités et protocole D1–G1 |
 | Calques carte | [Calques de la carte d'itinéraire](./calques-carte-itineraire.md) | `PLAN` — catalogue de restitution et gestionnaire de calques |
 | Micro-lieux | [Micro-lieux et risque de pollution](./enrichissement-micro-lieux-risque-pollution.md) | `PLAN / PARTIAL PILOT` — catalogue P0/P1/P2, taxonomie et contrat spatial |
+| Actions / IA | [Pilote d’estimation photographique des déchets](./estimation-photographique-dechets.md) | `PLAN` — masse hors mégots uniquement, ACT-020 requis, activation interdite |
 | Annotations | [Annotations et corrections de pollution](./heatmap-annotations-communautaires.md) | `PLAN` — pas de 20 points, 5 niveaux, 4 commandes et gate §1.2 |
 | Socio-démographie | [Pondération socio-démographique](./ponderation-socio-demographique-heatmap.md) | `PLAN / DEFERRED / HYPOTHESIS` — matrice d'hypothèses et biais |
 | Calcul R&D / IA | [Google Colab MCP et GPU L4 / G4](./google-colab-mcp-gpu.md) | `PLAN / R&D` — usage hors P0, choix L4/G4, budget CCU et garde-fous sécurité |
