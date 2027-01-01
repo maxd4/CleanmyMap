@@ -24,6 +24,7 @@ import {
   type ActionContextFilter,
 } from "@/lib/actions/action-context";
 import { buildPublicMapItems } from "./public-map-items";
+import { isPublicMapAction, projectPublicMapAction } from "./map-public-visibility";
 import { parsePublicObservedPreparationData } from "./public-observed-coverage";
 import {
   clampInteger,
@@ -41,6 +42,8 @@ export type ActionsMapFeedRow = {
   updated_at: string | null;
   status: string;
   observed_at: string | null;
+  action_phase?: string | null;
+  published_at?: string | null;
   action_timezone?: string | null;
   event_start_at?: string | null;
   event_start_time?: string | null;
@@ -135,11 +138,6 @@ function toActionStatusFromMapFeedRow(entityType: string | null | undefined, raw
   return rawStatus === "pending" || rawStatus === "rejected" ? rawStatus : "approved";
 }
 
-function isPublicMapFeedRow(row: ActionsMapFeedRow): boolean {
-  if (row.source === "actions" && row.entity_type === "action") return row.status === "approved";
-  return row.source === "trash_spotter_spots" && row.entity_type !== "action" && (row.status === "validated" || row.status === "cleaned");
-}
-
 function toActionContractFromMapFeedRow(row: ActionsMapFeedRow): ActionDataContract {
   const parsedDrawing = parseDrawingFromNotes(row.notes);
   const parsedMetadata = extractActionMetadataFromNotes(parsedDrawing.cleanNotes);
@@ -151,6 +149,7 @@ function toActionContractFromMapFeedRow(row: ActionsMapFeedRow): ActionDataContr
     source: row.source,
     sourceStatus: row.status,
     createdByClerkId: null,
+    publishedAt: row.published_at ?? null,
     observedAt: row.observed_at ?? row.created_at.slice(0, 10),
     ...(type === "clean_place" ? { observationDate: row.observed_at } : {}),
     actionTimezone: row.action_timezone ?? "Europe/Paris",
@@ -192,6 +191,7 @@ function toActionContractFromMapFeedRow(row: ActionsMapFeedRow): ActionDataContr
     geometryConfidence: toFiniteNumber(row.geometry_confidence),
     geometrySource: row.geometry_source as ActionGeometrySource | null,
     actionContext: row.action_context ?? null,
+    actionPhase: row.action_phase === "pre_action" ? "pre_action" : "post_action_complete",
     actionContextSource: row.action_context_source ?? null,
     schoolContextConfirmed: row.school_context_confirmed ?? null,
   });
@@ -265,8 +265,11 @@ export function resolveMapFetchConfig(params: {
   };
 }
 
-export function mapFeedRowsToPublicContracts(rows: ActionsMapFeedRow[]): ActionDataContract[] {
-  return rows.filter(isPublicMapFeedRow).map(toActionContractFromMapFeedRow);
+export function mapFeedRowsToPublicContracts(rows: ActionsMapFeedRow[], now = new Date()): ActionDataContract[] {
+  return rows
+    .map(toActionContractFromMapFeedRow)
+    .filter((contract) => isPublicMapAction(contract, now))
+    .map((contract) => projectPublicMapAction(contract, now));
 }
 
 export function buildMapResponseItems(params: {

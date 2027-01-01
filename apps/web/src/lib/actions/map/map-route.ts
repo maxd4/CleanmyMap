@@ -15,7 +15,7 @@ import type {
   ActionQualityGrade,
 } from "@/lib/actions/types";
 import { buildDateFloor, parsePositiveInteger, resolveReportScopeFromQuery } from "@/lib/reports/csv";
-import { isActionStartInFuture } from "@/lib/actions/temporal";
+import { isPublicMapAction, projectPublicMapAction } from "./map-public-visibility";
 import {
   matchesActionContextFilter,
   normalizeActionContextFilter,
@@ -38,58 +38,14 @@ type FetchUnifiedActionContractsResult = {
   sourceHealth: ActionMapResponse["sourceHealth"];
 };
 
-function isPublicFutureActionContract(
-  contract: ActionDataContract,
-  now = new Date(),
-): boolean {
-  return (
-    contract.source === "actions" &&
-    contract.type === "action" &&
-    (contract.status === "pending" || contract.status === "approved") &&
-    contract.metadata?.actionPhase === "pre_action" &&
-    Boolean(contract.publishedAt) &&
-    isActionStartInFuture({
-      action_date: contract.dates.observedAt,
-      event_start_time: contract.dates.eventStartTime,
-      action_timezone: contract.dates.actionTimezone,
-      event_start_at: contract.dates.eventStartAt,
-    }, now)
-  );
-}
-
 export function isPublicMapContract(contract: ActionDataContract, now: Date): boolean {
-  if (contract.metadata?.actionPhase === "pre_action") {
-    // No generalized secure geo projection exists for future school actions.
-    // Keep their coordinates out of every public map projection until one is
-    // introduced as an explicit contract.
-    if (contract.metadata.actionContext === "school") {
-      return false;
-    }
-    return (
-      Boolean(contract.publishedAt) &&
-      (contract.status === "pending" || contract.status === "approved") &&
-      isActionStartInFuture({
-        action_date: contract.dates.observedAt,
-        event_start_time: contract.dates.eventStartTime,
-        action_timezone: contract.dates.actionTimezone,
-        event_start_at: contract.dates.eventStartAt,
-      }, now)
-    );
-  }
-  return contract.status === "approved";
+  return isPublicMapAction(contract, now);
 }
 
 export function toPublicMapContract(contract: ActionDataContract, now: Date): ActionDataContract {
-  if (!isPublicFutureActionContract(contract, now)) {
-    return contract;
-  }
-
-  return {
-    ...contract,
-    // The map DTO is a public projection. The persisted action remains pending
-    // for its lifecycle and is still excluded from Impact eligibility.
-    status: "approved",
-  };
+  // The map DTO projects an eligible future action as approved without changing
+  // its persisted lifecycle or Impact eligibility.
+  return projectPublicMapAction(contract, now);
 }
 
 export type ParseMapActionsParams = {

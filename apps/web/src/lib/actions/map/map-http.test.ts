@@ -69,6 +69,26 @@ describe("fetchMapActions observed-only contract", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it("keeps the public API as the fast path without invoking the RPC", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: "ok", count: 1, items: [publicMapItem("api", "post_action_complete")] }),
+    } as Response);
+
+    const response = await fetchMapActions({ types: "action" });
+
+    expect(response.items.map((item) => item.id)).toEqual(["api"]);
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("surfaces an RPC failure after the API fast path fails", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("API unavailable"));
+    rpcMock.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "RPC unavailable" } });
+
+    await expect(fetchMapActions({ types: "action" })).rejects.toMatchObject({ code: "PGRST202" });
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+  });
+
   it("uses the canonical completed-action query to filter the direct RPC fallback", async () => {
     const response = await fetchMapActions({ observedOnly: true, limit: 220, days: 365, types: "action" });
 
