@@ -16,7 +16,7 @@ describe("MapLegend", () => {
     const expectedGradient = `linear-gradient(90deg, ${ACTION_POLLUTION_COLOR_STOPS.map((stop) => resolveDynamicColor(stop.threshold)).join(", ")})`;
 
     expect(markup).toContain("Bleu → noir");
-    expect(markup).toContain("Estimation de la pollution");
+    expect(markup).toContain("Score historique le jour de l’action");
     expect(markup).toContain("Lieu propre");
     expect(markup).toContain("Signalement");
     expect(markup).toContain("Infrastructure");
@@ -30,7 +30,7 @@ describe("MapLegend", () => {
   it("renders every canonical pollution threshold as a compact comparable row", () => {
     const markup = renderToStaticMarkup(React.createElement(MapLegend));
 
-    expect(markup).toContain("Estimation de la pollution");
+    expect(markup).toContain("Score historique le jour de l’action");
     expect(markup).toContain(`&lt; ${ACTION_POLLUTION_COLOR_STOPS[1].threshold}`);
     expect(markup).toContain(`${ACTION_POLLUTION_COLOR_STOPS[1].threshold}–${ACTION_POLLUTION_COLOR_STOPS[2].threshold - 1}`);
     expect(markup).toContain(`${ACTION_POLLUTION_COLOR_STOPS[2].threshold}–${ACTION_POLLUTION_COLOR_STOPS[3].threshold - 1}`);
