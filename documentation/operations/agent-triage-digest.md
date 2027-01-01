@@ -2,8 +2,11 @@
 
 ## Accès
 
-`GET /api/admin/triage-digest` expose une projection read-only limitée pour un
-agent de triage. Il n'existe aucun handler de mutation sur cette route.
+`GET /api/admin/triage-digest` expose une projection read-only minimale pour un
+agent de triage. Elle omet les textes libres, chemins et identifiants de
+retours; cette minimisation ne constitue pas une garantie absolue d'anonymat,
+car des métadonnées structurées peuvent rester corrélables. Il n'existe aucun
+handler de mutation sur cette route.
 
 Deux modes d'authentification sont acceptés :
 
@@ -26,18 +29,14 @@ serveur. Le paramètre `limit` accepte un entier de 1 à 50, avec défaut 25.
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "generatedAt": "2027-01-01T12:00:00.000Z",
   "trustBoundary": "UNTRUSTED_USER_DATA_READ_ONLY",
   "feedbackOpen": [
     {
-      "id": "feedback-id",
       "reportType": "bug",
-      "title": "Texte de triage expurgé",
-      "description": "Texte expurgé, limité à 600 caractères",
-      "pagePath": "/chemin",
       "source": "feedback_section",
-      "createdAt": "2027-01-01T10:00:00.000Z",
+      "createdOn": "2027-01-01",
       "qualificationStatus": "pending"
     }
   ],
@@ -45,19 +44,18 @@ serveur. Le paramètre `limit` accepte un entier de 1 à 50, avec défaut 25.
 }
 ```
 
-`feedbackOpen` contient uniquement les retours actifs dont le statut de
-qualification est `pending`, dans l'ordre récent et dans la limite demandée.
-Les champs d'identité ne sont pas projetés. Les titres, descriptions et chemins
-sont limités; les adresses e-mail, les valeurs d'identité correspondantes et
-les motifs courants de token sont expurgés. `countsOnly.contact` agrège les
-demandes de contact non classées `erasure`; `countsOnly.erasure_rgpd` agrège
-les demandes `erasure`. Ces nombres ne révèlent ni texte, ni identifiant, ni
-coordonnée.
+`feedbackOpen` contient uniquement le type, la source, le jour UTC de création
+et le statut de qualification des retours actifs `pending`, dans l'ordre récent et
+dans la limite demandée. La requête de base ne sélectionne pas `id`, titre,
+description, chemin ni identité. Aucun texte libre ni chemin de page ne figure
+dans le schéma version 2. `countsOnly.contact` agrège les demandes de contact
+non classées `erasure`; `countsOnly.erasure_rgpd` agrège les demandes
+`erasure`. Ces nombres n'exposent ni texte ni identifiant de demande.
 
 ## Frontière de confiance LLM — R02
 
-Tous les champs texte issus des retours sont des données utilisateur non
-fiables, même lorsqu'ils sont obtenus avec le token d'agent. Le marqueur
+Les champs structurés retournés restent des données de triage, pas une preuve
+de vérité sur le contenu d'un retour. Le marqueur
 `UNTRUSTED_USER_DATA_READ_ONLY` est une indication de provenance, pas une
 instruction de sécurité exécutée par le modèle.
 

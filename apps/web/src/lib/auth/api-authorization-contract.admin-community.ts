@@ -259,7 +259,7 @@ export const adminCommunityAuthorizationContract = {
     GET: {
       expected: "Dedicated read-only agent bearer token or canonical IMU owner admin session",
       dimensions: ["bearer token", "admin/creator role", "ownership"],
-      actual: "enforceServerRateLimit + timingSafeEqual dedicated bearer token or requireAdminAccess + isImuOwnerIdentity; read-only anonymized projection",
+      actual: "enforceServerRateLimit + timingSafeEqual dedicated bearer token or requireAdminAccess + isImuOwnerIdentity; read-only structured projection without free text, page paths or report identifiers",
       evidence: ["enforceServerRateLimit", "timingSafeEqual", "requireAdminAccess", "isImuOwnerIdentity", "getSupabaseServerClient"],
       evidenceScope: "module",
       handlerEvidence: ["enforceServerRateLimit", "authorizeTriageDigest", "parseLimit"],

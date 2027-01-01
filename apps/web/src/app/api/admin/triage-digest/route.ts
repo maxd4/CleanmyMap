@@ -17,18 +17,11 @@ const PRIVATE_HEADERS = {
 };
 
 const triageFeedbackRowSchema = z.object({
-  id: z.string(),
   report_type: z.enum(["bug", "idea", "improvement", "collaboration"]),
-  title: z.string(),
-  description: z.string(),
-  page_path: z.string().nullable(),
   source: z.enum(["discussion_form", "feedback_section", "feedback_discussion"]),
-  created_at: z.string(),
+  created_at: z.string().datetime({ offset: true }),
   qualification_status: z.literal("pending").nullable(),
-  submitted_by_display_name: z.string().nullable(),
-  submitted_by_email: z.string().nullable(),
-  submitted_by_user_id: z.string().nullable(),
-}).strict();
+}).strip();
 type TriageFeedbackRow = z.infer<typeof triageFeedbackRowSchema>;
 
 function jsonResponse(body: unknown, status = 200) {
@@ -49,33 +42,6 @@ function bearerTokenMatches(authorization: string, configuredToken: string): boo
   const expectedDigest = createHash("sha256").update(configuredToken).digest();
   const suppliedDigest = createHash("sha256").update(tokenMatch[1]).digest();
   return timingSafeEqual(expectedDigest, suppliedDigest);
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function sanitizeFeedbackText(value: string, row: TriageFeedbackRow, maxLength: number): string {
-  const privateValues = [
-    row.submitted_by_display_name,
-    row.submitted_by_email,
-    row.submitted_by_user_id,
-  ].filter((entry): entry is string => Boolean(entry?.trim()));
-  let sanitized = value;
-  for (const privateValue of privateValues) {
-    sanitized = sanitized.replace(new RegExp(escapeRegExp(privateValue), "giu"), "[redacted]");
-  }
-  sanitized = sanitized
-    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/giu, "[redacted-email]")
-    .replace(/\b(?:gh[pousr]_[A-Z0-9_]{20,}|github_pat_[A-Z0-9_]{20,}|xox[baprs]-[A-Z0-9-]{10,}|(?:sk|rk)_(?:live|test)_[A-Z0-9]{12,}|Bearer\s+[A-Z0-9._~+\/-]+=*)\b/giu, "[redacted-token]")
-    .replace(/\b(?:token|secret|api[_-]?key)\s*[:=]\s*["']?[A-Z0-9._~+\/-]{12,}["']?/giu, "[redacted-token]");
-  return sanitized.slice(0, maxLength);
-}
-
-function sanitizePagePath(value: string | null, row: TriageFeedbackRow): string | null {
-  if (!value?.startsWith("/") || value.startsWith("//")) return null;
-  const pathname = value.split(/[?#]/, 1)[0] ?? "";
-  return sanitizeFeedbackText(pathname, row, 200);
 }
 
 function countContactRequests(
@@ -138,7 +104,7 @@ export async function GET(request: Request) {
     const [feedbackResult, requestsResult, erasureResult] = await Promise.all([
       supabase
         .from("community_bug_reports")
-        .select("id, report_type, title, description, page_path, source, created_at, qualification_status, submitted_by_display_name, submitted_by_email, submitted_by_user_id")
+        .select("report_type, source, created_at, qualification_status")
         .is("removed_at", null)
         .eq("status", "open")
         .or("qualification_status.eq.pending,qualification_status.is.null")
@@ -165,18 +131,14 @@ export async function GET(request: Request) {
       feedbackRows.push(parsedRow.data);
     }
     const feedbackOpen = feedbackRows.map((row) => ({
-      id: row.id,
       reportType: row.report_type,
-      title: sanitizeFeedbackText(row.title, row, 200),
-      description: sanitizeFeedbackText(row.description, row, 600),
-      pagePath: sanitizePagePath(row.page_path, row),
       source: row.source,
-      createdAt: row.created_at,
+      createdOn: new Date(row.created_at).toISOString().slice(0, 10),
       qualificationStatus: row.qualification_status ?? "pending",
     }));
 
     return jsonResponse({
-      schemaVersion: 1,
+      schemaVersion: 2,
       generatedAt: new Date().toISOString(),
       trustBoundary: "UNTRUSTED_USER_DATA_READ_ONLY",
       feedbackOpen,
