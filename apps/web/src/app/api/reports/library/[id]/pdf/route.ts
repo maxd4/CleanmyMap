@@ -4,6 +4,7 @@ import {
   downloadReportPdfArtifact,
   getReportPdfArtifactById,
   isConfirmedReportPdfArtifactStorageAbsence,
+  REPORT_PDF_ARTIFACT_MAX_BYTES,
   REPORT_PDF_ARTIFACT_RENDERER_VERSION,
 } from "@/lib/reports/report-generation-pdf-artifact-store";
 import { getActiveReportPublicationById } from "@/lib/reports/report-publication-store";
@@ -42,8 +43,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       console.error("Public report PDF Storage read failed", { publicationId: publication.id, error: stored.error });
       return NextResponse.json({ error: "Le PDF publié est temporairement indisponible." }, { status: 503, headers: PUBLIC_REPORT_HEADERS });
     }
+    if (stored.data.size > REPORT_PDF_ARTIFACT_MAX_BYTES) {
+      return NextResponse.json({ error: "Le PDF dépasse la taille maximale autorisée de 10 Mio." }, { status: 413, headers: PUBLIC_REPORT_HEADERS });
+    }
     const download = new URL(request.url).searchParams.get("download") === "1";
-    return new Response(stored.data, {
+    return new Response(stored.data.stream(), {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${attachmentFilename(publication.title)}"; filename*=UTF-8''${encodeURIComponent(attachmentFilename(publication.title))}`,

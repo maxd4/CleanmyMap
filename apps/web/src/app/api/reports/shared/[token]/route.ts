@@ -4,6 +4,7 @@ import {
   downloadReportPdfArtifact,
   getReportPdfArtifactById,
   isConfirmedReportPdfArtifactStorageAbsence,
+  REPORT_PDF_ARTIFACT_MAX_BYTES,
 } from "@/lib/reports/report-generation-pdf-artifact-store";
 import {
   findActiveReportPdfShareByTokenHash,
@@ -78,8 +79,14 @@ export async function GET(request: Request, { params }: RouteContext) {
         headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive", "Referrer-Policy": "no-referrer" },
       });
     }
+    if (downloaded.data.size > REPORT_PDF_ARTIFACT_MAX_BYTES) {
+      return new Response("Le PDF dépasse la taille maximale autorisée de 10 Mio.", {
+        status: 413,
+        headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive", "Referrer-Policy": "no-referrer" },
+      });
+    }
 
-    return new Response(downloaded.data, {
+    return new Response(downloaded.data.stream(), {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",

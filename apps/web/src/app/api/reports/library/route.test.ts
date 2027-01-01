@@ -5,9 +5,19 @@ const activeMock = vi.hoisted(() => vi.fn());
 const artifactMock = vi.hoisted(() => vi.fn());
 const downloadMock = vi.hoisted(() => vi.fn());
 const rateLimitMock = vi.hoisted(() => vi.fn());
+const confirmedAbsenceMock = vi.hoisted(() => (error: { status?: unknown; statusCode?: unknown; code?: unknown } | null) => {
+  if (!error) return false;
+  return error.status === 404 || error.statusCode === 404 || error.code === "not_found";
+});
 vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimit: rateLimitMock }));
 vi.mock("@/lib/reports/report-publication-store", () => ({ listPublicReportLibraryPage: listMock, getActiveReportPublicationById: activeMock }));
-vi.mock("@/lib/reports/report-generation-pdf-artifact-store", () => ({ getReportPdfArtifactById: artifactMock, downloadReportPdfArtifact: downloadMock, isConfirmedReportPdfArtifactStorageAbsence: (error: { status?: unknown; statusCode?: unknown; code?: unknown } | null) => error?.status === 404 || error?.statusCode === 404 || error?.code === "not_found", REPORT_PDF_ARTIFACT_RENDERER_VERSION: "chromium-official-report-pdf-v1" }));
+vi.mock("@/lib/reports/report-generation-pdf-artifact-store", () => ({
+  getReportPdfArtifactById: artifactMock,
+  downloadReportPdfArtifact: downloadMock,
+  isConfirmedReportPdfArtifactStorageAbsence: confirmedAbsenceMock,
+  REPORT_PDF_ARTIFACT_MAX_BYTES: 10 * 1024 * 1024,
+  REPORT_PDF_ARTIFACT_RENDERER_VERSION: "chromium-official-report-pdf-v1",
+}));
 
 import { GET as list } from "./route";
 import { GET as item } from "./[id]/route";
@@ -24,4 +34,16 @@ describe("public report library", () => {
   it("does not turn publication or temporary Storage errors into confirmed absence", async () => { activeMock.mockRejectedValueOnce(new Error("database unavailable")); expect((await pdf(new Request("https://cleanmymap.test/api/reports/library/pub-1/pdf"), { params: Promise.resolve({ id: publication.id }) })).status).toBe(503); activeMock.mockResolvedValueOnce(publication); downloadMock.mockResolvedValueOnce({ data: null, error: { status: 503, code: "service_unavailable" } }); expect((await pdf(new Request("https://cleanmymap.test/api/reports/library/pub-1/pdf"), { params: Promise.resolve({ id: publication.id }) })).status).toBe(503); });
   it("maps a confirmed missing Storage object to absence without exposing its path", async () => { downloadMock.mockResolvedValueOnce({ data: null, error: { statusCode: 404, code: "not_found" } }); const response = await pdf(new Request("https://cleanmymap.test/api/reports/library/pub-1/pdf"), { params: Promise.resolve({ id: publication.id }) }); expect(response.status).toBe(404); expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive"); expect(await response.text()).not.toContain("private/object.pdf"); });
   it("streams the private artifact through the server route without shared caching", async () => { const response = await pdf(new Request("https://cleanmymap.test/api/reports/library/pub-1/pdf?download=1"), { params: Promise.resolve({ id: publication.id }) }); expect(response.status).toBe(200); expect(response.headers.get("Content-Type")).toBe("application/pdf"); expect(response.headers.get("Content-Disposition")).toContain("attachment"); expect(response.headers.get("Content-Disposition")).not.toContain("private/object.pdf"); expect(response.headers.get("Cache-Control")).toBe("no-store"); expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive"); });
+  it("refuses oversized artifacts while preserving the no-store revocation boundary", async () => {
+    downloadMock.mockResolvedValueOnce({
+      data: new Blob([new Uint8Array(10 * 1024 * 1024 + 1)], { type: "application/pdf" }),
+      error: null,
+    });
+    const response = await pdf(
+      new Request("https://cleanmymap.test/api/reports/library/pub-1/pdf"),
+      { params: Promise.resolve({ id: publication.id }) },
+    );
+    expect(response.status).toBe(413);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
 });

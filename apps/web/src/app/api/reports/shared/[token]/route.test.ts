@@ -14,6 +14,7 @@ vi.mock("@/lib/reports/report-generation-pdf-share-store", () => ({
   hashReportPdfShareToken: hashTokenMock,
 }));
 vi.mock("@/lib/reports/report-generation-pdf-artifact-store", () => ({
+  REPORT_PDF_ARTIFACT_MAX_BYTES: 10 * 1024 * 1024,
   getReportPdfArtifactById: artifactMock,
   downloadReportPdfArtifact: downloadMock,
   isConfirmedReportPdfArtifactStorageAbsence: (error: { status?: unknown; statusCode?: unknown; code?: unknown } | null) => error?.status === 404 || error?.statusCode === 404 || error?.code === "not_found",
@@ -76,6 +77,13 @@ describe("GET /api/reports/shared/[token]", () => {
       theme: share.theme,
       rendererVersion: share.rendererVersion,
     });
+  });
+
+  it("streams bounded PDFs and refuses oversized artifacts", async () => {
+    downloadMock.mockResolvedValueOnce({ data: new Blob([new Uint8Array(10 * 1024 * 1024 + 1)], { type: "application/pdf" }), error: null });
+    const response = await GET(request(), { params: Promise.resolve({ token }) });
+    expect(response.status).toBe(413);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("rejects any organization snapshot even if an old public token exists", async () => {
