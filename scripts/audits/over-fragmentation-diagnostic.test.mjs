@@ -83,10 +83,15 @@ test("homonymous functions in separate files do not share consumers or call chai
 
 test("reports a Knip export finding for an exported dead function", () => {
   const sources = new Map([["apps/web/src/dead.ts", `export function deadFunction() { return 1; }`]]);
-  const report = analyzeSources(sources, { knipFindings: [{ file: "apps/web/src/dead.ts", name: "deadFunction", type: "exports" }] });
+  const report = analyzeSources(sources, {
+    deadCodeReport: { currentFindings: [{ file: "apps/web/src/dead.ts", name: "deadFunction", type: "exports" }] },
+    duplicationReport: { measurementStatus: "MEASURED" },
+  });
   const finding = find(report, "UNREACHABLE_FUNCTION", "deadFunction");
   assert.equal(finding?.confidence, "high");
   assert.equal(finding?.status, undefined);
+  assert.match(report.integrations.deadCode, /Knip findings reused/);
+  assert.match(report.integrations.duplication, /same-run duplication report reused/);
 });
 
 test("CLI writes JSON into a missing parent directory", () => {

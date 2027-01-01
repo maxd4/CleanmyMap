@@ -18,6 +18,7 @@ const definitions = {
   modularity: { profiles: ["architecture", "debt"], dependencies: ["top-heavy", "structure", "cycles", "dead-code", "duplication", "complexity"], scopes: ["web", "mobile"], cost: "low" },
   "top-heavy": { profiles: ["architecture", "code", "complexity-top-heavy"], dependencies: ["inventory"], scopes: ["web", "mobile", "node"], cost: "medium" },
   "dead-code": { profiles: ["code"], scopes: ["web", "mobile"], cost: "high" },
+  "over-fragmentation": { profiles: ["code", "architecture", "complexity-top-heavy"], afterIfPlanned: ["dead-code", "duplication"], optionalDependencies: ["dead-code", "duplication"], scopes: ["web", "mobile"], cost: "medium" },
   duplication: { profiles: ["code", "testing"], cost: "high" },
   complexity: { profiles: ["code", "ui", "complexity-top-heavy"], dependencies: ["inventory"], scopes: ["web", "mobile", "node"], cost: "medium" },
   maintainability: { profiles: ["code", "ui"], dependencies: ["complexity"], optionalDependencies: ["complexity"], scopes: ["web", "mobile", "node"], cost: "medium" },
@@ -44,6 +45,7 @@ const ratcheted = new Set(["architecture-boundary", "public-facades", "root-hygi
 const targets = {
   "import-graph": ["application-code"], "architecture-boundary": ["application-code"], cycles: ["application-code"], structure: ["application-code"],
   modularity: ["application-code"], "top-heavy": ["top-heavy-source"], "dead-code": ["application-code"], duplication: ["code"],
+  "over-fragmentation": ["application-code"],
   complexity: ["application-typescript"], maintainability: ["maintainability"], "type-safety": ["application-typed"],
   "workspace-lint": ["workspace-lint"],
   coverage: ["coverage-source"], "module-test-metrics": ["module-source"], "identical-tests": ["test"],

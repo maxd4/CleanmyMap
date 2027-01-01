@@ -33,6 +33,38 @@ import {
   statusForAudit,
 } from "./quality-audit-result-policy.mjs";
 
+function createCodeAuditExecutors({ root, activeScope, previousResults }) {
+  return {
+    "dead-code": () => {
+      const report = runKnipReport();
+      const result = runDeadCodePolicy({ report, scope: activeScope });
+      return { result: { ...result, ...report[KNIP_ANALYSIS_METADATA], status: statusForAudit("dead-code", result), formatted: formatDeadCodeReport(result) }, readProvenance: "WORKTREE_LIVE" };
+    },
+    "over-fragmentation": async () => {
+      const { buildOverFragmentationReport } = await import("./over-fragmentation-diagnostic.mjs");
+      const report = buildOverFragmentationReport({ root, scope: activeScope,
+        deadCodeReport: previousResults["dead-code"] ?? null, duplicationReport: previousResults.duplication ?? null });
+      return { result: { ...report, status: "PASS", measurementStatus: "MEASURED", policyScope: "informational" }, readProvenance: "WORKTREE_LIVE" };
+    },
+    duplication: () => {
+      const before = captureDuplicationBaselines(root);
+      const result = runDuplicationPolicy({ scope: activeScope });
+      const qualified = attachDuplicationBaselines(result, before, captureDuplicationBaselines(root));
+      return { result: { ...qualified, status: statusForAudit("duplication", result), formatted: formatDuplicationReport(result) }, readProvenance: "WORKTREE_LIVE" };
+    },
+  };
+}
+
+function runTopHeavyAudit({ root, auditedHead, activeScope, topHeavyRunner, repositoryViewFactory }) {
+  const ref = auditedHead || "HEAD";
+  const result = topHeavyRunner({ root, args: [`--ref=${ref}`, "--enforce", `--scope=${activeScope}`] });
+  const view = repositoryViewFactory({ root, ref });
+  const humanDecisions = readHumanDecisionsFromView(view);
+  const humanDecisionsByFile = buildHumanDecisionsByFile(humanDecisions.markdown);
+  const enrichedResult = { ...result, evaluation: enrichTopHeavyEvaluation(result.evaluation, humanDecisionsByFile) };
+  return { result: { ...enrichedResult, status: statusForAudit("top-heavy", enrichedResult) }, readProvenance: "COMMITTED_SNAPSHOT" };
+}
+
 function createAuditExecutors({
   root,
   auditedHead,
@@ -58,26 +90,8 @@ function createAuditExecutors({
 }) {
   const activeScope = normalizeCoverageInsightsScope(scope);
   return {
-    "dead-code": () => {
-      const report = runKnipReport();
-      const result = runDeadCodePolicy({ report, scope: activeScope });
-      return { result: { ...result, ...report[KNIP_ANALYSIS_METADATA], status: statusForAudit("dead-code", result), formatted: formatDeadCodeReport(result) }, readProvenance: "WORKTREE_LIVE" };
-    },
-    duplication: () => {
-      const before = captureDuplicationBaselines(root);
-      const result = runDuplicationPolicy({ scope: activeScope });
-      const qualified = attachDuplicationBaselines(result, before, captureDuplicationBaselines(root));
-      return { result: { ...qualified, status: statusForAudit("duplication", result), formatted: formatDuplicationReport(result) }, readProvenance: "WORKTREE_LIVE" };
-    },
-    "top-heavy": () => {
-      const ref = auditedHead || "HEAD";
-      const result = topHeavyRunner({ root, args: [`--ref=${ref}`, "--enforce", `--scope=${activeScope}`] });
-      const view = repositoryViewFactory({ root, ref });
-      const humanDecisions = readHumanDecisionsFromView(view);
-      const humanDecisionsByFile = buildHumanDecisionsByFile(humanDecisions.markdown);
-      const enrichedResult = { ...result, evaluation: enrichTopHeavyEvaluation(result.evaluation, humanDecisionsByFile) };
-      return { result: { ...enrichedResult, status: statusForAudit("top-heavy", enrichedResult) }, readProvenance: "COMMITTED_SNAPSHOT" };
-    },
+    ...createCodeAuditExecutors({ root, activeScope, previousResults }),
+    "top-heavy": () => runTopHeavyAudit({ root, auditedHead, activeScope, topHeavyRunner, repositoryViewFactory }),
     complexity: async () => ({ result: await complexityRunner({ scope: activeScope }), readProvenance: "WORKTREE_LIVE", validate: isComplexityResult }),
     "type-safety": async () => ({ result: await typeSafetyRunner({ root, scope: activeScope }), readProvenance: "WORKTREE_LIVE", validate: isTypeSafetyResult }),
     hotspots: () => ({ result: hotspotsRunner({ root, auditedSha: auditedHead, reports: previousResults, scope: activeScope }), readProvenance: "COMMITTED_SNAPSHOT", validate: isHotspotsResult }),

@@ -277,17 +277,19 @@ function findingsFor(records, context) {
   return findings;
 }
 
-export function analyzeSources(sources, { config = OVER_FRAGMENTATION_CONFIG, knipFindings = [] } = {}) {
+export function analyzeSources(sources, { config = OVER_FRAGMENTATION_CONFIG, knipFindings = [], deadCodeReport = null, duplicationReport = null } = {}) {
+  const resolvedKnipFindings = knipFindings.length ? knipFindings : deadCodeReport?.currentFindings ?? deadCodeReport?.findings ?? [];
   const records = createRecords(sources);
   collectConsumers(records);
   const incomingForwarders = new Set(records.map((record) => record.call?.target).filter(Boolean));
-  const findings = findingsFor(records, { config, knipFindings, incomingForwarders, byName: indexCalls(records) });
+  const findings = findingsFor(records, { config, knipFindings: resolvedKnipFindings, incomingForwarders, byName: indexCalls(records) });
   findings.sort((a, b) => a.file.localeCompare(b.file) || a.function.localeCompare(b.function) || a.rule.localeCompare(b.rule));
   return { schemaVersion: 1, configuration: config,
     integrations: { complexity: "TypeScript AST inventory and metrics; no policy threshold is evaluated",
       consumers: "static identifier and call references across the selected sources",
-      deadCode: knipFindings.length ? `Knip findings reused (${knipFindings.length})` : "no Knip findings supplied",
-      duplication: "NOT_MEASURED: no same-snapshot jscpd report was available; no duplicate-function detector is introduced" },
+      deadCode: resolvedKnipFindings.length ? `Knip findings reused (${resolvedKnipFindings.length})` : "no Knip findings supplied",
+      duplication: duplicationReport ? `same-run duplication report reused (${duplicationReport.measurementStatus ?? "status unavailable"})`
+        : "NOT_MEASURED: no same-snapshot jscpd report was available; no duplicate-function detector is introduced" },
     findings };
 }
 
@@ -306,10 +308,16 @@ function collectSources(root = process.cwd(), config = OVER_FRAGMENTATION_CONFIG
   return files.map((absolute) => [path.relative(root, absolute).replaceAll("\\", "/"), fs.readFileSync(absolute, "utf8")]);
 }
 
+export function buildOverFragmentationReport({ root = process.cwd(), scope = "all", knipFindings = [], deadCodeReport = null, duplicationReport = null } = {}) {
+  const sourceRoots = scope === "web" ? ["apps/web/src"] : scope === "mobile" ? ["apps/mobile"] : OVER_FRAGMENTATION_CONFIG.sourceRoots;
+  const config = { ...OVER_FRAGMENTATION_CONFIG, sourceRoots };
+  return analyzeSources(new Map(collectSources(root, config)), { config, knipFindings, deadCodeReport, duplicationReport });
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   try {
     const knipFindings = normalizeKnipReport(runKnipReport());
-    const report = analyzeSources(collectSources(), { knipFindings });
+    const report = buildOverFragmentationReport({ knipFindings });
     const jsonPath = process.argv.find((arg) => arg.startsWith("--json="))?.slice(7);
     if (jsonPath) {
       fs.mkdirSync(path.dirname(path.resolve(jsonPath)), { recursive: true });

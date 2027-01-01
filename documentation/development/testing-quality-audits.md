@@ -965,6 +965,14 @@ artificielles de complexité par extraction de wrappers et délégations.
 Le rapport nomme les intégrations manquantes : les clones ne sont pas recalculés
 et ne sont utilisés que si un rapport jscpd du même snapshot est fourni.
 
+Le producteur `over-fragmentation` est aussi exécuté par
+`npm run audit:quality -- complexity-top-heavy` (ou par les profils `code`,
+`architecture` et `all`). Il réutilise les rapports `dead-code` et
+`duplication` du même plan lorsqu’ils sont disponibles; son `policy` reste
+`informational` et ne participe pas au ratchet. Le CLI autonome
+`npm run audit:over-fragmentation` continue de lancer Knip lorsqu’aucun rapport
+orchestré ne lui est transmis.
+
 Décision de politique : conserver l’audit de complexité maximale; ne pas
 introduire de complexité minimale obligatoire; envisager un ratchet bloquant
 uniquement après calibration documentée.

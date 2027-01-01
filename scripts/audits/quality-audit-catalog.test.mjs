@@ -101,6 +101,36 @@ test("the thematic profiles have the declared composition", () => {
   assert.deepEqual(planQualityAudit("changed").requested, planQualityAudit("all").requested);
 });
 
+test("over-fragmentation is informational in complexity-top-heavy with optional same-run inputs", () => {
+  const producer = QUALITY_CATALOG["over-fragmentation"];
+  assert.ok(producer.profiles.includes("complexity-top-heavy"));
+  assert.deepEqual(producer.scopes, ["web", "mobile"]);
+  assert.equal(producer.cost, "medium");
+  assert.equal(producer.policy, "informational");
+  assert.equal(producer.nativeControl.owner, "scripts/audits/over-fragmentation-diagnostic.mjs");
+  assert.deepEqual(producer.targets, ["application-code"]);
+  assert.deepEqual(producer.optionalDependencies, ["dead-code", "duplication"]);
+  const plan = planQualityAudit("complexity-top-heavy");
+  assert.ok(plan.requested.includes("over-fragmentation"));
+  assert.ok(!plan.ordered.some(({ id }) => ["dead-code", "duplication"].includes(id)));
+  const codePlan = planQualityAudit("code");
+  assert.ok(codePlan.ordered.findIndex(({ id }) => id === "dead-code") < codePlan.ordered.findIndex(({ id }) => id === "over-fragmentation"));
+  assert.ok(codePlan.ordered.findIndex(({ id }) => id === "duplication") < codePlan.ordered.findIndex(({ id }) => id === "over-fragmentation"));
+});
+
+test("the native owner reuses optional reports from its quality plan", async (t) => {
+  const { root } = createWebSourceFixture(t);
+  const result = await executeAudit("over-fragmentation", root, {
+    scope: "web",
+    previousResults: {
+      "dead-code": { currentFindings: [{ file: "apps/web/src/example.ts", name: "example", type: "exports" }] },
+      duplication: { measurementStatus: "MEASURED" },
+    },
+  });
+  assert.match(result.integrations.deadCode, /Knip findings reused/);
+  assert.match(result.integrations.duplication, /same-run duplication report reused/);
+});
+
 test("fast quality plans report slow producers as NOT_RUN and force PARTIAL", async () => {
   const parsed = parseQualitySelectors(["--fast"], "all");
   assert.equal(parsed.fast, true);
@@ -146,10 +176,10 @@ test("the all quality runner forwards --fast to the producer plan", async (t) =>
   assert.equal(producer.policyStatus, "NOT_MEASURED");
 });
 
-test("complexity-top-heavy plans only shared inventory, complexity and top-heavy for selected scope", async () => {
+test("complexity-top-heavy includes informational over-fragmentation without running optional reports", async () => {
   const plan = planQualityAudit("complexity-top-heavy", { scope: "web" });
-  assert.deepEqual(plan.requested, ["top-heavy", "complexity"]);
-  assert.deepEqual(plan.ordered.map(({ id }) => id), ["inventory", "top-heavy", "complexity"]);
+  assert.deepEqual(plan.requested, ["top-heavy", "over-fragmentation", "complexity"]);
+  assert.deepEqual(plan.ordered.map(({ id }) => id), ["inventory", "top-heavy", "over-fragmentation", "complexity"]);
   assert.ok(plan.ordered.every(({ applicable }) => applicable));
 
   const options = parseQualitySelectors([
@@ -170,7 +200,7 @@ test("complexity-top-heavy plans only shared inventory, complexity and top-heavy
     calls.push(id);
     return { status: "PASS", measurementStatus: "MEASURED", findings: [] };
   });
-  assert.deepEqual(calls, ["inventory", "top-heavy", "complexity"]);
+  assert.deepEqual(calls, ["inventory", "top-heavy", "over-fragmentation", "complexity"]);
 });
 
 test("dependencies run once before consumers and failures stop dependent producers", async () => {

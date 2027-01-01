@@ -4,14 +4,14 @@ import os from "node:os";
 import path from "node:path";
 
 export const expected = {
-  architecture: ["architecture-boundary", "public-facades", "scope-integrity", "file-naming", "path-integrity", "cycles", "structure", "modularity", "top-heavy"],
-  code: ["file-naming", "cycles", "top-heavy", "dead-code", "duplication", "complexity", "maintainability", "type-safety", "workspace-lint"],
+  architecture: ["architecture-boundary", "public-facades", "scope-integrity", "file-naming", "path-integrity", "cycles", "structure", "modularity", "top-heavy", "over-fragmentation"],
+  code: ["file-naming", "cycles", "top-heavy", "dead-code", "over-fragmentation", "duplication", "complexity", "maintainability", "type-safety", "workspace-lint"],
   testing: ["duplication", "coverage", "module-test-metrics", "identical-tests", "mutation", "testability", "coverage-duplication"],
   debt: ["modularity", "hotspots", "testability", "documentation-maintainability", "debt-prioritization"],
   integrity: ["architecture-boundary", "public-facades", "root-hygiene", "stack-doc-drift", "scope-integrity", "file-naming", "path-integrity", "documentation-governance", "reference-drift", "route-drift", "quality-integrity"],
   documentation: ["documentation-maintainability", "documentation-governance", "stack-doc-drift", "reference-drift", "route-drift"],
   ui: ["complexity", "maintainability", "ui-density"],
-  "complexity-top-heavy": ["complexity", "top-heavy"],
+  "complexity-top-heavy": ["complexity", "top-heavy", "over-fragmentation"],
 };
 
 export function createWebSourceFixture(t) {

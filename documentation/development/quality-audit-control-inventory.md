@@ -125,6 +125,7 @@ route, AuthN/AuthZ et RLS gardent leur rôle de preuve jusqu’à cette converge
 | `modularity` | `scripts/reports/generate-modularity-radar.mjs` | `report:modularity:write` | architecture, debt |
 | `top-heavy` | `scripts/checks/check-top-heavy-files.mjs` | `quality:top-heavy` | architecture, code |
 | `dead-code` | `scripts/checks/dead-code-policy.mjs` | `quality:dead-code` | code |
+| `over-fragmentation` | `scripts/audits/over-fragmentation-diagnostic.mjs` | `audit:over-fragmentation` | code, architecture, complexity-top-heavy |
 | `duplication` | `scripts/checks/check-duplication.mjs` | `quality:duplication` | code, testing |
 | `complexity` | `scripts/checks/check-complexity-policy.mjs` | `quality:complexity` | code, ui |
 | `maintainability` | `scripts/checks/check-maintainability.mjs` | `quality:maintainability` | code, ui |

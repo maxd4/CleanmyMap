@@ -14,6 +14,9 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 test("every catalog entry resolves to an existing native owner and every check has a disposition", () => {
   const scripts = JSON.parse(read("package.json")).scripts;
+  assert.equal(QUALITY_CATALOG["over-fragmentation"].policy, "informational");
+  assert.equal(QUALITY_CATALOG["over-fragmentation"].nativeControl.owner, "scripts/audits/over-fragmentation-diagnostic.mjs");
+  assert.equal(classifyQualityCommand("audit:over-fragmentation", scripts["audit:over-fragmentation"]).producer, "over-fragmentation");
   assert.deepEqual(classifyQualityCommand("quality:scope", scripts["quality:scope"]),
     classifyQualityCommand("audit:quality", scripts["audit:quality"]));
   assert.deepEqual(classifyQualityOwner("scripts/checks/check-quality-gaming.mjs"), {
