@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 306,
+  "apiRouteCount": 307,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -939,6 +939,7 @@
     "apps/web/src/app/api/admin/free-plan-services/route.ts",
     "apps/web/src/app/api/admin/legal-content-reports/decision/route.ts",
     "apps/web/src/app/api/admin/moderation/route.ts",
+    "apps/web/src/app/api/admin/moderation/pollution-records/route.ts",
     "apps/web/src/app/api/admin/operations/route.ts",
     "apps/web/src/app/api/admin/organizations/bootstrap/route.ts",
     "apps/web/src/app/api/admin/organizations/branding/route.ts",
