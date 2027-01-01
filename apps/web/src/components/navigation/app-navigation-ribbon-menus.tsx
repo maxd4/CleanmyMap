@@ -8,12 +8,8 @@ import {
   Settings2,
   UsersRound,
 } from "lucide-react";
-import Link from "next/link";
-
-import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmDropdown } from "@/components/ui/cmm-dropdown";
 import { SitePreferencesControls } from "@/components/ui/site-preferences-controls";
-import { buildOnboardingLocalisationHref, PROFIL_ROUTE } from "@/lib/accueil-pilotage-routes";
 import type { Locale } from "@/lib/ui/preferences";
 import { cn } from "@/lib/utils";
 import { FeedbackDiscoveryCallout } from "./feedback-discovery-callout";
@@ -59,10 +55,9 @@ const FEEDBACK_LINKS = [
 export function RibbonPreferencesMenu({
   locale,
   ribbonChrome,
-  onTrackNavigation,
   onOpenChange,
   open,
-}: Pick<RibbonMenusProps, "locale" | "ribbonChrome" | "onTrackNavigation"> & RibbonMenuOpenProps) {
+}: Pick<RibbonMenusProps, "locale" | "ribbonChrome"> & RibbonMenuOpenProps) {
   return (
     <div data-navigation-utility-menu="preferences" className="cmm-navigation-group cmm-navigation-group--preferences shrink-0">
       <CmmDropdown
@@ -82,13 +77,6 @@ export function RibbonPreferencesMenu({
         )}
       >
         <SitePreferencesControls variant="compact" />
-        <div className="mt-3 border-t border-white/12 pt-3">
-          <CmmButton asChild tone="primary" size="sm" className="w-full justify-center rounded-xl text-sm font-bold">
-            <Link href={buildOnboardingLocalisationHref(PROFIL_ROUTE)} prefetch={false} onClick={() => onTrackNavigation(buildOnboardingLocalisationHref(PROFIL_ROUTE), locale === "fr" ? "Préférences de compte" : "Account preferences", null)}>
-              {locale === "fr" ? "Préférences de compte" : "Account preferences"}
-            </Link>
-          </CmmButton>
-        </div>
       </CmmDropdown>
     </div>
   );

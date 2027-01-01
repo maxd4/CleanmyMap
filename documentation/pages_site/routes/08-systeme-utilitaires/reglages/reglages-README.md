@@ -57,7 +57,7 @@
 ## Accessibilité du parcours
 
 - La route n'est pas ajoutée au ruban principal.
-- Le menu du compte, le profil détaillé actif, l'onglet Compte de Mon espace et le dashboard donnent accès à `/reglages`; cette route n'est pas ajoutée au ruban principal.
+- Le menu `Mon compte` du ruban, le contrôle du profil détaillé actif et l'onglet Compte de Mon espace donnent accès à `/reglages`; cette route n'est pas ajoutée au ruban principal. Langue, thème et mode d'affichage restent séparés dans le menu Préférences du ruban.
 - La localisation des réglages réutilise directement le modèle canonique `territoryPreferences` sans rediriger l'utilisateur vers `/onboarding`.
 - Les libellés visibles et les textes d'assistance des contrôles sont disponibles en français et en anglais ; leurs aria-labels suivent la langue active.
 - Les notifications et le consentement au classement sont présentés comme des préférences de compte ; leur écriture reste portée par leurs routes serveur canoniques.

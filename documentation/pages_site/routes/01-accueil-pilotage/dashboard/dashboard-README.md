@@ -14,7 +14,7 @@
 - **Action principale attendue** : Créer une action ou ouvrir un raccourci utile du quotidien.
 - **Palette attendue** : amber / orange
 - **Scope** : cockpit privé à cinq vues liées par `?tab=` ; pas de nouveau modèle métier.
-- **Configuration** : le menu du compte et la vue Compte donnent accès au profil détaillé du rôle actif et à `/reglages` ; les préférences, la confidentialité et la demande de suppression restent gérées sur cette surface canonique.
+- **Configuration** : le menu compact `Mon compte` du ruban donne accès à `/dashboard`, `/reglages`, à la gestion de profil et de connexion Clerk et à la déconnexion. Il expose aussi le statut d'activité via son API existante. Le profil détaillé du rôle actif, le rôle et les badges gardent leurs contrôles existants ; les préférences, la confidentialité et la demande de suppression restent gérées sur leurs surfaces canoniques.
 - **Terminée** : non
 - **Couleurs actuellement détectées** : amber — canvas #fff2df, halo rgba(249, 115, 22, 0.26)
 - **Incohérences de couleurs** : Aucune incohérence de couleur détectée avec la règle actuelle.

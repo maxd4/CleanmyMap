@@ -1,17 +1,17 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { LogIn, UserPlus } from "lucide-react";
+import { LogIn, UserPlus, UserRound } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import type { UserIdentity } from "@/lib/authz";
+import { AccountMenuActions } from "@/components/account/account-menu-actions";
 import {
   AccountIdentityChipView,
   MobileAccountMenuView,
   useAccountIdentityController,
 } from "@/components/account/account-identity-chip";
 import { NotificationBell } from "@/components/navigation/notification-bell";
-import { ClerkAccountUserButton } from "@/components/auth/clerk-account-user-button";
 import { CmmButton } from "@/components/ui/cmm-button";
 import type { ActivityStatus } from "@/lib/account/activity-status";
 import type { Locale } from "@/lib/ui/preferences";
@@ -44,90 +44,32 @@ export type RibbonNavigationTracker = (
 export type ClerkUserLike = NonNullable<ReturnType<typeof useUser>["user"]>;
 
 export function AccountUserBubble({
-  user,
   identity,
   activityStatus,
-  isUpdatingActivityStatus,
-  activityStatusError,
-  onActivityStatusChange,
-  showDetails = false,
   locale = "fr",
 }: {
-  user: ClerkUserLike;
   identity: UserIdentity;
   activityStatus: ActivityStatus;
-  isUpdatingActivityStatus: boolean;
-  activityStatusError: string | null;
-  onActivityStatusChange: () => void;
-  showDetails?: boolean;
   locale?: Locale;
 }) {
-  const username = user.username?.trim() || identity.handle;
-  const fullName = [user.firstName?.trim(), user.lastName?.trim()]
-    .filter((part): part is string => Boolean(part))
-    .join(" ") || identity.displayName;
-  const activityStatusLabel =
-    activityStatus === "active" ? "Statut : actif" : "Statut : inactif";
-
   return (
-    <div
-      role="group"
-      aria-label={`${username} · Niv. ${identity.currentLevel}, ${fullName}`}
+    <span
       data-navigation-account-identity
-      className={cn(
-        "relative flex w-fit min-w-[4.125rem] shrink-0 items-center gap-2 rounded-2xl border border-white/12 bg-white/[0.07] px-2 py-1.5 text-white shadow-[0_16px_32px_-26px_rgba(2,6,23,0.9)] xl:min-w-[3.625rem] xl:h-10 xl:py-0 min-[1440px]:max-w-[18rem]",
-        showDetails && "w-full min-w-0",
-      )}
+      className="flex min-w-0 items-center gap-2"
     >
-      <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-700/80 xl:h-8 xl:w-8">
-        <ClerkAccountUserButton
-          locale={locale}
-          appearance={{
-            elements: {
-              userButtonTrigger: "h-10 w-10 rounded-full xl:h-8 xl:w-8",
-              userButtonAvatarBox: "h-10 w-10 rounded-full ring-1 ring-white/20 xl:h-8 xl:w-8",
-            },
-          }}
-        />
-        {showDetails ? (
-          <span
-            aria-hidden="true"
-            className={cn(
-              "absolute bottom-0 right-0 z-10 h-3.5 w-3.5 rounded-full border-2 border-slate-900",
-              activityStatus === "active" ? "bg-emerald-400" : "bg-rose-400",
-            )}
-          />
-        ) : (
-          <button
-            type="button"
-            aria-label={activityStatusLabel}
-            aria-pressed={activityStatus === "active"}
-            disabled={isUpdatingActivityStatus}
-            onClick={onActivityStatusChange}
-            className={cn(
-              "absolute bottom-0 right-0 z-10 h-4 w-4 rounded-full border-2 border-slate-900 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-900",
-              activityStatus === "active" ? "bg-emerald-400" : "bg-rose-400",
-              isUpdatingActivityStatus && "cursor-wait opacity-70",
-            )}
-          />
-        )}
-      </div>
-      <div className={cn("min-w-0 flex-1 overflow-hidden leading-tight", showDetails ? "block" : "hidden min-[1440px]:block")}>
-        <p className="cmm-ribbon-text overflow-hidden text-ellipsis whitespace-nowrap font-bold text-white">
-          {username} · Niv. {identity.currentLevel}
-        </p>
-        <p data-navigation-account-full-name className="cmm-ribbon-text overflow-hidden text-ellipsis whitespace-nowrap font-medium text-slate-300">{fullName}</p>
-      </div>
-      {activityStatusError ? (
-        <span
-          role="alert"
-          aria-live="assertive"
-          className="absolute right-2 top-[calc(100%+0.35rem)] z-20 max-w-64 rounded-md border border-rose-300/40 bg-slate-950 px-2 py-1 cmm-text-caption font-medium text-rose-100 shadow-lg"
-        >
-          {activityStatusError}
+      <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-emerald-100">
+        <UserRound className="h-4 w-4" aria-hidden="true" />
+        <span aria-hidden="true" className={cn("absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-slate-950", activityStatus === "active" ? "bg-emerald-400" : "bg-rose-400")} />
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate text-xs font-bold">
+          {identity.handle} · {locale === "fr" ? "Niv." : "Lvl."} {identity.currentLevel}
         </span>
-      ) : null}
-    </div>
+        <span data-navigation-account-full-name className="block truncate text-xs font-medium text-slate-300">
+          {identity.displayName}
+        </span>
+      </span>
+    </span>
   );
 }
 
@@ -147,67 +89,10 @@ type RibbonAccountActionsViewProps = RibbonAccountActionsProps & {
   referralCode?: string;
 };
 
-function MobileActivityStatusButton({
-  activityStatus,
-  isUpdatingActivityStatus,
-  isAccountLoading = false,
-  activityStatusError,
-  onActivityStatusChange,
-  locale,
-}: {
-  activityStatus: ActivityStatus;
-  isUpdatingActivityStatus: boolean;
-  isAccountLoading?: boolean;
-  activityStatusError: string | null;
-  onActivityStatusChange: () => void;
-  locale: Locale;
-}) {
-  const isActive = activityStatus === "active";
-  const label = isAccountLoading
-    ? locale === "fr" ? "Statut : chargement..." : "Status: loading..."
-    : isActive
-      ? locale === "fr" ? "Statut : actif" : "Status: active"
-      : locale === "fr" ? "Statut : inactif" : "Status: inactive";
-
-  return (
-    <div className="mt-2.5">
-      <button
-        type="button"
-        aria-label={label}
-        aria-pressed={isActive}
-        aria-disabled={isUpdatingActivityStatus || isAccountLoading || undefined}
-        disabled={isUpdatingActivityStatus || isAccountLoading}
-        onClick={onActivityStatusChange}
-        className="flex min-h-11 min-w-11 w-full items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-3 text-sm font-semibold text-white transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/70 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        <span className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={cn(
-              "h-2.5 w-2.5 shrink-0 rounded-full",
-              isAccountLoading ? "bg-slate-400" : isActive ? "bg-emerald-400" : "bg-rose-400",
-            )}
-          />
-          <span>{label}</span>
-        </span>
-        <span className="cmm-text-caption font-medium text-slate-300">
-          {isAccountLoading
-            ? locale === "fr" ? "Patienter" : "Loading"
-            : locale === "fr" ? "Changer" : "Toggle"}
-        </span>
-      </button>
-      {activityStatusError ? (
-        <span role="alert" aria-live="assertive" className="mt-1 block cmm-text-caption text-rose-300">
-          {activityStatusError}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
 function AuthenticatedAccountActions({
   locale,
   ribbonChrome,
+  onTrackNavigation,
   effectiveIdentity,
   identityForBubble,
   user,
@@ -219,7 +104,7 @@ function AuthenticatedAccountActions({
   },
 }: Pick<
   RibbonAccountActionsViewProps,
-  "locale" | "ribbonChrome" | "effectiveIdentity" | "identityForBubble" | "user" | "activity"
+  "locale" | "ribbonChrome" | "onTrackNavigation" | "effectiveIdentity" | "identityForBubble" | "user" | "activity"
 >) {
   const controller = useAccountIdentityController(effectiveIdentity);
   const mobileIdentity = identityForBubble ?? effectiveIdentity;
@@ -231,48 +116,25 @@ function AuthenticatedAccountActions({
     <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2 lg:gap-3">
       <NotificationBell ribbonChrome={ribbonChrome} />
       {mobileIdentity ? (
-        <div className="flex items-center xl:hidden">
+        <div className="flex min-w-0 items-center">
           <MobileAccountMenuView
             identity={mobileIdentity}
             activityStatus={activityStatus}
             controller={controller}
+            accountActions={
+              <AccountMenuActions
+                locale={locale}
+                activityStatus={activityStatus}
+                isUpdatingActivityStatus={isUpdatingActivityStatus}
+                isAccountLoading={!user}
+                activityStatusError={activityStatusError}
+                onActivityStatusChange={triggerActivityToggle}
+                onClose={() => controller.setIsMobileMenuOpen(false)}
+                onTrackNavigation={onTrackNavigation}
+              />
+            }
             accountHeader={
-              <div>
-                {user ? (
-                  <AccountUserBubble
-                    user={user}
-                    identity={mobileIdentity}
-                    activityStatus={activityStatus}
-                    isUpdatingActivityStatus={isUpdatingActivityStatus}
-                    activityStatusError={activityStatusError}
-                    onActivityStatusChange={triggerActivityToggle}
-                    showDetails
-                    locale={locale}
-                  />
-                ) : (
-                  <div
-                    role="group"
-                    aria-label={`${mobileIdentity.handle} · Niv. ${mobileIdentity.currentLevel}, ${mobileIdentity.displayName}`}
-                    data-navigation-account-identity
-                    className="rounded-2xl border border-white/12 bg-white/[0.07] px-3 py-2 text-white"
-                  >
-                    <p className="cmm-ribbon-text font-bold text-white">
-                      {mobileIdentity.handle} · Niv. {mobileIdentity.currentLevel}
-                    </p>
-                    <p className="cmm-ribbon-text font-medium text-slate-300">
-                      {mobileIdentity.displayName}
-                    </p>
-                  </div>
-                )}
-                <MobileActivityStatusButton
-                  activityStatus={activityStatus}
-                  isUpdatingActivityStatus={isUpdatingActivityStatus}
-                  isAccountLoading={!user}
-                  activityStatusError={activityStatusError}
-                  onActivityStatusChange={triggerActivityToggle}
-                  locale={locale}
-                />
-              </div>
+              <AccountUserBubble identity={mobileIdentity} activityStatus={activityStatus} locale={locale} />
             }
           />
         </div>
@@ -280,17 +142,6 @@ function AuthenticatedAccountActions({
       <div className="hidden xl:flex xl:items-center xl:gap-2 lg:gap-3">
         {effectiveIdentity ? (
           <AccountIdentityChipView identity={effectiveIdentity} controller={controller} />
-        ) : null}
-        {user && identityForBubble ? (
-          <AccountUserBubble
-            user={user}
-            identity={identityForBubble}
-            activityStatus={activityStatus}
-            isUpdatingActivityStatus={isUpdatingActivityStatus}
-            activityStatusError={activityStatusError}
-            onActivityStatusChange={triggerActivityToggle}
-            locale={locale}
-          />
         ) : null}
       </div>
     </div>
@@ -351,6 +202,7 @@ function RibbonAccountActionsView({
               <AuthenticatedAccountActions
                 locale={locale}
                 ribbonChrome={ribbonChrome}
+                onTrackNavigation={onTrackNavigation}
                 effectiveIdentity={effectiveIdentity}
                 identityForBubble={identityForBubble}
                 user={user}

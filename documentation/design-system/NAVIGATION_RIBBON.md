@@ -21,10 +21,15 @@ géométrie parallèle ne permet de choisir une autre présentation.
   contrôles essentiels ; le groupe reste borné au viewport.
 - Sous `xl`, le ruban forme une seule ligne compacte (`Accueil` + `Sommaire` à
   gauche, `Préférences` + `Feedback` + compte à droite) avec des zones tactiles
-  minimales de `44 × 44 px`. Sous `xl` (1280 px), `MobileAccountMenuView`
-  regroupe l'identité Clerk, le statut d'activité (`>= 44 × 44 px`), le
-  sélecteur de rôle et les badges dans un menu unique du compte sans modifier
-  leur contrat métier.
+  minimales de `44 × 44 px`. Le déclencheur `Mon compte` est un bouton
+  `CmmDropdown` utilisable au clic, à Entrée et à Espace, sans ouverture au
+  survol. Il affiche la projection d'identité CleanMyMap (handle, niveau et
+  nom), un avatar visuel, le chevron et un point d'activité décoratif. Le
+  panneau commun mobile/desktop donne accès à l'espace personnel, aux réglages,
+  à la gestion Clerk du profil et de la connexion, à la déconnexion, ainsi
+  qu'au statut d'activité via l'API existante. Le rôle et les badges conservent
+  leurs contrôles et permissions existants. Aucun `UserButton` interactif
+  Clerk n'est imbriqué dans le déclencheur.
 - Les dropdowns réutilisent `CmmDropdown`, conservent leur focus, leur
   fermeture par `Escape`, leurs destinations et leurs permissions.
 
@@ -62,12 +67,13 @@ le traitement secondaire neutre noir et blanc, aligné sur Préférences ; son m
 conserve ses quatre destinations, ses noms accessibles, son clavier et son
 callout.
 
-La bulle compacte du compte réserve une largeur intrinsèque suffisante à
-l'avatar, au statut, aux espacements, au padding et à la bordure. Le groupe
-d'identité expose un nom accessible comprenant handle, niveau et nom complet,
-même lorsque les détails sont masqués visuellement sous 1440 px. Clerk,
-notifications, badges, changement de rôle, permissions et destinations ne sont
-pas modifiés.
+Le déclencheur du compte réserve une largeur bornée à l'avatar, au handle,
+niveau, nom, chevron et indicateur visuel. Le point d'activité ne constitue pas
+un contrôle de présence temps réel. Les erreurs et l'état d'enregistrement du
+statut sont annoncés dans le panneau ; le menu garde Escape, fermeture au clic
+extérieur et restauration du focus. Les contrôles de langue, thème et mode
+d'affichage restent dans `Préférences`, qui ne contient plus le raccourci de
+préférences de compte.
 
 Pour un visiteur déconnecté, `Se connecter`/`Sign in` et `S'inscrire`/`Sign up`
 restent des boutons compacts à icône seule sous `sm` (640 px). À partir de

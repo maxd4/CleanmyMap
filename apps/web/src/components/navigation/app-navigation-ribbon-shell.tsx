@@ -108,7 +108,6 @@ function RibbonPrimaryAndUtilityNavigation({locale,effectiveProfile,activeSpaceI
               <RibbonPreferencesMenu
                 locale={locale}
                 ribbonChrome={ribbonChrome}
-                onTrackNavigation={onTrackNavigation}
                 open={openUtilityMenuId === "preferences"}
                 onOpenChange={(open) => handleUtilityMenuChange("preferences", open)}
               />

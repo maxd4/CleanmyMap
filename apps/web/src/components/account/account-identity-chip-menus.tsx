@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, UserRound } from "lucide-react";
 import type { UserIdentity } from "@/lib/authz";
 import { BadgePictogram, getAccountBadgeIconName } from "@/components/gamification/badge-icon";
 import { BadgeSurface } from "@/components/gamification/badge-surface";
@@ -161,11 +161,13 @@ export function MobileAccountMenuView({
   identity,
   activityStatus,
   accountHeader,
+  accountActions,
   controller,
 }: {
   identity: UserIdentity;
   activityStatus: "active" | "inactive";
   accountHeader: ReactNode;
+  accountActions?: ReactNode;
   controller: AccountIdentityController;
 }) {
   const {
@@ -197,29 +199,35 @@ export function MobileAccountMenuView({
   return (
     <CmmDropdown
       id="mobile-account-menu-panel"
-      ariaLabel={locale === "fr" ? "Menu du compte et du rôle" : "Account and role menu"}
+      ariaLabel={locale === "fr" ? "Menu Mon compte" : "My account menu"}
       open={isMobileMenuOpen}
       onOpenChange={setIsMobileMenuOpen}
+      openOnHover={false}
       wrapperClassName="shrink-0"
-      panelClassName="max-h-[calc(100vh-5.5rem)] w-[min(19rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl border border-slate-600/70 bg-slate-950/98 p-3 text-white shadow-[0_24px_52px_-28px_rgba(2,6,23,0.95)]"
+      panelClassName="max-h-[calc(100dvh-5.5rem)] w-[min(22rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl border border-slate-600/70 bg-slate-950/98 p-3 text-white shadow-[0_24px_52px_-28px_rgba(2,6,23,0.95)]"
       renderTrigger={(triggerProps) => (
         <button
           {...triggerProps}
-          aria-label={locale === "fr" ? "Menu du compte" : "Account menu"}
-          className="cmm-dropdown-trigger relative inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.08] text-white transition-colors hover:border-white/25 hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/60"
+          aria-label={locale === "fr" ? "Mon compte" : "My account"}
+          className="cmm-dropdown-trigger relative inline-flex h-11 min-h-11 min-w-11 max-w-[min(17rem,calc(100vw-6.5rem))] shrink-0 items-center gap-2 rounded-2xl border border-white/12 bg-white/[0.08] px-2 text-left text-white transition-colors hover:border-white/25 hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/60 sm:max-w-[19rem]"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-emerald-200">
-            <BadgePictogram
-              name={getAccountBadgeIconName(`role_${identity.activeRole}`)}
-              size={16}
+          <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-emerald-100">
+            <UserRound className="h-4 w-4" aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-slate-950",
+                activityStatus === "active" ? "bg-emerald-400" : "bg-rose-400",
+              )}
             />
           </span>
-          <span
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate text-xs font-bold">{identity.handle} · {locale === "fr" ? "Niv." : "Lvl."} {identity.currentLevel}</span>
+            <span className="block truncate text-xs text-slate-300">{identity.displayName}</span>
+          </span>
+          <ChevronDown
             aria-hidden="true"
-            className={cn(
-              "absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-slate-900",
-              activityStatus === "active" ? "bg-emerald-400" : "bg-rose-400",
-            )}
+            className={cn("h-4 w-4 shrink-0 text-slate-300 transition-transform", isMobileMenuOpen && "rotate-180")}
           />
         </button>
       )}
@@ -228,6 +236,7 @@ export function MobileAccountMenuView({
         {identity.isImuOwner ? <ImuCrownMark /> : null}
         {accountHeader}
       </div>
+      {accountActions}
       {profileOptions.length > 0 ? (
         <AccountRoleMenuContent
           identity={identity}

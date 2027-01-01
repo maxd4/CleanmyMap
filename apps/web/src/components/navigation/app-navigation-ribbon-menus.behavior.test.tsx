@@ -79,7 +79,6 @@ function MenuHarness({
       <RibbonPreferencesMenu
         locale={locale}
         ribbonChrome={ribbonChrome}
-        onTrackNavigation={onTrackNavigation as RibbonNavigationTracker}
         open={openMenu === "preferences"}
         onOpenChange={(open) => setOpenMenu(open ? "preferences" : null)}
       />
@@ -201,8 +200,8 @@ describe("ribbon utility menus behavior", () => {
     );
   });
 
-  it("preserves English trigger labels and account-preference navigation", () => {
-    const onTrackNavigation = renderHarness("en");
+  it("preserves the English display preference controls without account links", () => {
+    renderHarness("en");
     const preferencesTrigger = host.querySelector<HTMLButtonElement>(
       '[aria-label="Display and language preferences"]',
     )!;
@@ -214,23 +213,14 @@ describe("ribbon utility menus behavior", () => {
       preferencesTrigger.click();
     });
 
-    const accountLink = document.body.querySelector<HTMLAnchorElement>(
-      '#preferences-menu-panel a[href="/onboarding/localisation?next=%2Fprofil"]',
-    );
-    expect(accountLink).not.toBeNull();
-
-    act(() => {
-      accountLink!.click();
-    });
-    expect(onTrackNavigation).toHaveBeenCalledWith(
-      "/onboarding/localisation?next=%2Fprofil",
-      "Account preferences",
-      null,
-    );
+    const panel = document.body.querySelector<HTMLElement>("#preferences-menu-panel");
+    expect(panel?.querySelector('[data-testid="site-preferences-controls"]')?.textContent).toBe("compact");
+    expect(panel?.textContent).not.toContain("Account preferences");
+    expect(panel?.querySelector("a")).toBeNull();
   });
 
-  it("tracks the French account-preference destination", () => {
-    const onTrackNavigation = renderHarness();
+  it("keeps French preference controls and removes the account shortcut", () => {
+    renderHarness();
     const preferencesTrigger = host.querySelector<HTMLButtonElement>(
       '[aria-label="Menu des préférences d\'affichage et langue"]',
     )!;
@@ -239,15 +229,9 @@ describe("ribbon utility menus behavior", () => {
       preferencesTrigger.click();
     });
 
-    const accountLink = document.body.querySelector<HTMLAnchorElement>(
-      '#preferences-menu-panel a[href="/onboarding/localisation?next=%2Fprofil"]',
-    )!;
-    expect(accountLink.textContent).toContain("Préférences de compte");
-    act(() => accountLink.click());
-    expect(onTrackNavigation).toHaveBeenCalledWith(
-      "/onboarding/localisation?next=%2Fprofil",
-      "Préférences de compte",
-      null,
-    );
+    const panel = document.body.querySelector<HTMLElement>("#preferences-menu-panel");
+    expect(panel?.querySelector('[data-testid="site-preferences-controls"]')?.textContent).toBe("compact");
+    expect(panel?.textContent).not.toContain("Préférences de compte");
+    expect(panel?.querySelector("a")).toBeNull();
   });
 });

@@ -3,6 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 import type { UserIdentity } from "@/lib/authz";
+import { signOutToPublicHome } from "@/components/account/account-menu-actions";
+
+const clerkMocks = vi.hoisted(() => ({
+  openUserProfile: vi.fn(),
+  signOut: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("@clerk/nextjs", () => ({
   UserButton: Object.assign(
@@ -11,6 +17,10 @@ vi.mock("@clerk/nextjs", () => ({
       UserProfileLink: ({ url, label }: { url: string; label: string }) => React.createElement("a", { href: url }, label),
     },
   ),
+  useClerk: () => ({
+    openUserProfile: clerkMocks.openUserProfile,
+    signOut: clerkMocks.signOut,
+  }),
   useUser: () => ({ user: null }),
 }));
 vi.mock("next/navigation", () => ({
@@ -26,8 +36,12 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/components/account/account-identity-chip", () => {
   const IdentityChip = () => React.createElement("div", { "data-testid": "identity-chip" });
-  const MobileMenu = ({ accountHeader }: { accountHeader?: React.ReactNode }) =>
-    React.createElement("div", { "data-testid": "mobile-account-menu" }, accountHeader);
+  const MobileMenu = ({ accountHeader, accountActions }: { accountHeader?: React.ReactNode; accountActions?: React.ReactNode }) =>
+    React.createElement("div", { "data-testid": "mobile-account-menu" },
+      React.createElement("button", { type: "button", "aria-label": "Mon compte", "aria-expanded": false }),
+      accountHeader,
+      accountActions,
+    );
   return {
     AccountIdentityChip: IdentityChip,
     AccountIdentityChipView: IdentityChip,
@@ -59,57 +73,51 @@ vi.mock("@/components/navigation/notification-bell", () => ({
 
 import { AccountUserBubble, RibbonAccountActions, RibbonAccountActionsFallback } from "./app-navigation-ribbon-account";
 
+function makeIdentity(overrides: Partial<UserIdentity> = {}): UserIdentity {
+  return {
+    userId: "user-1",
+    displayName: "Membre",
+    handle: "public_handle",
+    firstName: null,
+    username: null,
+    email: null,
+    currentLevel: 1,
+    actorNameOptions: [],
+    role: "benevole",
+    activeRole: "benevole",
+    activeProfile: "benevole",
+    badges: [],
+    ...overrides,
+  };
+}
+
 describe("AccountUserBubble", () => {
-  it("contains the compact controls and exposes the full identity as a named group", () => {
+  it("renders only the projected identity and keeps the activity dot decorative", () => {
     const markup = renderToStaticMarkup(
       React.createElement(AccountUserBubble, {
-        user: {
-          username: "short_handle",
-          firstName: "Alexandrine",
-          lastName: "De La Très Longue Vallée",
-        } as never,
-        identity: {
+        identity: makeIdentity({
           username: "short_handle",
           handle: "short_handle",
           displayName: "Alexandrine De La Très Longue Vallée",
           currentLevel: 42,
-        } as UserIdentity,
+        }),
         activityStatus: "active",
-        isUpdatingActivityStatus: false,
-        activityStatusError: null,
-        onActivityStatusChange: () => undefined,
       }),
     );
 
-    expect(markup).toContain('role="group"');
     expect(markup).toContain('data-navigation-account-identity="true"');
-    expect(markup).toContain('aria-label="short_handle · Niv. 42, Alexandrine De La Très Longue Vallée"');
     expect(markup).toContain('data-navigation-account-full-name="true"');
-    expect(markup).toContain("min-w-[4.125rem]");
-    expect(markup).toContain("xl:min-w-[3.625rem]");
-    expect(markup).not.toContain("max-w-12");
     expect(markup).toContain("Alexandrine De La Très Longue Vallée");
-    expect(markup).toContain("Statut : actif");
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).not.toContain("<button");
+    expect(markup).not.toContain("Compte Clerk");
   });
 
   it("shows the application handle when Clerk username is absent", () => {
     const markup = renderToStaticMarkup(
       React.createElement(AccountUserBubble, {
-        user: {
-          username: null,
-          firstName: null,
-          lastName: null,
-        } as never,
-        identity: {
-          username: null,
-          handle: "user_public",
-          displayName: "Membre",
-          currentLevel: 1,
-        } as UserIdentity,
+        identity: makeIdentity({ handle: "user_public" }),
         activityStatus: "active",
-        isUpdatingActivityStatus: false,
-        activityStatusError: null,
-        onActivityStatusChange: () => undefined,
       }),
     );
 
@@ -117,32 +125,22 @@ describe("AccountUserBubble", () => {
     expect(markup).not.toContain("private@example.org");
   });
 
-  it("keeps an inactive updating status and its error accessible", () => {
+  it("does not make the activity dot an independent control", () => {
     const markup = renderToStaticMarkup(
       React.createElement(AccountUserBubble, {
-        user: {
-          username: "inactive_handle",
-          firstName: "Sam",
-          lastName: "User",
-        } as never,
-        identity: {
+        identity: makeIdentity({
           username: "inactive_handle",
           handle: "inactive_handle",
           displayName: "Sam User",
           currentLevel: 2,
-        } as UserIdentity,
+        }),
         activityStatus: "inactive",
-        isUpdatingActivityStatus: true,
-        activityStatusError: "Impossible de mettre à jour le statut.",
-        onActivityStatusChange: () => undefined,
       }),
     );
 
-    expect(markup).toContain('aria-label="Statut : inactif"');
-    expect(markup).toContain('aria-pressed="false"');
-    expect(markup).toContain("disabled");
-    expect(markup).toContain('role="alert"');
-    expect(markup).toContain("Impossible de mettre à jour le statut.");
+    expect(markup).toContain("bg-rose-400");
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).not.toContain("aria-pressed");
   });
 
   it("preserves the current query in the global authentication actions", () => {
@@ -243,7 +241,13 @@ describe("AccountUserBubble", () => {
 
     expect(markup).toContain('aria-label="Notifications (0 à traiter)"');
     expect(markup).toContain('data-navigation-account-identity="true"');
-    expect(markup).toContain('aria-label="Statut : actif"');
+    expect(markup).toContain("Mon compte");
+    expect(markup).toContain("Statut : actif");
+    expect(markup).toContain("Mon espace personnel");
+    expect(markup).toContain("Paramètres du compte");
+    expect(markup).toContain("Sécurité et connexion");
+    expect(markup).toContain("Se déconnecter");
+    expect(markup).not.toContain("Compte Clerk");
   });
 
   it("tracks the authenticated activity toggle and supports the English auth-page labels", async () => {
@@ -330,7 +334,7 @@ describe("AccountUserBubble", () => {
     });
 
     const statusButtons = authenticatedTree.root.findAllByProps({ "aria-label": "Statut : inactif" });
-    expect(statusButtons).toHaveLength(2);
+    expect(statusButtons).toHaveLength(1);
     expect(String(statusButtons[0].props.className)).toContain("min-h-11 min-w-11");
     await act(async () => {
       statusButtons[0].props.onClick();
@@ -394,5 +398,39 @@ describe("AccountUserBubble", () => {
     );
 
     expect(markup).toContain("redirect_url=%2Fmethodologie");
+  });
+});
+
+describe("authenticated account menu actions", () => {
+  it("renders personal and Clerk actions without nesting a UserButton", () => {
+    const markup = renderToStaticMarkup(
+      <RibbonAccountActions
+        locale="fr"
+        isAuthenticated
+        onTrackNavigation={() => undefined}
+        ribbonChrome={{} as never}
+        effectiveIdentity={makeIdentity({ currentLevel: 3, username: "public_handle" })}
+        identityForBubble={null}
+        user={null}
+        activity={{
+          activityStatus: "active",
+          isUpdatingActivityStatus: false,
+          activityStatusError: null,
+          handleActivityStatusToggle: async () => undefined,
+        }}
+      />,
+    );
+
+    expect(markup).toContain('href="/dashboard"');
+    expect(markup).toContain('href="/reglages"');
+    expect(markup).toContain("Sécurité et connexion");
+    expect(markup).toContain("Se déconnecter");
+    expect(markup).not.toContain('aria-label="Compte Clerk"');
+  });
+
+  it("redirects Clerk sign out to the public home page", async () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    await signOutToPublicHome(signOut);
+    expect(signOut).toHaveBeenCalledWith({ redirectUrl: "/" });
   });
 });

@@ -36,6 +36,7 @@ vi.mock("@/components/ui/cmm-dropdown", () => ({
     ariaLabel: string;
     children: React.ReactNode;
     open?: boolean;
+    openOnHover?: boolean;
     onOpenChange?: (open: boolean) => void;
     renderTrigger: (props: Record<string, unknown>) => React.ReactNode;
   }) => {
@@ -56,7 +57,7 @@ vi.mock("@/components/ui/cmm-dropdown", () => ({
     };
 
     return (
-      <div data-testid={props.id}>
+      <div data-testid={props.id} data-open-on-hover={String(props.openOnHover ?? true)}>
         {props.renderTrigger(triggerProps)}
         {props.open ? (
           <div id={props.id} role="menu" aria-label={props.ariaLabel}>
@@ -345,6 +346,12 @@ describe("MobileAccountMenu and shared controller behavior", () => {
     );
   }
 
+  function getMobileAccountTrigger() {
+    const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="Mon compte"]');
+    if (!trigger) throw new Error("Account menu trigger is missing");
+    return trigger;
+  }
+
   it("keeps the owner mark available in the opened mobile account menu", async () => {
     host = document.createElement("div");
     document.body.appendChild(host);
@@ -359,7 +366,7 @@ describe("MobileAccountMenu and shared controller behavior", () => {
 
     expect(host.querySelectorAll('[role="img"][aria-label="Repère IMU"]')).toHaveLength(1);
     act(() => {
-      host.querySelector<HTMLButtonElement>('button[aria-label="Menu du compte"]')?.click();
+      getMobileAccountTrigger().click();
     });
     expect(document.body.querySelectorAll('[role="img"][aria-label="Repère IMU"]')).toHaveLength(2);
   });
@@ -388,7 +395,8 @@ describe("MobileAccountMenu and shared controller behavior", () => {
     expect(mocks.useActiveRoleMutationCalls).toBe(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    const mobileTrigger = host.querySelector<HTMLButtonElement>('button[aria-label="Menu du compte"]')!;
+    const mobileTrigger = getMobileAccountTrigger();
+    expect(host.querySelector('[data-testid="mobile-account-menu-panel"]')?.getAttribute("data-open-on-hover")).toBe("false");
     await act(async () => {
       mobileTrigger.click();
     });
@@ -412,7 +420,7 @@ describe("MobileAccountMenu and shared controller behavior", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    const panel = host.querySelector('[role="menu"][aria-label="Menu du compte et du rôle"]');
+    const panel = host.querySelector('[role="menu"][aria-label="Menu Mon compte"]');
     expect(panel).not.toBeNull();
     expect(panel!.textContent).toContain("En-tête compte");
     expect(panel!.textContent).toContain("UTILISER LE SITE COMME");
@@ -452,7 +460,7 @@ describe("MobileAccountMenu and shared controller behavior", () => {
     });
 
     await act(async () => {
-      host.querySelector<HTMLButtonElement>('button[aria-label="Menu du compte"]')!.click();
+      getMobileAccountTrigger().click();
     });
     expect(host.querySelector("#mobile-account-menu-panel")).not.toBeNull();
 
@@ -477,7 +485,7 @@ describe("MobileAccountMenu and shared controller behavior", () => {
       await Promise.resolve();
     });
     await act(async () => {
-      host.querySelector<HTMLButtonElement>('button[aria-label="Menu du compte"]')!.click();
+      getMobileAccountTrigger().click();
     });
     expect(host.textContent).toContain("Évolution du compte");
     expect(host.textContent).not.toContain("En attente");
@@ -499,7 +507,7 @@ describe("MobileAccountMenu and shared controller behavior", () => {
     });
 
     await act(async () => {
-      host.querySelector<HTMLButtonElement>('button[aria-label="Menu du compte"]')!.click();
+      getMobileAccountTrigger().click();
     });
     expect(host.querySelector("#mobile-account-menu-panel")).not.toBeNull();
 
@@ -542,7 +550,7 @@ describe("MobileAccountMenu and shared controller behavior", () => {
       root.render(<SharedAccountHarness identity={makeIdentity()} />);
     });
 
-    const mobileTrigger = host.querySelector<HTMLButtonElement>('button[aria-label="Menu du compte"]')!;
+    const mobileTrigger = getMobileAccountTrigger();
     await act(async () => {
       mobileTrigger.click();
     });
@@ -586,7 +594,7 @@ describe("MobileAccountMenu and shared controller behavior", () => {
     });
 
     await act(async () => {
-      host.querySelector<HTMLButtonElement>('button[aria-label="Menu du compte"]')!.click();
+      getMobileAccountTrigger().click();
     });
     expect(host.textContent).toContain("Erreur de bascule");
     expect(host.textContent).not.toContain("BADGES");
