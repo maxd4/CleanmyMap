@@ -27,7 +27,7 @@ export function ExplorerCartographyEmpty({ locale }: { locale: "fr" | "en" }) {
 export function ExplorerCartographyView({ locale, entries }: { locale: "fr" | "en"; entries: ExplorerCartographyEntry[] }) {
   const safeEntries = entries.filter((entry) =>
     typeof entry?.route === "string" && entry.route.startsWith("/") &&
-    !entry.route.startsWith("//") && !entry.route.includes("\\"),
+    !entry.route.startsWith("//") && !entry.route.includes("\\") && !/\s/u.test(entry.route),
   );
   if (safeEntries.length === 0) return <ExplorerCartographyEmpty locale={locale} />;
   return (

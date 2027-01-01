@@ -37,15 +37,19 @@ test("fails closed on malformed inputs and serializes empty projections determin
   assert.equal(serializeExplorerCartographyPublicProjection([{ ...approved, editorialDecision: "APPROVED ", ambiguous: true }]), "[]\n");
 });
 
-test("accepts same-origin routes with queries or fragments and rejects protocol-relative and backslash routes", () => {
+test("accepts same-origin routes with queries or fragments and rejects unsafe route forms", () => {
   assert.equal(validateExplorerCartographyRecord({ ...approved, route: "/ok?x=1" }), true);
   assert.equal(validateExplorerCartographyRecord({ ...approved, route: "/ok#hash" }), true);
   assert.equal(validateExplorerCartographyRecord({ ...approved, route: "//evil.example" }), false);
   assert.equal(validateExplorerCartographyRecord({ ...approved, route: "/a\\b" }), false);
+  assert.equal(validateExplorerCartographyRecord({ ...approved, route: "/ok path" }), false);
+  assert.equal(validateExplorerCartographyRecord({ ...approved, route: "/ok\npath" }), false);
   assert.deepEqual(
     createExplorerCartographyPublicProjection([
       { ...approved, pageId: "protocol-relative", route: "//evil.example" },
       { ...approved, pageId: "backslash", route: "/a\\b" },
+      { ...approved, pageId: "space", route: "/ok path" },
+      { ...approved, pageId: "newline", route: "/ok\npath" },
     ]),
     [],
   );

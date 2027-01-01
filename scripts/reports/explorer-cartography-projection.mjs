@@ -10,7 +10,8 @@ export function validateExplorerCartographyRecord(record) {
     typeof record.route !== "string" ||
     !record.route.startsWith("/") ||
     record.route.startsWith("//") ||
-    record.route.includes("\\")
+    record.route.includes("\\") ||
+    /\s/u.test(record.route)
   ) return false;
   return Array.isArray(record.relations) && record.relations.every((relation) =>
     relation !== null && typeof relation === "object" && !Array.isArray(relation) &&

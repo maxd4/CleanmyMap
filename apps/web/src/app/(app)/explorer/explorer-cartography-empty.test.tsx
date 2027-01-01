@@ -16,13 +16,14 @@ describe("ExplorerCartographyEmpty", () => {
     expect(markup).not.toMatch(/page_id|Google Sheets|private|internal|admin|direction/i);
   });
 
-  it("renders safe entries as keyboard-focusable links and omits protocol-relative links", () => {
+  it("renders safe entries as keyboard-focusable links and omits unsafe routes", () => {
     const markup = renderToStaticMarkup(
       <ExplorerCartographyView
         locale="fr"
         entries={[
           { pageId: "safe", title: "Page sûre", route: "/ok?x=1", relations: [] },
           { pageId: "unsafe", title: "Page distante", route: "//evil.example", relations: [] },
+          { pageId: "spaced", title: "Page avec espace", route: "/ok path", relations: [] },
         ]}
       />,
     );
@@ -32,5 +33,7 @@ describe("ExplorerCartographyEmpty", () => {
     expect(markup).toContain("focus-visible:outline-2");
     expect(markup).not.toContain("Page distante");
     expect(markup).not.toContain('href="//evil.example"');
+    expect(markup).not.toContain("Page avec espace");
+    expect(markup).not.toContain('href="/ok path"');
   });
 });
