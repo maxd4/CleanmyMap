@@ -1,6 +1,6 @@
 begin;
 
-select plan(72);
+select plan(73);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"statistical-public-views-test"}', true);
@@ -156,6 +156,12 @@ select throws_ok(
   $$select action_id from public.action_statistical_versions limit 1$$,
   '42501', null,
   'anon cannot read raw statistical snapshots'
+);
+select is(
+  (select formula_version from public.action_pollution_score_references_v2()
+   where scope = 'global'),
+  'pollution-score-references-v2'::text,
+  'the public v2 pollution references expose the stable formula version'
 );
 select ok(
   exists (
