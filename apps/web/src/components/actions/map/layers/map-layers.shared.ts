@@ -21,6 +21,7 @@ import {
 } from "../scores/pollution-score-scope";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import { DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD, type PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
+import type { MarkerCategory } from "@/components/actions/map-marker-categories";
 
 export type LeafletClusterLike = {
   getChildCount: () => number;
@@ -201,6 +202,7 @@ export type ActionPointLayerProps = {
 export type InfrastructureLayerProps = {
   items: ActionMapItem[];
   visible?: boolean;
+  visibleCategories?: Record<MarkerCategory, boolean>;
   selectedActionId?: string | null;
   onSelectAction?: (actionId: string) => void;
 };

@@ -9,7 +9,7 @@ import type { ActionsMapPresentation } from "./map-feed/map-feed.types";
 import { useActionPollutionScoreReferences } from "./map/scores/action-pollution-score-references-context";
 import { resolveMapPlaceStateViews } from "./map/filters/actions-map-display-state";
 import { getActionsMapCenter } from "./actions-map-canvas.utils";
-import { DEFAULT_VISIBLE_MAP_LAYERS, toggleVisibleMapLayer, type VisibleMapLayerKey } from "./actions-map-canvas.layers";
+import { DEFAULT_VISIBLE_MAP_LAYERS, resetVisibleMapLayers, toggleVisibleMapLayer, type VisibleMapLayerKey } from "./actions-map-canvas.layers";
 import type { ShapeBasemapMode } from "./map/layers/map-layers.shared";
 import { usePlasticOriginsData } from "@/lib/plastic-origins/use-plastic-origins-data";
 import { deriveActionsMapCategoryCounts, resolveActionsMapCanvasViewport, resolveActionsMapItemGroups } from "./actions-map-canvas-model";
@@ -86,6 +86,9 @@ export function useActionsMapCanvasState({
   function toggleLayer(key: VisibleMapLayerKey) {
     setVisibleLayers((current) => toggleVisibleMapLayer(current, key));
   }
+  function resetLayers() {
+    setVisibleLayers(resetVisibleMapLayers());
+  }
   return {
     isHomepagePreview,
     isMinimalPreview,
@@ -109,6 +112,7 @@ export function useActionsMapCanvasState({
     categoryCounts,
     currentPlaceStateViews,
     toggleLayer,
+    resetLayers,
     mainItems,
     trashSpotterItems,
     selectedItem,

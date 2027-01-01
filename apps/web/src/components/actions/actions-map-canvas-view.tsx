@@ -11,7 +11,7 @@ import type { MapViewportState } from "@/lib/geo/map-viewport";
 import type { ActionsMapDateScope, ActionsMapFilters } from "./map/filters/actions-map-filters.utils";
 import type { MarkerCategory } from "./map-marker-categories";
 import type { ActionContextFilter } from "@/lib/actions/action-context";
-import type { VisibleMapLayers, VisibleMapLayerKey } from "./actions-map-canvas.layers";
+import { MAP_LAYER_LABELS, type VisibleMapLayers, type VisibleMapLayerKey } from "./actions-map-canvas.layers";
 import { cn } from "@/lib/utils";
 import { MapControls } from "./map/controls/map-controls";
 import { ActionSelectionPanel } from "./map/selection/action-selection-panel";
@@ -106,7 +106,7 @@ function ActionsMapCanvasDisplayPanel({
   const layers = [
     { key: "points" as const, label: "Points" },
     { key: "shapes" as const, label: "Parcours & zones" },
-    { key: "infrastructure" as const, label: "Infras" },
+    { key: "infrastructure" as const, label: MAP_LAYER_LABELS.infrastructure },
     { key: "trashSpotter" as const, label: "Trash Spotter" },
     { key: "plasticOrigins" as const, label: "Plastic Origins | Observations historiques", disabled: !PLASTIC_ORIGINS_LAYER_ENABLED },
     { key: "predictiveHeatmap" as const, label: "Heatmap prédictive Paris 5e/6e" },
@@ -430,8 +430,8 @@ export function ActionsMapCanvasView({
         <TileLayer attribution={CARTO_BASEMAPS[isMinimalPreview ? "light" : basemapMode].attribution} url={CARTO_BASEMAPS[isMinimalPreview ? "light" : basemapMode].url} crossOrigin="anonymous" />
         <LayerGroup>
           <SignalementMarkers items={mainItems} visible={visibleLayers.points} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} scoreMethod={scoreMethod} basemapMode={basemapMode} />
-          <ShapeLayers items={mainItems} visible={visibleLayers.shapes} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} scoreMethod={scoreMethod} />
-          {!isMinimalPreview ? <><InfrastructureMarkers items={mainItems} visible={visibleLayers.infrastructure} selectedActionId={selectedActionId} onSelectAction={onSelectAction} /><TrashSpotterMarkers items={trashSpotterItems} visible={visibleLayers.trashSpotter} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} /></> : null}
+          <ShapeLayers items={mainItems} visible={visibleLayers.shapes && !visibleLayers.infrastructure} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} scoreMethod={scoreMethod} />
+          {!isMinimalPreview ? <><InfrastructureMarkers items={mainItems} visible={visibleLayers.infrastructure} visibleCategories={controls.filters?.visibleCategories} selectedActionId={selectedActionId} onSelectAction={onSelectAction} /><TrashSpotterMarkers items={trashSpotterItems} visible={visibleLayers.trashSpotter} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} /></> : null}
           {!isMinimalPreview ? <PlasticOriginsLayer dataset={plasticOriginsData.data} visible={visibleLayers.plasticOrigins && PLASTIC_ORIGINS_LAYER_ENABLED} /> : null}
           {!isMinimalPreview && visibleLayers.predictiveHeatmap ? <DeferredParisHeatmapPilotLayer visible mode={predictiveHeatmapMode} /> : null}
         </LayerGroup>

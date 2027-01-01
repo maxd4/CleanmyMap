@@ -1,7 +1,12 @@
 "use client";
 
 import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
-import type { MarkerCategory } from "@/components/actions/map-marker-categories";
+import {
+  AVAILABLE_INFRASTRUCTURE_CATEGORIES,
+  UNAVAILABLE_INFRASTRUCTURE_CATEGORIES,
+  type InfrastructureNeed,
+  type MarkerCategory,
+} from "@/components/actions/map-marker-categories";
 import {
   ACTION_CONTEXT_PRESENTATIONS,
   ACTION_CONTEXT_FILTER_VALUES,
@@ -12,7 +17,7 @@ import type {
   ActionsMapDateScope,
 } from "./actions-map-filters.utils";
 
-const CATEGORY_LABELS: Array<{ value: MarkerCategory; label: string }> = [
+const POLLUTION_CATEGORY_LABELS: Array<{ value: Exclude<MarkerCategory, InfrastructureNeed>; label: string }> = [
   { value: "blue", label: "Premier seuil" },
   { value: "unavailable", label: "Indisponible" },
   { value: "orange", label: "Moyen" },
@@ -20,9 +25,6 @@ const CATEGORY_LABELS: Array<{ value: MarkerCategory; label: string }> = [
   { value: "violet", label: "Critique" },
   { value: "black", label: "Extrême" },
   { value: "green", label: "Lieux propres" },
-  { value: "bin", label: "Bacs" },
-  { value: "ashtray", label: "Cendriers" },
-  { value: "combo", label: "Combinés" },
 ];
 
 type ActionsMapFilterControlsProps = {
@@ -131,7 +133,7 @@ export function ActionsMapFilterControls({
           className="mt-1 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-sky-200/80 bg-sky-100 px-4 text-sm font-semibold text-slate-950 shadow-[0_10px_28px_-18px_rgba(14,165,233,0.16)] transition hover:border-sky-300 hover:bg-sky-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/20 lg:mt-auto lg:w-auto"
         >
           <RotateCcw size={14} />
-          Réinitialiser
+          Réinitialiser filtres et calques
         </button>
       </div>
 
@@ -140,41 +142,83 @@ export function ActionsMapFilterControls({
           <SlidersHorizontal size={13} />
           Catégories visibles
         </div>
-        <div className="-mx-1 flex gap-2 overflow-x-auto pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:pb-0">
-          {CATEGORY_LABELS.map((category) => {
-            const selected = filters.visibleCategories[category.value];
-            return (
-              <button
-                key={category.value}
-                type="button"
-                aria-pressed={selected}
-                aria-label={`${category.label}, ${categoryCounts[category.value] ?? 0} action${(categoryCounts[category.value] ?? 0) > 1 ? "s" : ""}${selected ? ", visible" : ", masquée"}`}
-                onClick={() => onCategoryToggle(category.value)}
-                className={[
-                  "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-semibold transition",
-                  selected
-                    ? "border-sky-300 bg-sky-200 text-slate-950 shadow-[0_10px_28px_-18px_rgba(14,165,233,0.18)]"
-                    : "border-sky-200 bg-white text-slate-700 hover:border-sky-300 hover:text-slate-950",
-                  "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/20",
-                ].join(" ")}
-              >
-                <span>{category.label}</span>
-                <span
-                  aria-hidden="true"
-                  className={[
-                    "inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold leading-none",
-                    selected
-                      ? "bg-sky-50 text-slate-950"
-                      : "bg-sky-100 text-slate-700",
-                  ].join(" ")}
-                >
-                  {categoryCounts[category.value] ?? 0}
-                </span>
-              </button>
-            );
-          })}
+        <div className="space-y-3">
+          <CategoryToggleGroup
+            label="Couleurs de pollution et lieux propres"
+            categories={POLLUTION_CATEGORY_LABELS}
+            filters={filters}
+            categoryCounts={categoryCounts}
+            onCategoryToggle={onCategoryToggle}
+          />
+          <CategoryToggleGroup
+            label="Besoins estimés à partir des collectes"
+            categories={AVAILABLE_INFRASTRUCTURE_CATEGORIES}
+            filters={filters}
+            categoryCounts={categoryCounts}
+            onCategoryToggle={onCategoryToggle}
+          />
+          <ul className="space-y-1 text-xs text-slate-600" aria-label="Sources d’infrastructure indisponibles">
+            {UNAVAILABLE_INFRASTRUCTURE_CATEGORIES.map((category) => (
+              <li key={category.id}>
+                {category.label} · Indisponible — {category.reason}
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </div>
+  );
+}
+
+function CategoryToggleGroup({
+  label,
+  categories,
+  filters,
+  categoryCounts,
+  onCategoryToggle,
+}: {
+  label: string;
+  categories: readonly { value: MarkerCategory; label: string }[];
+  filters: ActionsMapFilters;
+  categoryCounts: Partial<Record<MarkerCategory, number>>;
+  onCategoryToggle: (category: MarkerCategory) => void;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-xs font-semibold text-slate-700">{label}</legend>
+      <div className="-mx-1 flex gap-2 overflow-x-auto pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        {categories.map((category) => {
+          const selected = filters.visibleCategories[category.value];
+          const count = categoryCounts[category.value] ?? 0;
+          return (
+            <button
+              key={category.value}
+              type="button"
+              aria-pressed={selected}
+              aria-label={`${category.label}, ${count} action${count > 1 ? "s" : ""}${selected ? ", visible" : ", masquée"}`}
+              onClick={() => onCategoryToggle(category.value)}
+              className={[
+                "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-semibold transition",
+                selected
+                  ? "border-sky-300 bg-sky-200 text-slate-950 shadow-[0_10px_28px_-18px_rgba(14,165,233,0.18)]"
+                  : "border-sky-200 bg-white text-slate-700 hover:border-sky-300 hover:text-slate-950",
+                "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/20",
+              ].join(" ")}
+            >
+              <span>{category.label}</span>
+              <span
+                aria-hidden="true"
+                className={[
+                  "inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold leading-none",
+                  selected ? "bg-sky-50 text-slate-950" : "bg-sky-100 text-slate-700",
+                ].join(" ")}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }

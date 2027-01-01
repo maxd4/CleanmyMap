@@ -102,6 +102,7 @@ function ActionsMapCanvasComposition({ props, state, theme, tone }: {
     categoryCounts,
     currentPlaceStateViews,
     toggleLayer,
+    resetLayers,
     mainItems,
     trashSpotterItems,
     selectedItem,
@@ -124,7 +125,10 @@ function ActionsMapCanvasComposition({ props, state, theme, tone }: {
       onDateScopeChange: props.onDateScopeChange,
       onCategoryToggle: props.onCategoryToggle,
       onContextFilterChange: props.onContextFilterChange,
-      onResetFilters: props.onResetFilters,
+      onResetFilters: () => {
+        props.onResetFilters?.();
+        resetLayers();
+      },
       categoryCounts,
       scoreScope,
       onScoreScopeChange: handleScoreScopeChange,

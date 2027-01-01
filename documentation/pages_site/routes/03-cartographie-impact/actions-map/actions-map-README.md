@@ -255,7 +255,7 @@ calque Plastic Origins est une source historique externe autonome.
 |---|---|---|---|
 | Points | Activé par défaut avec le feed public de la carte. | Points issus des `ActionMapItem` publics chargés pour la vue ; ils restent bornés par le feed, ses filtres et le viewport courant. | Conserve le contrat Actions existant : sélection, couleurs de score et export de la vue restent ceux de la carte. Il ne crée pas d'itinéraire supplémentaire. |
 | Parcours & zones | Activé par défaut avec les mêmes éléments Actions ; les géométries déjà disponibles sont rendues dans la vue. | Parcours et zones provenant des contrats géométriques des actions publiques ; une géométrie estimée ou reconstruite conserve sa provenance et ne devient pas une trace GPS. Les couvertures multi-groupes hypothétiques sont pointillées ; l'emprise officielle d'un parc est remplie avec le libellé `Zone d'intervention estimée`. | Conserve la sélection, la légende, les scores et l'export Actions existants. Le rendu ne déclenche pas de routage et n'alimente pas automatiquement le générateur d'itinéraires. |
-| Infras | Activé par défaut ; rendu à partir des signaux d'infrastructure des éléments déjà chargés. | Besoins `bac`, `cendrier` ou combinés dérivés des signaux publics d'action ; aucune couverture géographique supplémentaire n'est déduite au-delà des éléments visibles. | Les seuils affichés restent une lecture du contrat d'infrastructure et des références de score existantes. Le calque n'ajoute aucun KPI, export ou itinéraire. |
+| Infrastructures | Facultatif, désactivé au chargement et après `Réinitialiser filtres et calques`. Quand il est activé, masque visuellement les géométries d'Actions et affiche les marqueurs de besoins estimés à partir des mêmes éléments déjà chargés. | Sous-catégories indépendantes des couleurs : bacs, cendriers et combinés dérivés des composantes publiques Déchets/Mégots avec le seuil existant `75`. Aucune autre source ni emprise géographique n'est ajoutée. | Le choix conserve les filtres et la sélection ; le retour au calque Actions restaure ses géométries. Aucun score, KPI, export, itinéraire ou signal Trash Spotter n'est modifié. |
 | Trash Spotter | Activé par défaut ; filtré dans le feed public partagé, sans chargement séparé de preuves au montage. | Signalements publics encore actionnables, limités aux éléments et au viewport de la carte. Les preuves photo restent chargées uniquement après l'action explicite du popup. | Conserve la symbologie, les filtres et la sélection existants ; il ne modifie pas les KPI consolidés et ne fabrique pas d'itinéraire. |
 | Plastic Origins \| Observations historiques | Suspendu. Le bouton est désactivé, aucun fichier statique n'est chargé et le snapshot public litigieux est retiré. | Le CSV officiel choisi (ressource 2022 `51440a7a-2d67-428c-aebd-70089abbe1ca`) a un schéma et un checksum vérifiés. La fiche du jeu déclare ODbL, mais le PDF de documentation associé indique CC BY-NC 3.0 France; les droits et l'attribution applicables au CSV restent à clarifier avec Plastic Origins / Surfrider Foundation Europe. La ressource décrit des dates du 5 janvier au 20 décembre 2022, pas une présence actuelle. | Aucun point n'est affiché ni transmis aux KPI, scores, filtres Actions, exports ou itinéraires. |
 | Heatmap prédictive Paris 5e/6e | Facultative et désactivée par défaut. Disponible uniquement sur la carte complète ; le jeu OSM versionné est importé localement et aucune requête Overpass, Paris Data ou fournisseur prédictif n'est déclenchée à l'ouverture. Les boutons `Mixte`, `Mégots` et `Déchets` changent uniquement la famille affichée. | Tronçons piétons OSM réels et micro-lieux OSM du snapshot `paris-5e-6e-osm-pilot-2026-11-01-iris-clipped-v1`, projection partielle de l'union des IRIS des 5e/6e et non couverture intégrale des deux arrondissements. Les coefficients de voie et de micro-lieu sont polarisés, hypothétiques et non calibrés ; les coefficients socio-démographiques restent inactifs. | Calque prédictif indépendant des observations, KPI, filtres Actions, exports et itinéraires. Les tronçons sont cliquables et affichent les deux scores, les facteurs, la provenance et le statut ; les micro-points sont distincts et regroupés à faible zoom. Une indisponibilité des tronçons masque les micro-points au lieu de les substituer à la carte. |
@@ -264,6 +264,21 @@ Plastic Origins reste une source potentielle distincte des actions, spots,
 ramassages et mesures CleanMyMap. La couche ne pourra être réactivée qu'après
 clarification de la divergence entre la licence ODbL du jeu et la mention
 CC BY-NC 3.0 France de sa documentation associée.
+
+Le registre `Infrastructures` distingue les besoins estimés des équipements
+recensés. Seuls les besoins calculés depuis les collectes publiques d'Actions
+sont disponibles : `bac`, `cendrier` et `combiné`, chacun seulement si sa
+composante atteint le seuil existant. Une mesure absente reste `Indisponible`;
+elle ne devient pas une collecte nulle ni une preuve d'absence d'équipement.
+Les signalements d'infrastructure explicites ne sont affichés que si une source
+publique autorisée est attestée. Les besoins et engagements privés de matériel
+d'une action ne traversent pas cette frontière. Aucun inventaire public vérifié
+de corbeilles ou de cendriers n'est actuellement branché. Ces catégories restent
+indisponibles sans points synthétiques.
+
+Eau potable, services municipaux, autres équipements recensés et signalements
+territoriaux restent au statut `PLAN`; ils ne sont ni filtrables ni cartographiés
+dans le runtime `CURRENT`.
 
 ## Contrat des filtres publics
 

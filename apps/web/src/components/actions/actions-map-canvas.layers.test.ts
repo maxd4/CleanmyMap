@@ -4,23 +4,30 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_VISIBLE_MAP_LAYERS,
   MAP_LAYER_LABELS,
+  resetVisibleMapLayers,
   toggleVisibleMapLayer,
 } from "./actions-map-canvas.layers";
 
 describe("actions map canvas layers", () => {
   it("names the combined geometry layer with parcours and zones", () => {
     expect(MAP_LAYER_LABELS.shapes).toBe("Parcours & zones");
+    expect(MAP_LAYER_LABELS.infrastructure).toBe("Infrastructures");
   });
 
-  it("starts with all local layers visible", () => {
+  it("keeps infrastructures optional on initial and reset state", () => {
     expect(DEFAULT_VISIBLE_MAP_LAYERS).toEqual({
       points: true,
       shapes: true,
-      infrastructure: true,
+      infrastructure: false,
       trashSpotter: true,
       plasticOrigins: false,
       predictiveHeatmap: false,
     });
+
+    const changed = toggleVisibleMapLayer(DEFAULT_VISIBLE_MAP_LAYERS, "infrastructure");
+    expect(changed.infrastructure).toBe(true);
+    expect(resetVisibleMapLayers()).toEqual(DEFAULT_VISIBLE_MAP_LAYERS);
+    expect(resetVisibleMapLayers()).not.toBe(DEFAULT_VISIBLE_MAP_LAYERS);
   });
 
   it("toggles a single layer without mutating the others", () => {
@@ -29,7 +36,7 @@ describe("actions map canvas layers", () => {
     expect(next).toEqual({
       points: true,
       shapes: false,
-      infrastructure: true,
+      infrastructure: false,
       trashSpotter: true,
       plasticOrigins: false,
       predictiveHeatmap: false,
@@ -37,7 +44,7 @@ describe("actions map canvas layers", () => {
     expect(DEFAULT_VISIBLE_MAP_LAYERS).toEqual({
       points: true,
       shapes: true,
-      infrastructure: true,
+      infrastructure: false,
       trashSpotter: true,
       plasticOrigins: false,
       predictiveHeatmap: false,

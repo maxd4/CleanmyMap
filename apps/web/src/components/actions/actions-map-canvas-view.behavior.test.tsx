@@ -45,8 +45,8 @@ vi.mock("./map/filters/actions-map-filter-controls", () => ({
 }));
 vi.mock("./map/layers/map-layers", () => ({
   SignalementMarkers: () => <div data-testid="signalement-markers" />,
-  ShapeLayers: () => <div data-testid="shape-layers" />,
-  InfrastructureMarkers: () => <div data-testid="infrastructure-markers" />,
+  ShapeLayers: ({ visible }: { visible?: boolean }) => visible ? <div data-testid="shape-layers" /> : null,
+  InfrastructureMarkers: ({ visible, selectedActionId }: { visible?: boolean; selectedActionId?: string | null }) => visible ? <div data-testid="infrastructure-markers" data-selected-action={selectedActionId ?? ""} /> : null,
   TrashSpotterMarkers: () => <div data-testid="trash-spotter-markers" />,
   PlasticOriginsLayer: ({ visible }: { visible?: boolean }) => visible ? <div data-testid="plastic-origins-layer" /> : null,
 }));
@@ -80,7 +80,7 @@ const baseProps = {
     visibleLayers: {
       points: true,
       shapes: true,
-      infrastructure: true,
+      infrastructure: false,
       trashSpotter: true,
       plasticOrigins: true,
       predictiveHeatmap: false,
@@ -107,7 +107,7 @@ const baseProps = {
   visibleLayers: {
     points: true,
     shapes: true,
-    infrastructure: true,
+    infrastructure: false,
     trashSpotter: true,
     plasticOrigins: true,
     predictiveHeatmap: false,
@@ -185,6 +185,8 @@ describe("ActionsMapCanvasView behavior", () => {
 
   it("defaults to action-day coloring and keeps projection optional", () => {
     const mounted = mount();
+    const infrastructure = [...mounted.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "Infrastructures");
     const methodGroup = mounted.querySelector('[aria-label="Méthode de coloration du score"]');
     const methods = [...(methodGroup?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
     const projection = [...mounted.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
@@ -196,6 +198,11 @@ describe("ActionsMapCanvasView behavior", () => {
     expect(methods[0]?.getAttribute("aria-pressed")).toBe("true");
     expect(projection?.checked).toBe(false);
     expect(projection?.disabled).toBe(false);
+    expect(infrastructure?.getAttribute("aria-pressed")).toBe("false");
+    expect(infrastructure?.className).toContain("min-h-11");
+    expect(infrastructure?.className).toContain("focus-visible:ring-2");
+    act(() => infrastructure?.click());
+    expect(toggleLayerMock).toHaveBeenCalledWith("infrastructure");
   });
 
   it("keeps a selected projection preference while it is incompatible with the method", () => {
@@ -218,8 +225,32 @@ describe("ActionsMapCanvasView behavior", () => {
   it("removes interactive overlays and optional layers from minimal previews", () => {
     const mounted = mount({ isMinimalPreview: true, activePanel: "display" });
     expect(mounted.querySelector('[role="toolbar"]')).toBeNull();
+    expect(mounted.querySelector('[data-testid="infrastructure-markers"]')).toBeNull();
     expect(mounted.querySelector('[data-testid="plastic-origins-layer"]')).toBeNull();
     expect(mounted.querySelector('[data-testid="map-container"]')).not.toBeNull();
+  });
+
+  it("masks action geometries while infrastructures are visible and restores them without losing selection", () => {
+    const mounted = mount({ selectedActionId: "action-1" });
+    expect(mounted.querySelector('[data-testid="shape-layers"]')).not.toBeNull();
+    expect(mounted.querySelector('[data-testid="infrastructure-markers"]')).toBeNull();
+
+    const infrastructureLayers = { ...baseProps.visibleLayers, infrastructure: true };
+    act(() => root?.render(
+      <ActionsMapCanvasView
+        {...baseProps}
+        selectedActionId="action-1"
+        visibleLayers={infrastructureLayers}
+        controls={{ ...baseProps.controls, visibleLayers: infrastructureLayers }}
+      />,
+    ));
+    expect(mounted.querySelector('[data-testid="shape-layers"]')).toBeNull();
+    expect(mounted.querySelector('[data-testid="infrastructure-markers"]')?.getAttribute("data-selected-action")).toBe("action-1");
+    expect(mounted.querySelector('[data-testid="signalement-markers"]')).not.toBeNull();
+
+    act(() => root?.render(<ActionsMapCanvasView {...baseProps} selectedActionId="action-1" />));
+    expect(mounted.querySelector('[data-testid="shape-layers"]')).not.toBeNull();
+    expect(mounted.querySelector('[data-testid="infrastructure-markers"]')).toBeNull();
   });
 
   it("loads the predictive layer only when it becomes visible", async () => {

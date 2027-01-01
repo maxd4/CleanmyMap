@@ -33,6 +33,17 @@ describe("ActionsMapFilterControls", () => {
     expect(markup).toContain("Plogging seulement");
     expect(markup).toContain("name=\"ploggingOnly\"");
     expect(markup).toContain("Catégories visibles");
+    expect(markup).toContain("Couleurs de pollution et lieux propres");
+    expect(markup).toContain("Besoins estimés à partir des collectes");
+    expect(markup).toContain("Besoins estimés · bacs");
+    expect(markup).toContain("Besoins estimés · cendriers");
+    expect(markup).toContain("Besoins estimés · bacs + cendriers");
+    expect(markup).toContain("Signalements explicites persistés · Indisponible");
+    expect(markup).toContain("Corbeilles recensées · Indisponible");
+    expect(markup).toContain("Cendriers recensés · Indisponible");
+    expect(markup).toContain("min-h-11");
+    expect(markup).toContain("focus-visible:ring-4");
+    expect(markup).not.toContain('aria-label="Corbeilles recensées');
     expect(markup).toContain("Réinitialiser");
     expect(markup).not.toContain("Statut");
     expect(markup).not.toContain("Toutes les actions");

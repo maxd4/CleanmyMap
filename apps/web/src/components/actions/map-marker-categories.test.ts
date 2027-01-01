@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { ActionMapItem } from "../../lib/actions/types";
 import {
   ACTION_POLLUTION_COLOR_THRESHOLDS,
+  AVAILABLE_INFRASTRUCTURE_CATEGORIES,
   DEFAULT_VISIBLE_CATEGORIES,
+  INFRASTRUCTURE_CATEGORY_REGISTRY,
+  UNAVAILABLE_INFRASTRUCTURE_CATEGORIES,
   classifyPollutionColor,
   deriveMarkerCategories,
   isVisibleWithCategoryFilter,
@@ -73,6 +76,34 @@ describe("map marker categories", () => {
         references,
       ),
     ).toBe("💰");
+  });
+
+  it("keeps estimated infrastructure needs separate from pollution-color categories", () => {
+    const categories = deriveMarkerCategories(
+      buildItem({ waste_kg: 16, cigarette_butts: 1_500 }),
+      references,
+      { scoreMethod: "waste", displayMode: "observed" },
+    );
+
+    expect(categories).toContain("violet");
+    expect(categories).toContain("combo");
+    expect(AVAILABLE_INFRASTRUCTURE_CATEGORIES.map(({ value }) => value)).toEqual([
+      "bin",
+      "ashtray",
+      "combo",
+    ]);
+    expect(UNAVAILABLE_INFRASTRUCTURE_CATEGORIES.map(({ id }) => id)).toEqual([
+      "explicit_reports",
+      "registered_bins",
+      "registered_ashtrays",
+    ]);
+    expect(INFRASTRUCTURE_CATEGORY_REGISTRY.every(({ source }) => source.length > 0)).toBe(true);
+  });
+
+  it("does not infer infrastructure from missing measurements or non-action records", () => {
+    expect(resolveInfrastructureNeed(buildItem({ waste_kg: null, cigarette_butts: null }), references)).toBeNull();
+    expect(resolveInfrastructureNeed(buildItem({ record_type: "clean_place" }), references)).toBeNull();
+    expect(resolveInfrastructureNeed(buildItem({ record_type: "other", source: "trash_spotter" }), references)).toBeNull();
   });
 
   it.each([

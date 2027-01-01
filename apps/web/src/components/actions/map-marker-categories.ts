@@ -31,6 +31,82 @@ export type MarkerCategory =
 export type InfrastructureNeed ="ashtray" |"bin" |"combo";
 export const INFRASTRUCTURE_ALERT_THRESHOLD = 75;
 
+type AvailableInfrastructureCategory = {
+  id: InfrastructureNeed;
+  value: InfrastructureNeed;
+  label: string;
+  source: "public_action_collections";
+  available: true;
+  description: string;
+};
+
+type UnavailableInfrastructureCategory = {
+  id: "explicit_reports" | "registered_bins" | "registered_ashtrays";
+  label: string;
+  source: "authorized_public_infrastructure_reports" | "verified_public_facility_catalog";
+  available: false;
+  reason: string;
+};
+
+type InfrastructureCategory = AvailableInfrastructureCategory | UnavailableInfrastructureCategory;
+
+export const INFRASTRUCTURE_CATEGORY_REGISTRY: readonly InfrastructureCategory[] = [
+  {
+    id: "bin",
+    value: "bin",
+    label: "Besoins estimés · bacs",
+    source: "public_action_collections",
+    available: true,
+    description: "Besoin déduit de la composante Déchets des collectes publiques d’action.",
+  },
+  {
+    id: "ashtray",
+    value: "ashtray",
+    label: "Besoins estimés · cendriers",
+    source: "public_action_collections",
+    available: true,
+    description: "Besoin déduit de la composante Mégots des collectes publiques d’action.",
+  },
+  {
+    id: "combo",
+    value: "combo",
+    label: "Besoins estimés · bacs + cendriers",
+    source: "public_action_collections",
+    available: true,
+    description: "Les deux composantes de collecte atteignent leur seuil existant.",
+  },
+  {
+    id: "explicit_reports",
+    label: "Signalements explicites persistés",
+    source: "authorized_public_infrastructure_reports",
+    available: false,
+    reason: "Aucun flux public autorisé de signalements d’infrastructure n’est branché à la carte.",
+  },
+  {
+    id: "registered_bins",
+    label: "Corbeilles recensées",
+    source: "verified_public_facility_catalog",
+    available: false,
+    reason: "Aucun inventaire public vérifié de corbeilles n’est branché à la carte.",
+  },
+  {
+    id: "registered_ashtrays",
+    label: "Cendriers recensés",
+    source: "verified_public_facility_catalog",
+    available: false,
+    reason: "Aucun inventaire public vérifié de cendriers n’est branché à la carte.",
+  },
+] as const;
+
+export const AVAILABLE_INFRASTRUCTURE_CATEGORIES =
+  INFRASTRUCTURE_CATEGORY_REGISTRY.filter(
+    (category): category is AvailableInfrastructureCategory => category.available,
+  );
+export const UNAVAILABLE_INFRASTRUCTURE_CATEGORIES =
+  INFRASTRUCTURE_CATEGORY_REGISTRY.filter(
+    (category): category is UnavailableInfrastructureCategory => !category.available,
+  );
+
 export const SCORE_THRESHOLDS = {
  CRITICAL: 80,
  STRONG: 60,
@@ -229,6 +305,7 @@ export function resolveInfrastructureNeed(
  item: ActionMapItem,
  references?: PollutionScoreReferences | null,
 ): InfrastructureNeed | null {
+ if (mapItemType(item) !== "action") return null;
  const pollutionScores = resolveItemPollutionScores(item, references);
  const wasteScore = pollutionScores.wasteScore;
  const buttsScore = pollutionScores.buttsScore;

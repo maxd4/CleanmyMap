@@ -4,8 +4,10 @@ import { Marker, Popup } from "react-leaflet";
 import { divIcon } from "leaflet";
 import { Info } from "lucide-react";
 import {
+  DEFAULT_VISIBLE_CATEGORIES,
   INFRASTRUCTURE_ALERT_THRESHOLD,
   resolveInfrastructureEmoji,
+  resolveInfrastructureNeed,
 } from "@/components/actions/map-marker-categories";
 import { useActionPollutionScoreReferences } from "../scores/action-pollution-score-references-context";
 import {
@@ -19,7 +21,8 @@ import type { InfrastructureLayerProps } from "./map-layers.shared";
 
 export function InfrastructureMarkers({
   items,
-  visible = true,
+  visible = false,
+  visibleCategories = DEFAULT_VISIBLE_CATEGORIES,
   selectedActionId = null,
   onSelectAction,
 }: InfrastructureLayerProps) {
@@ -33,6 +36,11 @@ export function InfrastructureMarkers({
   return (
     <>
       {items.map((item) => {
+        const need = resolveInfrastructureNeed(item, references);
+        if (!need || !visibleCategories[need]) {
+          return null;
+        }
+
         const emoji = resolveInfrastructureEmoji(item, references);
         if (!emoji) {
           return null;
@@ -79,14 +87,14 @@ export function InfrastructureMarkers({
                     {emoji}
                   </div>
                   <div>
-                    <h3 className="cmm-text-body font-bold cmm-text-primary">Besoin détecté</h3>
+                    <h3 className="cmm-text-body font-bold cmm-text-primary">Besoin estimé</h3>
                     <p className="cmm-text-caption text-violet-600 font-bold uppercase tracking-wider">Infrastructure</p>
                   </div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="cmm-text-caption cmm-text-muted">Type suggéré</span>
+                    <span className="cmm-text-caption cmm-text-muted">Type estimé</span>
                     <span className="text-xs font-bold cmm-text-primary">
                       {infra.needLabel}
                     </span>
@@ -118,7 +126,7 @@ export function InfrastructureMarkers({
                         </p>
                       </div>
                       <span className={infra.needsBin ? "rounded-full bg-rose-100 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-rose-700" : "rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-slate-600"}>
-                        {infra.needsBin ? "Atteint" : "Sous seuil"}
+                        {infra.wasteScore === null ? "Indisponible" : infra.needsBin ? "Atteint" : "Sous seuil"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950/70">
@@ -135,7 +143,7 @@ export function InfrastructureMarkers({
                         </p>
                       </div>
                       <span className={infra.needsAshtray ? "rounded-full bg-rose-100 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-rose-700" : "rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-slate-600"}>
-                        {infra.needsAshtray ? "Atteint" : "Sous seuil"}
+                        {infra.buttsScore === null ? "Indisponible" : infra.needsAshtray ? "Atteint" : "Sous seuil"}
                       </span>
                     </div>
                   </div>
@@ -145,7 +153,7 @@ export function InfrastructureMarkers({
                   <div className="flex items-start gap-2 p-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 text-violet-900 dark:text-violet-200">
                     <div className="mt-0.5"><Info size={14} className="text-violet-500" /></div>
                     <p className="text-[10px] leading-relaxed italic">
-                      <strong>Lecture seuil :</strong> besoin déclenché quand la contribution déchets ou mégots atteint {formatThresholdScore(INFRASTRUCTURE_ALERT_THRESHOLD)}. Le marqueur peut être bac, cendrier ou combiné selon le signal atteint.
+                      <strong>Estimation issue des collectes :</strong> besoin calculé lorsque la contribution Déchets ou Mégots atteint {formatThresholdScore(INFRASTRUCTURE_ALERT_THRESHOLD)}. Ce marqueur ne confirme ni la présence ni l’absence d’un équipement recensé.
                     </p>
                   </div>
                 </div>

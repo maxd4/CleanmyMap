@@ -3,7 +3,9 @@ import { Cigarette, Info, Trash2 } from "lucide-react";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import {
   ACTION_POLLUTION_COLOR_STOPS,
+  AVAILABLE_INFRASTRUCTURE_CATEGORIES,
   CLEAN_PLACE_COLOR,
+  INFRASTRUCTURE_CATEGORY_REGISTRY,
   INFRASTRUCTURE_ALERT_THRESHOLD,
   TRASH_SPOTTER_NEUTRAL_COLOR,
   resolveDynamicColor,
@@ -53,11 +55,18 @@ const otherStateItems: LegendItem[] = [
   { label: "Signalement", threshold: "", description: "Donnée sans score", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: TRASH_SPOTTER_NEUTRAL_COLOR }} /> },
 ];
 
-const infrastructureItems: LegendItem[] = [
-  { label: "Bac", threshold: `≥ ${INFRASTRUCTURE_ALERT_THRESHOLD}`, description: "Besoin collecte", icon: <Trash2 size={15} className="text-slate-700" aria-hidden="true" /> },
-  { label: "Cendrier", threshold: `≥ ${INFRASTRUCTURE_ALERT_THRESHOLD}`, description: "Besoin mégots", icon: <Cigarette size={15} className="text-slate-700" aria-hidden="true" /> },
-  { label: "Combiné", threshold: "", description: "Bac + cendrier", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full bg-violet-600" /> },
-];
+const infrastructureItems: LegendItem[] = AVAILABLE_INFRASTRUCTURE_CATEGORIES.map((category) => ({
+  label: category.label,
+  threshold: category.value === "combo"
+    ? `Deux seuils ≥ ${INFRASTRUCTURE_ALERT_THRESHOLD}`
+    : `≥ ${INFRASTRUCTURE_ALERT_THRESHOLD}`,
+  description: category.description,
+  icon: category.value === "bin"
+    ? <Trash2 size={15} className="text-slate-700" aria-hidden="true" />
+    : category.value === "ashtray"
+      ? <Cigarette size={15} className="text-slate-700" aria-hidden="true" />
+      : <span aria-hidden="true" className="h-3 w-3 rounded-full bg-violet-600" />,
+}));
 
 function LegendRow({ item, showThreshold = true }: { item: LegendItem; showThreshold?: boolean }) {
   return (
@@ -173,7 +182,20 @@ export function MapGeometryLegend({
         <div className="mt-3 space-y-4">
           <LegendGroup id="map-legend-pollution" title={scoreContext.readingLabel} intro={scoreContext.legendIntro} items={colorItems} />
           <LegendGroup id="map-legend-other-states" title="Autres états" items={otherStateItems} showThreshold={false} />
-          <LegendGroup id="map-legend-infrastructure" title="Infrastructures" items={infrastructureItems} />
+          <LegendGroup
+            id="map-legend-infrastructure"
+            title="Infrastructures"
+            intro="Besoins estimés à partir des collectes publiques d’action. Ces marqueurs ne recensent pas les équipements installés."
+            items={infrastructureItems}
+          />
+          <section aria-labelledby="map-legend-infrastructure-unavailable" className="space-y-1.5">
+            <h3 id="map-legend-infrastructure-unavailable" className="text-sm font-semibold text-slate-950">Sources non disponibles</h3>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
+              {INFRASTRUCTURE_CATEGORY_REGISTRY.filter((category) => !category.available).map((category) => (
+                <li key={category.id}>{category.label} · Indisponible</li>
+              ))}
+            </ul>
+          </section>
           <section aria-labelledby="map-legend-geometry" className="space-y-2">
             <h3 id="map-legend-geometry" className="text-sm font-semibold text-slate-950">Géométries</h3>
             <div className="grid gap-2 text-sm font-medium leading-snug text-slate-700">
