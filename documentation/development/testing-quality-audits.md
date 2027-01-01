@@ -946,6 +946,29 @@ soumises aux règles de rétention des artefacts qualité.
 
 ## Propagation des verdicts et preuves CI
 
+### Diagnostic informatif de surmodularisation
+
+`npm run audit:over-fragmentation` produit un diagnostic non bloquant sur le
+code runtime Web (`apps/web/src`) et Mobile (`apps/mobile`). Le JSON déterministe
+est écrit avec `--json=<chemin>`; sans ce paramètre, il est envoyé sur stdout,
+et le résumé est affiché sur stderr. Les lignes `EXCLUDED` gardent le motif
+d’exclusion pour les exports publics, frontières de sécurité, callbacks,
+prédicats métier et entrées de framework. Un usage dynamique réduit la
+confiance et ne constitue pas une preuve de code mort.
+
+Les seuils sont des propositions configurables dans
+`OVER_FRAGMENTATION_CONFIG`; ils ne sont pas établis scientifiquement. Lire
+d’abord les cas `high`, puis vérifier manuellement leurs consommateurs et leur
+responsabilité avant de qualifier un défaut. Les cas `medium` et `low` servent
+de pistes de revue, pas de verdicts. L’audit cible notamment les corrections
+artificielles de complexité par extraction de wrappers et délégations.
+Le rapport nomme les intégrations manquantes : les clones ne sont pas recalculés
+et ne sont utilisés que si un rapport jscpd du même snapshot est fourni.
+
+Décision de politique : conserver l’audit de complexité maximale; ne pas
+introduire de complexité minimale obligatoire; envisager un ratchet bloquant
+uniquement après calibration documentée.
+
 Le catalogue conserve séparément l’exécution du producteur, la mesure, la
 politique et la complétude. Une lecture impossible, un rapport invalide ou un
 producteur en échec produit une exécution `FAIL` et une mesure

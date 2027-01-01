@@ -1,0 +1,311 @@
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+import { listFunctionSyntaxMetadata } from "../checks/complexity-policy.mjs";
+import { normalizeKnipReport, runKnipReport } from "../checks/dead-code-policy.mjs";
+
+export const OVER_FRAGMENTATION_CONFIG = Object.freeze({
+  singleUseMaxCyclomatic: 1,
+  singleUseMaxStatements: 3,
+  forwardingChainMinDelegations: 3,
+  sourceRoots: ["apps/web/src", "apps/mobile"],
+  excludedDirectories: ["node_modules", ".expo", ".next", "dist", "build", "out", "vendor", "__tests__", "tests", "test", "__fixtures__", "fixtures", "generated", "coverage"],
+});
+
+const sourceExtensions = /\.(?:[cm]?js|jsx|[cm]?ts|tsx)$/i;
+const testFile = /(?:^|[./_-])(?:test|spec)(?:[./_-]|$)/i;
+const functionKinds = new Set([ts.SyntaxKind.FunctionDeclaration, ts.SyntaxKind.MethodDeclaration, ts.SyntaxKind.ArrowFunction, ts.SyntaxKind.FunctionExpression]);
+const branchKinds = new Set([ts.SyntaxKind.IfStatement, ts.SyntaxKind.ConditionalExpression, ts.SyntaxKind.ForStatement,
+  ts.SyntaxKind.ForInStatement, ts.SyntaxKind.ForOfStatement, ts.SyntaxKind.WhileStatement, ts.SyntaxKind.DoStatement,
+  ts.SyntaxKind.CatchClause, ts.SyntaxKind.CaseClause]);
+const logicalKinds = new Set([ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken]);
+const constantKinds = new Set([ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword]);
+
+function nameOf(node) {
+  if (node.name && (ts.isIdentifier(node.name) || ts.isPrivateIdentifier(node.name))) return node.name.text;
+  if (ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)) return node.parent.name.text;
+  if (ts.isPropertyAssignment(node.parent) && (ts.isIdentifier(node.parent.name) || ts.isStringLiteral(node.parent.name))) return node.parent.name.text;
+  return `<anonymous@${node.getStart()}>`;
+}
+
+function statements(node) {
+  const body = node.body;
+  if (!body) return [];
+  return ts.isBlock(body) ? [...body.statements] : [body];
+}
+
+function complexity(node) {
+  const result = { cyclomatic: 1, cognitive: 0 };
+  if (node.body) visitComplexity(node.body, node, 0, result);
+  return result;
+}
+
+function visitComplexity(current, root, nesting, result) {
+  if (current !== root && ts.isFunctionLike(current)) return;
+  const branch = branchKinds.has(current.kind);
+  if (branch) { result.cyclomatic++; result.cognitive += nesting + 1; }
+  if (ts.isBinaryExpression(current) && logicalKinds.has(current.operatorToken.kind)) { result.cyclomatic++; result.cognitive++; }
+  if (ts.isSwitchStatement(current)) result.cyclomatic--;
+  ts.forEachChild(current, (child) => visitComplexity(child, root, nesting + (branch ? 1 : 0), result));
+}
+
+function directCall(node) {
+  const body = node.body;
+  if (!body) return null;
+  const expression = ts.isBlock(body) && body.statements.length === 1 && ts.isReturnStatement(body.statements[0])
+    ? body.statements[0].expression : body;
+  if (!expression || !ts.isCallExpression(expression) || !(ts.isIdentifier(expression.expression) || ts.isPropertyAccessExpression(expression.expression))) return null;
+  const args = [...expression.arguments].map((argument) => argument.getText());
+  const params = [...node.parameters].map((parameter) => parameter.name.getText());
+  const forwards = args.length === params.length && args.every((arg, index) => arg === params[index]);
+  return { target: expression.expression.getText(), forwards, args };
+}
+
+function exclusion(node, file, exportedNames, callbackNames, callbackNodes) {
+  const normalized = file.replaceAll("\\", "/");
+  const name = nameOf(node);
+  return publicBoundaryExclusion(normalized, name, exportedNames)
+    ?? securityBoundaryExclusion(normalized, name)
+    ?? contractBoundaryExclusion(node, name)
+    ?? callbackExclusion(node, normalized, name, callbackNames, callbackNodes)
+    ?? namedDomainExclusion(name);
+}
+
+function publicBoundaryExclusion(normalized, name, exportedNames) {
+  if (exportedNames.has(name)) return "public contract export";
+  if (/(?:^|\/)(?:page|layout|route|middleware|instrumentation)\.[^/]+$/i.test(normalized)
+    || (/^(?:use[A-Z].*)$/.test(name) && (normalized.includes("/hooks/") || normalized.endsWith(".tsx")))) return "framework entry point or React hook";
+  return null;
+}
+
+function securityBoundaryExclusion(normalized, name) {
+  if (/(?:auth|authn|authz|permission|policy|validate|validation|guard|security|ownership|owner|identity)/i.test(`${normalized} ${name}`)) return "security or server validation boundary";
+  return null;
+}
+
+function contractBoundaryExclusion(node, name) {
+  if (/^(?:then|on[A-Z].*)$/.test(name)) return "adapter or event callback contract";
+  const leadingText = node.getFullText().slice(0, node.getStart());
+  if (/(?:no[- ]?op|stub|interface contract)/i.test(leadingText.slice(-240))) return "documented no-op or contract stub";
+  return null;
+}
+
+function callbackExclusion(node, normalized, name, callbackNames, callbackNodes) {
+  const parent = node.parent;
+  if ((ts.isCallExpression(parent) || ts.isNewExpression(parent)) && parent.arguments?.includes(node)) return "callback or handler passed as an argument";
+  if (normalized.endsWith(".tsx")) {
+    let ancestor = parent;
+    while (ancestor && !ts.isJsxElement(ancestor) && !ts.isJsxSelfClosingElement(ancestor)) {
+      if (ts.isJsxAttribute(ancestor)) return "callback or handler passed as an argument";
+      ancestor = ancestor.parent;
+    }
+  }
+  if (callbackNames.has(name)) return "callback or handler passed as an argument";
+  if (callbackNodes.has(node)) return "callback or handler passed as an argument";
+  return null;
+}
+
+function namedDomainExclusion(name) {
+  if (/adapter|predicate|is[A-Z].*|has[A-Z].*/i.test(name)) return "named adapter or domain predicate";
+  return null;
+}
+
+function exportedNames(sourceFile) {
+  const names = new Set();
+  for (const statement of sourceFile.statements) {
+    if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue;
+    if (statement.name) names.add(statement.name.text);
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name)) names.add(declaration.name.text);
+    }
+  }
+  return names;
+}
+
+function callbackMetadata(sourceFile, nodes) {
+  const callbackNames = new Set();
+  const callbackNodes = new WeakSet();
+  function findCallbacks(node) {
+    if ((ts.isCallExpression(node) || ts.isNewExpression(node)) && node.arguments) {
+      for (const argument of node.arguments) {
+        if (ts.isIdentifier(argument)) callbackNames.add(argument.text);
+          else if (functionKinds.has(argument.kind)) callbackNodes.add(argument);
+      }
+    }
+    ts.forEachChild(node, findCallbacks);
+  }
+  findCallbacks(sourceFile);
+  for (const callback of nodes) {
+    let parent = callback.parent;
+      while (parent && !functionKinds.has(parent.kind)) parent = parent.parent;
+    if (!parent || !callbackNodes.has(parent)) continue;
+    let cursor = callback.parent;
+    let returnedByCallback = parent.body === callback;
+    while (cursor && cursor !== parent) {
+      if (ts.isReturnStatement(cursor) && cursor.expression === callback) { returnedByCallback = true; break; }
+      cursor = cursor.parent;
+    }
+    if (returnedByCallback) callbackNodes.add(callback);
+  }
+  return { callbackNames, callbackNodes };
+}
+
+function createRecords(sources) {
+  const records = [];
+  for (const [file, text] of [...sources].sort(([a], [b]) => a.localeCompare(b))) {
+    const metadata = listFunctionSyntaxMetadata(file, text);
+    const sourceFile = metadata[0]?.sourceFile ?? ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true,
+      file.endsWith(".tsx") ? ts.ScriptKind.TSX : /\.[cm]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS);
+    const nodes = metadata.map((entry) => entry.node);
+    const callbacks = callbackMetadata(sourceFile, nodes);
+    const exports = exportedNames(sourceFile);
+    for (const entry of metadata) {
+      const { node } = entry;
+      records.push({ file, name: nameOf(node), node, sourceFile, metadata: entry, complexity: complexity(node),
+        instructionCount: statements(node).length, call: directCall(node), consumers: 0, callers: [],
+        exportedNames: exports, ...callbacks });
+    }
+  }
+  return records;
+}
+
+function collectConsumers(records) {
+  const calls = new Map();
+  for (const record of records) {
+    if (!calls.has(record.name)) calls.set(record.name, []);
+    calls.get(record.name).push(record);
+  }
+  for (const sourceFile of new Set(records.map((record) => record.sourceFile))) {
+    function visit(node) {
+      const identifier = ts.isCallExpression(node) && ts.isIdentifier(node.expression) ? node.expression
+        : ts.isIdentifier(node) && !ts.isDeclarationName(node) && !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node)
+          && !(ts.isCallExpression(node.parent) && node.parent.expression === node) ? node : null;
+      if (identifier) for (const target of calls.get(identifier.text) ?? []) {
+        target.consumers++;
+        target.callers.push(nameOf(node.parent));
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(sourceFile);
+  }
+}
+
+function indexCalls(records) {
+  const byName = new Map();
+  for (const record of records) {
+    if (!byName.has(record.name)) byName.set(record.name, []);
+    byName.get(record.name).push(record);
+  }
+  return byName;
+}
+
+function callChain(record, byName) {
+  const chain = [];
+  const seen = new Set();
+  let cursor = record;
+  while (cursor?.call && !seen.has(cursor)) {
+    seen.add(cursor);
+    chain.push(cursor.name);
+    const next = byName.get(cursor.call.target)?.[0];
+    if (!next) { chain.push(cursor.call.target); return chain; }
+    cursor = next;
+  }
+  if (cursor && !seen.has(cursor)) chain.push(cursor.name);
+  return chain;
+}
+
+function rulesFor(record, { config, knipFindings, incomingForwarders, chain, excluded, dynamic }) {
+  const rules = [];
+  if (record.call?.forwards) {
+    rules.push(["TRIVIAL_WRAPPER", "transmet ses paramètres et son résultat sans transformation", "high"]);
+    if (!excluded) rules.push(["REDUNDANT_ABSTRACTION", "aucune logique, contrat ou frontière propre détectée", "medium"]);
+  }
+  if (record.complexity.cyclomatic <= config.singleUseMaxCyclomatic && record.instructionCount <= config.singleUseMaxStatements && record.consumers === 1) {
+    rules.push(["SINGLE_USE_TRIVIAL_HELPER", "fonction triviale avec un seul consommateur interne", "medium"]);
+  }
+  const forwarding = forwardingChainRule(record, config, incomingForwarders, chain);
+  if (forwarding) rules.push(forwarding);
+  const empty = emptyImplementationRule(record);
+  if (empty) rules.push(empty);
+  const unreachable = unreachableRule(record, knipFindings, dynamic);
+  if (unreachable) rules.push(unreachable);
+  return rules;
+}
+
+function forwardingChainRule(record, config, incomingForwarders, chain) {
+  if (!record.call?.forwards || record.name.startsWith("<anonymous") || incomingForwarders.has(record.name)
+    || chain.length < config.forwardingChainMinDelegations || chain.length !== new Set(chain).size) return null;
+  return ["FORWARDING_CHAIN", "chaîne de délégations successives sans logique propre", "high"];
+}
+
+function emptyImplementationRule(record) {
+  const body = statements(record.node);
+  const empty = body.length === 0;
+  const constant = body.length === 1 && ts.isReturnStatement(body[0]) && body[0].expression
+    && (ts.isStringLiteral(body[0].expression) || ts.isNumericLiteral(body[0].expression) || constantKinds.has(body[0].expression.kind));
+  return empty || constant ? ["EMPTY_IMPLEMENTATION", "corps vide ou valeur constante", "medium"] : null;
+}
+
+function unreachableRule(record, knipFindings, dynamic) {
+  const dead = knipFindings.some((finding) => finding.file === record.file && finding.name === record.name && ["exports", "files"].includes(finding.type));
+  if (!dead || !(record.consumers === 0 || dynamic) || record.exportedNames.has(record.name)) return null;
+  const reason = dynamic ? "Knip ne trouve pas d’usage; présence de motifs d’usage dynamique" : "aucun chemin d’utilisation trouvé par Knip";
+  return ["UNREACHABLE_FUNCTION", reason, dynamic ? "low" : "high"];
+}
+
+function findingsFor(records, context) {
+  const findings = [];
+  for (const record of records) {
+    const excluded = exclusion(record.node, record.file, record.exportedNames, record.callbackNames, record.callbackNodes);
+    const dynamic = record.sourceFile.text.includes(record.name)
+      && /(?:\[[^\]]+\]|Object\.(?:keys|values|entries)|(?:require|import)\s*\()/m.test(record.sourceFile.text);
+    const chain = callChain(record, context.byName);
+    for (const [rule, reason, confidence] of rulesFor(record, { ...context, chain, excluded, dynamic })) {
+      findings.push({ file: record.file, function: record.name, cyclomaticComplexity: record.complexity.cyclomatic,
+        cognitiveComplexity: record.complexity.cognitive, instructionCount: record.instructionCount, consumerCount: record.consumers,
+        callChain: chain, rule, reason, confidence, ...(excluded ? { status: "excluded", exclusionReason: excluded } : {}) });
+    }
+  }
+  return findings;
+}
+
+export function analyzeSources(sources, { config = OVER_FRAGMENTATION_CONFIG, knipFindings = [] } = {}) {
+  const records = createRecords(sources);
+  collectConsumers(records);
+  const incomingForwarders = new Set(records.map((record) => record.call?.target).filter(Boolean));
+  const findings = findingsFor(records, { config, knipFindings, incomingForwarders, byName: indexCalls(records) });
+  findings.sort((a, b) => a.file.localeCompare(b.file) || a.function.localeCompare(b.function) || a.rule.localeCompare(b.rule));
+  return { schemaVersion: 1, configuration: config,
+    integrations: { complexity: "TypeScript AST inventory and metrics; no policy threshold is evaluated",
+      consumers: "static identifier and call references across the selected sources",
+      deadCode: knipFindings.length ? `Knip findings reused (${knipFindings.length})` : "no Knip findings supplied",
+      duplication: "NOT_MEASURED: no same-snapshot jscpd report was available; no duplicate-function detector is introduced" },
+    findings };
+}
+
+function collectSources(root = process.cwd(), config = OVER_FRAGMENTATION_CONFIG) {
+  const files = [];
+  function walk(directory) {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.isDirectory() && config.excludedDirectories.includes(entry.name)) continue;
+      const absolute = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(absolute);
+      else if (entry.isFile() && sourceExtensions.test(entry.name) && !/\.d\.ts$/i.test(entry.name)
+        && !/\.generated\.[^.]+$/i.test(entry.name) && !testFile.test(entry.name)) files.push(absolute);
+    }
+  }
+  for (const sourceRoot of config.sourceRoots) walk(path.join(root, sourceRoot));
+  return files.map((absolute) => [path.relative(root, absolute).replaceAll("\\", "/"), fs.readFileSync(absolute, "utf8")]);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname.replace(/^\//, "").replaceAll("/", path.sep)) {
+  try {
+    const knipFindings = normalizeKnipReport(runKnipReport());
+    const report = analyzeSources(collectSources(), { knipFindings });
+    const jsonPath = process.argv.find((arg) => arg.startsWith("--json="))?.slice(7);
+    if (jsonPath) fs.writeFileSync(jsonPath, `${JSON.stringify(report, null, 2)}\n`);
+    const counts = Object.groupBy(report.findings, (item) => `${item.rule}/${item.confidence}/${item.status ?? "active"}`);
+    console.error(`Over-fragmentation: ${report.findings.length} findings (${Object.entries(counts).map(([key, value]) => `${key}=${value.length}`).join(", ") || "aucun"})`);
+    if (jsonPath) console.error(`JSON: ${jsonPath}`); else process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  } catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; }
+}
