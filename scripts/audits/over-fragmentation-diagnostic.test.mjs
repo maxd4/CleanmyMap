@@ -42,6 +42,58 @@ test("keeps documented no-op implementations excluded", () => {
   assert.match(find(report, "EMPTY_IMPLEMENTATION", "noOp").exclusionReason, /no-op/);
 });
 
+test("does not double count a trivial wrapper as a redundant abstraction", () => {
+  const report = analyzeSources(new Map([["apps/web/src/example.ts", `function forward(value) { return target(value); } function caller(value) { return forward(value); }`]]));
+  assert.ok(find(report, "TRIVIAL_WRAPPER", "forward"));
+  assert.equal(find(report, "REDUNDANT_ABSTRACTION", "forward"), undefined);
+});
+
+test("does not capture chained multiline method calls in forwarding chains", () => {
+  const report = analyzeSources(new Map([["apps/web/src/markdown.ts", `
+    function escapeMarkdownTableCell(value) { return escapeMarkdownInline(value); }
+    function escapeMarkdownInline(value) { return value.replace(/\\s+/g, " ").trim().replace(/\\|/g, "\\\\|"); }
+  `]]));
+  assert.equal(find(report, "FORWARDING_CHAIN", "escapeMarkdownTableCell"), undefined);
+  assert.ok(report.findings.every((finding) => finding.callChain.every((entry) => !entry.includes("\n"))));
+});
+
+test("excludes reused and Intl format wrappers from trivial wrapper signals", () => {
+  const report = analyzeSources(new Map([["apps/web/src/formatters.ts", `
+    function reused(value) { return normalize(value); }
+    function first(value) { return reused(value); }
+    function second(value) { return reused(value); }
+    function formatCount(value) { return new Intl.NumberFormat("fr-FR").format(value); }
+  `]]));
+  assert.equal(report.findings.filter((finding) => finding.rule === "TRIVIAL_WRAPPER" && finding.function === "reused").length, 0);
+  assert.equal(find(report, "TRIVIAL_WRAPPER", "formatCount"), undefined);
+  assert.equal(find(report, "SINGLE_USE_TRIVIAL_HELPER", "formatCount"), undefined);
+});
+
+test("excludes methods returned by hooks and React Context default no-op functions", () => {
+  const report = analyzeSources(new Map([["apps/web/src/hooks/use-creator-inbox.ts", `
+    function useCreatorInbox() {
+      const acceptPartner = (value) => delegate(value);
+      return { acceptPartner, inlineAction: (value) => delegate(value) };
+    }
+    const DEFAULT_ACTION_CONTEXT = { reload: () => {} };
+    createContext(DEFAULT_ACTION_CONTEXT);
+  `]]));
+  assert.equal(find(report, "TRIVIAL_WRAPPER", "acceptPartner"), undefined);
+  assert.equal(find(report, "TRIVIAL_WRAPPER", "inlineAction"), undefined);
+  assert.equal(find(report, "EMPTY_IMPLEMENTATION", "reload")?.status, "excluded");
+});
+
+test("does not report helpers that return CSS strings or business constants as empty", () => {
+  const report = analyzeSources(new Map([["apps/web/src/rules.ts", `
+    function buildInputClass() { return "input-base focus:ring"; }
+    function minCollectiveEvents() { return 12; }
+    class Store { constructor(private readonly client: unknown) {} }
+  `]]));
+  assert.equal(find(report, "EMPTY_IMPLEMENTATION", "buildInputClass"), undefined);
+  assert.equal(find(report, "EMPTY_IMPLEMENTATION", "minCollectiveEvents"), undefined);
+  assert.equal(report.findings.some((finding) => finding.rule === "EMPTY_IMPLEMENTATION" && finding.function.startsWith("<anonymous@")), false);
+});
+
 test("excludes effect cleanup callbacks", () => {
   const report = analyzeSources(new Map([["apps/web/src/use-cleanup.ts", `function installCleanup() { useEffect(() => () => controller.abort(), []); }`]]));
   const cleanup = report.findings.find((finding) => finding.rule === "TRIVIAL_WRAPPER" && finding.function.startsWith("<anonymous"));
@@ -52,7 +104,7 @@ test("excludes effect cleanup callbacks", () => {
 test("marks framework, callback, export and security boundaries as excluded", () => {
   const report = analyzeSources(new Map([
     ["apps/web/src/public.ts", `export function publicApi(value) { return format(value); } function simpleHandler(value) { return forward(value); } function register() { useHandler(simpleHandler); } function authGuard(value) { return check(value); }`],
-    ["apps/web/src/app/example/route.ts", `export function GET() { return true; }`],
+    ["apps/web/src/app/example/route.ts", `export function GET() { return forward(); }`],
   ]));
   assert.ok(report.findings.some((finding) => finding.function === "publicApi" && finding.status === "excluded"));
   assert.ok(report.findings.some((finding) => finding.function === "simpleHandler" && finding.status === "excluded"));
@@ -79,6 +131,11 @@ test("homonymous functions in separate files do not share consumers or call chai
   const secondCaller = report.findings.find((finding) => finding.file === "apps/web/src/second.ts" && finding.function === "caller");
   assert.equal(firstFormat?.consumerCount, 0);
   assert.deepEqual(secondCaller?.callChain, ["caller", "format", "secondTarget"]);
+});
+
+test("consumer integration text reports the per-file counting scope", () => {
+  const report = analyzeSources(new Map([["apps/web/src/example.ts", "function helper() { return 1; }"]]));
+  assert.equal(report.integrations.consumers, "static identifier and call references within the same source file");
 });
 
 test("reports a Knip export finding for an exported dead function", () => {

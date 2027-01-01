@@ -968,16 +968,31 @@ et ne sont utilisés que si un rapport jscpd du même snapshot est fourni.
 Le producteur `over-fragmentation` est aussi exécuté par
 `npm run audit:quality -- complexity-top-heavy` (ou par les profils `code`,
 `architecture` et `all`). Il réutilise les rapports `dead-code` et
-`duplication` du même plan lorsqu’ils sont disponibles; son `policy` reste
-`informational` et ne participe pas au ratchet. Le CLI autonome
+`duplication` lorsqu’ils sont déjà planifiés dans la même exécution; le profil
+`complexity-top-heavy` n’ajoute pas ces analyses coûteuses à lui seul. Son
+`policy` reste `informational` et ne participe pas au ratchet. Le CLI autonome
 `npm run audit:over-fragmentation` continue de lancer Knip lorsqu’aucun rapport
 orchestré ne lui est transmis.
+
+Calibration des règles : `REDUNDANT_ABSTRACTION` est retirée, car elle
+reproduisait chaque finding `TRIVIAL_WRAPPER`. Un wrapper trivial n’est plus
+signalé s’il a au moins deux consommateurs dans son fichier, appelle `Intl.*`
+ou est exposé dans l’objet retourné par un hook `useX`; un helper de formatage
+`Intl.*` n’est pas non plus signalé comme helper à usage unique. Une délégation
+n’est reconnue que vers un identifiant ou un accès simple `objet.methode`; les
+chaînes de méthodes et expressions multilignes ne deviennent pas des maillons de
+`callChain`. `EMPTY_IMPLEMENTATION` vise uniquement un corps sans instruction;
+les retours de chaînes ou constantes métier ne sont pas assimilés à du vide,
+et un constructeur à propriétés de paramètre n’est pas considéré vide.
+Les no-op documentés et les valeurs par défaut de React Context restent
+exclus. `integrations.consumers` précise que le comptage est limité au même
+fichier source.
 
 Décision de politique : conserver l’audit de complexité maximale; ne pas
 introduire de complexité minimale obligatoire; envisager un ratchet bloquant
 uniquement après calibration documentée.
 
-Calibration initiale OVER-FRAG-01 : le premier rapport complet Web/Mobile
+Historique de calibration initiale OVER-FRAG-01 : le premier rapport complet Web/Mobile
 contenait 2 278 lignes, dont 1 534 exclusions motivées et 744 pistes actives.
 Les règles actives donnaient 66 signaux `high` (64 `TRIVIAL_WRAPPER`, 2
 `FORWARDING_CHAIN`) et 678 signaux `medium` (605 `SINGLE_USE_TRIVIAL_HELPER`,

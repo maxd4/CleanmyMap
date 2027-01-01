@@ -20,7 +20,6 @@ const branchKinds = new Set([ts.SyntaxKind.IfStatement, ts.SyntaxKind.Conditiona
   ts.SyntaxKind.ForInStatement, ts.SyntaxKind.ForOfStatement, ts.SyntaxKind.WhileStatement, ts.SyntaxKind.DoStatement,
   ts.SyntaxKind.CatchClause, ts.SyntaxKind.CaseClause]);
 const logicalKinds = new Set([ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken]);
-const constantKinds = new Set([ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword]);
 
 function nameOf(node) {
   if (node.name && (ts.isIdentifier(node.name) || ts.isPrivateIdentifier(node.name))) return node.name.text;
@@ -55,21 +54,32 @@ function directCall(node) {
   if (!body) return null;
   const expression = ts.isBlock(body) && body.statements.length === 1 && ts.isReturnStatement(body.statements[0])
     ? body.statements[0].expression : body;
-  if (!expression || !ts.isCallExpression(expression) || !(ts.isIdentifier(expression.expression) || ts.isPropertyAccessExpression(expression.expression))) return null;
+  if (!expression || !ts.isCallExpression(expression)) return null;
+  const target = expression.expression;
+  if (!ts.isIdentifier(target) && !(ts.isPropertyAccessExpression(target) && ts.isIdentifier(target.expression))) return null;
   const args = [...expression.arguments].map((argument) => argument.getText());
   const params = [...node.parameters].map((parameter) => parameter.name.getText());
   const forwards = args.length === params.length && args.every((arg, index) => arg === params[index]);
-  return { target: expression.expression.getText(), forwards, args };
+  return { target: target.getText(), forwards, args };
 }
 
 function exclusion(node, file, exportedNames, callbackNames, callbackNodes) {
   const normalized = file.replaceAll("\\", "/");
   const name = nameOf(node);
   return publicBoundaryExclusion(normalized, name, exportedNames)
+    ?? reactContextDefaultExclusion(node)
     ?? securityBoundaryExclusion(normalized, name)
     ?? contractBoundaryExclusion(node, name)
     ?? callbackExclusion(node, normalized, name, callbackNames, callbackNodes)
     ?? namedDomainExclusion(name);
+}
+
+function reactContextDefaultExclusion(node) {
+  let cursor = node;
+  while (cursor && !ts.isVariableDeclaration(cursor)) cursor = cursor.parent;
+  const name = cursor?.name;
+  if (!name || !ts.isIdentifier(name) || !/^(?:DEFAULT|EMPTY)_.*CONTEXT$/i.test(name.text)) return null;
+  return /\bcreateContext\s*(?:<[^;]*?>)?\s*\(/.test(node.getSourceFile().text) ? "React Context default value" : null;
 }
 
 function publicBoundaryExclusion(normalized, name, exportedNames) {
@@ -167,7 +177,40 @@ function createRecords(sources) {
         exportedNames: exports, ...callbacks });
     }
   }
+  const returnedByHooks = hookReturnedFunctions(records);
+  for (const record of records) record.returnedByHook = returnedByHooks.has(record.node);
   return records;
+}
+
+function hookReturnedFunctions(records) {
+  const namedRecords = new Map();
+  for (const record of records) {
+    let names = namedRecords.get(record.sourceFile);
+    if (!names) { names = new Map(); namedRecords.set(record.sourceFile, names); }
+    const matches = names.get(record.name) ?? [];
+    matches.push(record.node);
+    names.set(record.name, matches);
+  }
+  const returned = new WeakSet();
+  const addNamed = (sourceFile, name) => {
+    for (const node of namedRecords.get(sourceFile)?.get(name) ?? []) returned.add(node);
+  };
+  for (const hook of records.filter((record) => /^use[A-Z]/.test(record.name))) {
+    function visit(node) {
+      if (node !== hook.node && ts.isFunctionLike(node)) return;
+      if (ts.isReturnStatement(node) && node.expression && ts.isObjectLiteralExpression(node.expression)) {
+        for (const property of node.expression.properties) {
+          if (ts.isShorthandPropertyAssignment(property)) addNamed(hook.sourceFile, property.name.text);
+          else if (ts.isPropertyAssignment(property) && ts.isIdentifier(property.initializer)) addNamed(hook.sourceFile, property.initializer.text);
+          else if (ts.isPropertyAssignment(property) && functionKinds.has(property.initializer.kind)) returned.add(property.initializer);
+          else if (functionKinds.has(property.kind) && namedRecords.get(hook.sourceFile)) returned.add(property);
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(hook.node);
+  }
+  return returned;
 }
 
 function collectConsumers(records) {
@@ -222,11 +265,11 @@ function callChain(record, byFile) {
 
 function rulesFor(record, { config, knipFindings, incomingForwarders, chain, excluded, dynamic }) {
   const rules = [];
-  if (record.call?.forwards) {
+  const usesIntlFormatting = /\bIntl\s*\./.test(record.node.getText());
+  if (record.call?.forwards && record.consumers < 2 && !record.returnedByHook && !usesIntlFormatting) {
     rules.push(["TRIVIAL_WRAPPER", "transmet ses paramètres et son résultat sans transformation", "high"]);
-    if (!excluded) rules.push(["REDUNDANT_ABSTRACTION", "aucune logique, contrat ou frontière propre détectée", "medium"]);
   }
-  if (record.complexity.cyclomatic <= config.singleUseMaxCyclomatic && record.instructionCount <= config.singleUseMaxStatements && record.consumers === 1) {
+  if (!usesIntlFormatting && record.complexity.cyclomatic <= config.singleUseMaxCyclomatic && record.instructionCount <= config.singleUseMaxStatements && record.consumers === 1) {
     rules.push(["SINGLE_USE_TRIVIAL_HELPER", "fonction triviale avec un seul consommateur interne", "medium"]);
   }
   const forwarding = forwardingChainRule(record, config, incomingForwarders, chain);
@@ -245,11 +288,8 @@ function forwardingChainRule(record, config, incomingForwarders, chain) {
 }
 
 function emptyImplementationRule(record) {
-  const body = statements(record.node);
-  const empty = body.length === 0;
-  const constant = body.length === 1 && ts.isReturnStatement(body[0]) && body[0].expression
-    && (ts.isStringLiteral(body[0].expression) || ts.isNumericLiteral(body[0].expression) || constantKinds.has(body[0].expression.kind));
-  return empty || constant ? ["EMPTY_IMPLEMENTATION", "corps vide ou valeur constante", "medium"] : null;
+  if (ts.isConstructorDeclaration(record.node)) return null;
+  return statements(record.node).length === 0 ? ["EMPTY_IMPLEMENTATION", "corps réellement vide", "medium"] : null;
 }
 
 function unreachableRule(record, knipFindings, dynamic, excluded) {
@@ -286,7 +326,7 @@ export function analyzeSources(sources, { config = OVER_FRAGMENTATION_CONFIG, kn
   findings.sort((a, b) => a.file.localeCompare(b.file) || a.function.localeCompare(b.function) || a.rule.localeCompare(b.rule));
   return { schemaVersion: 1, configuration: config,
     integrations: { complexity: "TypeScript AST inventory and metrics; no policy threshold is evaluated",
-      consumers: "static identifier and call references across the selected sources",
+      consumers: "static identifier and call references within the same source file",
       deadCode: resolvedKnipFindings.length ? `Knip findings reused (${resolvedKnipFindings.length})` : "no Knip findings supplied",
       duplication: duplicationReport ? `same-run duplication report reused (${duplicationReport.measurementStatus ?? "status unavailable"})`
         : "NOT_MEASURED: no same-snapshot jscpd report was available; no duplicate-function detector is introduced" },
