@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 import type { ActionMapItem } from "@/lib/actions/types";
 import { buildActionDataContract, toActionMapItem } from "@/lib/actions/data-contract";
 import { ActionPopupContent } from "./action-popup-content";
+import { ActionPopupContentActionHeader } from "./action-popup-content-action-header";
+import { ActionPopupContentHeader } from "./action-popup-content-header";
 import { resolveActionTitle } from "./action-popup-content.helpers";
 import { ActionPopupContentBody } from "./action-popup-content-body";
-import { ActionPopupContentHeader } from "./action-popup-content-header";
 import { buildActionUpdateHref } from "./action-popup-content.utils";
 import { resolveProjectionConfidence } from "@/lib/actions/pollution/projection-confidence";
 import type { ScopedActionPollutionScore } from "../scores/pollution-score-scope";
@@ -56,6 +57,44 @@ function buildActionItem(
 }
 
 describe("action popup presentation", () => {
+  it.each([
+    "Mesures absentes",
+    "Collecte nulle déclarée",
+    "Référence indisponible",
+  ])("renders the explicit score-unavailable reason %s", (reason) => {
+    const markup = renderToStaticMarkup(React.createElement(ActionPopupContentActionHeader, {
+      recordTypeLabel: "Action",
+      locationLabel: "Quai de test",
+      actionTitle: "Action de test",
+      color: "#777777",
+      score: 0,
+      scoreLoading: false,
+      scoreScope: "global",
+      wasteScore: 0,
+      buttsScore: 0,
+      statusLabel: "Validée",
+      geometryLabel: "Point",
+      geometryModeLabel: "Point",
+      geometryKind: "point",
+      geometryPointLabel: "Point discret",
+      geometryConfidenceLabel: null,
+      geometryMetricLabel: null,
+      observedAt: "01/01/2026",
+      wasteKg: 0,
+      butts: 0,
+      actionProjection: null,
+      scoreUnavailable: true,
+      scoreUnavailableReason: reason,
+      displayedScore: 0,
+      displayedScoreLabel: "Indisponible",
+      displayedDate: "01/01/2026",
+      isDisplayedProjection: false,
+    }));
+
+    expect(markup).toContain(reason);
+    expect(markup).not.toContain("Observé le");
+  });
+
   it("shows the persisted context with its neutral pictogram channel", () => {
     const markup = renderToStaticMarkup(
       React.createElement(ActionPopupContentBody, popupBodyProps({

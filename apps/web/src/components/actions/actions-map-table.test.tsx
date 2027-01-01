@@ -1,9 +1,22 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionMapItem } from "@/lib/actions/types";
+import type { PollutionScoreReferences } from "@/lib/actions/pollution/pollution-score";
 import { ActionsMapTable } from "./actions-map-table";
 
-const scoreReferenceState = vi.hoisted(() => ({ references: null as null, isLoading: false }));
+const scoreReferenceState = vi.hoisted(() => ({
+  references: null as PollutionScoreReferences | null,
+  isLoading: false,
+}));
+
+const loadedReferences: PollutionScoreReferences = {
+  global: {
+    wastePerVolunteer: 1_000,
+    buttsPerVolunteer: 1_000,
+    wasteSourceCount: 3,
+    buttsSourceCount: 3,
+  },
+};
 
 vi.mock("@/components/actions/map/scores/action-pollution-score-references-context", () => ({
   useActionPollutionScoreReferences: () => scoreReferenceState,
@@ -85,6 +98,19 @@ describe("ActionsMapTable public semantics", () => {
     );
     expect(markup).toContain("Collecte nulle déclarée");
     expect(markup).toContain("Référence en cours de chargement");
+  });
+
+  it("keeps loaded zero and missing collections out of observed and zero-percent labels", () => {
+    scoreReferenceState.references = loadedReferences;
+    const markup = renderToStaticMarkup(<ActionsMapTable items={[
+      { ...item, id: "zero-loaded", waste_kg: 0, cigarette_butts: null },
+      { ...item, id: "missing-loaded", waste_kg: null, cigarette_butts: null },
+    ]} selectedActionId="zero-loaded" />);
+
+    expect(markup).toContain("Collecte nulle déclarée");
+    expect(markup).toContain("Mesures absentes");
+    expect(markup).not.toContain("Observé");
+    expect(markup).not.toContain("0 %");
   });
 
   it("distinguishes pending, unavailable and empty journal states", () => {

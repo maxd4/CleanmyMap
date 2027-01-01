@@ -126,7 +126,7 @@ export function useActionPopupScores({
     referencesLoading: isLoading && !references,
   });
   const scoreLoading = hasPollution && colorReason === "loading";
-  const isScoreUnavailable = isAction && scopedActionScore?.score === null && !scoreLoading;
+  const isScoreUnavailable = isAction && colorReason !== null && !scoreLoading;
   const scoreValues = resolvePopupScoreValues({
     isAction,
     isScoreUnavailable,

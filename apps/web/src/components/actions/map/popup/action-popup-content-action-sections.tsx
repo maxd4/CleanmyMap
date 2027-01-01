@@ -106,6 +106,7 @@ export function ActionPopupContentActionScoreDetails({
   scoreLoading,
   scoreScope,
   scoreUnavailable,
+  scoreUnavailableReason,
   isDisplayedProjection,
   actionProjection,
   scopedCurrentPlaceState,
@@ -123,6 +124,7 @@ export function ActionPopupContentActionScoreDetails({
         scoreLoading={scoreLoading}
         scoreScope={scoreScope}
         scoreUnavailable={scoreUnavailable}
+        scoreUnavailableReason={scoreUnavailableReason}
         isDisplayedProjection={isDisplayedProjection}
         actionProjection={actionProjection}
         scopedCurrentPlaceState={scopedCurrentPlaceState}
