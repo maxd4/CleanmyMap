@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 309,
+  "apiRouteCount": 310,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -984,6 +984,7 @@
     "apps/web/src/app/api/community/needs/[needId]/route.ts",
     "apps/web/src/app/api/community/needs/route.ts",
     "apps/web/src/app/api/community/needs/suggestions/route.ts",
+    "apps/web/src/app/api/community/page-evaluations/route.ts",
     "apps/web/src/app/api/community/promotion-requests/route.ts",
     "apps/web/src/app/api/community/rsvps/route.ts",
     "apps/web/src/app/api/community/subscriptions/[subscriptionId]/route.ts",
