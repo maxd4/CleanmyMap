@@ -185,13 +185,15 @@ export async function runVitest({ fullSuite, files, candidateSha, coverageEnable
     signal: runAbortController.signal,
   });
   const elapsedMs = result.elapsedMs;
-  console.log(`TARGETED_VITEST_TOTAL_SECONDS: ${(elapsedMs / 1000).toFixed(3)} status=${result.status}`);
+  console.log(`TARGETED_VITEST_TOTAL_SECONDS: ${(elapsedMs / 1000).toFixed(3)} status=${result.status} exitCode=${result.exitCode ?? "none"} signal=${result.signal ?? "none"}`);
   return {
     reportPath,
     startedAt,
     elapsedMs,
     commandPreparationMs,
     exitCode: result.exitCode,
+    signal: result.signal ?? null,
+    failureDiagnostic: result.failureDiagnostic ?? null,
     launchFailed: result.status === "LAUNCH_FAILURE",
     status: result.status,
     telemetry: result.metrics,

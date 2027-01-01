@@ -4,6 +4,41 @@ import os from "node:os";
 
 const DEFAULT_VITEST_TIMEOUT_MS = 30 * 60 * 1000;
 const PROCESS_SAMPLE_INTERVAL_MS = 2_000;
+const MAX_FAILURE_TAIL_BYTES = 4_096;
+
+function appendTail(current, chunk) {
+  const next = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+  const combined = Buffer.concat([current, next]);
+  return combined.length > MAX_FAILURE_TAIL_BYTES ? combined.subarray(combined.length - MAX_FAILURE_TAIL_BYTES) : combined;
+}
+
+function formatTail(buffer) {
+  return buffer.toString("utf8")
+    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/gu, "")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, " ")
+    .trim();
+}
+
+function formatVitestProcessFailure({ status, exitCode, signal = null, error = null, stdoutTail = Buffer.alloc(0), stderrTail = Buffer.alloc(0) } = {}) {
+  const details = [
+    `status=${status ?? "UNKNOWN"}`,
+    `exitCode=${exitCode ?? "none"}`,
+    `signal=${signal ?? "none"}`,
+  ];
+  if (error) details.push(`error=${String(error.message ?? error).replace(/[\r\n\u0000-\u001f]/gu, " ").slice(0, 500)}`);
+  const stdout = formatTail(stdoutTail);
+  const stderr = formatTail(stderrTail);
+  if (stdout) details.push(`stdout_tail=${JSON.stringify(stdout)}`);
+  if (stderr) details.push(`stderr_tail=${JSON.stringify(stderr)}`);
+  return `TARGETED_VITEST_PROCESS_FAILURE: ${details.join(" ")}`;
+}
+
+function reportProcessFailure(result) {
+  if (result.status === "PASS") return result;
+  result.failureDiagnostic = formatVitestProcessFailure(result);
+  console.error(result.failureDiagnostic);
+  return result;
+}
 
 export function resolveMaxWorkers(argv = []) {
   const values = [];
@@ -109,6 +144,9 @@ export async function runVitestProcess({
   }
   const started = performance.now();
   const samples = [];
+  let stdoutTail = Buffer.alloc(0);
+  let stderrTail = Buffer.alloc(0);
+  let launchError = null;
   let terminationStatus = null;
   let child;
   try {
@@ -120,11 +158,12 @@ export async function runVitestProcess({
       stdio: ["ignore", "pipe", "pipe"],
     });
   } catch (error) {
-    return { status: "LAUNCH_FAILURE", exitCode: 127, error, elapsedMs: performance.now() - started, metrics: processMetrics(samples, performance.now() - started, requestedWorkers) };
+    return reportProcessFailure({ status: "LAUNCH_FAILURE", exitCode: 127, error, elapsedMs: performance.now() - started,
+      metrics: processMetrics(samples, performance.now() - started, requestedWorkers), stdoutTail, stderrTail });
   }
-  child.stdout?.on("data", (chunk) => process.stdout.write(chunk));
-  child.stderr?.on("data", (chunk) => process.stderr.write(chunk));
-  child.once("error", () => { terminationStatus ??= "LAUNCH_FAILURE"; });
+  child.stdout?.on("data", (chunk) => { stdoutTail = appendTail(stdoutTail, chunk); process.stdout.write(chunk); });
+  child.stderr?.on("data", (chunk) => { stderrTail = appendTail(stderrTail, chunk); process.stderr.write(chunk); });
+  child.once("error", (error) => { launchError = error; terminationStatus ??= "LAUNCH_FAILURE"; });
   const sample = () => {
     if (!child.pid) return;
     const value = readProcessSample(child.pid);
@@ -151,12 +190,15 @@ export async function runVitestProcess({
   sample();
   const elapsedMs = performance.now() - started;
   const status = terminationStatus ?? (exit.exitCode === 0 ? "PASS" : "FAIL");
-  return {
+  return reportProcessFailure({
     status,
     exitCode: status === "TIMEOUT" ? 124 : status === "INTERRUPTED" ? 130 : exit.exitCode ?? 1,
     signal: exit.exitSignal,
+    error: launchError,
     elapsedMs,
     timeoutMs,
     metrics: processMetrics(samples, elapsedMs, requestedWorkers),
-  };
+    stdoutTail,
+    stderrTail,
+  });
 }
