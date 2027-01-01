@@ -76,21 +76,13 @@ async function loadCreatorInboxNextPage({
   }
 }
 
-function serializeInitialPage(params: {
-  items: CreatorInboxItem[];
-  hasMore: boolean;
-  nextCursor: string | null;
-}): string {
-  return JSON.stringify(params);
-}
-
 export function useCreatorInboxPagination({
   initialItems,
   initialHasMore,
   initialNextCursor,
   onError,
 }: UseCreatorInboxPaginationParams) {
-  const initialPageSignature = serializeInitialPage({
+  const initialPageSignature = JSON.stringify({
     items: initialItems,
     hasMore: initialHasMore,
     nextCursor: initialNextCursor,

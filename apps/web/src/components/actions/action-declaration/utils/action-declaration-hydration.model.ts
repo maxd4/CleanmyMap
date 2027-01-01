@@ -190,14 +190,6 @@ function buildCigaretteMeasurementFields(
   };
 }
 
-function buildCigaretteFields(
-  preparedForm: FormState,
-  action: ActionEditorRecord,
-  storedBreakdown: Record<string, unknown>,
-): Partial<FormState> {
-  return buildCigaretteMeasurementFields(preparedForm, action, storedBreakdown);
-}
-
 function buildWasteFields(
   preparedForm: FormState,
   action: ActionEditorRecord,
@@ -207,7 +199,7 @@ function buildWasteFields(
   return {
     collectionDeclaration: hydrateCollectionDraft(storedBreakdown.collectionDeclaration),
     wasteKg: action.wasteKg === null ? "" : String(action.wasteKg),
-    ...buildCigaretteFields(preparedForm, action, storedBreakdown),
+    ...buildCigaretteMeasurementFields(preparedForm, action, storedBreakdown),
     wasteMeasurementMethod:
       action.wasteMeasurementMethod ?? preparedForm.wasteMeasurementMethod,
     wasteRecyclablesKg: toFormNumber(readSimpleCollectionMass(storedBreakdown, "recyclablesKg")),

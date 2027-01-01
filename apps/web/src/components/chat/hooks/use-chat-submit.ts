@@ -51,10 +51,6 @@ type UseChatSubmitParams = {
   setPollOptions: React.Dispatch<React.SetStateAction<string[]>>;
 };
 
-function createFeedbackOperationId(): string {
-  return createClientIdentifier();
-}
-
 export function buildOptimisticChatMessage({
   id,
   senderId,
@@ -144,7 +140,7 @@ async function sendPreparedChatMessage(params: {
   });
   const feedbackOperationId =
     params.activeChannelType === "dm" && params.feedbackId
-      ? (params.feedbackOperationIdRef.current ??= createFeedbackOperationId())
+      ? (params.feedbackOperationIdRef.current ??= createClientIdentifier())
       : undefined;
 
   await params.sendChatMessage({
