@@ -473,6 +473,21 @@ Ces trois surfaces disposent d'une fiche canonique. Le classement visuel suit le
 | `/sections/compost` | [Compostage](./routes/05-apprendre/sections-compost/sections-compost-README.md) | `public-visible` | `apprendre` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/sections/climate` | [Impact climat et biodiversité](./routes/03-cartographie-impact/sections-climate/sections-climate-README.md) | `public-visible` | `cartographie-impact` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 
+## Routes runtime à raccorder à une fiche
+
+Ces routes sont des pages runtime directes observées sans fiche canonique
+actuellement rattachée. Elles restent inventoriées pour que leur présence ne
+soit pas confondue avec un alias ou une redirection. Leur statut fonctionnel
+existant prime jusqu'à la création de leur fiche.
+
+| Route | Fiche | Accès runtime | Famille | Source |
+|---|---|---|---|---|
+| `/a-propos` | À rattacher | `public-visible` ; famille à arbitrer | — | `apps/web/src/app/a-propos/page.tsx` |
+| `/admin/console` | À rattacher | `protected` ; famille à arbitrer | — | `apps/web/src/app/(app)/admin/console/page.tsx` |
+| `/impressions/brigade-verte` | À rattacher | `protected` ; famille à arbitrer | — | `apps/web/src/app/(app)/impressions/brigade-verte/page.tsx` |
+| `/impressions/rapport` | À rattacher | `protected` ; famille à arbitrer | — | `apps/web/src/app/(app)/impressions/rapport/page.tsx` |
+| `/learn/s-entrainer` | À rattacher | `public-visible` ; famille à arbitrer | — | `apps/web/src/app/learn/s-entrainer/page.tsx` |
+
 ## Sources techniques de référence
 
 ```txt

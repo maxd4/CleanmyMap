@@ -48,4 +48,11 @@ describe("explorer summary presentation contract", () => {
     expect(source).not.toContain("const BLOCK_PREVIEW_PRIORITY");
     expect(source).not.toContain("function getOrderedPreviewItems");
   });
+
+  it("routes only the normalized cartography tab to the cartography view", () => {
+    expect(source).toContain("normalizeExplorerTab(tab) === \"cartographie\"");
+    expect(source).toContain("<ExplorerCartographyView");
+    expect(source).toContain("cartographyProjection as ExplorerCartographyEntry[]");
+    expect(source).toContain("searchParams: Promise<{ [key: string]: string | string[] | undefined; tab?: string | string[] }>");
+  });
 });

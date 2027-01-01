@@ -11,6 +11,13 @@ import { sortItemsForPreview } from "@/lib/accueil/navigation";
 import { toProfile } from "@/lib/profiles";
 import { getServerDisplayModePreference, getServerLocale } from "@/lib/server-preferences";
 import { EXPLORER_ROUTE } from "@/lib/accueil-pilotage-routes";
+import cartographyProjection from "./explorer-cartography-public.json";
+import { ExplorerCartographyView, type ExplorerCartographyEntry } from "./explorer-cartography-empty";
+import { normalizeExplorerTab } from "./explorer-tab";
+
+type ExplorerPageProps = {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined; tab?: string | string[] }>;
+};
 
 export const metadata: Metadata = {
   title: "Sommaire - Plan du site et navigation",
@@ -137,12 +144,23 @@ function formatBlockLabel(label: string): string {
   return label.replaceAll(" et ", " & ");
 }
 
-export default async function ExplorerPage() {
+export default async function ExplorerPage({ searchParams }: ExplorerPageProps) {
+  const { tab } = await searchParams;
   const [locale, displayModePreference, session] = await Promise.all([
     getServerLocale(),
     getServerDisplayModePreference(),
     getSafeAuthSession(),
   ]);
+  if (normalizeExplorerTab(tab) === "cartographie") {
+    return (
+      <div className="min-h-screen px-4 py-10 sm:px-8">
+        <ExplorerCartographyView
+          locale={locale === "fr" ? "fr" : "en"}
+          entries={cartographyProjection as ExplorerCartographyEntry[]}
+        />
+      </div>
+    );
+  }
   const role = session.state === "authenticated"
     ? await getCurrentUserActiveRole()
     : "anonymous" as const;

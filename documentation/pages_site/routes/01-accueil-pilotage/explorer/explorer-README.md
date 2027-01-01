@@ -12,6 +12,8 @@
 - **Contexte nécessaire** : Aucun
 - **Objectif utilisateur principal** : Donner un accès rapide aux vues de synthèse, au pilotage et aux pages de lecture principale.
 - **Action principale attendue** : Consulter l'état du compte ou arbitrer une action.
+- **Onglets** : `Rubriques` (défaut) et `Cartographie` (`?tab=cartographie`). Une valeur absente, inconnue ou répétée revient aux Rubriques.
+- **Cartographie** : état vide public bilingue. Le runtime ne lit aucun classeur ou inventaire privé. Sa future source publique est une projection allowlistée, produite uniquement depuis les lignes dont la décision éditoriale vaut exactement `APPROVED`, avec visibilité `PUBLIC` et relations vers d'autres lignes approuvées. Les décisions `REVIEW`, privées ou ambiguës restent exclues.
 - **Palette attendue** : yellow
 - **Scope** : terminé
 - **Terminée** : oui

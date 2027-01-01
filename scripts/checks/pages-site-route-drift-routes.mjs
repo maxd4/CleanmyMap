@@ -17,6 +17,11 @@ export const DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE = new Set([
   "/sections/actors",
 ]);
 
+export function extractSeoRedirectSources(content) {
+  const body = String(content ?? "").match(/export\s+const\s+SEO_REDIRECT_TARGETS\s*=\s*\{([\s\S]*?)\n\}\s+as\s+const;/)?.[1] ?? "";
+  return new Set([...body.matchAll(/^\s*["']([^"']+)["']\s*:/gm)].map((match) => normalizeRoute(match[1])).filter(Boolean));
+}
+
 const DOCUMENTED_ACCESS_MODES = [
   "public-visible",
   "auth-blur-gate",

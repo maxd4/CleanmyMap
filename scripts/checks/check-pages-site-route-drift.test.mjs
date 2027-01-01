@@ -13,12 +13,19 @@ import {
   validateDocumentedAccessCoherence,
   validateRoutePackageLayout,
 } from "./check-pages-site-route-drift.mjs";
-import { DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE } from "./pages-site-route-drift-routes.mjs";
+import { DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE, extractSeoRedirectSources } from "./pages-site-route-drift-routes.mjs";
 import { loadRoutePackages } from "./pages-site-route-drift-documents.mjs";
 
 test("le redirect proxy historique de community est un alias runtime connu", () => {
   assert.equal(DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE.has("/sections/community"), true);
   assert.equal(DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE.has("/sections/actors"), true);
+});
+
+test("les sources déclarées de SEO_REDIRECT_TARGETS comptent comme routes de compatibilité runtime", () => {
+  assert.deepEqual(
+    extractSeoRedirectSources(`export const SEO_REDIRECT_TARGETS = {\n  "/legacy": "/current",\n  [DYNAMIC_ROUTE]: "/target",\n} as const;`),
+    new Set(["/legacy"]),
+  );
 });
 
 test("une fiche LEGACY / REDIRECT non indexée n'est pas un package de page actif", async () => {

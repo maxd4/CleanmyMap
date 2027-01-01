@@ -10,6 +10,7 @@ import {
   REQUIRED_SURFACE_ACCESS_ROUTES,
   extractIndexEntries,
   extractRuntimeSurfaceAccess,
+  extractSeoRedirectSources,
   extractSectionRegistryRoutes,
   pageFileToRoute,
 } from "./pages-site-route-drift-routes.mjs";
@@ -153,6 +154,7 @@ export async function runPagesSiteRouteDriftAudit() {
     ...codeRoutes,
     ...sectionRoutes,
     ...DYNAMIC_ALIASES_HANDLED_INSIDE_ROUTE,
+    ...extractSeoRedirectSources(await fs.readFile(path.join(REPO_ROOT, "apps", "web", "src", "lib", "seo", "indexability.ts"), "utf8")),
   ]);
 
   const codeRoutesMissingFromIndex = difference(codeRoutes, indexRoutes);
