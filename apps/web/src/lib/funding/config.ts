@@ -2,14 +2,6 @@ export const FUNDING_CATEGORIES = ["equipment", "development"] as const;
 
 export type FundingCategory = (typeof FUNDING_CATEGORIES)[number];
 
-export function isHttpsUrl(value: string): boolean {
-  try {
-    return new URL(value).protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
 export const FUNDING_CATEGORY_LABELS: Record<FundingCategory, { fr: string; en: string }> = {
   equipment: {
     fr: "Matériel pour les actions terrain",
@@ -31,9 +23,6 @@ export const FUNDING_CATEGORY_DESCRIPTIONS: Record<FundingCategory, { fr: string
     en: "Hosting, domain, digital services, tools and expenses needed for development. Development relies heavily on volunteering: each contribution does not pay a programmer.",
   },
 };
-
-export const MIN_FUNDING_AMOUNT_CENTS = 100;
-export const MAX_FUNDING_AMOUNT_CENTS = 1_000_000;
 
 export function isFundingCategory(value: unknown): value is FundingCategory {
   return typeof value === "string" && FUNDING_CATEGORIES.includes(value as FundingCategory);

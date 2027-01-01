@@ -54,5 +54,3 @@ export function QuestEffectOverlay({
     </CmmDialog>
   );
 }
-
-export default QuestEffectOverlay;

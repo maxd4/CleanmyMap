@@ -1,7 +1,7 @@
 import "server-only";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
-export const ACCOUNT_ERASURE_ACTIVE_STATES = [
+const ACCOUNT_ERASURE_ACTIVE_STATES = [
   "requested",
   "frozen",
   "inventoried",
@@ -149,7 +149,7 @@ export async function transitionAccountErasure(params: {
   return params.nextState;
 }
 
-export type AccountErasureClassification =
+type AccountErasureClassification =
   | "DELETE"
   | "ANONYMIZE"
   | "RETAIN_JUSTIFIED"

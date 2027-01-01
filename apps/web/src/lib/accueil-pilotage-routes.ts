@@ -10,7 +10,6 @@ export const ADMIN_ROUTE = "/admin";
 export const ADMIN_CONSOLE_ROUTE = "/admin/console";
 export const SPONSOR_PORTAL_ROUTE = "/sponsor-portal";
 export const REPORTS_ROUTE = "/reports";
-const ONBOARDING_LOCALISATION_ROUTE = "/onboarding/localisation";
 
 
 export function buildProfileRoute(profile: string): string {
@@ -23,8 +22,4 @@ export function buildParcoursRoute(profile: string): string {
 
 export function buildPilotageSignInHref(): string {
   return buildSignInRedirectHref(PILOTAGE_ROUTE);
-}
-
-export function buildOnboardingLocalisationHref(nextPath: string = PROFIL_ROUTE): string {
-  return `${ONBOARDING_LOCALISATION_ROUTE}?next=${encodeURIComponent(nextPath)}`;
 }

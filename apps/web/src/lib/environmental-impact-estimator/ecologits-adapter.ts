@@ -23,7 +23,6 @@ import type {
 export {
   ECOLOGITS_METADATA,
   evaluateEcologitsMethodology,
-  type EcologitsEvaluationReport,
 } from "./ecologits-methodology";
 export { isEcologitsRequestGranularityQualified } from "./ecologits-types";
 export type {
