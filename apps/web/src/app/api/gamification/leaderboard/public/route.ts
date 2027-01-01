@@ -76,6 +76,7 @@ export async function GET(request: Request) {
       const items = await buildPublicUserLeaderboard(supabase, metric.data);
       return NextResponse.json(
         { status: "ok", scope: "user", metric: metric.data, generatedAt: new Date().toISOString(), items },
+        // This user leaderboard is rebuilt per request, so no-store keeps its ranking and generation time fresh.
         { headers: { "Cache-Control": "no-store" } },
       );
     }

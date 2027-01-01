@@ -11,6 +11,7 @@ export const runtime = "nodejs";
 
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 50;
+// This privileged digest contains private moderation and contact data, so it must not enter browser or shared caches.
 const PRIVATE_HEADERS = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",

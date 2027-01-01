@@ -5,6 +5,7 @@ import { PublicMemberProfileView } from "@/components/members/public-member-prof
 import { loadPublicMemberProfile } from "@/lib/profile-publication";
 import { getServerLocale } from "@/lib/server-preferences";
 
+// Clerk-backed ownership controls make this profile view viewer-specific, so dynamic rendering avoids shared cache reuse.
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 

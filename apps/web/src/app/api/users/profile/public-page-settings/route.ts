@@ -10,6 +10,7 @@ import {
 } from "@/lib/profile-publication";
 import { profilePublicationSettingsSchema } from "@/lib/profile-publication-contract";
 
+// Publication settings and consent eligibility are identity-specific and must not persist in browser or shared caches.
 const privateHeaders = { "Cache-Control": "private, no-store, max-age=0" };
 
 export async function GET() {

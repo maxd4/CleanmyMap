@@ -23,6 +23,7 @@ export async function GET(request: Request) {
   const limit = parsePositiveInteger(url.searchParams.get("limit"), 1, 100, 50);
   try {
     const page = await loadActionPollutionReferenceRecords(getSupabaseAdminClient(), { afterActionId: cursor, limit });
+    // Moderation records are private admin data and must not persist in browser or shared HTTP caches.
     return NextResponse.json({ status: "ok", ...page, operationId }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[Admin Moderation] Pollution reference records read failed", { operationId, message: error instanceof Error ? error.message : "Unknown error" });

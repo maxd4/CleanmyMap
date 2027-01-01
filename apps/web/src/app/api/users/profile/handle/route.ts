@@ -122,6 +122,7 @@ export async function PATCH(request: Request) {
       previousHandleExpiresAt: row.previous_handle_expires_at,
       handleChangedAt: row.handle_changed_at,
       nextChangeAt: row.next_change_at,
+    // Handle mutation responses expose the authenticated user's current lifecycle state and must not be cached.
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return mutationErrorResponse(parseMutationError(error) ?? {});

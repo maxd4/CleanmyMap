@@ -28,6 +28,7 @@ export async function GET() {
 
     return NextResponse.json({ ...result, collectionReferences, contextualCollectionReferences }, {
       headers: {
+        // Keep shared HTTP caches from extending the freshness of refreshed scientific references and collection averages.
         "Cache-Control": "no-store",
       },
     });
