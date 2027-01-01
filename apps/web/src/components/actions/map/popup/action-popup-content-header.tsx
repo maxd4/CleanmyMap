@@ -4,12 +4,13 @@ import { CompactActionHeader } from "./action-popup-content-compact-header";
 import { ActionPopupContentSignalHeader } from "./action-popup-content-signal-header";
 import { resolveActionPopupContentHeaderModel } from "./action-popup-content-header-model";
 import type { ActionPopupContentHeaderProps } from "./action-popup-content-header.types";
+import type { PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
 
 export type { ActionPopupContentHeaderProps } from "./action-popup-content-header.types";
 function resolveHeaderModel(props: Pick<
   ActionPopupContentHeaderProps,
   "score" | "scoreLoading" | "observedAt" | "actionProjection" | "displayMode" | "currentPlaceState" | "scoreScope" | "scoreUnavailable"
->) {
+> & { scoreMethod: PollutionScoreDisplayMethod }) {
   return resolveActionPopupContentHeaderModel({
     score: props.score,
     scoreLoading: props.scoreLoading,
@@ -18,6 +19,7 @@ function resolveHeaderModel(props: Pick<
     displayMode: props.displayMode,
     currentPlaceState: props.currentPlaceState ?? null,
     scoreScope: props.scoreScope ?? "global",
+    scoreMethod: props.scoreMethod,
     scoreUnavailable: props.scoreUnavailable ?? false,
   });
 }
@@ -51,6 +53,7 @@ export function ActionPopupContentHeader({
   actionProjection,
   displayMode,
   currentPlaceState = null, scoreScope = "global", scoreUnavailable = false,
+  scoreMethod = "maximum",
   scoreUnavailableReason = null,
   globalScore = null, departmentScore = null, departmentName = null,
   hasQuantifiedPollutionScore = true,
@@ -66,6 +69,7 @@ export function ActionPopupContentHeader({
       displayMode,
       currentPlaceState,
       scoreScope,
+      scoreMethod,
       scoreUnavailable,
     });
     if (compact) {

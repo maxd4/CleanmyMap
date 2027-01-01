@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { ActionMapItem } from "@/lib/actions/types";
 import type { CurrentPlaceStateMode, CurrentPlaceStateViews } from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
+import { DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD, type PollutionScoreDisplayMethod } from "./map/scores/pollution-score-scope";
 import type { RepollutionDatasetCompleteness } from "@/lib/actions/pollution/local-repollution-calibration";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
 import type { ActionsMapPresentation } from "./map-feed/map-feed.types";
@@ -25,6 +26,8 @@ export type ActionsMapCanvasStateProps = {
   sourceCompleteness: RepollutionDatasetCompleteness;
   controlledScoreScope?: PollutionScoreScope;
   onScoreScopeChange?: (scope: PollutionScoreScope) => void;
+  controlledScoreMethod?: PollutionScoreDisplayMethod;
+  onScoreMethodChange?: (method: PollutionScoreDisplayMethod) => void;
   controlledDisplayMode?: CurrentPlaceStateMode;
   onDisplayModeChange?: (mode: CurrentPlaceStateMode) => void;
 };
@@ -32,6 +35,7 @@ export type ActionsMapCanvasStateProps = {
 export function useActionsMapCanvasState({
   items, selectedActionId, compact, presentation, initialViewport, recenterViewport,
   sourceItems, sourceCompleteness, controlledScoreScope, onScoreScopeChange,
+  controlledScoreMethod, onScoreMethodChange,
   controlledDisplayMode, onDisplayModeChange,
 }: ActionsMapCanvasStateProps) {
   const isHomepagePreview = presentation === "homepage-preview";
@@ -42,11 +46,13 @@ export function useActionsMapCanvasState({
   const [predictiveHeatmapMode, setPredictiveHeatmapMode] = useState<ParisHeatmapPilotMode>("mixed");
   const plasticOriginsData = usePlasticOriginsData(!isMinimalPreview && visibleLayers.plasticOrigins);
   const [basemapMode, setBasemapMode] = useState<ShapeBasemapMode>("light");
-  const [internalDisplayMode, setInternalDisplayMode] = useState<CurrentPlaceStateMode>("projected_today");
+  const [internalDisplayMode, setInternalDisplayMode] = useState<CurrentPlaceStateMode>("observed");
+  const [internalScoreMethod, setInternalScoreMethod] = useState<PollutionScoreDisplayMethod>(DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD);
   const [internalScoreScope, setInternalScoreScope] = useState<PollutionScoreScope>("global");
   const [activePanel, setActivePanel] = useState<"filter" | "display" | "legend" | null>(null);
   const scoreScope = controlledScoreScope ?? internalScoreScope;
   const displayMode = controlledDisplayMode ?? internalDisplayMode;
+  const scoreMethod = controlledScoreMethod ?? internalScoreMethod;
   const handleDisplayModeChange = (mode: CurrentPlaceStateMode) => {
     if (controlledDisplayMode === undefined) setInternalDisplayMode(mode);
     onDisplayModeChange?.(mode);
@@ -55,6 +61,10 @@ export function useActionsMapCanvasState({
     if (controlledScoreScope === undefined) setInternalScoreScope(scope);
     onScoreScopeChange?.(scope);
   };
+  const handleScoreMethodChange = (method: PollutionScoreDisplayMethod) => {
+    if (controlledScoreMethod === undefined) setInternalScoreMethod(method);
+    onScoreMethodChange?.(method);
+  };
   const { references, isLoading: referencesLoading } = useActionPollutionScoreReferences();
   const categoryCounts = useMemo(
     () => deriveActionsMapCategoryCounts(
@@ -62,9 +72,10 @@ export function useActionsMapCanvasState({
       references,
       scoreScope,
       displayMode,
+      scoreMethod,
       referencesLoading && !references,
     ),
-    [displayMode, references, referencesLoading, scoreScope, sourceItems],
+    [displayMode, references, referencesLoading, scoreMethod, scoreScope, sourceItems],
   );
   const [displayAsOf] = useState(() => new Date());
   const currentPlaceStateViews = useMemo<CurrentPlaceStateViews[]>(
@@ -75,5 +86,31 @@ export function useActionsMapCanvasState({
   function toggleLayer(key: VisibleMapLayerKey) {
     setVisibleLayers((current) => toggleVisibleMapLayer(current, key));
   }
-  return { isHomepagePreview, isMinimalPreview, mapCenter, mapZoom, logicalRecenterViewport, visibleLayers, predictiveHeatmapMode, setPredictiveHeatmapMode, plasticOriginsData, basemapMode, setBasemapMode, activePanel, setActivePanel, scoreScope, displayMode, handleDisplayModeChange, handleScoreScopeChange, categoryCounts, currentPlaceStateViews, toggleLayer, mainItems, trashSpotterItems, selectedItem };
+  return {
+    isHomepagePreview,
+    isMinimalPreview,
+    mapCenter,
+    mapZoom,
+    logicalRecenterViewport,
+    visibleLayers,
+    predictiveHeatmapMode,
+    setPredictiveHeatmapMode,
+    plasticOriginsData,
+    basemapMode,
+    setBasemapMode,
+    activePanel,
+    setActivePanel,
+    scoreScope,
+    scoreMethod,
+    displayMode,
+    handleDisplayModeChange,
+    handleScoreScopeChange,
+    handleScoreMethodChange,
+    categoryCounts,
+    currentPlaceStateViews,
+    toggleLayer,
+    mainItems,
+    trashSpotterItems,
+    selectedItem,
+  };
 }

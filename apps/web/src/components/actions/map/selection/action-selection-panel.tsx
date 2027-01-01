@@ -7,6 +7,7 @@ import type {
   CurrentPlaceStateViews,
 } from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
+import { DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD, type PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
 import { mapItemCoordinates } from "@/lib/actions/data-contract";
 import { resolveMapPlaceStateForItem } from "../filters/actions-map-display-state";
 import { resolveActionMapGeometryViewModel } from "../layers/actions-map-geometry.utils";
@@ -21,6 +22,7 @@ type ActionSelectionPanelProps = {
   item: ActionMapItem;
   displayMode: CurrentPlaceStateMode;
   scoreScope: PollutionScoreScope;
+  scoreMethod: PollutionScoreDisplayMethod;
   currentPlaceStateViews: readonly CurrentPlaceStateViews[];
   frameOnMount?: boolean;
   onClose: () => void;
@@ -30,6 +32,7 @@ export function ActionSelectionPanel({
   item,
   displayMode,
   scoreScope,
+  scoreMethod = DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD,
   currentPlaceStateViews,
   frameOnMount = false,
   onClose,
@@ -53,6 +56,7 @@ export function ActionSelectionPanel({
     currentPlaceState,
     scoreScope,
     referencesLoading,
+    scoreMethod,
   );
 
   useEffect(() => {
@@ -120,6 +124,7 @@ export function ActionSelectionPanel({
           displayMode={displayMode}
           currentPlaceState={currentPlaceState}
           scoreScope={scoreScope}
+          scoreMethod={scoreMethod}
           wrap={false}
         />
       </div>

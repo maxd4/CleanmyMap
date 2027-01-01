@@ -1,5 +1,6 @@
 import type { CurrentPlaceState, CurrentPlaceStateMode, CurrentPlaceStateViews } from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreReferences, PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
+import type { PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
 import type { ActionMapItem } from "@/lib/actions/types";
 import { mapItemCoordinates, mapItemObservedAt, mapItemPostActionPollutionScore } from "@/lib/actions/data-contract";
 import { presentActionPollutionProjection } from "@/lib/actions/pollution/revisit-priority";
@@ -34,6 +35,7 @@ type ScoreModelInput = {
   currentPlaceStateViews: readonly CurrentPlaceStateViews[];
   displayMode: CurrentPlaceStateMode;
   scoreScope: PollutionScoreScope;
+  scoreMethod: PollutionScoreDisplayMethod;
   basemapMode: ShapeBasemapMode;
   references?: PollutionScoreReferences | null;
   referencesLoading: boolean;
@@ -43,6 +45,7 @@ type ScoreModelInput = {
 type ActionTooltipDisplayContext = {
   item: ActionMapItem;
   displayMode: CurrentPlaceStateMode;
+  scoreMethod: PollutionScoreDisplayMethod;
   isGlobal: boolean;
   currentPlaceState: CurrentPlaceState | null;
   departmentActionScore: ReturnType<typeof resolveActionPollutionScore> | null;
@@ -61,30 +64,32 @@ function resolveActionTooltipDisplay(input: ActionTooltipDisplayContext) {
 
 function resolveDisplayedActionScore(input: ActionTooltipDisplayContext) {
   if (!input.isGlobal) return input.departmentActionScore?.score;
-  if (input.currentPlaceState?.score !== null && input.currentPlaceState?.score !== undefined) return input.currentPlaceState.score;
-  if (input.displayMode === "projected_today") return input.actionProjection?.projectedPollutionScore;
-  return mapItemPostActionPollutionScore(input.item) ?? input.globalActionScore.historicalScore;
+  return input.globalActionScore.score;
 }
 
 function resolveDisplayedScoreKind(input: ActionTooltipDisplayContext) {
   if (!input.isGlobal) return input.departmentActionScore?.score === null ? "unavailable" : "measured";
-  return input.currentPlaceState?.scoreKind ?? (input.displayMode === "projected_today" ? "projected" : "measured");
+  if (input.scoreMethod !== "maximum" || input.displayMode !== "projected_today") return "measured";
+  return input.currentPlaceState?.scoreKind ?? "projected";
 }
 
 function resolveDisplayedStateLabel(input: ActionTooltipDisplayContext) {
   if (!input.isGlobal) return input.departmentActionScore?.score === null ? "Comparaison départementale indisponible" : "Score relatif départemental";
-  return input.currentPlaceState?.stateLabel ?? (input.displayMode === "projected_today" ? "Estimation de la pollution" : "Pollution observée");
+  if (input.scoreMethod !== "maximum" || input.displayMode !== "projected_today") return "Score de pollution le jour de l’action";
+  return input.currentPlaceState?.stateLabel ?? "Score projeté aujourd’hui";
 }
 
 function resolveDisplayedSource(input: ActionTooltipDisplayContext) {
   if (!input.isGlobal) return undefined;
-  return input.currentPlaceState?.source ?? (input.displayMode === "projected_today" ? "projected" : "observed");
+  if (input.scoreMethod !== "maximum" || input.displayMode !== "projected_today") return "historical";
+  return input.currentPlaceState?.source ?? "projected";
 }
 
 function resolveActionTooltipReading({
   item,
   displayMode,
   scoreScope,
+  scoreMethod,
   currentPlaceState,
   globalActionScore,
   departmentActionScore,
@@ -95,6 +100,7 @@ function resolveActionTooltipReading({
   item: ActionMapItem;
   displayMode: CurrentPlaceStateMode;
   scoreScope: PollutionScoreScope;
+  scoreMethod: PollutionScoreDisplayMethod;
   currentPlaceState: CurrentPlaceState | null;
   globalActionScore: ReturnType<typeof resolveActionPollutionScore> | null;
   departmentActionScore: ReturnType<typeof resolveActionPollutionScore> | null;
@@ -109,6 +115,7 @@ function resolveActionTooltipReading({
   const display = resolveActionTooltipDisplay({
     item,
     displayMode,
+    scoreMethod,
     isGlobal,
     currentPlaceState,
     departmentActionScore,
@@ -117,6 +124,7 @@ function resolveActionTooltipReading({
   });
   const colorReason = resolveActionColorReason(item, references, {
     scoreScope,
+    scoreMethod,
     displayMode,
     currentPlaceState,
     referencesLoading,
@@ -166,20 +174,21 @@ export function resolveShapeLayerScoreModel(input: ScoreModelInput) {
     currentPlaceStateViews,
     displayMode,
     scoreScope,
+    scoreMethod,
     basemapMode,
     references,
     referencesLoading,
     now,
   } = input;
   const currentPlaceState = resolveMapPlaceStateForItem(currentPlaceStateViews, item, displayMode);
-  const color = resolvePointColor(item, references, now, displayMode, currentPlaceState, scoreScope, referencesLoading && !references);
-  const pollutionCategory = resolveShapePollutionCategory(resolvePointPollutionScore(item, references, now, displayMode, currentPlaceState, scoreScope));
+  const color = resolvePointColor(item, references, now, displayMode, currentPlaceState, scoreScope, referencesLoading && !references, scoreMethod);
+  const pollutionCategory = resolveShapePollutionCategory(resolvePointPollutionScore(item, references, now, displayMode, currentPlaceState, scoreScope, scoreMethod));
   const displayColor = resolveShapeDisplayColor({ pollutionCategory, baseColor: color, basemapMode });
   const globalActionScore = isActionMapItem(item)
-    ? resolveActionPollutionScore(item, references, { scope: "global", now, displayMode, currentPlaceState })
+    ? resolveActionPollutionScore(item, references, { scope: "global", now, displayMode, currentPlaceState, method: scoreMethod })
     : null;
   const departmentActionScore = isActionMapItem(item)
-    ? resolveActionPollutionScore(item, references, { scope: "department" })
+    ? resolveActionPollutionScore(item, references, { scope: "department", method: scoreMethod })
     : null;
   const observedAt = mapItemObservedAt(item);
   const actionProjection = isActionMapItem(item) && observedAt && scoreScope === "global" && globalActionScore?.historicalScore != null
@@ -197,6 +206,7 @@ export function resolveShapeLayerScoreModel(input: ScoreModelInput) {
     actionTooltipReading: resolveActionTooltipReading({
       item,
       displayMode,
+      scoreMethod,
       scoreScope,
       currentPlaceState,
       globalActionScore,
@@ -219,6 +229,7 @@ type GeometryModelInput = {
   currentPlaceStateViews: readonly CurrentPlaceStateViews[];
   displayMode: CurrentPlaceStateMode;
   scoreScope: PollutionScoreScope;
+  scoreMethod: PollutionScoreDisplayMethod;
   references?: PollutionScoreReferences | null;
   referencesLoading: boolean;
   now: Date;
@@ -244,6 +255,7 @@ export function resolveShapeLayerGeometryModel(input: GeometryModelInput) {
     currentPlaceStateViews,
     displayMode,
     scoreScope,
+    scoreMethod,
     references,
     referencesLoading,
     now,
@@ -264,7 +276,17 @@ export function resolveShapeLayerGeometryModel(input: GeometryModelInput) {
     if (targetPositions.length > 1) fitActionGeometryBounds(map, targetPositions);
   };
   const resolveCurrentPlaceStateForItem = (targetItem: ActionMapItem) => resolveMapPlaceStateForItem(currentPlaceStateViews, targetItem, displayMode);
-  const resolveColorForItem = (targetItem: ActionMapItem) => resolvePointColor(targetItem, references, now, displayMode, resolveCurrentPlaceStateForItem(targetItem), scoreScope, referencesLoading && !references);
+  const resolveColorForItem = (targetItem: ActionMapItem) =>
+    resolvePointColor(
+      targetItem,
+      references,
+      now,
+      displayMode,
+      resolveCurrentPlaceStateForItem(targetItem),
+      scoreScope,
+      referencesLoading && !references,
+      scoreMethod,
+    );
   return {
     coords: mapItemCoordinates(item),
     renderStyle: resolveGeometryRenderStyle(geometry),

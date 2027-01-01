@@ -8,6 +8,7 @@ import type {
 } from "@/lib/actions/pollution/current-place-state";
 import type { CorridorHistory } from "@/lib/actions/pollution/corridor-history";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
+import type { PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
 import { CorridorPopupContent } from "./corridor-popup-content";
 import { SingleActionPopupContent } from "./action-popup-content-single";
 
@@ -24,6 +25,7 @@ type ActionPopupContentProps = {
   displayMode?: CurrentPlaceStateMode;
   currentPlaceState?: CurrentPlaceState | null;
   scoreScope?: PollutionScoreScope;
+  scoreMethod?: PollutionScoreDisplayMethod;
   resolveCurrentPlaceStateForItem?: (
     item: ActionMapItem,
   ) => CurrentPlaceState | null;

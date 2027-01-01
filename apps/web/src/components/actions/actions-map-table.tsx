@@ -16,6 +16,7 @@ import { ACTION_COLOR_REASON_LABELS, classifyPollutionColor, resolveActionColorR
 import { useActionPollutionScoreReferences } from"./map/scores/action-pollution-score-references-context";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import type { CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
+import type { PollutionScoreDisplayMethod } from "./map/scores/pollution-score-scope";
 import { ACTION_CONTEXT_PRESENTATIONS } from "@/lib/actions/action-context";
 
 function formatDate(value: string | null): string {
@@ -36,6 +37,7 @@ type ActionsMapTableProps = {
   onSelectAction?: (actionId: string) => void;
   scoreScope?: PollutionScoreScope;
   displayMode?: CurrentPlaceStateMode;
+  scoreMethod?: PollutionScoreDisplayMethod;
   headerAction?: ReactNode;
   description?: string;
   dataLoading?: boolean;
@@ -79,6 +81,7 @@ function ActionsMapTableRow({
   referencesLoading,
   scoreScope,
   displayMode,
+  scoreMethod,
   onSelectAction,
 }: {
   item: ActionMapItem;
@@ -88,11 +91,12 @@ function ActionsMapTableRow({
   referencesLoading: boolean;
   scoreScope: PollutionScoreScope;
   displayMode: CurrentPlaceStateMode;
+  scoreMethod?: PollutionScoreDisplayMethod;
   onSelectAction?: (actionId: string) => void;
 }) {
   const drawing = mapItemDrawing(item);
   const geometry = getGeometryPresentation(item);
-  const resolutionOptions = { scoreScope, displayMode, referencesLoading };
+  const resolutionOptions = { scoreScope, displayMode, scoreMethod, referencesLoading };
   const pollutionCategory = classifyPollutionColor(item, references, resolutionOptions);
   const colorReason = resolveActionColorReason(item, references, resolutionOptions);
   const contextPresentation = ACTION_CONTEXT_PRESENTATIONS[item.contract?.metadata.actionContext ?? "unknown"];
@@ -118,6 +122,7 @@ function ActionsMapTableBody({
   referencesLoading,
   scoreScope,
   displayMode,
+  scoreMethod,
   onSelectAction,
 }: {
   items: ActionMapItem[];
@@ -127,9 +132,10 @@ function ActionsMapTableBody({
   referencesLoading: boolean;
   scoreScope: PollutionScoreScope;
   displayMode: CurrentPlaceStateMode;
+  scoreMethod?: PollutionScoreDisplayMethod;
   onSelectAction?: (actionId: string) => void;
 }) {
-  return <tbody>{items.map((item) => <ActionsMapTableRow key={item.id} item={item} selectedActionId={selectedActionId} selectedRowRef={selectedRowRef} references={references} referencesLoading={referencesLoading} scoreScope={scoreScope} displayMode={displayMode} onSelectAction={onSelectAction} />)}</tbody>;
+  return <tbody>{items.map((item) => <ActionsMapTableRow key={item.id} item={item} selectedActionId={selectedActionId} selectedRowRef={selectedRowRef} references={references} referencesLoading={referencesLoading} scoreScope={scoreScope} displayMode={displayMode} scoreMethod={scoreMethod} onSelectAction={onSelectAction} />)}</tbody>;
 }
 
 function HiddenActionsJournal({ onOpen }: { onOpen: () => void }) {
@@ -185,6 +191,7 @@ type ActionsMapTableContentProps = {
   referencesLoading: boolean;
   scoreScope: PollutionScoreScope;
   displayMode: CurrentPlaceStateMode;
+  scoreMethod?: PollutionScoreDisplayMethod;
   onSelectAction?: (actionId: string) => void;
   onOpen: () => void;
   onShowMore: () => void;
@@ -219,7 +226,7 @@ function ActionsMapTableContent(props: ActionsMapTableContentProps) {
               <th scope="col" className="cmm-data-table__end">Action</th>
             </tr>
           </thead>
-          <ActionsMapTableBody items={props.visibleItems} selectedActionId={props.selectedActionId} selectedRowRef={props.selectedRowRef} references={props.references} referencesLoading={props.referencesLoading} scoreScope={props.scoreScope} displayMode={props.displayMode} onSelectAction={props.onSelectAction} />
+          <ActionsMapTableBody items={props.visibleItems} selectedActionId={props.selectedActionId} selectedRowRef={props.selectedRowRef} references={props.references} referencesLoading={props.referencesLoading} scoreScope={props.scoreScope} displayMode={props.displayMode} scoreMethod={props.scoreMethod} onSelectAction={props.onSelectAction} />
         </table>
       </div>
       <ActionsMapTableFooter
@@ -240,7 +247,8 @@ export function ActionsMapTable({
   selectedActionId = null,
   onSelectAction,
   scoreScope = "global",
-  displayMode = "projected_today",
+  displayMode = "observed",
+  scoreMethod,
   headerAction,
   description,
   dataLoading = false,
@@ -312,6 +320,7 @@ export function ActionsMapTable({
         referencesLoading={referencesLoading}
         scoreScope={scoreScope}
         displayMode={displayMode}
+        scoreMethod={scoreMethod}
         onSelectAction={onSelectAction}
         onOpen={() => { setIsManuallyVisible(true); setVisibleCount(ACTIONS_BATCH_SIZE); }}
         onShowMore={() => setVisibleCount((current) => Math.min(current + ACTIONS_BATCH_SIZE, orderedItems.length))}

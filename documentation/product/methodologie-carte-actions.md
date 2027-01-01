@@ -1298,7 +1298,48 @@ préserve les écarts entre paliers au dézoom et s'applique de manière identiq
 `OperationalRouteLayers`. La sélection ajoute un halo distinct du poids métier
 et ne modifie jamais le nombre de participants représenté.
 
-## 11. Lecture recommandée dans les tooltips et popups
+## 11. Contrat d'affichage du score et méthodes
+
+La lecture par défaut est **Score de pollution le jour de l'action**. Elle
+représente le score historique calculé depuis les collectes admissibles de
+cette action. Une mesure post-action réelle, lorsqu'elle existe, reste une
+observation distincte et ne réécrit pas ce score historique.
+
+Le contrôle exclusif **Coloration par score** propose quatre méthodes :
+
+| Méthode | Calcul d'affichage | Temporalité |
+| --- | --- | --- |
+| Maximum (défaut) | maximum des composantes historiques disponibles | historique, ou projection volontaire avec référence globale |
+| Moyenne | moyenne arithmétique des composantes Déchets et Mégots, seulement si les deux sont disponibles | historique |
+| Mégots | composante historique Mégots | historique |
+| Déchets | composante historique Déchets | historique |
+
+Une composante absente reste indisponible; elle n'est jamais convertie en
+zéro. La projection est proposée par une case **Score projeté aujourd'hui**,
+décochée par défaut. Elle est applicable seulement pour Maximum avec la
+référence globale. Changer de méthode ou choisir la référence départementale
+rend la case inapplicable et conserve son choix jusqu'au retour au contexte
+compatible. Les méthodes et références supplémentaires restent historiques.
+
+La projection conserve le modèle canonique :
+
+```text
+T80(S) = 28 + 152 × (1 − S / 100)² jours
+P(t) = S_post + (S − S_post) × (1 − exp(−ln(5) × t / T80(S)))
+```
+
+`S_post = 0` est l'hypothèse de base du modèle lorsqu'aucune mesure réelle
+post-action n'existe; cette valeur n'est jamais présentée comme une mesure. Par
+exemple, avec `S = 80`, `T80 = 28 + 152 × 0,2² = 34,08 jours`. À `t = 30`
+jours et `S_post = 0`, `P ≈ 80 × (1 − exp(−ln(5) × 30 / 34,08)) ≈ 60,6 %`.
+Le score historique reste `80 %`.
+
+En mode projeté, une observation quantitative admissible plus récente remplace
+la projection. Le rendu reprend son statut, sa date et sa provenance; il ne la
+présente pas comme une projection. Cette priorité ne change ni les mesures
+persistées, ni les scores historiques, ni les références ou calibrations.
+
+## 12. Lecture recommandée dans les tooltips et popups
 
 Une action doit distinguer explicitement les informations historiques et projetées.
 
@@ -1311,7 +1352,7 @@ Exemple :
 
 Le score projeté ne doit jamais être présenté comme une observation actuelle.
 
-## 12. Limites du modèle
+## 13. Limites du modèle
 
 La projection actuelle ne connaît pas nécessairement :
 
@@ -1328,7 +1369,7 @@ Elle doit donc être comprise comme une aide à la priorisation et à la revisit
 
 Trash Spotter reste la source opérationnelle des signalements de pollution actuellement observée.
 
-## 13. Évaluation du modèle
+## 14. Évaluation du modèle
 
 Le dataset réel actuel contient 5 actions réparties sur 5 lieux différents. Il n'existe donc pas encore de répétition temporelle suffisante pour mesurer sérieusement une erreur globale, valider empiriquement la projection ou recalibrer ses constantes.
 

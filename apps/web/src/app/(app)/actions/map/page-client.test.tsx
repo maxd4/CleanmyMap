@@ -130,13 +130,15 @@ type FeedRequest = {
   enabled: boolean;
   viewport: typeof FALLBACK_VIEWPORT | null;
   scoreScope: "global";
-  displayMode: "projected_today";
+  displayMode: "observed";
+  scoreMethod: "maximum";
 };
 type FeedContentProps = {
   initialViewportError: Error | null;
   onRetryInitialViewport: () => unknown;
   scoreScope: "global";
-  displayMode: "projected_today";
+  displayMode: "observed";
+  scoreMethod: "maximum";
   initialViewport: typeof FALLBACK_VIEWPORT | null;
   onViewportInteraction: () => unknown;
   selectedActionId?: string | null;
@@ -243,13 +245,15 @@ describe("ActionsMapPageClient initial viewport contract", () => {
       enabled: false,
       viewport: null,
       scoreScope: "global",
-      displayMode: "projected_today",
+      displayMode: "observed",
+      scoreMethod: "maximum",
     }));
     expect(feedContentProps).toEqual(expect.objectContaining({
       initialViewportError: resolverError,
       onRetryInitialViewport: retryInitialViewport,
       scoreScope: "global",
-      displayMode: "projected_today",
+      displayMode: "observed",
+      scoreMethod: "maximum",
     }));
   });
 
@@ -263,7 +267,8 @@ describe("ActionsMapPageClient initial viewport contract", () => {
       enabled: true,
       viewport: FALLBACK_VIEWPORT,
       scoreScope: "global",
-      displayMode: "projected_today",
+      displayMode: "observed",
+      scoreMethod: "maximum",
     }));
     if (!feedRequest.viewport) throw new Error("Expected the map feed viewport to be resolved");
     expect(feedRequest.viewport.center).not.toEqual([0, 0]);
@@ -278,7 +283,7 @@ describe("ActionsMapPageClient initial viewport contract", () => {
     const markup = renderPage();
 
     expect(markup.match(/<h1\b/g) ?? []).toHaveLength(0);
-    expect(markup).toContain("Mode projection actif.");
+    expect(markup).toContain("Score de pollution le jour de l’action actif.");
   });
 
   it("keeps manual viewport interaction as the consumer priority", () => {

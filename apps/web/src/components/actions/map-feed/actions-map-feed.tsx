@@ -57,6 +57,8 @@ type ActionsMapFeedContentProps = {
   onScoreScopeChange?: ActionsMapFeedProps["onScoreScopeChange"];
   displayMode?: ActionsMapFeedProps["displayMode"];
   onDisplayModeChange?: ActionsMapFeedProps["onDisplayModeChange"];
+  scoreMethod?: ActionsMapFeedProps["scoreMethod"];
+  onScoreMethodChange?: ActionsMapFeedProps["onScoreMethodChange"];
   filters?: ActionsMapFilters;
   onZoneQueryChange?: (zoneQuery: string) => void;
   onDateScopeChange?: (dateScope: ActionsMapDateScope) => void;
@@ -211,8 +213,10 @@ function ActionsMapFeedFrame({
   onRetryInitialViewport,
   scoreScope = "global",
   onScoreScopeChange,
-  displayMode = "projected_today",
+  displayMode = "observed",
   onDisplayModeChange,
+  scoreMethod,
+  onScoreMethodChange,
   filters,
   onZoneQueryChange,
   onDateScopeChange,
@@ -265,6 +269,8 @@ function ActionsMapFeedFrame({
     onScoreScopeChange,
     displayMode,
     onDisplayModeChange,
+    scoreMethod,
+    onScoreMethodChange,
     filters,
     onZoneQueryChange,
     onDateScopeChange,
@@ -315,8 +321,10 @@ function ActionsMapFeedWithReferences({
   onViewportChange,
   scoreScope = "global",
   onScoreScopeChange,
-  displayMode = "projected_today",
+  displayMode = "observed",
   onDisplayModeChange,
+  scoreMethod,
+  onScoreMethodChange,
 }: ActionsMapFeedProps) {
   const {
     viewport: mapViewport,
@@ -354,6 +362,7 @@ function ActionsMapFeedWithReferences({
     enabled: isInitialViewportResolved && hasInitialPublicActions && !initialViewportError,
     scoreScope,
     displayMode,
+    scoreMethod,
   });
 
   return (
@@ -383,6 +392,8 @@ function ActionsMapFeedWithReferences({
       onScoreScopeChange={onScoreScopeChange}
       displayMode={displayMode}
       onDisplayModeChange={onDisplayModeChange}
+      scoreMethod={scoreMethod}
+      onScoreMethodChange={onScoreMethodChange}
     />
   );
 }

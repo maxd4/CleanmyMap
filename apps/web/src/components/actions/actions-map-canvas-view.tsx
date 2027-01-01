@@ -6,6 +6,7 @@ import { LayerGroup, MapContainer, TileLayer, useMap } from "react-leaflet";
 import type { ActionMapItem } from "@/lib/actions/types";
 import type { CurrentPlaceStateMode, CurrentPlaceStateViews } from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
+import type { PollutionScoreDisplayMethod } from "./map/scores/pollution-score-scope";
 import type { MapViewportState } from "@/lib/geo/map-viewport";
 import type { ActionsMapDateScope, ActionsMapFilters } from "./map/filters/actions-map-filters.utils";
 import type { MarkerCategory } from "./map-marker-categories";
@@ -16,7 +17,7 @@ import { MapControls } from "./map/controls/map-controls";
 import { ActionSelectionPanel } from "./map/selection/action-selection-panel";
 import { MapScoreScopeControl } from "./map/controls/map-score-scope-control";
 import { MapGeometryLegend } from "./map/layers/map-geometry-legend";
-import { ACTIONS_MAP_DISPLAY_MODE_OPTIONS } from "./map/filters/actions-map-display-mode";
+import { ACTIONS_MAP_SCORE_METHODS, isMapProjectionAvailable } from "./map/filters/actions-map-display-mode";
 import { ActionsMapFilterControls } from "./map/filters/actions-map-filter-controls";
 import { SignalementMarkers, ShapeLayers, InfrastructureMarkers, TrashSpotterMarkers, PlasticOriginsLayer } from "./map/layers/map-layers";
 import { CARTO_BASEMAPS } from "@/components/maps/basemaps";
@@ -53,6 +54,8 @@ type ActionsMapCanvasControlsProps = {
   onScoreScopeChange: (scope: PollutionScoreScope) => void;
   displayMode: CurrentPlaceStateMode;
   onDisplayModeChange: (mode: CurrentPlaceStateMode) => void;
+  scoreMethod: PollutionScoreDisplayMethod;
+  onScoreMethodChange: (method: PollutionScoreDisplayMethod) => void;
   visibleLayers: VisibleMapLayers;
   toggleLayer: (key: VisibleMapLayerKey) => void;
   layerButtonClasses: { active: string; inactive: string };
@@ -63,11 +66,34 @@ type ActionsMapCanvasControlsProps = {
   setPredictiveHeatmapMode: (mode: ParisHeatmapPilotMode) => void;
 };
 
+function resolveProjectionHelpText(
+  locale: "fr" | "en",
+  projectionAvailable: boolean,
+  displayMode: CurrentPlaceStateMode,
+): string {
+  if (!projectionAvailable) {
+    return locale === "en"
+      ? "Projection is available only with Global reference and Maximum. The selected preference is kept. Effective display: action-day historical score."
+      : "La projection est disponible uniquement avec la référence Globale et Maximum. Le choix reste mémorisé. Affichage effectif : score historique le jour de l’action.";
+  }
+  if (displayMode === "projected_today") {
+    return locale === "en"
+      ? "Estimated from the action and available history; a later eligible observation takes precedence."
+      : "Estimation à partir de l’action et de l’historique disponible ; une observation admissible plus récente prévaut.";
+  }
+  return locale === "en"
+    ? "Historical score calculated from this action’s collection."
+    : "Score historique calculé à partir des collectes de cette action.";
+}
+
 function ActionsMapCanvasDisplayPanel({
+  locale = "fr",
   scoreScope,
   onScoreScopeChange,
   displayMode,
   onDisplayModeChange,
+  scoreMethod,
+  onScoreMethodChange,
   visibleLayers,
   toggleLayer,
   layerButtonClasses,
@@ -90,7 +116,7 @@ function ActionsMapCanvasDisplayPanel({
       <div className="space-y-4">
         <div className="space-y-2">
           <p className="text-sm font-semibold text-slate-900">Référence du score</p>
-          <MapScoreScopeControl value={scoreScope} onChange={onScoreScopeChange} />
+          <MapScoreScopeControl value={scoreScope} onChange={onScoreScopeChange} locale={locale} />
         </div>
         {!PLASTIC_ORIGINS_LAYER_ENABLED ? (
           <div className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" role="note">
@@ -117,18 +143,64 @@ function ActionsMapCanvasDisplayPanel({
             ) : null}
           </div>
         ) : null}
-        {scoreScope === "global" ? (
-          <div className="space-y-2" role="group" aria-label="Mode temporel du score global">
-            <p className="text-sm font-semibold text-slate-900">Période du score</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {ACTIONS_MAP_DISPLAY_MODE_OPTIONS.map((option) => (
-                <button key={option.value} type="button" className={["min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50", displayMode === option.value ? "border-sky-800 bg-sky-800 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"].join(" ")} aria-pressed={displayMode === option.value} onClick={() => onDisplayModeChange(option.value)}>
-                  {option.label}
-                </button>
-              ))}
-            </div>
+        <fieldset className="space-y-2" aria-describedby="actions-map-score-method-help">
+          <legend className="text-sm font-semibold text-slate-900">{locale === "en" ? "Color by score" : "Coloration par score"}</legend>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label={locale === "en" ? "Score coloring method" : "Méthode de coloration du score"}>
+            {ACTIONS_MAP_SCORE_METHODS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={[
+                  "min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50",
+                  scoreMethod === option.value
+                    ? "border-sky-800 bg-sky-800 text-white"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                ].join(" ")}
+                aria-pressed={scoreMethod === option.value}
+                onClick={() => onScoreMethodChange(option.value)}
+              >
+                {option.label[locale]}
+              </button>
+            ))}
           </div>
-        ) : null}
+          <p id="actions-map-score-method-help" className="text-xs text-slate-600">
+            {locale === "en" ? "Average requires both component scores. Missing values are never counted as zero." : "La moyenne exige les deux composantes disponibles. Une donnée absente ne vaut jamais zéro."}
+          </p>
+        </fieldset>
+        <div className="space-y-2">
+          <label className={["flex min-h-11 items-start gap-3 rounded-xl border px-3 py-2 text-sm font-semibold", isMapProjectionAvailable(scoreScope, scoreMethod) ? "border-slate-200 bg-white text-slate-800" : "border-slate-200 bg-slate-100 text-slate-500"].join(" ")}>
+            <input
+              type="checkbox"
+              className="mt-0.5 h-5 w-5 shrink-0 accent-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+              checked={displayMode === "projected_today"}
+              disabled={!isMapProjectionAvailable(scoreScope, scoreMethod)}
+              aria-describedby="actions-map-projection-help"
+              onChange={(event) => onDisplayModeChange(event.currentTarget.checked ? "projected_today" : "observed")}
+            />
+            <span>{locale === "en" ? "Projected score today" : "Score projeté aujourd’hui"}</span>
+          </label>
+          <p id="actions-map-projection-help" className="text-xs text-slate-600" role="status" aria-live="polite">
+            {resolveProjectionHelpText(locale, isMapProjectionAvailable(scoreScope, scoreMethod), displayMode)}
+          </p>
+          <p className="text-xs font-semibold text-slate-700" aria-live="polite">
+            {locale === "en" ? "Effective display" : "Affichage effectif"}: {ACTIONS_MAP_SCORE_METHODS.find((option) => option.value === scoreMethod)?.label[locale]} ·{" "}
+            {scoreScope === "global"
+              ? locale === "en"
+                ? "Global reference"
+                : "Référence globale"
+              : locale === "en"
+                ? "Department reference"
+                : "Référence départementale"} ·{" "}
+            {isMapProjectionAvailable(scoreScope, scoreMethod) &&
+            displayMode === "projected_today"
+              ? locale === "en"
+                ? "Projected today"
+                : "Projection aujourd’hui"
+              : locale === "en"
+                ? "Action day"
+                : "Jour de l’action"}
+          </p>
+        </div>
         {visibleLayers.predictiveHeatmap ? (
           <div className="space-y-2" role="group" aria-label="Mode de la heatmap prédictive">
             <p className="text-sm font-semibold text-slate-900">Type de pollution prédite</p>
@@ -212,12 +284,13 @@ function ActionsMapCanvasControls(props: ActionsMapCanvasControlsProps) {
           <ActionsMapFilterControls filters={filters!} categoryCounts={categoryCounts} onZoneQueryChange={onZoneQueryChange!} onDateScopeChange={onDateScopeChange!} onCategoryToggle={onCategoryToggle!} onContextFilterChange={onContextFilterChange!} onPloggingOnlyChange={onPloggingOnlyChange!} onReset={onResetFilters!} />
         </div>
       ) : null}
-      {!isMinimalPreview && activePanel === "display" ? <ActionsMapCanvasDisplayPanel {...displayPanelProps} /> : null}
+      {!isMinimalPreview && activePanel === "display" ? <ActionsMapCanvasDisplayPanel {...displayPanelProps} locale={locale} /> : null}
       {!isMinimalPreview && activePanel === "legend" ? (
         <div id="actions-map-legend-panel" className="absolute left-3 right-3 top-28 z-[1000] max-h-[calc(100%-8rem)] overflow-y-auto sm:left-auto sm:right-3 sm:top-16 sm:max-h-[calc(100%-5rem)]" role="region" aria-label="Légende de la carte">
           <MapGeometryLegend
             scoreScope={displayPanelProps.scoreScope}
             displayMode={displayPanelProps.displayMode}
+            scoreMethod={displayPanelProps.scoreMethod}
             worldViewEnabled={displayPanelProps.worldViewEnabled}
             onWorldViewToggle={displayPanelProps.onWorldViewToggle}
             locale={locale}
@@ -271,6 +344,7 @@ export type ActionsMapCanvasViewProps = {
   frameSelectedActionId: string | null;
   displayMode: CurrentPlaceStateMode;
   scoreScope: PollutionScoreScope;
+  scoreMethod: PollutionScoreDisplayMethod;
   isEmerald: boolean;
   plasticOriginsData: PlasticOriginsDataState;
   predictiveHeatmapMode: ParisHeatmapPilotMode;
@@ -309,6 +383,7 @@ export function ActionsMapCanvasView({
   frameSelectedActionId,
   displayMode,
   scoreScope,
+  scoreMethod,
   isEmerald,
   plasticOriginsData,
   predictiveHeatmapMode,
@@ -354,13 +429,13 @@ export function ActionsMapCanvasView({
         {!isMinimalPreview ? <MapControls center={logicalRecenterViewport.center} zoom={logicalRecenterViewport.zoom} variant="immersive" tone={tone} position="right" /> : null}
         <TileLayer attribution={CARTO_BASEMAPS[isMinimalPreview ? "light" : basemapMode].attribution} url={CARTO_BASEMAPS[isMinimalPreview ? "light" : basemapMode].url} crossOrigin="anonymous" />
         <LayerGroup>
-          <SignalementMarkers items={mainItems} visible={visibleLayers.points} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} basemapMode={basemapMode} />
-          <ShapeLayers items={mainItems} visible={visibleLayers.shapes} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} />
+          <SignalementMarkers items={mainItems} visible={visibleLayers.points} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} scoreMethod={scoreMethod} basemapMode={basemapMode} />
+          <ShapeLayers items={mainItems} visible={visibleLayers.shapes} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} scoreMethod={scoreMethod} />
           {!isMinimalPreview ? <><InfrastructureMarkers items={mainItems} visible={visibleLayers.infrastructure} selectedActionId={selectedActionId} onSelectAction={onSelectAction} /><TrashSpotterMarkers items={trashSpotterItems} visible={visibleLayers.trashSpotter} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} /></> : null}
           {!isMinimalPreview ? <PlasticOriginsLayer dataset={plasticOriginsData.data} visible={visibleLayers.plasticOrigins && PLASTIC_ORIGINS_LAYER_ENABLED} /> : null}
           {!isMinimalPreview && visibleLayers.predictiveHeatmap ? <DeferredParisHeatmapPilotLayer visible mode={predictiveHeatmapMode} /> : null}
         </LayerGroup>
-        {!isMinimalPreview && selectedItem && onClearSelection ? <ActionSelectionPanel item={selectedItem} displayMode={displayMode} scoreScope={scoreScope} currentPlaceStateViews={currentPlaceStateViews} frameOnMount={frameSelectedActionId === selectedItem.id} onClose={onClearSelection} /> : null}
+        {!isMinimalPreview && selectedItem && onClearSelection ? <ActionSelectionPanel item={selectedItem} displayMode={displayMode} scoreScope={scoreScope} scoreMethod={scoreMethod} currentPlaceStateViews={currentPlaceStateViews} frameOnMount={frameSelectedActionId === selectedItem.id} onClose={onClearSelection} /> : null}
         <ActionsMapCanvasStyles isEmerald={isEmerald} />
       </MapContainer>
     </div>

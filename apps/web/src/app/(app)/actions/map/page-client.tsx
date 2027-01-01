@@ -9,6 +9,7 @@ import { ActionsMapTable } from "@/components/actions/actions-map-table";
 import { CmmButton } from "@/components/ui/cmm-button";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import type { CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
+import { DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD, type PollutionScoreDisplayMethod } from "@/components/actions/map/scores/pollution-score-scope";
 import { useActionsMapFilters } from "@/components/actions/map/filters/use-actions-map-filters";
 import type { MarkerCategory } from "@/components/actions/map-marker-categories";
 import type { ActionContextFilter } from "@/lib/actions/action-context";
@@ -58,8 +59,45 @@ function useActionsMapSelectionHandlers({ router, pathname, searchParams, reques
   return { handleSelectAction, handleDateScopeChange, handleZoneQueryChange, handleContextFilterChange, handlePloggingOnlyChange, handleCategoryToggle, handleResetFilters, clearSelection, updateSelectionUrl };
 }
 
-function useActionsMapPageData({ filters, requestedActionId, mapViewport, isInitialViewportResolved, hasInitialPublicActions, initialViewportError, scoreScope, displayMode }: { filters: ReturnType<typeof useActionsMapFilters>["filters"]; requestedActionId: string | null; mapViewport: ReturnType<typeof useActionsMapViewport>["viewport"]; isInitialViewportResolved: boolean; hasInitialPublicActions: boolean; initialViewportError: Error | null; scoreScope: PollutionScoreScope; displayMode: CurrentPlaceStateMode }) {
-  const mapFeedData = useMapFeedData({ types: "all", days: filters.days, dateScope: filters.dateScope, statusFilter: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.statusFilter, impactFilter: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.impactFilter, qualityMin: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.qualityMin, zoneQuery: filters.zoneQuery, contextFilter: filters.contextFilter, ploggingOnly: filters.ploggingOnly, visibleCategories: filters.visibleCategories, limit: 300, viewport: mapViewport, enabled: isInitialViewportResolved && hasInitialPublicActions && !initialViewportError, scoreScope, displayMode });
+function useActionsMapPageData({
+  filters,
+  requestedActionId,
+  mapViewport,
+  isInitialViewportResolved,
+  hasInitialPublicActions,
+  initialViewportError,
+  scoreScope,
+  displayMode,
+  scoreMethod,
+}: {
+  filters: ReturnType<typeof useActionsMapFilters>["filters"];
+  requestedActionId: string | null;
+  mapViewport: ReturnType<typeof useActionsMapViewport>["viewport"];
+  isInitialViewportResolved: boolean;
+  hasInitialPublicActions: boolean;
+  initialViewportError: Error | null;
+  scoreScope: PollutionScoreScope;
+  displayMode: CurrentPlaceStateMode;
+  scoreMethod: PollutionScoreDisplayMethod;
+}) {
+  const mapFeedData = useMapFeedData({
+    types: "all",
+    days: filters.days,
+    dateScope: filters.dateScope,
+    statusFilter: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.statusFilter,
+    impactFilter: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.impactFilter,
+    qualityMin: ACTIONS_MAP_PUBLIC_FEED_DEFAULTS.qualityMin,
+    zoneQuery: filters.zoneQuery,
+    contextFilter: filters.contextFilter,
+    ploggingOnly: filters.ploggingOnly,
+    visibleCategories: filters.visibleCategories,
+    limit: 300,
+    viewport: mapViewport,
+    enabled: isInitialViewportResolved && hasInitialPublicActions && !initialViewportError,
+    scoreScope,
+    displayMode,
+    scoreMethod,
+  });
   const loadedItems = useMemo(() => mapFeedData.allItems ?? [], [mapFeedData.allItems]);
   const knownSelectedAction = useMemo(() => requestedActionId ? loadedItems.find((item) => item.id === requestedActionId) ?? null : null, [loadedItems, requestedActionId]);
   const selectedActionLoad = useMapActionById(requestedActionId, knownSelectedAction);
@@ -82,7 +120,8 @@ function useActionsMapPageModel() {
   const filterControls = useActionsMapFilters(getActionsMapCurrentYearDays());
   const { filters } = filterControls;
   const [scoreScope, setScoreScope] = useState<PollutionScoreScope>("global");
-  const [displayMode, setDisplayMode] = useState<CurrentPlaceStateMode>("projected_today");
+  const [displayMode, setDisplayMode] = useState<CurrentPlaceStateMode>("observed");
+  const [scoreMethod, setScoreMethod] = useState<PollutionScoreDisplayMethod>(DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD);
   const {
     viewport: mapViewport,
     territoryReference,
@@ -105,7 +144,24 @@ function useActionsMapPageModel() {
   }, [handleManualViewportInteraction]);
   const { handleSelectAction, handleDateScopeChange, handleZoneQueryChange, handleContextFilterChange, handlePloggingOnlyChange, handleCategoryToggle, handleResetFilters, clearSelection } = useActionsMapSelectionHandlers({ router, pathname, searchParams, requestedActionId, filterControls });
 
-  const { mapFeedDataForView, selectedActionLoad, knownSelectedAction, filteredMapItems, visibleCount, loadedCount } = useActionsMapPageData({ filters, requestedActionId, mapViewport, isInitialViewportResolved, hasInitialPublicActions, initialViewportError, scoreScope, displayMode });
+  const {
+    mapFeedDataForView,
+    selectedActionLoad,
+    knownSelectedAction,
+    filteredMapItems,
+    visibleCount,
+    loadedCount,
+  } = useActionsMapPageData({
+    filters,
+    requestedActionId,
+    mapViewport,
+    isInitialViewportResolved,
+    hasInitialPublicActions,
+    initialViewportError,
+    scoreScope,
+    displayMode,
+    scoreMethod,
+  });
 
   const isViewUnavailable = Boolean(initialViewportError || (mapFeedDataForView.error && loadedCount === 0));
   const isViewLoading = !isViewUnavailable && (!isInitialViewportResolved || (mapFeedDataForView.isLoading && loadedCount === 0));
@@ -113,7 +169,7 @@ function useActionsMapPageModel() {
     scoreScope === "department"
       ? "Comparaison départementale active."
       : displayMode === "observed"
-        ? "Mode observation actif."
+        ? "Score de pollution le jour de l’action actif."
         : "Mode projection actif.";
 
   return {
@@ -123,6 +179,8 @@ function useActionsMapPageModel() {
     setScoreScope,
     displayMode,
     setDisplayMode,
+    scoreMethod,
+    setScoreMethod,
     mapViewport,
     territoryReference,
     viewportRequest,
@@ -176,6 +234,8 @@ function ActionsMapPageView({
     setScoreScope,
     displayMode,
     setDisplayMode,
+    scoreMethod,
+    setScoreMethod,
     mapViewport,
     territoryReference,
     viewportRequest,
@@ -252,6 +312,8 @@ function ActionsMapPageView({
             onScoreScopeChange={setScoreScope}
             displayMode={displayMode}
             onDisplayModeChange={setDisplayMode}
+            scoreMethod={scoreMethod}
+            onScoreMethodChange={setScoreMethod}
           />
         </section>
 
@@ -281,6 +343,7 @@ function ActionsMapPageView({
             onSelectAction={handleSelectAction}
             scoreScope={scoreScope}
             displayMode={displayMode}
+            scoreMethod={scoreMethod}
             description="Les éléments visibles dans cette vue."
             headerAction={
               <CmmButton href="/reports" tone="tertiary" variant="pill" className="w-full justify-center gap-2 sm:w-auto">

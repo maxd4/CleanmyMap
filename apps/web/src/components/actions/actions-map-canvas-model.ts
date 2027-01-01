@@ -1,6 +1,7 @@
 import type { ActionMapItem } from "@/lib/actions/types";
 import type { CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreReferences, PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
+import type { PollutionScoreDisplayMethod } from "./map/scores/pollution-score-scope";
 import { isTrashSpotterSpotRecord } from "@/lib/actions/trash-spotter-actionable-candidates";
 import { deriveMarkerCategories, type MarkerCategory } from "./map-marker-categories";
 import { isTrashSpotterItem } from "./map/layers/map-layers";
@@ -47,10 +48,11 @@ export function deriveActionsMapCategoryCounts(
   references: PollutionScoreReferences | null | undefined,
   scoreScope: PollutionScoreScope,
   displayMode: CurrentPlaceStateMode,
+  scoreMethod: PollutionScoreDisplayMethod,
   referencesLoading = false,
 ) {
   return sourceItems.reduce<Partial<Record<MarkerCategory, number>>>((counts, item) => {
-    for (const category of deriveMarkerCategories(item, references, { scoreScope, displayMode, referencesLoading })) {
+    for (const category of deriveMarkerCategories(item, references, { scoreScope, displayMode, scoreMethod, referencesLoading })) {
       counts[category] = (counts[category] ?? 0) + 1;
     }
     return counts;

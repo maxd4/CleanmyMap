@@ -20,6 +20,7 @@ import {
   resolveActionPollutionScore,
 } from "../scores/pollution-score-scope";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
+import { DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD, type PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
 
 export type LeafletClusterLike = {
   getChildCount: () => number;
@@ -116,6 +117,7 @@ export function resolvePointColor(
   currentPlaceState: CurrentPlaceState | null = null,
   scoreScope: PollutionScoreScope = "global",
   referencesLoading = false,
+  scoreMethod: PollutionScoreDisplayMethod = DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD,
 ): string {
   const itemType = mapItemType(item);
   if (itemType === "clean_place") {
@@ -132,6 +134,7 @@ export function resolvePointColor(
     displayMode,
     currentPlaceState,
     scoreScope,
+    scoreMethod,
   );
 
   if (resolvedScore === null) {
@@ -154,6 +157,7 @@ export function resolvePointPollutionScore(
   displayMode: CurrentPlaceStateMode = "projected_today",
   currentPlaceState: CurrentPlaceState | null = null,
   scoreScope: PollutionScoreScope = "global",
+  scoreMethod: PollutionScoreDisplayMethod = DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD,
 ): number | null {
   const itemType = mapItemType(item);
   if (itemType === "clean_place" || resolveActionCollectionColorExclusion(item) !== null) {
@@ -174,6 +178,7 @@ export function resolvePointPollutionScore(
     now,
     displayMode,
     currentPlaceState,
+    method: scoreMethod,
   }).score;
 }
 
@@ -189,6 +194,7 @@ export type ActionPointLayerProps = {
   displayMode?: CurrentPlaceStateMode;
   currentPlaceStateViews?: readonly CurrentPlaceStateViews[];
   scoreScope?: PollutionScoreScope;
+  scoreMethod?: PollutionScoreDisplayMethod;
   basemapMode?: ShapeBasemapMode;
 };
 

@@ -124,9 +124,9 @@ describe("ActionMapMethodologySection", () => {
     const projection = buildActionPollutionProjectionMethodology();
 
     expect(markup).toContain('id="methodologie-carte-actions"');
-    expect(markup).toContain("Le calque Actions conserve la mémoire des interventions");
+    expect(markup).toContain("Par défaut, le score de pollution est historique");
     expect(markup).toContain("Trash Spotter reste la lecture opérationnelle");
-    expect(markup).toContain("Pollution constatée");
+    expect(markup).toContain("Score le jour de l’action");
     expect(markup).toContain("Pollution projetée");
     expect(markup).toContain("Dernière action");
     expect(markup).toContain("État courant par lieu");
@@ -346,7 +346,7 @@ describe("ActionMapMethodologySection", () => {
     const reports = methodologyDisclosureSegment(markup, "reports");
     const methodology = methodologyDisclosureSegment(markup, "methodologie");
 
-    expect(map).toContain("Pollution constatée");
+    expect(map).toContain("Score le jour de l’action");
     expect(map).toContain("Pollution projetée");
     expect(map).toContain("géométrie");
     expect(map).toContain('href="/docs/product/methodologie-carte-actions.md"');

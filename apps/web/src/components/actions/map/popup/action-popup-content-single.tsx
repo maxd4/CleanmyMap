@@ -7,6 +7,7 @@ import type {
   CurrentPlaceStateMode,
 } from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
+import { DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD, type PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
 import type { ActionMapItem } from "@/lib/actions/types";
 import { formatActionSourceLabel } from "@/lib/actions/source-presentation";
 import { ActionPopupContentBody } from "./action-popup-content-body";
@@ -32,6 +33,7 @@ export type SingleActionPopupContentProps = {
   displayMode?: CurrentPlaceStateMode;
   currentPlaceState?: CurrentPlaceState | null;
   scoreScope?: PollutionScoreScope;
+  scoreMethod?: PollutionScoreDisplayMethod;
   compact?: boolean;
   wrap?: boolean;
 };
@@ -44,6 +46,7 @@ export function SingleActionPopupContent({
   displayMode,
   currentPlaceState = null,
   scoreScope = "global",
+  scoreMethod = DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD,
   compact = false,
   wrap = true,
 }: SingleActionPopupContentProps) {
@@ -60,6 +63,7 @@ export function SingleActionPopupContent({
     cigaretteButts: details.metrics.butts,
     volunteersCount: details.metrics.volunteers,
     scoreScope,
+    scoreMethod,
     displayMode,
     currentPlaceState,
   });
@@ -70,7 +74,7 @@ export function SingleActionPopupContent({
   );
   const actionProjection = buildSingleActionPopupProjection({
     item,
-    isAction: details.identity.isAction,
+    isAction: details.identity.isAction && scoreMethod === "maximum" && displayMode === "projected_today",
     scoreScope,
     historicalScore: scores.historicalScore,
     geometryConfidence: details.geometry.geometryView.confidence,
@@ -90,6 +94,7 @@ export function SingleActionPopupContent({
         actionProjection={actionProjection}
         popupScore={popupScore}
         scoreScope={scoreScope}
+        scoreMethod={scoreMethod}
         displayMode={displayMode}
         currentPlaceState={currentPlaceState}
         hasQuantifiedPollutionScore={scoreContext.hasQuantifiedPollutionScore}
@@ -112,6 +117,7 @@ function SingleActionPopupView({
   actionProjection,
   popupScore,
   scoreScope,
+  scoreMethod,
   displayMode,
   currentPlaceState,
   hasQuantifiedPollutionScore,
@@ -125,6 +131,7 @@ function SingleActionPopupView({
   actionProjection: ReturnType<typeof buildSingleActionPopupProjection>;
   popupScore: number;
   scoreScope: PollutionScoreScope;
+  scoreMethod: PollutionScoreDisplayMethod;
   displayMode?: CurrentPlaceStateMode;
   currentPlaceState: CurrentPlaceState | null;
   hasQuantifiedPollutionScore: boolean;
@@ -165,6 +172,7 @@ function SingleActionPopupView({
         displayMode={displayMode}
         currentPlaceState={currentPlaceState}
         scoreScope={scoreScope}
+        scoreMethod={scoreMethod}
         scoreUnavailable={scores.scoreUnavailable}
         scoreUnavailableReason={scores.scoreUnavailableReason}
         globalScore={scores.globalScore}

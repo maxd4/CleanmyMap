@@ -5,20 +5,22 @@ import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-scor
 type MapScoreScopeControlProps = {
   value: PollutionScoreScope;
   onChange: (scope: PollutionScoreScope) => void;
+  locale?: "fr" | "en";
 };
 
 export function MapScoreScopeControl({
   value,
   onChange,
+  locale = "fr",
 }: MapScoreScopeControlProps) {
   return (
     <div
       className="inline-flex max-w-full flex-wrap items-center justify-end gap-1 rounded-xl border border-slate-200/70 bg-white/90 p-1.5 shadow-lg backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-950/90"
       role="group"
-      aria-label="Référence du score"
+      aria-label={locale === "en" ? "Score reference" : "Référence du score"}
     >
       <span className="px-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
-        Référence du score
+        {locale === "en" ? "Score reference" : "Référence du score"}
       </span>
       {(["global", "department"] as const).map((option) => (
         <button
@@ -33,7 +35,7 @@ export function MapScoreScopeControl({
           aria-pressed={value === option}
           onClick={() => onChange(option)}
         >
-          {option === "global" ? "Global" : "Département"}
+          {option === "global" ? "Global" : locale === "en" ? "Department" : "Département"}
         </button>
       ))}
     </div>

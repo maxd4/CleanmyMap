@@ -41,6 +41,7 @@ function tooltipReading(action: ActionMapItem, loading: boolean) {
     currentPlaceStateViews: [],
     displayMode: "observed",
     scoreScope: "global",
+    scoreMethod: "maximum",
     basemapMode: "light",
     references: loading ? null : references,
     referencesLoading: loading,
@@ -103,6 +104,6 @@ describe("shape layer score availability", () => {
 
     expect(reading?.displayedScore).toBe(0);
     expect(reading?.displayedScoreKind).toBe("measured");
-    expect(reading?.displayedStateLabel).toBe("Pollution observée");
+    expect(reading?.displayedStateLabel).toBe("Score de pollution le jour de l’action");
   });
 });

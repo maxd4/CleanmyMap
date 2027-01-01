@@ -3,6 +3,7 @@ import "leaflet/dist/leaflet.css";
 import type { ActionMapItem } from "@/lib/actions/types";
 import type {CurrentPlaceStateMode} from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
+import type { PollutionScoreDisplayMethod } from "./map/scores/pollution-score-scope";
 import type { RepollutionDatasetCompleteness } from "@/lib/actions/pollution/local-repollution-calibration";
 import type {ActionsMapDateScope,ActionsMapFilters} from "./map/filters/actions-map-filters.utils";
 import { type MarkerCategory } from "./map-marker-categories";
@@ -35,6 +36,8 @@ type ActionsMapCanvasProps = {
   sourceCompleteness?: RepollutionDatasetCompleteness;
   scoreScope?: PollutionScoreScope;
   onScoreScopeChange?: (scope: PollutionScoreScope) => void;
+  scoreMethod?: PollutionScoreDisplayMethod;
+  onScoreMethodChange?: (method: PollutionScoreDisplayMethod) => void;
   displayMode?: CurrentPlaceStateMode;
   onDisplayModeChange?: (mode: CurrentPlaceStateMode) => void;
   filters?: ActionsMapFilters;
@@ -61,6 +64,8 @@ export function ActionsMapCanvas(props: ActionsMapCanvasProps) {
     sourceCompleteness: props.sourceCompleteness ?? "partial",
     controlledScoreScope: props.scoreScope,
     onScoreScopeChange: props.onScoreScopeChange,
+    controlledScoreMethod: props.scoreMethod,
+    onScoreMethodChange: props.onScoreMethodChange,
     controlledDisplayMode: props.displayMode,
     onDisplayModeChange: props.onDisplayModeChange,
   });
@@ -74,7 +79,33 @@ function ActionsMapCanvasComposition({ props, state, theme, tone }: {
   theme: ActionsMapCanvasTheme;
   tone: "sky" | "emerald";
 }) {
-  const { isHomepagePreview, isMinimalPreview, mapCenter, mapZoom, logicalRecenterViewport, visibleLayers, predictiveHeatmapMode, setPredictiveHeatmapMode, plasticOriginsData, basemapMode, setBasemapMode, activePanel, setActivePanel, scoreScope, displayMode, handleDisplayModeChange, handleScoreScopeChange, categoryCounts, currentPlaceStateViews, toggleLayer, mainItems, trashSpotterItems, selectedItem } = state;
+  const {
+    isHomepagePreview,
+    isMinimalPreview,
+    mapCenter,
+    mapZoom,
+    logicalRecenterViewport,
+    visibleLayers,
+    predictiveHeatmapMode,
+    setPredictiveHeatmapMode,
+    plasticOriginsData,
+    basemapMode,
+    setBasemapMode,
+    activePanel,
+    setActivePanel,
+    scoreScope,
+    scoreMethod,
+    displayMode,
+    handleDisplayModeChange,
+    handleScoreScopeChange,
+    handleScoreMethodChange,
+    categoryCounts,
+    currentPlaceStateViews,
+    toggleLayer,
+    mainItems,
+    trashSpotterItems,
+    selectedItem,
+  } = state;
   return <ActionsMapCanvasView
     isHomepagePreview={isHomepagePreview}
     isMinimalPreview={isMinimalPreview}
@@ -97,6 +128,8 @@ function ActionsMapCanvasComposition({ props, state, theme, tone }: {
       categoryCounts,
       scoreScope,
       onScoreScopeChange: handleScoreScopeChange,
+      scoreMethod,
+      onScoreMethodChange: handleScoreMethodChange,
       displayMode,
       onDisplayModeChange: handleDisplayModeChange,
       visibleLayers,
@@ -126,6 +159,7 @@ function ActionsMapCanvasComposition({ props, state, theme, tone }: {
     frameSelectedActionId={props.frameSelectedActionId ?? null}
     displayMode={displayMode}
     scoreScope={scoreScope}
+    scoreMethod={scoreMethod}
     isEmerald={tone === "emerald"}
     plasticOriginsData={plasticOriginsData}
     predictiveHeatmapMode={predictiveHeatmapMode}

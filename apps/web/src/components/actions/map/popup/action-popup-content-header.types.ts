@@ -2,6 +2,7 @@ import type { ActionPollutionProjectionPresentation } from "@/lib/actions/pollut
 import type { CurrentPlaceState, CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import type { ScopedActionPollutionScore } from "../scores/pollution-score-scope";
+import type { PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
 import type { ScoreReading } from "./action-popup-content.helpers";
 import type { ActionWasteMeasurementMethod } from "@/lib/waste/measurement";
 
@@ -35,6 +36,7 @@ export type ActionPopupContentHeaderProps = {
   displayMode?: CurrentPlaceStateMode;
   currentPlaceState?: CurrentPlaceState | null;
   scoreScope?: PollutionScoreScope;
+  scoreMethod?: PollutionScoreDisplayMethod;
   scoreUnavailable?: boolean;
   scoreUnavailableReason?: string | null;
   globalScore?: ScopedActionPollutionScore | null;

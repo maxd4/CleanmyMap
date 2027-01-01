@@ -50,9 +50,10 @@ export function ShapeLayers({
   visible = true,
   selectedActionId = null,
   onSelectAction,
-  displayMode = "projected_today",
+  displayMode = "observed",
   currentPlaceStateViews = [],
   scoreScope = "global",
+  scoreMethod = "maximum",
   basemapMode = "light",
 }: ActionPointLayerProps) {
   const { references, isLoading: referencesLoading } = useActionPollutionScoreReferences();
@@ -64,7 +65,7 @@ export function ShapeLayers({
   useShapeLayerFocus(selectedActionId, hoveredActionId, layerRefs);
   const { actionItemsById, corridorHistories } = buildShapeLayerData(items);
   const sharedItemProps = {
-    currentPlaceStateViews, displayMode, scoreScope, basemapMode: basemapMode as ShapeBasemapMode,
+    currentPlaceStateViews, displayMode, scoreScope, scoreMethod, basemapMode: basemapMode as ShapeBasemapMode,
     selectedActionId, hoveredActionId, onSelectAction, map, zoom, layerRefs, setHoveredActionId,
     references, referencesLoading, now, actionItemsById, corridorHistories,
   };

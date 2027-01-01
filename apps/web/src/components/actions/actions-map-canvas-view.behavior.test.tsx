@@ -75,6 +75,8 @@ const baseProps = {
     onScoreScopeChange: vi.fn(),
     displayMode: "observed" as const,
     onDisplayModeChange: vi.fn(),
+  scoreMethod: "maximum" as const,
+  onScoreMethodChange: vi.fn(),
     visibleLayers: {
       points: true,
       shapes: true,
@@ -116,6 +118,7 @@ const baseProps = {
   frameSelectedActionId: null,
   displayMode: "observed" as const,
   scoreScope: "global" as const,
+  scoreMethod: "maximum" as const,
   isEmerald: false,
   plasticOriginsData: { data: null, error: new Error("offline"), isLoading: false, reload: reloadMock },
   predictiveHeatmapMode: "mixed" as const,
@@ -178,6 +181,38 @@ describe("ActionsMapCanvasView behavior", () => {
     act(() => plasticLayerButton?.click());
     expect(toggleLayerMock).not.toHaveBeenCalledWith("plasticOrigins");
     expect(mounted.querySelector('[data-testid="plastic-origins-layer"]')).toBeNull();
+  });
+
+  it("defaults to action-day coloring and keeps projection optional", () => {
+    const mounted = mount();
+    const methodGroup = mounted.querySelector('[aria-label="Méthode de coloration du score"]');
+    const methods = [...(methodGroup?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+    const projection = [...mounted.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+      .find((input) => input.parentElement?.textContent?.includes("Score projeté aujourd’hui"));
+
+    expect(methods.map((button) => button.textContent?.trim())).toEqual([
+      "Maximum", "Moyenne", "Mégots", "Déchets",
+    ]);
+    expect(methods[0]?.getAttribute("aria-pressed")).toBe("true");
+    expect(projection?.checked).toBe(false);
+    expect(projection?.disabled).toBe(false);
+  });
+
+  it("keeps a selected projection preference while it is incompatible with the method", () => {
+    const mounted = mount({
+      controls: {
+        ...baseProps.controls,
+        scoreScope: "global",
+        scoreMethod: "average",
+        displayMode: "projected_today",
+      },
+    });
+    const projection = [...mounted.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+      .find((input) => input.parentElement?.textContent?.includes("Score projeté aujourd’hui"));
+
+    expect(projection?.checked).toBe(true);
+    expect(projection?.disabled).toBe(true);
+    expect(mounted.textContent).toContain("Jour de l’action");
   });
 
   it("removes interactive overlays and optional layers from minimal previews", () => {

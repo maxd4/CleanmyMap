@@ -11,6 +11,8 @@ import {
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import type { CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
 import { POLLUTION_SCORE_UNAVAILABLE_COLOR } from "../scores/pollution-score-scope";
+import { DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD, type PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
+import { ACTIONS_MAP_SCORE_METHODS, isMapProjectionAvailable } from "../filters/actions-map-display-mode";
 import { POLLUTION_SCORE_LOADING_COLOR } from "./map-layers.shared";
 
 type LegendItem = {
@@ -82,34 +84,68 @@ function LegendGroup({ id, title, intro, items, showThreshold = true }: { id: st
   );
 }
 
+function resolveLegendScoreContext(
+  scoreScope: PollutionScoreScope,
+  displayMode: CurrentPlaceStateMode,
+  scoreMethod: PollutionScoreDisplayMethod,
+  locale: "fr" | "en",
+) {
+  const isDepartmentScope = scoreScope === "department";
+  const isProjection = isMapProjectionAvailable(scoreScope, scoreMethod) && displayMode === "projected_today";
+  const methodLabel = ACTIONS_MAP_SCORE_METHODS.find((option) => option.value === scoreMethod)?.label[locale] ?? "Maximum";
+  const readingLabel = isDepartmentScope
+    ? locale === "en" ? "Department comparison" : "Comparaison départementale"
+    : isProjection
+      ? locale === "en" ? "Projected score today" : "Score projeté aujourd’hui"
+      : locale === "en" ? "Action-day historical score" : "Score historique le jour de l’action";
+  const readingIntro = isDepartmentScope
+    ? locale === "en" ? "Colors compare an action score with its department reference." : "Les couleurs comparent le score d’une action à la référence de son département."
+    : isProjection
+      ? locale === "en" ? "Estimated from the action and available history; a later eligible observation replaces the projection." : "Estimation à partir de l’action et de l’historique ; une observation admissible plus récente remplace la projection."
+      : locale === "en" ? "Calculated from this action’s collection, independently of later measurements." : "Calculé à partir des collectes de cette action, indépendamment des mesures ultérieures.";
+  return {
+    isDepartmentScope,
+    isProjection,
+    methodLabel,
+    readingLabel,
+    readingIntro,
+    referenceLabel: isDepartmentScope
+      ? locale === "en" ? "Department reference" : "Référence départementale"
+      : locale === "en" ? "Global reference" : "Référence globale",
+    temporalLabel: isProjection
+      ? locale === "en" ? "Projection today" : "Projection aujourd’hui"
+      : locale === "en" ? "Action day" : "Jour de l’action",
+    legendIntro: isDepartmentScope
+      ? locale === "en" ? "Thresholds are specific to each department. Compare actions within one department." : "Les seuils sont propres à chaque département. Comparez les actions d’un même département."
+      : locale === "en" ? "The same scale applies across the map." : "La même échelle s’applique à toute la carte.",
+  };
+}
+
 export function MapGeometryLegend({
   scoreScope = "global",
-  displayMode = "projected_today",
+  displayMode = "observed",
+  scoreMethod = DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD,
   worldViewEnabled = false,
   onWorldViewToggle,
   locale = "fr",
 }: {
   scoreScope?: PollutionScoreScope;
   displayMode?: CurrentPlaceStateMode;
+  scoreMethod?: PollutionScoreDisplayMethod;
   worldViewEnabled?: boolean;
   onWorldViewToggle?: () => void;
   locale?: "fr" | "en";
 }) {
-  const isDepartmentScope = scoreScope === "department";
-  const readingLabel = isDepartmentScope ? "Comparaison départementale" : displayMode === "observed" ? "Pollution observée" : "Estimation de la pollution";
-  const readingIntro = isDepartmentScope
-    ? "Les couleurs comparent le score d’une action à la référence de son département."
-    : displayMode === "observed"
-      ? "Les couleurs indiquent la pollution observée ou mesurée."
-      : "Les couleurs donnent une estimation à partir de la dernière action connue.";
+  const scoreContext = resolveLegendScoreContext(scoreScope, displayMode, scoreMethod, locale);
 
   return (
     <section role="note" aria-label="Légende de la carte" className="pointer-events-auto w-[min(25rem,calc(100vw-1.5rem))] max-h-[min(32rem,calc(100dvh-10rem))] min-w-0 overflow-x-hidden overflow-y-auto rounded-2xl border border-sky-200/80 bg-white/95 p-4 text-slate-800 shadow-[0_18px_42px_-28px_rgba(14,165,233,0.45)] backdrop-blur-xl">
       <div className="flex items-start gap-2.5">
         <Info size={16} className="mt-0.5 shrink-0 text-sky-700" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
-          <p className="text-base font-semibold text-slate-950">Légende</p>
-          <p className="text-sm font-medium leading-snug text-slate-600">{readingIntro}</p>
+          <p className="text-base font-semibold text-slate-950">{locale === "en" ? "Legend" : "Légende"}</p>
+          <p className="text-sm font-medium leading-snug text-slate-600">{scoreContext.readingIntro}</p>
+          <p className="text-xs font-semibold text-slate-700" aria-live="polite">{locale === "en" ? "Method" : "Méthode"}: {scoreContext.methodLabel} · {scoreContext.referenceLabel} · {scoreContext.temporalLabel}</p>
         </div>
       </div>
 
@@ -127,7 +163,7 @@ export function MapGeometryLegend({
       ) : null}
 
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Catégories principales de la légende">
-        <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundImage: `linear-gradient(90deg, ${ACTION_POLLUTION_COLOR_STOPS.map((stop) => resolveDynamicColor(stop.threshold)).join(", ")})` }} /><span className="min-w-0">Bleu → noir · {readingLabel}</span></div>
+        <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundImage: `linear-gradient(90deg, ${ACTION_POLLUTION_COLOR_STOPS.map((stop) => resolveDynamicColor(stop.threshold)).join(", ")})` }} /><span className="min-w-0">Bleu → noir · {scoreContext.readingLabel}</span></div>
         <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: CLEAN_PLACE_COLOR }} /><span className="min-w-0">Lieu propre</span></div>
         <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: TRASH_SPOTTER_NEUTRAL_COLOR }} /><span className="min-w-0">Signalement · sans score</span></div>
         <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="text-base leading-none text-violet-600">◇</span><span className="min-w-0">Infrastructure</span></div>
@@ -135,7 +171,7 @@ export function MapGeometryLegend({
 
       <CmmDisclosure tone="sky" summary="Détails de la légende">
         <div className="mt-3 space-y-4">
-          <LegendGroup id="map-legend-pollution" title={readingLabel} intro={isDepartmentScope ? "Les seuils sont propres à chaque département. Comparez les actions d’un même département." : "La même échelle s’applique à toute la carte."} items={colorItems} />
+          <LegendGroup id="map-legend-pollution" title={scoreContext.readingLabel} intro={scoreContext.legendIntro} items={colorItems} />
           <LegendGroup id="map-legend-other-states" title="Autres états" items={otherStateItems} showThreshold={false} />
           <LegendGroup id="map-legend-infrastructure" title="Infrastructures" items={infrastructureItems} />
           <section aria-labelledby="map-legend-geometry" className="space-y-2">

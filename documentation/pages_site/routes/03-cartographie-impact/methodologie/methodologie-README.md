@@ -375,7 +375,7 @@ La page est accessible depuis les surfaces de Cartographie & Impact, notamment l
 
 ## Référence carte d'actions
 
-La méthodologie de la carte distingue le score de pollution constatée avant l'action de la pollution projetée par vieillissement non linéaire. Elle documente aussi la séparation Actions / Trash Spotter, le fallback `S_post = 0`, les mesures post-action réelles, la calibration locale et la grammaire géométrique.
+Le score affiché par défaut est l'historique de l'action. La coloration propose Maximum, Moyenne, Mégots et Déchets; la case optionnelle de projection du jour ne s'applique qu'à Maximum avec la référence globale. Une observation quantitative admissible plus récente remplace la projection et fournit son statut, sa date et sa provenance. La fiche documente aussi la séparation Actions / Trash Spotter, le fallback de modèle `S_post = 0`, les mesures post-action réelles, la calibration locale et la grammaire géométrique.
 
 La fiche détaillée est [la méthodologie produit de la carte d'actions](../../../../product/methodologie-carte-actions.md).
 

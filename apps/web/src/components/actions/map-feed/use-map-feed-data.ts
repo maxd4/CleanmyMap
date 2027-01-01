@@ -27,6 +27,7 @@ import type { MapViewportState } from "@/lib/geo/map-viewport";
 import { useActionPollutionScoreReferences } from "@/components/actions/map/scores/action-pollution-score-references-context";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import type { CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
+import { DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD, type PollutionScoreDisplayMethod } from "@/components/actions/map/scores/pollution-score-scope";
 import type { RepollutionDatasetCompleteness } from "@/lib/actions/pollution/local-repollution-calibration";
 import type { ActionContextFilter } from "@/lib/actions/action-context";
 
@@ -106,6 +107,7 @@ type UseMapFeedDataParams = {
   enabled?: boolean;
   scoreScope?: PollutionScoreScope;
   displayMode?: CurrentPlaceStateMode;
+  scoreMethod?: PollutionScoreDisplayMethod;
 };
 
 export function useMapFeedData({
@@ -123,7 +125,8 @@ export function useMapFeedData({
   viewport = null,
   enabled = true,
   scoreScope = "global",
-  displayMode = "projected_today",
+  displayMode = "observed",
+  scoreMethod = DEFAULT_POLLUTION_SCORE_DISPLAY_METHOD,
 }: UseMapFeedDataParams) {
   const { references: pollutionScoreReferences, isLoading: pollutionReferencesLoading } = useActionPollutionScoreReferences();
   const referencesLoading = pollutionReferencesLoading && !pollutionScoreReferences;
@@ -194,7 +197,7 @@ export function useMapFeedData({
             item,
             visibleCategories,
             pollutionScoreReferences,
-            { scoreScope, displayMode, referencesLoading },
+            { scoreScope, displayMode, scoreMethod, referencesLoading },
           ) &&
           matchesZoneQuery(item, normalizedZoneQuery) &&
           matchesContextFilter(item, contextFilter) &&
@@ -203,6 +206,7 @@ export function useMapFeedData({
     [
       allItems,
       displayMode,
+      scoreMethod,
       normalizedZoneQuery,
       pollutionScoreReferences,
       referencesLoading,

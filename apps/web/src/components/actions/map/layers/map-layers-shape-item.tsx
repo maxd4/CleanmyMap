@@ -15,6 +15,7 @@ import type {
   PollutionScoreReferences,
   PollutionScoreScope,
 } from "@/lib/actions/pollution/pollution-score";
+import type { PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
 import { resolveActionMapGeometryViewModel, type ActionMapGeometryViewModel } from "./actions-map-geometry.utils";
 import { fitActionGeometryBounds, resolveShapeCasingStyle, type ShapeBasemapMode } from "./map-layers.shared";
 import { ShapeGeometryRenderer } from "./map-layers-shape-geometry";
@@ -37,6 +38,7 @@ export type ShapeLayerItemProps = {
   currentPlaceStateViews: readonly CurrentPlaceStateViews[];
   displayMode: CurrentPlaceStateMode;
   scoreScope: PollutionScoreScope;
+  scoreMethod: PollutionScoreDisplayMethod;
   basemapMode: ShapeBasemapMode;
   selectedActionId: string | null;
   hoveredActionId: string | null;
@@ -116,6 +118,7 @@ export function ShapeLayerItem({
   currentPlaceStateViews,
   displayMode,
   scoreScope,
+  scoreMethod,
   basemapMode,
   selectedActionId,
   hoveredActionId,
@@ -144,6 +147,7 @@ export function ShapeLayerItem({
     currentPlaceStateViews,
     displayMode,
     scoreScope,
+    scoreMethod,
     basemapMode,
     references,
     referencesLoading,
@@ -181,6 +185,7 @@ export function ShapeLayerItem({
     currentPlaceStateViews,
     displayMode,
     scoreScope,
+    scoreMethod,
     references,
     referencesLoading,
     now,

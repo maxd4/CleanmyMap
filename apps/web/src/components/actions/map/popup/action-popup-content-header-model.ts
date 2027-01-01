@@ -6,6 +6,7 @@ import type {
   CurrentPlaceStateMode,
 } from "@/lib/actions/pollution/current-place-state";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
+import type { PollutionScoreDisplayMethod } from "../scores/pollution-score-scope";
 import { formatScorePercent } from "@/lib/formatters/score";
 
 type ActionPopupContentHeaderModelInput = {
@@ -16,6 +17,7 @@ type ActionPopupContentHeaderModelInput = {
   displayMode?: CurrentPlaceStateMode;
   currentPlaceState: CurrentPlaceState | null;
   scoreScope: PollutionScoreScope;
+  scoreMethod: PollutionScoreDisplayMethod;
   scoreUnavailable: boolean;
 };
 
@@ -69,15 +71,17 @@ function resolveCompactScoreLabel({
 function resolveActionDisplayState({
   score,
   displayMode,
+  scoreMethod,
   currentPlaceState,
   scoreScope,
   scoreUnavailable,
   actionProjection,
-}: Pick<ActionPopupContentHeaderModelInput, "score" | "displayMode" | "currentPlaceState" | "scoreScope" | "scoreUnavailable" | "actionProjection">) {
-  const scopedCurrentPlaceState = scoreScope === "global" ? currentPlaceState : null;
-  const hasDisplayState = scoreScope === "global" && Boolean(displayMode || currentPlaceState);
+}: Pick<ActionPopupContentHeaderModelInput, "score" | "displayMode" | "scoreMethod" | "currentPlaceState" | "scoreScope" | "scoreUnavailable" | "actionProjection">) {
+  const canProject = scoreScope === "global" && scoreMethod === "maximum" && displayMode === "projected_today";
+  const scopedCurrentPlaceState = canProject ? currentPlaceState : null;
+  const hasDisplayState = canProject;
   const isDisplayedProjection =
-    scoreScope === "global" &&
+    canProject &&
     (hasDisplayState
       ? scopedCurrentPlaceState?.source === "projected" ||
         (!currentPlaceState && displayMode === "projected_today")

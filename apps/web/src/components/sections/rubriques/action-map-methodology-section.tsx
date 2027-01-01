@@ -128,18 +128,18 @@ function ActionMapMethodologyOverview({ isFrench }: { isFrench: boolean }) {
         </h2>
         <p className="max-w-4xl text-base font-medium leading-relaxed cmm-text-body">
           {isFrench
-            ? "Le calque Actions conserve la mémoire des interventions et projette une remontée de pollution à partir de la dernière action. Trash Spotter reste la lecture opérationnelle des pollutions actuellement signalées et actionnables."
-            : "The Actions layer keeps intervention history and projects pollution recovery from the last action. Trash Spotter remains the operational view of currently reported and actionable pollution."}
+            ? "Par défaut, le score de pollution est historique : il est calculé avec les collectes de l’action. Une projection du jour peut être demandée séparément avec Maximum et la référence globale. Trash Spotter reste la lecture opérationnelle des signalements actuellement actionnables."
+            : "The default pollution score is historical and uses this action’s collections. A projection for today can be requested separately with Maximum and the global reference. Trash Spotter remains the operational view of currently actionable reports."}
         </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         {[
           {
-            title: isFrench ? "Pollution constatée" : "Observed pollution",
+            title: isFrench ? "Score le jour de l’action" : "Action day score",
             text: isFrench
-              ? "Score historique S exprimé en % constaté avant l'action. Il n'est jamais réécrit par le temps."
-              : "Historical score S expressed as % observed before the action. Time never rewrites it.",
+              ? "Score historique S exprimé en %. Il vient des mesures admissibles collectées pour cette action; une mesure post-action reste distincte."
+              : "Historical score S expressed as %. It uses eligible measurements collected for this action; a post-action measurement stays separate.",
           },
           {
             title: isFrench ? "Pollution projetée" : "Projected pollution",
@@ -172,13 +172,13 @@ function ActionMapMethodologyOverview({ isFrench }: { isFrench: boolean }) {
         </h3>
         <p className="mt-3 text-sm leading-relaxed cmm-text-body">
           {isFrench
-            ? "Le contrôle Observé affiche uniquement la dernière observation terrain réelle. Projeté aujourd'hui calcule l'état courant avec le modèle et la calibration disponible ; une observation plus récente reste prioritaire. Le baseline S_post = 0 n'est jamais présenté comme une observation."
-            : "Observed shows only the latest real field observation. Projected today computes the current state with the available model and calibration; a newer observation remains authoritative. The S_post = 0 baseline is never presented as an observation."}
+            ? "Maximum est la méthode par défaut. Moyenne exige les deux composantes historiques; Mégots et Déchets affichent leur composante historique seule. Une composante absente reste indisponible. La case Score projeté aujourd’hui est décochée par défaut et n’est active qu’en Maximum avec la référence globale."
+            : "Maximum is the default method. Average requires both historical components; Butts and Waste show only their respective historical component. A missing component remains unavailable. Project score today is unchecked by default and is enabled only for Maximum with the global reference."}
         </p>
         <p className="mt-3 text-xs leading-relaxed cmm-text-small">
           {isFrench
-            ? "Les libellés de provenance indiquent « Observé le … » ou « Projeté aujourd'hui · dernière observation le … ». La bascule ne réinitialise ni la vue, ni la sélection, ni les calques ; elle ne change pas les couleurs ou la grammaire géométrique."
-            : "Provenance labels show ‘Observed on …’ or ‘Projected today · last observation on …’. Switching does not reset the viewport, selection, or layers; it does not change colors or geometric grammar."}
+            ? "La projection réutilise le modèle canonique; S_post = 0 est son hypothèse de base en l’absence de mesure post-action. Si une observation quantitative admissible plus récente existe, elle remplace la projection et sa date et sa provenance sont affichées. Le modèle ne crée jamais une mesure."
+            : "Projection reuses the canonical model; S_post = 0 is its baseline assumption when there is no post-action measurement. An eligible newer quantitative observation replaces the projection, with its date and provenance. The model never creates a measurement."}
         </p>
       </div>
 
@@ -235,6 +235,17 @@ function ActionMapProjectionDetails({ isFrench, projection, actionMapDoc }: { is
               {projection.decayConstantFormula}. {isFrench
                 ? "Sans mesure post-action explicite, S_post = 0 est un baseline de modèle, pas une mesure de propreté. Une mesure réelle post-action est prioritaire."
                 : "Without an explicit post-action measurement, S_post = 0 is a model baseline, not a cleanliness measurement. A real post-action measurement takes priority."}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-5">
+            <h3 className="text-sm font-black uppercase tracking-[0.16em] text-slate-950">
+              {isFrench ? "Exemple vérifiable" : "Checkable example"}
+            </h3>
+            <p className="mt-3 text-sm leading-relaxed cmm-text-body">
+              {isFrench
+                ? "Pour S = 80 %, T80 = 28 + 152 × (1 − 0,8)² = 34,08 jours. Avec S_post = 0 comme hypothèse et t = 30 jours, P = 80 × (1 − exp(−ln(5) × 30 / 34,08)) ≈ 60,6 %. Le score historique reste 80 %; si une observation admissible plus récente remplace P, sa date et sa provenance deviennent celles affichées."
+                : "For S = 80%, T80 = 28 + 152 × (1 − 0.8)² = 34.08 days. With S_post = 0 as an assumption and t = 30 days, P = 80 × (1 − exp(−ln(5) × 30 / 34.08)) ≈ 60.6%. The historical score stays 80%; if a newer eligible observation replaces P, its date and provenance are displayed."}
             </p>
           </div>
 

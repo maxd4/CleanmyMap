@@ -86,6 +86,7 @@ type ActionMarkerPopupProps = {
   displayMode: CurrentPlaceStateMode;
   currentPlaceState: CurrentPlaceState | null;
   scoreScope: PollutionScoreScope;
+  scoreMethod?: ActionPointLayerProps["scoreMethod"];
 };
 
 function ActionMarkerPopup({
@@ -95,6 +96,7 @@ function ActionMarkerPopup({
   displayMode,
   currentPlaceState,
   scoreScope,
+  scoreMethod,
 }: ActionMarkerPopupProps) {
   return (
     <Popup className="glass-popup custom-popup">
@@ -106,6 +108,7 @@ function ActionMarkerPopup({
         displayMode={displayMode}
         currentPlaceState={currentPlaceState}
         scoreScope={scoreScope}
+        scoreMethod={scoreMethod}
       />
     </Popup>
   );
@@ -116,9 +119,10 @@ export function SignalementMarkers({
   visible = true,
   selectedActionId = null,
   onSelectAction,
-  displayMode = "projected_today",
+  displayMode = "observed",
   currentPlaceStateViews = [],
   scoreScope = "global",
+  scoreMethod = "maximum",
 }: ActionPointLayerProps) {
   const { references, isLoading: referencesLoading } = useActionPollutionScoreReferences();
   const now = new Date();
@@ -158,6 +162,7 @@ export function SignalementMarkers({
           currentPlaceState,
           scoreScope,
           referencesLoading && !references,
+          scoreMethod,
         );
         const geometry = resolveActionMapGeometryViewModel(item);
         const renderStyle = resolveGeometryRenderStyle(geometry);
@@ -203,6 +208,7 @@ export function SignalementMarkers({
               displayMode={displayMode}
               currentPlaceState={currentPlaceState}
               scoreScope={scoreScope}
+              scoreMethod={scoreMethod}
             />
           </CircleMarker>
         );
@@ -216,7 +222,7 @@ export function TrashSpotterMarkers({
   visible = true,
   selectedActionId = null,
   onSelectAction,
-  displayMode = "projected_today",
+  displayMode = "observed",
   currentPlaceStateViews = [],
   scoreScope = "global",
 }: ActionPointLayerProps) {

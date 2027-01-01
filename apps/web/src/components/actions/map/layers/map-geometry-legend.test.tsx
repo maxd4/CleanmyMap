@@ -35,17 +35,19 @@ describe("MapGeometryLegend", () => {
     );
   });
 
-  it("uses plain labels while distinguishing estimates and observed pollution", () => {
+  it("defaults to the action-day historical score without mixing estimates", () => {
     const markup = renderToStaticMarkup(<MapGeometryLegend />);
 
     expect(markup).toContain(
-      "Les couleurs donnent une estimation à partir de la dernière action connue.",
+      "Calculé à partir des collectes de cette action, indépendamment des mesures ultérieures.",
     );
     expect(markup).toContain("Lieu propre");
     expect(markup).toContain("Lieu déclaré propre");
     expect(markup).toContain("Signalement · sans score");
     expect(markup).toContain("Mesures absentes · collecte nulle déclarée · référence indisponible");
     expect(markup).toContain("Référence en cours de chargement");
+    expect(markup).toContain("Méthode: Maximum · Référence globale · Jour de l’action");
+    expect(markup).toContain("Score historique le jour de l’action");
     for (const jargon of ["clean_place", "Trash Spotter", "projection", "ne constitue pas"]) {
       expect(markup).not.toContain(jargon);
     }
@@ -86,13 +88,13 @@ describe("MapGeometryLegend", () => {
     expect(markup).not.toContain("pollution projetée depuis la dernière action");
   });
 
-  it("describes observed mode without projection language", () => {
+  it("describes action-day historical mode without projection language", () => {
     const markup = renderToStaticMarkup(
       <MapGeometryLegend displayMode="observed" />,
     );
 
     expect(markup).toContain(
-      "Les couleurs indiquent la pollution observée ou mesurée.",
+      "Calculé à partir des collectes de cette action, indépendamment des mesures ultérieures.",
     );
     expect(markup).not.toContain("projection");
   });

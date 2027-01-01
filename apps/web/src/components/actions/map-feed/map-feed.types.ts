@@ -12,6 +12,7 @@ import type { RefObject } from "react";
 import type { RepollutionDatasetCompleteness } from "@/lib/actions/pollution/local-repollution-calibration";
 import type { PollutionScoreScope } from "@/lib/actions/pollution/pollution-score";
 import type { CurrentPlaceStateMode } from "@/lib/actions/pollution/current-place-state";
+import type { PollutionScoreDisplayMethod } from "@/components/actions/map/scores/pollution-score-scope";
 import type { ActionContextFilter } from "@/lib/actions/action-context";
 import type {
   ActionsMapDateScope,
@@ -43,6 +44,8 @@ type ActionsMapCanvasProps = {
   onScoreScopeChange?: (scope: PollutionScoreScope) => void;
   displayMode?: CurrentPlaceStateMode;
   onDisplayModeChange?: (mode: CurrentPlaceStateMode) => void;
+  scoreMethod?: PollutionScoreDisplayMethod;
+  onScoreMethodChange?: (method: PollutionScoreDisplayMethod) => void;
   filters?: ActionsMapFilters;
   onZoneQueryChange?: (zoneQuery: string) => void;
   onDateScopeChange?: (dateScope: ActionsMapDateScope) => void;
@@ -62,6 +65,8 @@ export type ActionsMapLayoutCommonProps = Pick<
   | "onScoreScopeChange"
   | "displayMode"
   | "onDisplayModeChange"
+  | "scoreMethod"
+  | "onScoreMethodChange"
   | "filters"
   | "onZoneQueryChange"
   | "onDateScopeChange"
@@ -111,6 +116,8 @@ export type ActionsMapFeedProps = Partial<Pick<
   | "onScoreScopeChange"
   | "displayMode"
   | "onDisplayModeChange"
+  | "scoreMethod"
+  | "onScoreMethodChange"
 >> & {
   types?: ActionRecordType[] | "all";
   days: number;
