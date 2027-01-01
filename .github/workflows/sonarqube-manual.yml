@@ -8,6 +8,11 @@ on:
         type: boolean
         default: false
         required: false
+      allow_partial_on_test_failure:
+        description: Import fresh structurally valid coverage even when tests in a coverage scope fail
+        type: boolean
+        default: false
+        required: false
 
 permissions: {}
 
@@ -23,6 +28,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -90,29 +96,57 @@ jobs:
         if: matrix.runtime == 'python'
         run: "python -m pip install --disable-pip-version-check --no-input --only-binary=:all: -r maintenance/python/requirements-dev.txt -c maintenance/python/requirements-lock.txt"
 
+      - name: Find reusable ${{ matrix.scope }} coverage from successful CI
+        id: find-reusable
+        if: always() && (matrix.scope == 'web' || matrix.scope == 'node')
+        env:
+          CANDIDATE_SHA: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/checks/sonarqube-ci-coverage-reuse.mjs --scope=${{ matrix.scope }}
+
+      - name: Download reusable ${{ matrix.scope }} coverage from CI
+        id: reuse-artifact
+        if: steps.find-reusable.outputs.found == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ steps.find-reusable.outputs.artifact_name }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.find-reusable.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: .
+
+      - name: Record ${{ matrix.scope }} producer start time
+        id: producer-start
+        if: steps.reuse-artifact.outcome != 'success'
+        run: echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" >> "$GITHUB_OUTPUT"
+
       - name: Generate ${{ matrix.scope }} coverage
         id: producer
-        if: always()
+        if: always() && steps.reuse-artifact.outcome != 'success'
         continue-on-error: true
         run: ${{ matrix.command }}
 
       - name: Validate ${{ matrix.scope }} SonarQube report
         id: validator
-        if: steps.producer.outcome == 'success'
+        if: always() && (steps.reuse-artifact.outcome == 'success' || steps.producer.outcome == 'success' || (inputs.allow_partial_on_test_failure == true && steps.producer.outcome == 'failure'))
         continue-on-error: true
         run: node scripts/checks/prepare-sonarqube-coverage.mjs --mode=STRICT --scope=${{ matrix.scope }}
 
       - name: Stage validated ${{ matrix.scope }} report
         id: stage
-        if: steps.producer.outcome == 'success' && steps.validator.outcome == 'success'
+        if: (steps.reuse-artifact.outcome == 'success' || steps.producer.outcome == 'success' || (inputs.allow_partial_on_test_failure == true && steps.producer.outcome == 'failure')) && steps.validator.outcome == 'success'
         run: node scripts/checks/prepare-sonarqube-coverage.mjs --mode=STAGE --scope=${{ matrix.scope }} --outputRoot=artifacts/sonarqube-coverage
 
       - name: Write ${{ matrix.scope }} preparation result
         id: write-result
         if: always()
         env:
-          SONAR_PRODUCER_OUTCOME: ${{ steps.producer.outcome }}
+          SONAR_PRODUCER_OUTCOME: ${{ steps.reuse-artifact.outcome == 'success' && 'success' || steps.producer.outcome }}
           SONAR_VALIDATOR_OUTCOME: ${{ steps.validator.outcome }}
+          SONAR_PRODUCER_STARTED_AT: ${{ steps.producer-start.outputs.started_at }}
+          SONAR_COVERAGE_MODE: ${{ steps.reuse-artifact.outcome == 'success' && 'REUSED_CI' || (inputs.allow_partial_on_test_failure == true && steps.producer.outcome == 'failure' && 'BEST_EFFORT_PARTIAL' || 'STRICT') }}
+          SONAR_REUSED_FROM_RUN_ID: ${{ steps.reuse-artifact.outcome == 'success' && steps.find-reusable.outputs.run_id || '' }}
         run: node scripts/checks/prepare-sonarqube-coverage.mjs --mode=WRITE_RESULT --scope=${{ matrix.scope }} --sha=${{ github.sha }} --runId=${{ github.run_id }} --resultPath=artifacts/sonarqube-results/${{ matrix.scope }}.json
 
       - name: Upload validated ${{ matrix.scope }} report
@@ -134,7 +168,7 @@ jobs:
       - name: Preserve producer and validator failures
         if: always()
         env:
-          SONAR_PRODUCER_OUTCOME: ${{ steps.producer.outcome }}
+          SONAR_PRODUCER_OUTCOME: ${{ steps.reuse-artifact.outcome == 'success' && 'success' || steps.producer.outcome }}
           SONAR_VALIDATOR_OUTCOME: ${{ steps.validator.outcome }}
         run: |
           if [ "$SONAR_PRODUCER_OUTCOME" != "success" ]; then
@@ -194,7 +228,7 @@ jobs:
         id: full
         if: always()
         continue-on-error: true
-        run: node scripts/checks/prepare-sonarqube-coverage.mjs --mode=SONAR_PARTIAL --sha=${{ github.sha }} --runId=${{ github.run_id }} --producerResultsDir=artifacts/sonarqube-results --propertiesOut=artifacts/sonar-project.properties --manifestOut=artifacts/sonarqube-manifest.json
+        run: node scripts/checks/prepare-sonarqube-coverage.mjs --mode=SONAR_PARTIAL --sha=${{ github.sha }} --runId=${{ github.run_id }} --allow-partial-on-test-failure=${{ inputs.allow_partial_on_test_failure }} --producerResultsDir=artifacts/sonarqube-results --propertiesOut=artifacts/sonar-project.properties --manifestOut=artifacts/sonarqube-manifest.json
 
       - name: SonarQube Cloud scan
         id: sonar-scan

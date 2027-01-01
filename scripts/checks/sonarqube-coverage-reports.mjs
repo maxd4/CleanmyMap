@@ -378,9 +378,9 @@ function outcomeStatus(outcome) {
   return "FAIL";
 }
 
-export function createSonarProducerResult({ scope, analyzedSha, runId, producerOutcome, validatorOutcome, reason = null } = {}) {
+export function createSonarProducerResult({ scope, analyzedSha, runId, producerOutcome, validatorOutcome, producerStartedAt = null, coverageMode = "STRICT", reusedFromRunId = null, reason = null } = {}) {
   const producerStatus = outcomeStatus(producerOutcome);
-  const validatorStatus = producerStatus === "PASS" ? outcomeStatus(validatorOutcome) : "NOT_RUN";
+  const validatorStatus = outcomeStatus(validatorOutcome);
   const resolvedReason = reason ?? (
     producerStatus !== "PASS"
       ? `Coverage producer did not succeed (${producerOutcome || "not-run"}).`
@@ -395,6 +395,9 @@ export function createSonarProducerResult({ scope, analyzedSha, runId, producerO
     runId: String(runId),
     producer: { status: producerStatus, outcome: producerOutcome || "not-run" },
     validator: { status: validatorStatus, outcome: validatorOutcome || "not-run" },
+    producerStartedAt,
+    coverageMode,
+    reusedFromRunId: reusedFromRunId === null ? null : String(reusedFromRunId),
     reason: resolvedReason,
   };
 }

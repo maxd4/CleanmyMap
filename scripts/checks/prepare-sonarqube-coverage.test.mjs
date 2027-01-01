@@ -108,7 +108,7 @@ function writeValidReport(root, scope) {
   ].join("\n"));
 }
 
-function writeProducerResults(root, { analyzedSha = "sha-current", runId = "run-1", failedScopes = [], missingScopes = [] } = {}) {
+function writeProducerResults(root, { analyzedSha = "sha-current", runId = "run-1", failedScopes = [], missingScopes = [], producerStartedAt = null } = {}) {
   ensureProperties(root);
   const resultsDir = path.join(root, "artifacts", "sonarqube-results");
   fs.mkdirSync(resultsDir, { recursive: true });
@@ -120,7 +120,8 @@ function writeProducerResults(root, { analyzedSha = "sha-current", runId = "run-
       analyzedSha,
       runId,
       producerOutcome: failed ? "failure" : "success",
-      validatorOutcome: failed ? "skipped" : "success",
+      validatorOutcome: failed && !producerStartedAt ? "skipped" : "success",
+      producerStartedAt,
     });
     fs.writeFileSync(path.join(resultsDir, `${definition.scope}.json`), `${JSON.stringify(result, null, 2)}\n`);
   }
@@ -378,6 +379,65 @@ test("keeps a failed Node producer visible and imports the other three reports",
   assert.match(properties, /apps\/web\/coverage\/lcov\.info/);
 });
 
+test("best-effort imports fresh structurally valid coverage while preserving failed tests", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-sonar-best-effort-"));
+  const producerStartedAt = Date.now() - 100;
+  for (const definition of REPORT_DEFINITIONS) writeValidReport(root, definition.scope);
+  const resultsDir = writeProducerResults(root, { failedScopes: ["web"], producerStartedAt });
+  const options = {
+    root,
+    producerResultsDir: resultsDir,
+    analyzedSha: "sha-current",
+    runId: "run-1",
+    allowPartialOnTestFailure: true,
+    propertiesOut: path.join(root, "artifacts", "sonar-project.properties"),
+    manifestOut: path.join(root, "artifacts", "sonarqube-manifest.json"),
+  };
+  const manifest = prepareSonarPartialCoverage(options);
+  const web = manifest.reports.find((report) => report.scope === "web");
+  assert.equal(web.imported, true);
+  assert.equal(web.producerStatus, "FAIL");
+  assert.equal(web.validatorStatus, "PASS");
+  assert.equal(web.coverageMode, "BEST_EFFORT_PARTIAL");
+  assert.equal(manifest.statuses.sonarTests, "FAIL");
+  assert.equal(manifest.statuses.sonarIntegrity, "PASS");
+  assert.match(fs.readFileSync(options.propertiesOut, "utf8"), /apps\/web\/coverage\/lcov\.info/);
+  assert.equal(finalizeSonarAnalysis({ manifest, scannerOutcome: "success", preparationOutcome: "success" }), 1);
+
+  const strictManifest = prepareSonarPartialCoverage({ ...options, allowPartialOnTestFailure: false });
+  assert.equal(strictManifest.reports.find((report) => report.scope === "web").imported, false);
+});
+
+test("best-effort rejects stale, missing, empty, and structurally invalid reports", () => {
+  const cases = [
+    { name: "stale", mutate: () => {}, stale: true },
+    { name: "missing", mutate: (root) => fs.rmSync(path.join(root, "apps/web/coverage/lcov.info")) },
+    { name: "empty", mutate: (root) => fs.writeFileSync(path.join(root, "apps/web/coverage/lcov.info"), "") },
+    { name: "corrupt", mutate: (root) => fs.writeFileSync(path.join(root, "apps/web/coverage/lcov.info"), "not-lcov") },
+  ];
+  for (const scenario of cases) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), `cleanmymap-sonar-best-effort-${scenario.name}-`));
+    for (const definition of REPORT_DEFINITIONS) writeValidReport(root, definition.scope);
+    const producerStartedAt = scenario.stale ? Date.now() + 10_000 : Date.now() - 100;
+    if (!scenario.stale) writeValidReport(root, "web");
+    scenario.mutate(root);
+    const resultsDir = writeProducerResults(root, { analyzedSha: "sha-current", runId: "run-1", failedScopes: ["web"], producerStartedAt });
+    const manifest = prepareSonarPartialCoverage({
+      root,
+      producerResultsDir: resultsDir,
+      analyzedSha: "sha-current",
+      runId: "run-1",
+      allowPartialOnTestFailure: true,
+      propertiesOut: path.join(root, "artifacts", "sonar-project.properties"),
+      manifestOut: path.join(root, "artifacts", "sonarqube-manifest.json"),
+    });
+    const web = manifest.reports.find((report) => report.scope === "web");
+    assert.equal(web.imported, false, scenario.name);
+    assert.equal(manifest.statuses.sonarTests, "FAIL", scenario.name);
+    assert.equal(manifest.statuses.sonarIntegrity, "FAIL", scenario.name);
+  }
+});
+
 test("omits a corrupted LCOV while preserving valid reports and its diagnostic", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-sonar-partial-corrupt-"));
   for (const definition of REPORT_DEFINITIONS) writeValidReport(root, definition.scope);
@@ -474,6 +534,9 @@ test("omits a producer result attached to another SHA/run by domain and keeps st
   const resultsDir = writeProducerResults(root);
   const nodeResultPath = path.join(resultsDir, "node.json");
   const nodeResult = JSON.parse(fs.readFileSync(nodeResultPath, "utf8"));
+  nodeResult.producer.status = "FAIL";
+  nodeResult.validator.status = "PASS";
+  nodeResult.producerStartedAt = Date.now() - 100;
   nodeResult.analyzedSha = "sha-other";
   nodeResult.runId = "run-other";
   fs.writeFileSync(nodeResultPath, `${JSON.stringify(nodeResult, null, 2)}\n`);
@@ -482,11 +545,13 @@ test("omits a producer result attached to another SHA/run by domain and keeps st
     producerResultsDir: resultsDir,
     analyzedSha: "sha-current",
     runId: "run-1",
+    allowPartialOnTestFailure: true,
     propertiesOut: path.join(root, "artifacts", "sonar-project.properties"),
     manifestOut: path.join(root, "artifacts", "sonarqube-manifest.json"),
   });
   const node = manifest.reports.find((report) => report.scope === "node");
   assert.equal(node.imported, false);
+  assert.equal(node.producerStatus, "FAIL");
   assert.equal(node.omission.kind, "INVALID_PROVENANCE");
   assert.match(node.reason, /not attached to the analyzed SHA\/run/);
   assert.equal(manifest.statuses.sonarCoverage, "PARTIAL");

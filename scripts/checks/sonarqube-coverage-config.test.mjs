@@ -50,24 +50,45 @@ test("SonarQube receives Web, mobile and Node LCOV plus Python coverage", () => 
   assert.match(properties, /\*\*\/__tests__\/\*\*/);
 });
 
-test("the workflow runs four independent producers and validates only successful reports", () => {
+test("the workflow reuses exact-SHA CI coverage and gates best-effort imports", () => {
   const parsed = workflow();
   const preparation = parsed.jobs["coverage-preparation"];
   const scopes = preparation.strategy.matrix.include.map((entry) => entry.scope);
   assert.deepEqual(scopes, ["web", "mobile", "node", "python"]);
   assert.equal(preparation.strategy["fail-fast"], false);
   assert.equal(preparation.permissions.contents, "read");
+  assert.equal(preparation.permissions.actions, "read");
   const producer = step(preparation.steps, "Generate ${{ matrix.scope }} coverage");
+  const reuseLookup = step(preparation.steps, "Find reusable ${{ matrix.scope }} coverage from successful CI");
+  const reuseDownload = step(preparation.steps, "Download reusable ${{ matrix.scope }} coverage from CI");
+  const producerStart = step(preparation.steps, "Record ${{ matrix.scope }} producer start time");
   const validator = step(preparation.steps, "Validate ${{ matrix.scope }} SonarQube report");
   const stage = step(preparation.steps, "Stage validated ${{ matrix.scope }} report");
-  assert.match(producer.if, /always\(\)/);
+  assert.match(reuseLookup.run, /sonarqube-ci-coverage-reuse\.mjs/);
+  assert.equal(reuseDownload.uses, "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333");
+  assert.match(reuseDownload.with["run-id"], /find-reusable\.outputs\.run_id/);
+  assert.match(producerStart.run, /started_at=/);
+  assert.match(producer.if, /reuse-artifact\.outcome != 'success'/);
   assert.equal(producer["continue-on-error"], true);
-  assert.match(validator.if, /steps\.producer\.outcome == 'success'/);
+  assert.match(validator.if, /inputs\.allow_partial_on_test_failure == true/);
+  assert.match(validator.if, /steps\.reuse-artifact\.outcome == 'success'/);
   assert.equal(validator["continue-on-error"], true);
-  assert.match(stage.if, /steps\.producer\.outcome == 'success'/);
+  assert.match(stage.if, /steps\.producer\.outcome == 'failure'/);
   assert.match(stage.if, /steps\.validator\.outcome == 'success'/);
+  const writeResult = step(preparation.steps, "Write ${{ matrix.scope }} preparation result");
+  assert.match(writeResult.env.SONAR_PRODUCER_OUTCOME, /reuse-artifact\.outcome == 'success'/);
+  assert.match(writeResult.env.SONAR_PRODUCER_STARTED_AT, /producer-start\.outputs\.started_at/);
+  assert.match(writeResult.env.SONAR_REUSED_FROM_RUN_ID, /reuse-artifact\.outcome == 'success'/);
   assert.match(step(preparation.steps, "Upload validated ${{ matrix.scope }} report").if, /steps\.stage\.outcome == 'success'/);
   assert.match(step(preparation.steps, "Preserve producer and validator failures").run, /exit 1/);
+
+  const ci = ciWorkflow();
+  const webUpload = step(ci.jobs["web-tests"].steps, "Upload Web coverage evidence (relevant candidate)");
+  const nodeUpload = step(ci.jobs["node-coverage"].steps, "Upload Node coverage provenance");
+  assert.match(webUpload.with.name, /^web-coverage-evidence-\$\{\{ env\.CANDIDATE_SHA \}\}$/);
+  assert.match(nodeUpload.with.name, /^node-coverage-evidence-\$\{\{ env\.CANDIDATE_SHA \}\}$/);
+  assert.match(webUpload.if, /coverage_enforcement_suspended == 'false'/);
+  assert.match(nodeUpload.if, /coverage_enforcement_suspended == 'false'/);
 });
 
 test("manual SonarQube dispatch skips coverage by default and always launches analysis", () => {
@@ -78,6 +99,12 @@ test("manual SonarQube dispatch skips coverage by default and always launches an
 
   assert.deepEqual(input, {
     description: "Include coverage reports in the SonarQube analysis",
+    type: "boolean",
+    default: false,
+    required: false,
+  });
+  assert.deepEqual(parsed.on.workflow_dispatch.inputs.allow_partial_on_test_failure, {
+    description: "Import fresh structurally valid coverage even when tests in a coverage scope fail",
     type: "boolean",
     default: false,
     required: false,
@@ -107,6 +134,7 @@ test("the canonical analysis job scans with partial coverage and finalizes indep
   const scanner = step(analysis.steps, "SonarQube Cloud scan");
   const finalizer = step(analysis.steps, "Publish independent SonarQube statuses");
   assert.match(preparation.run, /--mode=SONAR_PARTIAL/);
+  assert.match(preparation.run, /--allow-partial-on-test-failure=\$\{\{ inputs\.allow_partial_on_test_failure \}\}/);
   assert.doesNotMatch(preparation.run, /--mode=SONAR_FULL/);
   assert.match(preparation.run, /--manifestOut=artifacts\/sonarqube-manifest\.json/);
   assert.match(scanner.if, /steps\.full\.outcome == 'success'/);

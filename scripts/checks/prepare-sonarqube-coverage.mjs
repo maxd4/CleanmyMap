@@ -130,73 +130,26 @@ export function prepareSonarPartialCoverage({
   producerResultsDir,
   analyzedSha,
   runId,
+  allowPartialOnTestFailure = false,
   propertiesOut,
   manifestOut,
 } = {}) {
   const producerResultSet = readProducerResults(producerResultsDir, { analyzedSha, runId });
-  const producerResults = producerResultSet.results;
   const omissionsByScope = new Map(producerResultSet.omissions.filter((omission) => omission.scope !== "unknown").map((omission) => [omission.scope, omission]));
-  const reports = REPORT_DEFINITIONS.map((definition) => {
-    const omission = omissionsByScope.get(definition.scope);
-    if (omission) {
-      return {
-        scope: definition.scope,
-        path: definition.format === "cobertura" ? definition.coveragePath : definition.lcovPath,
-        producerStatus: omission.producerStatus,
-        validatorStatus: omission.validatorStatus,
-        imported: false,
-        integrityIssue: true,
-        omission,
-        reason: omission.reason,
-      };
-    }
-    const producerResult = producerResults.get(definition.scope);
-    if (!producerResult) {
-      return {
-        scope: definition.scope,
-        path: definition.format === "cobertura" ? definition.coveragePath : definition.lcovPath,
-        producerStatus: "NOT_RUN",
-        validatorStatus: "NOT_RUN",
-        imported: false,
-        integrityIssue: true,
-        omission: { scope: definition.scope, file: null, kind: "MISSING_RESULT", announcedPass: false, reason: "No producer result was published for this scope." },
-        reason: "No producer result was published for this scope.",
-      };
-    }
-    if (producerResult.producer.status !== "PASS") {
-      return { scope: definition.scope, producerStatus: producerResult.producer.status, validatorStatus: producerResult.validator.status, imported: false, reason: producerResult.reason };
-    }
-    if (producerResult.validator.status !== "PASS") {
-      return { scope: definition.scope, producerStatus: producerResult.producer.status, validatorStatus: producerResult.validator.status, imported: false, reason: producerResult.reason };
-    }
-    try {
-      const validated = validateReport({ definition, root, write: false });
-      return { ...validated, producerStatus: "PASS", validatorStatus: "PASS", imported: true, reason: null };
-    } catch (error) {
-      return {
-        scope: definition.scope,
-        path: definition.format === "cobertura" ? definition.coveragePath : definition.lcovPath,
-        producerStatus: producerResult.producer.status,
-        validatorStatus: "FAIL",
-        imported: false,
-        integrityIssue: producerResult.producer.status === "PASS" && producerResult.validator.status === "PASS",
-        omission: {
-          scope: definition.scope,
-          file: definition.format === "cobertura" ? definition.coveragePath : definition.lcovPath,
-          kind: "INVALID_ARTIFACT",
-          announcedPass: producerResult.producer.status === "PASS" && producerResult.validator.status === "PASS",
-          reason: error instanceof Error ? error.message : String(error),
-        },
-        reason: error instanceof Error ? error.message : String(error),
-      };
-    }
-  });
+  const reports = REPORT_DEFINITIONS.map((definition) => prepareScopeReport({
+    definition,
+    omission: omissionsByScope.get(definition.scope),
+    producerResult: producerResultSet.results.get(definition.scope),
+    root,
+    allowPartialOnTestFailure,
+  }));
   const importedScopes = reports.filter((report) => report.imported).map((report) => report.scope);
   const producerStatuses = reports.map((report) => report.producerStatus);
   const manifest = {
     schemaVersion: 1,
     analyzedSha,
     runId: String(runId),
+    coverageMode: allowPartialOnTestFailure ? "BEST_EFFORT_PARTIAL" : "STRICT",
     reports,
     omittedResults: producerResultSet.omissions,
     statuses: {
@@ -210,6 +163,119 @@ export function prepareSonarPartialCoverage({
   fs.writeFileSync(propertiesOut, effectiveSonarProperties({ root, importedScopes }));
   fs.writeFileSync(manifestOut, `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
+}
+
+function reportPath(definition) {
+  return definition.format === "cobertura" ? definition.coveragePath : definition.lcovPath;
+}
+
+function omittedScopeReport(definition, omission) {
+  return {
+    scope: definition.scope,
+    path: reportPath(definition),
+    producerStatus: omission.producerStatus,
+    validatorStatus: omission.validatorStatus,
+    imported: false,
+    integrityIssue: true,
+    omission,
+    reason: omission.reason,
+  };
+}
+
+function missingScopeReport(definition) {
+  const reason = "No producer result was published for this scope.";
+  return {
+    scope: definition.scope,
+    path: reportPath(definition),
+    producerStatus: "NOT_RUN",
+    validatorStatus: "NOT_RUN",
+    imported: false,
+    integrityIssue: true,
+    omission: { scope: definition.scope, file: null, kind: "MISSING_RESULT", announcedPass: false, reason },
+    reason,
+  };
+}
+
+function staleReportPath(definition, producerStartedAt, root) {
+  const startedAtMs = typeof producerStartedAt === "number" ? producerStartedAt : Date.parse(String(producerStartedAt ?? ""));
+  if (!Number.isFinite(startedAtMs)) return { invalidStartTime: true, path: null };
+  const paths = definition.format === "cobertura" ? [definition.coveragePath] : [definition.lcovPath, definition.summaryPath];
+  const stalePath = paths.find((relativePath) => {
+    try { return fs.statSync(repositoryFile(root, relativePath)).mtimeMs <= startedAtMs; }
+    catch { return true; }
+  });
+  return stalePath ? { invalidStartTime: false, path: stalePath } : null;
+}
+
+function rejectedBestEffortReport(definition, producerResult, stale) {
+  const reason = stale.invalidStartTime
+    ? "Best-effort coverage was omitted because the producer start time is missing or invalid."
+    : `Best-effort coverage was omitted because the report predates the producer: ${stale.path}.`;
+  return {
+    scope: definition.scope,
+    path: reportPath(definition),
+    producerStatus: producerResult.producer.status,
+    validatorStatus: producerResult.validator.status,
+    imported: false,
+    coverageMode: "BEST_EFFORT_PARTIAL",
+    integrityIssue: true,
+    omission: { scope: definition.scope, file: stale.path, kind: "STALE_ARTIFACT", announcedPass: false, reason },
+    reason,
+  };
+}
+
+function invalidScopeReport(definition, producerResult, bestEffortFailure, error) {
+  const reason = error instanceof Error ? error.message : String(error);
+  const announcedPass = producerResult.producer.status === "PASS" && producerResult.validator.status === "PASS";
+  return {
+    scope: definition.scope,
+    path: reportPath(definition),
+    producerStatus: producerResult.producer.status,
+    validatorStatus: "FAIL",
+    imported: false,
+    integrityIssue: announcedPass || bestEffortFailure,
+    omission: { scope: definition.scope, file: reportPath(definition), kind: "INVALID_ARTIFACT", announcedPass, reason },
+    reason,
+  };
+}
+
+function prepareScopeReport({ definition, omission, producerResult, root, allowPartialOnTestFailure }) {
+  if (omission) return omittedScopeReport(definition, omission);
+  if (!producerResult) return missingScopeReport(definition);
+  const bestEffortFailure = allowPartialOnTestFailure
+    && producerResult.producer.status === "FAIL"
+    && producerResult.validator.status === "PASS";
+  if (producerResult.producer.status !== "PASS" && !bestEffortFailure) {
+    return {
+      scope: definition.scope,
+      producerStatus: producerResult.producer.status,
+      validatorStatus: producerResult.validator.status,
+      imported: false,
+      integrityIssue: producerResult.producer.status === "FAIL" && producerResult.validator.status === "FAIL",
+      reason: producerResult.reason,
+    };
+  }
+  if (producerResult.validator.status !== "PASS") {
+    return { scope: definition.scope, producerStatus: producerResult.producer.status, validatorStatus: producerResult.validator.status, imported: false, reason: producerResult.reason };
+  }
+  if (bestEffortFailure) {
+    const stale = staleReportPath(definition, producerResult.producerStartedAt, root);
+    if (stale) return rejectedBestEffortReport(definition, producerResult, stale);
+  }
+  try {
+    const validated = validateReport({ definition, root, write: false });
+    return {
+      ...validated,
+      producerStatus: producerResult.producer.status,
+      validatorStatus: producerResult.validator.status,
+      imported: true,
+      coverageMode: bestEffortFailure ? "BEST_EFFORT_PARTIAL" : producerResult.coverageMode ?? "STRICT",
+      reusedFromRunId: producerResult.reusedFromRunId ?? null,
+      reason: null,
+    };
+  } catch (error) {
+    return invalidScopeReport(definition, producerResult, bestEffortFailure, error);
+  }
 }
 
 export function assertCompleteSonarCoverageManifest(manifest) {
@@ -266,6 +332,7 @@ export function finalizeSonarAnalysis({ manifest = null, scannerOutcome, prepara
   const integrityStatus = manifest?.statuses?.sonarIntegrity ?? "NOT_RUN";
   console.log(`SONAR_ANALYSIS_STATUS: ${analysisStatus}`);
   console.log(`SONAR_COVERAGE_STATUS: ${coverageStatus}`);
+  console.log(`SONAR_COVERAGE_MODE: ${manifest?.coverageMode ?? "UNKNOWN"}`);
   console.log(`SONAR_TESTS_STATUS: ${testsStatus}`);
   console.log(`SONAR_INTEGRITY_STATUS: ${integrityStatus}`);
   console.log(`ANALYZED_SHA: ${manifest?.analyzedSha ?? "unknown"}`);
@@ -287,58 +354,75 @@ function cliArgs() {
   }));
 }
 
-function main() {
-  const args = cliArgs();
+function runStrictMode(args) {
+  const reports = validateSonarCoverageReports({ reports: args.scope ? [reportDefinition(args.scope)] : REPORT_DEFINITIONS });
+  for (const report of reports) console.log(`SONAR_LCOV_${report.scope.toUpperCase()}: files=${report.files} normalized=${report.normalized ? "yes" : "no"}`);
+}
+
+function runStageMode(args) {
+  const report = stageSonarCoverageReport({ scope: args.scope, outputRoot: args.outputRoot });
+  console.log(`SONAR_COVERAGE_STAGED: ${report.scope}`);
+}
+
+function runWriteResultMode(args) {
+  const result = createSonarProducerResult({
+    scope: args.scope,
+    analyzedSha: args.sha,
+    runId: args.runId,
+    producerOutcome: process.env.SONAR_PRODUCER_OUTCOME,
+    validatorOutcome: process.env.SONAR_VALIDATOR_OUTCOME,
+    producerStartedAt: process.env.SONAR_PRODUCER_STARTED_AT || null,
+    coverageMode: process.env.SONAR_COVERAGE_MODE || "STRICT",
+    reusedFromRunId: process.env.SONAR_REUSED_FROM_RUN_ID || null,
+  });
+  fs.mkdirSync(path.dirname(args.resultPath), { recursive: true });
+  fs.writeFileSync(args.resultPath, `${JSON.stringify(result, null, 2)}\n`);
+}
+
+function runPrepareMode(args, mode) {
+  const options = {
+    producerResultsDir: args.producerResultsDir,
+    analyzedSha: args.sha,
+    runId: args.runId,
+    allowPartialOnTestFailure: args.allowPartialOnTestFailure === "true",
+    propertiesOut: args.propertiesOut,
+    manifestOut: args.manifestOut,
+  };
+  const manifest = mode === "SONAR_FULL" ? prepareSonarFullCoverage(options) : prepareSonarPartialCoverage(options);
+  console.log(`SONAR_COVERAGE_STATUS: ${manifest.statuses.sonarCoverage}`);
+  console.log(`SONAR_COVERAGE_MODE: ${manifest.coverageMode}`);
+  console.log(`SONAR_TESTS_STATUS: ${manifest.statuses.sonarTests}`);
+  console.log(`SONAR_INTEGRITY_STATUS: ${manifest.statuses.sonarIntegrity}`);
+  for (const report of manifest.reports) {
+    const status = `SONAR_COVERAGE_${report.scope.toUpperCase()}: producer=${report.producerStatus} `
+      + `validator=${report.validatorStatus} import=${report.imported ? "YES" : "NO"}`;
+    console.log(`${status}${report.reason ? ` reason=${report.reason}` : ""}`);
+  }
+}
+
+function runFinalizeMode(args) {
+  const manifest = fs.existsSync(args.manifestPath) ? JSON.parse(fs.readFileSync(args.manifestPath, "utf8")) : null;
+  process.exitCode = finalizeSonarAnalysis({ manifest, scannerOutcome: process.env.SONAR_SCANNER_OUTCOME, preparationOutcome: process.env.SONAR_PREPARATION_OUTCOME });
+}
+
+function executeMode(args) {
   const mode = args.mode ?? "STRICT";
-  try {
-    if (mode === "STRICT") {
-      const reports = validateSonarCoverageReports({ reports: args.scope ? [reportDefinition(args.scope)] : REPORT_DEFINITIONS });
-      for (const report of reports) console.log(`SONAR_LCOV_${report.scope.toUpperCase()}: files=${report.files} normalized=${report.normalized ? "yes" : "no"}`);
-      return;
-    }
-    if (mode === "STAGE") {
-      const report = stageSonarCoverageReport({ scope: args.scope, outputRoot: args.outputRoot });
-      console.log(`SONAR_COVERAGE_STAGED: ${report.scope}`);
-      return;
-    }
-    if (mode === "WRITE_RESULT") {
-      const result = createSonarProducerResult({
-        scope: args.scope,
-        analyzedSha: args.sha,
-        runId: args.runId,
-        producerOutcome: process.env.SONAR_PRODUCER_OUTCOME,
-        validatorOutcome: process.env.SONAR_VALIDATOR_OUTCOME,
-      });
-      fs.mkdirSync(path.dirname(args.resultPath), { recursive: true });
-      fs.writeFileSync(args.resultPath, `${JSON.stringify(result, null, 2)}\n`);
-      return;
-    }
-    if (mode === "SONAR_PARTIAL" || mode === "SONAR_FULL") {
-      const prepare = mode === "SONAR_FULL" ? prepareSonarFullCoverage : prepareSonarPartialCoverage;
-      const manifest = prepare({
-        producerResultsDir: args.producerResultsDir,
-        analyzedSha: args.sha,
-        runId: args.runId,
-        propertiesOut: args.propertiesOut,
-        manifestOut: args.manifestOut,
-      });
-      console.log(`SONAR_COVERAGE_STATUS: ${manifest.statuses.sonarCoverage}`);
-      console.log(`SONAR_TESTS_STATUS: ${manifest.statuses.sonarTests}`);
-      console.log(`SONAR_INTEGRITY_STATUS: ${manifest.statuses.sonarIntegrity}`);
-      for (const report of manifest.reports) {
-        const status = `SONAR_COVERAGE_${report.scope.toUpperCase()}: producer=${report.producerStatus} `
-          + `validator=${report.validatorStatus} import=${report.imported ? "YES" : "NO"}`;
-        console.log(`${status}${report.reason ? ` reason=${report.reason}` : ""}`);
-      }
-      return;
-    }
-    if (mode === "FINALIZE") {
-      const manifest = fs.existsSync(args.manifestPath) ? JSON.parse(fs.readFileSync(args.manifestPath, "utf8")) : null;
-      process.exitCode = finalizeSonarAnalysis({ manifest, scannerOutcome: process.env.SONAR_SCANNER_OUTCOME, preparationOutcome: process.env.SONAR_PREPARATION_OUTCOME });
-      return;
-    }
-    throw new Error(`Unknown SonarQube coverage command mode: ${mode}`);
-  } catch (error) {
+  const handlers = {
+    STRICT: runStrictMode,
+    STAGE: runStageMode,
+    WRITE_RESULT: runWriteResultMode,
+    SONAR_PARTIAL: (options) => runPrepareMode(options, mode),
+    SONAR_FULL: (options) => runPrepareMode(options, mode),
+    FINALIZE: runFinalizeMode,
+  };
+  const handler = handlers[mode];
+  if (!handler) throw new Error(`Unknown SonarQube coverage command mode: ${mode}`);
+  handler(args);
+}
+
+function main() {
+  try { executeMode(cliArgs()); }
+  catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   }
