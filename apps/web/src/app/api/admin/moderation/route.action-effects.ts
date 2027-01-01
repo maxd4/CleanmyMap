@@ -3,6 +3,7 @@ import { refreshActionImpactProgressionDependents } from "./route.action-progres
 import { runActionTransitionSideEffects } from "@/lib/admin/moderation/transition";
 import { reconcileSchoolActionRecognitions } from "@/lib/gamification/reconciliation/school-action-recognition-persistence";
 import { adminErrorResponse, adminSuccessResponse } from "@/lib/admin/response";
+import { runPollutionScoreReferencesJob } from "@/lib/actions/pollution/pollution-score-reference-snapshot";
 import {
   canonicalTargetUserId,
   type ActionAuditSnapshot,
@@ -221,6 +222,23 @@ async function runActionModerationPostUpdateEffects(params: {
   let refreshedProgressionUserIds: string[] = [];
   if (shouldRefreshImpact) {
     refreshedProgressionUserIds = await refreshModerationImpact(params);
+  }
+  const referenceEligibilityChanged = shouldRefreshImpact ||
+    params.isApprovalTransition || params.isRejectionTransition ||
+    params.visibilityUpdate !== null;
+  if (referenceEligibilityChanged && params.statusUpdate.source === "actions") {
+    setErrorStage("post_update");
+    try {
+      await runPollutionScoreReferencesJob({ force: true });
+    } catch (error) {
+      // The action transaction already invalidated the shared snapshot. Keep
+      // the moderation decision successful; public reads then use the fresh
+      // V3 RPC fallback instead of serving the revoked maximum.
+      console.error("[Admin Moderation] Pollution reference snapshot refresh failed", {
+        operationId,
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
   }
   if (
     payload.status === "approved" &&

@@ -43,6 +43,27 @@ describe("fetchActionPollutionScoreReferences", () => {
     });
   });
 
+  it("bypasses the process cache for a forced refresh after eligibility changes", async () => {
+    const makeRpc = (waste: number) => vi.fn().mockResolvedValue({
+      data: [{
+        scope: "global", region_country_code: null, region_code: null, region_name: null,
+        waste_per_volunteer: waste, butts_per_volunteer: 345,
+        waste_source_count: 7, butts_source_count: 6,
+        formula_version: POLLUTION_SCORE_REFERENCE_FORMULA_VERSION,
+      }],
+      error: null,
+    });
+    const firstRpc = makeRpc(12);
+    await fetchActionPollutionScoreReferences({ rpc: firstRpc } as never);
+    const freshRpc = makeRpc(9);
+
+    const refreshed = await fetchActionPollutionScoreReferences({ rpc: freshRpc } as never, { bypassCache: true });
+
+    expect(firstRpc).toHaveBeenCalledOnce();
+    expect(freshRpc).toHaveBeenCalledOnce();
+    expect(refreshed?.global.wastePerVolunteer).toBe(9);
+  });
+
   it("normalizes distinct string region codes and keeps insufficient rows", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [

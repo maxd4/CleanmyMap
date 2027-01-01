@@ -728,6 +728,32 @@ est lu une fois ; aucun fetch de référence n'est fait par action. Les
 attributions inconnues ou étrangères ne sont pas déduites d'une langue, d'un
 nom ou d'un code départemental.
 
+L'écran admin « Records des références pollution » consulte les mêmes records
+admissibles que la RPC V3. Pour chaque record, il expose les quantités,
+l'effectif, les ratios `quantité / bénévoles`, l'attribution régionale, la
+provenance, la version statistique, le type/date de publication connus et les
+indicateurs de maximum global et régional. `unknown` et
+`legacy_approved_unpublished` restent visibles et admissibles selon les règles
+CURRENT; la date inconnue n'est pas reconstituée.
+
+Une correction exige un motif et la révision `updated_at` observée. Le serveur
+refuse une écriture concurrente; l'audit admin conserve l'acteur, le motif et
+les valeurs précédentes/nouvelles. Une correction historique crée une nouvelle
+version statistique `legacy_approved_unpublished` et conserve
+`published_at = NULL`. Les versions précédentes et les mesures brutes restent
+dans leur stockage canonique.
+
+Après une correction de mesures, un changement d'éligibilité, un masquage ou
+une révocation, la transaction invalide le snapshot partagé des références.
+Le serveur tente ensuite une reconstruction forcée de la seule projection
+globale/régionale; si elle échoue, le lecteur public écarte le snapshot
+invalidé et relit l'agrégat SQL V3 sans cache mémoire. Le rafraîchissement
+hebdomadaire existant demeure la génération normale. L'audit effectue une RPC
+admin bornée par page, sans requête par record ni calcul de score individuel;
+l'historique de modération n'est lu qu'après sélection d'un record. Les coûts
+externes par invocation Vercel/Supabase et en octets nécessitent les métriques
+de la plateforme et ne sont pas déduits de ce contrat.
+
 Pour chaque action de référence, l'intensité est calculée avec l'effectif
 d'action explicitement enregistré, entier et compris entre 1 et 500 :
 `quantité / bénévoles`. Un effectif absent ou invalide rend le score de

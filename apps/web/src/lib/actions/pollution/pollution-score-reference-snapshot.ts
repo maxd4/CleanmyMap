@@ -187,7 +187,7 @@ export async function runPollutionScoreReferencesJob(params: {
   }
 
   const loadReferences = params.loadReferences ?? (() =>
-    fetchActionPollutionScoreReferences(getSupabaseServerClient(true)));
+    fetchActionPollutionScoreReferences(getSupabaseServerClient(true), { bypassCache: true }));
   const references = await loadReferences();
   if (!references) {
     throw new Error("Aucune référence globale V3 valide à capturer.");
@@ -234,7 +234,7 @@ export async function loadPollutionScoreReferencesForMap(params: {
   }
 
   const loadFallback = params.loadFallback ?? (() =>
-    fetchActionPollutionScoreReferences(getSupabaseServerClient(true)));
+    fetchActionPollutionScoreReferences(getSupabaseServerClient(true), { bypassCache: true }));
   const references = await loadFallback();
   return {
     references:

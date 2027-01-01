@@ -93,4 +93,17 @@ describe("action moderation edit contract", () => {
     expect(updates.waste_kg).toBe(2);
     expect(updates.cigarette_butts).toBe(4);
   });
+
+  it("applies a reference correction without loading or geocoding the full action", async () => {
+    vi.mocked(runSingleActionQuery).mockClear();
+    const updates = await buildAdminActionUpdates(
+      {} as never,
+      "action-reference-record",
+      "approved",
+      { wasteKg: 20, volunteersCount: 4 },
+    );
+
+    expect(updates).toEqual({ status: "approved", waste_kg: 20, volunteers_count: 4 });
+    expect(runSingleActionQuery).not.toHaveBeenCalled();
+  });
 });

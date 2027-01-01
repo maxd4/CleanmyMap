@@ -15,6 +15,7 @@ import { SignalementMediaProofs } from "@/components/actions/signalement-media/s
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmField, CmmInput, CmmSelect, CmmTextarea } from "@/components/ui/cmm-field";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
+import { ActionPollutionReferenceRecordsPanel } from "./action-pollution-reference-records-panel";
 
 type StepConfirmProps = { workflow: AdminWorkflowController };
 
@@ -188,7 +189,7 @@ function CleanPlaceDraftFields({ workflow }: StepConfirmProps) {
   );
 }
 
-function ModerationConfirmationPanel({ workflow }: StepConfirmProps) {
+function ModerationConfirmationPanel({ workflow, fr }: StepConfirmProps & { fr: boolean }) {
   const canConfirm = workflow.moderationConfirmed && workflow.moderationConfirmationText.trim().toUpperCase() === "CONFIRMER MODERATION";
   return (
     <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
@@ -210,6 +211,7 @@ function ModerationConfirmationPanel({ workflow }: StepConfirmProps) {
       <CmmField className="mt-3" label="Visibilité modération" hint="Le masquage retire l'action de la carte, des listes publiques et des formulaires de groupe."><CmmSelect value={workflow.moderationVisibility} onChange={(event) => workflow.setModerationVisibility(event.target.value as ModerationVisibility)} className="cmm-text-small font-normal normal-case cmm-text-primary"><option value="unchanged">Ne pas changer</option><option value="visible">Restaurer la visibilité publique</option><option value="hidden">Masquer des surfaces publiques</option></CmmSelect></CmmField>
       <CmmField className="mt-3" label="Motif de modération" hint="Obligatoire pour un rejet ou une correction d'impact."><CmmTextarea rows={3} value={workflow.moderationReason} onChange={(event) => workflow.setModerationReason(event.target.value)} placeholder="Exemple: correction des données terrain après vérification" className="cmm-text-small font-normal normal-case cmm-text-primary" /></CmmField>
       {workflow.moderationResult ? <pre className="mt-3 overflow-x-auto rounded-lg border border-slate-300 bg-white p-3 cmm-text-caption cmm-text-secondary">{workflow.moderationResult}</pre> : null}
+      <ActionPollutionReferenceRecordsPanel fr={fr} />
     </div>
   );
 }
@@ -225,7 +227,7 @@ export function StepConfirm({ workflow }: StepConfirmProps) {
         <CmmButton onClick={() => { void workflow.onDownloadJson().catch(() => undefined); }} tone="secondary" loading={workflow.jsonState === "pending"}>{workflow.jsonState === "pending" ? fr ? "Préparation JSON..." : "Preparing JSON..." : fr ? "Confirmer export JSON" : "Confirm JSON export"}</CmmButton>
       </div>
       <ImportConfirmationPanel workflow={workflow} fr={fr} />
-      <ModerationConfirmationPanel workflow={workflow} />
+      <ModerationConfirmationPanel workflow={workflow} fr={fr} />
     </div>
   );
 }

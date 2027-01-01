@@ -14,6 +14,7 @@ const actionPayloadSchema = z.object({
   status: z.enum(["pending", "approved", "rejected"]),
   moderationVisibility: z.enum(["visible", "hidden"]).optional(),
   collaborationOperation: z.enum(["confirm", "revoke"]).optional(),
+  expectedUpdatedAt: z.string().datetime().optional(),
   confirmPhrase: z.string().trim().max(120).optional(),
   reason: z.string().trim().max(500).optional(),
   edits: actionEditsSchema,

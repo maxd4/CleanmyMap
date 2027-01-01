@@ -544,6 +544,22 @@ ni composition inventée (leurs `forms` vides restent inchangés) et sont porté
 `legacy_approved_unpublished`, afin de conserver leur contexte historique sans
 assimiler `approved` à une preuve d'authenticité terrain.
 
+L'administration consulte les records admissibles via la RPC bornée
+`admin_action_pollution_reference_records_v1`; elle partage la même population
+et les mêmes ratios que l'agrégat V3, puis marque les maxima globaux et
+régionaux sans requête par action. L'accès est réservé à `service_role` derrière
+l'autorisation admin serveur. Une correction requiert un motif, un
+`updated_at` attendu et une écriture compare-and-swap; le journal conserve
+l'identité, le motif et les valeurs avant/après. Une correction d'un record
+`legacy_approved_unpublished` produit une nouvelle version statistique avec la
+même provenance historique et `published_at = NULL`.
+
+Toute modification pertinente ou révocation invalide atomiquement le snapshot
+partagé `map-pollution-score-references`. Le workflow admin tente ensuite une
+reconstruction ciblée. Si elle échoue, l'ancien maximum ne reste pas servi : le
+chemin RPC V3 est relu sans cache mémoire. La génération hebdomadaire normale
+reste active; l'audit n'ajoute ni polling ni calcul par action.
+
 Chaque application de projection est tracée dans
 `public_impact_action_contribution_applications`, avec la version source, la
 version précédente et les champs modifiés (participants, composition,
@@ -921,6 +937,7 @@ Des RPC PostgreSQL existent déjà, notamment :
 | Surface | Contrat observé | Fonction |
 |---|---|---|
 | Références de pollution | `action_pollution_score_references_v3()` | Maximum global conservé et maxima régionaux FR par code COG officiel sur les versions statistiques admissibles |
+| Audit admin des records de pollution | `admin_action_pollution_reference_records_v1(uuid, integer)` | Projection bornée des records admissibles, ratios, provenance/version et marqueurs de maximum; service_role uniquement |
 | Synthèse publique accueil | `load_public_landing_action_summary(date)` et variante incrémentale documentée | Synthèse d'actions, déjà calculée en SQL selon le contrat versionné |
 | Snapshots | `public_surface_snapshots` | Projection persistée dérivée et reconstituable |
 | Progression | `progression_profiles`, `progression_events`, `user_badge_totals` | Valeurs persistées et journal, pas de reconstruction globale automatique |
@@ -1115,7 +1132,7 @@ les identifiants administratifs contradictoires.
 | Réseau piéton local importé et projections de risque de marche | Réseau et instantanés géographiques décrits dans les sections de gouvernance dédiées, notamment Île-de-France | Hors de la zone/version disponible, aucune donnée du réseau local ne doit être extrapolée |
 | Infrastructures logistiques et points d'apport | Instantané logistique Cleanwalk limité à Paris ; les jeux nationaux sources ne rendent pas l'instantané mondial | Hors du périmètre de l'instantané, ne pas afficher de lieu substitué ni de corbeille fictive |
 | Prévisions météorologiques | Requête Open-Meteo avec coordonnées du lieu et cache de requête existant | La réponse du fournisseur est la seule preuve de disponibilité ; une absence ou erreur reste indisponible |
-| Références de pollution | La référence globale conserve sa population admissible ; la référence régionale française utilise pays + code COG et n'impose pas de minimum d'échantillon | Le runtime consomme Global/Région et fournit au modèle temporel le score historique régional. La migration V3 est en attente de convergence distante ; tant qu'elle n'est pas appliquée, les références régionales et leur projection restent indisponibles |
+| Références de pollution | La référence globale conserve sa population admissible ; la référence régionale française utilise pays + code COG et n'impose pas de minimum d'échantillon. L'audit admin lit une page bornée, sans donnée par action dans l'API publique | Le runtime consomme Global/Région et fournit au modèle temporel le score historique régional. V3 et l'audit restent soumis à la preuve de convergence distante; tant qu'elle manque, les références régionales et leur projection restent indisponibles |
 
 Une emprise traversant l'antiméridien est représentée comme deux intervalles
 longitude bornés pour ses lectures publiques. Les deux appels restent limités

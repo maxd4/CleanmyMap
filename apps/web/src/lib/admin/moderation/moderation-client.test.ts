@@ -97,4 +97,23 @@ describe("moderation client", () => {
       operationId: "op-123",
     });
   });
+
+  it("preserves an optimistic concurrency conflict as state_conflict", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ code: "state_conflict", message: "Action changed" }), {
+        status: 409,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(postAdminModeration({
+      entityType: "action",
+      id: "a1",
+      status: "approved",
+      confirmPhrase: "CONFIRMER MODERATION",
+      expectedUpdatedAt: "2027-01-05T12:00:00.000Z",
+      reason: "Correction test",
+      edits: { wasteKg: 4 },
+    })).rejects.toMatchObject({ code: "state_conflict", status: 409 });
+  });
 });

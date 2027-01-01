@@ -116,11 +116,13 @@ function toRegionalReference(
 
 export async function fetchActionPollutionScoreReferences(
   supabase: SupabaseClient,
+  options: { bypassCache?: boolean } = {},
 ): Promise<PollutionScoreReferences | null> {
   if (typeof window !== "undefined") {
     return fetchUncachedActionPollutionScoreReferences(supabase);
   }
 
+  if (options.bypassCache) return fetchUncachedActionPollutionScoreReferences(supabase);
   const now = Date.now();
   if (
     serverCache &&

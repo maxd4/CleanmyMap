@@ -26,6 +26,7 @@ const notifyActionValidationMock = vi.hoisted(() => vi.fn());
 const notifyActionRejectionMock = vi.hoisted(() => vi.fn());
 const notifySignalementValidationMock = vi.hoisted(() => vi.fn());
 const recordRepollutionPredictionEvaluationForActionMock = vi.hoisted(() => vi.fn());
+const runPollutionScoreReferencesJobMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/authz", () => ({
   requireAdminAccess: requireAdminAccessMock,
@@ -85,6 +86,10 @@ vi.mock("@/lib/actions/store", () => ({
     recordRepollutionPredictionEvaluationForActionMock,
 }));
 
+vi.mock("@/lib/actions/pollution/pollution-score-reference-snapshot", () => ({
+  runPollutionScoreReferencesJob: runPollutionScoreReferencesJobMock,
+}));
+
 describe("POST /api/admin/moderation", () => {
   const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -104,6 +109,7 @@ describe("POST /api/admin/moderation", () => {
     notifyActionRejectionMock.mockResolvedValue(undefined);
     notifySignalementValidationMock.mockResolvedValue(undefined);
     recordRepollutionPredictionEvaluationForActionMock.mockResolvedValue(undefined);
+    runPollutionScoreReferencesJobMock.mockResolvedValue({ status: "captured" });
     invalidatePublicSurfaceSnapshotsByRouteMock.mockResolvedValue(undefined);
     copyValidatedActionToLocalStoreMock.mockResolvedValue({
       source: "actions",

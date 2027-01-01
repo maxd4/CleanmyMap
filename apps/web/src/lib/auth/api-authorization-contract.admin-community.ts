@@ -109,6 +109,16 @@ export const adminCommunityAuthorizationContract = {
       handlerEvidence: ["requireAdminAccess", "parseModerationRequest", "executeModeration"],
     },
   },
+  "admin/moderation/pollution-records": {
+    GET: {
+      expected: "Admin-only bounded audit projection of eligible pollution reference records",
+      dimensions: ["admin/creator role", "audit"],
+      actual: "requireAdminAccess before a service_role RPC; private no-store response",
+      evidence: ["requireAdminAccess"],
+      evidenceScope: "module",
+      handlerEvidence: ["requireAdminAccess", "loadActionPollutionReferenceRecords"],
+    },
+  },
   "admin/operations": {
     GET: {
       expected: "Admin-like role for audit-log read",

@@ -3,6 +3,7 @@ import {
   runSingleActionQuery,
 } from "@/lib/actions/query";
 import { buildAdminActionUpdates } from "@/lib/admin/moderation/action-moderation-edits";
+import { adminErrorResponse } from "@/lib/admin/response";
 import { updateActionModerationVisibility } from "./action-visibility";
 import {
   actionNotFoundResponse,
@@ -200,27 +201,31 @@ async function updateActionStatus(
   id: string,
   status: "pending" | "approved" | "rejected",
   edits?: ActionEdits,
+  expectedUpdatedAt?: string,
 ): Promise<{
   source: "actions" | "submissions";
   found: boolean;
   revision: string | null;
+  conflict: boolean;
 }> {
   const updates = edits
     ? await buildAdminActionUpdates(supabase, id, status, edits)
     : { status };
-  const primary = await supabase
+  let actionUpdate = supabase
     .from("actions")
     .update(updates)
-    .eq("id", id)
-    .select("id, updated_at")
-    .maybeSingle();
+    .eq("id", id);
+  if (expectedUpdatedAt) actionUpdate = actionUpdate.eq("updated_at", expectedUpdatedAt);
+  const primary = await actionUpdate.select("id, updated_at").maybeSingle();
   if (!primary.error && primary.data) {
     return {
       source: "actions",
       found: true,
       revision: typeof primary.data.updated_at === "string" ? primary.data.updated_at : null,
+      conflict: false,
     };
   }
+  if (!primary.error && expectedUpdatedAt) return { source: "actions", found: false, revision: null, conflict: true };
   if (primary.error && !isMissingActionsTableError(primary.error.message)) {
     console.error("[Admin Moderation] Action update failed", {
       id,
@@ -244,7 +249,17 @@ async function updateActionStatus(
     });
     throw new Error("Database update failed");
   }
-  return { source: "submissions", found: Boolean(legacy.data), revision: null };
+  return { source: "submissions", found: Boolean(legacy.data), revision: null, conflict: false };
+}
+
+function actionRevisionConflictResponse(operationId: string): Response {
+  return adminErrorResponse({
+    status: 409,
+    code: "state_conflict",
+    message: "L'action a été modifiée depuis sa prévisualisation.",
+    hint: "Recharge le record avant de confirmer la correction.",
+    operationId,
+  });
 }
 
 export async function moderateAction({
@@ -278,12 +293,8 @@ export async function moderateAction({
     previousActionAuditState.status !== "rejected";
 
   setErrorStage("update");
-  const statusUpdate = await updateActionStatus(
-    supabase,
-    payload.id,
-    payload.status,
-    payload.edits,
-  );
+  const statusUpdate = await updateActionStatus(supabase, payload.id, payload.status, payload.edits, payload.expectedUpdatedAt);
+  if (statusUpdate.conflict) return actionRevisionConflictResponse(operationId);
   const visibilityUpdate = payload.moderationVisibility
     ? await updateActionModerationVisibility(supabase, {
         id: payload.id,

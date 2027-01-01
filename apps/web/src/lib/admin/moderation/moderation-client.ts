@@ -63,6 +63,7 @@ export type ModerationPayload =
       moderationVisibility?: Exclude<ModerationVisibility, "unchanged">;
       confirmPhrase: string;
       reason?: string;
+      expectedUpdatedAt?: string;
       edits?: AdminActionEditPayload;
     }
   | {
@@ -88,6 +89,7 @@ export type ModerationClientErrorCode =
   | "invalid_payload"
   | "permission_denied"
   | "not_found"
+  | "state_conflict"
   | "network_error"
   | "server_error";
 
@@ -155,12 +157,22 @@ function parseOperationId(value: unknown): string | undefined {
     : undefined;
 }
 
+function parseModerationClientErrorCode(value: unknown): ModerationClientErrorCode | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const code = (value as Record<string, unknown>)["code"];
+  return code === "state_conflict" ? "state_conflict" : undefined;
+}
+
 function throwModerationResponseError(
   status: number,
   message: string,
   hint?: string,
   operationId?: string,
+  responseCode?: ModerationClientErrorCode,
 ): never {
+  if (responseCode === "state_conflict") {
+    throw new ModerationClientError({ code: responseCode, message, status, hint, operationId });
+  }
   switch (status) {
     case 400:
     case 409:
@@ -275,6 +287,7 @@ export async function postAdminModeration(
       parseApiErrorMessage(body, "Moderation impossible."),
       parseApiHint(body),
       parseOperationId(body),
+      parseModerationClientErrorCode(body),
     );
   }
 

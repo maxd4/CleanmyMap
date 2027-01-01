@@ -28,7 +28,7 @@ export async function GET() {
 
     return NextResponse.json({ ...result, collectionReferences, contextualCollectionReferences }, {
       headers: {
-        "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
+        "Cache-Control": "no-store",
       },
     });
   } catch {

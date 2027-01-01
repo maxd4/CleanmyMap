@@ -379,6 +379,11 @@ export function projectAdminOperationAuditEntry(
     "publicationStatus",
     "removed",
     "removedAt",
+    "wasteKg",
+    "cigaretteButts",
+    "volunteersCount",
+    "durationMinutes",
+    "wasteBreakdownPresent",
   ]);
   const projectValue = (value: unknown): Record<string, unknown> | undefined => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;

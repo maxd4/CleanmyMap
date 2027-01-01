@@ -19,11 +19,16 @@ function createActionFormSupabaseMock() {
     waste_kg: 1, cigarette_butts: 0, volunteers_count: 1, duration_minutes: 30, notes: null,
   };
   const updateMock = vi.fn((updates: Record<string, unknown>) => ({
-    eq: vi.fn(() => ({
-      select: vi.fn(() => ({
-        maybeSingle: vi.fn().mockResolvedValue({ data: { id: "action-1" }, error: null }),
-      })),
-    })),
+    expectedRevision: false,
+    eq: vi.fn(function (this: { expectedRevision: boolean }, column: string) {
+      if (column === "updated_at") this.expectedRevision = true;
+      return this;
+    }),
+    select: vi.fn(function (this: { expectedRevision: boolean }) {
+      return {
+      maybeSingle: vi.fn().mockResolvedValue({ data: this.expectedRevision ? null : { id: "action-1" }, error: null }),
+    };
+    }),
     updates,
   }));
   const fromMock = vi.fn((table: string) => {
@@ -56,11 +61,12 @@ function createActionFormSupabaseMock() {
   return { fromMock, updateMock };
 }
 
-function buildActionFormRequest() {
+function buildActionFormRequest(expectedUpdatedAt?: string) {
   return new Request("http://localhost/api/admin/moderation", {
     method: "POST",
     body: JSON.stringify({
       entityType: "action", id: "action-1", status: "pending",
+      ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
       confirmPhrase: "CONFIRMER MODERATION", reason: "Correction des données terrain validée.",
       edits: {
         actorName: "Marie Admin", associationName: "Action spontanée", actionDate: "2026-04-22",
@@ -124,5 +130,14 @@ export function registerActionFormScenario({
       refreshProgressionProfileMock, syncUserActionProgressionMock,
       rebuildUserGamificationBadgesMock, invalidatePublicSurfaceSnapshotsByRouteMock,
     });
+  });
+
+  it("rejects a correction when the selected action revision changed", async () => {
+    getSupabaseAdminClientMock.mockReturnValue({ from: createActionFormSupabaseMock().fromMock });
+    const { POST } = await import("./route");
+    const response = await POST(buildActionFormRequest("2027-01-05T12:00:00.000Z"));
+    const body = await response.json() as { code?: string };
+    expect(response.status).toBe(409);
+    expect(body.code).toBe("state_conflict");
   });
 }

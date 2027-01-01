@@ -15,6 +15,7 @@ import type { getSupabaseServerClient } from "@/lib/supabase/server";
 import { runSingleActionQuery } from "@/lib/actions/query";
 import { resolveTrustedActionDepartmentForPersistence } from "@/lib/geo/action-department-resolver";
 import { resolveModeratedCigaretteButtsMeasurements } from "./action-moderation-measurements";
+import { buildImpactOnlyActionUpdates } from "./action-moderation-impact-updates";
 import {
   ACTION_WASTE_MASS_RESOLUTION_KG,
   isAlignedToWasteMassResolution,
@@ -130,6 +131,31 @@ type ModerationActionPayload = Omit<CreateActionPayload, "volunteersCount"> & {
 };
 
 type SupabaseServerClient = ReturnType<typeof getSupabaseServerClient>;
+
+function addManualDrawingUpdates(params: {
+  updates: Record<string, unknown>;
+  drawing: ActionDrawing | null;
+  payload: ModerationActionPayload;
+}): void {
+  const geometry = buildPersistedGeometry({
+    drawing: params.drawing,
+    geojson: params.drawing ? toGeoJsonString(params.drawing) : null,
+    confidence: params.drawing
+      ? GEOMETRY_CONFIDENCE.MANUAL_DRAWING
+      : GEOMETRY_CONFIDENCE.POINT_FALLBACK,
+    geometrySourceHint: params.drawing ? "manual" : "fallback_point",
+    latitude: params.payload.latitude ?? null,
+    longitude: params.payload.longitude ?? null,
+    locationLabel: params.payload.locationLabel,
+    departureLocationLabel: params.payload.departureLocationLabel ?? null,
+    arrivalLocationLabel: params.payload.arrivalLocationLabel ?? null,
+    routeStyle: params.payload.routeStyle ?? null,
+  });
+  params.updates["derived_geometry_kind"] = geometry.kind;
+  params.updates["derived_geometry_geojson"] = geometry.geojson;
+  params.updates["geometry_confidence"] = geometry.confidence;
+  params.updates["geometry_source"] = geometry.geometrySource;
+}
 
 function cleanText(value: string | null | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -348,7 +374,7 @@ function buildAdminActionNotesFields(params: AdminActionPayloadParams) {
   };
 }
 
-export async function buildAdminActionUpdates(
+async function buildFullActionUpdates(
   supabase: SupabaseServerClient,
   id: string,
   status: "pending" | "approved" | "rejected",
@@ -410,25 +436,19 @@ export async function buildAdminActionUpdates(
   };
 
   if (edits.manualDrawing !== undefined) {
-    const geometry = buildPersistedGeometry({
-      drawing: manualDrawing as ActionDrawing | null,
-      geojson: manualDrawing ? toGeoJsonString(manualDrawing) : null,
-      confidence: manualDrawing
-        ? GEOMETRY_CONFIDENCE.MANUAL_DRAWING
-        : GEOMETRY_CONFIDENCE.POINT_FALLBACK,
-      geometrySourceHint: manualDrawing ? "manual" : "fallback_point",
-      latitude: payloadForNotes.latitude ?? null,
-      longitude: payloadForNotes.longitude ?? null,
-      locationLabel: payloadForNotes.locationLabel,
-      departureLocationLabel: payloadForNotes.departureLocationLabel ?? null,
-      arrivalLocationLabel: payloadForNotes.arrivalLocationLabel ?? null,
-      routeStyle: payloadForNotes.routeStyle ?? null,
-    });
-    updates["derived_geometry_kind"] = geometry.kind;
-    updates["derived_geometry_geojson"] = geometry.geojson;
-    updates["geometry_confidence"] = geometry.confidence;
-    updates["geometry_source"] = geometry.geometrySource;
+    addManualDrawingUpdates({ updates, drawing: manualDrawing, payload: payloadForNotes });
   }
 
   return updates;
+}
+
+export async function buildAdminActionUpdates(
+  supabase: SupabaseServerClient,
+  id: string,
+  status: "pending" | "approved" | "rejected",
+  edits: NonNullable<z.infer<typeof actionEditsSchema>>,
+) {
+  const impactOnlyUpdates = buildImpactOnlyActionUpdates(status, edits);
+  if (impactOnlyUpdates) return impactOnlyUpdates;
+  return buildFullActionUpdates(supabase, id, status, edits);
 }
