@@ -14,6 +14,15 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const TEMPLATE_PATH = "apps/web/.env.local.example";
 const LOCAL_PATH = "apps/web/.env.local";
 const SECRET_MINIMUM_KEYS = new Set(["CLERK_SECRET_KEY", "NEWSLETTER_UNSUBSCRIBE_SECRET", "TRIAGE_AGENT_READ_TOKEN"]);
+const NON_SECRET_PUBLIC_CREDENTIAL_KEYS = new Set([
+  "NEXT_PUBLIC_CARTO_BASEMAP_KEY",
+  "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+  "NEXT_PUBLIC_POSTHOG_KEY",
+  "NEXT_PUBLIC_POSTHOG_TOKEN",
+  "NEXT_PUBLIC_SENTRY_DSN",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+]);
+const SECRET_ENV_KEY_PATTERN = /(?:SECRET|TOKEN|PASSWORD|PRIVATE|SERVICE[_]?ROLE|API[_]?KEY|AUTHORIZATION|ACCESS[_]?KEY|SALT|HASH|DSN)/i;
 const STRICT_FINDINGS = new Set(["DUPLICATE_IN_FILE", "MODE_MISMATCH", "SECRET_IN_PUBLIC_VAR"]);
 const PLACEHOLDER_VALUE = /(?:placeholder|your-project|example\.test|<[^>]+>|change[-_ ]?me)/i;
 
@@ -301,7 +310,10 @@ async function probeEndpoints({ selectedMap, processEnv, requestImpl = requestPi
 }
 
 function collectRedactionValues(...maps) {
-  return [...new Set(maps.flatMap((map) => [...map.values()].flat().map(({ value }) => String(value ?? "")).filter((value) => value.length >= 6)))];
+  return [...new Set(maps.flatMap((map) => [...map.entries()]
+    .filter(([key]) => !NON_SECRET_PUBLIC_CREDENTIAL_KEYS.has(key) && SECRET_ENV_KEY_PATTERN.test(key))
+    .flatMap(([, entries]) => entries.map(({ value }) => String(value ?? "")))
+    .filter((value) => value.length >= 6)))];
 }
 
 function redactSecretValues(output, values) {
@@ -377,6 +389,7 @@ async function runEnvHealthInternal({ repositoryRoot = REPO_ROOT, envFile = null
 
   const processMap = new Map(Object.entries(declaredProcessEnv).map(([key, value]) => [key, [{ value }]]));
   const redactionValues = collectRedactionValues(selectedMap, templateMap, processMap);
+  const safeReport = JSON.parse(redactSecretValues(JSON.stringify(report), redactionValues));
   const canonicalOutput = path.join(repositoryRoot, "artifacts", "env-health", `env-health-${timestamp}.json`);
   const ignoreCheck = spawnSync("git", ["check-ignore", "--quiet", "artifacts/env-health/env-health-generated.json"], {
     cwd: repositoryRoot, encoding: "utf8", windowsHide: true,
@@ -393,9 +406,9 @@ async function runEnvHealthInternal({ repositoryRoot = REPO_ROOT, envFile = null
   fs.mkdirSync(destination, { recursive: true });
   const jsonPath = path.join(destination, `env-health-${timestamp}.json`);
   const markdownPath = path.join(destination, `env-health-${timestamp}.md`);
-  fs.writeFileSync(jsonPath, redactSecretValues(`${JSON.stringify(report, null, 2)}\n`, redactionValues), "utf8");
-  fs.writeFileSync(markdownPath, redactSecretValues(renderMarkdown(report), redactionValues), "utf8");
-  return { report, jsonPath, markdownPath, redactionValues };
+  fs.writeFileSync(jsonPath, `${JSON.stringify(safeReport, null, 2)}\n`, "utf8");
+  fs.writeFileSync(markdownPath, redactSecretValues(renderMarkdown(safeReport), redactionValues), "utf8");
+  return { report: safeReport, jsonPath, markdownPath, redactionValues };
 }
 
 export async function runEnvHealth(options = {}) {

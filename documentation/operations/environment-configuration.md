@@ -36,8 +36,10 @@ noms de variables.
 `artifacts/env-health/`. Il contrôle les clés du contrat, le fichier
 `.env.local` s'il existe (sinon le template), les doublons avec numéros de
 lignes, les clés orphelines, les noms `NEXT_PUBLIC_*` suspects, les formats,
-les modes Clerk, les alias d'e-mail et les secrets courts. Le rapport et la
-sortie console ne contiennent jamais de valeur; les fichiers sous `artifacts/`
+les modes Clerk, les alias d'e-mail et les secrets courts. Le rapport conserve
+l'indicateur d'environnement non secret (`development`, `preview` ou
+`production`), mais ne révèle aucune valeur secrète dans le résultat, la sortie
+console, les diagnostics ou les artefacts. Les fichiers sous `artifacts/`
 restent ignorés par Git.
 
 Pour examiner un fichier précis sans le modifier :

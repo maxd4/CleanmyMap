@@ -97,8 +97,10 @@ test("redacts file and process sentinels from stdout, stderr, JSON, and Markdown
     processEnv: { TRIAGE_AGENT_READ_TOKEN: sentinel } });
   return helper.then((helperResult) => {
     assert.equal(Object.hasOwn(helperResult, "redactionValues"), false);
+    assert.equal(helperResult.report.environment, "development");
     assert.doesNotMatch(JSON.stringify(helperResult), new RegExp(sentinel));
     const helperArtifacts = [helperResult.jsonPath, helperResult.markdownPath].map((file) => readFileSync(file, "utf8")).join("\n");
+    assert.match(helperArtifacts, /development/);
     assert.doesNotMatch(helperArtifacts, new RegExp(sentinel));
 
   const result = spawnSync(process.execPath, [scriptPath, `--env-file=${files.envFile}`, `--output-dir=${files.outputDir}`], {
@@ -112,6 +114,41 @@ test("redacts file and process sentinels from stdout, stderr, JSON, and Markdown
   assert.doesNotMatch(result.stderr, new RegExp(sentinel));
   assert.doesNotMatch(generated, new RegExp(sentinel));
   });
+});
+
+test("keeps safe environment, contract counts, aliases, and disabled probes", async () => {
+  const files = fixture("");
+  const sentinel = "SYNTHETIC_CLERK_SECRET_9384712056";
+  const result = await runEnvHealth({ repositoryRoot, envFile: "apps/web/.env.local.example", outputDir: files.outputDir,
+    processEnv: { CLERK_SECRET_KEY: sentinel } });
+  const report = JSON.parse(readFileSync(result.jsonPath, "utf8"));
+  const markdown = readFileSync(result.markdownPath, "utf8");
+  const present = report.keys.filter(({ status }) => status === "PRESENT").length;
+  const empty = report.keys.filter(({ status }) => status === "EMPTY").length;
+
+  assert.equal(result.report.environment, "development");
+  assert.equal(report.environment, "development");
+  assert.match(markdown, /Mode : development/);
+  assert.equal(report.contractValid, true);
+  assert.equal(report.keys.length, 77);
+  assert.equal(present, 31);
+  assert.equal(empty, 46);
+  assert.ok(report.aliases.some(({ code, keys }) => code === "ALIAS_REDUNDANT"
+    && keys.includes("CONTACT_EMAIL") && keys.includes("CREATOR_INBOX_EMAIL")));
+  assert.deepEqual(report.probes, []);
+  assert.doesNotMatch(`${JSON.stringify(result)}\n${JSON.stringify(report)}\n${markdown}`, new RegExp(sentinel));
+});
+
+test("still redacts a secret when it matches the environment indicator in report text", async () => {
+  const files = fixture("NEXT_PUBLIC_SENTRY_ENVIRONMENT=development\nCLERK_SECRET_KEY=development\n");
+  const result = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {} });
+  const json = readFileSync(result.jsonPath, "utf8");
+  const markdown = readFileSync(result.markdownPath, "utf8");
+
+  assert.equal(result.report.environment, "[REDACTED]");
+  assert.equal(JSON.parse(json).environment, "[REDACTED]");
+  assert.match(markdown, /Mode : \[REDACTED\]/);
+  assert.doesNotMatch(`${JSON.stringify(result)}\n${json}\n${markdown}`, /development/);
 });
 
 test("strict mode exits nonzero for critical findings while keeping the report redacted", () => {
