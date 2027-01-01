@@ -37,6 +37,11 @@ test("canonical commands use the common runner and scope identities stay separat
     assert.equal(scripts[name], "node scripts/audits/run-audit-command.mjs " + name);
   }
   for (const name of Object.keys(scripts).filter((key) => key.startsWith("audit:") && !key.endsWith(":self-test"))) {
+    if (name === "audit:over-fragmentation") {
+      assert.equal(scripts[name], "node scripts/audits/over-fragmentation-diagnostic.mjs");
+      assert.equal(AUDIT_COMMANDS[name], undefined, "native diagnostic reports are outside the archive runner contract");
+      continue;
+    }
     assert.ok(AUDIT_COMMANDS[name], name);
   }
   assert.equal(auditExportIdentity("audit:quality", ["code", "--scope=web", "--json"]), "quality-code-web");

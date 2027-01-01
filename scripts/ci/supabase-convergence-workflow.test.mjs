@@ -68,6 +68,10 @@ function passingEvidence(overrides = {}) {
 }
 
 function digestValidationFixture() {
+  const approvalManifest = JSON.parse(fs.readFileSync(path.join(repositoryRoot, "scripts/ci/supabase-migration-approvals.json"), "utf8"));
+  const attendanceApproval = approvalManifest.approvals.find(({ id }) => id === "20261122000014");
+  const registryProof = attendanceApproval?.proofs.find(({ path: proofPath }) => proofPath === "apps/web/supabase/tests/action-attendance-registry.pgtap.sql");
+  assert.ok(registryProof, "attendance registry migration must require its canonical pgTAP proof");
   return {
     validateFixtureEvidence: (options) => validateEphemeralEvidence({
       ...options,
@@ -76,7 +80,7 @@ function digestValidationFixture() {
     olderShaEvidence: passingEvidence({ candidateSha: "a".repeat(40), headSha: "a".repeat(40) }),
     expectedDigests: {
       "apps/web/supabase/migrations/20261122000014_private_action_attendance_registry.sql": "2f4b4ea37497fa05d67b3566a78b57ef927644c70b41a2983b2487958d885234",
-      "apps/web/supabase/tests/action-attendance-registry.pgtap.sql": "2b3c0db2ce830b823c8659f78eeeb4b9d4ba15e011dad0567d9cc74b32404691",
+      "apps/web/supabase/tests/action-attendance-registry.pgtap.sql": registryProof.sha256,
       "e2e/action-attendance-registry-concurrency.mjs": "c7b8f2f44964473d1ded9573b7e80b1aec32e17e2edcd6c6f0ebdf63364f2f61",
     },
     verifyOk: () => ({ ok: true }),
