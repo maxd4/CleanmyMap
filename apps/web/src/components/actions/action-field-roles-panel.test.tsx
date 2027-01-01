@@ -1,6 +1,7 @@
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ActionFieldRolesPanel } from "./action-field-roles-panel";
+import { IdentityName } from "@/components/profile/identity-name";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, self: globalThis });
 
@@ -15,7 +16,7 @@ const serverState = {
     { id: "assignment-1", user_id: "user-1", role_code: "group_lead", assignment_status: "active" as const },
     { id: "assignment-2", user_id: "user-1", role_code: "equipment_lead", assignment_status: "active" as const },
   ],
-  confirmedParticipants: [{ userId: "user-1", displayName: "Bénévole", handle: null, registrationStatus: "confirmed" }],
+  confirmedParticipants: [{ userId: "user-1", displayName: "Bénévole", handle: "benevole", previousHandle: "ancien-benevole", registrationStatus: "confirmed" }],
   organizers: [],
   pendingTransfer: null,
   transferProposals: [],
@@ -36,6 +37,7 @@ describe("ActionFieldRolesPanel", () => {
     expect(text.some((value) => value.includes("Référent matériel"))).toBe(true);
     expect(text).toContain("Les affectations opérationnelles se gèrent depuis le registre de présence et les équipes.");
     expect(text).toContain("1 participation confirmée · ce décompte ne constate pas les présences sur place.");
+    expect(renderer.root.findAllByType(IdentityName).some((node) => node.props.previousHandle === "ancien-benevole")).toBe(true);
     expect(renderer.root.findAllByType("input")).toHaveLength(0);
     expect(renderer.root.findAllByType("button").some((button) => button.props.children === "Enregistrer")).toBe(false);
     expect(vi.mocked(fetch).mock.calls.every(([, init]) => init?.method !== "PUT")).toBe(true);

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmCard } from "@/components/ui/cmm-card";
+import { IdentityName } from "@/components/profile/identity-name";
 
 type RoleOption = { code: string; label: string; description: string };
 type RoleAssignment = { role_code: string; assignment_status: string };
@@ -20,6 +21,7 @@ type Participant = {
   userId: string;
   displayName: string;
   handle: string | null;
+  previousHandle?: string | null;
   plannedRoles: RoleAssignment[];
   attestations: Attestation[];
 };
@@ -132,8 +134,7 @@ export function ActionRoleAttestationsPanel({ actionId }: { actionId: string }) 
               <article key={participant.userId} className="rounded-xl border border-emerald-100 bg-white/80 p-3">
                 <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
                   <div>
-                    <h3 className="font-bold text-emerald-950">{participant.displayName}</h3>
-                    {participant.handle ? <p className="text-xs text-slate-500">@{participant.handle}</p> : null}
+                    <h3 className="font-bold text-emerald-950"><IdentityName label={`${participant.displayName}${participant.handle ? ` (@${participant.handle})` : ""}`} previousHandle={participant.previousHandle} /></h3>
                   </div>
                   <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Participation confirmée</span>
                 </div>

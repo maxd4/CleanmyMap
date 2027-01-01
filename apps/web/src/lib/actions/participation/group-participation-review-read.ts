@@ -239,6 +239,7 @@ function buildParticipationReviewItems(
       userId: row.user_id,
       displayName: profile?.display_name?.trim() || profile?.handle?.trim() || row.user_id,
       handle: profile?.handle?.trim() || null,
+      previousHandle: profile?.previous_handle?.trim() || null,
       joinedAt: row.joined_at,
       updatedAt: row.updated_at ?? row.joined_at,
       participationStatus: row.status,

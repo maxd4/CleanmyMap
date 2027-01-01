@@ -179,6 +179,7 @@ export async function GET(request: Request, context: Context) {
         userId: participant.userId,
         displayName: participant.displayName,
         handle: participant.handle,
+        previousHandle: participant.previousHandle ?? null,
         participationStatus: participant.participationStatus,
         plannedRoles: state.assignments.filter((assignment) => assignment.user_id === participant.userId),
         attestations: state.attestations

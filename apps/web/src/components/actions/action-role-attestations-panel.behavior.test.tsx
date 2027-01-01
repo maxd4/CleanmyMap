@@ -1,12 +1,13 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActionRoleAttestationsPanel } from "./action-role-attestations-panel";
+import { IdentityName } from "@/components/profile/identity-name";
 import { jsonResponse as response, rendererText as text } from "@/__tests__/support/action-behavior-test-helpers";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, self: globalThis, window: globalThis });
 
 const role = { code: "driver", label: "Conducteur", description: "Transport" };
-const participant = { userId: "user-1", displayName: "Bénévole", handle: "benevole", plannedRoles: [{ role_code: "driver", assignment_status: "confirmed" }], attestations: [] };
+const participant = { userId: "user-1", displayName: "Bénévole", handle: "benevole", previousHandle: "ancien-benevole", plannedRoles: [{ role_code: "driver", assignment_status: "confirmed" }], attestations: [] };
 const state = { canReview: true, roleOptions: [role], participants: [participant], pagination: { hasMore: true, nextOffset: 1 } };
 
 async function settleInitial() {
@@ -53,6 +54,7 @@ describe("ActionRoleAttestationsPanel behavior", () => {
     await act(async () => { await settleInitial(); });
     expect(renderer.root.findAllByType("button")).toHaveLength(0);
     expect(text(renderer)).toContain("Participation confirmée");
+    expect(renderer.root.findByType(IdentityName).props.previousHandle).toBe("ancien-benevole");
     expect(fetchMock).toHaveBeenCalledWith("/api/actions/action-2/role-attestations?limit=100&offset=0", { cache: "no-store" });
   });
 
@@ -70,7 +72,7 @@ describe("ActionRoleAttestationsPanel behavior", () => {
     await act(async () => { await buttonByText(renderer, "Charger les participants suivants")!.props.onClick(); });
 
     expect(fetchMock).toHaveBeenLastCalledWith("/api/actions/action-3/role-attestations?limit=100&offset=1", { cache: "no-store" });
-    expect(renderer.root.findAllByType("h3").map((heading) => heading.props.children)).toEqual(["Bénévole", "Autre bénévole"]);
+    expect(renderer.root.findAllByType(IdentityName).map((identity) => identity.props.label)).toEqual(["Bénévole (@benevole)", "Autre bénévole (@autre)"]);
     expect(buttonByText(renderer, "Charger les participants suivants")).toBeUndefined();
   });
 });

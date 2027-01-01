@@ -139,6 +139,7 @@ export type ActionParticipationReviewItem = {
   userId: string;
   displayName: string;
   handle: string | null;
+  previousHandle?: string | null;
   joinedAt: string;
   updatedAt: string | null;
   participationStatus: ParticipationStatus;

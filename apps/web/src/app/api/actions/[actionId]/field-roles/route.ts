@@ -42,7 +42,7 @@ async function loadResponse(access: Extract<Awaited<ReturnType<typeof resolveAct
         actionPhase: access.action.action_phase,
         limit: 100,
       })
-    : [{ userId, displayName: "Mes responsabilités", handle: null, participationStatus: "confirmed" as const }];
+    : [{ userId, displayName: "Mes responsabilités", handle: null, previousHandle: null, participationStatus: "confirmed" as const }];
   return {
     status: "ok",
     actionId: access.action.id,
@@ -61,6 +61,7 @@ async function loadResponse(access: Extract<Awaited<ReturnType<typeof resolveAct
       userId: participant.userId,
       displayName: participant.displayName,
       handle: participant.handle,
+      previousHandle: participant.previousHandle ?? null,
       registrationStatus: participant.participationStatus,
     })),
     ...toResponseState(state, userId, access.isManager),

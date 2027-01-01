@@ -165,7 +165,7 @@ describe("participation candidate search and review evidence", () => {
       const chain = {
         select: () => chain, eq: () => chain, in: () => chain, order: () => chain,
         range: async () => ({ data: rows, error: null }),
-        limit: async () => ({ data: [{ id: "alice", display_name: null, handle: "alice-handle" }], error: null }),
+        limit: async () => ({ data: [{ id: "alice", display_name: null, handle: "alice-handle", previous_handle: "alice-previous" }], error: null }),
         maybeSingle: async () => { if (optionalFailure) throw new Error("schema unavailable"); return { data: { id: "event" }, error: null }; },
         then: (resolve: (value: unknown) => unknown) => Promise.resolve(table === "action_registrations"
           ? { data: [{ user_id: " alice " }], error: null }
@@ -175,7 +175,7 @@ describe("participation candidate search and review evidence", () => {
     } } as unknown as SupabaseClient;
     const params = { actionId: "action", actionPhase: "post_action_complete" as const, statuses: ["confirmed" as const] };
     const page = await loadActionParticipationReviewPage(supabase, params);
-    expect(page.items[0]).toMatchObject({ displayName: "alice-handle", wasRegisteredBeforeAction: true, spogomiIdentityStatus: "verified_present" });
+    expect(page.items[0]).toMatchObject({ displayName: "alice-handle", previousHandle: "alice-previous", wasRegisteredBeforeAction: true, spogomiIdentityStatus: "verified_present" });
     expect(page.items[1]).toMatchObject({ displayName: "bob", wasRegisteredBeforeAction: false, spogomiIdentityStatus: "verified_not_present" });
     optionalFailure = true;
     const fallback = await loadActionParticipationReviewPage(supabase, params);

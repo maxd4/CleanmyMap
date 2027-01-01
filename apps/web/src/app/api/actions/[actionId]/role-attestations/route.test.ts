@@ -84,7 +84,7 @@ beforeEach(() => {
   mocks.finalized.mockReturnValue(true);
   mocks.state.mockResolvedValue(state);
   mocks.participation.mockResolvedValue({
-    items: [{ userId: "participant-1", displayName: "Participant", handle: "participant", participationStatus: "confirmed" }],
+    items: [{ userId: "participant-1", displayName: "Participant", handle: "participant", previousHandle: "participant-old", participationStatus: "confirmed" }],
     hasMore: false,
     nextOffset: null,
   });
@@ -114,7 +114,7 @@ describe("role attestation route boundaries", () => {
     expect(body).toMatchObject({
       canReview: true,
       pagination: { hasMore: false, nextOffset: null },
-      participants: [{ userId: "participant-1", attestations: [{ reviewer_clerk_id: "reviewer-old" }] }],
+      participants: [{ userId: "participant-1", previousHandle: "participant-old", attestations: [{ reviewer_clerk_id: "reviewer-old" }] }],
     });
     expect(mocks.participation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ limit: 1, offset: 100000 }));
   });
