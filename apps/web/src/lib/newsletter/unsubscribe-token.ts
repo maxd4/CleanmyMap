@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-export const NEWSLETTER_UNSUBSCRIBE_TOKEN_TTL_MS = 30 * 60 * 1000;
+const NEWSLETTER_UNSUBSCRIBE_TOKEN_TTL_MS = 30 * 60 * 1000;
 
 function emailFingerprint(email: string, secret: string): string {
   return createHmac("sha256", secret)

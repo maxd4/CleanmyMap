@@ -34,13 +34,3 @@ export type {
   RawCigaretteButtsMeasurementInput,
 } from "./cigarette-butts-engine";
 export { CIGARETTE_BUTTS_MASS_CONVERSION_VERSION } from "@/lib/impact/impact-terrain-2026";
-export {
-  calculateCigaretteButtsMeasurementFromSource,
-  normalizeCigaretteButtsMeasurements,
-} from "./cigarette-butts-lot-normalization";
-export { isPersistedCigaretteButtsLotSnapshotForInputs } from "./cigarette-butts-lot-snapshot";
-export {
-  normalizeCigaretteButtsMeasurementsFromUserInput,
-  hasCigaretteButtsMeasurement,
-  inferCigaretteButtsInputSource,
-} from "./cigarette-butts-user-normalization";

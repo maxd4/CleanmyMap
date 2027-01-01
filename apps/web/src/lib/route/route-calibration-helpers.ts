@@ -15,7 +15,6 @@ import type {
   RouteCalibrationSample,
   RoutePlannerSnapshot,
 } from "./route-calibration-types";
-export { coverage, hasRepeatedKeyWithDifferentValue } from "./route-calibration-metrics";
 import { coverage, hasRepeatedKeyWithDifferentValue } from "./route-calibration-metrics";
 
 type OperationalRouteForCalibration = {

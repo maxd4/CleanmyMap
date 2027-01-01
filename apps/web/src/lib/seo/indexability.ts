@@ -1,5 +1,6 @@
 import { RUBRIQUE_REGISTRY } from "@/lib/sections-registry";
 import { resolveSafeAuthRedirect } from "@/lib/auth/redirect-url";
+import { LEGACY_JOIN_FORM_ROUTE } from "@/lib/sections/join-action-routes";
 import {
   ADMIN_ROUTE,
   ACCOUNT_EVOLUTION_ROUTE,
@@ -90,7 +91,7 @@ export const SEO_REDIRECT_TARGETS = {
   "/sections/guide": "/actions/new?panel=meteo",
   "/sections/route": "/actions/new?panel=itineraire",
   "/sections/weather": "/actions/new?panel=meteo",
-  "/sections/rejoindre-un-formulaire": "/sections/rejoindre-une-action",
+  [LEGACY_JOIN_FORM_ROUTE]: "/sections/rejoindre-une-action",
   "/learn/sentrainer": "/learn/s-entrainer",
   "/partners/network": "/sections/annuaire",
   "/partners/network/pepite": "/sections/annuaire",

@@ -4,7 +4,7 @@ import type { RouteNearestRelevantReference } from "./route-nearest-candidate-co
 import type { RoutePlannerOrigin } from "./route-planner";
 export { findNearestRelevantRoute, ROUTE_NEAREST_RELEVANT_MAX_PROVIDER_CALLS, ROUTE_NEAREST_RELEVANT_RADII_KM } from "./route-nearest-relevant-search";
 export type { RouteNearestRelevantReference } from "./route-nearest-candidate-contract";
-export type { RouteNearestRelevantSearch, RouteNearestRelevantSearchResult } from "./route-nearest-relevant-search";
+export type { RouteNearestRelevantSearch } from "./route-nearest-relevant-search";
 
 export function buildRouteNearestRelevantProbePoints(reference: RouteNearestRelevantReference): Array<{ latitude: number; longitude: number }> {
   const maximumDistanceKm = referenceRadiusKm(reference) + (ROUTE_NEAREST_RELEVANT_RADII_KM.at(-1) ?? 0);

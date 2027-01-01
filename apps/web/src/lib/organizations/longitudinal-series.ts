@@ -2,13 +2,13 @@ import { sumKnown, summarizeOrganizationReport } from "./report-summary";
 import type { OrganizationReportSummaryRow, ReportMetric } from "./report-summary";
 import { assessEnvironmentalComparison, type EnvironmentalComparisonReasonCode } from "@/lib/reports/environmental-comparability";
 
-export type LongitudinalStatus = "measured" | "estimated" | "missing" | "non_comparable";
+type LongitudinalStatus = "measured" | "estimated" | "missing" | "non_comparable";
 export type LongitudinalMeasure = {
   value: number | null;
   status: Exclude<LongitudinalStatus, "non_comparable">;
   provenance: string | null;
 };
-export type LongitudinalMetric = {
+type LongitudinalMetric = {
   value: number | null;
   status: LongitudinalStatus;
   provenance: string | null;
@@ -40,13 +40,13 @@ export type LongitudinalCollection = {
   categoryMassKg: Readonly<Record<string, LongitudinalMeasure>> | null;
 };
 
-export type ComparabilityBreak = {
+type ComparabilityBreak = {
   dimension: keyof CollectionComparability | "route_execution" | "indicator" | "unit" | "method" | "measurement_status" | "period" | "category" | "aggregation";
   kind: "missing" | "changed" | "planned_route_not_completed";
 };
-export type ComparabilityResult = { status: "comparable" | "non_comparable"; breaks: ComparabilityBreak[] };
+type ComparabilityResult = { status: "comparable" | "non_comparable"; breaks: ComparabilityBreak[] };
 
-export type CollectionAnalysis = {
+type CollectionAnalysis = {
   id: string;
   date: string;
   measures: {
@@ -67,7 +67,7 @@ export type CollectionAnalysis = {
   }) | null;
 };
 
-export type PeriodAggregate = {
+type PeriodAggregate = {
   periodKey: string;
   collectionCount: number;
   report: ReturnType<typeof summarizeOrganizationReport>;
@@ -98,7 +98,7 @@ export type LongitudinalSeries = {
   interpretationLimits: readonly string[];
 };
 
-export const LONGITUDINAL_INTERPRETATION_LIMITS = [
+const LONGITUDINAL_INTERPRETATION_LIMITS = [
   "La masse collectée décrit les prises en charge observées; elle ne mesure pas le stock total de pollution.",
   "Une baisse des collectes ne prouve pas une baisse de la pollution présente.",
   "L'intervalle entre collectes décrit un calendrier d'observation; il ne mesure pas un flux de déchets.",
