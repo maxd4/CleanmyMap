@@ -21,6 +21,7 @@ describe("POST /api/chat — publication et canaux", () => {
       sender: {
         display_name: "Alex",
         handle: "alex",
+          previous_handle: null,
         avatar_url: null,
       },
     };

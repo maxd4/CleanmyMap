@@ -11,7 +11,13 @@ export type ChatMessageRow = {
   action_id?: string | null;
   related_event?: { id: string; title: string; event_date: string; location_label: string } | null;
   poll_options?: Array<{ id: string; position: number; label: string }>;
-  sender?: { display_name: string | null; handle: string | null; avatar_url: string | null };
+  sender?: {
+    display_name: string | null;
+    handle: string | null;
+    previous_handle?: string | null;
+    previous_handle_expires_at?: string | null;
+    avatar_url: string | null;
+  };
 };
 
 export async function postChatPayload(payload: Record<string, unknown>) {

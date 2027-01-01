@@ -24,6 +24,7 @@ export type ChatMessage = {
   sender: {
     display_name: string;
     handle: string;
+    previous_handle?: string | null;
     avatar_url: string;
   };
 };

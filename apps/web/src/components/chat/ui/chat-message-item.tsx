@@ -11,6 +11,7 @@ import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { ChatAvatar } from "@/components/chat/chat-avatar";
+import { IdentityName } from "@/components/profile/identity-name";
 import { ChatActionReferenceCard } from "./chat-action-reference-card";
 import { ChatMessageContent } from "./chat-message-content";
 
@@ -215,7 +216,7 @@ function ChatMessageHeader({
         <div>
           <div className="flex items-center gap-2">
             <span className={`text-sm font-bold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-              {message.sender.display_name}
+              <IdentityName label={message.sender.display_name} previousHandle={message.sender.previous_handle} suffixClassName="font-normal text-slate-500" />
             </span>
             {isMe ? (
               <span className={`rounded px-1.5 py-0.5 cmm-text-caption font-semibold ${badgeTone}`}>

@@ -23,6 +23,7 @@ import {
   type ChatPollOption,
 } from "@/lib/chat/polls";
 import { sortByCreatedAtAsc } from "@/lib/chat/postgrest";
+import { resolveActivePreviousHandle } from "@/lib/profiles";
 import {
   isChatPollOptionRuntimeRow,
   type ChatMessageRuntimeRow,
@@ -210,7 +211,13 @@ export type ChatQueryResult<T> = PromiseLike<{
 }>;
 
 export const messageSelect =
-  "*, sender:profiles!sender_id(display_name, handle, avatar_url), poll_options:chat_poll_options(id, position, label)";
+  "*, sender:profiles!sender_id(display_name, handle, avatar_url, previous_handle, previous_handle_expires_at), poll_options:chat_poll_options(id, position, label)";
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
 
 export function normalizeChatMessageRow(row: ChatMessageRow): ChatMessageRow {
   const pollOptions = Array.isArray(row.poll_options)
@@ -224,9 +231,23 @@ export function normalizeChatMessageRow(row: ChatMessageRow): ChatMessageRow {
         }))
         .sort((left, right) => left.position - right.position)
     : [] satisfies ChatPollOption[];
+  const senderValue: unknown = row.sender;
+  const senderRows = Array.isArray(senderValue) ? senderValue as unknown[] : null;
+  const rawSender: unknown = senderRows ? senderRows[0] : senderValue;
+  const senderRow = asRecord(rawSender);
+  const sender = senderRow
+    ? {
+        ...senderRow,
+        previous_handle: resolveActivePreviousHandle({
+          previousHandle: typeof senderRow.previous_handle === "string" ? senderRow.previous_handle : null,
+          expiresAt: typeof senderRow.previous_handle_expires_at === "string" ? senderRow.previous_handle_expires_at : null,
+        }),
+      }
+    : rawSender ?? null;
 
   return {
     ...row,
+    ...(Object.hasOwn(row, "sender") ? { sender } : {}),
     poll_options: pollOptions,
     ...(row.message_kind === "poll"
       ? {
