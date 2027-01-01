@@ -3,7 +3,7 @@ import { getCandidateTreeSha, writeDeployValidationEvidence, writeFullValidation
 export function writeModeValidationEvidence({
   plan, provenanceRoot, candidateSha, completionSha, completionFingerprint, candidateFingerprint,
   passed, failed, blocked, notRun, reused, preexisting, verdict, deployScope, changedFiles,
-  options, dynamicCandidate, dynamicStable, checkoutStable, vercelDeploymentInspection, log,
+  options, dynamicCandidate, dynamicStable, checkoutStable, vercelDeploymentInspection, controls = [], log,
 }) {
   if (plan.mode === "FULL") {
     writeFullValidationEvidence({
@@ -20,6 +20,7 @@ export function writeModeValidationEvidence({
     notRun,
     reused,
     preexisting,
+    controls,
     verdict,
     });
     log(`CANDIDATE_SHA: ${candidateSha}`);

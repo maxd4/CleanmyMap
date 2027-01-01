@@ -14,6 +14,7 @@ import {
   getCandidateSha,
   getWorktreeCandidateFiles,
   removePathWithRetry,
+  writeFullValidationEvidence,
   verifyCiCheckoutCandidate,
 } from "./validation-evidence.mjs";
 import { gitExecutable } from "./git-executable.mjs";
@@ -624,6 +625,42 @@ test("exact coverage identity rejects a single failed Git inventory command", ()
       /Git worktree candidate inventory failed while reading untracked files/,
     );
     assert.deepEqual(calls.map((args) => args[0]), ["diff", "diff", "ls-files"]);
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("FULL evidence retains bounded redacted per-control diagnostics without upgrading a partial result", () => {
+  const root = makeRoot();
+  const secret = "validation-secret-sentinel";
+  const fingerprint = "b".repeat(64);
+  try {
+    writeFullValidationEvidence({
+      repositoryRoot: root,
+      candidateSha,
+      completionSha: candidateSha,
+      completionFingerprint: fingerprint,
+      candidateFingerprint: fingerprint,
+      plan: { mode: "FULL", candidateScope: "WORKTREE" },
+      controls: [{
+        id: "security-check",
+        category: "security",
+        candidateScope: "WORKTREE",
+        configurationFingerprint: fingerprint,
+        state: "FAIL",
+        durationSeconds: 1.25,
+        failureKind: "CONTROL_FAILURE",
+        diagnostic: `api_key=${secret}\n${"x".repeat(5_000)}`,
+      }],
+      failed: ["security-check"],
+      verdict: "FAIL",
+    });
+    const evidence = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "validation", "full", `${candidateSha}.json`), "utf8"));
+    assert.equal(evidence.releaseReady, false);
+    assert.equal(evidence.controls[0].state, "FAIL");
+    assert.equal(evidence.controls[0].configurationFingerprint, fingerprint);
+    assert.equal(evidence.controls[0].diagnostic.includes(secret), false);
+    assert.ok(evidence.controls[0].diagnostic.length <= 4_000);
   } finally {
     removePathWithRetry(root, { recursive: true });
   }

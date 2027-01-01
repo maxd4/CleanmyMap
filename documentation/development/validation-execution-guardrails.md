@@ -73,6 +73,17 @@ Consulter la CI et CodeQL sur le SHA final publié du lot. Une avance compatible
 de main ne justifie aucune relance des commits dépassés ni attente de leurs runs
 intermédiaires. Les protections impératives de publication restent applicables.
 
+Le runner conserve pour chaque contrôle son verdict, sa portée, son empreinte de
+commande/configuration, sa durée et un diagnostic expurgé limité à 4 000
+caractères. Il revérifie l'empreinte du candidat avant chaque nouveau démarrage;
+après un changement, les contrôles en attente deviennent `NOT_RUN` et aucune
+attestation globale ne peut passer. Une preuve DEVELOPMENT n'est réutilisée que
+si le candidat global, le scope, la commande, la configuration et l'environnement
+ont la même empreinte et si son verdict enregistré est `PASS`. Les empreintes de
+candidat actuelles ne décrivent pas les dépendances propres à chaque contrôle;
+une modification du candidat ne permet donc pas de réutiliser une preuve
+individuelle sur le nouveau candidat, même si le changement semble sans rapport.
+
 ## Avant chaque exécution
 
 - Vérifier le worktree et l'index pour les fichiers réellement chargés par le

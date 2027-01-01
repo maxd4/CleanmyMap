@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import process from "node:process";
 import { resolveValidationCommand, runCommandWithTimeout } from "./validation-process.mjs";
+import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 
 export function parseArgs(argv) {
   const options = {
@@ -180,6 +181,29 @@ function isTerminalState(state) {
 }
 
 const CONTROL_STATUS_PATTERN = /CONTROL_STATUS:\s+(BLOCKED_ACCESS|BLOCKED_ENVIRONMENT|BLOCKED_DECISION|NOT_RUN)/;
+const MAX_CONTROL_DIAGNOSTIC_CHARS = 4_000;
+
+export function summarizeValidationDiagnostic(result = {}) {
+  const raw = [result.error?.message, result.stderr, result.stdout, result.output]
+    .filter((value) => typeof value === "string" && value.trim())
+    .join("\n");
+  const sanitized = redactDiagnosticSecrets(raw)
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
+    .replace(/[\r\n\t]+/g, " ")
+    .trim();
+  return sanitized.length > MAX_CONTROL_DIAGNOSTIC_CHARS
+    ? `${sanitized.slice(0, MAX_CONTROL_DIAGNOSTIC_CHARS)}…[TRUNCATED]`
+    : sanitized;
+}
+
+export function classifyValidationFailureKind(result = {}, controlStatus) {
+  if (controlStatus === "BLOCKED_ACCESS") return "ACCESS_BLOCKED";
+  if (controlStatus === "BLOCKED_ENVIRONMENT" || /(?:HOST_ENVIRONMENT|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|ENOENT|EACCES)/i.test(String(result.output ?? result.error?.message ?? ""))) return "ENVIRONMENT_FAILURE";
+  if (result.status === "INTERRUPTED") return "INTERRUPTED";
+  if (result.status === "TIME_BUDGET_EXCEEDED") return "TIMEOUT";
+  if (result.status === "FAIL" && result.exitCode === null) return "EXECUTION_FAILURE";
+  return "CONTROL_FAILURE";
+}
 
 export function classifyValidationResult(result = {}) {
   const controlStatus = result.output?.match(CONTROL_STATUS_PATTERN)?.[1];
@@ -190,7 +214,9 @@ export function classifyValidationResult(result = {}) {
       : result.status === "NOT_RUN"
         ? "NOT_RUN"
         : "FAIL";
-  return { state, controlStatus };
+  return { state, controlStatus, failureKind: state === "FAIL" || state === "BLOCKED"
+    ? classifyValidationFailureKind(result, controlStatus)
+    : null };
 }
 
 export function createProgressReporter({
@@ -207,6 +233,10 @@ export function createProgressReporter({
     category: check.category,
     state: "PENDING",
     durationSeconds: 0,
+    diagnostic: "",
+    failureKind: null,
+    candidateScope: plan.candidateScope,
+    configurationFingerprint: "",
   }]));
   let lastInteractiveLength = 0;
 
@@ -265,6 +295,10 @@ export function createProgressReporter({
           record.durationSeconds = Math.max(record.durationSeconds, Number(value), 0);
         }
       }
+      if (typeof details.diagnostic === "string") record.diagnostic = details.diagnostic;
+      if (typeof details.failureKind === "string") record.failureKind = details.failureKind;
+      if (typeof details.candidateScope === "string") record.candidateScope = details.candidateScope;
+      if (typeof details.configurationFingerprint === "string") record.configurationFingerprint = details.configurationFingerprint;
       emit(record, details);
     },
     heartbeat(check, elapsedSeconds) {

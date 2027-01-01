@@ -11,6 +11,7 @@ import {
   runCheck, runValidationMode,
   withAmbientGitIdentityUnset,
 } from "./run-validation-mode.test-support.mjs";
+import { summarizeValidationDiagnostic, classifyValidationFailureKind } from "./run-validation-mode-support.mjs";
 
 test("does not require or accept manual commit attribution", () => {
   assert.deepEqual(parseArgs([
@@ -434,6 +435,7 @@ test("FULL fails without rerunning when HEAD advances during validation", async 
   const root = makeRepository();
   const lines = [];
   let advanced = false;
+  let checksStarted = 0;
   try {
     initializeGitFixture(root);
     const candidateSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
@@ -447,6 +449,7 @@ test("FULL fails without rerunning when HEAD advances during validation", async 
       log: (line) => lines.push(String(line)),
       interactive: false,
       runCheck: async () => {
+        checksStarted += 1;
         if (!advanced) {
           advanced = true;
           fs.appendFileSync(path.join(root, "documentation", "development", "TESTING.md"), "main advanced\n");
@@ -462,6 +465,7 @@ test("FULL fails without rerunning when HEAD advances during validation", async 
     });
 
     assert.equal(result, 1);
+    assert.equal(checksStarted, 1, "pending controls stop as soon as the candidate fingerprint changes");
     const completionSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
     assert.notEqual(completionSha, candidateSha);
     const evidence = JSON.parse(fs.readFileSync(
@@ -475,6 +479,8 @@ test("FULL fails without rerunning when HEAD advances during validation", async 
     assert.equal(evidence.attestationStatus, "NOT_ATTESTED_CHECKOUT_CHANGED");
     assert.equal(evidence.releaseReady, false);
     assert.equal(evidence.verdict, "FAIL");
+    assert.ok(evidence.controls.some((control) => control.state === "PASS"));
+    assert.ok(evidence.controls.some((control) => control.state === "NOT_RUN"));
     assert.ok(evidence.failed.includes("candidate: CHECKOUT_CHANGED"));
     assert.equal(fs.existsSync(path.join(root, "artifacts", "validation", "full", `${completionSha}.json`)), false);
     assert.ok(lines.includes(`CANDIDATE_SHA: ${candidateSha}`));
@@ -482,6 +488,22 @@ test("FULL fails without rerunning when HEAD advances during validation", async 
   } finally {
     removeFixture(root);
   }
+});
+
+test("validation diagnostics are bounded, redacted, and failures keep their cause class", () => {
+  const secret = "sentinel-validation-secret-123";
+  const diagnostic = summarizeValidationDiagnostic({
+    status: "FAIL",
+    stderr: `api_key=${secret}\ncontact=private@example.invalid ${"x".repeat(5_000)}`,
+  });
+  assert.ok(diagnostic.length <= 4_012);
+  assert.equal(diagnostic.includes(secret), false);
+  assert.match(diagnostic, /TRUNCATED/);
+  assert.equal(summarizeValidationDiagnostic({ status: "FAIL" }), "");
+  assert.equal(classifyValidationFailureKind({ status: "FAIL", output: "HOST_ENVIRONMENT: npm CLI missing" }), "ENVIRONMENT_FAILURE");
+  assert.equal(classifyValidationFailureKind({ status: "BLOCKED", output: "CONTROL_STATUS: BLOCKED_ACCESS" }, "BLOCKED_ACCESS"), "ACCESS_BLOCKED");
+  assert.equal(classifyValidationFailureKind({ status: "INTERRUPTED" }), "INTERRUPTED");
+  assert.equal(classifyValidationFailureKind({ status: "FAIL", exitCode: 1, output: "AssertionError" }), "CONTROL_FAILURE");
 });
 
 test("FULL keeps its initial allowlist and does not rerun after foreign files appear", async () => {

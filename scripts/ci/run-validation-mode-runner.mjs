@@ -13,7 +13,7 @@ import { gitExecutable } from "./git-executable.mjs";
 import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
 import { captureWorktreeCandidate, commitCandidate, publishMain } from "./publish-main.mjs";
 import { classifyValidationFailure, createModeValidationPlan, getBudgetDecision } from "./validation-modes.mjs";
-import { parseArgs, getCandidateFiles, createProgressReporter, runCheck, runChecksWithScheduler, printReport, readDeploymentProof, runPendingReleaseGate } from "./run-validation-mode-support.mjs";
+import { parseArgs, getCandidateFiles, createProgressReporter, runCheck, runChecksWithScheduler, printReport, readDeploymentProof, runPendingReleaseGate, summarizeValidationDiagnostic } from "./run-validation-mode-support.mjs";
 import { evaluateCompletionState } from "./run-validation-mode-completion.mjs";
 import { writeModeValidationEvidence } from "./run-validation-mode-evidence.mjs";
 
@@ -179,6 +179,7 @@ async function runValidationModeAttempt(
     const reused = [];
     const preexisting = [];
     let timedOut = false;
+    let candidateChangedDuringValidation = false;
     let cleanupError;
     const executeCheck = runtime.runCheck ?? runCheck;
 
@@ -192,7 +193,7 @@ async function runValidationModeAttempt(
           configuration: check.evidenceConfiguration,
         });
         evidenceKeys.set(check.id, evidenceKey);
-        if (plan.mode === "FULL" && developmentEvidence.has(evidenceKey)) {
+        if (plan.mode === "FULL" && developmentEvidence.get(evidenceKey)?.verdict === "PASS") {
           reused.push({ id: check.id, reason: "preuve DEVELOPMENT du même candidat et de la même commande" });
           progress.update(check, "REUSED", { durationSeconds: 0 });
         }
@@ -203,11 +204,26 @@ async function runValidationModeAttempt(
         checks: schedulerChecks,
         maxParallel,
         initialStates: new Map(reused.map((entry) => [entry.id, "REUSED"])),
-        getDecision: (check) => getBudgetDecision({
-          elapsedSeconds: (performance.now() - startedAt) / 1000,
-          estimatedSeconds: check.estimatedSeconds,
-          budgetSeconds: plan.budgetSeconds,
-        }),
+        getDecision: (check) => {
+          if (!candidateChangedDuringValidation) {
+            const currentFingerprint = createCandidateFingerprint({
+              repositoryRoot: candidateContentRoot,
+              candidateScope: effectiveOptions.candidateScope,
+              changedFiles: validationFiles,
+              candidateSha,
+              freezeCandidateFiles: plan.mode === "FULL",
+            });
+            candidateChangedDuringValidation = currentFingerprint !== candidateFingerprint;
+          }
+          if (candidateChangedDuringValidation) {
+            return { decision: "skip", status: "NOT_RUN_CHECKOUT_CHANGED", remainingSeconds: 0 };
+          }
+          return getBudgetDecision({
+            elapsedSeconds: (performance.now() - startedAt) / 1000,
+            estimatedSeconds: check.estimatedSeconds,
+            budgetSeconds: plan.budgetSeconds,
+          });
+        },
         onStart: (check, timing) => progress.update(check, "RUNNING", { elapsedSeconds: timing.elapsedSeconds }),
         executeCheck: (check, remainingSeconds) => executeCheck(
           check,
@@ -221,21 +237,35 @@ async function runValidationModeAttempt(
         ),
         onResult: (check, result, state) => {
           const durationSeconds = Number(result.elapsedSeconds ?? 0);
-          progress.update(check, state, { durationSeconds });
+          const diagnostic = summarizeValidationDiagnostic(result);
+          const failureKind = result.failureKind ?? result.controlStatus
+            ?? (state === "NOT_RUN" ? `NOT_RUN:${result.reason ?? "unknown"}` : state === "FAIL" ? "CONTROL_FAILURE" : "");
+          progress.update(check, state, {
+            durationSeconds,
+            diagnostic,
+            failureKind,
+            candidateScope: plan.candidateScope,
+            configurationFingerprint: evidenceKeys.get(check.id),
+          });
+          if (plan.mode === "DEVELOPMENT") {
+            developmentEvidenceEntries.set(evidenceKeys.get(check.id), {
+              checkId: check.id,
+              candidateScope: plan.candidateScope,
+              configurationFingerprint: evidenceKeys.get(check.id),
+              durationSeconds,
+              verdict: state,
+              failureKind,
+              diagnostic,
+              recordedAt: new Date().toISOString(),
+            });
+            writeDevelopmentValidationEvidence({
+              repositoryRoot,
+              candidateFingerprint,
+              entries: developmentEvidenceEntries,
+            });
+          }
           if (state === "PASS") {
             passed.push(check.id);
-            if (plan.mode === "DEVELOPMENT") {
-              developmentEvidenceEntries.set(evidenceKeys.get(check.id), {
-                checkId: check.id,
-                command: check.command,
-                passedAt: new Date().toISOString(),
-              });
-              writeDevelopmentValidationEvidence({
-                repositoryRoot,
-                candidateFingerprint,
-                entries: developmentEvidenceEntries,
-              });
-            }
             return;
           }
           if (result.status === "TIME_BUDGET_EXCEEDED") {
@@ -259,7 +289,7 @@ async function runValidationModeAttempt(
           if (classification === "PREEXISTING_PARALLEL_FAILURE") {
             preexisting.push(`${check.id}: ${classification}`);
           } else {
-            failed.push(`${check.id}: exit ${result.exitCode ?? 1}`);
+            failed.push(`${check.id}: ${failureKind}; exit=${result.exitCode ?? "unavailable"}${diagnostic ? `; diagnostic=${diagnostic}` : "; diagnostic=unavailable"}`);
           }
         },
       });
@@ -433,7 +463,8 @@ async function runValidationModeAttempt(
     writeModeValidationEvidence({
       plan, provenanceRoot, candidateSha, completionSha, completionFingerprint, candidateFingerprint,
       passed, failed, blocked, notRun, reused, preexisting, verdict, deployScope, changedFiles,
-      options, dynamicCandidate, dynamicStable, checkoutStable, vercelDeploymentInspection, log,
+      options, dynamicCandidate, dynamicStable, checkoutStable, vercelDeploymentInspection,
+      controls: [...progress.records.values()], log,
     });
     return verdict === "PASS" ? 0 : verdict === "INCOMPLETE" ? 2 : 1;
   } finally {

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 import { resolvePathWithinRoot } from "./safe-paths.mjs";
 import {
   DEPLOY_VALIDATION_EVIDENCE_RELATIVE_ROOT,
@@ -188,6 +189,7 @@ export function writeFullValidationEvidence({
   notRun = [],
   reused = [],
   preexisting = [],
+  controls = [],
   verdict,
 } = {}) {
   if (!candidateSha || candidateSha === "NO_GIT_HEAD") return;
@@ -214,6 +216,18 @@ export function writeFullValidationEvidence({
       notRun,
       reused,
       preexisting,
+      controls: controls.map((control) => ({
+        id: String(control.id ?? "unknown").slice(0, 120),
+        category: String(control.category ?? "unknown").slice(0, 120),
+        candidateScope: String(control.candidateScope ?? "unknown").slice(0, 40),
+        configurationFingerprint: SHA256_PATTERN.test(String(control.configurationFingerprint ?? ""))
+          ? String(control.configurationFingerprint).toLowerCase()
+          : null,
+        state: String(control.state ?? "NOT_RUN").slice(0, 40),
+        durationSeconds: Number.isFinite(Number(control.durationSeconds)) ? Number(control.durationSeconds) : 0,
+        failureKind: String(control.failureKind ?? "").slice(0, 80),
+        diagnostic: redactDiagnosticSecrets(String(control.diagnostic ?? "")).slice(0, 4_000),
+      })),
       verdict,
       releaseReady: checkoutStable
         && verdict === "PASS"
