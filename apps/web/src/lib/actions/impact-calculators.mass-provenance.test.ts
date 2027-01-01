@@ -264,6 +264,28 @@ describe("cigarette-butt mass provenance across impact consumers", () => {
     })).buttsMassConversionVersions).toEqual(expectedVersions);
   });
 
+  it("omits conversion versions from measured lots", () => {
+    const normalized = normalizeCigaretteButtsMeasurements({
+      cigaretteButtsLots: [{
+        id: "measured-without-conversion",
+        source: "mass_kg",
+        value: 1,
+        condition: "propre",
+      }],
+    });
+    const measurements: ActionCigaretteButtsMeasurements = {
+      ...normalized,
+      cigaretteButtsLotResults: normalized.cigaretteButtsLotResults?.map((result) => ({
+        ...result,
+        massConversionFormulaVersion: null,
+      })),
+    };
+
+    expect(computeActionImpactKpis(makeContract({
+      cigaretteButtsMeasurements: measurements,
+    })).buttsMassConversionVersions).toEqual([]);
+  });
+
   it("keeps unknown mass in the aggregate of measured and estimated actions", () => {
     const measured = normalizeCigaretteButtsMeasurements({
       cigaretteButtsLots: [{

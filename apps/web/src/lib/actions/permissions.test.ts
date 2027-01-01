@@ -332,6 +332,15 @@ describe("action permissions", () => {
     ).toBe(false);
   });
 
+  it("does not resolve a missing identity through organizer relations", () => {
+    expect(
+      canManageAction(undefined, {}, ["user_organizer"]),
+    ).toBe(false);
+    expect(
+      canManageAction({ userId: "", role: "benevole", activeRole: "benevole" }, {}, ["user_organizer"]),
+    ).toBe(false);
+  });
+
   it("matches a sole organizer after trimming its identifier", () => {
     expect(
       canValidateActionAdministrativeRequirements(

@@ -11,6 +11,7 @@ import {
 } from "./impact-calculators";
 import { aggregateCigaretteButtsLots, type ActionCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts";
 import { normalizeCigaretteButtsMeasurements } from "@/lib/waste/cigarette-butts-lot-normalization";
+import { UNKNOWN_COLLECTION_ROUTING } from "@/lib/waste/collection-declaration";
 
 function makeContract(
   overrides: Partial<Parameters<typeof buildActionDataContract>[0]> = {},
@@ -165,6 +166,38 @@ describe("canonical action impact calculation", () => {
         upperBoundEuros: 0,
       },
       euroSaved: 0,
+    });
+  });
+
+  it("passes the declared collection breakdown into the collection balance", () => {
+    const route = {
+      ...UNKNOWN_COLLECTION_ROUTING,
+      status: "declared" as const,
+      treatment: "material" as const,
+      destination: "provider" as const,
+      destinationName: "Filière test",
+    };
+    const collectionDeclaration = {
+      version: 1 as const,
+      mode: "simple" as const,
+      simpleKg: { recyclablesKg: 2, glassKg: 3, householdWasteKg: 5 },
+      detailedKg: {},
+      remainderKg: null,
+      specialKg: null,
+      wasteRouting: route,
+      buttsRouting: route,
+    };
+
+    const impact = computeActionImpactKpis(makeContract({
+      wasteKg: 10,
+      cigaretteButts: 4,
+      wasteBreakdown: { collectionDeclaration },
+    }));
+
+    expect(impact.collectionBalance).not.toBeNull();
+    expect(impact.collectionBalance).toMatchObject({
+      inputStatus: "valid",
+      waterRisk: { liters: 2_000 },
     });
   });
 

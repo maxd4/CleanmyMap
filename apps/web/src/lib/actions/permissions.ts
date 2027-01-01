@@ -20,7 +20,8 @@ export type ActionPermissionTarget = {
 };
 
 function normalizeUserId(value: string | null | undefined): string | null {
-  const trimmed = value?.trim() ?? "";
+  if (value == null) return null;
+  const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 }
 
