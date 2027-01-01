@@ -83,6 +83,8 @@ ont la même empreinte et si son verdict enregistré est `PASS`. Les empreintes 
 candidat actuelles ne décrivent pas les dépendances propres à chaque contrôle;
 une modification du candidat ne permet donc pas de réutiliser une preuve
 individuelle sur le nouveau candidat, même si le changement semble sans rapport.
+Les contrôles enregistrés `FAIL`, `BLOCKED`, `NOT_RUN` ou sans diagnostic restent
+visibles pour la reprise, mais ne sont jamais traités comme preuve réussie.
 
 ## Avant chaque exécution
 

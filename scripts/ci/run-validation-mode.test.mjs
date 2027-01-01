@@ -350,6 +350,14 @@ test("FULL reuses DEVELOPMENT evidence only for the exact unchanged candidate", 
     assert.equal(developmentCalls.includes("documentation-governance"), false);
     assert.equal(developmentCalls.includes("security-secrets"), false);
 
+    const evidenceDirectory = path.join(root, VALIDATION_EVIDENCE_RELATIVE_ROOT);
+    const evidenceFile = path.join(evidenceDirectory, fs.readdirSync(evidenceDirectory)[0]);
+    const developmentEvidence = JSON.parse(fs.readFileSync(evidenceFile, "utf8"));
+    const failedCheck = Object.values(developmentEvidence.entries).find((entry) => entry.checkId === "diff-check");
+    assert.ok(failedCheck, "the successful DEVELOPMENT proof is stored per control");
+    failedCheck.verdict = "FAIL";
+    fs.writeFileSync(evidenceFile, `${JSON.stringify(developmentEvidence)}\n`, "utf8");
+
     assert.equal(
       await runValidationMode({ ...options, mode: "FULL" }, {
         repositoryRoot: root,
@@ -360,7 +368,7 @@ test("FULL reuses DEVELOPMENT evidence only for the exact unchanged candidate", 
       }),
       0,
     );
-    assert.equal(fullCalls.includes("diff-check"), false);
+    assert.ok(fullCalls.includes("diff-check"), "a failed cached control is resumed");
     assert.ok(fullCalls.includes("security-secrets"));
     assert.ok(fullCalls.includes("documentation-governance"));
     assert.ok(fullCalls.includes("root-file-hygiene"));
