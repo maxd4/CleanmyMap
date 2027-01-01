@@ -104,6 +104,7 @@
     "@types/react-dom": "~19.2.3",
     "@types/react-test-renderer": "^19.3.0",
     "@vitest/coverage-v8": "4.1.12",
+    "axe-core": "^4.14.1",
     "eslint": "^9.39.4",
     "eslint-config-next": "16.5.3",
     "fast-check": "5.0.1",
