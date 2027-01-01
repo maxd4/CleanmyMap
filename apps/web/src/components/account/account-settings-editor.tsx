@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 import type { DisplayNameMode } from "@/lib/profiles";
 import type { UserLocationPreferences } from "@/lib/user-location-preference";
 import type { Locale } from "@/lib/ui/preferences";
 import type { AgeBand } from "@/lib/minor-consent";
 import { AccountSettingsView } from "./account-settings-editor.view";
+import { useAccountHandleEditor } from "./use-account-handle-editor";
 
 export type SaveState = "idle" | "saving" | "saved" | "pending" | "error";
-export type HandleError = "validation" | "conflict" | "unavailable" | null;
+export type { HandleError, HandleLifecycleState } from "./use-account-handle-editor";
 
 export type AccountSettingsInitialData = {
   firstName: string;
@@ -47,6 +49,25 @@ export type AccountSettingsCopy = {
   handleUnavailable: string;
   handleSaved: string;
   handleConflict: string;
+  handleCooldown: string;
+  handleErasure: string;
+  handleStateUnavailable: string;
+  handleStateLoading: string;
+  handleNetworkError: string;
+  handleCurrent: string;
+  handlePrevious: string;
+  handleNextChange: string;
+  handleAvailableNow: string;
+  handleNoPrevious: string;
+  handlePreviewNew: string;
+  handlePreviewUntil: string;
+  handlePreviewUnavailable: string;
+  handleSuccessorNote: string;
+  handleConfirmTitle: string;
+  handleConfirmDescription: string;
+  handleConfirmCancel: string;
+  handleConfirmSave: string;
+  handleExceptionalSupport: string;
   publicPrivacy: string;
   locations: string;
   locationsDescription: string;
@@ -111,6 +132,25 @@ const COPY: Record<Locale, AccountSettingsCopy> = {
     handleUnavailable: "Le handle n’a pas pu être enregistré. Réessayez lorsque le service sera disponible.",
     handleSaved: "Handle enregistré.",
     handleConflict: "Ce handle est déjà utilisé par un autre membre.",
+    handleCooldown: "La modification sera disponible à la date indiquée par le serveur.",
+    handleErasure: "Le compte est en cours d’effacement. La modification est indisponible.",
+    handleStateUnavailable: "État du pseudonyme indisponible. Réessayez plus tard.",
+    handleStateLoading: "Chargement de l’état du pseudonyme…",
+    handleNetworkError: "La connexion a échoué. Vérifiez le réseau puis réessayez.",
+    handleCurrent: "Pseudonyme actuel",
+    handlePrevious: "Ancien pseudonyme visible jusqu’au",
+    handleNextChange: "Prochaine modification autorisée",
+    handleAvailableNow: "Disponible dès maintenant",
+    handleNoPrevious: "Aucun ancien pseudonyme n’est actuellement affiché.",
+    handlePreviewNew: "Nouvel affichage",
+    handlePreviewUntil: "Le suffixe sera retiré le",
+    handlePreviewUnavailable: "L’aperçu temporel est indisponible.",
+    handleSuccessorNote: "Un changement successif remplacera l’ancien pseudonyme affiché : seul le précédent immédiat restera visible.",
+    handleConfirmTitle: "Confirmer le changement de pseudonyme",
+    handleConfirmDescription: "Le nouveau pseudonyme s’appliquera à vos contributions anciennes et futures. Le précédent restera affiché pendant trois mois calendaires, puis disparaîtra à la date indiquée. Un changement ultérieur le remplacera. Vos droits et vos données restent inchangés.",
+    handleConfirmCancel: "Annuler",
+    handleConfirmSave: "Confirmer et enregistrer",
+    handleExceptionalSupport: "Pour demander le retrait anticipé de l’ancien pseudonyme pour un motif légitime, contactez l’équipe via le parcours de confidentialité ou de support.",
     publicPrivacy: "Un pseudonyme masque le nom affiché, mais ne rend pas automatiquement vos contributions anonymes.",
     locations: "Localisation",
     locationsDescription: "Résidence et travail sont indépendants. Vous pouvez laisser l’un ou les deux vides.",
@@ -173,6 +213,25 @@ const COPY: Record<Locale, AccountSettingsCopy> = {
     handleUnavailable: "The handle could not be saved. Try again when the service is available.",
     handleSaved: "Handle saved.",
     handleConflict: "This handle is already used by another member.",
+    handleCooldown: "The change will be available at the date returned by the server.",
+    handleErasure: "The account is being erased. Handle changes are unavailable.",
+    handleStateUnavailable: "Handle status is unavailable. Try again later.",
+    handleStateLoading: "Loading handle status…",
+    handleNetworkError: "The connection failed. Check your network and try again.",
+    handleCurrent: "Current handle",
+    handlePrevious: "Previous handle visible until",
+    handleNextChange: "Next permitted change",
+    handleAvailableNow: "Available now",
+    handleNoPrevious: "No previous handle is currently displayed.",
+    handlePreviewNew: "New display",
+    handlePreviewUntil: "The suffix will be removed on",
+    handlePreviewUnavailable: "The temporal preview is unavailable.",
+    handleSuccessorNote: "A later change will replace the displayed previous handle: only the immediately previous handle remains visible.",
+    handleConfirmTitle: "Confirm handle change",
+    handleConfirmDescription: "The new handle will apply to your past and future contributions. The previous handle stays visible for three calendar months, then disappears on the date shown. A later change replaces it. Your rights and data stay unchanged.",
+    handleConfirmCancel: "Cancel",
+    handleConfirmSave: "Confirm and save",
+    handleExceptionalSupport: "To request early removal of a previous handle for a legitimate reason, contact the team through the privacy or support process.",
     publicPrivacy: "A pseudonym hides the displayed name, but does not automatically make your contributions anonymous.",
     locations: "Location",
     locationsDescription: "Residence and work are independent. You may leave either or both empty.",
@@ -237,16 +296,15 @@ async function persistAgeBand(
 }
 
 export function AccountSettingsEditor({ locale, initialData }: { locale: Locale; initialData: AccountSettingsInitialData }) {
+  const router = useRouter();
   const copy = COPY[locale];
   const [firstName, setFirstName] = useState(initialData.firstName);
   const [lastName, setLastName] = useState(initialData.lastName);
-  const [handle, setHandle] = useState(initialData.handle);
+  const handleEditor = useAccountHandleEditor(initialData.handle, () => router.refresh());
   const [displayNameMode, setDisplayNameMode] = useState(initialData.displayNameMode);
   const [locations, setLocations] = useState(initialData.locationPreferences);
   const [activityStatus, setActivityStatus] = useState(initialData.activityStatus);
   const [identityState, setIdentityState] = useState<SaveState>("idle");
-  const [handleState, setHandleState] = useState<SaveState>("idle");
-  const [handleError, setHandleError] = useState<HandleError>(null);
   const [modeState, setModeState] = useState<SaveState>("idle");
   const [locationState, setLocationState] = useState<{ residence: SaveState; work: SaveState }>({ residence: "idle", work: "idle" });
   const [activityState, setActivityState] = useState<SaveState>("idle");
@@ -270,40 +328,6 @@ export function AccountSettingsEditor({ locale, initialData }: { locale: Locale;
       setIdentityState("saved");
     } catch (error) {
       setIdentityState(error instanceof Error && error.message === "pending" ? "pending" : "error");
-    }
-  }
-
-  async function saveHandle() {
-    const normalized = handle.trim().toLowerCase();
-    if (!/^[a-z0-9_]{3,30}$/.test(normalized) || handleState === "saving") {
-      setHandleError("validation");
-      setHandleState("error");
-      return;
-    }
-    setHandleError(null);
-    setHandleState("saving");
-    try {
-      const response = await fetch("/api/users/profile/handle", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ handle: normalized }),
-      });
-      const payload = await response.json().catch(() => null) as { error?: string; handle?: string } | null;
-      if (!response.ok) {
-        setHandleError(response.status === 409
-          ? "conflict"
-          : response.status === 400 || response.status === 422
-            ? "validation"
-            : "unavailable");
-        setHandleState("error");
-        return;
-      }
-      setHandle(payload?.handle || normalized);
-      setHandleError(null);
-      setHandleState("saved");
-    } catch {
-      setHandleError("unavailable");
-      setHandleState("error");
     }
   }
 
@@ -372,14 +396,20 @@ export function AccountSettingsEditor({ locale, initialData }: { locale: Locale;
     setLastName={setLastName}
     identityState={identityState}
     onSaveIdentity={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ saveIdentity(); }}
-    handle={handle}
-    setHandle={setHandle}
+    handle={handleEditor.handle}
+    handleLifecycle={handleEditor.lifecycle}
+    handleLifecycleState={handleEditor.lifecycleState}
+    now={handleEditor.now}
+    showHandleConfirm={handleEditor.showConfirmation}
+    setShowHandleConfirm={(value) => value ? handleEditor.beginConfirmation() : handleEditor.cancelConfirmation()}
+    setHandle={handleEditor.setHandle}
     displayNameMode={displayNameMode}
     modeState={modeState}
     onSaveMode={(mode) => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ saveMode(mode); }}
-    handleState={handleState}
-    handleError={handleError}
-    onSaveHandle={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ saveHandle(); }}
+    handleState={handleEditor.saveState}
+    handleError={handleEditor.error}
+    onSaveHandle={handleEditor.beginConfirmation}
+    onConfirmHandle={handleEditor.confirmHandleChange}
     locations={locations}
     setLocations={setLocations}
     locationState={locationState}

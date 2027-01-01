@@ -6,7 +6,7 @@ const adminClientMock = vi.hoisted(() => vi.fn());
 vi.mock("@clerk/nextjs/server", () => ({ auth: authMock }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseAdminClient: adminClientMock }));
 
-import { PATCH } from "./route";
+import { GET, PATCH } from "./route";
 
 function request(handle: unknown) {
   return new Request("https://cleanmymap.test/api/users/profile/handle", {
@@ -94,5 +94,74 @@ describe("PATCH /api/users/profile/handle", () => {
 
     rpcMock.mockResolvedValueOnce({ data: [{ status: "unexpected" }], error: null });
     expect((await PATCH(request({ handle: "safe_user" }))).status).toBe(503);
+  });
+});
+
+describe("GET /api/users/profile/handle", () => {
+  const maybeSingleMock = vi.fn();
+  const eqMock = vi.fn();
+  const selectMock = vi.fn();
+  const fromMock = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authMock.mockResolvedValue({ userId: "user-a" });
+    maybeSingleMock.mockResolvedValue({
+      data: {
+        handle: "new_handle",
+        previous_handle: "old_handle",
+        previous_handle_expires_at: "2027-04-01T10:00:00.000Z",
+        handle_changed_at: "2027-01-01T10:00:00.000Z",
+      },
+      error: null,
+    });
+    eqMock.mockReturnValue({ maybeSingle: maybeSingleMock });
+    selectMock.mockReturnValue({ eq: eqMock });
+    fromMock.mockReturnValue({ select: selectMock });
+    adminClientMock.mockReturnValue({ from: fromMock });
+  });
+
+  it("returns only the authenticated profile's lifecycle state without caching", async () => {
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(fromMock).toHaveBeenCalledWith("profiles");
+    expect(selectMock).toHaveBeenCalledWith("handle, previous_handle, previous_handle_expires_at, handle_changed_at");
+    expect(eqMock).toHaveBeenCalledWith("id", "user-a");
+    expect(await response.json()).toEqual({
+      handle: "new_handle",
+      previousHandle: "old_handle",
+      previousHandleExpiresAt: "2027-04-01T10:00:00.000Z",
+      handleChangedAt: "2027-01-01T10:00:00.000Z",
+      nextChangeAt: "2027-01-08T10:00:00.000Z",
+    });
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("keeps two Clerk identities isolated at the database predicate", async () => {
+    authMock.mockResolvedValueOnce({ userId: "user-a" }).mockResolvedValueOnce({ userId: "user-b" });
+    maybeSingleMock
+      .mockResolvedValueOnce({ data: { handle: "first_user", previous_handle: null, previous_handle_expires_at: null, handle_changed_at: null }, error: null })
+      .mockResolvedValueOnce({ data: { handle: "second_user", previous_handle: null, previous_handle_expires_at: null, handle_changed_at: null }, error: null });
+
+    const first = await GET();
+    const second = await GET();
+    expect(eqMock).toHaveBeenNthCalledWith(1, "id", "user-a");
+    expect(eqMock).toHaveBeenNthCalledWith(2, "id", "user-b");
+    expect(await first.json()).toMatchObject({ handle: "first_user" });
+    expect(await second.json()).toMatchObject({ handle: "second_user" });
+  });
+
+  it("rejects anonymous access before creating the privileged client", async () => {
+    authMock.mockResolvedValueOnce({ userId: null });
+    const response = await GET();
+    expect(response.status).toBe(401);
+    expect(adminClientMock).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the lifecycle dates are malformed or unavailable", async () => {
+    maybeSingleMock.mockResolvedValueOnce({ data: { handle: "user_a", previous_handle: "old", previous_handle_expires_at: null, handle_changed_at: null }, error: null });
+    expect((await GET()).status).toBe(503);
+    maybeSingleMock.mockResolvedValueOnce({ data: null, error: { code: "42703" } });
+    expect((await GET()).status).toBe(503);
   });
 });

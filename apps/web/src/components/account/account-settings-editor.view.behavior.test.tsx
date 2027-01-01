@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AccountSettingsCopy, AccountSettingsInitialData } from "./account-settings-editor";
 import { AccountSettingsView } from "./account-settings-editor.view";
+import { CmmDialog } from "@/components/ui/cmm-dialog";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -75,6 +76,25 @@ const copy: AccountSettingsCopy = {
   handleUnavailable: "Handle unavailable",
   handleSaved: "Handle saved",
   handleConflict: "Handle conflict",
+  handleCooldown: "Handle cooldown",
+  handleErasure: "Handle erasure",
+  handleStateUnavailable: "Handle state unavailable",
+  handleStateLoading: "Loading handle state",
+  handleNetworkError: "Network error",
+  handleCurrent: "Current handle",
+  handlePrevious: "Previous handle visible until",
+  handleNextChange: "Next permitted change",
+  handleAvailableNow: "Available now",
+  handleNoPrevious: "No previous handle",
+  handlePreviewNew: "New display",
+  handlePreviewUntil: "Suffix removed on",
+  handlePreviewUnavailable: "Temporal preview unavailable",
+  handleSuccessorNote: "Only the immediately previous handle remains visible.",
+  handleConfirmTitle: "Confirm handle change",
+  handleConfirmDescription: "The new handle applies to past and future contributions. The previous handle stays for three calendar months and a later change replaces it. Rights and data stay unchanged.",
+  handleConfirmCancel: "Cancel",
+  handleConfirmSave: "Confirm and save",
+  handleExceptionalSupport: "Contact support for early removal.",
   publicPrivacy: "Public privacy",
   locations: "Locations",
   locationsDescription: "Locations description",
@@ -138,6 +158,11 @@ function baseProps(overrides: Partial<ViewProps> = {}): ViewProps {
     identityState: "idle",
     onSaveIdentity: vi.fn(),
     handle: initialData.handle,
+    handleLifecycle: { handle: initialData.handle, previousHandle: "old_handle", previousHandleExpiresAt: "2027-04-01T10:00:00.000Z", handleChangedAt: "2027-01-01T10:00:00.000Z", nextChangeAt: "2027-01-08T10:00:00.000Z" },
+    handleLifecycleState: "ready",
+    now: Date.parse("2027-01-02T10:00:00.000Z"),
+    showHandleConfirm: false,
+    setShowHandleConfirm: vi.fn(),
     setHandle: vi.fn(),
     displayNameMode: "full_name",
     modeState: "idle",
@@ -145,6 +170,7 @@ function baseProps(overrides: Partial<ViewProps> = {}): ViewProps {
     handleState: "idle",
     handleError: null,
     onSaveHandle: vi.fn(),
+    onConfirmHandle: vi.fn(),
     locations: { residence: null, work: null },
     setLocations: vi.fn(),
     locationState: { residence: "idle", work: "idle" },
@@ -182,6 +208,39 @@ function buttonWithText(renderer: ReactTestRenderer, text: string): ReactTestIns
   const button = renderer.root.findAllByType("button").find((node) => textContent(node.props.children) === text);
   if (!button) throw new Error(`Button not found: ${text}`);
   return button;
+}
+
+function handleSaveButton(renderer: ReactTestRenderer): ReactTestInstance {
+  const button = renderer.root.findByProps({ autoComplete: "nickname" }).parent?.parent?.findAllByType("button")[0];
+  if (!button) throw new Error("Handle save button not found");
+  return button;
+}
+
+function handleSaveIsDisabled(renderer: ReactTestRenderer): boolean {
+  const props = handleSaveButton(renderer).props as { disabled?: unknown };
+  return props.disabled === true;
+}
+
+function linkHasHref(node: ReactTestInstance, href: string): boolean {
+  const props = node.props as { href?: unknown };
+  return props.href === href;
+}
+
+function childrenOf(node: ReactTestInstance): unknown {
+  const props = node.props as { children?: unknown };
+  return props.children;
+}
+
+function clickButton(renderer: ReactTestRenderer, text: string) {
+  const callback: unknown = buttonWithText(renderer, text).props["onClick"];
+  if (typeof callback !== "function") throw new Error(`Button cannot be clicked: ${text}`);
+  (callback as () => void)();
+}
+
+function changeInputValue(renderer: ReactTestRenderer, autoComplete: string, value: string) {
+  const callback: unknown = renderer.root.findByProps({ autoComplete }).props["onChange"];
+  if (typeof callback !== "function") throw new Error(`Input cannot be changed: ${autoComplete}`);
+  (callback as (event: { target: { value: string } }) => void)({ target: { value } });
 }
 
 describe("AccountSettingsView rendered behavior", () => {
@@ -238,9 +297,9 @@ describe("AccountSettingsView rendered behavior", () => {
     for (const controlType of ["input", "select", "textarea", "button"] as const) {
       expect(inclusionSection?.findAllByType(controlType)).toHaveLength(0);
     }
-    expect(inclusionSection?.findAllByType("a").filter((link) => link.props.href === "/profil/impact")).toHaveLength(1);
-    expect(inclusionSection?.findAllByType("a").filter((link) => link.props.href === "/profil/engagement")).toHaveLength(1);
-    expect(textContent(renderer.root.findAllByType("p").map((node) => node.props.children))).toContain(testEmail);
+    expect(inclusionSection?.findAllByType("a").filter((link) => linkHasHref(link, "/profil/impact"))).toHaveLength(1);
+    expect(inclusionSection?.findAllByType("a").filter((link) => linkHasHref(link, "/profil/engagement"))).toHaveLength(1);
+    expect(textContent(renderer.root.findAllByType("p").map(childrenOf))).toContain(testEmail);
     renderer.unmount();
   });
 
@@ -269,9 +328,9 @@ describe("AccountSettingsView rendered behavior", () => {
     });
 
     act(() => {
-      renderer.root.findByProps({ autoComplete: "given-name" }).props.onChange({ target: { value: "Grace" } });
-      renderer.root.findByProps({ autoComplete: "family-name" }).props.onChange({ target: { value: "Hopper" } });
-      renderer.root.findByProps({ autoComplete: "nickname" }).props.onChange({ target: { value: "grace_hopper" } });
+      changeInputValue(renderer, "given-name", "Grace");
+      changeInputValue(renderer, "family-name", "Hopper");
+      changeInputValue(renderer, "nickname", "grace_hopper");
     });
     expect(setFirstName).toHaveBeenCalledWith("Grace");
     expect(setLastName).toHaveBeenCalledWith("Hopper");
@@ -325,6 +384,60 @@ describe("AccountSettingsView rendered behavior", () => {
     expect(renderer.root.findAllByProps({ type: "radio" }).every((node) => node.props.disabled)).toBe(true);
     expect(renderer.root.findAllByProps({ "data-testid": "greater-paris-select" })).toHaveLength(2);
     expect(renderer.root.findAllByType("button").filter((node) => textContent(node.props.children) === "Save location").every((node) => node.props.disabled)).toBe(true);
+    renderer.unmount();
+  });
+
+  it("shows the active previous handle, exact expiry and normalized replacement preview", () => {
+    const renderer = renderView({ locale: "en", handle: "New_Handle" });
+    const content = textContent(renderer.root.findAllByType("p").map((node) => node.props.children));
+    expect(content).toContain("new_handle [ex old_handle]");
+    expect(content).toContain("Previous handle visible until");
+    expect(content).toContain("April 1, 2027");
+    renderer.unmount();
+  });
+
+  it("removes the previous-handle suffix at the exact server expiry", () => {
+    const renderer = renderView({
+      handle: "other_handle",
+      now: Date.parse("2027-04-01T10:00:00.000Z"),
+    });
+    const content = textContent(renderer.root.findAllByType("p").map((node) => node.props.children));
+    expect(content).not.toContain("other_handle [ex old_handle]");
+    expect(content).toContain(copy.handleNoPrevious);
+    renderer.unmount();
+  });
+
+  it("fails closed and disables the handle mutation while state is unavailable or cooling down", () => {
+    const unavailable = renderView({ handleLifecycleState: "unavailable", handle: "other_handle" });
+    expect(handleSaveIsDisabled(unavailable)).toBe(true);
+    expect(textContent(unavailable.root.findByProps({ role: "alert" }).props.children)).toBe(copy.handleStateUnavailable);
+    unavailable.unmount();
+
+    const cooling = renderView({ handle: "other_handle" });
+    expect(handleSaveIsDisabled(cooling)).toBe(true);
+    expect(textContent(cooling.root.findAllByProps({ role: "status" }).map((node) => node.props.children))).toContain("Handle cooldown");
+    cooling.unmount();
+  });
+
+  it("opens a focus-managed confirmation and cancels without triggering the mutation", () => {
+    const setShowHandleConfirm = vi.fn();
+    const onConfirmHandle = vi.fn();
+    const renderer = renderView({ handle: "other_handle", showHandleConfirm: true, setShowHandleConfirm, onConfirmHandle });
+    const dialog = renderer.root.findByProps({ role: "dialog" });
+    const dialogProps = dialog.props as { "aria-modal"?: unknown };
+    expect(dialogProps["aria-modal"]).toBe("true");
+    const handleDialogs = renderer.root.findAllByType(CmmDialog)
+      .filter((candidate) => {
+        const dialogPrimitiveProps = candidate.props as { ariaLabelledBy?: unknown };
+        return dialogPrimitiveProps.ariaLabelledBy === "handle-confirm-title";
+      });
+    expect(handleDialogs).toHaveLength(1);
+    const confirmationProps = handleDialogs[0]?.props as { initialFocusRef?: unknown; open?: unknown } | undefined;
+    expect(confirmationProps?.initialFocusRef).toEqual(expect.objectContaining({ current: null }));
+    expect(confirmationProps?.open).toBe(true);
+    act(() => clickButton(renderer, "Cancel"));
+    expect(setShowHandleConfirm).toHaveBeenCalledWith(false);
+    expect(onConfirmHandle).not.toHaveBeenCalled();
     renderer.unmount();
   });
 

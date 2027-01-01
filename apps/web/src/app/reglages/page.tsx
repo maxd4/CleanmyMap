@@ -91,6 +91,7 @@ function ReglagesPageContent({
         <CmmSectionGroup>
           {identity ? (
             <AccountSettingsEditor
+              key={user.id}
               locale={locale}
               initialData={{
                 firstName: user.firstName ?? identity.firstName ?? "",

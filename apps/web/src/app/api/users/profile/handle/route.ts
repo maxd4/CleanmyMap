@@ -25,6 +25,13 @@ const handleMutationRowSchema = z.object({
   next_change_at: z.string().nullable(),
 });
 
+const handleLifecycleRowSchema = z.object({
+  handle: z.string(),
+  previous_handle: z.string().nullable(),
+  previous_handle_expires_at: z.string().nullable(),
+  handle_changed_at: z.string().nullable(),
+}).strict();
+
 type HandleMutationRow = z.infer<typeof handleMutationRowSchema>;
 type HandleMutationError = { code?: string; message?: string };
 
@@ -118,5 +125,58 @@ export async function PATCH(request: Request) {
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return mutationErrorResponse(parseMutationError(error) ?? {});
+  }
+}
+
+export async function GET() {
+  const { userId } = await auth();
+  if (!userId) return unauthorizedJsonResponse();
+
+  try {
+    const result = await getSupabaseAdminClient()
+      .from("profiles")
+      .select("handle, previous_handle, previous_handle_expires_at, handle_changed_at")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (result.error) {
+      return NextResponse.json({ code: "HANDLE_STATE_UNAVAILABLE", error: "L’état du pseudonyme est indisponible." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const rawData: unknown = result.data;
+    if (rawData === null) {
+      return NextResponse.json({ code: "PROFILE_NOT_FOUND", error: "Profil introuvable." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+    }
+    const parsedRow = handleLifecycleRowSchema.safeParse(rawData);
+    if (!parsedRow.success) {
+      return NextResponse.json({ code: "HANDLE_STATE_UNAVAILABLE", error: "L’état du pseudonyme est indisponible." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+
+    const row = parsedRow.data;
+    const previousHandle = row.previous_handle;
+    const previousHandleExpiresAt = row.previous_handle_expires_at;
+    const handleChangedAt = row.handle_changed_at;
+    if ((previousHandle === null) !== (previousHandleExpiresAt === null)
+      || (previousHandle !== null && typeof previousHandle !== "string")
+      || (previousHandleExpiresAt !== null && typeof previousHandleExpiresAt !== "string")
+      || (handleChangedAt !== null && typeof handleChangedAt !== "string")) {
+      return NextResponse.json({ code: "HANDLE_STATE_UNAVAILABLE", error: "L’état du pseudonyme est indisponible." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+
+    const changedAt = handleChangedAt === null ? null : Date.parse(handleChangedAt);
+    const expiresAt = previousHandleExpiresAt === null ? null : Date.parse(previousHandleExpiresAt);
+    if ((handleChangedAt !== null && !Number.isFinite(changedAt))
+      || (previousHandleExpiresAt !== null && !Number.isFinite(expiresAt))) {
+      return NextResponse.json({ code: "HANDLE_STATE_UNAVAILABLE", error: "L’état du pseudonyme est indisponible." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+
+    return NextResponse.json({
+      handle: row.handle,
+      previousHandle,
+      previousHandleExpiresAt,
+      handleChangedAt,
+      nextChangeAt: changedAt === null ? null : new Date(changedAt + 168 * 60 * 60 * 1000).toISOString(),
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ code: "HANDLE_STATE_UNAVAILABLE", error: "L’état du pseudonyme est indisponible." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

@@ -427,11 +427,17 @@ export const platformAuthorizationContract = {
     },
   },
   "users/profile/handle": {
+    GET: {
+      expected: "Authenticated owner-scoped public handle lifecycle read",
+      dimensions: ["authentication", "ownership"],
+      actual: "auth() current-user gate + profiles read constrained by Clerk userId with private no-store response",
+      evidence: ["auth()", "userId", ".eq(\"id\", userId)", "Cache-Control"],
+    },
     PATCH: {
       expected: "Authenticated current-user handle write",
       dimensions: ["authentication", "ownership"],
-      actual: "auth() + update constrained by current userId",
-      evidence: ["auth()", "userId", "neq"],
+      actual: "auth() current-user gate + service-only handle RPC receives the Clerk userId",
+      evidence: ["auth()", "p_user_id: userId", "change_profile_handle"],
     },
   },
   "users/profile/leaderboard-opt-in": {
