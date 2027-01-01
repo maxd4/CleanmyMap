@@ -1,6 +1,6 @@
 -- Organization isolation and lifecycle behavior executed against the replayed PostgreSQL schema.
 begin;
-select plan(87);
+select plan(95);
 select has_table('public','organizations','organization table exists');
 select has_table('public','organization_memberships','membership table exists');
 select has_table('public','action_organizations','action association table exists');
@@ -24,6 +24,9 @@ select ok(not has_function_privilege('service_role','public.organization_lock_en
 select ok(not has_function_privilege('anon','public.read_organization_team_members(uuid,text)','EXECUTE'),'anonymous cannot read a team roster');
 select ok(not has_function_privilege('authenticated','public.read_organization_team_members(uuid,text)','EXECUTE'),'browser cannot read a team roster directly');
 select ok(has_function_privilege('service_role','public.read_organization_team_members(uuid,text)','EXECUTE'),'server can read a team roster');
+select ok(not has_function_privilege('anon','public.load_public_action_participant_visibility(uuid)','EXECUTE'),'anonymous cannot invoke the public action participant projection');
+select ok(not has_function_privilege('authenticated','public.load_public_action_participant_visibility(uuid)','EXECUTE'),'browser cannot invoke the public action participant projection directly');
+select ok(has_function_privilege('service_role','public.load_public_action_participant_visibility(uuid)','EXECUTE'),'server can invoke the public action participant projection');
 select ok(not has_function_privilege('authenticated','public.read_organization_member_collections(uuid,text,integer)','EXECUTE'),'browser cannot read member collections directly');
 select ok(has_function_privilege('service_role','public.read_organization_member_collections(uuid,text,integer)','EXECUTE'),'server can read the scoped member collection projection');
 select ok(not has_function_privilege('anon','public.leave_organization(uuid,text,uuid)','EXECUTE'),'anonymous cannot leave an organization');
@@ -71,6 +74,8 @@ values
   ('00000000-0000-4000-8000-000000000141','clerk-owner-a','alpha-ref','company','2026-11-20','post_action_complete','approved',now(),'Alpha site','visible','public', 1),
   ('00000000-0000-4000-8000-000000000142','clerk-owner-b','beta-ref','company','2026-11-21','post_action_complete','approved',now(),'Beta site','visible','public', 1),
   ('00000000-0000-4000-8000-000000000143','clerk-owner-a',null,'spontaneous','2026-11-22','post_action_complete','approved',now(),'Spontaneous action','visible','public', 1);
+insert into public.actions(id,created_by_clerk_id,organizer_id,organizer_type,action_date,action_phase,status,published_at,event_start_at,location_label,moderation_visibility,access_mode,volunteers_count)
+values ('00000000-0000-4000-8000-000000000144','clerk-owner-a','alpha-ref','company',current_date+10,'pre_action','approved',now(),now()+interval '10 days','Alpha upcoming action','visible','public',1);
 update public.actions set preparation_data=jsonb_build_object('organizationalRelations',jsonb_build_object('coorganizers',jsonb_build_array(
   jsonb_build_object('structureKey','00000000-0000-4000-8000-000000000201','organizerType','company','organizerId','alpha-ref','name','Entreprise Alpha','expectedParticipants',2),
   jsonb_build_object('structureKey','00000000-0000-4000-8000-000000000202','organizerType','company','organizerId','beta-ref','name','Entreprise Beta','expectedParticipants',3))))
@@ -78,6 +83,32 @@ where id='00000000-0000-4000-8000-000000000141';
 update public.actions set preparation_data=jsonb_build_object('organizationalRelations',jsonb_build_object('coorganizers',jsonb_build_array(
   jsonb_build_object('structureKey','00000000-0000-4000-8000-000000000203','organizerType','company','organizerId','alpha-ref','name','Entreprise Alpha','expectedParticipants',2))))
 where id='00000000-0000-4000-8000-000000000143';
+insert into public.profiles(id,display_name)
+values ('clerk-owner-a','Alpha owner'),('clerk-alpha-member','Alpha member'),('clerk-successor','Alpha successor'),('clerk-no-consent','No consent')
+on conflict (id) do nothing;
+select set_config('cmm.profile_handle_mutation','change',true);
+update public.profiles
+set handle='alpha_owner', previous_handle='alpha_owner_old', previous_handle_expires_at='2100-01-01 00:00:00+00'::timestamptz
+where id='clerk-owner-a';
+update public.profiles
+set handle='alpha_member', previous_handle='alpha_member_old', previous_handle_expires_at='2000-01-01 00:00:00+00'::timestamptz
+where id='clerk-alpha-member';
+update public.profiles
+set handle='alpha_successor', previous_handle=null, previous_handle_expires_at=null
+where id='clerk-successor';
+update public.profiles set handle='alpha_no_consent' where id='clerk-no-consent';
+select set_config('cmm.profile_handle_mutation','',true);
+insert into public.action_registrations(action_id,user_id,registration_status,registration_source)
+values
+  ('00000000-0000-4000-8000-000000000144','clerk-owner-a','confirmed','group_form'),
+  ('00000000-0000-4000-8000-000000000144','clerk-alpha-member','confirmed','group_form'),
+  ('00000000-0000-4000-8000-000000000144','clerk-successor','confirmed','group_form'),
+  ('00000000-0000-4000-8000-000000000144','clerk-no-consent','confirmed','group_form');
+insert into public.action_participant_visibility_consents(action_id,user_id,consented_at,age_eligible)
+values
+  ('00000000-0000-4000-8000-000000000144','clerk-owner-a',now(),true),
+  ('00000000-0000-4000-8000-000000000144','clerk-alpha-member',now(),true),
+  ('00000000-0000-4000-8000-000000000144','clerk-successor',now(),true);
 reset role;
 select lives_ok($test$select public.link_organization_action((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a','00000000-0000-4000-8000-000000000141',null::uuid,'00000000-0000-4000-8000-000000000151')$test$,'Alpha owner links an action belonging to Alpha');
 select lives_ok($test$select public.link_organization_action((select id from public.organizations where partner_entry_id='test-enterprise-beta'),'clerk-owner-b','00000000-0000-4000-8000-000000000142',null::uuid,'00000000-0000-4000-8000-000000000152')$test$,'Beta owner links an action belonging to Beta');
@@ -102,6 +133,37 @@ select is(
 select throws_ok($test$select * from public.read_organization_workspace((select id from public.organizations where partner_entry_id='test-enterprise-beta'),'clerk-owner-a',0)$test$,'42501','scope unavailable','membership in another organization cannot read its workspace');
 select lives_ok($test$select public.mutate_organization_membership((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a','invite',null::uuid,'clerk-successor','manager',null::uuid,'00000000-0000-4000-8000-000000000121')$test$,'owner can invite a targeted manager');
 select is((select count(*)::integer from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a')),3,'owner sees both active members and its pending invitation');
+select results_eq(
+  $actual$select previous_handle,previous_handle_expires_at
+    from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a')
+    where membership_id=(select id from public.organization_memberships where clerk_user_id='clerk-owner-a')$actual$,
+  $expected$select 'alpha_owner_old'::text,'2100-01-01 00:00:00+00'::timestamptz$expected$,
+  'team projection returns the active previous handle and its exact expiry');
+select results_eq(
+  $actual$select previous_handle,previous_handle_expires_at
+    from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a')
+    where membership_id in (select id from public.organization_memberships where clerk_user_id in ('clerk-alpha-member','clerk-successor'))
+    order by membership_id$actual$,
+  $expected$select null::text,null::timestamptz union all select null::text,null::timestamptz$expected$,
+  'team projection returns null for an expired previous handle and an absent previous handle');
+select is(
+  (select registered_count from public.load_public_action_participant_visibility('00000000-0000-4000-8000-000000000144')),
+  4,
+  'public action projection counts confirmed registrations independently from visibility consent');
+select results_eq(
+  $actual$select value from jsonb_array_elements((select profiles from public.load_public_action_participant_visibility('00000000-0000-4000-8000-000000000144')))
+    order by value->>'displayName',value->>'handle'$actual$,
+  $expected$select value from (values
+      (jsonb_build_object('displayName','alpha_member','handle','alpha_member','previousHandle',null,'previousHandleExpiresAt',null,'avatarUrl',null)),
+      (jsonb_build_object('displayName','alpha_owner','handle','alpha_owner','previousHandle','alpha_owner_old','previousHandleExpiresAt','2100-01-01 00:00:00+00'::timestamptz,'avatarUrl',null)),
+      (jsonb_build_object('displayName','alpha_successor','handle','alpha_successor','previousHandle',null,'previousHandleExpiresAt',null,'avatarUrl',null))
+    ) as expected(value)
+    order by value->>'displayName',value->>'handle'$expected$,
+  'public action projection returns active handle history, omits expired and absent values, and excludes unconsented identities');
+select is(
+  (select profiles from public.load_public_action_participant_visibility('00000000-0000-4000-8000-000000000142')),
+  '[]'::jsonb,
+  'public action projection does not leak participants or consent across action scopes');
 select results_eq(
   $actual$select membership_id,member_role,state from public.read_organization_team_members((select id from public.organizations where partner_entry_id='test-enterprise-alpha'),'clerk-owner-a') order by state,member_role,membership_id$actual$,
   $expected$select membership.id,expected.member_role,expected.state

@@ -126,6 +126,24 @@ et la vérification des étapes :
      déterminable avec fiabilité : clarifier et reclassifier avant d'appliquer.
    - Ne jamais appliquer une file contenant une erreur SQL connue non résolue
      ou un risque critique.
+   - Après un échec au reset, lancer `isolate-replay` pour localiser le premier
+     préfixe fautif et conserver ses empreintes exactes. Ce résultat est un
+     `DIAGNOSTIC`, jamais une preuve d'application ni de passage pgTAP; si le
+     reset échoue, les tests SQL n'ont pas été exécutés. Ne pas modifier un
+     test pour masquer cet échec.
+   - Si le premier bloqueur est une migration déjà publiée mais encore en
+     attente, une migration forward-only ultérieure ne peut pas être atteinte
+     au replay. Ne corriger cette migration que si une exception ADR-006 déjà
+     applicable nomme cette version et autorise explicitement la correction
+     observée. Sans exception correspondante, conserver la file bloquée et
+     obtenir une décision propriétaire documentée dans l'ADR avant toute
+     correction de source historique. L'ancienneté non appliquée ne constitue
+     pas une autorisation implicite. Ne jamais utiliser `migration repair`,
+     une DDL manuelle ou un replay Supabase local pour contourner ce blocage.
+   - Après une correction autorisée, reconstruire une preuve `PROOF` sur le
+     candidat exact et vérifier à nouveau toute la file avec le préflight
+     `READY_TO_APPLY` avant la convergence protégée. Une preuve isolée ou un
+     statut `PUBLISHED` ne remplace ni cette preuve, ni le postflight `ALIGNED`.
 5. **Backup vérifié selon le risque** : avant une file sensible ou une
    évolution structurelle/destructive dont le risque d'irréversibilité le
    justifie, vérifier la disponibilité d'une
