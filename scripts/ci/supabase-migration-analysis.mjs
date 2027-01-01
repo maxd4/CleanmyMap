@@ -302,6 +302,7 @@ export const ACTIONS_BY_CAUSE = Object.freeze({
   DRY_RUN_MISMATCH: "Arrêter et comparer la file complète avec db push --dry-run avant toute application.",
   MIGRATION_DATA_RISK: "Revoir la migration et obtenir une preuve SQL éphémère autorisée avant application.",
   MIGRATION_REVIEW_REQUIRED: "Revoir la migration SQL indécidable et obtenir une classification explicite avant application.",
+  PUBLIC_ACTION_GRANT_REVIEW_REQUIRED: "Retirer le grant public interdit ou limiter le privilège aux seules colonnes publiables avant application.",
   SQL_FORWARD_DEPENDENCY: "Corriger l'ordre ou la dépendance SQL dans une migration forward-only avant application.",
   SQL_CONTRACT_INCOMPATIBLE: "Coordonner la compatibilité du contrat SQL avec les consommateurs existants avant application.",
   SENSITIVE_PROOF_INVALID: "Fournir une preuve SQL éphémère valide dont les empreintes exactes et la provenance correspondent aux migrations et tests sensibles en attente.",

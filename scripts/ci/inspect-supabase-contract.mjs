@@ -64,6 +64,8 @@ export function formatInspectionDiagnostic(error) {
     status: "FAIL",
     cause: error.causeCode,
     expectedProjectRef: error.expectedProjectRef,
+    ...(Array.isArray(error.details.missingTargets) ? { missingTargets: error.details.missingTargets } : {}),
+    ...(Array.isArray(error.details.targetHints) && error.details.targetHints.length > 0 ? { targetHints: error.details.targetHints } : {}),
     ...(error.details.rootProjectRefDiverges ? { rootProjectRefDiverges: true } : {}),
     mcpFallback: "Use the expected project_id with read-only Supabase MCP tools (list_projects, execute_sql, get_advisors).",
   };
@@ -277,7 +279,19 @@ function assertTargetsObserved(rows, targets) {
   const missing = targets.filter(({ kind, identity }) => kind === "rpc"
     ? !functionRows.some((candidate) => candidate.startsWith(`${identity}(`))
     : !relationRows.has(identity));
-  if (missing.length > 0) throw new Error(`Requested target(s) were not found in observed schema: ${missing.map(({ identity }) => identity).join(", ")}`);
+  if (missing.length > 0) {
+    const targetHints = missing.filter(({ kind }) => kind === "view").map(({ identity }) => {
+      const hasRpc = functionRows.some((candidate) => candidate.startsWith(`${identity}(`));
+      return {
+        identity,
+        hint: hasRpc ? "The requested --view target was observed as an RPC; use --rpc for this target." : "The requested --view target is absent from the observed catalog.",
+      };
+    });
+    throw new InspectionEnvironmentError("TARGET_NOT_FOUND", null, {
+      missingTargets: missing.map(({ kind, identity }) => ({ kind, identity })),
+      targetHints,
+    });
+  }
 }
 
 export function buildInspectionContext({ rows, targets, localMigrations, headSha, migrationFiles }) {

@@ -1,12 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 
 import { parseSupabaseJson } from "./audit-supabase-release.mjs";
 import { classifyMigrationSql, findSqlContractCompatibilityIssues } from "./supabase-migration-sql.mjs";
-import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, classifyMigrationRisk, evaluatePreflight, isSensitiveMigration, preflightExitCode, proofFilesForMigration, readEvidencePayload, readLocalMigrations, resolveSqlProofPlan, runPreflight } from "./supabase-migration-preflight.mjs";
+import {
+  buildReadOnlyCommandArgs,
+  buildSensitiveExpectedDigests,
+  classifyMigrationRisk,
+  evaluatePreflight,
+  isSensitiveMigration,
+  preflightExitCode,
+  proofFilesForMigration,
+  readEvidencePayload,
+  readLocalMigrations,
+  resolveSqlProofPlan,
+  restrictedPublicGrantIssues,
+  runPreflight,
+} from "./supabase-migration-preflight.mjs";
 import { canonicalProofInputEvidence, sqlProofDependencyEvidence } from "./supabase-sql-proof-lifecycle.mjs";
 
 function alignedHistory(localIds = ["20261113000001", "20261114000001"], remoteIds = localIds) {
@@ -455,6 +468,77 @@ test("readLocalMigrations includes GRANT, REVOKE and TRIGGER targets before sele
       "apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql",
       "apps/web/supabase/tests/action-statistical-public-views.pgtap.sql",
     ]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("blocks post-cutoff grants that reopen private action and signalement columns", () => {
+  const cases = [
+    ["table select", "grant select on table public.actions to anon;"],
+    ["combined table privileges", "grant select, update on table public.actions to authenticated;"],
+    ["all table", "grant all privileges on public.actions to authenticated;"],
+    ["dynamic format", "do $$ begin execute format('grant select (%s) on table public.actions to %s', 'notes, preparation_data', 'anon'); end $$;"],
+    ["action private columns", "grant select (notes, preparation_data) on public.actions to anon;"],
+    ["organizer identity", "grant select (organizer_clerk_id) on public.action_organizers to authenticated;"],
+    ["signalement insert", "grant insert on public.trash_spotter_spots to anon;"],
+    ["signalement private column", "grant select (user_id) on public.trash_spotter_spots to authenticated;"],
+  ];
+  for (const [label, sql] of cases) {
+    assert.ok(restrictedPublicGrantIssues(sql).length > 0, label);
+  }
+
+  const directory = mkdtempSync(resolve(tmpdir(), "cmm-preflight-action-grants-"));
+  const migrationRoot = resolve(directory, "apps/web/supabase/migrations");
+  const id = "20270101000002";
+  const file = `${id}_reopen_public_action_grants.sql`;
+  try {
+    mkdirSync(migrationRoot, { recursive: true });
+    writeFileSync(resolve(migrationRoot, file), cases.map(([, sql]) => sql).join("\n"));
+    const blocked = evaluatePreflight({
+      ...readyContext,
+      root: directory,
+      history: alignedHistory([id], []),
+      dryRunIds: [id],
+      analyses: [{ id, file, grantChanges: true, riskClass: "SENSITIVE" }],
+      expectedDigests: {},
+      advisors: { rlsFindings: [], actionableSecurity: [], actionablePerformance: [], criticalSecurity: [], criticalPerformance: [], regressions: [] },
+    });
+    assert.equal(blocked.status, "BLOCKED");
+    assert.equal(blocked.migrationRiskCounts.REVIEW_REQUIRED, 1);
+    assert.ok(blocked.causes.some((cause) => cause.code === "PUBLIC_ACTION_GRANT_REVIEW_REQUIRED" && cause.migrationId === id));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("accepts public-column allowlists and service_role grants and ignores the cutoff migration", () => {
+  const sql = `
+    revoke select on public.actions from anon, authenticated;
+    grant select (id, status, published_at) on public.actions to anon, authenticated;
+    grant select on public.actions to service_role;
+    grant all on public.action_organizers to service_role;
+  `;
+  assert.deepEqual(restrictedPublicGrantIssues(sql), []);
+
+  const directory = mkdtempSync(resolve(tmpdir(), "cmm-preflight-action-grant-cutoff-"));
+  const migrationRoot = resolve(directory, "apps/web/supabase/migrations");
+  const id = "20270101000001";
+  const file = `${id}_historical_cutoff.sql`;
+  try {
+    mkdirSync(migrationRoot, { recursive: true });
+    writeFileSync(resolve(migrationRoot, file), "grant select on public.actions to anon;");
+    const acceptedAtCutoff = evaluatePreflight({
+      ...readyContext,
+      root: directory,
+      history: alignedHistory([id], []),
+      dryRunIds: [id],
+      analyses: [{ id, file, riskClass: "ORDINARY" }],
+      expectedDigests: {},
+      advisors: { rlsFindings: [], actionableSecurity: [], actionablePerformance: [], criticalSecurity: [], criticalPerformance: [], regressions: [] },
+    });
+    assert.equal(acceptedAtCutoff.status, "READY_TO_APPLY");
+    assert.equal(acceptedAtCutoff.causes.some((cause) => cause.code === "PUBLIC_ACTION_GRANT_REVIEW_REQUIRED"), false);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

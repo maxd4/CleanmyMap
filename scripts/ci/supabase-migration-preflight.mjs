@@ -11,7 +11,7 @@ import {
   resolveProjectRef,
   runSupabase,
 } from "./audit-supabase-release.mjs";
-import { reviewedMigrationApprovals } from "./supabase-migration-sql.mjs";
+import { reviewedMigrationApprovals, splitSqlStatements, stripSqlComments } from "./supabase-migration-sql.mjs";
 import {
   ACTIONS_BY_CAUSE,
   classifyMigrationRisk,
@@ -29,6 +29,124 @@ import { CANONICAL_PROOF_INPUTS, sqlProofDependencyEvidence } from "./supabase-s
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const migrationsRoot = path.join(repoRoot, "apps", "web", "supabase", "migrations");
 const PREFLIGHT_STATUSES = Object.freeze(["ALIGNED", "READY_TO_APPLY", "BLOCKED", "DIVERGED"]);
+const PUBLIC_ACTION_GRANT_GUARD_CUTOFF = "20270101000001";
+
+const RESTRICTED_PUBLIC_TABLES = new Set([
+  "public.actions",
+  "public.action_organizers",
+  "public.trash_spotter_spots",
+]);
+const RESTRICTED_PUBLIC_ROLES = new Set(["public", "anon", "authenticated"]);
+const PRIVATE_ACTION_COLUMNS = new Set([
+  "notes",
+  "preparation_data",
+  "creation_origin",
+  "created_by_clerk_id",
+  "organizer_clerk_id",
+  "user_id",
+  "hidden_by_clerk_id",
+  "hidden_reason",
+  "cancelled_by_clerk_id",
+  "cancellation_reason",
+  "client_request_id",
+  "client_request_fingerprint",
+  "creation_request_id",
+  "school_context_confirmed_by_clerk_id",
+  "review_decided_by_clerk_id",
+  "review_reason",
+  "review_operation_id",
+  "cleanmymap_collaboration_confirmed_by_clerk_id",
+]);
+
+function normalizedSqlIdentifier(value) {
+  return String(value ?? "").trim().replaceAll('"', "").toLowerCase();
+}
+
+function parseGrantStatement(statement) {
+  const match = statement.match(/^\s*grant\s+(?<privileges>[\s\S]+?)\s+on\s+(?:table\s+)?(?<targets>[\s\S]+?)\s+to\s+(?<roles>[\s\S]+?)(?:\s+with\s+grant\s+option)?\s*$/i);
+  if (!match) return null;
+  const targets = match.groups.targets.split(",").map((target) => normalizedSqlIdentifier(target).replace(/^only\s+/u, ""));
+  const roles = match.groups.roles.split(",").map((role) => normalizedSqlIdentifier(role).replace(/^(?:group|role)\s+/u, ""));
+  const privileges = match.groups.privileges.toLowerCase();
+  const targetRoles = roles.filter((role) => RESTRICTED_PUBLIC_ROLES.has(role));
+  if (targetRoles.length === 0) return null;
+  const guardedTargets = targets.filter((target) => RESTRICTED_PUBLIC_TABLES.has(target));
+  if (guardedTargets.length === 0) return null;
+
+  const issues = [];
+  for (const table of guardedTargets) {
+    const tableGrant = /(?:^|,)\s*all(?:\s+privileges)?(?:\s*\([^)]*\))?\s*(?=,|$)/u.test(privileges)
+      || /(?:^|,)\s*select\s*(?=,|$)/u.test(privileges);
+    if (tableGrant) issues.push(`${table}: GRANT ${privileges.toUpperCase()} to ${targetRoles.join(", ")}`);
+
+    for (const columnSelect of privileges.matchAll(/\bselect\s*\((?<columns>[^)]*)\)/gu)) {
+      const forbidden = columnSelect.groups.columns.split(",")
+        .map((column) => normalizedSqlIdentifier(column))
+        .filter((column) => PRIVATE_ACTION_COLUMNS.has(column));
+      if (forbidden.length > 0) issues.push(`${table}: GRANT SELECT on restricted column(s) ${[...new Set(forbidden)].join(", ")} to ${targetRoles.join(", ")}`);
+    }
+
+    if (table === "public.trash_spotter_spots") {
+      const mutations = privileges.split(",").map((privilege) => privilege.trim()).filter((privilege) => ["insert", "update", "delete"].includes(privilege));
+      if (mutations.length > 0) issues.push(`${table}: GRANT ${mutations.join(", ").toUpperCase()} to ${targetRoles.join(", ")}`);
+    }
+  }
+  return issues;
+}
+
+function dynamicGrantStatements(sql) {
+  const statements = [];
+  const executeFormat = /\bexecute\s+format\s*\(\s*'((?:''|[^'])*)'([\s\S]*?)\)\s*;?/giu;
+  for (const match of sql.matchAll(executeFormat)) {
+    const template = match[1].replaceAll("''", "'");
+    const formatArguments = [...match[2].matchAll(/'((?:''|[^'])*)'/gu)].map((argument) => argument[1].replaceAll("''", "'"));
+    let argumentIndex = 0;
+    const expanded = template.replace(/%[sIL]/gu, () => formatArguments[argumentIndex++] ?? "__unknown_dynamic_value__");
+    const call = `${expanded} ${match[2]}`;
+    if (/\bgrant\b/iu.test(template)
+      && [...RESTRICTED_PUBLIC_TABLES].some((table) => new RegExp(`\\b${table.replace(".", "\\.")}\\b`, "iu").test(call))
+      && [...RESTRICTED_PUBLIC_ROLES].some((role) => new RegExp(`\\b${role}\\b`, "iu").test(call))) {
+      statements.push(expanded);
+    }
+  }
+  return statements;
+}
+
+export function restrictedPublicGrantIssues(sql = "") {
+  const executableSql = stripSqlComments(String(sql));
+  const issues = [];
+  for (const statement of splitSqlStatements(executableSql)) {
+    issues.push(...(parseGrantStatement(statement) ?? []));
+  }
+  for (const statement of dynamicGrantStatements(executableSql)) {
+    const parsedIssues = parseGrantStatement(statement);
+    if (parsedIssues?.length) issues.push(...parsedIssues.map((issue) => `dynamic EXECUTE: ${issue}`));
+    else if (/\bgrant\s+(?:select|all(?:\s+privileges)?)\b/iu.test(statement)) {
+      const table = [...RESTRICTED_PUBLIC_TABLES].find((candidate) => statement.includes(candidate));
+      if (table) issues.push(`dynamic EXECUTE: ${table}: GRANT targets restricted public access`);
+    }
+  }
+  return [...new Set(issues)];
+}
+
+function pendingPublicGrantViolations(pendingAnalyses, root) {
+  const violations = [];
+  for (const analysis of pendingAnalyses) {
+    if (analysis.id <= PUBLIC_ACTION_GRANT_GUARD_CUTOFF) continue;
+    if (!analysis.file) {
+      violations.push({ migrationId: analysis.id ?? "UNKNOWN_MIGRATION", issues: ["pending SQL file metadata is missing"] });
+      continue;
+    }
+    const migrationPath = path.join(root, "apps", "web", "supabase", "migrations", analysis.file);
+    if (!fs.existsSync(migrationPath)) {
+      violations.push({ migrationId: analysis.id, issues: [`cannot read pending SQL file ${analysis.file}`] });
+      continue;
+    }
+    const issues = restrictedPublicGrantIssues(fs.readFileSync(migrationPath, "utf8"));
+    if (issues.length > 0) violations.push({ migrationId: analysis.id, issues });
+  }
+  return violations;
+}
 
 export const READ_ONLY_COMMANDS = Object.freeze([
   ["projects", "list", "--output", "json"],
@@ -213,7 +331,15 @@ export function evaluatePreflight({
     causes.push({ code: "DRY_RUN_MISMATCH", detail: "db push --dry-run does not describe exactly the canonical pending queue." });
   }
   const pendingAnalyses = analyses.filter((entry) => pending.includes(entry.id));
+  const publicGrantViolations = pendingPublicGrantViolations(pendingAnalyses, root);
+  const publicGrantViolationsById = new Map(publicGrantViolations.map((violation) => [violation.migrationId, violation]));
   for (const analysis of pendingAnalyses) {
+    const publicGrantViolation = publicGrantViolationsById.get(analysis.id);
+    if (publicGrantViolation) causes.push({
+      code: "PUBLIC_ACTION_GRANT_REVIEW_REQUIRED",
+      migrationId: analysis.id,
+      detail: `Migration grants access beyond the public action data boundary: ${publicGrantViolation.issues.join("; ")}`,
+    });
     if (analysis.destructive || analysis.dataMutation) {
       causes.push({ code: "MIGRATION_DATA_RISK", migrationId: analysis.id, detail: `${analysis.id} contains data-mutating or destructive SQL.` });
     }
@@ -274,7 +400,9 @@ export function evaluatePreflight({
     causes.push({ code: "ADVISOR_REGRESSION", detail: `${advisors.regressions.length} Advisor regression(s) are explicitly attributed to the pending lot.` });
   }
   const migrationRiskCounts = { ORDINARY: 0, SENSITIVE: 0, REVIEW_REQUIRED: 0 };
-  for (const analysis of pendingAnalyses) migrationRiskCounts[analysis.riskClass ?? classifyMigrationRisk(analysis)] += 1;
+  const restrictedGrantMigrationIds = new Set(publicGrantViolations.map(({ migrationId }) => migrationId));
+  for (const analysis of pendingAnalyses) migrationRiskCounts[restrictedGrantMigrationIds.has(analysis.id)
+    ? "REVIEW_REQUIRED" : analysis.riskClass ?? classifyMigrationRisk(analysis)] += 1;
   for (const analysis of pendingAnalyses) {
     if (analysis.sqlContractIssues?.length) {
       causes.push({ code: "SQL_CONTRACT_INCOMPATIBLE", migrationId: analysis.id, contracts: analysis.sqlContractIssues, detail: `${analysis.id} removes SQL contracts used by existing application consumers.` });

@@ -205,5 +205,36 @@ test("separates observed remote metadata from local unapplied migration plans", 
   assert.equal(context.persistence, "STDOUT_ONLY_EPHEMERAL_CONTEXT");
   assert.throws(() => buildInspectionContext({
     rows: [], targets, localMigrations: [], headSha: "c".repeat(40), migrationFiles: "WORKTREE_LIVE_CLEAN",
-  }), /not found in observed schema/);
+  }), (error) => {
+    assert.equal(error.causeCode, "TARGET_NOT_FOUND");
+    assert.deepEqual(formatInspectionDiagnostic(error).missingTargets, [{ kind: "table", identity: "public.actions" }]);
+    return true;
+  });
+});
+
+test("reports exact missing view targets with RPC or absent-catalog hints", () => {
+  const targets = normalizeInspectionTargets([
+    { kind: "view", value: "public.actions_map_feed" },
+    { kind: "view", value: "public.missing_projection" },
+  ]);
+  assert.throws(() => buildInspectionContext({
+    rows: [{ kind: "function", identity: "public.actions_map_feed(jsonb)", metadata: {} }],
+    targets,
+    localMigrations: [],
+    headSha: "c".repeat(40),
+    migrationFiles: "WORKTREE_LIVE_CLEAN",
+  }), (error) => {
+    const diagnostic = formatInspectionDiagnostic(error);
+    assert.equal(diagnostic.cause, "TARGET_NOT_FOUND");
+    assert.deepEqual(diagnostic.missingTargets, [
+      { kind: "view", identity: "public.actions_map_feed" },
+      { kind: "view", identity: "public.missing_projection" },
+    ]);
+    assert.deepEqual(diagnostic.targetHints, [
+      { identity: "public.actions_map_feed", hint: "The requested --view target was observed as an RPC; use --rpc for this target." },
+      { identity: "public.missing_projection", hint: "The requested --view target is absent from the observed catalog." },
+    ]);
+    assert.doesNotMatch(JSON.stringify(diagnostic), /secret|password|token|private detail|stdout|stderr/iu);
+    return true;
+  });
 });
