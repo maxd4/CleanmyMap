@@ -501,7 +501,44 @@ test("distingue une mesure Web globale d'une preuve de publication ciblée", () 
   assert.equal(web.state, "CI_EXACT_SHA");
   assert.equal(web.measurement.kind, "GLOBAL");
   assert.equal(web.measurement.publicationProofKind, "TARGETED");
+  assert.equal(web.measurement.instrumentedFileCount, 1);
   assert.match(markdown(reference), /\| web \| GLOBAL \| TARGETED \|/);
+});
+
+test("classe une mesure full-suite non attestée comme globale dans le JSON et les deux tableaux Markdown", () => {
+  const fixture = createFixture();
+  fs.rmSync(fixture.webProof.proofPath);
+  fixture.args["web-measurement-method"] = "vitest-full";
+  const reference = buildReference({ args: fixture.args });
+  const web = reference.scopes.find((scope) => scope.scope === "web");
+  const rendered = markdown(reference);
+
+  assert.equal(web.state, "EVIDENCE_UNVERIFIED");
+  assert.deepEqual(web.measurement, {
+    kind: "GLOBAL",
+    method: "vitest-full",
+    publicationProofKind: "UNVERIFIED",
+    instrumentedFileCount: 1,
+  });
+  assert.match(rendered, /\| web \| GLOBAL \| UNVERIFIED \| EVIDENCE_UNVERIFIED \| OBSERVED_NOT_ATTESTED \|/);
+  assert.match(rendered, /\| web \| GLOBAL \| vitest-full \| 1 \|/);
+  assert.equal(JSON.parse(JSON.stringify(reference)).scopes.find((scope) => scope.scope === "web").measurement.kind, "GLOBAL");
+});
+
+test("garde Node BLOCKED et ignore les rapports présents sans preuve de la mesure candidate", () => {
+  const fixture = createFixture();
+  fixture.args["node-unavailable"] = "BLOCKED";
+  fixture.args["node-unavailable-reason"] = "Exécution interrompue sans rapport récent pour le candidat.";
+  fixture.args["node-excluded-report"] = "scripts/coverage/coverage-summary.json (2026-12-23)";
+  const reference = buildReference({ args: fixture.args });
+  const node = reference.scopes.find((scope) => scope.scope === "node");
+
+  assert.equal(node.state, "BLOCKED");
+  assert.equal(node.measurement.kind, "NOT_RUN");
+  assert.deepEqual(node.files, []);
+  assert.deepEqual(reference.provenance.node.reportHashes, {});
+  assert.equal(reference.provenance.node.campaignOrigin, "NOT_RUN");
+  assert.equal(reference.provenance.node.excludedReports[0].path, "scripts/coverage/coverage-summary.json (2026-12-23)");
 });
 
 test("ne transforme pas un compteur BRDA négatif invalide en preuve attested", () => {

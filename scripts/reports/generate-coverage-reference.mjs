@@ -279,21 +279,24 @@ function fileRow(file, scope) {
   };
 }
 
-function coverageMeasurement(scope, provenance) {
+function coverageMeasurement(scope, provenance, reportedMethod = null, observedFileCount = null) {
   if (scope !== "web") {
-    return { kind: "GLOBAL", method: "scope-wide report", publicationProofKind: "NOT_APPLICABLE", targetedFileCount: null };
+    return { kind: "GLOBAL", method: "scope-wide report", publicationProofKind: "NOT_APPLICABLE", instrumentedFileCount: observedFileCount };
   }
   const targeted = provenance.proof?.targetedScope;
-  const method = targeted?.method ?? null;
+  const method = targeted?.method ?? reportedMethod;
+  const provenInstrumentedFiles = targeted?.instrumentedFiles;
   return {
     kind: method === "vitest-full" ? "GLOBAL" : method === "vitest-related" ? "TARGETED" : "UNKNOWN",
     method,
     publicationProofKind: targeted ? "TARGETED" : "UNVERIFIED",
-    targetedFileCount: Array.isArray(targeted?.instrumentedFiles) ? targeted.instrumentedFiles.length : null,
+    instrumentedFileCount: Array.isArray(provenInstrumentedFiles) && provenInstrumentedFiles.length > 0
+      ? provenInstrumentedFiles.length
+      : observedFileCount,
   };
 }
 
-function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, coverageFinalFile = null, definition, auditedSha, proofState, publicationRoot = null, attest = false }) {
+function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, coverageFinalFile = null, definition, auditedSha, proofState, publicationRoot = null, attest = false, measurementMethod = null }) {
   assertSafeDirectoryRoot(root, { label: `${scope} coverage root` });
   if (!fs.existsSync(lcovFile) || (definition.format !== "cobertura" && !fs.existsSync(summaryFile))) {
     throw new Error(`${scope} coverage input is missing; refusing to emit a partial reference.`);
@@ -309,7 +312,6 @@ function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, covera
       diagnostics: [{ code: "PRESENT_NOT_ATTESTED", message: `${scope} report is present but no exact candidate publication proof is claimed.` }],
       error: null,
     };
-  const measurement = coverageMeasurement(scope, provenance);
   const validationFsApi = reportFsApi(summaryFile, lcovFile, coverageFinalFile);
   const report = buildCoverageInsightsReport({
     root,
@@ -367,6 +369,7 @@ function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, covera
     const observedFiles = (observedReport.scopes[0]?.files ?? []).map((file) => ({ ...fileRow(file, scope), proofState: finalState }));
     observed = { status: "OBSERVED_NOT_ATTESTED", metrics: aggregateFiles(observedFiles), files: observedFiles };
   }
+  const measurement = coverageMeasurement(scope, provenance, measurementMethod, observed.files.length);
   const cleanDiagnostics = sanitizeDiagnostics([...source.diagnostics, ...finalProvenance.diagnostics], [repositoryRoot, root, publicationRoot]);
   return {
     scope,
@@ -378,6 +381,32 @@ function buildScope({ scope, root, repositoryRoot, summaryFile, lcovFile, covera
     observed,
     diagnostics: cleanDiagnostics,
     provenance: { ...finalProvenance, diagnostics: sanitizeDiagnostics(finalProvenance.diagnostics, [repositoryRoot, root, publicationRoot]) },
+  };
+}
+
+function blockedScope({ scope, reason, excludedReports = [] }) {
+  const metrics = aggregateFiles([]);
+  const diagnostics = [{ code: "MEASUREMENT_NOT_AVAILABLE", message: reason }];
+  return {
+    scope,
+    measurement: { kind: "NOT_RUN", method: "not-run", publicationProofKind: "NOT_AVAILABLE", instrumentedFileCount: null },
+    state: "BLOCKED",
+    proofState: "NOT_AVAILABLE",
+    metrics,
+    files: [],
+    observed: { status: "BLOCKED", metrics, files: [] },
+    diagnostics,
+    provenance: {
+      scope,
+      file: null,
+      data: null,
+      reportHashes: {},
+      campaignOrigin: "NOT_RUN",
+      evidenceSha: null,
+      hashDivergences: [],
+      validation: { state: "BLOCKED", diagnostics, consumedReportHashes: {} },
+      excludedReports,
+    },
   };
 }
 
@@ -500,6 +529,12 @@ export function markdown(reference) {
     .filter(Boolean)
     .map((scope) => `${scope.scope}=${scope.proofState}`)
     .join(", ");
+  const measurementSummary = [
+    `États de provenance vérifiés par le générateur : ${provenanceSummary || "aucun scope"}. Les compteurs décrivent la mesure fournie par le rapport de chaque scope ;`,
+    "pour Web, le type et la méthode décrivent la portée de la campagne, séparément de la preuve de publication.",
+  ].join(" ");
+  const publicationSummary = "La preuve de publication Web peut rester ciblée sur les fichiers instrumentables du candidat, même lorsque le rapport source vient d'une campagne globale. Un scope n'est marqué 'CI_EXACT_SHA' qu'après validation de la preuve, de l'identité du candidat, des empreintes des rapports consommés et des validateurs canoniques.";
+  const observationSummary = "Les observations instrumentées locales non attestées restent sous `observed` (`OBSERVED_NOT_ATTESTED`). Les preuves PostgreSQL, RLS, RPC, concurrence, Clerk réel et device natif ne sont pas exécutées par cette photographie.";
   const lines = [
     `# Audit des mesures de couverture — référence ${reference.date}`,
     "",
@@ -509,7 +544,7 @@ export function markdown(reference) {
     "",
     "## Résumé exécutif",
     "",
-    `États de provenance vérifiés par le générateur : ${provenanceSummary || "aucun scope"}. Les compteurs décrivent la mesure fournie par le rapport de chaque scope ; pour Web, le type de mesure (globale ou ciblée) vient du manifeste de tests attesté. La preuve de publication Web reste ciblée sur les fichiers instrumentables du candidat, y compris lorsque le rapport source vient d'une campagne globale. Un scope n'est marqué 'CI_EXACT_SHA' qu'après validation de la preuve, de l'identité du candidat, des empreintes des rapports consommés et des validateurs canoniques. Les observations instrumentées locales non attestées restent sous \`observed\` (\`OBSERVED_NOT_ATTESTED\`). Les preuves PostgreSQL, RLS, RPC, concurrence, Clerk réel et device natif ne sont pas exécutées par cette photographie.`,
+    `${measurementSummary} ${publicationSummary} ${observationSummary}`,
     "",
     "Aucun seuil n'est activé : toutes les familles restent `OBSERVE`. Les domaines sans cible canonique restent `NO_TARGET_DEFINED` ou `RISK_CLASSIFICATION_REQUIRED`.",
     "",
@@ -525,6 +560,26 @@ export function markdown(reference) {
     const origin = prov?.campaignOrigin ?? "UNKNOWN";
     const fmt = (value) => !value || value.total === 0 ? "NOT_MEASURED" : `${value.covered}/${value.total} — ${value.pct.toFixed(2)} %`;
     lines.push(`| ${scope.scope} | ${scope.measurement?.kind ?? "UNKNOWN"} | ${scope.measurement?.publicationProofKind ?? "UNVERIFIED"} | ${scope.proofState} | ${obs.status} | ${origin} | ${fmt(m.statements)} | ${fmt(m.branches)} | ${fmt(m.functions)} | ${fmt(m.lines)} |`);
+  }
+  if (Array.isArray(reference.campaigns?.runs) && reference.campaigns.runs.length > 0) {
+    lines.push(
+      "",
+      "## Exécution des campagnes et comparaison",
+      "",
+      "| Scope | Commande | Résultat observé | Détail |",
+      "| --- | --- | --- | --- |",
+    );
+    for (const run of reference.campaigns.runs) {
+      lines.push(`| ${run.scope} | \`${run.command}\` | ${run.status} | ${run.detail} |`);
+    }
+    if (reference.campaigns.comparisonNote) lines.push("", reference.campaigns.comparisonNote);
+    const ciRun = reference.campaigns.ciRun;
+    if (ciRun) {
+      lines.push(
+        "",
+        `Le run CI \`${ciRun.runId}\` est ${ciRun.status}; les jobs ${ciRun.skippedJobs.map((job) => `\`${job}\``).join(", ")} ont été ignorés et n'attestent aucune mesure V8.`,
+      );
+    }
   }
   lines.push(
     "",
@@ -570,7 +625,7 @@ export function markdown(reference) {
     "",
     "## Provenance et divergences d'empreintes",
     "",
-    "| Scope | Type de mesure | Méthode | Fichiers Web ciblés dans la preuve | Origine campagne | SHA preuve | Divergences d'empreintes |",
+    "| Scope | Type de mesure | Méthode | Fichiers instrumentés | Origine campagne | SHA preuve | Divergences d'empreintes |",
     "| --- | --- | --- | ---: | --- | --- | --- |",
   );
   for (const scopeName of ["web", "node", "mobile", "python"]) {
@@ -580,7 +635,7 @@ export function markdown(reference) {
       ? prov.hashDivergences.map((d) => `${d.artifact}: MISMATCH`).join(", ")
       : "Aucune divergence";
     const scope = scopeByName.get(scopeName);
-    lines.push(`| ${scopeName} | ${scope?.measurement?.kind ?? "UNKNOWN"} | ${scope?.measurement?.method ?? "N/A"} | ${scope?.measurement?.targetedFileCount ?? "N/A"} | ${prov.campaignOrigin ?? "UNKNOWN"} | \`${prov.evidenceSha ?? "N/A"}\` | ${div} |`);
+    lines.push(`| ${scopeName} | ${scope?.measurement?.kind ?? "UNKNOWN"} | ${scope?.measurement?.method ?? "N/A"} | ${scope?.measurement?.instrumentedFileCount ?? "N/A"} | ${prov.campaignOrigin ?? "UNKNOWN"} | \`${prov.evidenceSha ?? "N/A"}\` | ${div} |`);
   }
   lines.push(
     "",
@@ -634,31 +689,40 @@ export function buildReference({ args = parseArgs(process.argv), now = new Date(
   if (!/^[0-9a-f]{40}$/i.test(String(auditedSha ?? ""))) throw new Error("Missing or invalid required argument --sha.");
   const repositoryRoot = args["repository-root"] ? resolveCliRoot(args["repository-root"], "repository-root") : assertSafeDirectoryRoot(process.cwd(), { label: "current repository root" });
   const webRoot = required(args, "web-root");
-  const nodeRoot = required(args, "node-root");
+  const nodeUnavailable = args["node-unavailable"] === "BLOCKED";
+  const nodeRoot = nodeUnavailable ? null : required(args, "node-root");
   const mobileRoot = args["mobile-root"] ? resolveCliRoot(args["mobile-root"], "mobile-root") : null;
   const pythonRoot = args["python-root"] ? resolveCliRoot(args["python-root"], "python-root") : null;
   const webEvidenceFile = args["web-evidence"] ? resolveCliPath(args["web-evidence"], "web-evidence") : resolvePathWithinRoot(webRoot, "apps/web/coverage/coverage-evidence.json", { label: "web evidence" });
-  const nodeProofFile = args["node-proof"] ? resolveCliPath(args["node-proof"], "node-proof") : resolvePathWithinRoot(nodeRoot, `artifacts/coverage-publication/${auditedSha}/node/coverage-publication-proof.json`, { label: "node proof" });
+  const nodeProofFile = nodeUnavailable ? null : args["node-proof"] ? resolveCliPath(args["node-proof"], "node-proof") : resolvePathWithinRoot(nodeRoot, `artifacts/coverage-publication/${auditedSha}/node/coverage-publication-proof.json`, { label: "node proof" });
   const mobileProofFile = optionalProofFile(args, "mobile-proof", mobileRoot, auditedSha, "mobile");
   const pythonProofFile = optionalProofFile(args, "python-proof", pythonRoot, auditedSha, "python");
   const webSummary = resolvePathWithinRoot(webRoot, "apps/web/coverage/coverage-summary.json", { label: "web coverage summary" });
   const webLcov = resolvePathWithinRoot(webRoot, "apps/web/coverage/lcov.info", { label: "web LCOV" });
   const webCoverageFinal = resolvePathWithinRoot(webRoot, "apps/web/coverage/coverage-final.json", { label: "web Istanbul coverage" });
-  const nodeSummary = resolvePathWithinRoot(nodeRoot, "scripts/coverage/coverage-summary.json", { label: "Node coverage summary" });
-  const nodeLcov = resolvePathWithinRoot(nodeRoot, "scripts/coverage/lcov.info", { label: "Node LCOV" });
+  const nodeSummary = nodeUnavailable ? null : resolvePathWithinRoot(nodeRoot, "scripts/coverage/coverage-summary.json", { label: "Node coverage summary" });
+  const nodeLcov = nodeUnavailable ? null : resolvePathWithinRoot(nodeRoot, "scripts/coverage/lcov.info", { label: "Node LCOV" });
+  const nodeScope = nodeUnavailable
+    ? blockedScope({
+      scope: "node",
+      reason: args["node-unavailable-reason"] ?? "Aucun rapport Node récent et rattaché à la mesure demandée n'est disponible.",
+      excludedReports: args["node-excluded-report"] ? [{ path: args["node-excluded-report"], reason: "Rapport antérieur exclu : identité du candidat non démontrée." }] : [],
+    })
+    : buildScope({
+      scope: "node", root: nodeRoot, repositoryRoot, summaryFile: nodeSummary, lcovFile: nodeLcov, auditedSha,
+      proofState: "CI_EXACT_SHA",
+      publicationRoot: publicationRootFor(nodeRoot, args["node-proof"] ? nodeProofFile : null),
+      attest: true,
+      definition: { scope: "node", lcovPath: "scripts/coverage/lcov.info", summaryPath: "scripts/coverage/coverage-summary.json", sourceRoot: "." },
+    });
   const scopes = [buildScope({
     scope: "web", root: webRoot, repositoryRoot, summaryFile: webSummary, lcovFile: webLcov, coverageFinalFile: fs.existsSync(webCoverageFinal) ? webCoverageFinal : null, auditedSha,
     proofState: "CI_EXACT_SHA",
     publicationRoot: publicationRootFor(webRoot),
     attest: true,
+    measurementMethod: args["web-measurement-method"] ?? null,
     definition: { scope: "web", lcovPath: "apps/web/coverage/lcov.info", summaryPath: "apps/web/coverage/coverage-summary.json", coverageFinalPath: "apps/web/coverage/coverage-final.json", sourceRoot: "apps/web" },
-  }), buildScope({
-    scope: "node", root: nodeRoot, repositoryRoot, summaryFile: nodeSummary, lcovFile: nodeLcov, auditedSha,
-    proofState: "CI_EXACT_SHA",
-    publicationRoot: publicationRootFor(nodeRoot, args["node-proof"] ? nodeProofFile : null),
-    attest: true,
-    definition: { scope: "node", lcovPath: "scripts/coverage/lcov.info", summaryPath: "scripts/coverage/coverage-summary.json", sourceRoot: "." },
-  })];
+  }), nodeScope];
   if (mobileRoot) scopes.push(buildScope({
     scope: "mobile", root: mobileRoot, repositoryRoot, summaryFile: resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/coverage-summary.json", { label: "mobile coverage summary" }), lcovFile: resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/lcov.info", { label: "mobile LCOV" }), coverageFinalFile: fs.existsSync(path.join(mobileRoot, "apps/mobile/coverage/coverage-final.json")) ? path.join(mobileRoot, "apps/mobile/coverage/coverage-final.json") : null, auditedSha,
     proofState: "EVIDENCE_UNVERIFIED",
@@ -695,7 +759,7 @@ export function buildReference({ args = parseArgs(process.argv), now = new Date(
     observedRankings: { topDelta: topDelta(allObservedFiles), topAbsoluteDeficit: topAbsoluteDeficit(webObservedFiles) },
     provenance: {
       web: readProvenance(webEvidenceFile, "web", { summary: webSummary, lcov: webLcov, coverageFinal: fs.existsSync(webCoverageFinal) ? webCoverageFinal : null }, scopeByName.get("web")?.provenance, auditedSha, repositoryRoot),
-      node: readProvenance(nodeProofFile, "node", { summary: nodeSummary, lcov: nodeLcov }, scopeByName.get("node")?.provenance, auditedSha, repositoryRoot),
+      node: nodeUnavailable ? nodeScope.provenance : readProvenance(nodeProofFile, "node", { summary: nodeSummary, lcov: nodeLcov }, scopeByName.get("node")?.provenance, auditedSha, repositoryRoot),
       mobile: readProvenance(args["mobile-evidence"] ? resolveCliPath(args["mobile-evidence"], "mobile-evidence") : null, "mobile", { summary: mobileRoot ? resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/coverage-summary.json", { label: "mobile coverage summary" }) : null, lcov: mobileRoot ? resolvePathWithinRoot(mobileRoot, "apps/mobile/coverage/lcov.info", { label: "mobile LCOV" }) : null, coverageFinal: mobileRoot && fs.existsSync(path.join(mobileRoot, "apps/mobile/coverage/coverage-final.json")) ? path.join(mobileRoot, "apps/mobile/coverage/coverage-final.json") : null }, scopeByName.get("mobile")?.provenance, auditedSha, repositoryRoot),
       python: readProvenance(pythonProofFile, "python", { report: pythonRoot ? resolvePathWithinRoot(pythonRoot, "maintenance/python/coverage.xml", { label: "Python coverage" }) : null }, scopeByName.get("python")?.provenance, auditedSha, repositoryRoot),
     },

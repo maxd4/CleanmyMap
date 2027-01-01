@@ -6,7 +6,7 @@
 
 ## Résumé exécutif
 
-Attestations de publication : web=EVIDENCE_UNVERIFIED, node=NOT_AVAILABLE, mobile=EVIDENCE_UNVERIFIED, python=EVIDENCE_UNVERIFIED. Campagne lancée avec `--measure` : Web=FAIL, Node=BLOCKED, Mobile=PASS, Python=PASS. Les mesures locales ne sont pas attestées CI au SHA publié. Les compteurs décrivent la mesure fournie par le rapport de chaque scope ; pour Web, le type de mesure (globale ou ciblée) vient du manifeste de tests attesté. La preuve de publication Web reste ciblée sur les fichiers instrumentables du candidat, y compris lorsque le rapport source vient d'une campagne globale. Un scope n'est marqué 'CI_EXACT_SHA' qu'après validation de la preuve, de l'identité du candidat, des empreintes des rapports consommés et des validateurs canoniques. Les observations instrumentées locales non attestées restent sous `observed` (`OBSERVED_NOT_ATTESTED`). Les preuves PostgreSQL, RLS, RPC, concurrence, Clerk réel et device natif ne sont pas exécutées par cette photographie.
+États de provenance vérifiés par le générateur : web=EVIDENCE_UNVERIFIED, node=NOT_AVAILABLE, mobile=EVIDENCE_UNVERIFIED, python=EVIDENCE_UNVERIFIED. Les compteurs décrivent la mesure fournie par le rapport de chaque scope ; pour Web, le type et la méthode décrivent la portée de la campagne, séparément de la preuve de publication. La preuve de publication Web peut rester ciblée sur les fichiers instrumentables du candidat, même lorsque le rapport source vient d'une campagne globale. Un scope n'est marqué 'CI_EXACT_SHA' qu'après validation de la preuve, de l'identité du candidat, des empreintes des rapports consommés et des validateurs canoniques. Les observations instrumentées locales non attestées restent sous `observed` (`OBSERVED_NOT_ATTESTED`). Les preuves PostgreSQL, RLS, RPC, concurrence, Clerk réel et device natif ne sont pas exécutées par cette photographie.
 
 Aucun seuil n'est activé : toutes les familles restent `OBSERVE`. Les domaines sans cible canonique restent `NO_TARGET_DEFINED` ou `RISK_CLASSIFICATION_REQUIRED`.
 
@@ -14,22 +14,23 @@ Aucun seuil n'est activé : toutes les familles restent `OBSERVE`. Les domaines 
 
 | Scope | Type de mesure | Preuve de publication | Provenance | Statut observation | Origine campagne | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
-| web | TARGETED | UNVERIFIED | EVIDENCE_UNVERIFIED | OBSERVED_NOT_ATTESTED | UNATTESTED_WORKTREE | 269/427 — 63.00 % | 406/665 — 61.05 % | 65/119 — 54.62 % | 240/362 — 66.30 % |
-| node | NOT_RUN | NOT_AVAILABLE | BLOCKED | BLOCKED | NOT_RUN | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
+| web | GLOBAL | UNVERIFIED | EVIDENCE_UNVERIFIED | OBSERVED_NOT_ATTESTED | UNATTESTED_WORKTREE | 269/427 — 63.00 % | 406/665 — 61.05 % | 65/119 — 54.62 % | 240/362 — 66.30 % |
+| node | NOT_RUN | NOT_AVAILABLE | NOT_AVAILABLE | BLOCKED | NOT_RUN | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
 | mobile | GLOBAL | NOT_APPLICABLE | EVIDENCE_UNVERIFIED | OBSERVED_NOT_ATTESTED | UNATTESTED_WORKTREE | 4152/4719 — 87.98 % | 3330/4074 — 81.74 % | 1163/1372 — 84.77 % | 3514/3785 — 92.84 % |
 | python | GLOBAL | NOT_APPLICABLE | EVIDENCE_UNVERIFIED | OBSERVED_NOT_ATTESTED | CURRENT_SHA_RUN | NOT_MEASURED | 640/786 — 81.42 % | NOT_MEASURED | 3047/3324 — 91.67 % |
-
 
 ## Exécution des campagnes et comparaison
 
 | Scope | Commande | Résultat observé | Détail |
 | --- | --- | --- | --- |
-| Web | `npm run test:coverage -- --measure --base-ref=cc13be33af941de45795e4e0d0681b39182a176f` | FAIL | 2 391 fichiers de tests passés, 12 échoués, 1 ignoré ; 15 865 tests passés, 37 échoués, 1 ignoré. Le rapport de couverture exporté ne contient que 10 fichiers instrumentés. |
-| Node | `npm run test:coverage:node -- --measure` | BLOCKED | Processus actif environ 12 minutes sans récapitulatif ni rapport récent ; interrompu. Le rapport disponible datait du 23 décembre 2026 et n’est pas repris comme mesure. |
-| Mobile | `npm run mobile:coverage -- --measure` | PASS | 76 fichiers de tests, 581 tests passés. |
-| Python | `npm run test:coverage:python -- --measure` | PASS | Python 3.14.3 ; 171 tests passés. |
+| Web | `npm run test:coverage -- --measure --base-ref=cc13be33af941de45795e4e0d0681b39182a176f` | FAIL | 15 865/15 903 tests passés ; 37 échecs dans 12 suites, 1 ignoré. Le journal conservé relève 22 ReferenceError « scoreMethod is not defined » dans 3 suites ; les 15 autres sont des divergences d'assertions, de source, de statut HTTP ou de parsing JSON. Cause racine non établie. |
+| Node | `npm run test:coverage:node -- --measure` | BLOCKED | Processus actif environ 12 minutes sans récapitulatif ni rapport récent, puis interrompu. Aucun diagnostic ou journal détaillé conservé. Les rapports du 23 décembre sont exclus faute d'identité du candidat. |
+| Mobile | `npm run mobile:coverage -- --measure` | PASS | 76 fichiers de tests, 581 tests passés ; observation locale conservée sans attestation CI exacte. |
+| Python | `npm run test:coverage:python -- --measure` | PASS | Python 3.14.3, 171 tests passés ; observation locale conservée sans attestation CI exacte. |
 
-Comparaison avec le 27 novembre 2026 : aucune variation en points n’est calculée. Les jeux de fichiers instrumentés diffèrent pour Web, Mobile et Python ; Node n’a pas de mesure actuelle. Les observations sont locales, non attestées au SHA et ne sont pas interchangeables avec une preuve CI. Le mode `--measure` n’a changé ni les seuils ni la politique : les scopes restent en `OBSERVE`.
+Comparaison avec le 27 novembre 2026 : aucune variation en points n'est calculée. Les jeux de fichiers instrumentés diffèrent pour Web, Mobile et Python ; Node ne dispose pas de mesure actuelle. Les observations locales restent distinctes d'une preuve CI exacte.
+
+Le run CI `53074559600` est terminé avec succès; les jobs `web-tests`, `web-coverage`, `node-coverage` ont été ignorés et n'attestent aucune mesure V8.
 
 ## Seuils et politique
 
@@ -167,10 +168,10 @@ Les lignes ci-dessous sont des points de branchement instrumentés non couverts 
 
 ## Provenance et divergences d'empreintes
 
-| Scope | Type de mesure | Méthode | Fichiers Web ciblés dans la preuve | Origine campagne | SHA preuve | Divergences d'empreintes |
+| Scope | Type de mesure | Méthode | Fichiers instrumentés | Origine campagne | SHA preuve | Divergences d'empreintes |
 | --- | --- | --- | ---: | --- | --- | --- |
-| web | UNKNOWN | N/A | N/A | UNATTESTED_WORKTREE | `N/A` | Aucune divergence |
-| node | GLOBAL | scope-wide report | N/A | UNATTESTED_WORKTREE | `N/A` | Aucune divergence |
+| web | GLOBAL | vitest-full | 10 | UNATTESTED_WORKTREE | `N/A` | Aucune divergence |
+| node | NOT_RUN | not-run | N/A | NOT_RUN | `N/A` | Aucune divergence |
 | mobile | GLOBAL | scope-wide report | N/A | UNATTESTED_WORKTREE | `N/A` | Aucune divergence |
 | python | GLOBAL | scope-wide report | N/A | CURRENT_SHA_RUN | `cc13be33af941de45795e4e0d0681b39182a176f` | Aucune divergence |
 
@@ -188,7 +189,7 @@ Les lignes ci-dessous sont des points de branchement instrumentés non couverts 
 | --- | --- | --- | --- | --- |
 | Web | `npm run test:coverage` puis `npm run quality:coverage` | EVIDENCE_UNVERIFIED | OBSERVED_NOT_ATTESTED / EVIDENCE_UNVERIFIED | publication et rapports consommés vérifiés lorsque l'état est CI_EXACT_SHA |
 | Mobile | `npm run quality:mobile-coverage` | EVIDENCE_UNVERIFIED | OBSERVED_NOT_ATTESTED / EVIDENCE_UNVERIFIED | preuve d'intégration absente si le scope reste non attesté |
-| Node/scripts | `npm run test:coverage:node` | EVIDENCE_UNVERIFIED | OBSERVED_NOT_ATTESTED / EVIDENCE_UNVERIFIED | pas de cible canonique ; le rapport couvre le périmètre réel du producteur |
+| Node/scripts | `npm run test:coverage:node` | BLOCKED | BLOCKED / NOT_AVAILABLE | pas de cible canonique ; le rapport couvre le périmètre réel du producteur |
 | Python | `npm run test:coverage:python` | EVIDENCE_UNVERIFIED | OBSERVED_NOT_ATTESTED / EVIDENCE_UNVERIFIED | aucune preuve CI exacte si le scope reste non attesté |
 | PostgreSQL/Supabase | workflow `e2e-supabase-ephemeral` | NOT_EXECUTED | DB_SEMANTICS_NOT_EXECUTED | exécution PostgreSQL non effectuée dans cette photographie |
 | E2E/natif/Clerk réel | workflows et appareils | NOT_MEASURED | NOT_MEASURED | non requis pour produire les rapports de couverture code |

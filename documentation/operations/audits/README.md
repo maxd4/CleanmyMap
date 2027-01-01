@@ -96,10 +96,10 @@ observation du dépôt, des rulesets, des workflows et des contrôles de release
 Il s'agit d'une preuve datée, non d'un registre permanent de tâches. Les
 contrats actuels restent chez leurs propriétaires.
 
-## Référence de couverture et métriques modules (27 novembre 2026)
+## Références de couverture — 1er janvier et 27 novembre 2026
 
-- [Audit des mesures de couverture — référence 2027-01-01](./coverage-reference-2027-01-01.md) (matrice JSON : [`coverage-reference-2027-01-01.json`](./coverage-reference-2027-01-01.json)) : campagne `--measure` des quatre scopes ; Web `FAIL`, Node `BLOCKED`, Mobile et Python `PASS`. Les écarts au 27 novembre ne sont pas calculés car les périmètres instrumentés diffèrent ou la mesure Node manque.
-- [Audit global de couverture — référence 2026-11-27](./coverage-reference-2026-11-27.md) (matrice JSON : [`coverage-reference-2026-11-27.json`](./coverage-reference-2026-11-27.json)) : photographie cohérente Markdown/JSON séparant mesures attestées et observations locales `OBSERVED_NOT_ATTESTED`, avec qualification des divergences d'empreintes et origine de campagne (snapshots antérieurs `2026-10-26`, `2026-10-31` et `2026-11-26` conservés).
+- **Référence du 1er janvier 2027** — [Audit des mesures de couverture](./coverage-reference-2027-01-01.md), matrice JSON [`coverage-reference-2027-01-01.json`](./coverage-reference-2027-01-01.json) : Web `GLOBAL` / publication `UNVERIFIED` avec campagne `FAIL`, Node `BLOCKED`, Mobile et Python observés localement sans attestation CI exacte.
+- **Référence du 27 novembre 2026** — [Audit global de couverture](./coverage-reference-2026-11-27.md), matrice JSON [`coverage-reference-2026-11-27.json`](./coverage-reference-2026-11-27.json) : photographie cohérente Markdown/JSON séparant mesures attestées et observations locales `OBSERVED_NOT_ATTESTED`, avec qualification des divergences d'empreintes et origine de campagne (snapshots antérieurs `2026-10-26`, `2026-10-31` et `2026-11-26` conservés).
 - [`module-test-metrics.json`](./module-test-metrics.json) : métriques par domaine métier (schéma v4), ratios tests/runtime, exhaustivité, qualité des preuves et duplication `jscpd`.
 
 ## Historique du diplôme universitaire
