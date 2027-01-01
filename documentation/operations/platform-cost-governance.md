@@ -656,8 +656,9 @@ La capture administrative de Storage parcourt les buckets et dossiers avec un
 budget de 250 appels de listing, 25 000 objets, 5 000 dossiers en attente, une
 profondeur de 64 niveaux et une échéance de 8 secondes. Si une limite est
 atteinte ou Storage échoue, la capture échoue explicitement et aucun inventaire
-partiel n'est enregistré comme snapshot complet. Une nouvelle tentative repart de l'inventaire, sans
-curseur durable.
+partiel n'est enregistré comme snapshot complet. L'appel de page objet reçoit
+un signal d'annulation à l'échéance; une nouvelle tentative repart de
+l'inventaire, sans curseur durable.
 
 Pour `next/image`, ne garder dans `remotePatterns` que les hôtes, chemins et
 requêtes utilisés par un consommateur réellement optimisé. Les URL externes

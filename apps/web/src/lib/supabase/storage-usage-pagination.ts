@@ -28,13 +28,13 @@ async function listStoragePage(
   bucketId: string,
   path: string,
   offset: number,
-  requestPage: <T>(createRequest: () => PromiseLike<T>) => Promise<T>,
+  requestPage: <T>(createRequest: (signal: AbortSignal) => PromiseLike<T>) => Promise<T>,
 ): Promise<StorageListEntry[]> {
-  const { data, error } = await requestPage(() => supabase.storage.from(bucketId).list(path, {
+  const { data, error } = await requestPage((signal) => supabase.storage.from(bucketId).list(path, {
     limit: STORAGE_OBJECT_PAGE_SIZE,
     offset,
     sortBy: { column: "name", order: "asc" },
-  }));
+  }, { signal }));
 
   if (error) throw new Error(error.message);
   if (!Array.isArray(data)) {
@@ -47,7 +47,7 @@ async function listStoragePage(
 async function listBucketObjects(
   supabase: SupabaseClient,
   bucketId: string,
-  state: { rows: StorageUsageObjectRow[]; pendingPaths: number; requestPage: <T>(createRequest: () => PromiseLike<T>) => Promise<T> },
+  state: { rows: StorageUsageObjectRow[]; pendingPaths: number; requestPage: <T>(createRequest: (signal: AbortSignal) => PromiseLike<T>) => Promise<T> },
 ): Promise<StorageUsageObjectRow[]> {
   const pendingPaths = [""];
 
@@ -99,19 +99,23 @@ export async function fetchAllStorageObjects(
   const rows: StorageUsageObjectRow[] = [];
   const deadline = Date.now() + STORAGE_USAGE_DEADLINE_MS;
   let listCalls = 0;
-  const requestPage = async <T>(createRequest: () => PromiseLike<T>): Promise<T> => {
+  const requestPage = async <T>(createRequest: (signal: AbortSignal) => PromiseLike<T>): Promise<T> => {
     listCalls += 1;
     if (listCalls > STORAGE_USAGE_MAX_LIST_CALLS) {
       throw new StorageUsageEnumerationLimitError("list_calls");
     }
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new StorageUsageEnumerationLimitError("deadline");
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
-        Promise.resolve(createRequest()),
+        Promise.resolve(createRequest(controller.signal)),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new StorageUsageEnumerationLimitError("deadline")), remaining);
+          timer = setTimeout(() => {
+            controller.abort();
+            reject(new StorageUsageEnumerationLimitError("deadline"));
+          }, remaining);
         }),
       ]);
     } finally {

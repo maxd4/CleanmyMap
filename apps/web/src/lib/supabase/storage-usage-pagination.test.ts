@@ -3,7 +3,10 @@ import { fetchAllStorageObjects, StorageUsageEnumerationLimitError } from "./sto
 
 describe("Storage usage object enumeration", () => {
   it("lists buckets through the Storage API and includes nested object paths", async () => {
-    const list = vi.fn(async (path: string) => {
+    const receivedSignals: AbortSignal[] = [];
+    const list = vi.fn(async (path: string, options: { limit?: number; offset?: number }, parameters: { signal?: AbortSignal }) => {
+      if (options.limit !== 1000) throw new Error("Unexpected Storage page size.");
+      if (parameters.signal) receivedSignals.push(parameters.signal);
       if (path === "") {
         return {
           data: [
@@ -39,8 +42,8 @@ describe("Storage usage object enumeration", () => {
       sortColumn: "id",
       sortOrder: "asc",
     });
-    expect(list).toHaveBeenNthCalledWith(1, "", expect.objectContaining({ limit: 1000, offset: 0 }));
-    expect(list).toHaveBeenNthCalledWith(2, "photos", expect.objectContaining({ limit: 1000, offset: 0 }));
+    expect(receivedSignals).toHaveLength(2);
+    expect(receivedSignals.every((signal) => signal instanceof AbortSignal)).toBe(true);
     expect(objects).toEqual([
       {
         bucket_id: "action-media",
@@ -173,6 +176,33 @@ describe("Storage usage object enumeration", () => {
       const rejection = expect(pending).rejects.toBeInstanceOf(StorageUsageEnumerationLimitError);
       await vi.advanceTimersByTimeAsync(8_001);
       await rejection;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts an in-flight object listing when the deadline expires", async () => {
+    vi.useFakeTimers();
+    let requestSignal: AbortSignal | undefined;
+    try {
+      const client = {
+        storage: {
+          listBuckets: vi.fn(async () => ({ data: [{ id: "pending" }], error: null })),
+          from: vi.fn(() => ({
+            list: vi.fn((_path: string, _options: unknown, parameters: { signal?: AbortSignal }) => {
+              requestSignal = parameters.signal;
+              return new Promise(() => {});
+            }),
+          })),
+        },
+      } as never;
+      const pending = fetchAllStorageObjects(client);
+      const rejection = expect(pending).rejects.toMatchObject({ limit: "deadline" });
+      await Promise.resolve();
+      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(8_001);
+      await rejection;
+      expect(requestSignal?.aborted).toBe(true);
     } finally {
       vi.useRealTimers();
     }
