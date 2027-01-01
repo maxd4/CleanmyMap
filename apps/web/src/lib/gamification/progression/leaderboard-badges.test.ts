@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GamificationCatalogItem } from "./gamification-catalog";
-import { countCurrentLeaderboardBadges } from "./leaderboard-badges";
+import { countCurrentLeaderboardBadges, listCurrentLeaderboardBadges } from "./leaderboard-badges";
 
 function progression(
   id: string,
@@ -85,5 +85,21 @@ describe("countCurrentLeaderboardBadges", () => {
         milestone("legacy-level-recognition", true),
       ]),
     ).toEqual({ badgeTotal: 0, gradeCount: 0, oneShotCount: 0 });
+  });
+
+  it("lists only acquired public CURRENT badges and deduplicates the canonical projection", () => {
+    expect(listCurrentLeaderboardBadges([
+      progression(
+        "participation",
+        [{ id: "participant-1", title: "Premier", threshold: 1, achieved: true }],
+        { id: "participant-1", title: "Premier", threshold: 1, achieved: true },
+      ),
+      milestone("trace_fondatrice", true),
+      milestone("premiere_moderation", true),
+      milestone("legacy-level-recognition", true),
+    ])).toEqual([
+      { id: "participation:participant-1", title: "Premier", kind: "grade" },
+      { id: "trace_fondatrice", title: "trace_fondatrice", kind: "one-shot" },
+    ]);
   });
 });

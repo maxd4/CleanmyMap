@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { auth } from "@clerk/nextjs/server";
 import { loadPublicMemberProfile } from "@/lib/profile-publication";
 import { getServerLocale } from "@/lib/server-preferences";
-import PublicMemberPage from "./page";
+import PublicMemberPage, { generateMetadata } from "./page";
 
 vi.mock("@clerk/nextjs/server", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/profile-publication", () => ({ loadPublicMemberProfile: vi.fn() }));
@@ -59,5 +59,25 @@ describe("public member page owner link", () => {
 
     expect(markup).not.toContain('href="/reglages"');
     expect(markup).not.toContain("Modifier mon profil");
+  });
+
+  it("shows a generic unavailable state when the public projection cannot be read", async () => {
+    vi.mocked(loadPublicMemberProfile).mockRejectedValue(new Error("private SQL detail"));
+    vi.mocked(auth).mockResolvedValue({ userId: null } as Awaited<ReturnType<typeof auth>>);
+
+    const markup = await renderPage();
+    const metadata = await generateMetadata({ params: Promise.resolve({ handle: profile.handle }) });
+
+    expect(markup).toContain("Ce profil est temporairement indisponible.");
+    expect(markup).not.toContain("private SQL detail");
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+  });
+
+  it("keeps unpublished or revoked profiles out of search indexes", async () => {
+    vi.mocked(loadPublicMemberProfile).mockResolvedValue(null);
+
+    const metadata = await generateMetadata({ params: Promise.resolve({ handle: profile.handle }) });
+
+    expect(metadata.robots).toEqual({ index: false, follow: false });
   });
 });

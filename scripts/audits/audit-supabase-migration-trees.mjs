@@ -93,6 +93,11 @@ const APPROVED_PUBLISHED_REWRITE_HASHES = new Map([
   ["20261226000026_unique_contributive_structure_identity.sql", new Set([
     "763846d9610b0d01351121c4cdebdb6342c523ca2470a9c85f6f96f8873256a2",
   ])],
+  // Exact pre-application repair for the 42P13 replay failure documented in
+  // ADR-006: restore formula_version without changing the existing return contract.
+  ["20270103000000_require_action_participant_totals.sql", new Set([
+    "aa64874fa480a67b47916d790502e84a2471e096378cfb3ffa36b76722871566",
+  ])],
 ]);
 
 function normalizeMigrationContent(content) {

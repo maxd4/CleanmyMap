@@ -266,6 +266,13 @@ it("approves only the isolated pre-application team-leader SQL repair", () => {
   assert.doesNotMatch(source, /a2318f1f13228940a4b4fdeaf2eb55492807fa1c1ce59a299d87707215c18fd3/);
 });
 
+it("approves only the exact pre-application formula_version replay repair", () => {
+  const source = readFileSync(auditScript, "utf8");
+  assert.match(source, /20270103000000_require_action_participant_totals\.sql/);
+  assert.match(source, /aa64874fa480a67b47916d790502e84a2471e096378cfb3ffa36b76722871566/);
+  assert.doesNotMatch(source, /ed9f0d51bf224a1bcd64f261945e91efc0ba0e4feee3cde3619a71b2cd8c5747/);
+});
+
 it("normalizes Buffer and UTF-8 string contents before comparing migrations", () => {
   const name = "20260101000000_published.sql";
   assert.deepEqual(

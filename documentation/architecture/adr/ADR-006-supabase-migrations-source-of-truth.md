@@ -773,3 +773,26 @@ d’historique, DDL manuelle ou application hors du workflow protégé.
 ## Interdiction
 
 Ne pas maintenir indéfiniment deux copies manuelles sans contrôle de synchronisation.
+
+## Exception de replay pré-application — `20270103000000`
+
+La lecture Supabase du projet `trktzkgujgpgsgkoyndn` a retourné 677 versions,
+la plus récente `20270102000000`, sans `20270103000000`. Le workflow isolé
+`53180854451`, exécuté sur le candidat `14b03f87be6151322d9abd1d55f52a93e2698e42`,
+a confirmé `SQLSTATE 42P13` à `20270103000000` après un préfixe réussi de 677
+migrations. La fonction précédente, définie par `20261107000003`, expose
+`formula_version text` et la valeur fixe
+`pollution-score-references-v2`. Le `RETURNS TABLE` suivant omettait cette
+colonne, ce qui rendait son `CREATE OR REPLACE FUNCTION` incompatible.
+
+Cette exception pré-application est limitée à la signature de
+`public.action_pollution_score_references_v2()` dans cette migration : elle
+réintroduit `formula_version text` et la même valeur fixe dans le `SELECT`.
+Le corps métier, les autres colonnes, l'ordre, les permissions et les règles
+ne changent pas. Elle ne permet ni `migration repair`, ni DDL manuelle, ni
+application distante hors du workflow protégé.
+
+```text
+20270103000000_BEFORE_HASH: ed9f0d51bf224a1bcd64f261945e91efc0ba0e4feee3cde3619a71b2cd8c5747
+20270103000000_AFTER_HASH:  aa64874fa480a67b47916d790502e84a2471e096378cfb3ffa36b76722871566
+```

@@ -88,6 +88,7 @@ returns table (
   waste_source_count integer,
   butts_source_count integer,
   eligible_action_count integer,
+  formula_version text,
   updated_at timestamptz
 )
 language sql
@@ -104,6 +105,7 @@ as $$
     population.waste_source_count,
     population.butts_source_count,
     population.eligible_action_count,
+    'pollution-score-references-v2'::text,
     now()
   from public.action_pollution_score_reference_population population;
 $$;

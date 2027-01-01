@@ -8,6 +8,12 @@ export type CurrentLeaderboardBadgeCounts = {
   oneShotCount: number;
 };
 
+type CurrentLeaderboardBadge = {
+  id: string;
+  title: string;
+  kind: "grade" | "one-shot";
+};
+
 export function countCurrentLeaderboardBadgeFacts(input: {
   gradeIds: Iterable<string>;
   oneShotIds: Iterable<string>;
@@ -71,4 +77,27 @@ export function countCurrentLeaderboardBadges(
   }
 
   return countCurrentLeaderboardBadgeFacts({ gradeIds, oneShotIds });
+}
+
+/** Projects the same acquired, public CURRENT badge set used by leaderboard counts. */
+export function listCurrentLeaderboardBadges(
+  catalog: readonly GamificationCatalogItem[],
+): CurrentLeaderboardBadge[] {
+  const badges = new Map<string, CurrentLeaderboardBadge>();
+  for (const item of catalog) {
+    if (!isPublicCurrentDefinition(item)) continue;
+    if (item.kind === "progression" && item.progression) {
+      for (const tier of [...item.progression.previousTiers, item.progression.currentTier]) {
+        if (tier.threshold > 0 && tier.achieved) {
+          const badge = { id: `${item.id}:${tier.id}`, title: tier.title, kind: "grade" as const };
+          badges.set(badge.id, badge);
+        }
+      }
+      continue;
+    }
+    if (item.kind === "milestone" && item.milestone?.achieved) {
+      badges.set(item.id, { id: item.id, title: item.title, kind: "one-shot" });
+    }
+  }
+  return [...badges.values()];
 }

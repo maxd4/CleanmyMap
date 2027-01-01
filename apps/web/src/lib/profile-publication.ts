@@ -3,6 +3,10 @@ import "server-only";
 import { getUserOptionalConsentEligibility } from "@/lib/minor-consent-server";
 import { isOptionalConsentTreatmentAllowed } from "@/lib/minor-consent";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
+import { loadGamificationCatalog } from "@/lib/gamification/progression/gamification-catalog-loader";
+import { listCurrentLeaderboardBadges } from "@/lib/gamification/progression/leaderboard-badges";
+import { loadUserProgressionStats } from "@/lib/gamification/progression/progression-user-stats";
+import type { VerifiedContributionFamily } from "@/lib/gamification/progression/progression-rules";
 import { z } from "zod";
 import { DEFAULT_PROFILE_PUBLICATION_SETTINGS, type ProfilePublicationSettings } from "@/lib/profile-publication-contract";
 
@@ -22,11 +26,28 @@ const publicMemberProfileRowSchema = z.object({
   previous_handle: z.string().nullable(),
   avatar_url: z.string().nullable(),
   bio: z.string().max(500).nullable(),
+  share_gamification: z.boolean(),
   gamification_level: z.number().int().positive().nullable(),
   gamification_xp_validated: z.number().nonnegative().nullable(),
+  share_activity: z.boolean(),
   activity_confirmed_actions: z.number().int().nonnegative().nullable(),
+  activity_actions: z.array(z.object({
+    date: z.string().min(1).max(10),
+    type: z.string().min(1).max(80),
+  }).strict()).max(10),
+  activity_actions_has_more: z.boolean(),
   territory_label: z.literal("Paris").nullable(),
 }).strict();
+
+type PublicContributionFamily = Exclude<VerifiedContributionFamily, "moderation">;
+
+const publicContributionFamilies = new Set<PublicContributionFamily>([
+  "participation", "organisation", "clean_zones", "learning", "cartography",
+]);
+
+function isPublicContributionFamily(family: VerifiedContributionFamily): family is PublicContributionFamily {
+  return family !== "moderation" && publicContributionFamilies.has(family);
+}
 
 type PublicMemberProfile = {
   profileId: string;
@@ -35,10 +56,23 @@ type PublicMemberProfile = {
   previousHandle: string | null;
   avatarUrl: string | null;
   bio: string | null;
-  gamification: { level: number; xpValidated: number } | null;
-  activity: { confirmedActions: number } | null;
+  gamification: { level: number | null; xpValidated: number | null; badges: Array<{ id: string; title: string; kind: "grade" | "one-shot" }> } | null;
+  activity: {
+    confirmedActions: number;
+    actions: Array<{ date: string; type: string }>;
+    page: number;
+    hasMore: boolean;
+    contributions: Array<Exclude<VerifiedContributionFamily, "moderation">>;
+  } | null;
   territory: string | null;
 };
+
+class PublicMemberProfileUnavailableError extends Error {
+  constructor() {
+    super("public_member_profile_unavailable");
+    this.name = "PublicMemberProfileUnavailableError";
+  }
+}
 
 function mapSettingsRow(value: unknown): ProfilePublicationSettings | null {
   const parsed = profilePublicationSettingsRowSchema.safeParse(value);
@@ -108,27 +142,50 @@ function safeAvatarUrl(value: string | null): string | null {
   }
 }
 
-export async function loadPublicMemberProfile(handle: string): Promise<PublicMemberProfile | null> {
+export async function loadPublicMemberProfile(handle: string, actionsPage = 0): Promise<PublicMemberProfile | null> {
   const normalizedHandle = handle.trim().toLowerCase();
   if (!/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(normalizedHandle)
     || normalizedHandle.length < 3
     || normalizedHandle.length > 30) return null;
 
   const rpcResponse = await getSupabaseAdminClient()
-    .rpc("read_public_member_profile", { p_handle: normalizedHandle });
+    .rpc("read_public_member_profile_v2", {
+      p_handle: normalizedHandle,
+      p_actions_page: Number.isInteger(actionsPage) ? Math.min(Math.max(actionsPage, 0), 100) : 0,
+    });
   const response = z.object({
     data: z.unknown(),
     error: z.object({ message: z.string() }).nullable(),
   }).safeParse(rpcResponse);
-  if (!response.success) throw new Error("public_member_profile_rpc_response_invalid");
-  if (response.data.error) throw new Error(response.data.error.message);
-  const parsed = publicMemberProfileRowSchema.safeParse(asSingleRow(response.data.data));
-  if (!parsed.success) return null;
+  if (!response.success || response.data.error) throw new PublicMemberProfileUnavailableError();
+  const rawProfileRow = asSingleRow(response.data.data);
+  if (rawProfileRow === null) return null;
+  const parsed = publicMemberProfileRowSchema.safeParse(rawProfileRow);
+  if (!parsed.success) throw new PublicMemberProfileUnavailableError();
 
-  const eligibility = await getUserOptionalConsentEligibility(parsed.data.profile_id);
+  let eligibility: Awaited<ReturnType<typeof getUserOptionalConsentEligibility>>;
+  try {
+    eligibility = await getUserOptionalConsentEligibility(parsed.data.profile_id);
+  } catch {
+    throw new PublicMemberProfileUnavailableError();
+  }
   if (eligibility.status !== "verified" || !isOptionalConsentTreatmentAllowed(eligibility)) {
     return null;
   }
+
+  const supabase = getSupabaseAdminClient();
+  const [catalog, stats] = await Promise.all([
+    parsed.data.share_gamification ? loadGamificationCatalog(supabase, parsed.data.profile_id) : Promise.resolve(null),
+    parsed.data.share_activity ? loadUserProgressionStats(supabase, parsed.data.profile_id) : Promise.resolve(null),
+  ]).catch(() => { throw new PublicMemberProfileUnavailableError(); });
+  const badges = catalog ? listCurrentLeaderboardBadges(catalog) : [];
+  const verifiedFamilies = new Set<PublicContributionFamily>(
+    (stats?.verifiedContributionFamilies ?? []).filter((family): family is PublicContributionFamily =>
+      isPublicContributionFamily(family) && family !== "participation" && family !== "organisation",
+    ),
+  );
+  if ((parsed.data.activity_confirmed_actions ?? 0) > 0) verifiedFamilies.add("participation");
+  const families = [...publicContributionFamilies].filter((family) => verifiedFamilies.has(family));
 
   return {
     profileId: parsed.data.profile_id,
@@ -137,16 +194,25 @@ export async function loadPublicMemberProfile(handle: string): Promise<PublicMem
     previousHandle: parsed.data.previous_handle,
     avatarUrl: safeAvatarUrl(parsed.data.avatar_url),
     bio: parsed.data.bio,
-    gamification: parsed.data.gamification_level === null
-      || parsed.data.gamification_xp_validated === null
-      ? null
-      : {
+    gamification: parsed.data.share_gamification
+      ? {
           level: parsed.data.gamification_level,
           xpValidated: parsed.data.gamification_xp_validated,
-        },
-    activity: parsed.data.activity_confirmed_actions === null
-      ? null
-      : { confirmedActions: parsed.data.activity_confirmed_actions },
+          badges,
+        }
+      : null,
+    activity: parsed.data.share_activity && parsed.data.activity_confirmed_actions !== null
+      ? {
+          confirmedActions: parsed.data.activity_confirmed_actions,
+          actions: parsed.data.activity_actions.map((action) => ({
+            date: action.date,
+            type: action.type.slice(0, 80),
+          })),
+          page: Number.isInteger(actionsPage) ? Math.min(Math.max(actionsPage, 0), 100) : 0,
+          hasMore: parsed.data.activity_actions_has_more,
+          contributions: families,
+        }
+      : null,
     territory: parsed.data.territory_label,
   };
 }
