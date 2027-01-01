@@ -944,6 +944,61 @@ les résultats sous `artifacts/quality-audits/<SHA>/`. La consolidation de repri
 vérifie le SHA, le profil et les sélecteurs du checkpoint. Les preuves restent
 soumises aux règles de rétention des artefacts qualité.
 
+## Cahier des charges d’une nouvelle commande `check:*` ou `audit:*`
+
+Toute nouvelle commande CLI `check:*` ou `audit:*` sous `scripts/` respecte ces
+huit obligations avant sa publication :
+
+1. **Owner unique et non-duplication** — vérifier `package.json`,
+   `scripts/audits/quality-control-inventory.mjs` et les helpers existants avant
+   de créer un script ; étendre l’owner existant si la responsabilité existe déjà.
+2. **Branchement obligatoire** — déclarer l’alias dans `package.json`, classer
+   tout `scripts/checks/check-*.mjs` dans `QUALITY_CONTROL_ROUTES` ou
+   `QUALITY_CONTROL_EXCLUSIONS` (`scripts/audits/quality-control-inventory.mjs`),
+   et ajouter le producteur à `QUALITY_CATALOG` (`scripts/audits/quality-audit-catalog.mjs`)
+   s’il s’intègre à `audit:quality` (avec `optionalDependencies` pour ne pas
+   alourdir les profils légers).
+3. **Portabilité et sécurité** — entrypoint `path.resolve(fileURLToPath(import.meta.url))`
+   (compatible Windows/Linux/macOS et chemins avec espaces), `shell: false`,
+   création explicite du dossier parent (`mkdirSync(..., { recursive: true })`),
+   mode hors-ligne par défaut (toute sonde réseau opt-in avec garde SSRF), zéro
+   secret ni PII dans stdout/stderr/rapports.
+4. **Fond et forme des rapports** — `schemaVersion: 1`, JSON déterministe
+   (`--json=<chemin>` ou stdout), résumé compact sur `stderr`, distinction
+   stricte `unknown` ≠ `0`, portée exacte documentée (ex. même fichier vs dépôt)
+   et zéro double comptage entre règles.
+5. **Priorités et blocage progressif** — toute nouvelle commande d’audit démarre
+   en mode `informational` (non bloquant, hors `ratcheted`) ; calibrer les faux
+   positifs sur le dépôt réel avant toute décision de ratchet ou de blocage.
+6. **Exclusions durables et motivées** — chaque faux positif structurel est exclu
+   explicitement avec `status: "excluded"` et un `exclusionReason` vérifiable ;
+   aucune exclusion silencieuse ni abaissement de seuil pour obtenir un résultat
+   vert.
+7. **Qualité du code et des tests** — tests `node --test` couvrant au moins un
+   cas positif, un cas négatif (faux positif / bord), une exécution CLI réelle
+   (`spawnSync` avec répertoire contenant des espaces), et `check:lot-quality --strict`
+   sur les fichiers du lot.
+8. **Documentation `CURRENT` et campagnes de correction** — ajouter une section
+   concise dans ce fichier (jamais de statistiques de campagne ponctuelles dans
+   `AI_WORKFLOW.md`). Ne lancer les lots de correction des vrais findings
+   qu’après stabilisation et calibration de la commande.
+
+### Commandes récentes de référence et frontières
+
+- `npm run check:env-health` (`scripts/checks/check-env-health.mjs`) —
+  contrôle local de santé d’environnement, classé en exclusion motivée
+  `env-health` dans `QUALITY_CONTROL_EXCLUSIONS` (contrat propre :
+  `documentation/operations/environment-configuration.md`).
+- `npm run audit:over-fragmentation` (`scripts/audits/over-fragmentation-diagnostic.mjs`) —
+  producteur `over-fragmentation` inscrit dans `QUALITY_CONTROL_ROUTES` et
+  `QUALITY_CATALOG` (profils `code`, `architecture`, `complexity-top-heavy`,
+  politique `informational`).
+- **Hors périmètre de ce cahier des charges CLI** :
+  - les routes HTTP `GET /api/*` (ex. `GET /api/admin/triage-digest`) relèvent
+    de leur owner `apps/web/src/app/api/AGENTS.md` ;
+  - `scripts/reports/test-quality-signals.mjs` est un helper interne consommé
+    par les rapports existants (pas une commande CLI autonome à dupliquer).
+
 ## Propagation des verdicts et preuves CI
 
 ### Diagnostic informatif de surmodularisation

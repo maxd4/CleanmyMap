@@ -11,6 +11,7 @@ médias et rapports présents sous `scripts/`.
 ## Intention des outils
 
 - ne jamais affaiblir un check uniquement pour obtenir un résultat vert ;
+- avant de créer une nouvelle commande `check:*` ou `audit:*`, appliquer le [cahier des charges canonique](../documentation/development/testing-quality-audits.md#cahier-des-charges-dune-nouvelle-commande-check-ou-audit) (owner unique, `quality-control-inventory.mjs`, portabilité `fileURLToPath`, JSON déterministe, démarrage `informational`, exclusions motivées, tests CLI et doc `CURRENT`). Les routes HTTP `GET /api/*` restent gouvernées par `apps/web/src/app/api/AGENTS.md` ;
 - avant toute lecture de logs CI bruts, captures ou traces Playwright, consulter
   d'abord le rapport de l'exécution sous
   `artifacts/ci/playwright-diagnostics/<candidate-sha>/<execution-id>.json`

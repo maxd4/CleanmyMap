@@ -17,6 +17,20 @@ test("every catalog entry resolves to an existing native owner and every check h
   assert.equal(QUALITY_CATALOG["over-fragmentation"].policy, "informational");
   assert.equal(QUALITY_CATALOG["over-fragmentation"].nativeControl.owner, "scripts/audits/over-fragmentation-diagnostic.mjs");
   assert.equal(classifyQualityCommand("audit:over-fragmentation", scripts["audit:over-fragmentation"]).producer, "over-fragmentation");
+  assert.deepEqual(classifyQualityOwner("scripts/checks/check-env-health.mjs"), {
+    kind: "excluded",
+    reason: "Environment health and readiness check with its own acceptance contract",
+  });
+  assert.deepEqual(classifyQualityCommand("check:env-health", scripts["check:env-health"]), {
+    kind: "excluded",
+    reason: "Environment health and readiness check with its own acceptance contract",
+  });
+  const auditsDoc = read("documentation/development/testing-quality-audits.md");
+  const scriptsAgents = read("scripts/AGENTS.md");
+  assert.ok(auditsDoc.includes("## Cahier des charges d’une nouvelle commande `check:*` ou `audit:*`"));
+  assert.ok(auditsDoc.includes("npm run check:env-health"));
+  assert.ok(auditsDoc.includes("npm run audit:over-fragmentation"));
+  assert.ok(scriptsAgents.includes("cahier-des-charges-dune-nouvelle-commande-check-ou-audit"));
   assert.deepEqual(classifyQualityCommand("quality:scope", scripts["quality:scope"]),
     classifyQualityCommand("audit:quality", scripts["audit:quality"]));
   assert.deepEqual(classifyQualityOwner("scripts/checks/check-quality-gaming.mjs"), {
