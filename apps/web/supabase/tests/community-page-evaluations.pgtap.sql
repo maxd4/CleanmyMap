@@ -46,23 +46,23 @@ select is(
 );
 select throws_ok(
   $$insert into public.community_page_evaluations (page_id, submitted_by_user_id, utility_score) values ('page-actions-new', 'evaluation-owner-2', 11)$$,
-  '23514', 'utility scores above ten are rejected'
+  '23514', null, 'utility scores above ten are rejected'
 );
 select throws_ok(
   $$insert into public.community_page_evaluations (page_id, submitted_by_user_id, requested_priority) values ('page-actions-new', 'evaluation-owner-3', 'urgent')$$,
-  '23514', 'unknown priorities are rejected'
+  '23514', null, 'unknown priorities are rejected'
 );
 select throws_ok(
   $$insert into public.community_page_evaluations (page_id, submitted_by_user_id, declared_frequency) values ('page-actions-new', 'evaluation-owner-4', 'yearly')$$,
-  '23514', 'unknown frequencies are rejected'
+  '23514', null, 'unknown frequencies are rejected'
 );
 select throws_ok(
   $$insert into public.community_page_evaluations (page_id, submitted_by_user_id) values ('page-actions-new', 'evaluation-owner-5')$$,
-  '23514', 'an empty evaluation is rejected'
+  '23514', null, 'an empty evaluation is rejected'
 );
 select throws_ok(
   $$insert into public.community_page_evaluations (page_id, submitted_by_user_id, utility_score) values ('page-actions-new', 'evaluation-owner-1', 1)$$,
-  '23505', 'a second row for the same account and page is rejected'
+  '23505', null, 'a second row for the same account and page is rejected'
 );
 insert into public.community_page_evaluations (page_id, submitted_by_user_id, requested_priority)
   values ('page-actions-new', 'evaluation-owner-2', 'medium');
