@@ -50,12 +50,8 @@ export class SignalementMediaReadError extends Error {
   }
 }
 
-function randomClientUploadId(): string {
-  return createClientIdentifier();
-}
-
 export function createSignalementEvidenceUploadItem(file: File): SignalementEvidenceUploadItem {
-  return { file, clientUploadId: randomClientUploadId() };
+  return { file, clientUploadId: createClientIdentifier() };
 }
 
 function isAllowedMimeType(value: string): value is SignalementEvidenceMimeType {

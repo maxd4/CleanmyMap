@@ -38,10 +38,6 @@ function resolveCreatorInboxRecipients(extraRecipients: string[] = []): string[]
   return Array.from(new Set(candidates));
 }
 
-function resolveCreatorReplyTo(): string | undefined {
-  return resolveEmailReplyTo();
-}
-
 export async function sendCreatorInboxEmail(params: {
   subject: string;
   title: string;
@@ -80,7 +76,7 @@ export async function sendCreatorInboxEmail(params: {
   await sendEmail({
     to,
     from,
-    replyTo: params.replyTo?.trim() || resolveCreatorReplyTo(),
+    replyTo: params.replyTo?.trim() || resolveEmailReplyTo(),
     subject,
     html,
     actorUserId: params.actorUserId ?? null,

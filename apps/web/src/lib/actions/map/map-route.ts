@@ -137,10 +137,6 @@ function parseImpactParam(raw: string | null): ActionImpactLevel | null {
     : null;
 }
 
-function parseContextFilterParam(raw: string | null): ActionContextFilter {
-  return normalizeActionContextFilter(raw);
-}
-
 function parseFloorDateParam(url: URL, days: number): string | null {
   const rawFloorDate = url.searchParams.get("floorDate");
   if (rawFloorDate === "all") {
@@ -199,7 +195,7 @@ export function parseMapActionsParams(url: URL, parseEntityTypesParam: MapAction
     types: parseEntityTypesParam(url.searchParams.get("types")),
     qualityMin: parseQualityMin(url.searchParams.get("qualityMin")),
     impact: parseImpactParam(url.searchParams.get("impact")),
-    contextFilter: parseContextFilterParam(url.searchParams.get("context")),
+    contextFilter: normalizeActionContextFilter(url.searchParams.get("context")),
     scope: resolveReportScopeFromQuery(url),
     viewport: actionId ? undefined : parseViewportParam(url),
   };

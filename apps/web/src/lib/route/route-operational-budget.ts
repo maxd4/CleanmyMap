@@ -63,8 +63,47 @@ export type RouteOperationalBudgetDependency = {
   generatedAt?: string;
 };
 
-const defaultEstimateDuration: RouteOperationalBudgetEstimator = ({ context }) =>
-  estimateRouteCleanupDuration({ context });
+function normalizeBudgetMinutes(value: number | null | undefined): number | null {
+  return finiteNonNegative(value) ? round(value) : null;
+}
+
+function resolveWeatherBudgetEffect(
+  budgetMinutes: number | null | undefined,
+  assessment: ReturnType<typeof plannerWeatherOperationalAssessment>,
+) {
+  const eventBudgetBeforeWeatherMinutes = normalizeBudgetMinutes(budgetMinutes);
+  const operationalLimitMinutes = normalizeBudgetMinutes(assessment?.operationalLimitMinutes);
+  const weatherLimitedEventMinutes = eventBudgetBeforeWeatherMinutes === null
+    ? null
+    : Math.min(eventBudgetBeforeWeatherMinutes, operationalLimitMinutes ?? eventBudgetBeforeWeatherMinutes);
+  return {
+    eventBudgetMinutes: weatherLimitedEventMinutes,
+    actionBudgetMinutes: weatherLimitedEventMinutes === null
+      ? null
+      : Math.max(0, weatherLimitedEventMinutes - ROUTE_ORGANIZATION_MARGIN_MINUTES),
+    weather: {
+      status: assessment?.status ?? "not_provided",
+      riskLevel: assessment?.riskLevel ?? null,
+      reasons: assessment?.reasons ?? [],
+      ruleVersion: assessment?.ruleVersion ?? null,
+      ruleSource: assessment?.ruleSource ?? null,
+      operationalLimitMinutes,
+      eventBudgetBeforeWeatherMinutes,
+      weatherLimitedEventMinutes,
+    } satisfies RouteWeatherBudgetEffect,
+  };
+}
+
+function resolveDurationEstimate(
+  context: RouteCalibrationContext | null | undefined,
+  travelMinutes: number | null,
+  dependency: RouteOperationalBudgetDependency | null | undefined,
+): RouteCleanupDurationEstimate {
+  if (!context) return unavailableDurationEstimate();
+  return dependency
+    ? dependency.estimateDuration({ context, travelMinutes })
+    : estimateRouteCleanupDuration({ context });
+}
 
 export function buildRouteOperationalBudget(input: {
   travelMinutes: number | null;
@@ -74,75 +113,36 @@ export function buildRouteOperationalBudget(input: {
   durationDependency?: RouteOperationalBudgetDependency | null;
   weatherContext?: PlannerWeatherContext | null;
 }): RouteOperationalBudget {
-  const travelMinutes = finiteNonNegative(input.travelMinutes)
-    ? round(input.travelMinutes)
-    : null;
-  const eventBudgetBeforeWeatherMinutes = finiteNonNegative(input.budgetMinutes)
-    ? round(input.budgetMinutes)
-    : null;
+  const travelMinutes = normalizeBudgetMinutes(input.travelMinutes);
   const weatherAssessment = plannerWeatherOperationalAssessment(input.weatherContext);
-  const operationalLimitMinutes = finiteNonNegative(
-    weatherAssessment?.operationalLimitMinutes,
-  )
-    ? round(weatherAssessment.operationalLimitMinutes)
-    : null;
-  const weatherLimitedEventMinutes = eventBudgetBeforeWeatherMinutes === null
-    ? null
-    : operationalLimitMinutes === null
-      ? eventBudgetBeforeWeatherMinutes
-      : Math.min(eventBudgetBeforeWeatherMinutes, operationalLimitMinutes);
-  const eventBudgetMinutes = weatherLimitedEventMinutes;
-  const actionBudgetMinutes = eventBudgetMinutes === null
-    ? null
-    : Math.max(0, eventBudgetMinutes - ROUTE_ORGANIZATION_MARGIN_MINUTES);
-  const durationEstimate = input.calibrationContext
-    ? (input.durationDependency?.estimateDuration ?? defaultEstimateDuration)({
-        context: input.calibrationContext,
-        travelMinutes,
-      })
-    : unavailableDurationEstimate();
-  const actionMinutes = finiteNonNegative(durationEstimate.minutes)
-    ? round(durationEstimate.minutes)
-    : null;
-  const uncertaintyReserveMinutes = finiteNonNegative(
-    durationEstimate.uncertaintyMinutes,
-  )
-    ? round(durationEstimate.uncertaintyMinutes)
-    : null;
+  const weatherBudget = resolveWeatherBudgetEffect(input.budgetMinutes, weatherAssessment);
+  const durationEstimate = resolveDurationEstimate(input.calibrationContext, travelMinutes, input.durationDependency);
+  const actionMinutes = normalizeBudgetMinutes(durationEstimate.minutes);
+  const uncertaintyReserveMinutes = normalizeBudgetMinutes(durationEstimate.uncertaintyMinutes);
   const totalMinutes = actionMinutes !== null
       ? round(actionMinutes + ROUTE_ORGANIZATION_MARGIN_MINUTES)
       : null;
-  const weather: RouteWeatherBudgetEffect = {
-    status: weatherAssessment?.status ?? "not_provided",
-    riskLevel: weatherAssessment?.riskLevel ?? null,
-    reasons: weatherAssessment?.reasons ?? [],
-    ruleVersion: weatherAssessment?.ruleVersion ?? null,
-    ruleSource: weatherAssessment?.ruleSource ?? null,
-    operationalLimitMinutes,
-    eventBudgetBeforeWeatherMinutes,
-    weatherLimitedEventMinutes,
-  };
 
   return {
     contractVersion: ROUTE_OPERATIONAL_BUDGET_CONTRACT_VERSION,
     travelMinutes,
     actionMinutes,
-    eventBudgetMinutes,
-    actionBudgetMinutes,
+    eventBudgetMinutes: weatherBudget.eventBudgetMinutes,
+    actionBudgetMinutes: weatherBudget.actionBudgetMinutes,
     organizationMarginMinutes: ROUTE_ORGANIZATION_MARGIN_MINUTES,
     serviceMinutes: actionMinutes,
     uncertaintyReserveMinutes,
     totalMinutes,
     withinBudget:
-      actionMinutes === null || actionBudgetMinutes === null
+      actionMinutes === null || weatherBudget.actionBudgetMinutes === null
         ? null
-        : actionMinutes <= actionBudgetMinutes,
+        : actionMinutes <= weatherBudget.actionBudgetMinutes,
     calibrationStatus:
       totalMinutes === null ? "data_insufficient" : durationEstimate.calibrationStatus,
     durationModelVersion: durationEstimate.modelVersion,
     durationReason: durationEstimate.reason,
     durationProvenance: durationEstimate.provenance,
-    weather,
+    weather: weatherBudget.weather,
   };
 }
 

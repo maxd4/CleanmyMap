@@ -188,12 +188,8 @@ export function detailLevelDescription(id: DetailLevelId): string {
   return DETAIL_LEVEL_OPTIONS.find((entry) => entry.id === id)?.description ?? "";
 }
 
-function detailLevelShortLabel(id: DetailLevelId): string {
-  return detailLevelLabel(id);
-}
-
 export function buildReportTitle(scopeLabel: string, detailLevel: DetailLevelId): string {
-  return `Rapport d'impact - ${scopeLabel} - ${detailLevelShortLabel(detailLevel)}`;
+  return `Rapport d'impact - ${scopeLabel} - ${detailLevelLabel(detailLevel)}`;
 }
 
 type ReportsWebDocumentModelLike = {
