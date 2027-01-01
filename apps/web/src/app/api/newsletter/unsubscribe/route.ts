@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import escapeHtml from "escape-html";
 import { env } from "@/lib/env";
 import { requireBotIdHuman } from "@/lib/botid/server";
 import { resolveEmailFrom } from "@/lib/email-config";
@@ -45,15 +46,6 @@ function confirmationEmailHtml(token: string): string {
   const link = new URL("/api/newsletter/unsubscribe", getApplicationOrigin());
   link.searchParams.set("token", token);
   return `<p>Vous avez demandé à vous désinscrire de la newsletter CleanMyMap.</p><p><a href="${link.toString()}">Confirmer la désinscription</a></p><p>Ce lien expire dans 30 minutes. Ouvrez-le puis saisissez à nouveau votre adresse e-mail pour confirmer.</p>`;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("\"", "&quot;")
-    .replaceAll("'", "&#39;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
 }
 
 function confirmationPage(token: string, message: string, status = 200): Response {

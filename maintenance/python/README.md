@@ -94,13 +94,19 @@ les vulnérabilités ou un problème d’accès aux avis dans les logs du job.
 `uv audit` cible les dépendances d’un
 projet uv et ne s’applique pas directement à ce verrou de contraintes.
 
-Au 23 décembre 2026, l'alerte Dependabot CVE-2026-137940 indique Pillow
-13.0.0 comme vulnérable et ne publie aucune version corrigée. Le code Python
-du dépôt génère des QR codes et n'appelle pas `PIL.ImageMath` ni ne traite de
-fichiers image fournis par un utilisateur ; le scénario d'exception matérielle
-décrit par l'avis n'est donc pas atteint par les consommateurs actuels. Garder
-l'alerte ouverte et recontrôler le verrou lorsqu'une version corrigée est
-publiée ; cette absence d'appel n'est pas une clôture de la vulnérabilité.
+Au 1 janvier 2027, Dependabot #285 reste ouvert sur `pillow==13.0.0`
+(CVE-2026-137940) et l'avis ne publie aucune version corrigée. La source
+Python suivie ne contient pas d'appel à `PIL.ImageMath`; Pillow est dans le
+verrou notamment via `qrcode[pil]`. Le seul prototype de conversion de document
+est local, borné à 5 MiB, non intégré au pipeline de production et utilise un
+import paresseux de MarkItDown; ce paquet n'est pas installé dans
+l'environnement Python courant, et aucune fonction ImageMath n'est appelée
+dans le code suivi. L'opération de division/modulo ImageMath décrite par l'avis
+n'est donc pas atteinte par les chemins actuellement disponibles. Garder
+l'alerte ouverte : l'analyse d'atteignabilité ne corrige pas Pillow. Reprendre
+à la publication d'une version corrigée, ou si un consommateur ajoute un appel
+ImageMath ou active une conversion image de production; alors relancer l'audit
+du lock exact et les tests de l'import concerné.
 
 La CI produit également un SARIF Ruff global. Un job distinct valide l’artefact
 et le publie dans GitHub Code Scanning sous la catégorie `quality-ruff-global`.

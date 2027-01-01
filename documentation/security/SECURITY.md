@@ -433,6 +433,16 @@ Maintenir :
 
 Ne pas lancer un grand nettoyage aveugle. Prioriser les flux réellement exploitables et les frontières de confiance.
 
+État vérifié le 1 janvier 2027 sur `main` (`587e8c7668ab6cfd21e7a2e55b71b9f019bebab0`) : Dependabot
+`glob` #319 et #311 reste ouvert sur `glob@14.0.9`. Les premières versions
+corrigées annoncées sont respectivement `15.0.14` et `15.0.5`. Les owners
+installés Expo SDK 57 (`@expo/cli`, `@expo/config`, `@expo/config-plugins`,
+`@expo/metro-config`) et Sentry 11 (`@sentry/bundler-plugins`) déclarent encore
+`glob: ^14.0.3`; la plage exclut la majeure 15. Ne pas forcer `glob@15` par
+override. Reprendre après une version corrective compatible 14 publiée ou une
+mise à niveau amont validée; vérifier alors le lockfile, les tests ciblés Expo
+et Sentry et l’état Dependabot sur le candidat publié.
+
 ## Garde-fou architectural Semgrep
 
 Semgrep complète CodeQL avec un petit contrat architectural local, sans devenir
