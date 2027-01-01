@@ -31,7 +31,7 @@ with public_action as (
     moderation_visibility, access_mode, notes, preparation_data
   ) values (
     'sec001-account-a', current_date, 'SEC-001 private fixture', 'pending',
-    'pre_action', 'hidden', 'private', 'private owner note',
+    'pre_action', 'hidden', 'invite_link', 'private owner note',
     '{"ownerOnly":true}'::jsonb
   ) returning id
 ), public_spot as (
