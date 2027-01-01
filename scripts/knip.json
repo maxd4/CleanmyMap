@@ -80,6 +80,8 @@
     "apps/web": {
       "entry": [
         "vitest.spogomi.config.ts",
+        "vitest.server-only.ts",
+        "supabase/tests/profiles-handle-concurrency.mjs",
         "scripts/backfill-route-style.mjs",
         "scripts/smoke-tests.mjs",
         "scripts/render-report-reference-templates.mjs",

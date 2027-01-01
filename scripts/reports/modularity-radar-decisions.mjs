@@ -1,4 +1,4 @@
-import { EMPTY_HUMAN_DECISIONS, HUMAN_BEGIN, HUMAN_END, HUMAN_FIELDS, LEGACY_MODULARITY_PLAN_PATH, MODULARITY_DECISIONS_PATH, SUMMARY_OWNED_FIELDS } from "./modularity-radar-config.mjs";
+import { EMPTY_HUMAN_DECISIONS, HUMAN_BEGIN, HUMAN_END, HUMAN_FIELDS, MODULARITY_DECISIONS_PATH, OUTPUT_PATH, SUMMARY_OWNED_FIELDS } from "./modularity-radar-config.mjs";
 
 function splitTableRow(line) {
   if (!line.startsWith("|") || !line.endsWith("|")) return [];
@@ -169,8 +169,8 @@ export function readHumanDecisionsFromView(view, { requireRegistry = false } = {
     };
   }
 
-  const legacyMarkdown = view.isFile(LEGACY_MODULARITY_PLAN_PATH)
-    ? view.readText(LEGACY_MODULARITY_PLAN_PATH)
+  const legacyMarkdown = view.isFile(OUTPUT_PATH)
+    ? view.readText(OUTPUT_PATH)
     : "";
   const legacyBlock = extractHumanDecisions(legacyMarkdown);
   const pointsToSeparateRegistry = legacyMarkdown.includes("modularity-decisions.md");
@@ -179,7 +179,7 @@ export function readHumanDecisionsFromView(view, { requireRegistry = false } = {
   }
 
   return {
-    sourcePath: LEGACY_MODULARITY_PLAN_PATH,
+    sourcePath: OUTPUT_PATH,
     legacy: true,
     markdown: legacyBlock,
     decisions: parseHumanDecisions(legacyBlock),

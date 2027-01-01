@@ -100,78 +100,29 @@ for (const required of ["local public", "settings authenticated", "homepage chro
   }
 }
 
-function verifyE2eWorkflowPathCoverage(root) {
-const workflow = fs.readFileSync(path.join(root, ".github/workflows/e2e-supabase.yml"), "utf8");
+function verifyWorkflowTriggerContracts(root) {
+  const workflow = fs.readFileSync(path.join(root, ".github/workflows/e2e-supabase.yml"), "utf8");
+  const sqlWorkflow = fs.readFileSync(path.join(root, ".github/workflows/supabase-sql-proof.yml"), "utf8");
+  const e2eTriggers = workflow.match(/^on:\r?\n([\s\S]*?)(?=^env:)/m)?.[1];
+  const sqlTriggers = sqlWorkflow.match(/^on:\r?\n([\s\S]*?)(?=^jobs:)/m)?.[1];
 
-const sqlWorkflow = fs.readFileSync(path.join(root, ".github/workflows/supabase-sql-proof.yml"), "utf8");
+  assert.ok(e2eTriggers, "E2E workflow exposes a top-level trigger block");
+  assert.match(e2eTriggers, /^  schedule:/m);
+  assert.match(e2eTriggers, /^  workflow_dispatch:/m);
+  assert.doesNotMatch(e2eTriggers, /^  (?:push|pull_request):/m);
 
-const pushSection = workflow.slice(workflow.indexOf("  push:"), workflow.indexOf("  pull_request:"));
-
-const prSection = workflow.slice(workflow.indexOf("  pull_request:"), workflow.indexOf("env:"));
-
-for (const trigger of [
-    "e2e/*.spec.ts",
-    "e2e/*.test.ts",
-    "scripts/ci/e2e-project-catalog.mjs",
-    "apps/web/src/lib/spogomi/**",
-    "apps/web/src/app/api/spogomi/**",
-    "apps/web/src/app/api/gamification/spogomi/**",
-    "apps/web/src/components/spogomi/**",
-    "apps/web/src/app/(app)/spogomi/**",
-    "apps/web/src/app/(app)/dashboard/spogomi/**",
-    "apps/web/src/lib/auth/**",
-    "apps/web/src/components/auth/**",
-    "apps/web/src/app/(auth)/**",
-    "apps/web/src/lib/profiles*",
-    "apps/web/src/lib/partners/**",
-    "apps/web/src/components/sections/rubriques/annuaire/**",
-    "apps/web/src/app/learn/comprendre/**",
-    "apps/web/src/app/learn/sentrainer/**",
-    "apps/web/src/components/learn/**",
-    "apps/web/src/lib/learning/**",
-    "apps/web/src/data/content/giec-reports*",
-    "apps/web/src/data/content/sustainable-goals*",
-    "apps/web/src/lib/gamification/progression/impact-proxy-config*",
-    "apps/web/src/components/ui/site-preferences-provider*",
-    "apps/web/src/app/(app)/actions/map/**",
-    "apps/web/src/app/(app)/actions/new/**",
-    "apps/web/src/app/(app)/signalement/**",
-    "apps/web/src/app/api/admin/codex-usage/**",
-    "apps/web/src/app/api/chat/**",
-    "apps/web/src/app/api/email/test/**",
-    "apps/web/src/app/api/funding/**",
-    "apps/web/src/app/api/gamification/**",
-    "apps/web/src/app/api/missions/**",
-    "apps/web/src/app/api/send/**",
-    "apps/web/src/components/actions/action-creation-*",
-    "apps/web/src/components/actions/action-creation-legal-panel*",
-    "apps/web/src/components/actions/action-declaration/**",
-    "apps/web/src/components/actions/action-formalities-*",
-    "apps/web/src/components/actions/use-action-creation-*",
-    "apps/web/src/components/chat/**",
-    "apps/web/src/components/map/**",
-    "apps/web/src/components/sections/rubriques/funding-section*",
-    "apps/web/src/components/sections/rubriques/gamification/**",
-    "apps/web/src/components/sections/rubriques/open-data-*",
-    "apps/web/src/components/sections/rubriques/use-funding-public-summary*",
-    "apps/web/src/lib/chat/**",
-    "apps/web/src/lib/data/map-records*",
-    "apps/web/src/lib/funding/**",
-    "apps/web/src/lib/http/auth-responses.ts",
-    "apps/web/src/lib/maps/**",
-    "apps/web/src/styles/maps.css",
-    "e2e/browser-validation-consent.mjs",
-    "e2e/clerk-environment.mjs",
-    "e2e/clerk-lifecycle.mjs",
-    "e2e/worker-clerk-identity.mjs",
+  assert.ok(sqlTriggers, "SQL workflow exposes a top-level trigger block");
+  assert.match(sqlTriggers, /^  workflow_dispatch:/m);
+  assert.match(sqlTriggers, /^  push:/m);
+  for (const migrationPath of [
+    "apps/web/supabase/config.toml",
+    "apps/web/supabase/migrations/**",
+    "apps/web/supabase/seed.sql",
   ]) {
-    assert.ok(pushSection.includes(trigger), `e2e-supabase.yml push.paths missing trigger: ${trigger}`);
-    assert.ok(prSection.includes(trigger), `e2e-supabase.yml pull_request.paths missing trigger: ${trigger}`);
+    assert.ok(sqlTriggers.includes(migrationPath), `SQL workflow push.paths missing ${migrationPath}`);
   }
-
-assert.equal(sqlWorkflow.includes("scripts/ci/e2e-project-catalog.mjs"), false, "catalog changes must not trigger SQL proof");
+  assert.equal(sqlTriggers.includes("scripts/ci/e2e-project-catalog.mjs"), false, "catalog changes must not trigger SQL proof");
 }
-
 function verifyCatalogChangeSelection() {
 const catalogPlan = planE2eAndSql({
     eventName: "pull_request",
@@ -338,6 +289,6 @@ export {
   resolveSqlProofPlan,
   verifyActiveE2eSpecCatalog,
   verifyCatalogChangeSelection,
-  verifyE2eWorkflowPathCoverage,
+  verifyWorkflowTriggerContracts,
   verifyPlaywrightCatalogAlignment,
 };

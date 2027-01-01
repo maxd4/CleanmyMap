@@ -1,6 +1,5 @@
 export const MODULARITY_DECISIONS_PATH = "documentation/architecture/modularity-decisions.md";
 export const OUTPUT_PATH = "documentation/architecture/monolith-split-plan.md";
-export const LEGACY_MODULARITY_PLAN_PATH = OUTPUT_PATH;
 export const HUMAN_BEGIN = "<!-- RADAR:HUMAN_DECISIONS:BEGIN -->";
 export const HUMAN_END = "<!-- RADAR:HUMAN_DECISIONS:END -->";
 export const EMPTY_HUMAN_DECISIONS = "_Aucune décision humaine enregistrée._";

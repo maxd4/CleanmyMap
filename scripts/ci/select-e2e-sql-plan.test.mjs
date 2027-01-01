@@ -8,7 +8,12 @@ import {
   proofFilesForMigration, readLocalMigrations,
   resolveE2eCampaignPolicy, resolvePersistentGrep,
   resolvePersistentTestFiles, resolveSqlProofPlan,
+  verifyWorkflowTriggerContracts,
 } from "./select-e2e-sql-plan.test-support.mjs";
+
+test("E2E stays manual or scheduled while SQL push is migration-scoped", () => {
+  verifyWorkflowTriggerContracts(path.resolve(import.meta.dirname, "../.."));
+});
 
 test("temporary E2E campaign suspension expires inclusively after its final day", () => {
   assert.deepEqual(
