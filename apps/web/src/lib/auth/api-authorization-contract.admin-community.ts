@@ -255,6 +255,16 @@ export const adminCommunityAuthorizationContract = {
       evidence: ["requireAdminAccess"],
     },
   },
+  "admin/triage-digest": {
+    GET: {
+      expected: "Dedicated read-only agent bearer token or canonical IMU owner admin session",
+      dimensions: ["bearer token", "admin/creator role", "ownership"],
+      actual: "enforceServerRateLimit + timingSafeEqual dedicated bearer token or requireAdminAccess + isImuOwnerIdentity; read-only anonymized projection",
+      evidence: ["enforceServerRateLimit", "timingSafeEqual", "requireAdminAccess", "isImuOwnerIdentity", "getSupabaseServerClient"],
+      evidenceScope: "module",
+      handlerEvidence: ["enforceServerRateLimit", "authorizeTriageDigest", "parseLimit"],
+    },
+  },
   "community/bug-reports": {
     GET: {
       expected: "Authenticated owner-only feedback history with minimal projection",

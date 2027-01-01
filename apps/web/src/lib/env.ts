@@ -75,6 +75,7 @@ const envSchema = z.object({
   NEXT_PUBLIC_ENABLE_SUPABASE_CHAT_REALTIME: optionalBoolean,
   CLERK_SECRET_KEY: z.string().optional(),
   CLERK_IMU_OWNER_USER_ID: z.string().optional(),
+  TRIAGE_AGENT_READ_TOKEN: z.string().optional(),
   CLERK_ALLOWED_PARTIES: z.string().optional(),
   CLERK_DOMAIN: z.string().optional(),
   CLERK_IS_SATELLITE: optionalBoolean,
