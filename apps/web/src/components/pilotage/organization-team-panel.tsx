@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { PersonalDataPrivacyNotice } from "@/components/personal-data-privacy-notice";
 import { CmmCard } from "@/components/ui/cmm-card";
+import { IdentityName } from "@/components/profile/identity-name";
+import { formatPreviousHandleSuffix } from "@/lib/profiles";
 import type { OrganizationWorkspace } from "@/lib/organizations/contracts";
 
 type TeamCommand = (organizationId: string, command: Record<string, unknown>) => void;
@@ -81,7 +83,7 @@ export function OrganizationTeamPanel({
     <h2 className="font-bold">{text.title}</h2>
     <ul>{workspace.members.filter((member) => member.state === "active" || workspace.role === "owner").map((member) => (
       <li key={member.id}>
-        {member.label} · {roleLabel(member.member_role)} · {member.state}
+        <IdentityName label={member.label} previousHandle={member.previousHandle} /> · {roleLabel(member.member_role)} · {member.state}
         {member.state === "pending" && member.expires_at
           ? ` · ${text.expires} ${new Date(member.expires_at).toLocaleDateString(english ? "en-GB" : "fr-FR")}`
           : null}
@@ -129,7 +131,10 @@ export function OrganizationTeamPanel({
     }}>
       <label>{text.transfer} <select required value={successorId} onChange={(event) => setSuccessorId(event.target.value)}>
         <option value="">{text.activeManager}</option>
-        {activeManagers.map((member) => <option key={member.id} value={member.id}>{member.label}</option>)}
+        {activeManagers.map((member) => {
+          const previousHandleSuffix = formatPreviousHandleSuffix(member.previousHandle);
+          return <option key={member.id} value={member.id}>{member.label}{previousHandleSuffix ? ` ${previousHandleSuffix}` : ""}</option>;
+        })}
       </select></label>
       <button type="submit" disabled={busy || !successorId}>{text.transfer}</button>
     </form> : null}

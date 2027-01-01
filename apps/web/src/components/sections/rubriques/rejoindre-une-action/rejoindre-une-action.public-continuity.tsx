@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { fetchPublicActionReference, type PublicActionReference } from "@/lib/chat/action-reference-http";
+import { IdentityName } from "@/components/profile/identity-name";
 import { formatDate } from "./rejoindre-un-formulaire-section.format";
 
 export type PublicActionContinuityState = {
@@ -88,7 +89,7 @@ export function PublicActionContinuity({ state, fr }: { state: PublicActionConti
           <h4 className="font-bold text-emerald-950">{fr ? "Participants qui ont choisi d’être visibles" : "Participants who chose to be visible"}</h4>
           <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-700">
             {reference.participantVisibility.profiles.map((profile, index) => (
-              <li key={`${profile.handle ?? profile.displayName}-${index}`}>{profile.displayName}{profile.handle ? ` (@${profile.handle})` : ""}</li>
+              <li key={`${profile.handle ?? profile.displayName}-${index}`}><IdentityName label={`${profile.displayName}${profile.handle ? ` (@${profile.handle})` : ""}`} previousHandle={profile.previousHandle} /></li>
             ))}
           </ul>
         </div>

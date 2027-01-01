@@ -17,6 +17,7 @@ import type {
   PlannerWeatherContextRequest,
 } from "@/lib/weather/planner-weather";
 import { getPublicOperationalRouteSegments } from "@/lib/route/route-operational";
+import { resolveActivePreviousHandle } from "@/lib/profiles";
 
 export type PublicActionPracticalInformation = {
   /** Read-only projection used to render the canonical safety guide. */
@@ -48,6 +49,7 @@ export type PublicActionPracticalInformation = {
 type PublicActionParticipantProfile = {
   displayName: string;
   handle: string | null;
+  previousHandle: string | null;
   avatarUrl: string | null;
 };
 
@@ -57,7 +59,7 @@ export type PublicActionParticipantVisibility = {
 };
 
 /** Accepts only the explicit public SQL projection; account and roster IDs never cross this boundary. */
-export function projectPublicActionParticipantVisibility(value: unknown): PublicActionParticipantVisibility {
+export function projectPublicActionParticipantVisibility(value: unknown, now = new Date()): PublicActionParticipantVisibility {
   const row = Array.isArray(value) ? value[0] : value;
   if (!row || typeof row !== "object" || Array.isArray(row)) return { registeredCount: 0, profiles: [] };
   const record = row as Record<string, unknown>;
@@ -68,11 +70,17 @@ export function projectPublicActionParticipantVisibility(value: unknown): Public
     const profile = raw as Record<string, unknown>;
     const displayName = typeof profile.displayName === "string" ? profile.displayName.trim() : "";
     const handle = typeof profile.handle === "string" ? profile.handle.trim() : "";
+    const previousHandle = resolveActivePreviousHandle({
+      previousHandle: typeof profile.previousHandle === "string" ? profile.previousHandle : null,
+      expiresAt: typeof profile.previousHandleExpiresAt === "string" ? profile.previousHandleExpiresAt : null,
+      now,
+    });
     const avatarUrl = typeof profile.avatarUrl === "string" ? profile.avatarUrl.trim() : "";
     if (!displayName) return [];
     return [{
       displayName: displayName.slice(0, 80),
       handle: handle ? handle.slice(0, 40) : null,
+      previousHandle,
       avatarUrl: /^https:\/\//iu.test(avatarUrl) ? avatarUrl.slice(0, 500) : null,
     }];
   });

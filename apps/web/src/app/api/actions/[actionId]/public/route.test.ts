@@ -33,7 +33,7 @@ describe("GET /api/actions/[actionId]/public", () => {
   it("returns only the current public action projection", async () => {
     loadActionByIdMock.mockResolvedValue(action);
     const rpc = vi.fn().mockResolvedValue({
-      data: [{ registered_count: 2, profiles: [{ displayName: "Membre", handle: "membre", avatarUrl: null, id: "private-id" }] }],
+      data: [{ registered_count: 2, profiles: [{ displayName: "Membre", handle: "membre", previousHandle: "ancien_membre", previousHandleExpiresAt: "2099-01-09T12:00:00.000Z", avatarUrl: null, id: "private-id" }] }],
       error: null,
     });
     getSupabaseServerClientMock.mockReturnValue({ rpc, from: vi.fn(() => ({
@@ -51,7 +51,7 @@ describe("GET /api/actions/[actionId]/public", () => {
     expect(body.reference).not.toHaveProperty("waste_kg");
     expect(body.reference?.participantVisibility).toEqual({
       registeredCount: 2,
-      profiles: [{ displayName: "Membre", handle: "membre", avatarUrl: null }],
+      profiles: [{ displayName: "Membre", handle: "membre", previousHandle: "ancien_membre", avatarUrl: null }],
     });
     expect(JSON.stringify(body)).not.toContain("private-id");
     expect(rpc).toHaveBeenCalledWith("load_public_action_participant_visibility", { p_action_id: action.id });

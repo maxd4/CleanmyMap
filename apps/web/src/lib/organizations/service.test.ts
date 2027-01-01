@@ -177,6 +177,27 @@ describe("member organization projection", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("read_organization_workspace", { p_org: organizationId, p_actor: "owner-session-id", p_offset: 100 });
   });
 
+  it("projects an active previous handle separately and omits expired or absent handles", async () => {
+    const now = Date.now();
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name === "list_my_organizations") return { data: [{ organization_id: organizationId, organization_name: "Entreprise Alpha", membership_id: requestId, member_role: "owner", state: "active" }], error: null };
+      if (name === "read_organization_workspace") return { data: workspace, error: null };
+      if (name === "read_organization_team_members") return { data: [
+        { membership_id: requestId, member_role: "member", state: "active", site_id: null, is_self: false, label: "Alice", previous_handle: "alice_old", previous_handle_expires_at: new Date(now + 60_000).toISOString(), expires_at: null },
+        { membership_id: "00000000-0000-4000-8000-000000000003", member_role: "member", state: "active", site_id: null, is_self: false, label: "Bob", previous_handle: "bob_old", previous_handle_expires_at: new Date(now - 60_000).toISOString(), expires_at: null },
+        { membership_id: "00000000-0000-4000-8000-000000000004", member_role: "member", state: "active", site_id: null, is_self: false, label: "Cam", previous_handle: null, previous_handle_expires_at: null, expires_at: null },
+      ], error: null };
+      return { data: null, error: null };
+    });
+    const { readOrganization } = await import("./service");
+
+    const result = await readOrganization("owner-session-id", organizationId, 0);
+
+    expect(result.members.map((member) => [member.label, member.previousHandle ?? null])).toEqual([
+      ["Alice", "alice_old"], ["Bob", null], ["Cam", null],
+    ]);
+  });
+
   it("maps Supabase authorization and conflict errors to safe service statuses", async () => {
     const { listOrganizations, OrganizationServiceError } = await import("./service");
     for (const [code, status] of [["42501", 403], ["23514", 409], ["23503", 409], ["XX000", 503]] as const) {

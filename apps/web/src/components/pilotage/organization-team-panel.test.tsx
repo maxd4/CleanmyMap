@@ -33,6 +33,19 @@ async function render(workspace: OrganizationWorkspace, busy = false, onMutate =
 }
 
 describe("organization team panel", () => {
+  it("shows a separate previous-handle suffix only when present", async () => {
+    const workspace = emptyWorkspace();
+    workspace.members = [
+      { id: membershipId(11), member_role: "owner", state: "active", site_id: null, label: "Alice", previousHandle: "alice_old", is_self: true, expires_at: null },
+      { id: membershipId(12), member_role: "member", state: "active", site_id: null, label: "Bob", previousHandle: null, is_self: false, expires_at: null },
+    ];
+    await render(workspace);
+    expect(host.querySelector("li > span > span")?.textContent).toBe("[ex alice_old]");
+    expect(host.querySelectorAll("li > span > span")).toHaveLength(1);
+    expect(host.textContent).toContain("Bob");
+    expect(host.textContent).not.toContain("Bob [ex");
+  });
+
   it("shows the empty roster and disables leaving while a mutation is active", async () => {
     await render(emptyWorkspace(), true);
     expect(host.textContent).toContain("Aucun membre actif.");

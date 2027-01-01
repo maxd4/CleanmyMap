@@ -1,6 +1,7 @@
 import "server-only";
 import { clerkClient } from "@clerk/nextjs/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { resolveActivePreviousHandle } from "@/lib/profiles";
 import { organizationCampaignCalendarSchema, organizationMembershipListSchema, organizationWorkspaceSchema, type OrganizationCommand } from "./contracts";
 
 export class OrganizationServiceError extends Error {
@@ -23,6 +24,8 @@ type OrganizationTeamMemberRow = {
   site_id: string | null;
   is_self: boolean;
   label: string;
+  previous_handle?: string | null;
+  previous_handle_expires_at?: string | null;
   expires_at: string | null;
 };
 function mapTeamMember(member: OrganizationTeamMemberRow) {
@@ -33,6 +36,10 @@ function mapTeamMember(member: OrganizationTeamMemberRow) {
     site_id: member.site_id,
     is_self: member.is_self,
     label: member.label,
+    previousHandle: resolveActivePreviousHandle({
+      previousHandle: member.previous_handle,
+      expiresAt: member.previous_handle_expires_at,
+    }),
     expires_at: member.expires_at,
   };
 }

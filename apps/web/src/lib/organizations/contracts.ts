@@ -50,7 +50,16 @@ export type OrganizationMembership = z.infer<typeof organizationMembershipSchema
 const action = z.object({ id: uuid, title: z.string(), action_date: z.string(), action_phase: z.string().nullable(), status: z.string() });
 export const organizationWorkspaceSchema = z.object({
   id: uuid, name: z.string(), role, site_id: uuid.nullable(),
-  members: z.array(z.object({ id: uuid, member_role: role, state, site_id: uuid.nullable(), label: z.string(), is_self: z.boolean(), expires_at: z.string().nullable() })).max(101),
+  members: z.array(z.object({
+    id: uuid,
+    member_role: role,
+    state,
+    site_id: uuid.nullable(),
+    label: z.string(),
+    previousHandle: z.string().nullable().optional(),
+    is_self: z.boolean(),
+    expires_at: z.string().nullable(),
+  })).max(101),
   sites: z.array(z.object({ id: uuid, name: z.string(), archived_at: z.string().nullable() })).max(101),
   campaigns: z.array(z.object({ id: uuid, title: z.string(), starts_on: date, ends_on: date, target_actions: z.number().int().nullable(), state: z.enum(["draft", "active", "completed", "archived"]), completed_actions: z.number().int().nonnegative(), actions: z.array(workspaceAction.extend({ site_id: uuid.nullable() })).max(100).default([]), actions_has_more: z.boolean().default(false) })).max(101),
   actions: z.array(workspaceAction.extend({ site_id: uuid.nullable(), can_manage: z.boolean() })).max(100),

@@ -51,7 +51,7 @@ describe("public action practical information", () => {
 
     expect(result).toEqual({
       registeredCount: 3,
-      profiles: [{ displayName: "Alex", handle: "alex", avatarUrl: "https://cdn.example/avatar.png" }],
+      profiles: [{ displayName: "Alex", handle: "alex", previousHandle: null, avatarUrl: "https://cdn.example/avatar.png" }],
     });
     expect(JSON.stringify(result)).not.toContain("internal-user-id");
     expect(JSON.stringify(result)).not.toContain("private-roster-id");
@@ -62,7 +62,23 @@ describe("public action practical information", () => {
     expect(projectPublicActionParticipantVisibility({
       registered_count: -1,
       profiles: [{ displayName: "Sam", avatarUrl: "javascript:alert(1)" }],
-    })).toEqual({ registeredCount: 0, profiles: [{ displayName: "Sam", handle: null, avatarUrl: null }] });
+    })).toEqual({ registeredCount: 0, profiles: [{ displayName: "Sam", handle: null, previousHandle: null, avatarUrl: null }] });
+  });
+
+  it("projects an active previous handle separately and omits expired or absent handles", () => {
+    const now = new Date("2027-01-08T12:00:00.000Z");
+    const project = (previousHandle: string | null, expiresAt: string | null) => projectPublicActionParticipantVisibility({
+      registered_count: 1,
+      profiles: [{ displayName: "Alex", handle: "alex_current", previousHandle, previousHandleExpiresAt: expiresAt }],
+    }, now);
+
+    expect(project("alex_previous", "2027-01-08T12:00:00.001Z").profiles[0]).toMatchObject({
+      displayName: "Alex",
+      handle: "alex_current",
+      previousHandle: "alex_previous",
+    });
+    expect(project("alex_previous", "2027-01-08T12:00:00.000Z").profiles[0]?.previousHandle).toBeNull();
+    expect(project(null, null).profiles[0]?.previousHandle).toBeNull();
   });
 
   it("keeps organizer text separate from canonical waste recommendations", () => {

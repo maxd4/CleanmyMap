@@ -11,6 +11,7 @@ import {
 } from "@/lib/chat/action-reference-http";
 import { cn } from "@/lib/utils";
 import { parseCivilDateAsUtc } from "@/lib/time/civil-date";
+import { IdentityName } from "@/components/profile/identity-name";
 
 function dateLabel(action: PublicActionReference): string {
   const parsed = parseCivilDateAsUtc(action.actionDate);
@@ -60,7 +61,7 @@ export function ChatActionReferenceCard({
           <span className="inline-flex items-center gap-2"><MapPin size={13} />{data.locationLabel}</span>
           <span className="inline-flex items-center gap-2"><Users2 size={13} />{data.participantsExpected} participants recherchés</span>
           {data.shareKind === "invitation" && data.participantVisibility?.registeredCount ? <span className="inline-flex items-center gap-2"><Users2 size={13} />{data.participantVisibility.registeredCount} inscrits</span> : null}
-          {data.shareKind === "invitation" && data.participantVisibility?.profiles.length ? <span className="text-slate-600">{data.participantVisibility.profiles.map((profile) => profile.displayName).join(", ")}</span> : null}
+          {data.shareKind === "invitation" && data.participantVisibility?.profiles.length ? <span className="text-slate-600">{data.participantVisibility.profiles.map((profile, index) => <span key={`${profile.handle ?? profile.displayName}-${index}`}>{index ? ", " : ""}<IdentityName label={profile.displayName} previousHandle={profile.previousHandle} /></span>)}</span> : null}
           <span className="inline-flex items-center gap-2"><Clock3 size={13} />{formatBusinessDurationMinutes(data.durationMinutes)} estimés</span>
           {data.objective ? <span className="font-semibold">Objectif : {data.objective}</span> : null}
           <span className="font-semibold">Organisateur : {data.organizerLabel}</span>
