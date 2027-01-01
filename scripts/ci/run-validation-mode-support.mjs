@@ -182,6 +182,14 @@ function isTerminalState(state) {
 
 const CONTROL_STATUS_PATTERN = /CONTROL_STATUS:\s+(BLOCKED_ACCESS|BLOCKED_ENVIRONMENT|BLOCKED_DECISION|NOT_RUN)/;
 const MAX_CONTROL_DIAGNOSTIC_CHARS = 4_000;
+const DIAGNOSTIC_TRUNCATION_MARKER = "…[TRUNCATED]";
+
+export function boundValidationDiagnostic(value, maximum = MAX_CONTROL_DIAGNOSTIC_CHARS) {
+  const text = String(value ?? "");
+  if (text.length <= maximum) return text;
+  if (maximum <= DIAGNOSTIC_TRUNCATION_MARKER.length) return DIAGNOSTIC_TRUNCATION_MARKER.slice(0, maximum);
+  return `${text.slice(0, maximum - DIAGNOSTIC_TRUNCATION_MARKER.length)}${DIAGNOSTIC_TRUNCATION_MARKER}`;
+}
 
 export function summarizeValidationDiagnostic(result = {}) {
   const raw = [result.error?.message, result.stderr, result.stdout, result.output]
@@ -191,12 +199,11 @@ export function summarizeValidationDiagnostic(result = {}) {
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
     .replace(/[\r\n\t]+/g, " ")
     .trim();
-  return sanitized.length > MAX_CONTROL_DIAGNOSTIC_CHARS
-    ? `${sanitized.slice(0, MAX_CONTROL_DIAGNOSTIC_CHARS)}…[TRUNCATED]`
-    : sanitized;
+  return boundValidationDiagnostic(sanitized);
 }
 
 export function classifyValidationFailureKind(result = {}, controlStatus) {
+  if (result.failureKind === "ATTESTATION_INVALIDATED") return "ATTESTATION_INVALIDATED";
   if (controlStatus === "BLOCKED_ACCESS") return "ACCESS_BLOCKED";
   if (controlStatus === "BLOCKED_ENVIRONMENT" || /(?:HOST_ENVIRONMENT|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|ENOENT|EACCES)/i.test(String(result.output ?? result.error?.message ?? ""))) return "ENVIRONMENT_FAILURE";
   if (result.status === "INTERRUPTED") return "INTERRUPTED";
@@ -336,6 +343,7 @@ export async function runChecksWithScheduler({
   getDecision,
   onStart,
   onResult,
+  normalizeResult,
 } = {}) {
   if (!Number.isInteger(maxParallel) || maxParallel < 1) {
     throw new Error(`--max-parallel doit être un entier positif (reçu: ${maxParallel})`);
@@ -357,12 +365,16 @@ export async function runChecksWithScheduler({
     return "READY";
   };
 
-  const settle = (check, result) => {
-    const classification = classifyValidationResult(result);
+  const settle = async (check, result, shouldNormalize = false) => {
+    const effectiveResult = shouldNormalize && normalizeResult
+      ? await normalizeResult(check, result)
+      : result;
+    const classification = classifyValidationResult(effectiveResult);
     const normalizedResult = {
-      ...result,
+      ...effectiveResult,
       state: classification.state,
       controlStatus: classification.controlStatus,
+      failureKind: classification.failureKind ?? effectiveResult.failureKind ?? null,
     };
     results.set(check.id, normalizedResult);
     states.set(check.id, classification.state);
@@ -374,13 +386,13 @@ export async function runChecksWithScheduler({
       if (states.get(check.id) !== "PENDING" || active.size >= maxParallel || timedOut) continue;
       const dependency = dependencyState(check);
       if (dependency === "BLOCKED") {
-        settle(check, { status: "BLOCKED", reason: "dépendance non réussie" });
+        await settle(check, { status: "BLOCKED", reason: "dépendance non réussie" });
         continue;
       }
       if (dependency !== "READY" || !canStartCheck(check, [...active.values()].map((entry) => entry.check))) continue;
       const decision = getDecision(check);
       if (decision.decision === "skip") {
-        settle(check, { status: "NOT_RUN", reason: decision.status });
+        await settle(check, { status: "NOT_RUN", reason: decision.status });
         continue;
       }
       states.set(check.id, "RUNNING");
@@ -395,17 +407,17 @@ export async function runChecksWithScheduler({
 
     if (active.size === 0) {
       const pending = checks.filter((check) => states.get(check.id) === "PENDING");
-      for (const check of pending) settle(check, { status: "BLOCKED", reason: "dépendances cycliques ou ordonnanceur bloqué" });
+      for (const check of pending) await settle(check, { status: "BLOCKED", reason: "dépendances cycliques ou ordonnanceur bloqué" });
       break;
     }
 
     const settled = await Promise.race([...active.values()].map((entry) => entry.promise));
     active.delete(settled.check.id);
-    settle(settled.check, settled.result);
+    await settle(settled.check, settled.result, true);
     if (settled.result.status === "TIME_BUDGET_EXCEEDED") {
       timedOut = true;
       for (const check of checks) {
-        if (states.get(check.id) === "PENDING") settle(check, { status: "NOT_RUN", reason: "NOT_RUN_TIME_BUDGET" });
+        if (states.get(check.id) === "PENDING") await settle(check, { status: "NOT_RUN", reason: "NOT_RUN_TIME_BUDGET" });
       }
     }
   }
@@ -413,7 +425,7 @@ export async function runChecksWithScheduler({
   while (active.size > 0) {
     const settled = await Promise.race([...active.values()].map((entry) => entry.promise));
     active.delete(settled.check.id);
-    settle(settled.check, settled.result);
+    await settle(settled.check, settled.result, true);
   }
   return { states, results, timedOut };
 }

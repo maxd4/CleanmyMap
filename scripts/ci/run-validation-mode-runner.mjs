@@ -17,6 +17,68 @@ import { parseArgs, getCandidateFiles, createProgressReporter, runCheck, runChec
 import { evaluateCompletionState } from "./run-validation-mode-completion.mjs";
 import { writeModeValidationEvidence } from "./run-validation-mode-evidence.mjs";
 
+function createCandidateDriftMonitor({ repositoryRoot, candidateFiles, candidateScope }) {
+  let driftObserved = false;
+  const watchedDirectories = new Map();
+  const watchers = [];
+  const addTarget = (targetPath) => {
+    const absolute = path.resolve(targetPath);
+    const directory = path.dirname(absolute);
+    const name = path.basename(absolute);
+    const names = watchedDirectories.get(directory) ?? new Set();
+    names.add(name);
+    watchedDirectories.set(directory, names);
+  };
+
+  if (candidateScope !== "STAGED") {
+    for (const relativePath of candidateFiles) {
+      const absolute = path.resolve(repositoryRoot, ...String(relativePath).replaceAll("\\", "/").split("/"));
+      const relative = path.relative(path.resolve(repositoryRoot), absolute);
+      if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+        driftObserved = true;
+        continue;
+      }
+      addTarget(absolute);
+    }
+  }
+
+  try {
+    const gitPath = (name) => {
+      const value = execFileSync(gitExecutable(), ["rev-parse", "--git-path", name], {
+        cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+      addTarget(path.isAbsolute(value) ? value : path.resolve(repositoryRoot, value));
+    };
+    for (const name of ["HEAD", "index", "index.lock", "packed-refs"]) gitPath(name);
+    try {
+      const headReference = execFileSync(gitExecutable(), ["symbolic-ref", "--quiet", "HEAD"], {
+        cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+      if (headReference) gitPath(headReference);
+    } catch { /* Detached HEAD changes are observed through the git HEAD file. */ }
+  } catch {
+    driftObserved = true;
+  }
+
+  for (const [directory, names] of watchedDirectories) {
+    try {
+      const watcher = fs.watch(directory, { persistent: false }, (_eventType, fileName) => {
+        if (fileName === null || names.has(String(fileName))) driftObserved = true;
+      });
+      watcher.on("error", () => { driftObserved = true; });
+      watchers.push(watcher);
+    } catch {
+      driftObserved = true;
+    }
+  }
+
+  return {
+    get driftObserved() { return driftObserved; },
+    async flush() { await new Promise((resolve) => setImmediate(resolve)); },
+    close() { for (const watcher of watchers) watcher.close(); },
+  };
+}
+
 async function runValidationModeAttempt(
   options = parseArgs(process.argv.slice(2)),
   runtime = {},
@@ -182,6 +244,12 @@ async function runValidationModeAttempt(
     let candidateChangedDuringValidation = false;
     let cleanupError;
     const executeCheck = runtime.runCheck ?? runCheck;
+    const candidateDriftMonitor = createCandidateDriftMonitor({
+      repositoryRoot: candidateContentRoot,
+      candidateFiles: validationFiles,
+      candidateScope: effectiveOptions.candidateScope,
+    });
+    candidateChangedDuringValidation = candidateDriftMonitor.driftObserved;
 
     try {
       const evidenceKeys = new Map();
@@ -206,14 +274,14 @@ async function runValidationModeAttempt(
         initialStates: new Map(reused.map((entry) => [entry.id, "REUSED"])),
         getDecision: (check) => {
           if (!candidateChangedDuringValidation) {
-            const currentFingerprint = createCandidateFingerprint({
-              repositoryRoot: candidateContentRoot,
-              candidateScope: effectiveOptions.candidateScope,
-              changedFiles: validationFiles,
-              candidateSha,
-              freezeCandidateFiles: plan.mode === "FULL",
-            });
-            candidateChangedDuringValidation = currentFingerprint !== candidateFingerprint;
+            candidateChangedDuringValidation = candidateDriftMonitor.driftObserved
+              || createCandidateFingerprint({
+                repositoryRoot: candidateContentRoot,
+                candidateScope: effectiveOptions.candidateScope,
+                changedFiles: validationFiles,
+                candidateSha,
+                freezeCandidateFiles: plan.mode === "FULL",
+              }) !== candidateFingerprint;
           }
           if (candidateChangedDuringValidation) {
             return { decision: "skip", status: "NOT_RUN_CHECKOUT_CHANGED", remainingSeconds: 0 };
@@ -225,16 +293,37 @@ async function runValidationModeAttempt(
           });
         },
         onStart: (check, timing) => progress.update(check, "RUNNING", { elapsedSeconds: timing.elapsedSeconds }),
-        executeCheck: (check, remainingSeconds) => executeCheck(
-          check,
-          remainingSeconds,
-          repositoryRoot,
-          {
-            heartbeatMs: runtime.heartbeatMs ?? 15_000,
-            env: process.env,
-            onHeartbeat: (elapsedSeconds) => progress.heartbeat(check, elapsedSeconds),
-          },
-        ),
+        executeCheck: async (check, remainingSeconds) => {
+          return executeCheck(
+            check,
+            remainingSeconds,
+            repositoryRoot,
+            {
+              heartbeatMs: runtime.heartbeatMs ?? 15_000,
+              env: process.env,
+              onHeartbeat: (elapsedSeconds) => progress.heartbeat(check, elapsedSeconds),
+            },
+          );
+        },
+        normalizeResult: async (_check, result) => {
+          await candidateDriftMonitor.flush();
+          candidateChangedDuringValidation ||= candidateDriftMonitor.driftObserved
+            || createCandidateFingerprint({
+              repositoryRoot: candidateContentRoot,
+              candidateScope: effectiveOptions.candidateScope,
+              changedFiles: validationFiles,
+              candidateSha,
+              freezeCandidateFiles: plan.mode === "FULL",
+            }) !== candidateFingerprint;
+          return candidateChangedDuringValidation
+            ? {
+              ...result,
+              status: "BLOCKED",
+              failureKind: "ATTESTATION_INVALIDATED",
+              reason: "CANDIDATE_CHANGED_DURING_CONTROL",
+            }
+            : result;
+        },
         onResult: (check, result, state) => {
           const durationSeconds = Number(result.elapsedSeconds ?? 0);
           const diagnostic = summarizeValidationDiagnostic(result);
@@ -295,6 +384,7 @@ async function runValidationModeAttempt(
       });
       timedOut ||= schedulerResult.timedOut;
     } finally {
+      candidateDriftMonitor.close();
       if (plan.mode === "FULL") {
         try {
           cleanupValidationEvidence({ repositoryRoot, candidateFingerprint });
@@ -327,6 +417,7 @@ async function runValidationModeAttempt(
     if (effectiveOptions.candidateScope === "DYNAMIC_CANDIDATE" && !dynamicStable) {
       failed.push("candidate: DYNAMIC_CANDIDATE_CHANGED_DURING_VALIDATION");
     }
+    if (candidateChangedDuringValidation) failed.push("candidate: CANDIDATE_CHANGED_DURING_CONTROL");
     if (plan.mode === "DEPLOY" && !checkoutStable) failed.push("candidate: CHECKOUT_CHANGED");
     if (plan.mode === "FULL" && !checkoutStable) failed.push("candidate: CHECKOUT_CHANGED");
     const verdict = printReport({

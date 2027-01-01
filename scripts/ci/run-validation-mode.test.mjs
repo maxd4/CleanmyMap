@@ -9,9 +9,11 @@ import {
   removeFixture, removePathWithRetry,
   resolveValidationCommand, resolveWindowsSystemExecutable,
   runCheck, runValidationMode,
+  runChecksWithScheduler,
   withAmbientGitIdentityUnset,
 } from "./run-validation-mode.test-support.mjs";
-import { summarizeValidationDiagnostic, classifyValidationFailureKind } from "./run-validation-mode-support.mjs";
+import { summarizeValidationDiagnostic, classifyValidationFailureKind, printReport } from "./run-validation-mode-support.mjs";
+import { writeFullValidationEvidence } from "./validation-evidence.mjs";
 
 test("does not require or accept manual commit attribution", () => {
   assert.deepEqual(parseArgs([
@@ -487,12 +489,143 @@ test("FULL fails without rerunning when HEAD advances during validation", async 
     assert.equal(evidence.attestationStatus, "NOT_ATTESTED_CHECKOUT_CHANGED");
     assert.equal(evidence.releaseReady, false);
     assert.equal(evidence.verdict, "FAIL");
-    assert.ok(evidence.controls.some((control) => control.state === "PASS"));
+    assert.ok(evidence.controls.some((control) => control.state === "BLOCKED"));
     assert.ok(evidence.controls.some((control) => control.state === "NOT_RUN"));
     assert.ok(evidence.failed.includes("candidate: CHECKOUT_CHANGED"));
     assert.equal(fs.existsSync(path.join(root, "artifacts", "validation", "full", `${completionSha}.json`)), false);
     assert.ok(lines.includes(`CANDIDATE_SHA: ${candidateSha}`));
     assert.ok(lines.includes(`HEAD_AT_COMPLETION: ${completionSha}`));
+  } finally {
+    removeFixture(root);
+  }
+});
+
+test("DEVELOPMENT invalidates a control that overlaps a transient candidate drift", async () => {
+  const root = makeRepository();
+  const candidatePath = path.join(root, "documentation", "development", "TESTING.md");
+  const lines = [];
+  let driftedControlId = "";
+  let changed = false;
+  try {
+    initializeGitFixture(root);
+    const original = fs.readFileSync(candidatePath);
+    const options = {
+      mode: "DEVELOPMENT",
+      candidateScope: "WORKTREE",
+      changedFiles: ["documentation/development/TESTING.md"],
+      maxParallel: 1,
+    };
+    assert.equal(await runValidationMode(options, {
+      repositoryRoot: root,
+      log: (line) => lines.push(String(line)),
+      interactive: false,
+      runCheck: async (check) => {
+        driftedControlId = check.id;
+        fs.appendFileSync(candidatePath, "transient candidate drift\n");
+        await delay(25);
+        fs.writeFileSync(candidatePath, original);
+        await delay(25);
+        changed = true;
+        return { status: "PASS", exitCode: 0 };
+      },
+    }), 1);
+    assert.equal(changed, true);
+
+    const evidenceDirectory = path.join(root, VALIDATION_EVIDENCE_RELATIVE_ROOT);
+    const evidence = JSON.parse(fs.readFileSync(
+      path.join(evidenceDirectory, fs.readdirSync(evidenceDirectory)[0]),
+      "utf8",
+    ));
+    const controlEntry = Object.values(evidence.entries).find((entry) => entry.checkId === driftedControlId);
+    assert.equal(controlEntry.verdict, "BLOCKED");
+    assert.equal(controlEntry.failureKind, "ATTESTATION_INVALIDATED");
+    assert.ok(Object.values(evidence.entries).some((entry) => entry.verdict === "NOT_RUN"));
+    assert.ok(lines.some((line) => line.includes("CANDIDATE_CHANGED_DURING_CONTROL")));
+
+    const fullCalls = [];
+    assert.equal(await runValidationMode({ ...options, mode: "FULL" }, {
+      repositoryRoot: root,
+      interactive: false,
+      runCheck: async (check) => {
+        fullCalls.push(check.id);
+        return { status: "PASS", exitCode: 0 };
+      },
+    }), 0);
+    assert.ok(fullCalls.includes(driftedControlId), "FULL must rerun the control whose DEVELOPMENT result overlapped drift");
+  } finally {
+    removeFixture(root);
+  }
+});
+
+test("scheduler carries every classified failure kind into result callbacks and evidence controls", async () => {
+  const cases = [
+    { id: "environment", result: { status: "FAIL", exitCode: 1, output: "HOST_ENVIRONMENT: tool unavailable" }, kind: "ENVIRONMENT_FAILURE" },
+    { id: "access", result: { status: "BLOCKED", output: "CONTROL_STATUS: BLOCKED_ACCESS" }, kind: "ACCESS_BLOCKED" },
+    { id: "execution", result: { status: "FAIL", exitCode: null, output: "spawn failed" }, kind: "EXECUTION_FAILURE" },
+    { id: "control", result: { status: "FAIL", exitCode: 1, output: "assertion failed" }, kind: "CONTROL_FAILURE" },
+    { id: "timeout", result: { status: "TIME_BUDGET_EXCEEDED", exitCode: null, output: "time budget exceeded" }, kind: "TIMEOUT" },
+  ];
+  const checks = cases.map(({ id }) => ({ id, dependencies: [] }));
+  const callbackResults = new Map();
+  const scheduled = await runChecksWithScheduler({
+    checks,
+    maxParallel: 1,
+    getDecision: () => ({ decision: "run", remainingSeconds: 30 }),
+    executeCheck: async (check) => cases.find((entry) => entry.id === check.id).result,
+    onResult: (check, result, state) => callbackResults.set(check.id, { ...result, state }),
+  });
+  for (const entry of cases) {
+    assert.equal(scheduled.results.get(entry.id).failureKind, entry.kind, entry.id);
+    assert.equal(callbackResults.get(entry.id).failureKind, entry.kind, entry.id);
+  }
+  const root = makeRepository();
+  try {
+    initializeGitFixture(root);
+    const candidateSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    const fingerprint = "d".repeat(64);
+    const controls = cases.map(({ id, kind }) => ({
+      id,
+      category: "fixture",
+      candidateScope: "WORKTREE",
+      configurationFingerprint: fingerprint,
+      state: callbackResults.get(id).state,
+      durationSeconds: 0,
+      failureKind: callbackResults.get(id).failureKind ?? kind,
+      diagnostic: summarizeValidationDiagnostic(callbackResults.get(id)),
+    }));
+    const reportLines = [];
+    printReport({
+      plan: { mode: "FULL", candidateScope: "WORKTREE", budgetSeconds: 30, deduplicated: [] },
+      elapsedSeconds: 1,
+      candidateFingerprint: fingerprint,
+      passed: [],
+      failed: cases.map(({ id, kind }) => `${id}: ${callbackResults.get(id).failureKind ?? kind}`),
+      blocked: [],
+      notRun: [],
+      timedOut: scheduled.timedOut,
+      reused: [],
+      preexisting: [],
+      cleanupError: null,
+      records: controls,
+      log: (line) => reportLines.push(String(line)),
+    });
+    for (const { id, kind } of cases) assert.ok(reportLines.includes(`- ${id}: ${kind}`));
+    writeFullValidationEvidence({
+      repositoryRoot: root,
+      candidateSha,
+      completionSha: candidateSha,
+      candidateFingerprint: fingerprint,
+      completionFingerprint: fingerprint,
+      plan: { mode: "FULL", candidateScope: "WORKTREE" },
+      failed: cases.map(({ id, kind }) => `${id}: ${kind}`),
+      controls,
+      verdict: "FAIL",
+    });
+    const evidence = JSON.parse(fs.readFileSync(
+      path.join(root, "artifacts", "validation", "full", `${candidateSha}.json`),
+      "utf8",
+    ));
+    assert.deepEqual(evidence.controls.map((control) => control.failureKind), cases.map(({ kind }) => kind));
   } finally {
     removeFixture(root);
   }
@@ -504,7 +637,7 @@ test("validation diagnostics are bounded, redacted, and failures keep their caus
     status: "FAIL",
     stderr: `api_key=${secret}\ncontact=private@example.invalid ${"x".repeat(5_000)}`,
   });
-  assert.ok(diagnostic.length <= 4_012);
+  assert.ok(diagnostic.length <= 4_000);
   assert.equal(diagnostic.includes(secret), false);
   assert.match(diagnostic, /TRUNCATED/);
   assert.equal(summarizeValidationDiagnostic({ status: "FAIL" }), "");

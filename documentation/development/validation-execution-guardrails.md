@@ -74,17 +74,26 @@ de main ne justifie aucune relance des commits dépassés ni attente de leurs ru
 intermédiaires. Les protections impératives de publication restent applicables.
 
 Le runner conserve pour chaque contrôle son verdict, sa portée, son empreinte de
-commande/configuration, sa durée et un diagnostic expurgé limité à 4 000
-caractères. Il revérifie l'empreinte du candidat avant chaque nouveau démarrage;
-après un changement, les contrôles en attente deviennent `NOT_RUN` et aucune
-attestation globale ne peut passer. Une preuve DEVELOPMENT n'est réutilisée que
+commande/configuration, sa durée, son `failureKind` classifié et un diagnostic
+expurgé de 4 000 caractères maximum, marqueur de troncature compris. Il surveille
+les fichiers du candidat ainsi que les métadonnées Git pendant chaque contrôle,
+revérifie son empreinte à la fin de chaque contrôle et avant le démarrage du
+suivant. Si une dérive est observée pendant un contrôle déjà lancé, ce contrôle
+est enregistré `BLOCKED / ATTESTATION_INVALIDATED`, jamais `PASS` réutilisable;
+les contrôles encore en attente deviennent `NOT_RUN`. Une dérive observée fait
+échouer l'attestation de cette exécution même si le contenu initial revient
+ensuite. Les preuves d'exécutions antérieures restent conservées et ne sont
+réutilisées que si leurs entrées restent compatibles. Une preuve DEVELOPMENT n'est réutilisée que
 si le candidat global, le scope, la commande, la configuration et l'environnement
 ont la même empreinte et si son verdict enregistré est `PASS`. Les empreintes de
 candidat actuelles ne décrivent pas les dépendances propres à chaque contrôle;
 une modification du candidat ne permet donc pas de réutiliser une preuve
 individuelle sur le nouveau candidat, même si le changement semble sans rapport.
-Les contrôles enregistrés `FAIL`, `BLOCKED`, `NOT_RUN` ou sans diagnostic restent
-visibles pour la reprise, mais ne sont jamais traités comme preuve réussie.
+Les causes sont propagées jusqu'au rapport et aux artefacts sous `failureKind`,
+notamment `ENVIRONMENT_FAILURE`, `ACCESS_BLOCKED`, `TIMEOUT`,
+`EXECUTION_FAILURE`, `CONTROL_FAILURE` et `ATTESTATION_INVALIDATED`. Les contrôles
+enregistrés `FAIL`, `BLOCKED`, `NOT_RUN` ou sans diagnostic restent visibles pour
+la reprise, mais ne sont jamais traités comme preuve réussie.
 
 ## Avant chaque exécution
 

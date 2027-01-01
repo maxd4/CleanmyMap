@@ -14,6 +14,7 @@ import {
   getCandidateSha,
   getWorktreeCandidateFiles,
   removePathWithRetry,
+  writeDevelopmentValidationEvidence,
   writeFullValidationEvidence,
   verifyCiCheckoutCandidate,
 } from "./validation-evidence.mjs";
@@ -630,7 +631,7 @@ test("exact coverage identity rejects a single failed Git inventory command", ()
   }
 });
 
-test("FULL evidence retains bounded redacted per-control diagnostics without upgrading a partial result", () => {
+test("FULL evidence stores short and truncated diagnostics under the total bound and redacts secrets and email", () => {
   const root = makeRoot();
   const secret = "validation-secret-sentinel";
   const fingerprint = "b".repeat(64);
@@ -650,7 +651,16 @@ test("FULL evidence retains bounded redacted per-control diagnostics without upg
         state: "FAIL",
         durationSeconds: 1.25,
         failureKind: "CONTROL_FAILURE",
-        diagnostic: `api_key=${secret}\n${"x".repeat(5_000)}`,
+        diagnostic: `api_key=${secret}\ncontact=private@example.invalid ${"x".repeat(5_000)}`,
+      }, {
+        id: "short-check",
+        category: "security",
+        candidateScope: "WORKTREE",
+        configurationFingerprint: fingerprint,
+        state: "FAIL",
+        durationSeconds: 0.1,
+        failureKind: "ENVIRONMENT_FAILURE",
+        diagnostic: `api_key=${secret}\ncontact=private@example.invalid`,
       }],
       failed: ["security-check"],
       verdict: "FAIL",
@@ -661,6 +671,40 @@ test("FULL evidence retains bounded redacted per-control diagnostics without upg
     assert.equal(evidence.controls[0].configurationFingerprint, fingerprint);
     assert.equal(evidence.controls[0].diagnostic.includes(secret), false);
     assert.ok(evidence.controls[0].diagnostic.length <= 4_000);
+    assert.equal(evidence.controls[0].diagnostic.includes("private@example.invalid"), false);
+    assert.match(evidence.controls[0].diagnostic, /…\[TRUNCATED\]$/);
+    assert.ok(evidence.controls[1].diagnostic.length <= 4_000);
+    assert.doesNotMatch(evidence.controls[1].diagnostic, /validation-secret-sentinel|private@example\.invalid|TRUNCATED/);
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("DEVELOPMENT evidence bounds short and truncated diagnostics and redacts secrets and email", () => {
+  const root = makeRoot();
+  const secret = "development-secret-sentinel";
+  const fingerprint = "c".repeat(64);
+  try {
+    writeDevelopmentValidationEvidence({
+      repositoryRoot: root,
+      candidateFingerprint: fingerprint,
+      entries: new Map([
+        ["short", { checkId: "short", verdict: "FAIL", diagnostic: `api_key=${secret} private@example.invalid` }],
+        ["long", { checkId: "long", verdict: "FAIL", diagnostic: `password=${secret}\nprivate@example.invalid ${"x".repeat(5_000)}` }],
+      ]),
+    });
+    const evidence = JSON.parse(fs.readFileSync(
+      path.join(root, "artifacts", "validation", "mode-evidence", `${fingerprint}.json`),
+      "utf8",
+    ));
+    const short = evidence.entries.short.diagnostic;
+    const long = evidence.entries.long.diagnostic;
+    assert.ok(short.length <= 4_000);
+    assert.ok(long.length <= 4_000);
+    assert.doesNotMatch(short, /development-secret-sentinel|private@example\.invalid/);
+    assert.doesNotMatch(long, /development-secret-sentinel|private@example\.invalid/);
+    assert.doesNotMatch(short, /TRUNCATED/);
+    assert.match(long, /…\[TRUNCATED\]$/);
   } finally {
     removePathWithRetry(root, { recursive: true });
   }

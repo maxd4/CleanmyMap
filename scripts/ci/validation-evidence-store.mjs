@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
+import { boundValidationDiagnostic } from "./run-validation-mode-support.mjs";
 import { resolvePathWithinRoot } from "./safe-paths.mjs";
 import {
   DEPLOY_VALIDATION_EVIDENCE_RELATIVE_ROOT,
@@ -16,6 +17,13 @@ const COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const WINDOWS_CLEANUP_RETRIES = 5;
 const WINDOWS_CLEANUP_RETRY_DELAY_MS = 50;
 const TRANSIENT_CLEANUP_ERRORS = new Set(["EBUSY", "ENOTEMPTY", "EPERM"]);
+const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+
+function sanitizeStoredDiagnostic(value) {
+  return boundValidationDiagnostic(
+    redactDiagnosticSecrets(value).replace(EMAIL_PATTERN, "[REDACTED_EMAIL]"),
+  );
+}
 
 function evidenceRoot(repositoryRoot) {
   return resolvePathWithinRoot(repositoryRoot, VALIDATION_EVIDENCE_RELATIVE_ROOT, { label: "validation evidence" });
@@ -226,7 +234,7 @@ export function writeFullValidationEvidence({
         state: String(control.state ?? "NOT_RUN").slice(0, 40),
         durationSeconds: Number.isFinite(Number(control.durationSeconds)) ? Number(control.durationSeconds) : 0,
         failureKind: String(control.failureKind ?? "").slice(0, 80),
-        diagnostic: redactDiagnosticSecrets(String(control.diagnostic ?? "")).slice(0, 4_000),
+        diagnostic: sanitizeStoredDiagnostic(control.diagnostic),
       })),
       verdict,
       releaseReady: checkoutStable
@@ -378,7 +386,11 @@ export function writeDevelopmentValidationEvidence({
 } = {}) {
   const root = evidenceRoot(repositoryRoot);
   fs.mkdirSync(root, { recursive: true });
-  const serialized = entries instanceof Map ? Object.fromEntries(entries) : entries;
+  const rawEntries = entries instanceof Map ? Object.fromEntries(entries) : entries;
+  const serialized = Object.fromEntries(Object.entries(rawEntries ?? {}).map(([key, entry]) => [key, {
+    ...entry,
+    diagnostic: sanitizeStoredDiagnostic(entry?.diagnostic),
+  }]));
   fs.writeFileSync(
     evidencePath(repositoryRoot, candidateFingerprint),
     `${JSON.stringify({
