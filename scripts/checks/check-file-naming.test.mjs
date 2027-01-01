@@ -86,6 +86,22 @@ test("the scanner reads only Git-tracked files", (t) => {
   assert.equal(result.trackedFiles.includes("src/NewFeature.ts"), false);
 });
 
+test("the scanner ignores tracked paths deleted from the current worktree", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-file-naming-deleted-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  writeFile(root, "src/legacyFeature.ts");
+  const baselinePath = path.join(root, "baseline.json");
+  fs.writeFileSync(baselinePath, JSON.stringify(fixtureBaseline()));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  execFileSync("git", ["add", "--", "src/legacyFeature.ts", "baseline.json"], { cwd: root });
+  execFileSync("git", ["-c", "user.name=Codex test", "-c", "user.email=codex-test", "commit", "-qm", "fixture"], { cwd: root });
+  fs.rmSync(path.join(root, "src/legacyFeature.ts"));
+
+  const result = runNamingCheck({ root, baselinePath });
+  assert.deepEqual(result.newViolations, []);
+  assert.equal(result.trackedFiles.includes("src/legacyFeature.ts"), false);
+});
+
 test("test support is not executable while real tests keep the suffix contract", () => {
   const result = findNamingViolations([
     "tests/my-feature.test.ts",

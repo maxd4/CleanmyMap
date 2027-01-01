@@ -33,7 +33,7 @@ export const CONTRACT_MARKERS = new Map([
 ]);
 
 export const MULTISESSION_PROOFS = new Map([
-  ["apps/web/supabase/tests/profiles-handle-concurrency.mjs", /EXECUTED_DB_CONTRACT: profiles\.handle authenticated two-session uniqueness race preserved both profile identities\./],
+  ["apps/web/supabase/tests/profiles-handle-concurrency.test.mjs", /EXECUTED_DB_CONTRACT: profiles\.handle authenticated two-session uniqueness race preserved both profile identities\./],
   ["e2e/ai-beneficiary-resolution-concurrency.mjs", /AI beneficiary resolution PostgreSQL serialization and revocation passed\./],
   ["e2e/environmental-goal-allocation-concurrency.mjs", /Environmental goal allocation concurrent balance conservation passed\./],
   ["e2e/collection-part-distribution-concurrency.mjs", /Collection distribution two-session revision conflict and conservation passed\./],

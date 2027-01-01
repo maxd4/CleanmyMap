@@ -99,7 +99,7 @@ export function isPureDocumentationFile(filePath) {
 function isSqlProofTargetFile(filePath) {
   const file = normalizePath(filePath);
   return (
-    (file.startsWith("apps/web/supabase/tests/") && (file.endsWith(".sql") || file.endsWith("-concurrency.mjs"))) ||
+    (file.startsWith("apps/web/supabase/tests/") && (file.endsWith(".sql") || file.endsWith("-concurrency.mjs") || file.endsWith("-concurrency.test.mjs"))) ||
     /^e2e\/[^/]+\.sql$/.test(file) ||
     /^e2e\/[^/]+-concurrency\.mjs$/.test(file) ||
     file === "e2e/security-02-two-sessions.mjs"

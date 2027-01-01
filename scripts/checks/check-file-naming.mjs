@@ -267,6 +267,7 @@ export function validateNaming({ trackedFiles, baseline }) {
 export function listTrackedFiles(root = repositoryRoot, { normalize = true } = {}) {
   return execFileSync(gitExecutable(), ["ls-files", "-z", "--"], { cwd: root })
     .toString("utf8").split("\0").filter(Boolean)
+    .filter((file) => fs.existsSync(path.join(root, file)))
     .map((file) => normalize ? normalizePath(file) : file)
     .sort((left, right) => left.localeCompare(right, "en"));
 }

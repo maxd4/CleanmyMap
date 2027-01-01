@@ -12,7 +12,7 @@ import {
 } from './run-supabase-sql-proof.test-support.mjs';
 
 const expectedMultiSession = [
-  "apps/web/supabase/tests/profiles-handle-concurrency.mjs",
+  "apps/web/supabase/tests/profiles-handle-concurrency.test.mjs",
   "e2e/action-attendance-composition-concurrency.mjs",
   "e2e/action-attendance-registry-concurrency.mjs",
   "e2e/action-attendance-teams-concurrency.mjs",

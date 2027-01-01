@@ -49,13 +49,13 @@ test("profile handle two-session proof is selected as SQL without selecting brow
   const plan = planE2eAndSql({
     eventName: "push",
     validationMode: "DEVELOPMENT",
-    changedFiles: ["apps/web/supabase/tests/profiles-handle-concurrency.mjs"],
+    changedFiles: ["apps/web/supabase/tests/profiles-handle-concurrency.test.mjs"],
     now: "2026-12-29T12:00:00Z",
   });
   assert.equal(plan.sql_should_run, true);
   assert.equal(plan.e2e_should_run, false);
   assert.equal(plan.run_persistent_e2e, false);
-  assert.equal(plan.sql_proof_targets, "apps/web/supabase/tests/profiles-handle-concurrency.mjs");
+  assert.equal(plan.sql_proof_targets, "apps/web/supabase/tests/profiles-handle-concurrency.test.mjs");
 });
 
 test("SPOGOMI helper changes retain business integration and leave browser suspension separate", () => {

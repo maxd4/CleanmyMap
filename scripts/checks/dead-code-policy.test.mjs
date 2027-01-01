@@ -31,9 +31,9 @@ test("Knip classifies externally provisioned validation binaries by their owning
   assert.match(fs.readFileSync(new URL("../performance/run-k6-uptime.mjs", import.meta.url), "utf8"), /spawn\("k6"/);
   assert.ok(config.workspaces["apps/web"].ignoreIssues["src/lib/actions/unified-source/index.ts"].includes("types"));
   assert.match(fs.readFileSync(new URL("./check-9c-public-facades.mjs", import.meta.url), "utf8"), /"UnifiedSourceHealth"/);
-  assert.ok(config.workspaces["apps/web"].entry.includes("supabase/tests/profiles-handle-concurrency.mjs"));
+  assert.ok(config.workspaces["apps/web"].entry.includes("supabase/tests/profiles-handle-concurrency.test.mjs"));
   const sqlProofConfig = fs.readFileSync(new URL("../ci/run-supabase-sql-proof-config.mjs", import.meta.url), "utf8");
-  assert.match(sqlProofConfig, /\["apps\/web\/supabase\/tests\/profiles-handle-concurrency\.mjs",\s*\/EXECUTED_DB_CONTRACT:/);
+  assert.match(sqlProofConfig, /\["apps\/web\/supabase\/tests\/profiles-handle-concurrency\.test\.mjs",\s*\/EXECUTED_DB_CONTRACT:/);
   assert.ok(config.workspaces["apps/web"].entry.includes("vitest.server-only.ts"));
   assert.match(fs.readFileSync(new URL("../../apps/web/vitest.config.mts", import.meta.url), "utf8"), /"server-only": path\.resolve\(import\.meta\.dirname, "vitest\.server-only\.ts"\)/);
 });
