@@ -19,6 +19,7 @@ import {
   verifyCiCheckoutCandidate,
 } from "./validation-evidence.mjs";
 import { gitExecutable } from "./git-executable.mjs";
+import { readFullValidationEvidence } from "./run-validation-mode.test-support.mjs";
 
 const candidateSha = "a".repeat(40);
 
@@ -665,7 +666,7 @@ test("FULL evidence stores short and truncated diagnostics under the total bound
       failed: ["security-check"],
       verdict: "FAIL",
     });
-    const evidence = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "validation", "full", `${candidateSha}.json`), "utf8"));
+    const evidence = readFullValidationEvidence(root, candidateSha);
     assert.equal(evidence.releaseReady, false);
     assert.equal(evidence.controls[0].state, "FAIL");
     assert.equal(evidence.controls[0].configurationFingerprint, fingerprint);

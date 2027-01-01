@@ -6,7 +6,7 @@ import {
   initializeGitFixture, makeRepository,
   os, parseArgs,
   path, readFixtureIdentity,
-  removeFixture, removePathWithRetry,
+  readFullValidationEvidence, removeFixture, removePathWithRetry,
   resolveValidationCommand, resolveWindowsSystemExecutable,
   runCheck, runValidationMode,
   runChecksWithScheduler,
@@ -478,10 +478,7 @@ test("FULL fails without rerunning when HEAD advances during validation", async 
     assert.equal(checksStarted, 1, "pending controls stop as soon as the candidate fingerprint changes");
     const completionSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
     assert.notEqual(completionSha, candidateSha);
-    const evidence = JSON.parse(fs.readFileSync(
-      path.join(root, "artifacts", "validation", "full", `${candidateSha}.json`),
-      "utf8",
-    ));
+    const evidence = readFullValidationEvidence(root, candidateSha);
     assert.equal(evidence.candidateSha, candidateSha);
     assert.equal(evidence.completionSha, completionSha);
     assert.notEqual(evidence.completionFingerprint, evidence.candidateFingerprint);

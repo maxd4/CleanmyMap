@@ -335,6 +335,53 @@ function canStartCheck(check, activeChecks) {
   return activeChecks.every((active) => active.parallelizable !== false && !resourcesConflict(active, check));
 }
 
+function getDependencyState(check, states) {
+  const dependencies = check.dependencies ?? [];
+  if (dependencies.some((id) => ["FAIL", "BLOCKED", "NOT_RUN"].includes(states.get(id)))) return "BLOCKED";
+  if (dependencies.some((id) => !isTerminalState(states.get(id)))) return "PENDING";
+  return "READY";
+}
+
+async function settleScheduledCheck({ check, result, shouldNormalize, normalizeResult, results, states, onResult }) {
+  const effectiveResult = shouldNormalize && normalizeResult ? await normalizeResult(check, result) : result;
+  const classification = classifyValidationResult(effectiveResult);
+  const normalizedResult = {
+    ...effectiveResult,
+    state: classification.state,
+    controlStatus: classification.controlStatus,
+    failureKind: classification.failureKind ?? effectiveResult.failureKind ?? null,
+  };
+  results.set(check.id, normalizedResult);
+  states.set(check.id, classification.state);
+  onResult?.(check, normalizedResult, classification.state);
+}
+
+async function startPendingChecks({ checks, states, active, maxParallel, timedOut, getDecision, onStart,
+  executeCheck, results, onResult }) {
+  for (const check of checks) {
+    if (states.get(check.id) !== "PENDING" || active.size >= maxParallel || timedOut) continue;
+    const dependency = getDependencyState(check, states);
+    if (dependency === "BLOCKED") {
+      await settleScheduledCheck({ check, result: { status: "BLOCKED", reason: "dépendance non réussie" }, results, states, onResult });
+      continue;
+    }
+    if (dependency !== "READY" || !canStartCheck(check, [...active.values()].map((entry) => entry.check))) continue;
+    const decision = getDecision(check);
+    if (decision.decision === "skip") {
+      await settleScheduledCheck({ check, result: { status: "NOT_RUN", reason: decision.status }, results, states, onResult });
+      continue;
+    }
+    states.set(check.id, "RUNNING");
+    const checkStartedAt = performance.now();
+    onStart?.(check, { startedAt: checkStartedAt, elapsedSeconds: 0 });
+    const promise = Promise.resolve()
+      .then(() => executeCheck(check, decision.remainingSeconds))
+      .then((result) => ({ check, result }))
+      .catch((error) => ({ check, result: { status: "FAIL", exitCode: null, error, output: String(error) } }));
+    active.set(check.id, { check, promise });
+  }
+}
+
 export async function runChecksWithScheduler({
   checks,
   maxParallel = 2,
@@ -356,68 +403,35 @@ export async function runChecksWithScheduler({
   const active = new Map();
   let timedOut = false;
 
-  const dependencyState = (check) => {
-    const dependencies = check.dependencies ?? [];
-    if (dependencies.some((id) => states.get(id) === "FAIL" || states.get(id) === "BLOCKED" || states.get(id) === "NOT_RUN")) {
-      return "BLOCKED";
-    }
-    if (dependencies.some((id) => !isTerminalState(states.get(id)))) return "PENDING";
-    return "READY";
-  };
-
-  const settle = async (check, result, shouldNormalize = false) => {
-    const effectiveResult = shouldNormalize && normalizeResult
-      ? await normalizeResult(check, result)
-      : result;
-    const classification = classifyValidationResult(effectiveResult);
-    const normalizedResult = {
-      ...effectiveResult,
-      state: classification.state,
-      controlStatus: classification.controlStatus,
-      failureKind: classification.failureKind ?? effectiveResult.failureKind ?? null,
-    };
-    results.set(check.id, normalizedResult);
-    states.set(check.id, classification.state);
-    onResult?.(check, normalizedResult, classification.state);
-  };
-
   while (active.size > 0 || [...states.values()].some((state) => state === "PENDING")) {
-    for (const check of checks) {
-      if (states.get(check.id) !== "PENDING" || active.size >= maxParallel || timedOut) continue;
-      const dependency = dependencyState(check);
-      if (dependency === "BLOCKED") {
-        await settle(check, { status: "BLOCKED", reason: "dépendance non réussie" });
-        continue;
-      }
-      if (dependency !== "READY" || !canStartCheck(check, [...active.values()].map((entry) => entry.check))) continue;
-      const decision = getDecision(check);
-      if (decision.decision === "skip") {
-        await settle(check, { status: "NOT_RUN", reason: decision.status });
-        continue;
-      }
-      states.set(check.id, "RUNNING");
-      const checkStartedAt = performance.now();
-      onStart?.(check, { startedAt: checkStartedAt, elapsedSeconds: 0 });
-      const promise = Promise.resolve()
-        .then(() => executeCheck(check, decision.remainingSeconds))
-        .then((result) => ({ check, result }))
-        .catch((error) => ({ check, result: { status: "FAIL", exitCode: null, error, output: String(error) } }));
-      active.set(check.id, { check, promise });
-    }
+    await startPendingChecks({ checks, states, active, maxParallel, timedOut, getDecision, onStart,
+      executeCheck, results, onResult });
 
     if (active.size === 0) {
       const pending = checks.filter((check) => states.get(check.id) === "PENDING");
-      for (const check of pending) await settle(check, { status: "BLOCKED", reason: "dépendances cycliques ou ordonnanceur bloqué" });
+      for (const check of pending) {
+        await settleScheduledCheck({
+          check,
+          result: { status: "BLOCKED", reason: "dépendances cycliques ou ordonnanceur bloqué" },
+          results,
+          states,
+          onResult,
+        });
+      }
       break;
     }
 
     const settled = await Promise.race([...active.values()].map((entry) => entry.promise));
     active.delete(settled.check.id);
-    await settle(settled.check, settled.result, true);
+    await settleScheduledCheck({
+      check: settled.check, result: settled.result, shouldNormalize: true, normalizeResult, results, states, onResult,
+    });
     if (settled.result.status === "TIME_BUDGET_EXCEEDED") {
       timedOut = true;
       for (const check of checks) {
-        if (states.get(check.id) === "PENDING") await settle(check, { status: "NOT_RUN", reason: "NOT_RUN_TIME_BUDGET" });
+        if (states.get(check.id) === "PENDING") {
+          await settleScheduledCheck({ check, result: { status: "NOT_RUN", reason: "NOT_RUN_TIME_BUDGET" }, results, states, onResult });
+        }
       }
     }
   }
@@ -425,7 +439,9 @@ export async function runChecksWithScheduler({
   while (active.size > 0) {
     const settled = await Promise.race([...active.values()].map((entry) => entry.promise));
     active.delete(settled.check.id);
-    await settle(settled.check, settled.result, true);
+    await settleScheduledCheck({
+      check: settled.check, result: settled.result, shouldNormalize: true, normalizeResult, results, states, onResult,
+    });
   }
   return { states, results, timedOut };
 }

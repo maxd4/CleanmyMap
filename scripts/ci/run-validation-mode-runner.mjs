@@ -17,7 +17,7 @@ import { parseArgs, getCandidateFiles, createProgressReporter, runCheck, runChec
 import { evaluateCompletionState } from "./run-validation-mode-completion.mjs";
 import { writeModeValidationEvidence } from "./run-validation-mode-evidence.mjs";
 
-function createCandidateDriftMonitor({ repositoryRoot, candidateFiles, candidateScope }) {
+function createCandidateDriftMonitor({ repositoryRoot, candidateFiles, candidateScope, candidateSha }) {
   let driftObserved = false;
   const watchedDirectories = new Map();
   const watchers = [];
@@ -42,22 +42,24 @@ function createCandidateDriftMonitor({ repositoryRoot, candidateFiles, candidate
     }
   }
 
-  try {
-    const gitPath = (name) => {
-      const value = execFileSync(gitExecutable(), ["rev-parse", "--git-path", name], {
-        cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
-      }).trim();
-      addTarget(path.isAbsolute(value) ? value : path.resolve(repositoryRoot, value));
-    };
-    for (const name of ["HEAD", "index", "index.lock", "packed-refs"]) gitPath(name);
+  if (candidateSha !== "NO_GIT_HEAD") {
     try {
-      const headReference = execFileSync(gitExecutable(), ["symbolic-ref", "--quiet", "HEAD"], {
-        cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
-      }).trim();
-      if (headReference) gitPath(headReference);
-    } catch { /* Detached HEAD changes are observed through the git HEAD file. */ }
-  } catch {
-    driftObserved = true;
+      const gitPath = (name) => {
+        const value = execFileSync(gitExecutable(), ["rev-parse", "--git-path", name], {
+          cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+        }).trim();
+        addTarget(path.isAbsolute(value) ? value : path.resolve(repositoryRoot, value));
+      };
+      for (const name of ["HEAD", "index", "index.lock", "packed-refs"]) gitPath(name);
+      try {
+        const headReference = execFileSync(gitExecutable(), ["symbolic-ref", "--quiet", "HEAD"], {
+          cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+        }).trim();
+        if (headReference) gitPath(headReference);
+      } catch { /* Detached HEAD changes are observed through the git HEAD file. */ }
+    } catch {
+      driftObserved = true;
+    }
   }
 
   for (const [directory, names] of watchedDirectories) {
@@ -248,6 +250,7 @@ async function runValidationModeAttempt(
       repositoryRoot: candidateContentRoot,
       candidateFiles: validationFiles,
       candidateScope: effectiveOptions.candidateScope,
+      candidateSha,
     });
     candidateChangedDuringValidation = candidateDriftMonitor.driftObserved;
 

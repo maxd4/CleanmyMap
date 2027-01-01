@@ -40,6 +40,11 @@ export function removeFixture(root) {
   removePathWithRetry(root, { recursive: true });
 }
 
+export function readFullValidationEvidence(root, candidateSha) {
+  const file = path.join(root, "artifacts", "validation", "full", `${candidateSha}.json`);
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
 function initializeFixtureGitRepository(root, {
   initArgs = [],
   environment = process.env,
