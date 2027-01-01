@@ -464,7 +464,7 @@ const createActionContractSchema = z.object({
     volunteerParticipation: volunteerParticipationSchema,
     volunteersCount: z.number().int().min(0).max(500).optional(),
     collectorsCount: z.number().int().min(0).max(500).nullable().optional(),
-    collectionAttributionVersion: z.literal("collectors-v1").optional(),
+    collectionAttributionVersion: z.enum(["collectors-v1"]).nullable().optional(),
     collectorsCountProvenance: z.enum(["participant_total_default", "user_confirmed", "user_unknown", "historical_default_accepted"]).optional(),
     durationMinutes: z.number().int().min(0).max(24 * 60).optional(),
     notes: z.string().max(1000).refine(

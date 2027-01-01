@@ -142,6 +142,21 @@ describe("POST /api/actions — création standard et pré-action", () => {
     expect(createActionMock).not.toHaveBeenCalled();
   });
 
+  it("rejects an invalid collection attribution version before persistence", async () => {
+    const payload = buildSubmitPayload();
+    const response = await postSubmitPayload({
+      ...payload,
+      metadata: {
+        ...payload.metadata,
+        collectionAttributionVersion: "collectors-v2",
+      },
+    });
+
+    expect(response.status).toBe(422);
+    expect(createActionMock).not.toHaveBeenCalled();
+    expect(resolveActionOrganizersMock).not.toHaveBeenCalled();
+  }, 15000);
+
   it.each([
     {
       label: "sans compte ni option d'attente",
