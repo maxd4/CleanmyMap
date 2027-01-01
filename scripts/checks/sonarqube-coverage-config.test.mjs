@@ -70,6 +70,31 @@ test("the workflow runs four independent producers and validates only successful
   assert.match(step(preparation.steps, "Preserve producer and validator failures").run, /exit 1/);
 });
 
+test("manual SonarQube dispatch skips coverage by default and always launches analysis", () => {
+  const parsed = workflow();
+  const input = parsed.on.workflow_dispatch.inputs.include_coverage;
+  const preparation = parsed.jobs["coverage-preparation"];
+  const analysis = parsed.jobs.sonarqube;
+
+  assert.deepEqual(input, {
+    description: "Include coverage reports in the SonarQube analysis",
+    type: "boolean",
+    default: false,
+    required: false,
+  });
+  assert.equal(preparation.if, "${{ inputs.include_coverage == true }}");
+  assert.equal(input.default, false);
+  assert.match(preparation.if, /inputs\.include_coverage == true/);
+  assert.equal(analysis.needs, "coverage-preparation");
+  assert.equal(analysis.if, "${{ always() && !cancelled() }}");
+
+  const commands = Object.fromEntries(preparation.strategy.matrix.include.map(({ scope, command }) => [scope, command]));
+  assert.match(commands.web, /--measure/);
+  assert.match(commands.mobile, /run mobile:coverage -- --measure && node scripts\/checks\/check-coverage\.mjs --scope=mobile/);
+  assert.match(commands.node, /test:coverage:node -- --measure/);
+  assert.match(commands.python, /test:coverage:python -- --measure/);
+});
+
 test("the canonical analysis job scans with partial coverage and finalizes independent statuses", () => {
   const parsed = workflow();
   const analysis = parsed.jobs.sonarqube;

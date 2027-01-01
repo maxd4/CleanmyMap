@@ -2,6 +2,12 @@ name: SonarQube Cloud manual analysis
 
 on:
   workflow_dispatch:
+    inputs:
+      include_coverage:
+        description: Include coverage reports in the SonarQube analysis
+        type: boolean
+        default: false
+        required: false
 
 permissions: {}
 
@@ -11,6 +17,7 @@ concurrency:
 
 jobs:
   coverage-preparation:
+    if: ${{ inputs.include_coverage == true }}
     name: Prepare ${{ matrix.scope }} coverage
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -22,16 +29,16 @@ jobs:
         include:
           - scope: web
             runtime: node
-            command: npm run test:coverage -- --base-ref=${{ github.sha }}
+            command: npm run test:coverage -- --base-ref=${{ github.sha }} --measure
           - scope: mobile
             runtime: node
-            command: npm run quality:mobile-coverage
+            command: npm run mobile:coverage -- --measure && node scripts/checks/check-coverage.mjs --scope=mobile
           - scope: node
             runtime: node
-            command: npm run test:coverage:node
+            command: npm run test:coverage:node -- --measure
           - scope: python
             runtime: python
-            command: npm run test:coverage:python
+            command: npm run test:coverage:python -- --measure
 
     steps:
       - name: Checkout selected commit
