@@ -1040,8 +1040,12 @@ chaînes de méthodes et expressions multilignes ne deviennent pas des maillons 
 les retours de chaînes ou constantes métier ne sont pas assimilés à du vide,
 et un constructeur à propriétés de paramètre n’est pas considéré vide.
 Les no-op documentés et les valeurs par défaut de React Context restent
-exclus. `integrations.consumers` précise que le comptage est limité au même
-fichier source.
+exclus. `SINGLE_USE_TRIVIAL_HELPER` écarte les composants React locaux en
+PascalCase dans les fichiers TSX, les hooks `useX` dans les fichiers TS/TSX,
+les helpers de formatage, d’icône et de libellé UI, ainsi que les gardes et
+assertions métier. Sa confiance reste `medium` pour un corps à une instruction
+et passe à `low` pour deux ou trois instructions. `integrations.consumers`
+précise que le comptage est limité au même fichier source.
 
 Décision de politique : conserver l’audit de complexité maximale; ne pas
 introduire de complexité minimale obligatoire; envisager un ratchet bloquant

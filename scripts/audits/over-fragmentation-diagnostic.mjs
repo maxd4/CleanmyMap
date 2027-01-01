@@ -121,6 +121,29 @@ function namedDomainExclusion(name) {
   return null;
 }
 
+function singleUseTrivialExclusion(record) {
+  const { file, name, node } = record;
+  if (/\.(?:ts|tsx)$/i.test(file) && /^use[A-Z]/.test(name)) return "React hook";
+  if (/\.tsx$/i.test(file) && /^[A-Z]/.test(name) && containsJsx(node)) return "local React component";
+  if (/^(?:format|create[A-Z].*Icon)/.test(name) || /(?:Label|Copy)$/.test(name) || /^formatted/i.test(name)) return "UI formatting, icon, or label helper";
+  if (/^(?:assert|ensure|require|throw)/i.test(name)) return "domain guard or assertion";
+  return null;
+}
+
+function containsJsx(node) {
+  let found = false;
+  const visit = (current) => {
+    if (found || (current !== node && ts.isFunctionLike(current))) return;
+    if (ts.isJsxElement(current) || ts.isJsxSelfClosingElement(current) || ts.isJsxFragment(current)) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(current, visit);
+  };
+  visit(node);
+  return found;
+}
+
 function exportedNames(sourceFile) {
   const names = new Set();
   for (const statement of sourceFile.statements) {
@@ -269,8 +292,8 @@ function rulesFor(record, { config, knipFindings, incomingForwarders, chain, exc
   if (record.call?.forwards && record.consumers < 2 && !record.returnedByHook && !usesIntlFormatting) {
     rules.push(["TRIVIAL_WRAPPER", "transmet ses paramètres et son résultat sans transformation", "high"]);
   }
-  if (!usesIntlFormatting && record.complexity.cyclomatic <= config.singleUseMaxCyclomatic && record.instructionCount <= config.singleUseMaxStatements && record.consumers === 1) {
-    rules.push(["SINGLE_USE_TRIVIAL_HELPER", "fonction triviale avec un seul consommateur interne", "medium"]);
+  if (!singleUseTrivialExclusion(record) && !usesIntlFormatting && record.complexity.cyclomatic <= config.singleUseMaxCyclomatic && record.instructionCount <= config.singleUseMaxStatements && record.consumers === 1) {
+    rules.push(["SINGLE_USE_TRIVIAL_HELPER", "fonction triviale avec un seul consommateur interne", record.instructionCount === 1 ? "medium" : "low"]);
   }
   const forwarding = forwardingChainRule(record, config, incomingForwarders, chain);
   if (forwarding) rules.push(forwarding);

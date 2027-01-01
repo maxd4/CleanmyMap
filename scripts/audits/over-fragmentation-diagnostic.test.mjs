@@ -19,6 +19,34 @@ test("detects a single-use trivial helper, preserving named business predicates"
   assert.equal(find(report, "TRIVIAL_WRAPPER", "isExpired"), undefined);
 });
 
+test("calibrates single-use helpers around UI contracts, guards, and instruction count", () => {
+  const report = analyzeSources(new Map([
+    ["apps/web/src/components/example.tsx", `
+      function InvitationCard() { return <article>Invite</article>; }
+      function createClusterIcon(value) { return makeIcon(value); }
+      function campaignStateLabel(value) { return labelFor(value); }
+      function preparedCopy(value) { return copyFor(value); }
+      function formatCampaign(value) { return String(value); }
+      function assertValidRange(value) { return ensureRange(value); }
+      function twoInstructions(value) { const result = normalize(value); return result; }
+      function threeInstructions(value) { const first = normalize(value); const result = enrich(first); return result; }
+      function oneInstruction(value) { return normalize(value); }
+      function caller(value) { return InvitationCard() + createClusterIcon(value) + campaignStateLabel(value) + preparedCopy(value) + formatCampaign(value) + assertValidRange(value) + twoInstructions(value) + threeInstructions(value) + oneInstruction(value); }
+    `],
+    ["apps/web/src/example.controller.ts", `
+      function useControllerValue(value) { return normalize(value); }
+      function controllerCaller(value) { return useControllerValue(value); }
+    `],
+  ]));
+
+  for (const name of ["InvitationCard", "useControllerValue", "createClusterIcon", "campaignStateLabel", "preparedCopy", "formatCampaign", "assertValidRange"]) {
+    assert.equal(find(report, "SINGLE_USE_TRIVIAL_HELPER", name), undefined, name);
+  }
+  assert.equal(find(report, "SINGLE_USE_TRIVIAL_HELPER", "twoInstructions")?.confidence, "low");
+  assert.equal(find(report, "SINGLE_USE_TRIVIAL_HELPER", "threeInstructions")?.confidence, "low");
+  assert.equal(find(report, "SINGLE_USE_TRIVIAL_HELPER", "oneInstruction")?.confidence, "medium");
+});
+
 test("detects one complete three-delegation forwarding chain", () => {
   const report = analyzeSources(new Map([["apps/web/src/data.ts", `
     function loadActions(id) { return fetchActions(id); }
