@@ -22,6 +22,7 @@ export type GeoPoint = {
 };
 
 const MAP_VIEWPORT_FALLBACK_CANDIDATE_LIMIT = 4;
+export const MAP_VIEWPORT_FALLBACK_GEOCODING_TIMEOUT_MS = 2_500;
 
 function toRadians(value: number): number {
   return (value * Math.PI) / 180;
@@ -103,11 +104,18 @@ async function geocodeTerritoryLabel(label: string, countryCode: string): Promis
     return null;
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () => controller.abort(),
+    MAP_VIEWPORT_FALLBACK_GEOCODING_TIMEOUT_MS,
+  );
+
   try {
     const response = await fetch(url, {
       headers: {
         Accept: "application/json",
       },
+      signal: controller.signal,
     });
 
     if (!response.ok) {
@@ -132,6 +140,8 @@ async function geocodeTerritoryLabel(label: string, countryCode: string): Promis
     return null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
