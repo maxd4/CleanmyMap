@@ -24,12 +24,12 @@ select set_config('request.jwt.claim.role', 'service_role', true);
 reset role;
 set local role postgres;
 
-select lives_ok($$insert into public.actions (id, created_by_clerk_id, action_date, location_label, status) values
-  ('a1000000-0000-4000-8000-000000000001', 'chat-fixture-owner', current_date, 'Synthetic chat event one', 'pending'),
-  ('a1000000-0000-4000-8000-000000000002', 'chat-fixture-owner', current_date, 'Synthetic chat event two', 'pending'),
-  ('a1000000-0000-4000-8000-000000000003', 'chat-fixture-owner', current_date, 'Synthetic draft event', 'pending'),
-  ('a1000000-0000-4000-8000-000000000004', 'chat-fixture-owner', current_date, 'Synthetic cancelled event', 'pending'),
-  ('a1000000-0000-4000-8000-000000000005', 'chat-fixture-owner', current_date, 'Synthetic archived event', 'pending')$$,
+select lives_ok($$insert into public.actions (id, created_by_clerk_id, action_date, location_label, status, volunteers_count) values
+  ('a1000000-0000-4000-8000-000000000001', 'chat-fixture-owner', current_date, 'Synthetic chat event one', 'pending', 1),
+  ('a1000000-0000-4000-8000-000000000002', 'chat-fixture-owner', current_date, 'Synthetic chat event two', 'pending', 1),
+  ('a1000000-0000-4000-8000-000000000003', 'chat-fixture-owner', current_date, 'Synthetic draft event', 'pending', 1),
+  ('a1000000-0000-4000-8000-000000000004', 'chat-fixture-owner', current_date, 'Synthetic cancelled event', 'pending', 1),
+  ('a1000000-0000-4000-8000-000000000005', 'chat-fixture-owner', current_date, 'Synthetic archived event', 'pending', 1)$$,
   'synthetic action fixture rows can be created'
 );
 select lives_ok($$insert into public.profiles (id, display_name, role_label) values

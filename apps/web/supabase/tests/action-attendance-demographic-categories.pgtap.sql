@@ -32,9 +32,9 @@ declare
   v_action_id uuid := gen_random_uuid();
   v_other_action_id uuid := gen_random_uuid();
 begin
-  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase)
-  values (v_action_id, 'attendance-demographic-test', current_date + 2, 'Demographic fixture', 'pending', 'pre_action'),
-         (v_other_action_id, 'attendance-demographic-test', current_date + 2, 'Isolation fixture', 'pending', 'pre_action');
+  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase, volunteers_count)
+  values (v_action_id, 'attendance-demographic-test', current_date + 2, 'Demographic fixture', 'pending', 'pre_action', 1),
+         (v_other_action_id, 'attendance-demographic-test', current_date + 2, 'Isolation fixture', 'pending', 'pre_action', 1);
   insert into attendance_demographic_fixture(action_id, other_action_id) values (v_action_id, v_other_action_id);
   update public.actions set preparation_data=jsonb_build_object('organizationalRelations', jsonb_build_object(
     'primaryExpectedParticipants', 5,

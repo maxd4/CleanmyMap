@@ -213,35 +213,35 @@ insert into public.actions (
   id, created_by_clerk_id, action_date, event_start_time, action_timezone,
   location_label, status, action_phase, moderation_visibility, access_mode,
   review_state, published_at, organizer_type, organizer_id, organizer_name
-) values
+, volunteers_count) values
   (
     '90000000-0000-4000-8000-000000000201', 'timezone-contract-owner',
     ((now() + interval '1 hour') at time zone 'America/Montreal')::date,
     ((now() + interval '1 hour') at time zone 'America/Montreal')::time,
     'America/Montreal', 'Future Montreal', 'pending', 'pre_action', 'visible', 'public',
     'approved', now(), null, null, null
-  ),
+  , 1),
   (
     '90000000-0000-4000-8000-000000000202', 'timezone-contract-owner',
     ((now() - interval '1 hour') at time zone 'Pacific/Kiritimati')::date,
     ((now() - interval '1 hour') at time zone 'Pacific/Kiritimati')::time,
     'Pacific/Kiritimati', 'Past Kiritimati', 'pending', 'pre_action', 'visible', 'public',
     'approved', now(), null, null, null
-  ),
+  , 1),
   (
     '90000000-0000-4000-8000-000000000203', 'timezone-contract-owner',
     ((now() + interval '1 hour') at time zone 'America/Montreal')::date,
     ((now() + interval '1 hour') at time zone 'America/Montreal')::time,
     'America/Montreal', 'Internal future', 'pending', 'pre_action', 'visible', 'internal',
     'approved', now(), 'company', 'timezone-contract-org-ref', 'Timezone contract organization'
-  ),
+  , 1),
   (
     '90000000-0000-4000-8000-000000000204', 'timezone-contract-owner',
     ((now() + interval '1 hour') at time zone 'America/Montreal')::date,
     ((now() + interval '1 hour') at time zone 'America/Montreal')::time,
     'America/Montreal', 'Invite future', 'pending', 'pre_action', 'visible', 'invite_link',
     'approved', now(), null, null, null
-  );
+  , 1);
 
 insert into public.action_organizations (action_id, organization_id, linked_by_clerk_id)
 values (

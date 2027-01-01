@@ -48,14 +48,22 @@ function isValidMetric(value: number | null | undefined): value is number {
   return value !== null && value !== undefined && Number.isFinite(value) && value >= 0;
 }
 
-function resolveVolunteerCount(inputs: PollutionScoreInputs): number {
-  // This scorer needs a strictly positive denominator. Missing and observed
-  // zero counts are handled explicitly as the legacy safe denominator; they
-  // are not exposed as participant totals or treated as observed one person.
+function resolveVolunteerCount(inputs: PollutionScoreInputs): number | null {
+  if (
+    inputs.actionType === "action" &&
+    (inputs.volunteersCount === null ||
+      inputs.volunteersCount === undefined ||
+      !Number.isInteger(inputs.volunteersCount) ||
+      inputs.volunteersCount < 1 ||
+      inputs.volunteersCount > 500)
+  ) {
+    return null;
+  }
+
   if (!isValidMetric(inputs.volunteersCount) || inputs.volunteersCount === 0) {
     return 1;
   }
-  return Math.max(1, Math.trunc(inputs.volunteersCount));
+  return Math.trunc(inputs.volunteersCount);
 }
 
 function resolveReference(value: number | null | undefined): number | null {

@@ -51,7 +51,7 @@ const importActionSchema = z.object({
   wasteKg: z.number().nullable(),
   wasteMeasurementMethod: z.enum(ACTION_WASTE_MEASUREMENT_METHODS).nullable().optional(),
   cigaretteButts: z.number().int().nullable(),
-  volunteersCount: z.number().int(),
+  volunteersCount: z.number().int().min(1).max(500),
   durationMinutes: z.number().int(),
   ...declaredActivitySummaryFieldsSchema.shape,
   notes: z.string().trim().max(2000).refine(

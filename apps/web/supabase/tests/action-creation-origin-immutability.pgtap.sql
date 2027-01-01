@@ -46,8 +46,8 @@ $$;
 select lives_ok($$insert into public.actions(
   created_by_clerk_id,action_date,location_label,status,action_phase,preparation_data,
   moderation_visibility,creation_origin,client_request_id
-) values ('creation-origin-contract',current_date,'Forged origin fixture','pending','pre_action','{}','visible',
-  'admin_import','origin-client-forged')$$,
+, volunteers_count) values ('creation-origin-contract',current_date,'Forged origin fixture','pending','pre_action','{}','visible',
+  'admin_import','origin-client-forged', 1)$$,
   'direct client-supplied origin is overwritten by the server trigger');
 select is((select creation_origin from public.actions where client_request_id='origin-client-forged'),
   'legacy_unknown','unclassified direct writes remain unknown');

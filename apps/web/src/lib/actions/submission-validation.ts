@@ -144,36 +144,38 @@ type VolunteerActionSubmissionLike = Omit<
     | "volunteerParticipation"
     | "wasteBreakdown"
   >,
-  "volunteerParticipation"
+  "volunteerParticipation" | "volunteersCount"
 > & {
+  volunteersCount?: number | null;
   volunteerParticipation?: CreateActionPayload["volunteerParticipation"] | VolunteerParticipationInput;
 };
 
 export function getVolunteerActionValidationIssues(
   payload: VolunteerActionSubmissionLike,
 ): VolunteerActionValidationIssue[] {
-  if (payload.recordType !== "action" || payload.submissionMode === "quick") {
+  if (payload.recordType !== "action") {
     return [];
   }
 
   const issues: VolunteerActionValidationIssue[] = [];
+  const compositionMessage = getVolunteerTotalAndKnownCategoryValidationMessage({
+    volunteersCount: payload.volunteersCount,
+    childrenCount: payload.volunteerParticipation?.childrenCount ?? null,
+    retiredCount: payload.volunteerParticipation?.retiredCount ?? null,
+  });
+  if (compositionMessage) {
+    issues.push({ field: "volunteerParticipation", message: compositionMessage });
+  }
+  if (payload.submissionMode === "quick") {
+    return issues;
+  }
+
   const participation = payload.volunteerParticipation
     ? normalizeVolunteerParticipation(payload.volunteerParticipation)
     : null;
   const hasCompleteCategoryData = participation
     ? hasCompleteVolunteerCategoryData(participation)
     : false;
-  const compositionMessage = getVolunteerTotalAndKnownCategoryValidationMessage({
-        volunteersCount: payload.volunteersCount,
-        childrenCount: participation?.childrenCount ?? null,
-        retiredCount: participation?.retiredCount ?? null,
-      });
-  if (compositionMessage) {
-    issues.push({
-      field: "volunteerParticipation",
-      message: compositionMessage,
-    });
-  }
   const collectorsCountMessage = getCollectorsCountValidationMessage({
     collectorsCount: payload.collectorsCount,
     volunteersCount: payload.volunteersCount,

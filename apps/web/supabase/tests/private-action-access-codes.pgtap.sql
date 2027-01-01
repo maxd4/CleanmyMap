@@ -9,11 +9,11 @@ grant select, insert on private_code_fixture to service_role;
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"private-code-test"}', true);
 
-insert into public.actions (id, created_by_clerk_id, action_date, event_start_time, location_label, status, action_phase, access_mode, moderation_visibility, review_state)
+insert into public.actions (id, created_by_clerk_id, action_date, event_start_time, location_label, status, action_phase, access_mode, moderation_visibility, review_state, volunteers_count)
 values
-  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', 'private-code-owner', current_date + 30, time '10:00', 'Private code fixture', 'pending', 'pre_action', 'invite_link', 'visible', 'pending'),
-  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', 'private-code-owner', current_date + 30, time '10:00', 'Expired code fixture', 'pending', 'pre_action', 'invite_link', 'visible', 'pending'),
-  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3', 'private-code-owner', current_date + 30, time '10:00', 'Revoked code fixture', 'pending', 'pre_action', 'invite_link', 'visible', 'pending');
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', 'private-code-owner', current_date + 30, time '10:00', 'Private code fixture', 'pending', 'pre_action', 'invite_link', 'visible', 'pending', 1),
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', 'private-code-owner', current_date + 30, time '10:00', 'Expired code fixture', 'pending', 'pre_action', 'invite_link', 'visible', 'pending', 1),
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3', 'private-code-owner', current_date + 30, time '10:00', 'Revoked code fixture', 'pending', 'pre_action', 'invite_link', 'visible', 'pending', 1);
 insert into private_code_fixture values
   ('valid', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', repeat('a',64)),
   ('expired', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', repeat('b',64)),

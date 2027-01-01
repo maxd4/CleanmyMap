@@ -24,10 +24,10 @@ begin
   insert into public.actions(
     id, created_by_clerk_id, action_date, location_label, status, action_phase,
     published_at, event_start_at, event_start_time, access_mode, moderation_visibility
-  ) values (
+  , volunteers_count) values (
     v_action_id, 'claim-test-organizer', current_date - 1, 'Fixture', 'approved',
     'post_action_complete', now() - interval '1 day', now() - interval '1 day', '09:00', 'public', 'visible'
-  );
+  , 1);
   insert into public.action_attendance_entries(
     id, action_id, display_label, provenance, attendance_status, observed_at, created_by, updated_by
   ) values (

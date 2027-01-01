@@ -60,10 +60,10 @@ begin
   insert into public.actions (
     id, created_by_clerk_id, organizer_id, organizer_type, action_date,
     action_phase, status, published_at, location_label, moderation_visibility
-  ) values (
+  , volunteers_count) values (
     v_action, 'user-org-a', 'org-a', 'association', '2027-07-10',
     'pre_action', 'pending', now(), 'Place A', 'visible'
-  );
+  , 1);
 
   v_sub_id := public.upsert_external_action_sync_subscription(
     'org-a', 'jagis_pour_la_nature', 'user-org-a', '{}'::text[],
@@ -185,10 +185,10 @@ begin
   insert into public.actions (
     id, created_by_clerk_id, organizer_id, organizer_type, action_date,
     action_phase, status, published_at, location_label, moderation_visibility
-  ) values (
+  , volunteers_count) values (
     v_rejected_action, 'user-org-a', 'org-a', 'association', '2027-07-11',
     'pre_action', 'rejected', now(), 'Place B', 'visible'
-  );
+  , 1);
   set local role service_role;
   perform * from public.reserve_external_action_sync_reference(
     v_rejected_hash, 'org-a', 'user-org-a', v_rejected_token, 'jagis_pour_la_nature', 'ext-state-2',
@@ -240,7 +240,7 @@ begin
     insert into public.actions (
       id, created_by_clerk_id, organizer_id, organizer_type, organizer_name, action_date,
       action_phase, status, published_at, location_label, moderation_visibility, preparation_data
-    ) values (
+    , volunteers_count) values (
       v_review_action, 'user-org-a', 'org-a', 'association', 'Org A', '2027-08-01',
       'pre_action', 'pending', null, 'Place Review', 'visible',
       jsonb_build_object(
@@ -276,21 +276,21 @@ begin
           )
         )
       )
-    );
+    , 1);
     insert into public.actions (
       id, created_by_clerk_id, organizer_id, organizer_type, organizer_name, action_date,
       action_phase, status, published_at, location_label, moderation_visibility
-    ) values (
+    , volunteers_count) values (
       v_non_assoc_action, 'user-org-a', 'org-a', 'spontaneous', 'Org A', '2027-08-02',
       'pre_action', 'pending', null, 'Place Spontaneous', 'visible'
-    );
+    , 1);
     insert into public.actions (
       id, created_by_clerk_id, organizer_id, organizer_type, organizer_name, action_date,
       action_phase, status, published_at, location_label, moderation_visibility
-    ) values (
+    , volunteers_count) values (
       v_incomplete_action, 'user-org-a', 'org-a', 'association', null, '2027-08-03',
       'pre_action', 'pending', null, 'Place Incomplete', 'visible'
-    );
+    , 1);
     set local role service_role;
     perform * from public.reserve_external_action_sync_reference(
       v_review_hash, 'org-a', 'user-org-a', v_review_token, 'jagis_pour_la_nature', 'ext-state-review-1',

@@ -78,11 +78,11 @@ select ok(
 insert into public.actions (
   id, created_by_clerk_id, action_date, location_label, status, action_phase,
   moderation_visibility, access_mode, review_state, published_at
-) values (
+, volunteers_count) values (
   '00000000-0000-0000-0000-000000000706', 'statistical-public-views-test',
   current_date - 1, 'Cancelled statistical view fixture', 'approved',
   'post_action_complete', 'visible', 'public', 'approved', timezone('utc', now())
-);
+, 1);
 
 select is(
   (select count(*) from public.action_statistical_versions

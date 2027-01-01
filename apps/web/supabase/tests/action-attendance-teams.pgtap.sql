@@ -41,9 +41,9 @@ declare
   v_outside_entry uuid := gen_random_uuid();
   v_other_action_entry uuid := gen_random_uuid();
 begin
-  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase)
-  values (v_action_id, 'attendance-team-test', current_date + 1, 'Fixture', 'pending', 'pre_action'),
-         (v_other_action_id, 'attendance-team-test', current_date + 1, 'Other fixture', 'pending', 'pre_action');
+  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase, volunteers_count)
+  values (v_action_id, 'attendance-team-test', current_date + 1, 'Fixture', 'pending', 'pre_action', 1),
+         (v_other_action_id, 'attendance-team-test', current_date + 1, 'Other fixture', 'pending', 'pre_action', 1);
   insert into public.action_attendance_entries(id, action_id, display_label, provenance, created_by, updated_by)
   values (v_entry_a, v_action_id, 'Même nom', 'organizer_entry', 'organizer-a', 'organizer-a'),
          (v_entry_b, v_action_id, 'Même nom', 'organizer_entry', 'organizer-a', 'organizer-a'),

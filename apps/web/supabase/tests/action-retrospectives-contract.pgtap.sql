@@ -31,10 +31,10 @@ select lives_ok($fixture$
     insert into public.actions (
       id, created_by_clerk_id, action_date, location_label, status,
       action_phase, published_at, moderation_visibility, access_mode, review_state
-    ) values (
+    , volunteers_count) values (
       v_action_id, 'retro-creator', current_date - 1, 'Retro contract fixture',
       'approved', 'post_action_complete', timezone('utc', now()), 'visible', 'public', 'not_required'
-    );
+    , 1);
     insert into public.action_organizers (action_id, organizer_clerk_id, organizer_label)
     values (v_action_id, 'retro-organizer', 'Retro organizer');
     insert into public.action_participants (action_id, user_id, participation_status)

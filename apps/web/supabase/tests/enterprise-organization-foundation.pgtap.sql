@@ -66,11 +66,11 @@ select is(
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"enterprise-fixture"}', true);
 select set_config('request.jwt.claim.role', 'service_role', true);
-insert into public.actions(id,created_by_clerk_id,organizer_id,organizer_type,action_date,action_phase,status,published_at,location_label,moderation_visibility,access_mode)
+insert into public.actions(id,created_by_clerk_id,organizer_id,organizer_type,action_date,action_phase,status,published_at,location_label,moderation_visibility,access_mode, volunteers_count)
 values
-  ('00000000-0000-4000-8000-000000000141','clerk-owner-a','alpha-ref','company','2026-11-20','post_action_complete','approved',now(),'Alpha site','visible','public'),
-  ('00000000-0000-4000-8000-000000000142','clerk-owner-b','beta-ref','company','2026-11-21','post_action_complete','approved',now(),'Beta site','visible','public'),
-  ('00000000-0000-4000-8000-000000000143','clerk-owner-a',null,'spontaneous','2026-11-22','post_action_complete','approved',now(),'Spontaneous action','visible','public');
+  ('00000000-0000-4000-8000-000000000141','clerk-owner-a','alpha-ref','company','2026-11-20','post_action_complete','approved',now(),'Alpha site','visible','public', 1),
+  ('00000000-0000-4000-8000-000000000142','clerk-owner-b','beta-ref','company','2026-11-21','post_action_complete','approved',now(),'Beta site','visible','public', 1),
+  ('00000000-0000-4000-8000-000000000143','clerk-owner-a',null,'spontaneous','2026-11-22','post_action_complete','approved',now(),'Spontaneous action','visible','public', 1);
 update public.actions set preparation_data=jsonb_build_object('organizationalRelations',jsonb_build_object('coorganizers',jsonb_build_array(
   jsonb_build_object('structureKey','00000000-0000-4000-8000-000000000201','organizerType','company','organizerId','alpha-ref','name','Entreprise Alpha','expectedParticipants',2),
   jsonb_build_object('structureKey','00000000-0000-4000-8000-000000000202','organizerType','company','organizerId','beta-ref','name','Entreprise Beta','expectedParticipants',3))))

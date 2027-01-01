@@ -116,11 +116,11 @@ décrite ainsi :
 Ces deux ratios sont des applications possibles du proxy de capacité ; ils ne
 signifient pas que ces intensités sont déjà utilisées partout dans le runtime.
 Une mesure absente, une répartition démographique inconnue ou un dénominateur
-`U` nul rendent le ratio `NA`. Les références historiques du score de pollution
-restent strictement normalisées par `max(1, volunteersCount)` : le nombre réel
-de personnes n'est pas remplacé par `U`, et cette documentation ne modifie ni
-les comparaisons cartographiques, ni les RPC, ni les références départementales,
-ni les agrégats historiques.
+`U` nul rendent le ratio `NA`. Le score CURRENT reste normalisé par le total
+d'action explicitement enregistré ; le nombre réel de personnes n'est pas
+remplacé par `U`. La référence historique `max(1, volunteersCount)` décrit un
+comportement antérieur et ne s'applique plus aux actions dont l'effectif est
+absent ou invalide.
 
 #### Modèles candidats — `RESEARCH / NON NORMATIF`
 
@@ -270,9 +270,8 @@ Il est dérivé des informations disponibles lors de l'action, notamment :
 - masse de déchets collectée ;
 - nombre de mégots collectés ;
 - références de calibration utilisées par le runtime ;
-- normalisation par bénévole selon le dénominateur historique sûr
-  `max(1, volunteersCount)` ; la durée n'entre pas dans la formule et ne fait
-  pas partie de la population de référence pré-77.
+- normalisation par bénévole à partir de l'effectif d'action explicite valide ;
+  la durée n'entre pas dans la formule ni dans la population de référence.
 
 Le runtime calcule deux composantes indépendantes : l'intensité de déchets en
 kg par bénévole et l'intensité de mégots en mégots par bénévole.
@@ -721,19 +720,26 @@ RPC versionnée `action_pollution_score_references_v2()` et capturées une fois
 par semaine dans le snapshot `map-pollution-score-references` ; la carte lit ce
 snapshot une seule fois et ne fait aucun fetch par action.
 
-Pour chaque action de référence, l'intensité est calculée par bénévole avec le
-dénominateur historique sûr `max(1, volunteersCount)` :
-`quantité / bénévoles`. Les composantes déchets et mégots sont normalisées
+Pour chaque action de référence, l'intensité est calculée avec l'effectif
+d'action explicitement enregistré, entier et compris entre 1 et 500 :
+`quantité / bénévoles`. Un effectif absent ou invalide rend le score de
+l'action indisponible ; aucun bénévole n'est imputé. Les composantes déchets et mégots sont normalisées
 séparément par leur référence maximale, puis le score historique retient la
 composante la plus élevée parmi celles réellement exploitables. Une mesure
 égale à zéro reste une mesure valide ; une métrique absente reste indisponible.
 Le score global conserve cette référence maximale à l'échelle de toutes les
-actions de référence. La population restaurée est `status = 'approved'`.
-La visibilité publique actuelle ajoute `moderation_visibility = 'visible'` à
-la RPC, uniquement pour respecter la frontière de sécurité des surfaces
-publiques. Aucun filtre supplémentaire `duration_minutes > 0`,
-`action_phase` ou date n'appartient à ce contrat, et la RPC ne transforme pas
-la formule en bénévole-heure.
+actions de référence. Historiquement, la population pré-77 était constituée
+des actions `approved` et ne filtrait ni durée ni phase. La population CURRENT
+utilise la dernière version statistique approuvée admissible : état approuvé,
+phase `post_action_complete`, accès public, visibilité `visible`, revue
+`not_required` ou `approved`, date d'action non future, provenance différente
+de `test`, et publication `approved_published` ou
+`legacy_approved_unpublished`. Une provenance `unknown` et une publication
+historique inconnue restent admissibles. L'action courante peut être
+`pending` pendant une correction sans retirer la dernière version approuvée ;
+une action privée, masquée, rejetée, de test ou une version non admissible est
+exclue. La durée ne participe pas à la formule ni à la sélection. La RPC ne
+transforme pas la formule en bénévole-heure.
 
 Cette distinction s'applique aussi aux agrégats Impact, aux rapports et aux
 comparaisons temporelles : `waste_kg = 0` signifie une mesure nulle, tandis que

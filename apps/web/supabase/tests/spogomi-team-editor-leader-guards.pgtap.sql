@@ -4,8 +4,8 @@ select plan(11);
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"spogomi-team-editor-leader-pgtap"}', true);
 
-insert into public.actions (id, created_by_clerk_id, action_date, location_label, status)
-values ('a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1', 'spogomi-team-editor-leader-pgtap', current_date, 'Synthetic team editor', 'pending');
+insert into public.actions (id, created_by_clerk_id, action_date, location_label, status, volunteers_count)
+values ('a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1', 'spogomi-team-editor-leader-pgtap', current_date, 'Synthetic team editor', 'pending', 1);
 insert into public.spogomi_events (
   id, action_id, created_by_clerk_id, name, mode, state, starts_at,
   regulation_version, regulation_status, team_size_config, regulation_config, location_label

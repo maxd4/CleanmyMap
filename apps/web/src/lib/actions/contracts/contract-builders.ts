@@ -362,7 +362,7 @@ function buildNormalizedMeasurementFields(payload: ActionContractCreatePayload) 
     cigaretteButtsCondition: payload.metadata.cigaretteButtsCondition ?? null,
     cigaretteButtsKg: payload.metadata.cigaretteButtsKg ?? null,
     cigaretteButts: payload.metadata.cigaretteButts ?? null,
-    volunteersCount: fallbackNumber(payload.metadata.volunteersCount, 1),
+    volunteersCount: payload.metadata.volunteersCount ?? 0,
     collectorsCount: payload.metadata.collectorsCount ?? null,
     collectorsCountProvenance: payload.metadata.collectorsCountProvenance ?? undefined,
     collectionAttributionVersion: payload.metadata.collectorsCount !== undefined ? "collectors-v1" : null,

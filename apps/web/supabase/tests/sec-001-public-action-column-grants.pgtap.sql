@@ -20,20 +20,20 @@ with public_action as (
     created_by_clerk_id, action_date, location_label, latitude, longitude,
     status, action_phase, moderation_visibility, access_mode, notes,
     preparation_data, published_at
-  ) values (
+  , volunteers_count) values (
     'sec001-account-a', current_date, 'SEC-001 public fixture', 48.8566, 2.3522,
     'approved', 'post_action_complete', 'visible', 'public', 'private action note',
     '{"privateFixture":true}'::jsonb, now()
-  ) returning id
+  , 1) returning id
 ), private_action as (
   insert into public.actions (
     created_by_clerk_id, action_date, location_label, status, action_phase,
     moderation_visibility, access_mode, notes, preparation_data
-  ) values (
+  , volunteers_count) values (
     'sec001-account-a', current_date, 'SEC-001 private fixture', 'pending',
     'pre_action', 'hidden', 'invite_link', 'private owner note',
     '{"ownerOnly":true}'::jsonb
-  ) returning id
+  , 1) returning id
 ), public_spot as (
   insert into public.trash_spotter_spots (
     user_id, created_by_clerk_id, creation_request_id, label, spot_type,

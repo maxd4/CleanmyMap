@@ -119,7 +119,7 @@ describe("POST /api/actions/import", () => {
         longitude: input.location.longitude ?? undefined,
         wasteKg: input.metadata.wasteKg ?? null,
         cigaretteButts: input.metadata.cigaretteButts ?? null,
-        volunteersCount: input.metadata.volunteersCount ?? 1,
+        volunteersCount: input.metadata.volunteersCount ?? 0,
         durationMinutes: input.metadata.durationMinutes ?? 0,
         notes: input.metadata.notes ?? undefined,
         recordType: "action",
@@ -147,6 +147,7 @@ describe("POST /api/actions/import", () => {
     ["invalid_payload", JSON.stringify({ items: [] }), 400],
     ["invalid_payload", JSON.stringify(payload({ visionEstimate: { cigaretteButtsCount: 12 } })), 400],
     ["invalid_payload", JSON.stringify(payload({ notes: '[cmm-meta]{"visionEstimate":{"butts":12}}' })), 400],
+    ["invalid_payload", JSON.stringify(payload({ volunteersCount: 0 })), 400],
   ])("audits malformed input (%s) and does not create actions", async (code, body, status) => {
     const { POST } = await import("./route");
     const response = await POST(new Request("http://localhost/api/actions/import", { method: "POST", body }));

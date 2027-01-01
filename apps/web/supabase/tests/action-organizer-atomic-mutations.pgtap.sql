@@ -21,8 +21,8 @@ select set_config('request.jwt.claim.role', 'service_role', true);
 do $$
 declare v_sqlstate text;
 begin
-  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase)
-  values ('d22e3f01-8b2f-4dc2-a836-c4b4810a0001', 'creator-account', current_date + 1, 'Organizer mutation', 'pending', 'pre_action');
+  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase, volunteers_count)
+  values ('d22e3f01-8b2f-4dc2-a836-c4b4810a0001', 'creator-account', current_date + 1, 'Organizer mutation', 'pending', 'pre_action', 1);
   insert into organizer_mutation_fixture values ('d22e3f01-8b2f-4dc2-a836-c4b4810a0001');
   insert into public.action_attendance_entries(id, action_id, display_label, provenance, created_by, updated_by)
   values ('d22e3f01-8b2f-4dc2-a836-c4b4810a0020', 'd22e3f01-8b2f-4dc2-a836-c4b4810a0001', 'Prévision sans compte', 'organizer_entry', 'creator-account', 'creator-account');

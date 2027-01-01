@@ -20,9 +20,9 @@ declare
   v_action_id uuid := gen_random_uuid();
   v_other_action_id uuid := gen_random_uuid();
 begin
-  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase)
-  values (v_action_id, 'form-editor-creator', current_date + 1, 'Fixture', 'pending', 'pre_action'),
-         (v_other_action_id, 'other-action-creator', current_date + 1, 'Other fixture', 'pending', 'pre_action');
+  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase, volunteers_count)
+  values (v_action_id, 'form-editor-creator', current_date + 1, 'Fixture', 'pending', 'pre_action', 1),
+         (v_other_action_id, 'other-action-creator', current_date + 1, 'Other fixture', 'pending', 'pre_action', 1);
   insert into public.action_organizers(action_id, organizer_clerk_id, organizer_label, is_primary)
   values (v_action_id, 'form-editor-primary', 'Primary', true),
          (v_action_id, 'form-editor-secondary', 'Secondary', false);

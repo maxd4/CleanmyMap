@@ -336,6 +336,12 @@ export async function prepareActionUpdate(params: {
   userId?: string;
 }): Promise<PreparedActionUpdate> {
   const { current, parsedBody, userId } = params;
+  if (parsedBody.volunteersCount === null) {
+    throw new ActionUpdateValidationError(
+      "volunteersCount",
+      "Renseignez un nombre total de participants entier compris entre 1 et 500.",
+    );
+  }
   let body: ActionUpdateInput;
   try {
     body = prepareActionUpdateBody(current, parsedBody);

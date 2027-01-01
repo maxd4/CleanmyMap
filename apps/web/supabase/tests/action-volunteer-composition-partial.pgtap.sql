@@ -161,7 +161,7 @@ $$;
 
 select ok(pg_temp.reject_incoherent_rpc_composition(), 'legacy creation RPC rejects known partial categories above the total');
 
-create function pg_temp.persists_zero_volunteer_pre_action_in_rpc() returns boolean
+create function pg_temp.reject_zero_volunteer_pre_action_in_rpc() returns boolean
 language plpgsql as $$
 begin
   begin
@@ -183,18 +183,10 @@ begin
       '[]'::jsonb,
       'partial-composition-rpc-zero-pre', null, null, false
     );
-    return exists (
-      select 1 from public.actions
-       where created_by_clerk_id = 'partial-composition-rpc-zero-pre'
-         and location_label = 'RPC zero volunteer pre-action'
-         and volunteers_count = 0
-         and children_count is null
-         and adult_count is null
-         and retired_count is null
-    );
-  exception
-    when others then return false;
+  exception when sqlstate '23514' then
+    return true;
   end;
+  return false;
 end;
 $$;
 
@@ -257,7 +249,7 @@ begin
 end;
 $$;
 
-select ok(pg_temp.persists_zero_volunteer_pre_action_in_rpc(), 'legacy creation RPC allows 0 volunteers for pre_action without typed composition');
+select ok(pg_temp.reject_zero_volunteer_pre_action_in_rpc(), 'the actions persistence constraint rejects 0 volunteers for pre_action without typed composition');
 select ok(pg_temp.reject_zero_volunteer_post_action_in_rpc(), 'legacy creation RPC rejects 0 volunteers for post_action_complete');
 select ok(pg_temp.reject_zero_volunteer_with_category_in_rpc(), 'legacy creation RPC rejects 0 volunteers when typed categories are declared');
 

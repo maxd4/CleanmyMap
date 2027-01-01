@@ -18,9 +18,9 @@ declare
   v_submission_id uuid := gen_random_uuid();
   v_revision bigint;
 begin
-  insert into public.actions (id, created_by_clerk_id, action_date, location_label, status)
+  insert into public.actions (id, created_by_clerk_id, action_date, location_label, status, volunteers_count)
   values (v_action_id, 'spogomi-transactional-contract-owner', current_date,
-          'Synthetic transactional contract', 'pending');
+          'Synthetic transactional contract', 'pending', 1);
   insert into public.action_organizers (action_id, organizer_clerk_id, organizer_label, is_primary)
   values (v_action_id, 'spogomi-transactional-contract-owner', 'Synthetic organizer', true);
   insert into public.spogomi_events (
@@ -235,9 +235,9 @@ declare
   v_current_revision integer;
   v_count bigint;
 begin
-  insert into public.actions (id, created_by_clerk_id, action_date, location_label, status)
+  insert into public.actions (id, created_by_clerk_id, action_date, location_label, status, volunteers_count)
   values (v_action_id, 'spogomi-consolidation-contract-owner', current_date,
-          'Synthetic consolidation contract', 'pending');
+          'Synthetic consolidation contract', 'pending', 1);
   insert into public.spogomi_events (
     id, action_id, created_by_clerk_id, name, location_label, mode, state,
     starts_at, regulation_version, regulation_status, regulation_source_reference,
@@ -467,9 +467,9 @@ declare
   v_count bigint;
   v_status text;
 begin
-  insert into public.actions (id, created_by_clerk_id, action_date, location_label, status)
+  insert into public.actions (id, created_by_clerk_id, action_date, location_label, status, volunteers_count)
   values (v_action_id, 'spogomi-measurement-import-contract-owner', current_date,
-          'Synthetic measurement import contract', 'pending');
+          'Synthetic measurement import contract', 'pending', 1);
   insert into public.spogomi_events (
     id, action_id, created_by_clerk_id, name, location_label, mode, state,
     starts_at, regulation_version, regulation_status

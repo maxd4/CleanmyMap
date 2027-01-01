@@ -77,11 +77,11 @@ with inserted as (
   insert into public.actions (
     created_by_clerk_id, created_at, updated_at, action_date, location_label,
     status, action_phase, moderation_visibility, access_mode, review_state
-  ) values (
+  , volunteers_count) values (
     'statistical-revocation-retention-test', '2025-01-01T00:00:00Z',
     '2025-01-01T00:00:00Z', current_date - 400, 'Business dependency',
     'pending', 'post_action_draft', 'visible', 'public', 'draft'
-  ) returning id
+  , 1) returning id
 )
 select id into temporary table retention_business_dependency from inserted;
 

@@ -30,8 +30,8 @@ do $$
 declare
   v_action_id uuid := gen_random_uuid();
 begin
-  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase)
-  values (v_action_id, 'attendance-reactivation-test', current_date + 1, 'Fixture', 'pending', 'pre_action');
+  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase, volunteers_count)
+  values (v_action_id, 'attendance-reactivation-test', current_date + 1, 'Fixture', 'pending', 'pre_action', 1);
   insert into attendance_reactivation_fixture(action_id, restore_request_id)
   values (v_action_id, '44444444-4444-4444-8444-444444449106');
   insert into public.action_registrations(action_id, user_id, registration_status)

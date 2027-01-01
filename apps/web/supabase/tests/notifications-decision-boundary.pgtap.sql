@@ -53,7 +53,7 @@ select is((select count(*)::integer from public.app_notifications where payload 
 insert into public.actions (
   id, created_by_clerk_id, action_date, location_label, status,
   action_phase, published_at, moderation_visibility, notes
-)
+, volunteers_count)
 values (
   '70000000-0000-4000-8000-000000000001',
   'm7b-result-owner',
@@ -64,7 +64,7 @@ values (
   timezone('utc', now()),
   'visible',
   'M7B result producer fixture'
-);
+, 1);
 insert into public.action_registrations (action_id, user_id, registration_status, registration_source)
 values
   ('70000000-0000-4000-8000-000000000001', 'm7b-result-recipient-a', 'confirmed', 'group_form'),
@@ -104,7 +104,7 @@ select is((select count(*)::integer from public.list_pending_action_result_promp
 insert into public.actions (
   id, created_by_clerk_id, action_date, location_label, status,
   action_phase, published_at, moderation_visibility, notes
-)
+, volunteers_count)
 values (
   '70000000-0000-4000-8000-000000000002',
   'm7b-update-owner',
@@ -115,7 +115,7 @@ values (
   timezone('utc', now()),
   'visible',
   'M7B update producer fixture'
-);
+, 1);
 insert into public.action_registrations (action_id, user_id, registration_status, registration_source)
 values ('70000000-0000-4000-8000-000000000002', 'm7b-update-recipient', 'confirmed', 'group_form');
 select is(

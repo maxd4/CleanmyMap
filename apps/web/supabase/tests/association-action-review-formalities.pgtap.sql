@@ -422,22 +422,22 @@ with invalid_action as (
     created_by_clerk_id, action_date, location_label, organizer_name,
     organizer_type, action_phase, status, preparation_data,
     moderation_visibility, published_at
-  ) values (
+  , volunteers_count) values (
     'review-fixture-user', current_date, 'Fixture location', 'Fixture association',
     'association', 'pre_action', 'pending', '{}'::jsonb,
     'visible', null
-  ) returning id
+  , 1) returning id
 ), valid_action as (
   insert into public.actions (
     created_by_clerk_id, action_date, location_label, organizer_name,
     organizer_type, action_phase, status, preparation_data,
     moderation_visibility, published_at
-  ) values (
+  , volunteers_count) values (
     'review-fixture-user', current_date, 'Fixture location', 'Fixture association',
     'association', 'pre_action', 'pending',
     jsonb_build_object('formalitiesWorkflow', (select workflow from formalities_workflow_fixture where name = 'complete_required_with_historical')),
     'visible', null
-  ) returning id
+  , 1) returning id
 )
 insert into association_action_review_formality_fixture (invalid_action_id, valid_action_id)
 select invalid_action.id, valid_action.id

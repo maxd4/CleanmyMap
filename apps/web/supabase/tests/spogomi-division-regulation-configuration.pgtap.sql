@@ -17,8 +17,8 @@ select ok(position('spogomi_result_submissions' in pg_get_functiondef('public.sp
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"spogomi-regulation-pgtap"}', true);
 
-insert into public.actions (id, created_by_clerk_id, action_date, location_label, status)
-values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'spogomi-regulation-pgtap', current_date, 'Fixture SPOGOMI', 'pending');
+insert into public.actions (id, created_by_clerk_id, action_date, location_label, status, volunteers_count)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'spogomi-regulation-pgtap', current_date, 'Fixture SPOGOMI', 'pending', 1);
 insert into public.spogomi_events (
   id, action_id, created_by_clerk_id, name, mode, state, starts_at,
   regulation_version, regulation_status, regulation_source_reference,

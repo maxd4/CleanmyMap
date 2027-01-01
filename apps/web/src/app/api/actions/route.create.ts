@@ -201,11 +201,9 @@ export async function executeActionCreation({
   const phaseError = validateCreationPhase(payload);
   if (phaseError) return phaseError;
   const normalizedPayload = normalizeCreationPayload(payload, identity);
-  if (normalizedPayload.submissionMode !== "quick") {
-    const volunteerIssues = getVolunteerActionValidationIssues(normalizedPayload);
-    if (volunteerIssues.length > 0) {
-      return validationErrorResponse(buildVolunteerValidationDetails(volunteerIssues));
-    }
+  const volunteerIssues = getVolunteerActionValidationIssues(normalizedPayload);
+  if (volunteerIssues.length > 0) {
+    return validationErrorResponse(buildVolunteerValidationDetails(volunteerIssues));
   }
 
   return submitActionCreation({ request, userId, payload: normalizedPayload, idempotencyKey, identity, isCreatorGlobalAdmin });

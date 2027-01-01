@@ -63,7 +63,7 @@ with private_action as (
     preparation_data,
     moderation_visibility,
     published_at
-  ) values (
+  , volunteers_count) values (
     'creator-a',
     current_date,
     'Private action fixture',
@@ -72,7 +72,7 @@ with private_action as (
     '{}'::jsonb,
     'visible',
     null
-  ) returning id
+  , 1) returning id
 ), public_action as (
   insert into public.actions (
     created_by_clerk_id,
@@ -82,7 +82,7 @@ with private_action as (
     action_phase,
     preparation_data,
     moderation_visibility
-  ) values (
+  , volunteers_count) values (
     'creator-a',
     current_date,
     'Public action fixture',
@@ -90,7 +90,7 @@ with private_action as (
     'post_action_complete',
     '{}'::jsonb,
     'visible'
-  ) returning id
+  , 1) returning id
 )
 insert into action_server_boundary_fixture (private_action_id, public_action_id)
 select private_action.id, public_action.id
@@ -114,8 +114,8 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"creator-b"}', true);
 
 select throws_ok(
-  $$insert into public.actions (created_by_clerk_id, action_date, location_label, status)
-    values ('creator-b', current_date, 'forged creator', 'approved')$$,
+  $$insert into public.actions (created_by_clerk_id, action_date, location_label, status, volunteers_count)
+    values ('creator-b', current_date, 'forged creator', 'approved', 1)$$,
   '42501',
   null,
   'authenticated cannot forge creator or approved status with a direct insert'

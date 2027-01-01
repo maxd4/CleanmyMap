@@ -107,14 +107,14 @@ select set_config('request.jwt.claims', '{"role":"service_role","sub":"system"}'
 select set_config('request.jwt.claim.role', 'service_role', true);
 select set_config('request.jwt.claim.sub', 'system', true);
 
-insert into public.actions (id, created_by_clerk_id, action_date, location_label, status)
+insert into public.actions (id, created_by_clerk_id, action_date, location_label, status, volunteers_count)
 values (
   '90000000-0000-4000-8000-000000000001',
   'action-needs-test-owner',
   current_date + 30,
   'Action needs behaviour fixture',
   'pending'
-);
+, 1);
 
 insert into public.action_needs (
   id, action_id, created_by_clerk_id, category, title, description,

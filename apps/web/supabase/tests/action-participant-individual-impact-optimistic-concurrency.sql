@@ -15,9 +15,9 @@ declare
 begin
   insert into public.actions (
     id, created_by_clerk_id, action_date, location_label, status
-  ) values (
+  , volunteers_count) values (
     v_action_id, 'impact-owner', current_date, 'Optimistic concurrency contract', 'approved'
-  );
+  , 1);
 
   insert into public.action_organizers (
     action_id, organizer_clerk_id, organizer_label

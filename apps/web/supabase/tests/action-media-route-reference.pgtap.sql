@@ -47,11 +47,11 @@ begin
   insert into public.actions(
     id, created_by_clerk_id, action_date, location_label, status, action_phase,
     published_at, event_start_at, event_start_time, access_mode, moderation_visibility
-  ) values (
+  , volunteers_count) values (
     v_action_id, 'route-reference-test-organizer', current_date - 1, 'Route reference fixture',
     'approved', 'post_action_complete', now() - interval '1 day',
     now() - interval '1 day', '09:00', 'public', 'visible'
-  );
+  , 1);
   insert into action_media_route_fixture values (v_action_id, 'route-reference-test-owner');
   perform set_config('test.route_reference_action_id', v_action_id::text, true);
   insert into storage.objects (bucket_id, name, metadata)

@@ -102,6 +102,21 @@ describe("getActionMeasurementValidationIssues", () => {
 });
 
 describe("getVolunteerActionValidationIssues", () => {
+  it.each([undefined, null, 0, -1, 1.5, 501, Number.NaN, Number.POSITIVE_INFINITY])(
+    "rejects a missing or invalid action participant total (%s)",
+    (volunteersCount) => {
+      expect(getVolunteerActionValidationIssues({
+        recordType: "action",
+        submissionMode: "quick",
+        wasteKg: null,
+        cigaretteButts: null,
+        volunteersCount,
+      })).toEqual([
+        expect.objectContaining({ field: "volunteerParticipation" }),
+      ]);
+    },
+  );
+
   it("rejects an explicitly declared zero participant total for a realized action", () => {
     const issues = getVolunteerActionValidationIssues({
       recordType: "action",
@@ -289,7 +304,7 @@ describe("getVolunteerActionValidationIssues", () => {
     expect(issues).toEqual([]);
   });
 
-  it("ignores quick pre-action submissions", () => {
+  it("requires a participant total on quick pre-action submissions", () => {
     const issues = getVolunteerActionValidationIssues({
       recordType: "action",
       submissionMode: "quick",
@@ -298,7 +313,19 @@ describe("getVolunteerActionValidationIssues", () => {
       volunteersCount: 0,
     });
 
-    expect(issues).toEqual([]);
+    expect(issues).toEqual([
+      expect.objectContaining({ field: "volunteerParticipation" }),
+    ]);
+  });
+
+  it("accepts a quick pre-action when its explicit participant total is valid", () => {
+    expect(getVolunteerActionValidationIssues({
+      recordType: "action",
+      submissionMode: "quick",
+      wasteKg: null,
+      cigaretteButts: null,
+      volunteersCount: 1,
+    })).toEqual([]);
   });
 
   it("accepts megots coming from the waste breakdown", () => {

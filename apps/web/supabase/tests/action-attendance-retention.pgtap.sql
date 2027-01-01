@@ -45,10 +45,10 @@ declare
   v_expired_deadline timestamptz := ((v_expired_action_date + time '12:00') at time zone 'UTC') + interval '90 days';
   v_legacy_deadline timestamptz := (((v_expired_action_date + 1)::timestamp at time zone 'Asia/Tokyo') - interval '1 microsecond') + interval '90 days';
 begin
-  insert into public.actions(id, created_by_clerk_id, action_date, event_start_time, event_end_time, action_timezone, location_label, status, action_phase)
-  values (v_expired, 'attendance-retention-test', v_expired_action_date, '09:00', '12:00', 'UTC', 'Expired action', 'approved', 'post_action_complete'),
-         (v_recent, 'attendance-retention-test', v_expired_action_date + 1, '09:00', '12:00', 'UTC', 'Recent action', 'approved', 'post_action_complete'),
-         (v_legacy, 'attendance-retention-test', v_expired_action_date, '09:00', null, 'Asia/Tokyo', 'Legacy action without end', 'approved', 'post_action_complete');
+  insert into public.actions(id, created_by_clerk_id, action_date, event_start_time, event_end_time, action_timezone, location_label, status, action_phase, volunteers_count)
+  values (v_expired, 'attendance-retention-test', v_expired_action_date, '09:00', '12:00', 'UTC', 'Expired action', 'approved', 'post_action_complete', 1),
+         (v_recent, 'attendance-retention-test', v_expired_action_date + 1, '09:00', '12:00', 'UTC', 'Recent action', 'approved', 'post_action_complete', 1),
+         (v_legacy, 'attendance-retention-test', v_expired_action_date, '09:00', null, 'Asia/Tokyo', 'Legacy action without end', 'approved', 'post_action_complete', 1);
   insert into public.action_registrations(action_id, user_id, registration_status)
     values (v_expired, 'attendance-retention-registered-user', 'confirmed');
   insert into public.action_participants(action_id, user_id, participation_status)

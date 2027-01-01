@@ -19,22 +19,22 @@ with public_action as (
     status, action_phase, published_at, event_start_at, action_timezone,
     event_start_time, event_end_time, department_code, department_name,
     action_context, action_context_source, moderation_visibility, access_mode, notes, preparation_data
-  ) values (
+  , volunteers_count) values (
     'map-feed-account-a', date '2999-01-02', 'Map feed public fixture', 48.8566, 2.3522,
     'pending', 'pre_action', now(), timestamptz '2999-01-02 10:00:00+00',
     'Europe/Paris', time '11:00', time '12:00', '75', 'Paris', 'citizen', 'explicit',
     'visible', 'public', 'Map feed public note', '{"privateFixture":true}'::jsonb
-  ) returning id
+  , 1) returning id
 ), school_action as (
   insert into public.actions (
     created_by_clerk_id, action_date, location_label, latitude, longitude,
     status, action_phase, published_at, event_start_at, action_timezone,
     action_context, action_context_source, moderation_visibility, access_mode
-  ) values (
+  , volunteers_count) values (
     'map-feed-account-a', date '2999-01-02', 'Map feed school fixture', 48.8567, 2.3523,
     'pending', 'pre_action', now(), timestamptz '2999-01-02 10:00:00+00',
     'Europe/Paris', 'school', 'explicit', 'visible', 'public'
-  ) returning id
+  , 1) returning id
 )
 insert into actions_map_feed_fixture
 select public_action.id, school_action.id from public_action cross join school_action;

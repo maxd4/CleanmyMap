@@ -29,10 +29,10 @@ begin
   insert into public.organizer_directory_entries(id, name, normalized_name, organizer_type, created_by_clerk_id)
   values ('11111111-1111-4111-8111-111111111111', 'Fixture externe', 'fixture externe', 'association', 'fixture'),
          ('22222222-2222-4222-8222-222222222222', 'Autre organisateur', 'autre organisateur', 'association', 'fixture');
-  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase, organizer_type, organizer_id, organizer_name)
-  values (v_action, 'fixture', current_date + 1, 'Lieu fixture', 'pending', 'pre_action', 'association', '11111111-1111-4111-8111-111111111111', 'Fixture externe'),
-         (v_second_action, 'fixture', current_date + 2, 'Lieu fixture 2', 'pending', 'pre_action', 'association', '11111111-1111-4111-8111-111111111111', 'Fixture externe'),
-         (v_other_action, 'fixture', current_date + 1, 'Lieu native', 'pending', 'pre_action', 'association', 'native-other', 'Native étrangère');
+  insert into public.actions(id, created_by_clerk_id, action_date, location_label, status, action_phase, organizer_type, organizer_id, organizer_name, volunteers_count)
+  values (v_action, 'fixture', current_date + 1, 'Lieu fixture', 'pending', 'pre_action', 'association', '11111111-1111-4111-8111-111111111111', 'Fixture externe', 1),
+         (v_second_action, 'fixture', current_date + 2, 'Lieu fixture 2', 'pending', 'pre_action', 'association', '11111111-1111-4111-8111-111111111111', 'Fixture externe', 1),
+         (v_other_action, 'fixture', current_date + 1, 'Lieu native', 'pending', 'pre_action', 'association', 'native-other', 'Native étrangère', 1);
 
   -- 1. Unlinked reservation ownership, busy, expired identical token, and takeover
   select * into v_res from public.reserve_external_action_sync_reference(

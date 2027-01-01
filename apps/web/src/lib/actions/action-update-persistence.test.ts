@@ -17,6 +17,15 @@ vi.mock("@/lib/geo/action-department-resolver", () => ({
 }));
 
 describe("prepareActionUpdate administrative requirements boundary", () => {
+  it("rejects an explicit null participant total during an action PATCH", async () => {
+    resolveActionDepartmentForPersistenceMock.mockResolvedValue({ departmentCode: null, departmentName: null });
+    await expect(prepareActionUpdate({
+      current: buildCurrent({}),
+      parsedBody: { volunteersCount: null } as unknown as ActionUpdateInput,
+      userId: "owner-1",
+    })).rejects.toMatchObject({ field: "volunteersCount" });
+  });
+
   it("projects the canonical detailed collection declaration on the server", async () => {
     resolveActionDepartmentForPersistenceMock.mockResolvedValue({ departmentCode: null, departmentName: null });
     const declaration = {

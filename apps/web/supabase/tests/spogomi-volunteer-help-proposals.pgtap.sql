@@ -29,8 +29,8 @@ declare
   v_unauthorized boolean := false;
   v_idempotency_conflict boolean := false;
 begin
-  insert into public.actions (id, created_by_clerk_id, action_date, location_label)
-  values (v_action_id, 'help-organizer', current_date, 'SPOGOMI help SQL contract');
+  insert into public.actions (id, created_by_clerk_id, action_date, location_label, volunteers_count)
+  values (v_action_id, 'help-organizer', current_date, 'SPOGOMI help SQL contract', 1);
   insert into public.spogomi_events (id, action_id, created_by_clerk_id, name, location_label, mode, state, starts_at, regulation_version, public_visibility)
   values (v_event_id, v_action_id, 'help-organizer', 'Help event', 'Paris', 'casual', 'draft', now() + interval '2 days', 'v1', 'published');
   insert into public.action_organizers (action_id, organizer_clerk_id, organizer_label)
@@ -122,8 +122,8 @@ begin
     raise exception 'withdrawal replay exposed private proposal fields';
   end if;
 
-  insert into public.actions (id, created_by_clerk_id, action_date, location_label)
-  values (gen_random_uuid(), 'help-organizer', current_date, 'SPOGOMI second help SQL contract')
+  insert into public.actions (id, created_by_clerk_id, action_date, location_label, volunteers_count)
+  values (gen_random_uuid(), 'help-organizer', current_date, 'SPOGOMI second help SQL contract', 1)
   returning id into v_action_id;
   insert into public.spogomi_events (id, action_id, created_by_clerk_id, name, location_label, mode, state, starts_at, regulation_version, public_visibility)
   values (v_other_event_id, v_action_id, 'help-organizer', 'Other help event', 'Lyon', 'casual', 'draft', now() + interval '2 days', 'v1', 'published');

@@ -57,10 +57,10 @@ begin
   insert into public.actions (
     id, created_by_clerk_id, action_date, event_start_time, location_label,
     status, action_phase, access_mode, moderation_visibility, review_state, published_at
-  ) values (
+  , volunteers_count) values (
     v_action_id, 'buddy-organizer', current_date + 30, time '10:00', 'Buddy contract fixture',
     'approved', 'pre_action', 'public', 'visible', 'approved', now()
-  );
+  , 1);
 
   insert into public.action_registrations (action_id, user_id, registration_status, registration_source)
   values

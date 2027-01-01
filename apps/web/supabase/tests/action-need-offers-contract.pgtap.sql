@@ -52,11 +52,11 @@ select lives_ok(
       id, created_by_clerk_id, action_date, location_label, status,
       action_phase, published_at, moderation_visibility, review_state,
       access_mode, event_start_time
-    ) values (
+    , volunteers_count) values (
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'offer-manager', '2099-10-30',
       'Paris', 'pending', 'pre_action', now(), 'visible', 'not_required',
       'public', '10:00:00'
-    )$$,
+    , 1)$$,
   'fixture action is public and future'
 );
 select lives_ok(
@@ -93,11 +93,11 @@ select lives_ok(
       id, created_by_clerk_id, action_date, location_label, status,
       action_phase, published_at, moderation_visibility, review_state,
       access_mode, event_start_time
-    ) values (
+    , volunteers_count) values (
       'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'offer-manager', '2099-10-31',
       'Lyon', 'pending', 'pre_action', now(), 'visible', 'not_required',
       'public', '11:00:00'
-    )$$,
+    , 1)$$,
   'second fixture action exists for mismatch checks'
 );
 select lives_ok(

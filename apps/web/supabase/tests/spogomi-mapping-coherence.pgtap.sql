@@ -7,8 +7,8 @@ select has_function('public', 'spogomi_division_regulation_is_complete', array['
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"spogomi-mapping-coherence-pgtap"}', true);
 
-insert into public.actions (id, created_by_clerk_id, action_date, location_label, status)
-values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'spogomi-mapping-coherence-pgtap', current_date, 'Fixture mapping coherence', 'pending');
+insert into public.actions (id, created_by_clerk_id, action_date, location_label, status, volunteers_count)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'spogomi-mapping-coherence-pgtap', current_date, 'Fixture mapping coherence', 'pending', 1);
 insert into public.spogomi_events (
   id, action_id, created_by_clerk_id, name, mode, state, starts_at,
   regulation_version, regulation_status, regulation_source_reference,

@@ -87,11 +87,11 @@ select lives_ok($fixture$
       id, created_by_clerk_id, action_date, location_label, status,
       action_phase, published_at, moderation_visibility, access_mode,
       review_state, event_start_time
-    ) values (
+    , volunteers_count) values (
       v_action_id, 'ride-creator', current_date + 14, 'Ride fixture',
       'approved', 'pre_action', timezone('utc', now()), 'visible', 'public',
       'not_required', time '10:00'
-    );
+    , 1);
     insert into public.action_registrations (action_id, user_id, registration_status)
     values (v_action_id, 'ride-driver', 'confirmed'),
            (v_action_id, 'ride-driver-two', 'confirmed'),
@@ -194,11 +194,11 @@ select lives_ok($fixture$
       id, created_by_clerk_id, action_date, location_label, status,
       action_phase, published_at, moderation_visibility, access_mode,
       review_state, event_start_time
-    ) values (
+    , volunteers_count) values (
       v_action_id, 'ride-no-time', current_date + 14, 'Ride no-time fixture',
       'approved', 'pre_action', timezone('utc', now()), 'visible', 'public',
       'not_required', null
-    );
+    , 1);
   end;
   $$;
 $fixture$, 'action without a start time can be represented');

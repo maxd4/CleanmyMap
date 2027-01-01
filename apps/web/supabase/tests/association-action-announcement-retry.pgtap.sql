@@ -49,11 +49,11 @@ with action_row as (
     created_by_clerk_id, action_date, location_label, organizer_name,
     organizer_type, action_phase, status, preparation_data,
     moderation_visibility, published_at
-  ) values (
+  , volunteers_count) values (
     'fanout-sender', current_date, 'Fanout location', 'Fanout association',
     'association', 'pre_action', 'pending', '{}'::jsonb,
     'visible', null
-  ) returning id
+  , 1) returning id
 ), official_message as (
   insert into public.app_messages (
     sender_id, recipient_id, channel_type, topic_id, message_kind,

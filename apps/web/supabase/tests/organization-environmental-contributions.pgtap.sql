@@ -32,11 +32,11 @@ select is(public.organization_actor_role((select org_id from eng_fixture),'bob')
 select set_config('cleanmymap.action_creation_provenance','real',true);
 select set_config('request.jwt.claims','{"role":"service_role","sub":"eng-fixture"}',true);
 select set_config('request.jwt.claim.role','service_role',true);
-insert into public.actions(id,created_by_clerk_id,action_date,location_label,status,action_phase,access_mode,moderation_visibility,review_state,published_at,data_provenance,waste_kg,cigarette_butts)
+insert into public.actions(id,created_by_clerk_id,action_date,location_label,status,action_phase,access_mode,moderation_visibility,review_state,published_at,data_provenance,waste_kg,cigarette_butts, volunteers_count)
 values
- ('00000000-0000-4000-8000-000000000821','carol',current_date,'Public planned','approved','pre_action','public','visible','approved',now(),'real',null,null),
- ('00000000-0000-4000-8000-000000000822','carol',current_date,'Public completed','approved','post_action_complete','public','visible','approved',now(),'real',5,200),
- ('00000000-0000-4000-8000-000000000823','carol',current_date,'Internal','approved','post_action_complete','internal','visible','approved',now(),'real',10,100);
+ ('00000000-0000-4000-8000-000000000821','carol',current_date,'Public planned','approved','pre_action','public','visible','approved',now(),'real',null,null, 1),
+ ('00000000-0000-4000-8000-000000000822','carol',current_date,'Public completed','approved','post_action_complete','public','visible','approved',now(),'real',5,200, 1),
+ ('00000000-0000-4000-8000-000000000823','carol',current_date,'Internal','approved','post_action_complete','internal','visible','approved',now(),'real',10,100, 1);
 -- Historical links predate voluntary allocations. Seed only this legacy fixture.
 alter table public.environmental_report_action_links disable trigger reject_new_collective_action_credit;
 insert into public.environmental_report_action_links(action_id,report_id,actor,publish_aggregate)

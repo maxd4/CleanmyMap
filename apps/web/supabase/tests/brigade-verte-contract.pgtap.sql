@@ -47,22 +47,22 @@ begin
     id, created_by_clerk_id, action_date, location_label,
     status, action_phase, moderation_visibility, access_mode,
     review_state, cancelled_at, published_at, data_provenance
-  ) values (
+  , volunteers_count) values (
     v_eligible, 'clerk-creator-1', current_date - 1, 'Paris 10e',
     'approved', 'post_action_complete', 'visible', 'public',
     'not_required', null, current_timestamp, 'real'
-  );
+  , 1);
 
   -- Action 2 : Inéligible (date future)
   insert into public.actions (
     id, created_by_clerk_id, action_date, location_label,
     status, action_phase, moderation_visibility, access_mode,
     review_state, cancelled_at, published_at, data_provenance
-  ) values (
+  , volunteers_count) values (
     v_ineligible, 'clerk-creator-2', current_date + 1, 'Paris 11e',
     'approved', 'post_action_complete', 'visible', 'public',
     'not_required', null, current_timestamp, 'real'
-  );
+  , 1);
 
   insert into brigade_verte_fixture values (v_eligible, v_ineligible);
 end;

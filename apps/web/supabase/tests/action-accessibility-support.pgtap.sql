@@ -27,10 +27,10 @@ begin
   insert into public.actions (
     id, created_by_clerk_id, action_date, event_start_time, location_label,
     status, action_phase, access_mode, moderation_visibility, review_state, published_at
-  ) values (
+  , volunteers_count) values (
     v_action_id, 'accessibility-organizer', current_date + 50, time '10:00', 'Accessibility contract fixture',
     'approved', 'pre_action', 'public', 'visible', 'approved', now()
-  );
+  , 1);
 
   insert into public.action_accessibility_support_requests (
     id, action_id, requester_user_id, requested_needs
@@ -76,10 +76,10 @@ begin
   insert into public.actions (
     id, created_by_clerk_id, action_date, event_start_time, location_label,
     status, action_phase, access_mode, moderation_visibility, review_state, published_at
-  ) values (
+  , volunteers_count) values (
     v_action_id, 'accessibility-organizer', current_date + 200, time '10:00', 'Retroactive expiry fixture',
     'approved', 'pre_action', 'public', 'visible', 'approved', now()
-  );
+  , 1);
   insert into public.action_accessibility_support_requests (
     id, action_id, requester_user_id, requested_needs, created_at
   ) values (

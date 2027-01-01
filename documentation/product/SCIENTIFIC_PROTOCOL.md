@@ -271,10 +271,11 @@ Le score sert a comparer des zones entre elles et a prioriser des actions.
 
 Sur la carte d'actions, ce score reste un score historique constaté avant l'action. Il ne doit pas être présenté comme une mesure actuelle ni être augmenté par un malus temporel additif. La carte applique une projection non linéaire de re-pollution documentée dans [`methodologie-carte-actions.md`](./methodologie-carte-actions.md), sans modifier le score historique.
 
-Formule de travail :
+Formule de travail, pour une action dont le total est explicitement renseigné
+comme entier de 1 à 500 :
 
-Pour chaque mesure renseignée, chaque composante est normalisée par le nombre
-de bénévoles selon le dénominateur historique sûr `max(1, volunteersCount)` :
+Pour chaque mesure renseignée, chaque composante est normalisée par le total
+de participants valide de l'action :
 
 `intensite_dechets = masse_dechets_kg / nombre_benevoles`
 
@@ -283,7 +284,10 @@ de bénévoles selon le dénominateur historique sûr `max(1, volunteersCount)` 
 Chaque intensité est rapportée à la référence maximale de sa composante puis
 bornée entre 0 et 100. Le score historique est le maximum des composantes
 disponibles ; une métrique absente n'est pas assimilée à zéro et, si aucune
-composante n'est exploitable, le score est indisponible.
+composante n'est exploitable ou si le total d'action est absent/invalide, le
+score est indisponible. Les contrats des spots, `clean_place`, des prévisions
+de participants et des compositions restent distincts et ne reçoivent pas de
+participant imputé.
 
 La provenance de la masse de déchets hors mégots est portée par
 `wasteMeasurementMethod`. `balance_suspendue` et `balance_au_sol` indiquent une
@@ -300,21 +304,27 @@ reste PLAN et ne renseigne aucune valeur automatiquement. Cette règle ne
 modifie ni les données brutes, ni les formules, références ou critères
 d'éligibilité scientifique.
 
-La population de référence correspond au contrat de la carte versionné avan
-`77e72b0b` : actions `approved`. La frontière publique actuelle conserve en
-plus `moderation_visibility = 'visible'`, conformément au contrat de sécurité
-des surfaces publiques ; cette restriction est contemporaine et ne doit pas
-être présentée comme une règle scientifique pré-77. Aucun filtre supplémentaire
-sur `duration_minutes`, `action_phase` ou `action_date` n'est autorisé dans la
-population de référence. Le scorer TypeScript reste une fonction de calcul e
-ne filtre pas `actionType`, `status`, `actionPhase` ou `durationMinutes`.
+La population de référence historique correspond au contrat de la carte
+versionné avant `77e72b0b` : actions `approved`, sans filtre positif de durée.
+La population CURRENT conserve les versions statistiques approuvées et
+admissibles (`approved_published` ou `legacy_approved_unpublished`) pour les
+actions visibles, publiques, non futures, non test et en phase
+`post_action_complete`, avec revue `not_required` ou `approved`. Une provenance
+`unknown` reste admissible. Une action courante en correction `pending` conserve
+sa dernière version approuvée admissible ; une action privée, masquée, rejetée,
+test ou une version non admissible est exclue. Ces règles historiques et les
+conditions actuelles de publication sont séparées ; aucune durée positive
+n'est requise pour entrer dans la référence. Le calcul du score n'applique
+aucun filtre de population par statut, phase ou durée, mais refuse un total
+d'action absent ou invalide.
 
-La recherche menée dans le dépôt ne trouve aucune décision canonique autorisan
+La recherche menée dans le dépôt ne trouve aucune décision canonique autorisant
 une normalisation par bénévole-heure ; cette formule n'est donc pas consacrée.
 La migration append-only
-`20260913000009_restore_pre77_pollution_reference_population.sql` aligne la
-RPC V2 globale et départementale sur cette population, sans modifier la
-formule par bénévole ni supprimer les références départementales.
+`20260913000009_restore_pre77_pollution_reference_population.sql` a restauré la
+population historique. La correction CURRENT utilise les snapshots statistiques
+admissibles pour les références globales et départementales, sans modifier le
+quotient par bénévole ni supprimer les références départementales.
 
 ## Rendement des cleanwalks — recherche non normative
 

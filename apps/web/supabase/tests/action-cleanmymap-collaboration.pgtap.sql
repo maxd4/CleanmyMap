@@ -14,8 +14,8 @@ set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"collaboration-fixture"}', true);
 select set_config('request.jwt.claim.role', 'service_role', true);
 select set_config('cleanmymap.action_creation_origin', 'native_cleanmymap', true);
-insert into public.actions(id, created_by_clerk_id, organizer_id, organizer_name, organizer_type, action_date, action_phase, status, published_at, location_label, moderation_visibility, access_mode, cleanmymap_collaboration_declared)
-values ('00000000-0000-4000-8000-000000000981', 'creator-981', 'org-981', 'Structure fixture', 'association', '2026-12-30', 'post_action_complete', 'approved', now(), 'Fixture', 'visible', 'public', true);
+insert into public.actions(id, created_by_clerk_id, organizer_id, organizer_name, organizer_type, action_date, action_phase, status, published_at, location_label, moderation_visibility, access_mode, cleanmymap_collaboration_declared, volunteers_count)
+values ('00000000-0000-4000-8000-000000000981', 'creator-981', 'org-981', 'Structure fixture', 'association', '2026-12-30', 'post_action_complete', 'approved', now(), 'Fixture', 'visible', 'public', true, 1);
 select is((select creation_origin from public.actions where id='00000000-0000-4000-8000-000000000981'), 'native_cleanmymap', 'server origin is retained for eligibility');
 select ok((select confirmed_at is not null and confirmed_by_clerk_id='moderator-1' from public.moderate_action_cleanmymap_collaboration('00000000-0000-4000-8000-000000000981', '00000000-0000-4000-8000-000000000982', 'moderator-1', 'confirm', 'Vérification directe')), 'confirmation returns the active transition result');
 select ok((select cleanmymap_collaboration_confirmed_at is not null and cleanmymap_collaboration_confirmed_by_clerk_id='moderator-1' from public.actions where id='00000000-0000-4000-8000-000000000981'), 'moderation stores confirmation actor and timestamp');

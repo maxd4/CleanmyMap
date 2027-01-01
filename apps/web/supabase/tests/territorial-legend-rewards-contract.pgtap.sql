@@ -43,8 +43,8 @@ do $$
 declare
   v_action_id uuid;
 begin
-  insert into public.actions (created_by_clerk_id, action_date, location_label, status)
-  values ('legend-contract-fact', current_date, 'Fact revision contract', 'approved')
+  insert into public.actions (created_by_clerk_id, action_date, location_label, status, volunteers_count)
+  values ('legend-contract-fact', current_date, 'Fact revision contract', 'approved', 1)
   returning id into v_action_id;
   insert into public.action_participants (action_id, user_id)
   values (v_action_id, 'legend-contract-fact-user');

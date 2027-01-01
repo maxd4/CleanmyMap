@@ -33,8 +33,8 @@ select set_config('request.jwt.claims', '{"role":"service_role","sub":"action-te
 select set_config('request.jwt.claim.role', 'service_role', true);
 insert into public.action_templates(id,organization_id,name,configuration,created_by_clerk_id,updated_by_clerk_id)
 values ('00000000-0000-4000-8000-000000000921',(select id from public.organizations where partner_entry_id='template-alpha-entry'),'Action Alpha','{"title":"Ramassage"}','template-owner-a','template-owner-a');
-insert into public.actions(id,created_by_clerk_id,organizer_id,organizer_type,action_date,action_phase,status,published_at,location_label,moderation_visibility,access_mode,template_id)
-values ('00000000-0000-4000-8000-000000000922','template-owner-a','template-alpha','company','2026-11-20','post_action_complete','approved',now(),'Alpha site','visible','public','00000000-0000-4000-8000-000000000921');
+insert into public.actions(id,created_by_clerk_id,organizer_id,organizer_type,action_date,action_phase,status,published_at,location_label,moderation_visibility,access_mode,template_id, volunteers_count)
+values ('00000000-0000-4000-8000-000000000922','template-owner-a','template-alpha','company','2026-11-20','post_action_complete','approved',now(),'Alpha site','visible','public','00000000-0000-4000-8000-000000000921', 1);
 reset role;
 
 set local role authenticated;

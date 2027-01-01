@@ -29,11 +29,11 @@ with inserted as (
   insert into public.actions (
     created_by_clerk_id, created_at, updated_at, action_date, location_label,
     status, action_phase, moderation_visibility, access_mode, review_state
-  ) values (
+  , volunteers_count) values (
     'retention-fixture', '2025-01-01T00:00:00Z', timezone('utc', now()),
     current_date - 400, 'Recent draft', 'pending', 'post_action_draft',
     'visible', 'public', 'draft'
-  ) returning id
+  , 1) returning id
 )
 insert into retention_fixture_ids(fixture, action_id)
 select 'recent', id from inserted;
@@ -43,11 +43,11 @@ with inserted as (
     created_by_clerk_id, created_at, updated_at, action_date, location_label,
     status, action_phase, moderation_visibility, access_mode, review_state,
     review_submitted_at
-  ) values (
+  , volunteers_count) values (
     'retention-fixture', '2025-01-01T00:00:00Z', '2025-01-01T00:00:00Z',
     current_date - 400, 'Moderation pending', 'pending', 'post_action_draft',
     'visible', 'public', 'pending_review', timezone('utc', now())
-  ) returning id
+  , 1) returning id
 )
 insert into retention_fixture_ids(fixture, action_id)
 select 'moderation', id from inserted;
@@ -57,11 +57,11 @@ with inserted as (
     created_by_clerk_id, created_at, updated_at, action_date, location_label,
     status, action_phase, moderation_visibility, access_mode, review_state,
     published_at
-  ) values (
+  , volunteers_count) values (
     'retention-fixture', '2025-01-01T00:00:00Z', '2025-01-01T00:00:00Z',
     current_date + 30, 'Future published', 'pending', 'pre_action',
     'visible', 'public', 'not_required', timezone('utc', now())
-  ) returning id
+  , 1) returning id
 )
 insert into retention_fixture_ids(fixture, action_id)
 select 'future', id from inserted;
@@ -74,11 +74,11 @@ with inserted as (
   insert into public.actions (
     created_by_clerk_id, created_at, updated_at, action_date, location_label,
     status, action_phase, moderation_visibility, access_mode, review_state
-  ) values (
+  , volunteers_count) values (
     'retention-fixture', '2025-01-01T00:00:00Z', '2025-01-01T00:00:00Z',
     current_date - 400, 'Historical approved', 'approved', 'post_action_complete',
     'visible', 'public', 'not_required'
-  ) returning id
+  , 1) returning id
 )
 insert into retention_fixture_ids(fixture, action_id)
 select 'approved', id from inserted;
