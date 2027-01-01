@@ -32,7 +32,7 @@ describe("map pollution score references route", () => {
     const response = await GET();
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ source: "weekly_snapshot" });
-    expect(response.headers.get("cache-control")).toContain("max-age=300");
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   it("expose séparément la moyenne de collecte sans modifier la référence du score", async () => {
