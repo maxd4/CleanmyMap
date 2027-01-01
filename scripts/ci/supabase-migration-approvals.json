@@ -36,7 +36,7 @@
       "proofs": [
         {
           "path": "apps/web/supabase/tests/acc-001-public-profile-pseudonyms.pgtap.sql",
-          "sha256": "c1692b6cefc1e1383db8c1f833b3e5a3c0d32ba5c0a7447456277530783ce3f0"
+          "sha256": "03cdcc7d79e3a05183fd0d6ecccc106737069450109969c046ef180b28ce37d4"
         }
       ]
     },

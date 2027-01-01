@@ -1,6 +1,6 @@
 begin;
 
-select plan(16);
+select plan(17);
 
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role","sub":"acc-001-sql-setup"}', true);
@@ -28,8 +28,20 @@ select ok(has_table_privilege('anon', 'public.public_profiles', 'SELECT'), 'anon
 select ok(has_table_privilege('authenticated', 'public.public_profiles', 'SELECT'), 'authenticated keeps the public view SELECT grant');
 select ok(has_table_privilege('service_role', 'public.public_profiles', 'SELECT'), 'service_role keeps the public view SELECT grant');
 select ok(
-  position('COALESCE(DISPLAY_NAME_MODE' in upper(pg_get_viewdef('public.public_profiles'::regclass, true))) > 0,
-  'unset display mode follows the fail-closed pseudonym branch'
+  position('public_profile_display_name(' in lower(pg_get_viewdef('public.public_profiles'::regclass, true))) > 0,
+  'public profile view delegates label projection to the safe helper'
+);
+select ok(
+  (
+    position($needle$coalesce(p.display_name_mode, 'pseudo')$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position($needle$= 'full_name' then p.display_name$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position($needle$btrim(coalesce(p.handle, '')) <> ''$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position($needle$char_length(btrim(p.handle)) between 1 and 30$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position($needle$btrim(p.handle) collate "c" ~$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position($needle$and btrim(p.handle) <> all (array[$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+    and position($needle$else 'membre'$needle$ in lower(pg_get_functiondef('public.public_profile_display_name(text)'::regprocedure))) > 0
+  ),
+  'helper defaults unset mode to pseudo and exposes full name or a valid handle, otherwise Membre'
 );
 
 set local role anon;
