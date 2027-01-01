@@ -75,6 +75,26 @@ describe("Storage usage object enumeration", () => {
     await expect(fetchAllStorageObjects(client)).rejects.toThrow("access denied");
   });
 
+  it("fails instead of returning the first page when a later object page errors", async () => {
+    const list = vi.fn(async (_path: string, options: { offset?: number }) => options.offset === 0
+      ? {
+        data: Array.from({ length: 1000 }, (_, index) => ({
+          name: `object-${index}.jpg`, id: `id-${index}`, created_at: null, updated_at: null, metadata: { size: 1 },
+        })),
+        error: null,
+      }
+      : { data: null, error: { message: "second page unavailable" } });
+    const client = {
+      storage: {
+        listBuckets: vi.fn(async () => ({ data: [{ id: "paged" }], error: null })),
+        from: vi.fn(() => ({ list })),
+      },
+    } as never;
+
+    await expect(fetchAllStorageObjects(client)).rejects.toThrow("second page unavailable");
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
   it("continues through object pages at the provider limit within the bounded inventory", async () => {
     const listBuckets = vi.fn(async () => ({ data: [{ id: "final-bucket" }], error: null }));
     const list = vi.fn(async (bucketId: string, _path: string, options: { offset: number }) => {
@@ -161,6 +181,44 @@ describe("Storage usage object enumeration", () => {
       name: "StorageUsageEnumerationLimitError",
       limit: "pending_paths",
     });
+  });
+
+  it("rejects when the global Storage listing-call budget is exhausted", async () => {
+    const directories = Array.from({ length: 300 }, (_, index) => ({
+      name: `directory-${index}`, id: null, created_at: null, updated_at: null, metadata: null,
+    }));
+    const list = vi.fn(async (path: string) => ({ data: path === "" ? directories : [], error: null }));
+    const client = {
+      storage: {
+        listBuckets: vi.fn(async () => ({ data: [{ id: "wide" }], error: null })),
+        from: vi.fn(() => ({ list })),
+      },
+    } as never;
+
+    await expect(fetchAllStorageObjects(client)).rejects.toMatchObject({
+      name: "StorageUsageEnumerationLimitError",
+      limit: "list_calls",
+    });
+    expect(list).toHaveBeenCalledTimes(249);
+  });
+
+  it("rejects a directory tree deeper than the configured path-depth budget", async () => {
+    const list = vi.fn(async () => ({
+      data: [{ name: "nested", id: null, created_at: null, updated_at: null, metadata: null }],
+      error: null,
+    }));
+    const client = {
+      storage: {
+        listBuckets: vi.fn(async () => ({ data: [{ id: "deep" }], error: null })),
+        from: vi.fn(() => ({ list })),
+      },
+    } as never;
+
+    await expect(fetchAllStorageObjects(client)).rejects.toMatchObject({
+      name: "StorageUsageEnumerationLimitError",
+      limit: "path_depth",
+    });
+    expect(list).toHaveBeenCalledTimes(65);
   });
 
   it("stops a provider request when the total deadline expires", async () => {
