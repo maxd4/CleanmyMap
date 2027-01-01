@@ -521,17 +521,14 @@ describe("POST /api/actions — création standard et pré-action", () => {
     expect(resolveActionOrganizersMock).not.toHaveBeenCalled();
   }, 15000);
 
-  it("does not let a client-supplied creator id replace the authenticated actor", async () => {
+  it("rejects client-supplied creator ids before persistence", async () => {
     const response = await postSubmitPayload({
       ...buildSubmitPayload(),
       createdByClerkId: "attacker-1",
       userId: "attacker-1",
     });
 
-    expect(response.status).toBe(201);
-    expect(createActionMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ userId: "user-test-1" }),
-    );
+    expect(response.status).toBe(422);
+    expect(createActionMock).not.toHaveBeenCalled();
   }, 15000);
 });
