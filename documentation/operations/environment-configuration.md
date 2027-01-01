@@ -30,6 +30,33 @@ check. Une nouvelle exception doit être nommée et justifiée dans
 Le check ne lit ni ne compare les valeurs. Ses erreurs exposent uniquement des
 noms de variables.
 
+## Audit local read-only
+
+`npm run check:env-health` produit un rapport JSON et Markdown local sous
+`artifacts/env-health/`. Il contrôle les clés du contrat, le fichier
+`.env.local` s'il existe (sinon le template), les doublons avec numéros de
+lignes, les clés orphelines, les noms `NEXT_PUBLIC_*` suspects, les formats,
+les modes Clerk, les alias d'e-mail et les secrets courts. Le rapport et la
+sortie console ne contiennent jamais de valeur; les fichiers sous `artifacts/`
+restent ignorés par Git.
+
+Pour examiner un fichier précis sans le modifier :
+
+```bash
+npm run check:env-health -- --env-file=apps/web/.env.local.example
+```
+
+`--strict` retourne 1 sur un finding critique, un doublon, un mode incohérent
+ou un nom de secret sous `NEXT_PUBLIC_`. Sans `--strict`, le rapport reste
+consultatif et la commande retourne 0 si l'audit a pu s'exécuter.
+
+Les sondes réseau sont désactivées par défaut. `--probe` effectue seulement un
+`GET` sans en-tête d'authentification vers `/api/uptime` sur l'origine
+`NEXT_PUBLIC_APP_URL` lorsqu'elle est HTTPS (ou localhost), puis résout les
+hôtes des endpoints publics configurés. Il ne suit pas les redirections, ne
+envoie aucun corps et limite chaque opération à cinq secondes. Les erreurs ne
+contiennent ni valeur de configuration ni détail de réponse.
+
 ## Environnements et sources
 
 | Contexte | Source de vérité | Règle d’usage |
@@ -156,6 +183,7 @@ rester vide lorsque la fonctionnalité correspondante n’est pas activée.
 | `GITHUB_API_TOKEN` | GitHub | SECRET | L | L | L | — | GitHub Actions | API GitHub |
 | `CLEANMYMAP_SHEET_URL` | CleanMyMap/Google Sheets | SECRET | O | O | O | O | Vercel / opérateur | import admin |
 | `CRON_SECRET` | CleanMyMap | SECRET | O | O | O | R si cron | Vercel | routes cron |
+| `TRIAGE_AGENT_READ_TOKEN` | CleanMyMap | SECRET | O | O | O | O | gestionnaire d'environnement serveur | export read-only du digest de triage; 32 caractères minimum |
 | `IMPORT_DRY_RUN_SECRET` | CleanMyMap | SECRET | O | O | O | O | Vercel / opérateur | preuve import |
 | `VISION_TRAINING_ENABLED` | CleanMyMap | CONFIG | O | O | O | O | Vercel / template local | entraînement vision |
 | `NEXT_PUBLIC_ENABLE_SUPABASE_CHAT_REALTIME` | CleanMyMap/Supabase | PUBLIC | O | O | O | O | Vercel / template local | chat realtime |
