@@ -286,6 +286,26 @@ export const adminCommunityAuthorizationContract = {
       evidenceScope: "module",
     },
   },
+  "community/page-evaluations": {
+    GET: {
+      expected: "Public-safe aggregate evaluation summary or authenticated owner's private evaluation",
+      dimensions: ["public-safe", "authentication", "ownership"],
+      actual: "Public aggregate projection; mine=true requires auth() and filters by the current session userId; private response is no-store",
+      evidence: ["auth()", "userId", "submitted_by_user_id", "private, no-store", "buildPageEvaluationSummary"],
+    },
+    PUT: {
+      expected: "Authenticated user upserts only their own strictly validated page evaluation with rate limiting",
+      dimensions: ["authentication", "ownership", "business permission"],
+      actual: "withServerRateLimit + auth() + strict Zod parse + current session userId on upsert",
+      evidence: ["withServerRateLimit", "auth()", "parseJsonBodyWithSchema", "submitted_by_user_id", "onConflict"],
+    },
+    DELETE: {
+      expected: "Authenticated user deletes only their own page evaluation with rate limiting",
+      dimensions: ["authentication", "ownership", "business permission"],
+      actual: "withServerRateLimit + auth() + strict Zod parse + current session userId ownership predicate",
+      evidence: ["withServerRateLimit", "auth()", "parseJsonBodyWithSchema", "submitted_by_user_id"],
+    },
+  },
   "community/bug-reports/[reportId]/screenshot": {
     GET: {
       expected: "Feedback screenshot read by its owner or an authorized admin, with a short-lived signed URL",

@@ -64,6 +64,7 @@ export async function GET(request: Request) {
         .maybeSingle();
       if (error) throw error;
       return NextResponse.json({ evaluation: projectEvaluation(data) }, {
+        // The current user's evaluation is personalized and must never be reused from a shared cache.
         headers: { "Cache-Control": "private, no-store" },
       });
     } catch (error) {
