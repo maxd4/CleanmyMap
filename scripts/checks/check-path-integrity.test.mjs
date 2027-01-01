@@ -5,8 +5,8 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 
-import { findPathIntegrityViolations, formatPathIntegritySummary, validatePathIntegrity } from "./check-path-integrity.mjs";
-import { findNamingReviewCandidates, validateNaming } from "./check-file-naming.mjs";
+import { findPathIntegrityViolations, formatPathIntegritySummary, runPathIntegrityCheck, validatePathIntegrity } from "./check-path-integrity.mjs";
+import { findNamingReviewCandidates, listTrackedFiles, validateNaming } from "./check-file-naming.mjs";
 
 function fixtureBaseline(exceptions = [], pathIntegrityExceptions = []) {
   return { version: 1, exceptions, pathIntegrityExceptions };
@@ -67,6 +67,29 @@ test("detects Windows reserved names and forbidden suffixes", () => {
     { path: "src/trailing-dot.", rule: "windows-forbidden-suffix" },
     { path: "src/trailing-space ", rule: "windows-forbidden-suffix" },
   ]);
+});
+
+test("includeMissing keeps indexed paths for path integrity while naming checks omit absent files", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-path-integrity-missing-"));
+  try {
+    const baselinePath = path.join(root, "baseline.json");
+    const blobPath = path.join(root, "tracked-content.txt");
+    fs.writeFileSync(baselinePath, JSON.stringify(fixtureBaseline()));
+    fs.writeFileSync(blobPath, "indexed content\n");
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    const blobSha = execFileSync("git", ["hash-object", "-w", "--", blobPath], { cwd: root, encoding: "utf8" }).trim();
+    execFileSync("git", ["-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", `100644,${blobSha},src/CON.ts`], { cwd: root });
+
+    assert.deepEqual(listTrackedFiles(root, { normalize: false }), []);
+    assert.deepEqual(listTrackedFiles(root, { normalize: false, includeMissing: true }), ["src/CON.ts"]);
+
+    const result = runPathIntegrityCheck({ root, baselinePath });
+    assert.deepEqual(result.newViolations.map(({ path: file, rule }) => ({ path: file, rule })), [
+      { path: "src/CON.ts", rule: "windows-reserved-name" },
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("detects superscript Windows device names in every path segment", () => {

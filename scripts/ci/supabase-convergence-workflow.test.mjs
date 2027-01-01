@@ -56,7 +56,7 @@ function passingEvidence(overrides = {}) {
       path: "apps/web/supabase/tests/action-attendance-registry.pgtap.sql",
       status: "INTEGRATION_PROOF",
       outcome: "PASS",
-      contentSha256: "3b3d5bfec34afd22791042476c57bae958efadb5ea26249a4893998ba2df203b",
+      contentSha256: "2b3c0db2ce830b823c8659f78eeeb4b9d4ba15e011dad0567d9cc74b32404691",
     }, {
       path: "e2e/action-attendance-registry-concurrency.mjs",
       status: "INTEGRATION_PROOF",
@@ -64,6 +64,22 @@ function passingEvidence(overrides = {}) {
       contentSha256: "c7b8f2f44964473d1ded9573b7e80b1aec32e17e2edcd6c6f0ebdf63364f2f61",
     }],
     ...overrides,
+  };
+}
+
+function digestValidationFixture() {
+  return {
+    validateFixtureEvidence: (options) => validateEphemeralEvidence({
+      ...options,
+      expectedDependenciesByTarget: { "e2e/action-attendance-registry-concurrency.mjs": [] },
+    }),
+    olderShaEvidence: passingEvidence({ candidateSha: "a".repeat(40), headSha: "a".repeat(40) }),
+    expectedDigests: {
+      "apps/web/supabase/migrations/20261122000014_private_action_attendance_registry.sql": "2f4b4ea37497fa05d67b3566a78b57ef927644c70b41a2983b2487958d885234",
+      "apps/web/supabase/tests/action-attendance-registry.pgtap.sql": "2b3c0db2ce830b823c8659f78eeeb4b9d4ba15e011dad0567d9cc74b32404691",
+      "e2e/action-attendance-registry-concurrency.mjs": "c7b8f2f44964473d1ded9573b7e80b1aec32e17e2edcd6c6f0ebdf63364f2f61",
+    },
+    verifyOk: () => ({ ok: true }),
   };
 }
 
@@ -174,21 +190,14 @@ test("read-only convergence monitoring accepts ALIGNED and READY_TO_APPLY while 
 
 test("ephemeral SQL evidence is validated by exact input digests rather than current main SHA equality", () => {
   // This fixture tests input digests independently of the checkout's SQL helper imports.
-  const validateFixtureEvidence = (options) => validateEphemeralEvidence({
-    ...options,
-    expectedDependenciesByTarget: { "e2e/action-attendance-registry-concurrency.mjs": [] },
-  });
-  const olderShaEvidence = passingEvidence({
-    candidateSha: "a".repeat(40),
-    headSha: "a".repeat(40),
-  });
-  const expectedDigests = {
-    "apps/web/supabase/migrations/20261122000014_private_action_attendance_registry.sql": "2f4b4ea37497fa05d67b3566a78b57ef927644c70b41a2983b2487958d885234",
-    "apps/web/supabase/tests/action-attendance-registry.pgtap.sql": "3b3d5bfec34afd22791042476c57bae958efadb5ea26249a4893998ba2df203b",
-    "e2e/action-attendance-registry-concurrency.mjs": "c7b8f2f44964473d1ded9573b7e80b1aec32e17e2edcd6c6f0ebdf63364f2f61",
-  };
-  const verifyOk = () => ({ ok: true });
+  const { validateFixtureEvidence, olderShaEvidence, expectedDigests, verifyOk } = digestValidationFixture();
+  const staleRegistryDigest = "3b3d5bfec34afd22791042476c57bae958efadb5ea26249a4893998ba2df203b";
   const staleConcurrencyDigest = "0b76640cec8f646fe13692775eae136dd3529ff11ad854753b0ce030a56ef161";
+  assert.equal(validateFixtureEvidence({
+    evidence: olderShaEvidence,
+    expectedDigests: { ...expectedDigests, "apps/web/supabase/tests/action-attendance-registry.pgtap.sql": staleRegistryDigest },
+    verifyGitHubRun: verifyOk,
+  }).mode, "BLOCKED");
   assert.equal(validateFixtureEvidence({
     evidence: olderShaEvidence,
     expectedDigests: { ...expectedDigests, "e2e/action-attendance-registry-concurrency.mjs": staleConcurrencyDigest },
@@ -215,7 +224,10 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
     expectedDigests,
     verifyGitHubRun: verifyOk,
   }).mode, "BLOCKED");
+});
 
+test("compatible SQL evidence remains scoped and incomplete or failed artifacts are blocked", () => {
+  const { validateFixtureEvidence, olderShaEvidence, expectedDigests, verifyOk } = digestValidationFixture();
   // Historical approvals not in pendingIds are not required
   const scopedEvidence = passingEvidence({
     migrations: [{ id: "20261122000014", path: "apps/web/supabase/migrations/20261122000014_private_action_attendance_registry.sql", contentSha256: "2f4b4ea37497fa05d67b3566a78b57ef927644c70b41a2983b2487958d885234" }],
