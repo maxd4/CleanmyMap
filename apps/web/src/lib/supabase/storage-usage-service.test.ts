@@ -157,6 +157,15 @@ afterEach(() => {
 });
 
 describe("captureStorageUsageReport", () => {
+  it("does not persist a snapshot when Storage enumeration is incomplete", async () => {
+    const harness = createSupabaseHarness();
+    mocks.getSupabaseServerClient.mockReturnValue(harness.client);
+    mocks.fetchAllStorageObjects.mockRejectedValueOnce(new Error("incomplete inventory"));
+
+    await expect(captureStorageUsageReport()).rejects.toThrow("incomplete inventory");
+    expect(harness.upsert).not.toHaveBeenCalled();
+  });
+
   it("captures, persists and returns the current and previous storage snapshots", async () => {
     const harness = createSupabaseHarness();
     harness.historyResponses.push(

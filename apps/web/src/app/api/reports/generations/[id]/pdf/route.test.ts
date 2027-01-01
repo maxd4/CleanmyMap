@@ -15,6 +15,7 @@ const uploadMock = vi.hoisted(() => vi.fn());
 const revalidateMock = vi.hoisted(() => vi.fn());
 const InvalidReportGenerationIdErrorMock = vi.hoisted(() => class InvalidReportGenerationIdError extends Error {});
 const InvalidReportGenerationSnapshotErrorMock = vi.hoisted(() => class InvalidReportGenerationSnapshotError extends Error {});
+const ReportPdfArtifactTooLargeErrorMock = vi.hoisted(() => class ReportPdfArtifactTooLargeError extends Error {});
 
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: authMock }));
 vi.mock("@/lib/reports/report-generation-history-store", () => ({
@@ -28,7 +29,9 @@ vi.mock("@/lib/reports/report-generation-payload", () => ({
 }));
 vi.mock("@/lib/reports/report-generation-pdf-artifact-store", () => ({
   REPORT_PDF_ARTIFACT_BUCKET: "reports",
+  REPORT_PDF_ARTIFACT_MAX_BYTES: 10 * 1024 * 1024,
   REPORT_PDF_ARTIFACT_RENDERER_VERSION: "chromium-official-report-pdf-v1",
+  ReportPdfArtifactTooLargeError: ReportPdfArtifactTooLargeErrorMock,
   claimReportPdfArtifact: claimMock,
   downloadReportPdfArtifact: downloadMock,
   isConfirmedReportPdfArtifactStorageAbsence: (error: { status?: unknown; statusCode?: unknown; code?: unknown } | null) => error?.status === 404 || error?.statusCode === 404 || error?.code === "not_found",
@@ -167,6 +170,31 @@ describe("GET /api/reports/generations/[id]/pdf", () => {
     expect(await response.text()).toBe(originalBytes);
     expect(renderMock).not.toHaveBeenCalled();
     expect(uploadMock).not.toHaveBeenCalled();
+  });
+
+  it("streams a ready PDF above the non-streaming Vercel response limit", async () => {
+    const pdfBytes = new Uint8Array(4_500_001);
+    pdfBytes.set(new TextEncoder().encode("%PDF-1.7"));
+    claimMock.mockResolvedValueOnce({ kind: "ready", artifact: { ...artifact, status: "ready", byteSize: pdfBytes.byteLength } });
+    downloadMock.mockResolvedValueOnce({ data: new Blob([pdfBytes], { type: "application/pdf" }), error: null });
+
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Length")).toBe(String(pdfBytes.byteLength));
+    expect(new Uint8Array(await response.arrayBuffer())).toHaveLength(pdfBytes.byteLength);
+  });
+
+  it("refuses an artifact above the bounded report PDF size", async () => {
+    claimMock.mockResolvedValueOnce({ kind: "ready", artifact: { ...artifact, status: "ready", byteSize: 10 * 1024 * 1024 + 1 } });
+    downloadMock.mockResolvedValueOnce({ data: new Blob([new Uint8Array(10 * 1024 * 1024 + 1)], { type: "application/pdf" }), error: null });
+
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+
+    expect(response.status).toBe(413);
+    expect(downloadMock).toHaveBeenCalledOnce();
+    const body: unknown = await response.json();
+    expect(body).toEqual({ error: "Le PDF dépasse la taille maximale autorisée de 10 Mio." });
   });
 
   it("reuses a ready artifact without rendering or quota work", async () => {

@@ -15,7 +15,9 @@ import {
   markReportPdfArtifactReady,
   reclaimMissingReportPdfArtifact,
   REPORT_PDF_ARTIFACT_BUCKET,
+  REPORT_PDF_ARTIFACT_MAX_BYTES,
   REPORT_PDF_ARTIFACT_RENDERER_VERSION,
+  ReportPdfArtifactTooLargeError,
   type ReportPdfArtifactTheme,
   waitForReportPdfArtifact,
 } from "@/lib/reports/report-generation-pdf-artifact-store";
@@ -71,6 +73,7 @@ async function renderOwnedReportPdf(params: {
   let storedByteSize: number;
   try {
     const bytes = await renderOfficialReportPdf({ payload: params.payload, theme: params.theme });
+    if (bytes.byteLength > REPORT_PDF_ARTIFACT_MAX_BYTES) throw new ReportPdfArtifactTooLargeError();
     const supabase = (await import("@/lib/supabase/server")).getSupabaseAdminClient();
     const pdfBlob = new Blob([
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
@@ -194,7 +197,10 @@ async function deliverReportPdfArtifact(params: {
       continue;
     }
     downloaded = await downloadReportPdfArtifact(artifact.storagePath);
-    if (downloaded.data) break;
+    if (downloaded.data) {
+      if (downloaded.data.size > REPORT_PDF_ARTIFACT_MAX_BYTES) throw new ReportPdfArtifactTooLargeError();
+      break;
+    }
     if (!isConfirmedReportPdfArtifactStorageAbsence(downloaded.error)) {
       throw downloaded.error ?? new Error("PDF artifact is unavailable.");
     }
@@ -275,7 +281,7 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
     if (generation.scopeKind === "organization" && generation.organizationScope) {
       await revalidateOrganizationReportScope(access.userId, generation.organizationScope);
     }
-    return new Response(downloaded.data, {
+    return new Response(downloaded.data.stream(), {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
@@ -287,6 +293,12 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
       },
     });
   } catch (error) {
+    if (error instanceof ReportPdfArtifactTooLargeError) {
+      return NextResponse.json(
+        { error: "Le PDF dépasse la taille maximale autorisée de 10 Mio." },
+        { status: 413, headers: PRIVATE_NO_STORE_HEADERS },
+      );
+    }
     if (error instanceof OrganizationServiceError && (error.status === 403 || error.status === 409)) {
       return NextResponse.json(
         { error: error.status === 403 ? "Le périmètre n'est plus autorisé." : "Le périmètre a changé pendant la génération du PDF." },

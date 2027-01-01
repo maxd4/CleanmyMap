@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchAllStorageObjects } from "./storage-usage-pagination";
+import { fetchAllStorageObjects, StorageUsageEnumerationLimitError } from "./storage-usage-pagination";
 
 describe("Storage usage object enumeration", () => {
   it("lists buckets through the Storage API and includes nested object paths", async () => {
@@ -72,12 +72,8 @@ describe("Storage usage object enumeration", () => {
     await expect(fetchAllStorageObjects(client)).rejects.toThrow("access denied");
   });
 
-  it("continues through bucket and object pages at the provider limit", async () => {
-    const buckets = Array.from({ length: 1000 }, (_, index) => ({ id: `bucket-${index}` }));
-    const listBuckets = vi.fn(async ({ offset }: { offset: number }) => ({
-      data: offset === 0 ? buckets : [{ id: "final-bucket" }],
-      error: null,
-    }));
+  it("continues through object pages at the provider limit within the bounded inventory", async () => {
+    const listBuckets = vi.fn(async () => ({ data: [{ id: "final-bucket" }], error: null }));
     const list = vi.fn(async (bucketId: string, _path: string, options: { offset: number }) => {
       if (bucketId !== "final-bucket") return { data: [], error: null };
       return {
@@ -110,8 +106,7 @@ describe("Storage usage object enumeration", () => {
 
     const objects = await fetchAllStorageObjects(client);
 
-    expect(listBuckets).toHaveBeenCalledTimes(2);
-    expect(listBuckets).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 1000 }));
+    expect(listBuckets).toHaveBeenCalledTimes(1);
     expect(list).toHaveBeenCalledWith("final-bucket", "", expect.objectContaining({ offset: 1000 }));
     expect(objects).toHaveLength(1001);
     expect(objects.at(-1)).toEqual({
@@ -121,5 +116,65 @@ describe("Storage usage object enumeration", () => {
       updated_at: null,
       metadata: { size: 2048 },
     });
+  });
+
+  it("rejects an inventory over the object budget instead of returning a partial list", async () => {
+    const client = {
+      storage: {
+        listBuckets: vi.fn(async () => ({ data: [{ id: "large" }], error: null })),
+        from: vi.fn(() => ({
+          list: vi.fn(async () => ({
+            data: Array.from({ length: 1000 }, (_, index) => ({
+              name: `object-${index}.jpg`, id: `id-${index}`, created_at: null, updated_at: null, metadata: { size: 1 },
+            })),
+            error: null,
+          })),
+        })),
+      },
+    } as never;
+
+    await expect(fetchAllStorageObjects(client)).rejects.toMatchObject({
+      name: "StorageUsageEnumerationLimitError",
+      limit: "objects",
+    });
+  });
+
+  it("rejects an excessive directory queue instead of retaining an unbounded traversal", async () => {
+    const client = {
+      storage: {
+        listBuckets: vi.fn(async () => ({ data: [{ id: "deep" }], error: null })),
+        from: vi.fn(() => ({
+          list: vi.fn(async () => ({
+            data: Array.from({ length: 5001 }, (_, index) => ({
+              name: `directory-${index}`, id: null, created_at: null, updated_at: null, metadata: null,
+            })),
+            error: null,
+          })),
+        })),
+      },
+    } as never;
+
+    await expect(fetchAllStorageObjects(client)).rejects.toMatchObject({
+      name: "StorageUsageEnumerationLimitError",
+      limit: "pending_paths",
+    });
+  });
+
+  it("stops a provider request when the total deadline expires", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = {
+        storage: {
+          listBuckets: vi.fn(() => new Promise(() => {})),
+          from: vi.fn(),
+        },
+      } as never;
+      const pending = fetchAllStorageObjects(client);
+      const rejection = expect(pending).rejects.toBeInstanceOf(StorageUsageEnumerationLimitError);
+      await vi.advanceTimersByTimeAsync(8_001);
+      await rejection;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

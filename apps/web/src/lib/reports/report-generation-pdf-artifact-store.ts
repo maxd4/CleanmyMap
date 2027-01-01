@@ -2,10 +2,18 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
 export const REPORT_PDF_ARTIFACT_BUCKET = "reports" as const;
 export const REPORT_PDF_ARTIFACT_RENDERER_VERSION = "chromium-official-report-pdf-v1" as const;
+export const REPORT_PDF_ARTIFACT_MAX_BYTES = 10 * 1024 * 1024;
 const REPORT_PDF_ARTIFACT_WAIT_MS = 5_000;
 export const REPORT_PDF_ARTIFACT_RENDERING_LEASE_MS = 90_000;
 
 export type ReportPdfArtifactTheme = "impact" | "scientific";
+
+export class ReportPdfArtifactTooLargeError extends Error {
+  constructor() {
+    super("The generated report PDF exceeds the supported size limit.");
+    this.name = "ReportPdfArtifactTooLargeError";
+  }
+}
 type ReportPdfArtifactStatus = "rendering" | "ready" | "failed";
 
 export type ReportPdfArtifact = {

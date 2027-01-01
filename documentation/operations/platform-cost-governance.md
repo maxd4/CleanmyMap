@@ -652,6 +652,13 @@ médias métier persistants dans Storage/CDN selon leur contrat.
   conformes aux contrats métier. Le cache public ne doit jamais rendre un
   fichier privé accessible après la perte de ses droits.
 
+La capture administrative de Storage parcourt les buckets et dossiers avec un
+budget de 250 appels de listing, 25 000 objets, 5 000 dossiers en attente, une
+profondeur de 64 niveaux et une échéance de 8 secondes. Si une limite est
+atteinte ou Storage échoue, la capture échoue explicitement et aucun inventaire
+partiel n'est enregistré comme snapshot complet. Une nouvelle tentative repart de l'inventaire, sans
+curseur durable.
+
 Pour `next/image`, ne garder dans `remotePatterns` que les hôtes, chemins et
 requêtes utilisés par un consommateur réellement optimisé. Les URL externes
 éditoriales servies directement et les URL signées Supabase affichées avec
@@ -680,6 +687,13 @@ Pour tout livrable lourd :
 4. générer côté navigateur si le contrat le permet sans altérer la preuve ;
 5. utiliser Storage lorsque le même fichier est réutilisable ;
 6. réserver la génération serveur aux cas qui en ont réellement besoin.
+
+Les PDF de rapports réutilisent leurs artefacts Storage, sont plafonnés à
+10 Mio et sortent de la route authentifiée en réponse streamée pour respecter
+la limite Vercel des réponses non streamées. La route conserve ses contrôles
+de portée et révocations avant livraison ; une URL Storage signée directe
+n'est pas utilisée ici, car elle ne réévaluerait pas ces droits à chaque
+demande.
 
 Le quota applicatif, les réservations atomiques, la composition officielle et
 l'historique des rapports restent inchangés par une optimisation de
