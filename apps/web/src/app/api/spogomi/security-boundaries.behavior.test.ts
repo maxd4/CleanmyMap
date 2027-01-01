@@ -148,17 +148,15 @@ describe("SPOGOMI HTTP security boundaries", () => {
     expect(mocks.loadSpogomiManagementProjection).not.toHaveBeenCalled();
   });
 
-  it("uses the authenticated identity and ignores client role or actor fields", async () => {
+  it("rejects client role or actor fields before updating the event", async () => {
     const route = await import("./events/[eventId]/route");
     const response = await route.PATCH(jsonRequest("http://localhost", {
       name: "SPOGOMI Paris",
       activeRole: "admin",
       actorClerkId: "attacker",
     }, "PATCH"), eventContext);
-    expect(response.status).toBe(200);
-    expect(mocks.updateSpogomiEvent).toHaveBeenCalledWith(expect.objectContaining({ actorClerkId: "organizer-a" }));
-    expect(mocks.updateSpogomiEvent.mock.calls[0]?.[0].input).not.toHaveProperty("activeRole");
-    expect(mocks.updateSpogomiEvent.mock.calls[0]?.[0].input).not.toHaveProperty("actorClerkId");
+    expect(response.status).toBe(400);
+    expect(mocks.updateSpogomiEvent).not.toHaveBeenCalled();
   });
 
   it("rate-limits team credential issuance before touching the grant secret", async () => {
@@ -187,7 +185,7 @@ describe("SPOGOMI HTTP security boundaries", () => {
 
     const response = await route.GET(new Request(limitedUrl));
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("http://localhost/spogomi/paris-2026/equipe");
+    expect(response.headers.get("location")).toBe("http://localhost:3000/spogomi/paris-2026/equipe");
     expect(response.headers.get("location")).not.toContain(teamToken);
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   });
