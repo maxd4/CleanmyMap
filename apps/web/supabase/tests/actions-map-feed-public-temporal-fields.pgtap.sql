@@ -71,7 +71,7 @@ select ok(
     where f.status = 'pending' and f.action_phase = 'pre_action' and f.published_at is not null
       and f.department_code = '75' and f.department_name = 'Paris' and f.action_timezone = 'Europe/Paris'
       and f.event_start_time = time '11:00' and f.event_end_time = time '12:00'
-      and f.notes = 'Map feed public note' and f.public_preparation_data is null),
+      and f.notes = 'Map feed public note' and f.public_preparation_data = '{}'::jsonb),
   'anon reads only the sanitized public future action projection'
 );
 select ok(
