@@ -144,6 +144,28 @@ function formatBlockLabel(label: string): string {
   return label.replaceAll(" et ", " & ");
 }
 
+function ExplorerTabNavigation({ locale, currentTab }: { locale: "fr" | "en"; currentTab: "rubriques" | "cartographie" }) {
+  const tabs = [
+    { id: "rubriques" as const, href: "/explorer", label: locale === "fr" ? "Rubriques" : "Sections" },
+    { id: "cartographie" as const, href: "/explorer?tab=cartographie", label: locale === "fr" ? "Cartographie" : "Site map" },
+  ];
+
+  return (
+    <nav aria-label={locale === "fr" ? "Vues de l’explorateur" : "Explorer views"} className="mx-auto mb-6 flex w-full max-w-4xl flex-wrap gap-2">
+      {tabs.map((tab) => (
+        <Link
+          key={tab.id}
+          href={tab.href}
+          aria-current={currentTab === tab.id ? "page" : undefined}
+          className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 underline-offset-4 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 aria-[current=page]:bg-slate-900 aria-[current=page]:text-white dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800 dark:aria-[current=page]:bg-slate-100 dark:aria-[current=page]:text-slate-900"
+        >
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export default async function ExplorerPage({ searchParams }: ExplorerPageProps) {
   const { tab } = await searchParams;
   const [locale, displayModePreference, session] = await Promise.all([
@@ -154,6 +176,7 @@ export default async function ExplorerPage({ searchParams }: ExplorerPageProps) 
   if (normalizeExplorerTab(tab) === "cartographie") {
     return (
       <div className="min-h-screen px-4 py-10 sm:px-8">
+        <ExplorerTabNavigation locale={locale === "fr" ? "fr" : "en"} currentTab="cartographie" />
         <ExplorerCartographyView
           locale={locale === "fr" ? "fr" : "en"}
           entries={cartographyProjection as ExplorerCartographyEntry[]}
@@ -180,6 +203,7 @@ export default async function ExplorerPage({ searchParams }: ExplorerPageProps) 
 
         {/* ── Header ── */}
         <div className="mb-14 space-y-4">
+          <ExplorerTabNavigation locale={locale === "fr" ? "fr" : "en"} currentTab="rubriques" />
           <h1 className="text-[clamp(3rem,6vw,5.5rem)] font-black leading-[0.92] tracking-[-0.05em] text-stone-950 dark:text-stone-100">
             {locale === "fr" ? "Sommaire" : "Summary"}
           </h1>

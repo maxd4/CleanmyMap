@@ -36,3 +36,39 @@ test("fails closed on malformed inputs and serializes empty projections determin
   assert.throws(() => createExplorerCartographyPublicProjection(null), /must be an array/);
   assert.equal(serializeExplorerCartographyPublicProjection([{ ...approved, editorialDecision: "APPROVED ", ambiguous: true }]), "[]\n");
 });
+
+test("accepts same-origin routes with queries or fragments and rejects protocol-relative and backslash routes", () => {
+  assert.equal(validateExplorerCartographyRecord({ ...approved, route: "/ok?x=1" }), true);
+  assert.equal(validateExplorerCartographyRecord({ ...approved, route: "/ok#hash" }), true);
+  assert.equal(validateExplorerCartographyRecord({ ...approved, route: "//evil.example" }), false);
+  assert.equal(validateExplorerCartographyRecord({ ...approved, route: "/a\\b" }), false);
+  assert.deepEqual(
+    createExplorerCartographyPublicProjection([
+      { ...approved, pageId: "protocol-relative", route: "//evil.example" },
+      { ...approved, pageId: "backslash", route: "/a\\b" },
+    ]),
+    [],
+  );
+});
+
+test("excludes every duplicate page id and keeps relations only to present approved unique pages", () => {
+  const source = {
+    ...approved,
+    relations: [
+      { targetPageId: "unique", type: "MENU" },
+      { targetPageId: "missing", type: "RELATED" },
+      { targetPageId: "unapproved", type: "RELATED" },
+      { targetPageId: "duplicate", type: "RELATED" },
+    ],
+  };
+  const projection = createExplorerCartographyPublicProjection([
+    { ...source, pageId: "source" },
+    { ...approved, pageId: "unique", title: "Unique", route: "/unique", relations: [] },
+    { ...approved, pageId: "duplicate", title: "First duplicate", route: "/duplicate-a", relations: [] },
+    { ...approved, pageId: "duplicate", title: "Second duplicate", route: "/duplicate-b", relations: [] },
+    { ...approved, pageId: "unapproved", editorialDecision: "REVIEW", route: "/unapproved", relations: [] },
+  ]);
+
+  assert.deepEqual(projection.map(({ pageId }) => pageId), ["source", "unique"]);
+  assert.deepEqual(projection[0].relations, [{ targetPageId: "unique", type: "MENU" }]);
+});

@@ -25,14 +25,18 @@ export function ExplorerCartographyEmpty({ locale }: { locale: "fr" | "en" }) {
 }
 
 export function ExplorerCartographyView({ locale, entries }: { locale: "fr" | "en"; entries: ExplorerCartographyEntry[] }) {
-  if (entries.length === 0) return <ExplorerCartographyEmpty locale={locale} />;
+  const safeEntries = entries.filter((entry) =>
+    typeof entry?.route === "string" && entry.route.startsWith("/") &&
+    !entry.route.startsWith("//") && !entry.route.includes("\\"),
+  );
+  if (safeEntries.length === 0) return <ExplorerCartographyEmpty locale={locale} />;
   return (
     <section aria-labelledby="explorer-cartography-title" className="mx-auto w-full max-w-4xl">
       <h2 id="explorer-cartography-title" className="text-2xl font-bold text-slate-950 dark:text-slate-100">
         {locale === "fr" ? "Cartographie du site" : "Site map"}
       </h2>
       <ul className="mt-5 grid gap-4 sm:grid-cols-2">
-        {entries.map((entry) => (
+        {safeEntries.map((entry) => (
           <li key={entry.pageId} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
             <a className="font-semibold text-blue-800 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 dark:text-blue-300" href={entry.route}>
               {entry.title}

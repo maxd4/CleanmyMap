@@ -6,7 +6,12 @@ export function validateExplorerCartographyRecord(record) {
   if (record.editorialDecision !== "APPROVED") return false;
   if (record.visibility !== "PUBLIC" || record.ambiguous !== false) return false;
   if ([record.pageId, record.title].some((value) => typeof value !== "string" || !value.trim())) return false;
-  if (typeof record.route !== "string" || !record.route.startsWith("/") || /[?#\s]/u.test(record.route)) return false;
+  if (
+    typeof record.route !== "string" ||
+    !record.route.startsWith("/") ||
+    record.route.startsWith("//") ||
+    record.route.includes("\\")
+  ) return false;
   return Array.isArray(record.relations) && record.relations.every((relation) =>
     relation !== null && typeof relation === "object" && !Array.isArray(relation) &&
     [relation.targetPageId, relation.type].every((value) => typeof value === "string" && Boolean(value.trim())),

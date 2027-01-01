@@ -55,4 +55,13 @@ describe("explorer summary presentation contract", () => {
     expect(source).toContain("cartographyProjection as ExplorerCartographyEntry[]");
     expect(source).toContain("searchParams: Promise<{ [key: string]: string | string[] | undefined; tab?: string | string[] }>");
   });
+
+  it("provides links to both Explorer views in each branch", () => {
+    expect(source.match(/<ExplorerTabNavigation\b/g)).toHaveLength(2);
+    expect(source).toContain('href: "/explorer"');
+    expect(source).toContain('href: "/explorer?tab=cartographie"');
+    expect(source).toContain('aria-current={currentTab === tab.id ? "page" : undefined}');
+    expect(source).toContain('currentTab="cartographie"');
+    expect(source).toContain('currentTab="rubriques"');
+  });
 });

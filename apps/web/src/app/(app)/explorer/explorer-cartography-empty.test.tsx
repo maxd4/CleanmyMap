@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ExplorerCartographyEmpty } from "./explorer-cartography-empty";
+import { ExplorerCartographyEmpty, ExplorerCartographyView } from "./explorer-cartography-empty";
 
 describe("ExplorerCartographyEmpty", () => {
   it.each([
@@ -14,5 +14,23 @@ describe("ExplorerCartographyEmpty", () => {
     expect(markup).toContain(title);
     expect(markup).toContain(description);
     expect(markup).not.toMatch(/page_id|Google Sheets|private|internal|admin|direction/i);
+  });
+
+  it("renders safe entries as keyboard-focusable links and omits protocol-relative links", () => {
+    const markup = renderToStaticMarkup(
+      <ExplorerCartographyView
+        locale="fr"
+        entries={[
+          { pageId: "safe", title: "Page sûre", route: "/ok?x=1", relations: [] },
+          { pageId: "unsafe", title: "Page distante", route: "//evil.example", relations: [] },
+        ]}
+      />,
+    );
+
+    expect(markup).toContain("Page sûre");
+    expect(markup).toContain('href="/ok?x=1"');
+    expect(markup).toContain("focus-visible:outline-2");
+    expect(markup).not.toContain("Page distante");
+    expect(markup).not.toContain('href="//evil.example"');
   });
 });
