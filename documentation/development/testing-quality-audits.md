@@ -969,6 +969,19 @@ Décision de politique : conserver l’audit de complexité maximale; ne pas
 introduire de complexité minimale obligatoire; envisager un ratchet bloquant
 uniquement après calibration documentée.
 
+Calibration initiale OVER-FRAG-01 : le premier rapport complet Web/Mobile
+contenait 2 278 lignes, dont 1 534 exclusions motivées et 744 pistes actives.
+Les règles actives donnaient 66 signaux `high` (64 `TRIVIAL_WRAPPER`, 2
+`FORWARDING_CHAIN`) et 678 signaux `medium` (605 `SINGLE_USE_TRIVIAL_HELPER`,
+64 `REDUNDANT_ABSTRACTION`, 9 `EMPTY_IMPLEMENTATION`). Aucun
+`UNREACHABLE_FUNCTION` n’avait été confirmé par Knip et aucun signal `low`
+n’avait été produit. Les 12 premiers signaux `high` relus étaient des
+délégations directes; certains portaient possiblement une responsabilité de
+composition, sérialisation ou domaine. Ils restent à calibrer et ne sont pas
+déclarés défauts. La duplication était `NOT_MEASURED`, car aucun rapport jscpd
+du même snapshot n’était disponible. Ces seuils sont des propositions sans
+validation scientifique.
+
 Le catalogue conserve séparément l’exécution du producteur, la mesure, la
 politique et la complétude. Une lecture impossible, un rapport invalide ou un
 producteur en échec produit une exécution `FAIL` et une mesure

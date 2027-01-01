@@ -204,21 +204,3 @@ Signification des statuts de `PROMPT` (pour éviter le fourre-tout `PARTIEL`) :
 La réception indépendante après publication suit
 [COMMIT_REVIEW_PROTOCOL.md](documentation/operations/COMMIT_REVIEW_PROTOCOL.md)
 sur le diff et les preuves accessibles.
-
-### OVER-FRAG-01 — diagnostic de surmodularisation
-
-Premier rapport complet Web/Mobile : 2 278 lignes, dont 1 534 exclusions
-motivées et 744 pistes actives. Les règles actives donnent 66 signaux `high`
-(64 `TRIVIAL_WRAPPER`, 2 `FORWARDING_CHAIN`) et 678 signaux `medium`
-(605 `SINGLE_USE_TRIVIAL_HELPER`, 64 `REDUNDANT_ABSTRACTION`, 9
-`EMPTY_IMPLEMENTATION`). Aucun `UNREACHABLE_FUNCTION` n’a été confirmé par
-Knip et aucun signal `low` n’a été produit. Les 12 premiers signaux `high`
-relus sont des délégations directes; certains portent possiblement une
-responsabilité de composition, sérialisation ou domaine. Ils restent à
-calibrer et ne sont pas déclarés défauts. La duplication est `NOT_MEASURED`,
-car aucun rapport jscpd du même snapshot n’était disponible.
-
-Les seuils restent des propositions initiales sans validation scientifique.
-Conserver le contrôle de complexité maximale, ne pas introduire de complexité
-minimale obligatoire et n’envisager un ratchet bloquant qu’après calibration
-documentée des faux positifs et des responsabilités légitimes.

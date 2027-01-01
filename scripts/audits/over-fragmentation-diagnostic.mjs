@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { listFunctionSyntaxMetadata } from "../checks/complexity-policy.mjs";
 import { normalizeKnipReport, runKnipReport } from "../checks/dead-code-policy.mjs";
@@ -170,12 +171,15 @@ function createRecords(sources) {
 }
 
 function collectConsumers(records) {
-  const calls = new Map();
+  const callsByFile = new Map();
   for (const record of records) {
+    if (!callsByFile.has(record.sourceFile)) callsByFile.set(record.sourceFile, new Map());
+    const calls = callsByFile.get(record.sourceFile);
     if (!calls.has(record.name)) calls.set(record.name, []);
     calls.get(record.name).push(record);
   }
   for (const sourceFile of new Set(records.map((record) => record.sourceFile))) {
+    const calls = callsByFile.get(sourceFile);
     function visit(node) {
       const identifier = ts.isCallExpression(node) && ts.isIdentifier(node.expression) ? node.expression
         : ts.isIdentifier(node) && !ts.isDeclarationName(node) && !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node)
@@ -191,22 +195,24 @@ function collectConsumers(records) {
 }
 
 function indexCalls(records) {
-  const byName = new Map();
+  const byFile = new Map();
   for (const record of records) {
+    if (!byFile.has(record.sourceFile)) byFile.set(record.sourceFile, new Map());
+    const byName = byFile.get(record.sourceFile);
     if (!byName.has(record.name)) byName.set(record.name, []);
     byName.get(record.name).push(record);
   }
-  return byName;
+  return byFile;
 }
 
-function callChain(record, byName) {
+function callChain(record, byFile) {
   const chain = [];
   const seen = new Set();
   let cursor = record;
   while (cursor?.call && !seen.has(cursor)) {
     seen.add(cursor);
     chain.push(cursor.name);
-    const next = byName.get(cursor.call.target)?.[0];
+    const next = byFile.get(cursor.sourceFile)?.get(cursor.call.target)?.[0];
     if (!next) { chain.push(cursor.call.target); return chain; }
     cursor = next;
   }
@@ -227,7 +233,7 @@ function rulesFor(record, { config, knipFindings, incomingForwarders, chain, exc
   if (forwarding) rules.push(forwarding);
   const empty = emptyImplementationRule(record);
   if (empty) rules.push(empty);
-  const unreachable = unreachableRule(record, knipFindings, dynamic);
+  const unreachable = unreachableRule(record, knipFindings, dynamic, excluded);
   if (unreachable) rules.push(unreachable);
   return rules;
 }
@@ -246,9 +252,9 @@ function emptyImplementationRule(record) {
   return empty || constant ? ["EMPTY_IMPLEMENTATION", "corps vide ou valeur constante", "medium"] : null;
 }
 
-function unreachableRule(record, knipFindings, dynamic) {
+function unreachableRule(record, knipFindings, dynamic, excluded) {
   const dead = knipFindings.some((finding) => finding.file === record.file && finding.name === record.name && ["exports", "files"].includes(finding.type));
-  if (!dead || !(record.consumers === 0 || dynamic) || record.exportedNames.has(record.name)) return null;
+  if (!dead || !(record.consumers === 0 || dynamic) || (excluded && excluded !== "public contract export")) return null;
   const reason = dynamic ? "Knip ne trouve pas d’usage; présence de motifs d’usage dynamique" : "aucun chemin d’utilisation trouvé par Knip";
   return ["UNREACHABLE_FUNCTION", reason, dynamic ? "low" : "high"];
 }
@@ -263,7 +269,9 @@ function findingsFor(records, context) {
     for (const [rule, reason, confidence] of rulesFor(record, { ...context, chain, excluded, dynamic })) {
       findings.push({ file: record.file, function: record.name, cyclomaticComplexity: record.complexity.cyclomatic,
         cognitiveComplexity: record.complexity.cognitive, instructionCount: record.instructionCount, consumerCount: record.consumers,
-        callChain: chain, rule, reason, confidence, ...(excluded ? { status: "excluded", exclusionReason: excluded } : {}) });
+        callChain: chain, rule, reason, confidence,
+        ...(excluded && !(rule === "UNREACHABLE_FUNCTION" && excluded === "public contract export")
+          ? { status: "excluded", exclusionReason: excluded } : {}) });
     }
   }
   return findings;
@@ -298,12 +306,15 @@ function collectSources(root = process.cwd(), config = OVER_FRAGMENTATION_CONFIG
   return files.map((absolute) => [path.relative(root, absolute).replaceAll("\\", "/"), fs.readFileSync(absolute, "utf8")]);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname.replace(/^\//, "").replaceAll("/", path.sep)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   try {
     const knipFindings = normalizeKnipReport(runKnipReport());
     const report = analyzeSources(collectSources(), { knipFindings });
     const jsonPath = process.argv.find((arg) => arg.startsWith("--json="))?.slice(7);
-    if (jsonPath) fs.writeFileSync(jsonPath, `${JSON.stringify(report, null, 2)}\n`);
+    if (jsonPath) {
+      fs.mkdirSync(path.dirname(path.resolve(jsonPath)), { recursive: true });
+      fs.writeFileSync(jsonPath, `${JSON.stringify(report, null, 2)}\n`);
+    }
     const counts = Object.groupBy(report.findings, (item) => `${item.rule}/${item.confidence}/${item.status ?? "active"}`);
     console.error(`Over-fragmentation: ${report.findings.length} findings (${Object.entries(counts).map(([key, value]) => `${key}=${value.length}`).join(", ") || "aucun"})`);
     if (jsonPath) console.error(`JSON: ${jsonPath}`); else process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
