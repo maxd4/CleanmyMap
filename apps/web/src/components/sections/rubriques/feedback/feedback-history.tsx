@@ -9,6 +9,7 @@ import {
 } from "@/lib/community/feedback-history-contract";
 import type { Locale } from "./feedback-section.shared";
 import { useFeedbackHistory } from "./use-feedback-history";
+import { resolveFeedbackPageTarget } from "@/lib/community/feedback-page-targets";
 
 const FEEDBACK_TYPE_LABELS: Record<PersonalFeedbackItem["type"], { fr: string; en: string }> = {
   bug: { fr: "Bug", en: "Bug" },
@@ -51,6 +52,7 @@ function formatFeedbackDate(createdAt: string, locale: Locale): string {
 }
 
 function FeedbackHistoryItem({ item, locale }: { item: PersonalFeedbackItem; locale: Locale }) {
+  const contextTarget = resolveFeedbackPageTarget(item.contextPageId);
   return (
     <li className="rounded-2xl border border-rose-100 bg-white p-4 shadow-sm">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -62,6 +64,11 @@ function FeedbackHistoryItem({ item, locale }: { item: PersonalFeedbackItem; loc
           <p className="mt-1 text-sm text-slate-600">
             {FEEDBACK_TYPE_LABELS[item.type][locale]} · {formatFeedbackDate(item.createdAt, locale)}
           </p>
+          {contextTarget ? (
+            <p className="mt-1 text-sm text-slate-600">
+              {locale === "fr" ? "Page concernée" : "Related page"}: {contextTarget.label[locale]}
+            </p>
+          ) : null}
           <p className="mt-2 text-sm font-semibold text-slate-700">
             {FEEDBACK_QUALIFICATION_LABELS[item.qualificationStatus][locale]}
           </p>

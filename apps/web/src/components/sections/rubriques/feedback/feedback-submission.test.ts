@@ -12,6 +12,7 @@ import {
   formatQuestionnaireDescription,
   isFeedbackDescriptionWithinLimit,
   submitFeedbackQuestionnaire,
+  FeedbackContextChangedError,
 } from "./feedback-submission";
 import { QUESTIONNAIRES } from "./questionnaire-config";
 
@@ -131,7 +132,12 @@ describe("feedback submission contract", () => {
 
     await submitFeedbackQuestionnaire(input);
 
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string) as { title: string };
+    const request: unknown = fetchMock.mock.calls[0]?.[1];
+    if (typeof request !== "object" || request === null || !("body" in request)) {
+      throw new Error("Feedback request body was not captured.");
+    }
+    const requestBody = typeof request.body === "string" ? request.body : "";
+    const body = JSON.parse(requestBody) as { title: string };
     expect(body.title).toBe("Partenariat terrain choisi");
     vi.unstubAllGlobals();
   });
@@ -172,6 +178,43 @@ describe("feedback submission contract", () => {
       expect.objectContaining({ method: "POST" }),
     );
 
+    vi.unstubAllGlobals();
+  });
+
+  it("submits only the controlled page id, current revision, and stable idempotency key", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ requestId: "report-context-1" }), { status: 201 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await submitFeedbackQuestionnaire(createSubmissionInput("idea", {
+      contextPageId: "page-actions-new",
+      contextRevision: "act026-feedback-targets-v1",
+      submissionKey: "11111111-1111-4111-8111-111111111111",
+      pagePath: "https://untrusted.example/forged",
+    }));
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      contextPageId: "page-actions-new",
+      contextRevision: "act026-feedback-targets-v1",
+      submissionKey: "11111111-1111-4111-8111-111111111111",
+      pagePath: "/actions/new#idea",
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("requires a second explicit submit after the server reports a stale target", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        code: "context_changed",
+        message: "Context changed",
+        targetRevision: "act026-feedback-targets-v2",
+        target: { pageId: "page-actions-new" },
+      }), { status: 409 }),
+    ));
+    await expect(submitFeedbackQuestionnaire(createSubmissionInput("idea", {
+      contextPageId: "page-actions-new",
+      contextRevision: "act026-feedback-targets-v1",
+    }))).rejects.toBeInstanceOf(FeedbackContextChangedError);
     vi.unstubAllGlobals();
   });
 

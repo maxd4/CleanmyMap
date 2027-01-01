@@ -107,6 +107,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/community-digest-runs-contract.pgtap.sql",
     "apps/web/supabase/tests/community-event-server-boundary.pgtap.sql",
     "apps/web/supabase/tests/community-helper-skills-contract.pgtap.sql",
+    "apps/web/supabase/tests/community-page-evaluations.pgtap.sql",
     "apps/web/supabase/tests/community-subscriptions-server-boundary.pgtap.sql",
     "apps/web/supabase/tests/enterprise-action-creation-atomic-link.pgtap.sql",
     "apps/web/supabase/tests/enterprise-action-detach-audit.pgtap.sql",
@@ -161,6 +162,11 @@ test("personal AI declarations pgTAP plan matches its assertion count", () => {
   const path = new URL("../../apps/web/supabase/tests/personal-ai-declarations-rls.pgtap.sql", import.meta.url);
   const sql = readFileSync(path, "utf8");
   assertPgTapPlanMatchesAssertions(sql, "personal AI declarations");
+});
+
+test("community page evaluation pgTAP plan matches its assertions", () => {
+  const path = new URL("../../apps/web/supabase/tests/community-page-evaluations.pgtap.sql", import.meta.url);
+  assertPgTapPlanMatchesAssertions(readFileSync(path, "utf8"), "community page evaluations");
 });
 
 test("Brigade Verte reconciliation pgTAP plan matches its assertion count", () => {

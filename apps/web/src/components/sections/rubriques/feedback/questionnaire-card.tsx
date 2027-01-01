@@ -22,6 +22,7 @@ import {
   formatQuestionnaireDescription,
   buildSuggestedFeedbackTitle,
   submitFeedbackQuestionnaire,
+  FeedbackContextChangedError,
 } from "./feedback-submission";
 import { fetchPersonalFeedbackPage } from "./feedback-history-loader";
 import {
@@ -33,6 +34,7 @@ import {
 import { findPotentiallySimilarFeedback } from "@/lib/community/feedback-similarity";
 import { useSpeechRecognition } from "./use-speech-recognition";
 import { QuestionnaireCardForm } from "./questionnaire-card-form";
+import type { FeedbackPageId } from "@/lib/community/feedback-page-targets";
 
 type SubmitState = "idle" | "submitting" | "success" | "error";
 
@@ -63,10 +65,11 @@ const ACCENT_CLASSES = {
   },
 } as const;
 
-function buildQuestionnaireReturnPath(pagePath: string, questionnaireId: string) {
+function buildQuestionnaireReturnPath(pagePath: string, questionnaireId: string, contextPageId: FeedbackPageId | null) {
   if (typeof window === "undefined") return `${pagePath}#${questionnaireId}`;
   const url = new URL(window.location.href);
   url.searchParams.set("type", questionnaireId);
+  if (contextPageId) url.searchParams.set("contextPageId", contextPageId);
   url.hash = questionnaireId;
   return `${url.pathname}${url.search}${url.hash}`;
 }
@@ -80,11 +83,17 @@ export function QuestionnaireCard({
   pagePath,
   source,
   initialValues,
+  contextPageId,
+  contextRevision,
+  onContextRevisionChange,
 }: {
   questionnaire: QuestionnaireConfig;
   pagePath: string;
   source: "feedback_section" | "feedback_discussion";
   initialValues?: Partial<Record<string, string>>;
+  contextPageId: FeedbackPageId | null;
+  contextRevision: string;
+  onContextRevisionChange: (revision: string) => void;
 }) {
   const { locale } = useSitePreferences();
   const { isLoaded, isSignedIn, user } = useUser();
@@ -105,6 +114,7 @@ export function QuestionnaireCard({
   };
   const [honeypot, setHoneypot] = useState("");
   const formStartedAt = useRef<number | null>(null);
+  const submissionKey = useRef<string | null>(null);
   const submissionInFlightRef = useRef(false);
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -121,6 +131,10 @@ export function QuestionnaireCard({
     [locale, questionnaire, questionnairePagePath, values],
   );
   const descriptionTooLong = serializedDescription.length > FEEDBACK_DESCRIPTION_MAX_LENGTH;
+
+  useEffect(() => {
+    submissionKey.current = null;
+  }, [contextPageId]);
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn || !user?.id || questionnaire.id === "collaboration") return;
@@ -176,6 +190,7 @@ export function QuestionnaireCard({
   const canSubmit = canSubmitQuestionnaire(questionnaire, values, descriptionTooLong, submitState);
 
   function updateField(fieldKey: string, value: string) {
+    submissionKey.current = null;
     if (submitState !== "idle") {
       setSubmitState("idle");
       setErrorMessage(null);
@@ -187,6 +202,7 @@ export function QuestionnaireCard({
   function appendSpeechTranscript(fieldKey: string, transcript: string) {
     const normalizedTranscript = transcript.trim().replace(/\s+/g, " ");
     if (!normalizedTranscript) return;
+    submissionKey.current = null;
     if (submitState !== "idle") {
       setSubmitState("idle");
       setErrorMessage(null);
@@ -211,7 +227,8 @@ export function QuestionnaireCard({
     setErrorMessage(null);
     speech.cancel();
     try {
-      await submitQuestionnaireForm({ questionnaire, values, pagePath, source, locale, honeypot, submittedAt: formStartedAt.current ?? Date.now(), screenshotFile: questionnaire.id === "bug" ? screenshotFile : null, setSubmitState, setErrorMessage, setRequestId, setScreenshotError, setValues });
+      submissionKey.current ??= crypto.randomUUID();
+      await submitQuestionnaireForm({ questionnaire, values, pagePath, source, locale, honeypot, submittedAt: formStartedAt.current ?? Date.now(), screenshotFile: questionnaire.id === "bug" ? screenshotFile : null, contextPageId, contextRevision, submissionKey: submissionKey.current, onContextRevisionChange, setSubmitState, setErrorMessage, setRequestId, setScreenshotError, setValues, onSuccess: () => { submissionKey.current = null; } });
     } finally {
       submissionInFlightRef.current = false;
     }
@@ -222,7 +239,7 @@ export function QuestionnaireCard({
   }
 
   const Icon = questionnaire.icon;
-  const returnPath = buildQuestionnaireReturnPath(pagePath, questionnaire.id);
+  const returnPath = buildQuestionnaireReturnPath(pagePath, questionnaire.id, contextPageId);
   const accentClasses = ACCENT_CLASSES[questionnaire.accent];
 
   return <QuestionnaireCardView questionnaire={questionnaire} locale={locale} accentClasses={accentClasses} Icon={Icon} isLoaded={isLoaded} isSignedIn={isSignedIn} returnPath={returnPath} honeypot={honeypot} setHoneypot={setHoneypot} values={values} submitState={submitState} speech={speech} similarFeedback={similarFeedback} screenshotFile={screenshotFile} screenshotPreview={screenshotPreview} screenshotError={screenshotError} serializedDescription={serializedDescription} descriptionTooLong={descriptionTooLong} requestId={requestId} errorMessage={errorMessage} handleSubmit={handleSubmit} updateField={updateField} handleScreenshotChange={handleScreenshotChange} removeScreenshot={() => { replaceScreenshotFile(null); setScreenshotError(null); }} />;
@@ -240,7 +257,7 @@ function handleScreenshotFileChange(event: ChangeEvent<HTMLInputElement>, setScr
   replaceScreenshotFile(file);
 }
 
-async function submitQuestionnaireForm({ questionnaire, values, pagePath, source, locale, honeypot, submittedAt, screenshotFile, setSubmitState, setErrorMessage, setRequestId, setScreenshotError, setValues }: {
+async function submitQuestionnaireForm({ questionnaire, values, pagePath, source, locale, honeypot, submittedAt, screenshotFile, contextPageId, contextRevision, submissionKey, onContextRevisionChange, setSubmitState, setErrorMessage, setRequestId, setScreenshotError, setValues, onSuccess }: {
   questionnaire: QuestionnaireConfig;
   values: Record<string, string>;
   pagePath: string;
@@ -249,21 +266,34 @@ async function submitQuestionnaireForm({ questionnaire, values, pagePath, source
   honeypot: string;
   submittedAt: number;
   screenshotFile: File | null;
+  contextPageId: FeedbackPageId | null;
+  contextRevision: string;
+  submissionKey: string;
+  onContextRevisionChange: (revision: string) => void;
   setSubmitState: (state: SubmitState) => void;
   setErrorMessage: (message: string | null) => void;
   setRequestId: (id: string | null) => void;
   setScreenshotError: (message: string | null) => void;
   setValues: (values: Record<string, string>) => void;
+  onSuccess: () => void;
 }) {
   try {
-    const result = await submitFeedbackQuestionnaire({ questionnaire, values, pagePath, source, locale, honeypot, submittedAt, screenshotFile });
+    const result = await submitFeedbackQuestionnaire({ questionnaire, values, pagePath, source, locale, honeypot, submittedAt, screenshotFile, contextPageId, contextRevision, submissionKey });
+    onSuccess();
     setSubmitState("success");
     setRequestId(result.requestId);
     setScreenshotError(result.screenshotError);
     setValues(Object.fromEntries(questionnaire.fields.map((field) => [field.key, ""])));
   } catch (error) {
     setSubmitState("error");
-    setErrorMessage(error instanceof Error ? error.message : locale === "fr" ? "Une erreur inattendue est survenue." : "An unexpected error occurred.");
+    if (error instanceof FeedbackContextChangedError) {
+      onContextRevisionChange(error.targetRevision);
+      setErrorMessage(locale === "fr"
+        ? "La page liée à votre retour a changé. Vérifiez la cible affichée, puis renvoyez pour confirmer."
+        : "The page linked to your feedback changed. Check the selected target, then submit again to confirm.");
+    } else {
+      setErrorMessage(error instanceof Error ? error.message : locale === "fr" ? "Une erreur inattendue est survenue." : "An unexpected error occurred.");
+    }
   }
 }
 

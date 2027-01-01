@@ -138,6 +138,9 @@ export function normalizeBugReportRecord(record: unknown): BugReportRecord | nul
     title,
     description,
     pagePath,
+    contextPageId: normalizeOptionalTextField(raw["contextPageId"]),
+    contextRevision: normalizeOptionalTextField(raw["contextRevision"]),
+    submissionKey: normalizeOptionalTextField(raw["submissionKey"]),
   };
 }
 
@@ -153,6 +156,9 @@ export function fromSupabaseRow(row: Record<string, unknown>): BugReportRecord |
     title: row.title,
     description: row.description,
     pagePath: row.page_path,
+    contextPageId: row.context_page_id,
+    contextRevision: row.context_revision,
+    submissionKey: row.submission_key,
     source: row.source,
     priority: row.priority,
     removedAt: row.removed_at,
@@ -207,5 +213,12 @@ export function toSupabaseRow(record: BugReportRecord): Record<string, unknown> 
     tracking_shipped_notification_at: record.tracking?.shippedNotificationAt ?? null,
     tracking_updated_at: record.tracking?.updatedAt ?? null,
     tracking_updated_by_user_id: record.tracking?.updatedByUserId ?? null,
+    ...(record.contextPageId || record.contextRevision || record.submissionKey
+      ? {
+          context_page_id: record.contextPageId ?? null,
+          context_revision: record.contextRevision ?? null,
+          submission_key: record.submissionKey ?? null,
+        }
+      : {}),
   };
 }

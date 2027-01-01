@@ -4,6 +4,8 @@ import { localize, type FeedbackSource, type Locale } from "./feedback-section.s
 import { FeedbackSectionDashboardHeader } from "./feedback-section-dashboard-header";
 import { QUESTIONNAIRES, type FeedbackType } from "./questionnaire-config";
 import { QuestionnaireCard } from "./questionnaire-card";
+import { FEEDBACK_PAGE_TARGETS } from "@/lib/community/feedback-page-targets";
+import type { FeedbackPageId } from "@/lib/community/feedback-page-targets";
 
 export function FeedbackSectionDashboardForm({
   pagePath,
@@ -12,6 +14,10 @@ export function FeedbackSectionDashboardForm({
   supportPrefill,
   selectedType,
   onSelectType,
+  contextPageId,
+  onContextPageIdChange,
+  contextRevision,
+  onContextRevisionChange,
 }: {
   pagePath: string;
   locale: Locale;
@@ -19,6 +25,10 @@ export function FeedbackSectionDashboardForm({
   supportPrefill: Partial<Record<string, string>> | null;
   selectedType: FeedbackType;
   onSelectType: (type: FeedbackType) => void;
+  contextPageId: FeedbackPageId | null;
+  onContextPageIdChange: (pageId: FeedbackPageId | null) => void;
+  contextRevision: string;
+  onContextRevisionChange: (revision: string) => void;
 }) {
   const selectedQuestionnaire =
     QUESTIONNAIRES.find((questionnaire) => questionnaire.id === selectedType) ??
@@ -27,6 +37,30 @@ export function FeedbackSectionDashboardForm({
   return (
     <>
       <FeedbackSectionDashboardHeader fr={locale === "fr"} />
+
+      <div className="max-w-xl space-y-2">
+        <label htmlFor="feedback-context-page" className="block text-sm font-semibold text-slate-800">
+          {locale === "fr" ? "Page concernée (facultatif)" : "Related page (optional)"}
+        </label>
+        <select
+          id="feedback-context-page"
+          value={contextPageId ?? ""}
+          onChange={(event) => onContextPageIdChange(
+            FEEDBACK_PAGE_TARGETS.find((target) => target.pageId === event.target.value)?.pageId ?? null,
+          )}
+          className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-700"
+        >
+          <option value="">{locale === "fr" ? "Aucune page précise" : "No specific page"}</option>
+          {FEEDBACK_PAGE_TARGETS.map((target) => (
+            <option key={target.pageId} value={target.pageId}>{target.label[locale]}</option>
+          ))}
+        </select>
+        <p className="cmm-text-small text-slate-600">
+          {locale === "fr"
+            ? "La page est vérifiée côté serveur avant l’enregistrement."
+            : "The page is checked by the server before saving."}
+        </p>
+      </div>
 
       <section
         id="bug"
@@ -92,6 +126,9 @@ export function FeedbackSectionDashboardForm({
             questionnaire={selectedQuestionnaire}
             pagePath={pagePath}
             source={source}
+            contextPageId={contextPageId}
+            contextRevision={contextRevision}
+            onContextRevisionChange={onContextRevisionChange}
             initialValues={
               selectedQuestionnaire.id === "bug"
                 ? supportPrefill ?? undefined

@@ -5,6 +5,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { resolvePublicContactEmail } from "@/lib/email-config";
+import { resolveFeedbackPageTarget, type FeedbackPageId } from "@/lib/community/feedback-page-targets";
 import type { FeedbackType } from "./questionnaire-config";
 
 export type Locale = "fr" | "en";
@@ -40,6 +41,7 @@ export type FeedbackSectionContext = {
   supportPrefill: Partial<Record<string, string>> | null;
   initialType: FeedbackType;
   source: FeedbackSource;
+  contextPageId: FeedbackPageId | null;
 };
 
 export const FEEDBACK_STEPS = [
@@ -167,6 +169,7 @@ export function resolveFeedbackSectionContext(
       params.get("source") === "feedback_discussion"
         ? "feedback_discussion"
         : "feedback_section",
+    contextPageId: resolveFeedbackPageTarget(params.get("contextPageId"))?.pageId ?? null,
   };
 }
 

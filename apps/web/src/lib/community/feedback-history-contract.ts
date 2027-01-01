@@ -32,6 +32,7 @@ export type PersonalFeedbackTrackingStatus =
 
 export type PersonalFeedbackItem = {
   id: string;
+  contextPageId?: string | null;
   title: string;
   type: "bug" | "idea" | "improvement" | "collaboration";
   createdAt: string;

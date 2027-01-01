@@ -288,3 +288,7 @@ SQL_PROOF_OBJECTS.set("e2e/action-organizer-mutation-concurrency.mjs", [
   "public.action_attendance_entries",
   "public.mutate_action_attendance_entry_coorganizer",
 ]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/community-page-evaluations.pgtap.sql", [
+  "public.community_bug_reports",
+  "public.community_page_evaluations",
+]);

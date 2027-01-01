@@ -57,6 +57,7 @@ export function FeedbackSection({
     pagePath,
     supportPrefill,
     source: sourceFromUrl,
+    contextPageId,
   } = context;
 
   const resolvedSource =
@@ -80,6 +81,7 @@ export function FeedbackSection({
         supportPrefill={supportPrefill}
         locale={locale}
         selectedType={selectedType}
+        initialContextPageId={contextPageId}
         onSelectType={selectFeedbackType}
       />
     </SectionShell>

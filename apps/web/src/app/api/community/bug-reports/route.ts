@@ -11,6 +11,7 @@ import { appendAdminOperationAudit } from"@/lib/admin/audit/operation-audit";
 import { unauthorizedJsonResponse } from"@/lib/http/auth-responses";
 import {
  appendCommunityBugReport,
+  appendIdempotentCommunityBugReport,
  buildCommunityBugReportHistoryCursor,
  clampCommunityBugReportsHistoryLimit,
  getCommunityBugReportById,
@@ -33,6 +34,10 @@ import {
 } from"@/lib/security/validation";
 import { handleApiError, validationErrorResponse } from "@/lib/http/api-errors";
 import { logWarning } from "@/lib/logging/failure-log";
+import {
+  FEEDBACK_PAGE_TARGETS_REVISION,
+  resolveFeedbackPageTarget,
+} from "@/lib/community/feedback-page-targets";
 
 export const runtime ="nodejs";
 // Justification Vercel: cet historique de feedback est authentifié, lié à l'utilisateur courant et doit relire l'état métier à chaque requête.
@@ -43,6 +48,9 @@ const payloadSchema = z.object({
  title: z.string().trim().min(4).max(160),
  description: z.string().trim().min(10).max(3000),
  pagePath: z.string().trim().min(1).max(240).optional().nullable(),
+ contextPageId: z.string().trim().min(1).max(100).optional(),
+ contextRevision: z.string().trim().min(1).max(80).optional(),
+ submissionKey: z.string().uuid().optional(),
  source: z.enum(["discussion_form", "feedback_section", "feedback_discussion"]).optional(),
  honeypot: z.string().optional().default(""),
  submittedAt: z.number().int().positive().optional(),
@@ -64,6 +72,7 @@ function projectPersonalFeedback(
 ): PersonalFeedbackItem {
  return {
   id: report.id,
+  contextPageId: resolveFeedbackPageTarget(report.contextPageId)?.pageId ?? null,
   title: report.title,
   type: report.reportType,
   createdAt: report.createdAt,
@@ -253,6 +262,30 @@ export async function POST(request: Request) {
  const parsed = await parseJsonBodyWithSchema(request, payloadSchema);
  if (!parsed.ok) return parsed.response;
 
+ const hasContextId = parsed.data.contextPageId !== undefined;
+ const hasContextRevision = parsed.data.contextRevision !== undefined;
+ if (hasContextId !== hasContextRevision) {
+  return validationErrorResponse({ contextPageId: ["La cible contextualisée est incomplète."] });
+ }
+ const target = hasContextId
+  ? resolveFeedbackPageTarget(parsed.data.contextPageId)
+  : null;
+ const submissionKey = parsed.data.submissionKey;
+ if (hasContextId && !target) {
+  return validationErrorResponse({ contextPageId: ["La page demandée n’est pas disponible."] });
+ }
+ if (target && parsed.data.contextRevision !== FEEDBACK_PAGE_TARGETS_REVISION) {
+  return NextResponse.json({
+   code: "context_changed",
+   message: "La cible du retour a changé. Vérifiez la page affichée puis confirmez avant de renvoyer.",
+   targetRevision: FEEDBACK_PAGE_TARGETS_REVISION,
+   target,
+  }, { status: 409 });
+ }
+ if (target && !parsed.data.submissionKey) {
+  return validationErrorResponse({ submissionKey: ["Une clé d’envoi est requise pour un retour contextualisé."] });
+ }
+
  const abuseResponse = rejectPublicFormAbuse(parsed.data);
  if (abuseResponse) return abuseResponse;
 
@@ -267,29 +300,37 @@ export async function POST(request: Request) {
  });
  }
 
- const created = await appendCommunityBugReport({
- submittedByUserId: userId,
- input: {
- reportType: parsed.data.reportType,
- title: parsed.data.title,
- description: parsed.data.description,
- pagePath: parsed.data.pagePath ?? null,
- source: parsed.data.source,
- submittedByDisplayName: identity?.displayName ?? userId,
- submittedByEmail: identity?.email ?? null,
- submittedByRole: identity?.role ?? null,
- },
- });
+ const input = {
+  reportType: parsed.data.reportType,
+  title: parsed.data.title,
+  description: parsed.data.description,
+  pagePath: target
+   ? `${target.route}#${parsed.data.reportType}`
+   : parsed.data.pagePath ?? null,
+  contextPageId: target?.pageId ?? null,
+  contextRevision: target ? FEEDBACK_PAGE_TARGETS_REVISION : null,
+  ...(target ? { submissionKey: parsed.data.submissionKey ?? null } : {}),
+  source: parsed.data.source,
+  submittedByDisplayName: identity?.displayName ?? userId,
+  submittedByEmail: identity?.email ?? null,
+  submittedByRole: identity?.role ?? null,
+ };
+ const result = target && submissionKey
+  ? await appendIdempotentCommunityBugReport({
+     submittedByUserId: userId,
+     input: { ...input, submissionKey },
+    })
+  : { record: await appendCommunityBugReport({ submittedByUserId: userId, input }), created: true };
 
- await notifyBugReportCreated(created, userId, identity);
+ if (result.created) await notifyBugReportCreated(result.record, userId, identity);
 
  return NextResponse.json(
   {
-   status:"queued",
-   requestId: created.id,
-   item: created,
+   status: result.created ? "queued" : "already_submitted",
+   requestId: result.record.id,
+   item: result.record,
   },
-  { status: 201 },
+  { status: result.created ? 201 : 200 },
  );
  });
 }

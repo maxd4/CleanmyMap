@@ -14,6 +14,7 @@ describe("feedback section URL context", () => {
         initialType: type,
         supportPrefill: null,
         source: "feedback_section",
+        contextPageId: null,
       });
     },
   );
@@ -49,6 +50,7 @@ describe("feedback section URL context", () => {
         expected: "La carte s'affiche",
       },
       source: "feedback_discussion",
+      contextPageId: null,
     });
   });
 
@@ -60,5 +62,14 @@ describe("feedback section URL context", () => {
         hash: "#invalid",
       }).initialType,
     ).toBe("idea");
+  });
+
+  it("preserves only a controlled page id across a sign-in return", () => {
+    expect(resolveFeedbackSectionContext(undefined, {
+      searchParams: { contextPageId: "page-actions-new" },
+    }).contextPageId).toBe("page-actions-new");
+    expect(resolveFeedbackSectionContext(undefined, {
+      searchParams: { contextPageId: "https://evil.example/" },
+    }).contextPageId).toBeNull();
   });
 });

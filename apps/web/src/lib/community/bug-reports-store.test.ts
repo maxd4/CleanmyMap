@@ -466,6 +466,15 @@ describe("community bug report personal history", () => {
     expect(deleteAndPersistRecordMock).toHaveBeenCalled();
   });
 
+  it("returns the original contextual submission for the same owner and idempotency key", async () => {
+    const { appendIdempotentCommunityBugReport } = await import("./bug-reports-store");
+    const existing = { ...ownerRecords[0], id: "context-once", submittedByUserId: "owner-1", submissionKey: "11111111-1111-4111-8111-111111111111", contextPageId: "page-actions-new", contextRevision: "act026-feedback-targets-v1" };
+    readLocalRecordStoreMock.mockResolvedValue({ updatedAt: existing.createdAt, records: [existing] });
+    const result = await appendIdempotentCommunityBugReport({ submittedByUserId: "owner-1", input: { reportType: "idea", title: "Améliorer la préparation", description: "Le parcours peut être plus clair.", pagePath: "/actions/new#idea", contextPageId: "page-actions-new", contextRevision: "act026-feedback-targets-v1", submissionKey: "11111111-1111-4111-8111-111111111111" } });
+    expect(result).toEqual({ record: existing, created: false });
+    expect(writeLocalRecordStoreMock).not.toHaveBeenCalled();
+  });
+
   it("uses the transactional Supabase branches for lists and status updates", async () => {
     canUseSupabaseServerPersistenceMock.mockReturnValue(true);
     const readSupabaseRecords = vi.mocked((await import("@/lib/persistence/runtime-store")).readSupabaseRecords);

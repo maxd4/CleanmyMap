@@ -98,6 +98,9 @@ function renderQuestionnaireCard(
         pagePath="/sections/feedback"
         source="feedback_section"
         initialValues={initialValues}
+        contextPageId={null}
+        contextRevision="act026-feedback-targets-v1"
+        onContextRevisionChange={() => undefined}
       />,
     );
   });

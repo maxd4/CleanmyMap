@@ -1,6 +1,11 @@
 import type { Locale } from "./feedback-section.shared";
 import type { QuestionnaireConfig } from "./questionnaire-config";
 import { uploadFeedbackScreenshot } from "@/lib/community/feedback-screenshot-client";
+import {
+  FEEDBACK_PAGE_TARGETS_REVISION,
+  resolveFeedbackPageTarget,
+  type FeedbackPageId,
+} from "@/lib/community/feedback-page-targets";
 
 export type FeedbackSubmissionSource = "feedback_section" | "feedback_discussion";
 
@@ -9,6 +14,17 @@ export type FeedbackSubmissionResult = {
   screenshot: "not_requested" | "uploaded" | "failed";
   screenshotError: string | null;
 };
+
+export class FeedbackContextChangedError extends Error {
+  constructor(
+    message: string,
+    readonly targetRevision: string,
+    readonly pageId: FeedbackPageId,
+  ) {
+    super(message);
+    this.name = "FeedbackContextChangedError";
+  }
+}
 
 export const FEEDBACK_DESCRIPTION_MAX_LENGTH = 3000;
 const FEEDBACK_TITLE_MAX_LENGTH = 160;
@@ -78,9 +94,15 @@ export async function submitFeedbackQuestionnaire(params: {
   locale: Locale;
   honeypot: string;
   submittedAt: number;
+  contextPageId?: FeedbackPageId | null;
+  contextRevision?: string;
+  submissionKey?: string;
   screenshotFile?: File | null;
 }): Promise<FeedbackSubmissionResult> {
   const questionnairePagePath = `${params.pagePath}#${params.questionnaire.id}`;
+  const contextTarget = params.contextPageId
+    ? resolveFeedbackPageTarget(params.contextPageId)
+    : null;
   const description = formatQuestionnaireDescription(
     params.questionnaire,
     params.values,
@@ -107,18 +129,41 @@ export async function submitFeedbackQuestionnaire(params: {
         params.locale,
       ),
       description,
-      pagePath: questionnairePagePath,
+      pagePath: contextTarget
+        ? `${contextTarget.route}#${params.questionnaire.id}`
+        : questionnairePagePath,
       source: params.source,
       honeypot: params.honeypot,
       submittedAt: params.submittedAt,
+      ...(params.contextPageId
+        ? {
+            contextPageId: params.contextPageId,
+            contextRevision: params.contextRevision ?? FEEDBACK_PAGE_TARGETS_REVISION,
+            submissionKey: params.submissionKey ?? crypto.randomUUID(),
+          }
+        : {}),
     }),
   });
 
   const body = (await response.json().catch(() => null)) as
-    | { requestId?: unknown; error?: string; message?: string }
+    | { requestId?: unknown; error?: string; message?: string; code?: unknown; targetRevision?: unknown; target?: { pageId?: unknown } }
     | null;
 
   if (!response.ok) {
+    const changedTarget = typeof body?.target?.pageId === "string"
+      ? resolveFeedbackPageTarget(body.target.pageId)
+      : null;
+    if (
+      response.status === 409 && body?.code === "context_changed" &&
+      typeof body.targetRevision === "string" &&
+      changedTarget
+    ) {
+      throw new FeedbackContextChangedError(
+        body.message ?? "The page context changed. Confirm it before resubmitting.",
+        body.targetRevision,
+        changedTarget.pageId,
+      );
+    }
     throw new Error(
       body?.message ??
         body?.error ??

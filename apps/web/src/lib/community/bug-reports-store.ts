@@ -30,6 +30,7 @@ import {
 import {
   readStore,
   SUPABASE_BUG_REPORT_COLUMNS,
+  SUPABASE_CONTEXTUAL_BUG_REPORT_COLUMNS,
   writeStore,
 } from "./bug-reports-store-persistence";
 import {
@@ -178,14 +179,12 @@ export async function updateCommunityBugReportTracking(params: {
   };
 }
 
-export async function appendCommunityBugReport(params: {
+function createCommunityBugReportRecord(params: {
   submittedByUserId: string;
   input: BugReportInput;
-}): Promise<BugReportRecord> {
-  assertPersistenceAvailable("community_bug_reports");
-
+}): BugReportRecord {
   const { source, ...restInput } = params.input;
-  const record: BugReportRecord = {
+  return {
     id: randomUUID(),
     createdAt: new Date().toISOString(),
     ...restInput,
@@ -202,6 +201,14 @@ export async function appendCommunityBugReport(params: {
     creatorState: "new",
     screenshotUploadState: null,
   };
+}
+
+export async function appendCommunityBugReport(params: {
+  submittedByUserId: string;
+  input: BugReportInput;
+}): Promise<BugReportRecord> {
+  assertPersistenceAvailable("community_bug_reports");
+  const record = createCommunityBugReportRecord(params);
 
   if (canUseSupabaseServerPersistence()) {
     return persistSupabaseRecord(
@@ -219,6 +226,53 @@ export async function appendCommunityBugReport(params: {
   const records = [record, ...store.records].slice(0, 4000);
   await writeStore({ updatedAt: new Date().toISOString(), records });
   return record;
+}
+
+export async function appendIdempotentCommunityBugReport(params: {
+  submittedByUserId: string;
+  input: BugReportInput & { submissionKey: string };
+}): Promise<{ record: BugReportRecord; created: boolean }> {
+  assertPersistenceAvailable("community_bug_reports");
+  const record = createCommunityBugReportRecord(params);
+
+  if (canUseSupabaseServerPersistence()) {
+    const client = getSupabaseServerClient(true);
+    const inserted = await client
+      .from("community_bug_reports")
+      .upsert(toSupabaseRow(record), {
+        onConflict: "submitted_by_user_id,submission_key",
+        ignoreDuplicates: true,
+      })
+      .select(SUPABASE_CONTEXTUAL_BUG_REPORT_COLUMNS)
+      .maybeSingle();
+    if (inserted.error) throw new Error(inserted.error.message);
+    if (inserted.data) {
+      const created = fromSupabaseRow(inserted.data);
+      if (!created) throw new Error("Supabase returned an invalid contextual feedback record.");
+      return { record: created, created: true };
+    }
+
+    const existing = await client
+      .from("community_bug_reports")
+      .select(SUPABASE_CONTEXTUAL_BUG_REPORT_COLUMNS)
+      .eq("submitted_by_user_id", params.submittedByUserId)
+      .eq("submission_key", params.input.submissionKey)
+      .single();
+    if (existing.error) throw new Error(existing.error.message);
+    const prior = fromSupabaseRow(existing.data);
+    if (!prior) throw new Error("Supabase returned an invalid contextual feedback record.");
+    return { record: prior, created: false };
+  }
+
+  const store = await readStore();
+  const prior = store.records.find((item) =>
+    item.submittedByUserId === params.submittedByUserId &&
+    item.submissionKey === params.input.submissionKey,
+  );
+  if (prior) return { record: prior, created: false };
+  const records = [record, ...store.records].slice(0, 4000);
+  await writeStore({ updatedAt: new Date().toISOString(), records });
+  return { record, created: true };
 }
 
 export async function listCommunityBugReports(
@@ -330,19 +384,39 @@ export async function listCommunityBugReportsForUser(params: {
         "Historical community feedback cursors are only supported by local persistence.",
       );
     }
-    let query = getSupabaseServerClient(true)
-      .from("community_bug_reports")
-      .select(SUPABASE_BUG_REPORT_COLUMNS)
-      .eq("submitted_by_user_id", submittedByUserId)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false });
-    if (params.beforeCursor) {
-      const { createdAt, id } = params.beforeCursor;
-      query = query.or(
-        `created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`,
+    const buildQuery = (columns: string) => {
+      let query = getSupabaseServerClient(true)
+        .from("community_bug_reports")
+        .select(columns)
+        .eq("submitted_by_user_id", submittedByUserId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
+      if (params.beforeCursor) {
+        const { createdAt, id } = params.beforeCursor;
+        query = query.or(
+          `created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`,
+        );
+      }
+      return query.limit(limit + 1);
+    };
+    let records: BugReportRecord[];
+    try {
+      records = await readSupabaseRecords(
+        buildQuery(SUPABASE_CONTEXTUAL_BUG_REPORT_COLUMNS),
+        fromSupabaseRow,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const missingContextColumns =
+        message.includes("context_page_id") ||
+        message.includes("context_revision") ||
+        message.includes("submission_key");
+      if (!missingContextColumns) throw error;
+      records = await readSupabaseRecords(
+        buildQuery(SUPABASE_BUG_REPORT_COLUMNS),
+        fromSupabaseRow,
       );
     }
-    const records = await readSupabaseRecords(query.limit(limit + 1), fromSupabaseRow);
     assertSqlPaginationRecords(records);
     return toHistoryPage(records, limit);
   }

@@ -48,6 +48,9 @@ export type BugReportInput = {
   title: string;
   description: string;
   pagePath: string | null;
+  contextPageId?: string | null;
+  contextRevision?: string | null;
+  submissionKey?: string | null;
   source?: "discussion_form" | "feedback_section" | "feedback_discussion";
   submittedByDisplayName?: string;
   submittedByEmail?: string | null;
