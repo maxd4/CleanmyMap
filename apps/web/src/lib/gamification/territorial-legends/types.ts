@@ -46,11 +46,13 @@ export type TerritorialLegendConsent = {
 export type TerritorialPublicProfile = {
   userId: string;
   publicLabel: string;
+  previousHandle?: string | null;
 };
 
 export type TerritorialLegendEntry = {
   rank: number;
   publicLabel: string;
+  previousHandle?: string | null;
   score: number;
   distinctActions: number;
   tied: boolean;

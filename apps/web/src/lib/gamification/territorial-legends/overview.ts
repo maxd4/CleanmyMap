@@ -35,6 +35,7 @@ export type TerritorialLegendOverviewItem = {
     items: Array<{
       rank: number;
       publicLabel: string;
+      previousHandle?: string | null;
       score: number;
       distinctActions: number;
       tied: boolean;

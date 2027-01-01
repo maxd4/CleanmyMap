@@ -4,6 +4,7 @@ import { MapPinned, ShieldCheck, Trophy } from "lucide-react";
 import useSWR from "swr";
 
 import { BadgeEmblem } from "@/components/gamification/badge-emblem";
+import { IdentityName } from "@/components/profile/identity-name";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmCard } from "@/components/ui/cmm-card";
 import type { TerritorialLegendOverview } from "@/lib/gamification/territorial-legends/overview";
@@ -97,7 +98,7 @@ function PublicRanking({ territory }: { territory: TerritorialLegendOverview["te
         <ol className="mt-3 space-y-2" aria-label={`Classement public de ${territory.territoryLabel ?? territory.territoryCode}`}>
           {territory.public.items.slice(0, 5).map((entry) => (
             <li key={`${entry.rank}-${entry.publicLabel}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#f1dfd8] bg-white px-3 py-2 text-xs">
-              <span className="font-bold text-[#2c1a17]">{entry.rank}. {entry.publicLabel}{entry.tied ? ` · égalité à ${entry.tieSize}` : ""}</span>
+              <span className="font-bold text-[#2c1a17]">{entry.rank}. <IdentityName label={entry.publicLabel} previousHandle={entry.previousHandle} />{entry.tied ? ` · égalité à ${entry.tieSize}` : ""}</span>
               <span className="font-black text-[#b4362e]">{entry.distinctActions} cleanwalk(s) admissible(s)</span>
             </li>
           ))}

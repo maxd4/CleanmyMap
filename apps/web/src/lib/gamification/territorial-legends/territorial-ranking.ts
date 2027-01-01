@@ -104,7 +104,7 @@ function buildRankedEntries(
     const profile = profileByUser.get(userId);
     const score = actionIds.size;
     return profile && score > 0
-      ? [{ userId, actionIds: [...actionIds].sort(), publicLabel: profile.publicLabel, score, distinctActions: score, rank: 0, tied: false, tieSize: 1 }]
+      ? [{ userId, actionIds: [...actionIds].sort(), publicLabel: profile.publicLabel, ...(profile.previousHandle ? { previousHandle: profile.previousHandle } : {}), score, distinctActions: score, rank: 0, tied: false, tieSize: 1 }]
       : [];
   }));
 }
@@ -136,6 +136,7 @@ function projectLeaderboardItems(internal: readonly RankedInternalEntry[], offse
   const items = internal.slice(offset, offset + limit).map((item) => ({
     rank: item.rank,
     publicLabel: item.publicLabel,
+    previousHandle: item.previousHandle,
     score: item.score,
     distinctActions: item.distinctActions,
     tied: item.tied,

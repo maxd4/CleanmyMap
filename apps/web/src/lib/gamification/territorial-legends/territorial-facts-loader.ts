@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildPublicLeaderboardLabel } from "@/lib/gamification/progression/progression-ranking";
 import {
   getUserOptionalConsentEligibility,
 } from "@/lib/minor-consent-server";
@@ -21,8 +20,8 @@ type RawParticipantRow = { action_id: string; user_id: string; joined_at: string
 type RawProfileRow = {
   id: string;
   display_name: string | null;
-  display_name_mode: string | null;
   handle: string | null;
+  previous_handle: string | null;
 };
 
 function asActionRow(value: unknown): RawActionRow | null {
@@ -184,11 +183,11 @@ async function resolveEligibility(consentResult: TerritorialLegendConsent[]) {
 async function loadProfiles(supabase: SupabaseClient, eligibleUserIds: readonly string[], ownerUserId: string | null): Promise<TerritorialPublicProfile[]> {
   const profileResult = await loadInChunks(async (ids) => {
     return loadTerritorialLegendPages({
-      resource: "profiles",
+      resource: "public_profiles",
       loadPage: async (from, to) => {
         const result = await supabase
-          .from("profiles")
-          .select("id, display_name, display_name_mode, handle")
+          .from("public_profiles")
+          .select("id, display_name, handle, previous_handle")
           .in("id", ids)
           .order("id", { ascending: true })
           .range(from, to);
@@ -200,9 +199,9 @@ async function loadProfiles(supabase: SupabaseClient, eligibleUserIds: readonly 
     });
   }, eligibleUserIds);
   const profiles = profileResult.flatMap((row) => {
-    const publicLabel = buildPublicLeaderboardLabel({ display_name: row.display_name, display_name_mode: row.display_name_mode, handle: row.handle });
-    if (publicLabel) return [{ userId: row.id, publicLabel }];
-    return ownerUserId === row.id ? [{ userId: row.id, publicLabel: "Vous" }] : [];
+    const publicLabel = row.display_name?.trim() || row.handle?.trim() || "";
+    if (publicLabel) return [{ userId: row.id, publicLabel, previousHandle: row.previous_handle?.trim() || null }];
+    return ownerUserId === row.id ? [{ userId: row.id, publicLabel: "Vous", previousHandle: null }] : [];
   });
   return profiles;
 }
