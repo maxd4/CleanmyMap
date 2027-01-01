@@ -18,6 +18,7 @@ import {
   defaultIsAncestor,
   defaultResolveSha,
   loadExternalApprovedRegistry,
+  NATIVE_BASELINE_FILES,
   loadNativeBaselinesByScope,
   readGitCandidateText,
   readSummaryMetricsByFile,
@@ -53,6 +54,7 @@ export function runReceptionCheck({
   isAncestor = (baseSha, candidateSha) => defaultIsAncestor(baseSha, candidateSha, repositoryRoot),
   validateDupProof = validateDuplicationPublicationProof,
   validateCovProof = null,
+  verifyBehavioralProof = verifyBehavioralValidationProof,
 } = {}) {
   const reportPath = parseArg(argv, "--report=");
   const covDupReportPath = parseArg(argv, "--coverage-duplication-report=");
@@ -122,6 +124,55 @@ export function runReceptionCheck({
   const expectedTestFiles = baseSha
     ? getExpectedTestFilesFromGit({ repositoryRoot, baseRef: baseSha, currentRef: expectedCandidateSha })
     : [];
+  const behaviorallyCoveredFiles = new Set();
+  const expectedWebFiles = expectedFiles.filter((file) => inferRuntimeScope(file) === "web");
+  let canonicalBehavioralProof = null;
+  let canonicalBehavioralScenario = null;
+  if (baseSha && expectedWebFiles.length > 0) {
+    try {
+      const verified = verifyBehavioralProof({ repositoryRoot: evidenceRoot, candidateSha: expectedCandidateSha, baseSha });
+      const proof = verified?.proof;
+      const validIdentity = verified?.verified === true
+        && proof?.candidateSha?.toLowerCase() === expectedCandidateSha.toLowerCase()
+        && proof?.baseSha?.toLowerCase() === baseSha.toLowerCase()
+        && proof.successful === true
+        && proof.execution?.status === "PASS"
+        && proof.execution?.exitCode === 0
+        && Number.isInteger(proof.testCount) && proof.testCount > 0
+        && Array.isArray(proof.testFiles) && proof.testFiles.length > 0
+        && /^[0-9a-f]{64}$/i.test(String(proof.proofSha256 ?? ""))
+        && ["vitest-related", "vitest-full"].includes(proof.method)
+        && Array.isArray(proof.execution.selectedRuntimeFiles);
+      const selectedWebFiles = new Set(proof?.execution?.selectedRuntimeFiles ?? []);
+      const coveredWebFiles = validIdentity
+        ? (proof.method === "vitest-full"
+          ? expectedWebFiles
+          : expectedWebFiles.filter((file) => selectedWebFiles.has(file)))
+        : [];
+      if (coveredWebFiles.length > 0) {
+        canonicalBehavioralProof = verified;
+        for (const file of coveredWebFiles) behaviorallyCoveredFiles.add(file);
+        canonicalBehavioralScenario = {
+          name: `canonical-web-${proof.method}`,
+          source: "CANONICAL_BEHAVIORAL_PROOF",
+          method: proof.method,
+          status: "PASS",
+          exitCode: 0,
+          proofSha: expectedCandidateSha,
+          command: `verified canonical ${proof.method} proof`,
+          artifactPath: `canonical-behavioral-proof/${expectedCandidateSha}/${baseSha}`,
+          artifactSha256: proof.proofSha256,
+          candidateSha: expectedCandidateSha,
+          baseSha,
+          testFiles: proof.testFiles.map(({ path: file }) => file),
+        };
+      } else {
+        diagnose("CANONICAL_BEHAVIORAL_PROOF_UNVERIFIED", verified?.reason ?? "Verified proof does not cover changed Web files", "web");
+      }
+    } catch (error) {
+      diagnose("CANONICAL_BEHAVIORAL_PROOF_UNVERIFIED", error, "web");
+    }
+  }
 
   let perimeter = null;
   if (baseSha) {
@@ -309,8 +360,13 @@ export function runReceptionCheck({
   const externalApprovedRegistry = loadExternalApprovedRegistry(repositoryRoot, expectedCandidateSha);
   const { approvedRegistry: _ignoredAgentRegistry, ...safeInput } = input;
   const selectedTestsByFile = new Map();
-  const behaviorallyCoveredFiles = new Set();
   const verifyScopedExecution = (record, sha) => {
+    if (record === canonicalBehavioralScenario) {
+      return canonicalBehavioralProof?.verified === true
+        && record.candidateSha === sha
+        && record.candidateSha === expectedCandidateSha
+        && record.baseSha === baseSha;
+    }
     if (!verifyExecutionEvidence(evidenceRoot, record, sha, { gitRepositoryRoot: repositoryRoot })) return false;
     try {
       // The dependency selectors read the checkout. Never use a different
@@ -346,14 +402,6 @@ export function runReceptionCheck({
           matched = true;
         }
       }
-      // Web's canonical related-test proof binds the executed tests to this exact range.
-      if (expectedFiles.some((file) => inferRuntimeScope(file) === "web") && baseSha) {
-        const proof = verifyBehavioralValidationProof({ repositoryRoot: evidenceRoot, candidateSha: sha, baseSha });
-        if (proof.verified === true && proof.proof.testFiles.some(({ path: file }) => matches(file))) {
-          for (const file of expectedFiles.filter((target) => inferRuntimeScope(target) === "web")) behaviorallyCoveredFiles.add(file);
-          matched = true;
-        }
-      }
       return matched;
     } catch { return false; }
   };
@@ -382,6 +430,9 @@ export function runReceptionCheck({
   };
   const result = evaluateReception({
     ...safeInput,
+    scenarios: canonicalBehavioralScenario
+      ? [...(Array.isArray(safeInput.scenarios) ? safeInput.scenarios : []), canonicalBehavioralScenario]
+      : safeInput.scenarios,
     candidateSha: input.candidateSha ?? expectedCandidateSha,
     expectedCandidateSha,
     baseRef: baseSha ?? resolvedBaseRef,

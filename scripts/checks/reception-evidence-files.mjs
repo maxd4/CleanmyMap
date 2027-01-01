@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { normalizeCoverageSourcePath } from "./coverage-source-paths.mjs";
 import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
-import { DUPLICATION_SCOPES, DUPLICATION_TOOL_VERSION, readJscpdFingerprints, readJscpdOccurrences } from "./duplication-policy.mjs";
+import { DUPLICATION_SCOPES, DUPLICATION_TOOL_VERSION, nativeBaselineFingerprintCount, readJscpdFingerprints, readJscpdOccurrences } from "./duplication-policy.mjs";
 import { gitExecutable } from "../ci/git-executable.mjs";
 
 function readPythonCoverageSummary(rootDir) {
@@ -271,7 +271,7 @@ export function loadExternalApprovedRegistry(repositoryRoot, candidateSha) {
   }
 }
 
-const NATIVE_BASELINE_FILES = Object.freeze({
+export const NATIVE_BASELINE_FILES = Object.freeze({
   runtime: "duplication-runtime-baseline.json",
   tests: "duplication-tests-baseline.json",
   "fixtures/data": "duplication-data-baseline.json",

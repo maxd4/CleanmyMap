@@ -309,6 +309,101 @@ test("strict CLI receives an attributed fix only with related executed tests and
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("canonical behavioral proof bridges exact Web scope without attesting coverage or non-Web files", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "reception-canonical-web-proof-"));
+  const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const webFile = "apps/web/src/features/example.ts";
+  const nodeFile = "scripts/checks/example.mjs";
+  const testFile = "apps/web/src/features/example.test.ts";
+  try {
+    git(["init", "-q"]);
+    git(["config", "user.name", "Fixture"]);
+    git(["config", "user.email", "fixture@localhost"]);
+    fs.mkdirSync(path.dirname(path.join(root, webFile)), { recursive: true });
+    fs.mkdirSync(path.dirname(path.join(root, nodeFile)), { recursive: true });
+    fs.writeFileSync(path.join(root, webFile), "export const value = 1;\n");
+    fs.writeFileSync(path.join(root, nodeFile), "export const nodeValue = 1;\n");
+    fs.writeFileSync(path.join(root, testFile), "export const testIdentity = true;\n");
+    git(["add", "."]);
+    git(["commit", "-qm", "base"]);
+    const base = git(["rev-parse", "HEAD"]);
+    fs.writeFileSync(path.join(root, webFile), "export const value = 2;\n");
+    git(["add", webFile]);
+    const tree = git(["write-tree"]);
+    const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha: base, treeSha: tree, files: [webFile], scope: "reception canonical proof fixture" });
+    git(["commit", "-qm", "candidate", "-m", `CleanMyMap-Attribution-Intent: ${intent.intentId}`]);
+    const candidate = git(["rev-parse", "HEAD"]);
+    finalizeCommitAttribution({ repositoryRoot: root, commitSha: candidate, parentSha: base, treeSha: tree, files: [webFile], intentId: intent.intentId });
+
+    const canonicalProof = (overrides = {}) => ({
+      verified: true,
+      proof: {
+        candidateSha: candidate,
+        baseSha: base,
+        successful: true,
+        method: "vitest-related",
+        testCount: 158,
+        proofSha256: "c".repeat(64),
+        testFiles: [{ path: testFile, sha256: "d".repeat(64) }],
+        execution: { status: "PASS", exitCode: 0, selectedRuntimeFiles: [webFile] },
+        ...overrides,
+      },
+    });
+    let verificationRequest = null;
+    const options = (proofResult) => ({
+      repositoryRoot: root,
+      argv: [`--base-ref=${base}`, "--profile=development", "--json"],
+      validateCovProof: () => { throw new Error("Coverage publication proof is missing for the targeted profile."); },
+      validateDupProof: () => { throw new Error(`Duplication publication proof is missing for ${candidate}.`); },
+      verifyBehavioralProof: (request) => { verificationRequest = request; return proofResult; },
+    });
+    const verified = runReceptionCheck(options(canonicalProof())).result;
+    assert.deepEqual(verificationRequest, { repositoryRoot: root, candidateSha: candidate, baseSha: base });
+    assert.equal(verified.verdict, "TERMINÉ", JSON.stringify(verified.blockingReasons));
+    assert.equal(verified.unvalidatedCriticalScenarios.includes("NO_BEHAVIORAL_SCENARIOS_EXECUTED"), false);
+    assert.equal(verified.unvalidatedCriticalScenarios.includes("BEHAVIORAL_SCOPE_UNVERIFIED"), false);
+    assert.equal(verified.coverageStatus, "NOT_REQUIRED_IN_DEV");
+    assert.deepEqual(verified.files, []);
+
+    const invalidProofs = [
+      { name: "absent", value: { verified: false, reason: "PROOF_NOT_FOUND" } },
+      { name: "wrong base", value: canonicalProof({ baseSha: "a".repeat(40) }) },
+      { name: "wrong candidate", value: canonicalProof({ candidateSha: "b".repeat(40) }) },
+      { name: "failed execution", value: canonicalProof({ successful: false, execution: { status: "FAIL", exitCode: 1, selectedRuntimeFiles: [webFile] } }) },
+      { name: "empty test files", value: canonicalProof({ testFiles: [] }) },
+    ];
+    for (const invalid of invalidProofs) {
+      const result = runReceptionCheck(options(invalid.value)).result;
+      assert.equal(result.unvalidatedCriticalScenarios.includes("NO_BEHAVIORAL_SCENARIOS_EXECUTED"), true, invalid.name);
+      assert.equal(result.unvalidatedCriticalScenarios.includes("BEHAVIORAL_SCOPE_UNVERIFIED"), true, invalid.name);
+      assert.equal(result.coverageStatus, "NOT_REQUIRED_IN_DEV", invalid.name);
+      assert.deepEqual(result.files, [], invalid.name);
+    }
+
+    fs.writeFileSync(path.join(root, nodeFile), "export const nodeValue = 2;\n");
+    git(["add", nodeFile]);
+    const mixedTree = git(["write-tree"]);
+    const mixedIntent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha: candidate, treeSha: mixedTree, files: [nodeFile], scope: "mixed scope fixture" });
+    git(["commit", "-qm", "mixed candidate", "-m", `CleanMyMap-Attribution-Intent: ${mixedIntent.intentId}`]);
+    const mixedCandidate = git(["rev-parse", "HEAD"]);
+    finalizeCommitAttribution({ repositoryRoot: root, commitSha: mixedCandidate, parentSha: candidate, treeSha: mixedTree, files: [nodeFile], intentId: mixedIntent.intentId });
+    const mixedProof = canonicalProof({
+      candidateSha: mixedCandidate,
+      baseSha: base,
+      execution: { status: "PASS", exitCode: 0, selectedRuntimeFiles: [webFile] },
+    });
+    const mixed = runReceptionCheck({
+      ...options(mixedProof),
+      argv: [`--base-ref=${base}`, "--profile=development", "--json"],
+      verifyBehavioralProof: () => mixedProof,
+    }).result;
+    assert.equal(mixed.unvalidatedCriticalScenarios.includes("NO_BEHAVIORAL_SCENARIOS_EXECUTED"), false);
+    assert.equal(mixed.unvalidatedCriticalScenarios.includes("BEHAVIORAL_SCOPE_UNVERIFIED"), true);
+    assert.equal(mixed.coverageStatus, "NOT_REQUIRED_IN_DEV");
+    assert.deepEqual(mixed.files, []);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("Node and Python risk classification assigns the expected families and thresholds", () => {
   assert.equal(classifyCoverageFile("scripts/checks/coverage-policy.mjs", { scope: "node" }).domain, "security-authz-integrity");
   assert.equal(classifyCoverageFile("scripts/ci/publish-main.mjs", { scope: "node" }).domain, "security-authz-integrity");
