@@ -142,6 +142,23 @@ describe("POST /api/actions — création standard et pré-action", () => {
     expect(createActionMock).not.toHaveBeenCalled();
   });
 
+  it("accepts a null collection attribution version and persists its normalized null", async () => {
+    const payload = buildSubmitPayload();
+    const response = await postSubmitPayload({
+      ...payload,
+      metadata: {
+        ...payload.metadata,
+        collectionAttributionVersion: null,
+      },
+    });
+
+    expect(response.status).toBe(201);
+    expect(createActionMock).toHaveBeenCalledTimes(1);
+    expect(createActionMock.mock.calls[0]?.[1]).toMatchObject({
+      payload: { collectionAttributionVersion: null },
+    });
+  }, 15000);
+
   it("rejects an invalid collection attribution version before persistence", async () => {
     const payload = buildSubmitPayload();
     const response = await postSubmitPayload({
