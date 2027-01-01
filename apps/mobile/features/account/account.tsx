@@ -74,7 +74,7 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
     <Card title="Identité et localisation préférée">
       <Text style={styles.identityName}>{account.identity.displayName}</Text>
       <Text style={styles.meta}>{account.identity.email ?? 'Adresse email non disponible'}</Text>
-      <Text style={styles.meta}>Identifiant : {account.identity.handle}{account.identity.previousHandle ? ` [ex ${account.identity.previousHandle}]` : ''}</Text>
+      <Text style={styles.meta}>Identifiant : {account.identity.handle}{account.identity.previousHandle ? <Text style={styles.meta}> [ex {account.identity.previousHandle}]</Text> : null}</Text>
       <Text style={styles.roleLine}>Rôle attribué : {roleLabel(account.identity.grantedRole)}</Text>
       <Text style={styles.roleLine}>Parcours actif : {roleLabel(account.identity.activeRole)}</Text>
       <Text style={styles.helper}>Le rôle attribué est conservé. Seul le parcours actif autorisé peut changer.</Text>

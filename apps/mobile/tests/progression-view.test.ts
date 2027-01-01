@@ -15,6 +15,7 @@ function accountWith(
       displayName: "Ada",
       displayNameMode: "full_name",
       handle: "ada",
+      previousHandle: null,
       firstName: "Ada",
       lastName: null,
       username: null,
