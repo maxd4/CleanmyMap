@@ -6,6 +6,7 @@ const loadActionByIdMock = vi.hoisted(() => vi.fn());
 const recordRepollutionPredictionEvaluationForActionMock = vi.hoisted(() => vi.fn());
 const loadManualRegistrationIdsForActionMock = vi.hoisted(() => vi.fn());
 const loadActionRegistrationProjectionForActionMock = vi.hoisted(() => vi.fn());
+const loadConfirmedParticipantIdsForActionMock = vi.hoisted(() => vi.fn());
 const loadManualInvitationStatusesForActionMock = vi.hoisted(() => vi.fn());
 const loadActionOrganizerIdsForActionMock = vi.hoisted(() => vi.fn());
 const loadCanonicalActionOrganizerIdsForActionMock = vi.hoisted(() => vi.fn());
@@ -58,6 +59,9 @@ vi.mock("@/lib/actions/participation/registration-records", () => ({
   loadActionRegistrationProjectionForAction: loadActionRegistrationProjectionForActionMock,
   loadManualRegistrationIdsForAction: loadManualRegistrationIdsForActionMock,
   loadManualInvitationStatusesForAction: loadManualInvitationStatusesForActionMock,
+}));
+vi.mock("@/lib/actions/participation/group-participation.helpers", () => ({
+  loadConfirmedParticipantIdsForAction: loadConfirmedParticipantIdsForActionMock,
 }));
 
 vi.mock("@/lib/actions/participation/organizers", () => ({
@@ -209,7 +213,11 @@ export function seedValidatedImpactAction() {
 
 export function resetPatchRouteMocks() {
   vi.resetModules();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+
+  validationErrorResponseMock.mockImplementation((errors: Record<string, string[]>) =>
+    Response.json({ error: errors }, { status: 400 }),
+  );
 
   requireAuthenticatedAccessMock.mockResolvedValue({
     ok: true,
@@ -259,7 +267,17 @@ export function resetPatchRouteMocks() {
         }),
       };
     }
-    return { update: updateMock };
+    return {
+      update: updateMock,
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: { cleanmymap_collaboration_declared: false },
+            error: null,
+          }),
+        }),
+      }),
+    };
   });
   getSupabaseServerClientMock.mockReturnValue({
     from: fromMock,
@@ -281,6 +299,7 @@ export function resetPatchRouteMocks() {
   loadActionRegistrationProjectionForActionMock.mockResolvedValue([
     { userId: "user-manual-1", status: "confirmed", source: "manual_add", cancellationReason: null },
   ]);
+  loadConfirmedParticipantIdsForActionMock.mockResolvedValue([]);
   loadManualInvitationStatusesForActionMock.mockResolvedValue([]);
   loadActionOrganizerIdsForActionMock.mockResolvedValue(["user-test-1"]);
   loadCanonicalActionOrganizerIdsForActionMock.mockResolvedValue(["user-test-1"]);

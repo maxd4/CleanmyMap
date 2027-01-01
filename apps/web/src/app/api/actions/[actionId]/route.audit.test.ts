@@ -108,9 +108,12 @@ describe("PATCH /api/actions/:actionId — audit et échecs partiels", () => {
 
     const response = await patchAction({
       locationLabel: "Lieu",
+      manualDrawing: { kind: "polyline", coordinates: [[48, 2], [48.1, 2.1], [48, 2]] },
       geometrySource: "gpx_import",
-      derivedGeometryGeoJson: "{\"type\":\"LineString\",\"coordinates\":[[2,48],[2.1,48.1]]}",
-      preparationData: { routeObservedDistanceKm: 1 },
+      preparationData: {
+        routeObservedDistanceKm: 1,
+        gpxImport: { source: "gpx_import", observedDistanceKm: 1, pointCount: 3, inferredTopology: "loop" },
+      },
     });
 
     expect(response.status).toBe(500);
@@ -127,12 +130,16 @@ describe("PATCH /api/actions/:actionId — audit et échecs partiels", () => {
 
     const response = await patchAction({
       locationLabel: "Lieu",
+      manualDrawing: { kind: "polyline", coordinates: [[48, 2], [48.1, 2.1], [48, 2]] },
       geometrySource: "gpx_import",
-      derivedGeometryGeoJson: "{\"type\":\"LineString\",\"coordinates\":[[2,48],[2.1,48.1]]}",
-      preparationData: { routeObservedDistanceKm: 1 },
+      preparationData: {
+        routeObservedDistanceKm: 1,
+        gpxImport: { source: "gpx_import", observedDistanceKm: 1, pointCount: 3, inferredTopology: "loop" },
+      },
     });
 
-    expect(response).toBe(geometryResponse);
+    expect(response.status).toBe(geometryResponse.status);
+    await expect(response.text()).resolves.toBe("geometry rejected");
     expect(reconcileGeometryContributionProgressionIfNeededMock).not.toHaveBeenCalled();
     expect(appendActionModerationAuditMock).not.toHaveBeenCalled();
   }, 15_000);

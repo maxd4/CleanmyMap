@@ -59,6 +59,7 @@ const MultiActionReportSourceUnavailableErrorMock = vi.hoisted(() =>
 const ReportAdvancedFilterSourceUnavailableErrorMock = vi.hoisted(() =>
   class ReportAdvancedFilterSourceUnavailableError extends Error {},
 );
+const projectVerifiedActionBrandingMock = vi.hoisted(() => vi.fn(async () => []));
 
 vi.mock("@/lib/authz", () => ({
   requireAuthenticatedAccess: requireAuthenticatedAccessMock,
@@ -96,6 +97,15 @@ vi.mock("@/lib/reports/multi-action-report", () => ({
   MultiActionReportSourceUnavailableError: MultiActionReportSourceUnavailableErrorMock,
 }));
 
+vi.mock("@/lib/reports/single-action-report", () => ({
+  resolveSingleActionReportContract: resolveSingleActionReportContractMock,
+  buildSingleActionReportGenerationInput: buildSingleActionReportGenerationInputMock,
+  SingleActionReportTargetUnavailableError: SingleActionReportTargetUnavailableErrorMock,
+}));
+vi.mock("@/lib/partners/organization-branding", () => ({
+  projectVerifiedActionBranding: projectVerifiedActionBrandingMock,
+}));
+
 vi.mock("@/lib/reports/report-advanced-filters", async () => ({
   ...(await vi.importActual<typeof import("@/lib/reports/report-advanced-filters")>(
     "@/lib/reports/report-advanced-filters",
@@ -124,6 +134,7 @@ export const reportGenerationMocks = {
   MultiActionReportEmptyErrorMock,
   MultiActionReportSourceUnavailableErrorMock,
   ReportAdvancedFilterSourceUnavailableErrorMock,
+  projectVerifiedActionBrandingMock,
   mockRejectedRateLimit,
   rateLimitMocks,
 };
@@ -155,6 +166,8 @@ export function setupPostReportGenerationDefaults() {
   resolveReportExportRoleMock.mockResolvedValue("benevole");
   releaseReportExportSlotMock.mockResolvedValue(undefined);
   buildMultiActionReportGenerationInputMock.mockResolvedValue(multiInput);
+  resolveSingleActionReportContractMock.mockResolvedValue({ id: "action-1" });
+  projectVerifiedActionBrandingMock.mockResolvedValue([]);
   mockAllowedRateLimit(5);
 }
 
