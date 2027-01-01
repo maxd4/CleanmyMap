@@ -3,6 +3,7 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { CmmCard } from "@/components/ui/cmm-card";
+import { IdentityName } from "@/components/profile/identity-name";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { getOrganizerTypeLabel } from "@/lib/actions/organizer-type";
 import type {
@@ -69,7 +70,7 @@ function LeaderboardTable({
             {items.map((item) => (
               <tr key={`${item.rank}-${item.publicLabel}`} className="border-b border-rose-50 last:border-0">
                 <td className="px-4 py-4 font-black text-[#991b1b]">{item.rank}</td>
-                <th scope="row" className="px-4 py-4 font-bold text-slate-900">{item.publicLabel}</th>
+                <th scope="row" className="px-4 py-4 font-bold text-slate-900"><IdentityName label={item.publicLabel} previousHandle={"previousHandle" in item ? item.previousHandle : null} /></th>
                 {structure && isPublicStructureItem(item) ? (
                   <td className="px-4 py-4 text-slate-700">{getOrganizerTypeLabel(item.structureType)}</td>
                 ) : null}
@@ -88,7 +89,7 @@ function LeaderboardTable({
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.14em] text-[#991b1b]">Rang {item.rank}</p>
-                <h3 className="mt-1 font-bold text-slate-900">{item.publicLabel}</h3>
+                <h3 className="mt-1 font-bold text-slate-900"><IdentityName label={item.publicLabel} previousHandle={"previousHandle" in item ? item.previousHandle : null} /></h3>
                 {structure && isPublicStructureItem(item) ? (
                   <p className="mt-1 text-sm text-slate-600">{getOrganizerTypeLabel(item.structureType)}</p>
                 ) : null}

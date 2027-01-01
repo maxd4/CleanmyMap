@@ -78,6 +78,7 @@ export type LeaderboardMetric = "level" | "xp" | "badges";
 export type IndividualLeaderboardItem = {
   rank: number;
   publicLabel: string;
+  previousHandle?: string | null;
   level: number;
   xpValidated: number; // May be decimal (0.5 increments)
   badgeTotal: number;

@@ -18,6 +18,7 @@ type FixtureRow = Record<string, unknown>;
 
 type Fixture = {
   profiles: FixtureRow[];
+  public_profiles: FixtureRow[];
   progression_profiles: FixtureRow[];
   actions: FixtureRow[];
   action_organizers: FixtureRow[];
@@ -43,6 +44,7 @@ type QueryCall = {
 function emptyFixture(): Fixture {
   return {
     profiles: [],
+    public_profiles: [],
     progression_profiles: [],
     actions: [],
     action_organizers: [],
@@ -258,6 +260,18 @@ describe("batch user leaderboard source", () => {
     expect(calls.find((call) => call.table === "quiz_type_progress")?.orders).toEqual(["user_id", "id"]);
     expect(calls.find((call) => call.table === "trash_spotter_spots")?.orders).toEqual(["user_id", "id"]);
     expect(calls.some((call) => call.table === "gamification_catalog")).toBe(false);
+  });
+
+  it("keeps the active public previous handle separate from the leaderboard label", async () => {
+    const fixture = emptyFixture();
+    fixture.profiles = [buildProfile("user-1")];
+    fixture.public_profiles = [{ id: "user-1", previous_handle: "ancien-pseudo" }];
+    const { supabase } = buildBatchSupabase(fixture);
+    const batch = await loadLeaderboardBatchData(supabase as never);
+    expect(batch.profiles[0]).toMatchObject({
+      display_name: "user-1",
+      previous_handle: "ancien-pseudo",
+    });
   });
 
   it("matches CURRENT ownership: spontaneous ownership plus action_organizers only", async () => {

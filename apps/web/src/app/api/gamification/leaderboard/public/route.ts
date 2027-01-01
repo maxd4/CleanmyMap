@@ -71,6 +71,14 @@ export async function GET(request: Request) {
   }
 
   try {
+    if (scope.data === "user") {
+      const supabase = getSupabaseServerClient(true);
+      const items = await buildPublicUserLeaderboard(supabase, metric.data);
+      return NextResponse.json(
+        { status: "ok", scope: "user", metric: metric.data, generatedAt: new Date().toISOString(), items },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     const leaderboard = await loadCachedPublicLeaderboard(scope.data, metric.data);
     return NextResponse.json(
       { status: "ok", ...leaderboard },

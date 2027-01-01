@@ -17,6 +17,7 @@ type IndividualProfileRow = {
   display_name_mode: string | null;
   handle: string | null;
   leaderboard_public_opt_in: boolean | null;
+  previous_handle?: string | null;
 };
 
 export type InternalIndividualLeaderboardItem = IndividualLeaderboardItem & { userId: string };
@@ -55,6 +56,7 @@ export async function buildIndividualLeaderboardCandidates(supabase: SupabaseCli
       rank: 0,
       userId: profile.user_id,
       publicLabel,
+      previousHandle: profile.previous_handle ?? null,
       level: Math.max(1, toInt(progression?.current_level, 1)),
       xpValidated: Math.max(0, toFloat(progression?.xp_validated, 0)),
       ...(batch.badgeCounts.get(profile.user_id) ?? { badgeTotal: 0, gradeCount: 0, oneShotCount: 0 }),

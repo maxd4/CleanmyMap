@@ -14,6 +14,7 @@ type LeaderboardProfileRow = {
   display_name_mode: string | null;
   handle: string | null;
   leaderboard_public_opt_in: boolean | null;
+  previous_handle?: string | null;
 };
 
 type LeaderboardProgressionRow = {
@@ -34,6 +35,7 @@ type QueryResult = { data: unknown; error: { message: string } | null };
 type QueryPage = PromiseLike<QueryResult>;
 
 type QueryChain = {
+  then<TResult1 = QueryResult, TResult2 = never>(onfulfilled?: ((value: QueryResult) => TResult1 | PromiseLike<TResult1>) | null, onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null): PromiseLike<TResult1 | TResult2>;
   eq(column: string, value: string): QueryChain;
   order(column: string, options?: { ascending?: boolean }): QueryChain;
   range(from: number, to: number): Promise<QueryResult>;
@@ -112,10 +114,23 @@ async function loadProfiles(supabase: SupabaseClient): Promise<LeaderboardProfil
       .order("id", { ascending: true })
       .range(from, to),
   );
-  return rows.flatMap((row) => {
+  const profiles = rows.flatMap((row) => {
     const userId = row.user_id || row.id;
     return userId ? [{ ...row, user_id: userId }] : [];
   });
+  const previousRows = await loadRows<{ id: string; previous_handle: string | null }>(
+    supabase,
+    "public_profiles",
+    "id, previous_handle",
+    "id",
+    profiles.map((profile) => profile.user_id),
+    ["id"],
+  );
+  const previousHandles = new Map(previousRows.map((row) => [row.id, row.previous_handle]));
+  return profiles.map((profile) => ({
+    ...profile,
+    previous_handle: previousHandles.get(profile.user_id) ?? null,
+  }));
 }
 
 async function loadProgressions(
