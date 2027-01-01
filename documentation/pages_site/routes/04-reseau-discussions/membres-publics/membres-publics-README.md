@@ -19,7 +19,10 @@ La page utilise l'identité et l'avatar du read model public existant. L'ancien
 pseudonyme n'est rendu que si la projection de cycle de vie le considère encore
 actif. Les affiliations ne sont pas projetées faute de source publique
 autorisée. Le texte de la biographie est rendu comme texte React, sans HTML.
-Les métadonnées sont dynamiques et la route n'est pas ajoutée au sitemap.
+Les métadonnées sont dynamiques et la route n'est pas ajoutée au sitemap ; une
+route sans profil publiable reste `noindex`. Le lien « Modifier mon profil »
+n'apparaît que lorsque la session Clerk correspond à l'identité canonique du
+profil, et renvoie vers `/reglages`.
 
 ## Sources de données admises
 

@@ -29,6 +29,7 @@ const publicMemberProfileRowSchema = z.object({
 }).strict();
 
 type PublicMemberProfile = {
+  profileId: string;
   displayName: string;
   handle: string;
   previousHandle: string | null;
@@ -130,6 +131,7 @@ export async function loadPublicMemberProfile(handle: string): Promise<PublicMem
   }
 
   return {
+    profileId: parsed.data.profile_id,
     displayName: parsed.data.display_name?.trim() || parsed.data.handle,
     handle: parsed.data.handle,
     previousHandle: parsed.data.previous_handle,
