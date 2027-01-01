@@ -97,6 +97,10 @@ describe("map marker categories", () => {
       "registered_bins",
       "registered_ashtrays",
     ]);
+    const registeredBins = UNAVAILABLE_INFRASTRUCTURE_CATEGORIES.find(({ id }) => id === "registered_bins");
+    expect(registeredBins?.source).toBe("paris_data_pvp");
+    expect(registeredBins?.available).toBe(false);
+    expect(registeredBins?.reason).toContain("lib_classe est nul");
     expect(INFRASTRUCTURE_CATEGORY_REGISTRY.every(({ source }) => source.length > 0)).toBe(true);
   });
 

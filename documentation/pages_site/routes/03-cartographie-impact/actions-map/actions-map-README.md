@@ -272,9 +272,17 @@ composante atteint le seuil existant. Une mesure absente reste `Indisponible`;
 elle ne devient pas une collecte nulle ni une preuve d'absence d'équipement.
 Les signalements d'infrastructure explicites ne sont affichés que si une source
 publique autorisée est attestée. Les besoins et engagements privés de matériel
-d'une action ne traversent pas cette frontière. Aucun inventaire public vérifié
-de corbeilles ou de cendriers n'est actuellement branché. Ces catégories restent
-indisponibles sans points synthétiques.
+d'une action ne traversent pas cette frontière. La sous-catégorie « Corbeilles
+recensées » reste indisponible après recontrôle de Paris Data le 1er janvier
+2027 : l'API renvoie `lib_classe = null` pour ses 255 986 lignes; `lib_level`
+ne distingue que `BORNE` et `ENVIRONNEMENT`, et `objectid` n'est pas unique.
+Ces champs ne prouvent pas la nature d'une corbeille. Le nom du jeu, sa forme
+linéaire, le numéro de pavé et la proximité ne sont pas utilisés pour classer
+des équipements. Aucun objet PVP n'est extrait dans le bundle ou chargé depuis
+le fournisseur. La source est ODbL et mensuelle, mais sa couverture est
+explicitement non exhaustive. Les cendriers recensés et les signalements
+d'infrastructure explicites restent également indisponibles faute de source
+qualifiée et autorisée.
 
 Eau potable, services municipaux, autres équipements recensés et signalements
 territoriaux restent au statut `PLAN`; ils ne sont ni filtrables ni cartographiés

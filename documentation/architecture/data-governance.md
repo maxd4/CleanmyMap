@@ -222,14 +222,25 @@ ni à un indicateur d'impact.
 
 Le [Plan de Voirie - Mobiliers urbains - Jardinières - Bancs - Corbeilles de
 rue](https://opendata.paris.fr/explore/dataset/plan-de-voirie-mobiliers-urbains-jardinieres-bancs-corbeilles-de-rue/)
-est exclu de cet import : la fiche annonce ODbL et une fréquence mensuelle,
-mais le schéma API observé déclarait `lib_classe` nul sur les 255 986 lignes
-au contrôle du 25 décembre 2026,
-ce qui ne permet pas de sélectionner les corbeilles de façon vérifiable. Paris
-Data précise aussi que ces géométries, reprojetées, ne peuvent pas servir à des
-travaux topographiques et que la mise à jour des couches n'est pas garantie
-exhaustive. Ne pas s'en servir pour un itinéraire précis ou prétendre à un
-inventaire complet de corbeilles.
+reste exclu de tout import de corbeilles. Recontrôle du catalogue API le
+1er janvier 2027 : licence ODbL, fréquence DCAT mensuelle, `modified`
+`2026-12-14T07:25:59Z`, 255 986 lignes et champs `objectid`, `num_pave`,
+`igds_level`, `lib_level`, `lib_classe`, `geo_shape`, `geo_point_2d`. `lib_classe`
+est nul sur les 255 986 lignes. `lib_level` ne porte que `BORNE` (240 lignes)
+et `ENVIRONNEMENT` (255 746 lignes), avec `igds_level` respectivement 13 et
+15 : aucun de ces codes ne prouve qu'un objet est une corbeille. Les agrégats
+confirment 255 986 `objectid` présents mais 251 675 valeurs distinctes; le champ
+seul n'est donc pas une clé unique. Les deux champs géométriques sont présents
+sur toutes les lignes. Le catalogue déclare `geo_shape` de type `LineString`;
+les réponses API observées portent des coordonnées longitude/latitude et un
+`geo_point_2d`. La fiche décrit des transformations PVP depuis Lambert I-54
+vers RGF93.CC49, Lambert 93 puis WKID 3857, et avertit que les données ne sont
+pas topographiques et que la couverture n'est pas exhaustive. Ces géométries,
+leur nom de jeu, les numéros de pavé et la proximité ne servent pas à inférer
+une corbeille. ODbL et une fréquence mensuelle autorisent une réutilisation
+selon leurs termes, mais ne résolvent pas l'identification métier. Aucun objet
+n'est extrait ni présenté comme corbeille tant qu'une classe fiable n'est pas
+publiée; ne pas prétendre à un inventaire complet.
 
 Les métadonnées et champs sont vérifiés dans le catalogue et les fiches
 officielles des jeux liés au tableau. L'attribution visible ouvre la fiche du

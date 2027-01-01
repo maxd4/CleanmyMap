@@ -43,7 +43,7 @@ type AvailableInfrastructureCategory = {
 type UnavailableInfrastructureCategory = {
   id: "explicit_reports" | "registered_bins" | "registered_ashtrays";
   label: string;
-  source: "authorized_public_infrastructure_reports" | "verified_public_facility_catalog";
+  source: "authorized_public_infrastructure_reports" | "verified_public_facility_catalog" | "paris_data_pvp";
   available: false;
   reason: string;
 };
@@ -85,9 +85,9 @@ export const INFRASTRUCTURE_CATEGORY_REGISTRY: readonly InfrastructureCategory[]
   {
     id: "registered_bins",
     label: "Corbeilles recensées",
-    source: "verified_public_facility_catalog",
+    source: "paris_data_pvp",
     available: false,
-    reason: "Aucun inventaire public vérifié de corbeilles n’est branché à la carte.",
+    reason: "Le jeu Paris Data PVP ne distingue pas les corbeilles : lib_classe est nul sur toutes ses lignes.",
   },
   {
     id: "registered_ashtrays",
