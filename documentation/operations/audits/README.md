@@ -58,6 +58,14 @@ analyse SonarQube réelle ; la couverture reste `NON MESURÉE` tant qu'un
 rapport LCOV n'est pas produit puis déclaré explicitement dans la configuration
 de l'analyse.
 
+## Registre FULL-CAMPAIGN-36
+
+[`FULL-CAMPAIGN-36-register-2027-01-01.md`](./FULL-CAMPAIGN-36-register-2027-01-01.md)
+réconcilie l'ordre canonique du plan `FULL` avec le dernier artefact de campagne
+retrouvé, qualifie l'échec d'attestation du candidat et consigne les limites du
+snapshot SonarQube associé. Il s'agit d'un audit contextualisé : aucune de ses
+étapes n'est déclarée terminée pour le `HEAD` courant.
+
 ## Sources courantes associées
 
 Les règles et procédures actuelles restent dans les documents canoniques de
