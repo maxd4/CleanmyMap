@@ -56,6 +56,7 @@ export const AUDIT_COMMANDS = Object.freeze({
   "audit:repository": ["scripts/audits/audit-family.mjs", "repository"],
   "audit:science": ["scripts/audits/audit-family.mjs", "science"],
   "audit:sql-catalog": ["scripts/reports/generate-sql-catalog.mjs"],
+  "audit:runtime-hazards": ["scripts/audits/runtime-hazards-audit.mjs"],
   "audit:mobile-api-discovery": ["scripts/reports/mobile-api-discovery.mjs"],
   "audit:operations-discovery": ["scripts/reports/generate-operations-discovery.mjs"],
   "audit:repository-tree": ["scripts/ci/run-powershell.mjs", "--core", "scripts/audits/audit-repository-tree.ps1"],

@@ -39,7 +39,6 @@ test("canonical commands use the common runner and scope identities stay separat
   for (const name of Object.keys(scripts).filter((key) => key.startsWith("audit:") && !key.endsWith(":self-test"))) {
     const standaloneDiagnostics = {
       "audit:over-fragmentation": "node scripts/audits/over-fragmentation-diagnostic.mjs",
-      "audit:runtime-hazards": "node scripts/audits/runtime-hazards-audit.mjs",
       "audit:rls-coverage": "node scripts/audits/rls-coverage-audit.mjs",
     };
     if (Object.hasOwn(standaloneDiagnostics, name)) {

@@ -98,7 +98,7 @@
     "check:lot-quality": "node scripts/checks/check-lot-quality-delta.mjs",
     "audit:quality": "node scripts/audits/run-audit-command.mjs audit:quality",
     "audit:over-fragmentation": "node scripts/audits/over-fragmentation-diagnostic.mjs",
-    "audit:runtime-hazards": "node scripts/audits/runtime-hazards-audit.mjs",
+    "audit:runtime-hazards": "node scripts/audits/run-audit-command.mjs audit:runtime-hazards",
     "audit:rls-coverage": "node scripts/audits/rls-coverage-audit.mjs",
     "quality:scope": "node scripts/audits/run-audit-command.mjs audit:quality",
     "report:quality-index": "node --max-old-space-size=6144 scripts/reports/quality-file-index.mjs",
