@@ -8,7 +8,6 @@ import {
   claimQuestLevelKeysForUser,
   markQuestIntroSeenForUser,
   recordQuestFinalSolutionForUser,
-  resolveQuestPhaseTwoServerModel,
   resolvePhaseTwoGateForUser,
   unlockQuestHintForUser,
   verifyAndRecordQuestDiscoveryForUser,
@@ -100,7 +99,7 @@ describe("quest-store", () => {
   });
 
   it("exposes the future phase-two server model through the established gate", async () => {
-    const result = await resolveQuestPhaseTwoServerModel({
+    const result = await resolvePhaseTwoGateForUser({
       client: createFakeClient({ definitions: [SAMPLE_DEF], items: [] }),
       userId: null,
       slug: "synthetic-gate-slug",

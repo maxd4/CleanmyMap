@@ -400,5 +400,3 @@ export async function resolvePhaseTwoGateForUser(params: {
     finalGlobalHintsUnlocked: unlockedHints,
   };
 }
-
-export const resolveQuestPhaseTwoServerModel = resolvePhaseTwoGateForUser;
