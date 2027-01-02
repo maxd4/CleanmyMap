@@ -151,18 +151,30 @@ Faits de l'export :
   cela ne lie pas l'analyse au `HEAD` courant et ne rend pas atomique la collecte
   des endpoints.
 
-Le contrat Sonar utilisé par ce fichier est `SONARQUBE export console chrome.txt`,
-un script console local de schéma v3, non versionné dans le dépôt. Son SHA-256 est
+Le contrat Sonar utilisé par ce fichier est désormais versionné dans
+[`scripts/audits/sonarqube-export-console-chrome.js`](../../../scripts/audits/sonarqube-export-console-chrome.js)
+(importé depuis `SONARQUBE export console chrome.txt`, schéma
+`cleanmymap-sonarqube-export-v3`). Son SHA-256 exact est
 `126e82ce56658f3d2167955ba7cabf01540711b5f0a5c610f1abf386c1e7b920`.
-L'exporteur initialise `snapshotAtomic` à `false` et ne le rend jamais vrai.
-Il calcule `readyForComparison` à partir de la concordance des analyses, de la
-complétude des issues ouvertes et hotspots, de la complétude du Quality Gate et
-de `coreUnavailable === 0`; il ne vérifie pas `unreportedMetrics` ni
-`snapshotAtomic`. Le marqueur `readyForComparison` n'atteste donc ni la
-complétude de ces quatre métriques ni l'atomicité du snapshot. L'export interne
-[`quality-export-projection.mjs`](../../../scripts/audits/quality-export-projection.mjs)
-porte sur les audits qualité du dépôt; ce n'est pas l'exporteur de ce JSON
-Sonar.
+
+Usage (lecture seule, sans secret) :
+1. Ouvrir le projet `maxd4_CleanmyMap` sur `https://sonarcloud.io` (ou `https://sonarqube.us`).
+2. Copier le contenu intégral de `scripts/audits/sonarqube-export-console-chrome.js` dans la console DevTools du navigateur.
+3. Le script effectue uniquement des `GET` same-origin (HTTPS), n'exporte ni token ni identifiant, puis télécharge `CleanMyMap_SonarQube_<sha>_<horodatage>.json` à joindre aux artefacts GitHub du même SHA.
+4. Contenu exporté : métadonnées d'analyse avant/après (`analysis` / `analysisAfter`), `qualityGate`, `measures` (29 métriques core + 2 optionnelles SCA), `issuesOpen`, `issuesResolved` (plafonné à 10 000 avec `cappedAtLimit`), `hotspots`, `rules`, `completeness`, `errors` et `warnings`.
+
+Limites connues de la version v3 :
+- L'exporteur initialise `snapshotAtomic` à `false` et ne le rend jamais vrai.
+- Il calcule `readyForComparison` à partir de la concordance des analyses, de la
+  complétude des issues ouvertes et hotspots, de la complétude du Quality Gate et
+  de `coreUnavailable === 0`; il ne vérifie pas `unreportedMetrics` ni
+  `snapshotAtomic`. Le marqueur `readyForComparison` n'atteste donc ni la
+  complétude de ces quatre métriques ni l'atomicité du snapshot.
+- L'export capture l'état **live** de SonarQube Cloud, pas les artefacts LCOV/XML produits par la CI.
+- L'export interne
+  [`quality-export-projection.mjs`](../../../scripts/audits/quality-export-projection.mjs)
+  porte sur les audits qualité du dépôt; ce n'est pas l'exporteur de ce JSON
+  Sonar.
 
 Pour une comparaison ultérieure, il faut un candidat stable identifié par SHA,
 un export Sonar dont `analysis.sha` égale ce SHA, un export complet des métriques

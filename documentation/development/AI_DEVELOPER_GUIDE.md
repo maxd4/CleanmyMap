@@ -190,7 +190,8 @@ et ne prouve pas l'exhaustivité des consommateurs.
    tables, clés de stockage, jobs, imports dynamiques et références littérales.
    Pour le checkout courant, privilégier `rg` ou `git grep`, puis lire les owners
    selon la récupération progressive N0→N5 de [la gouvernance mémoire](../operations/agent-memory-governance.md).
-   QMD n'est plus maintenu ni utilisé par défaut. GitNexus reste une aide
+   QMD est retiré : ne pas le lancer, mettre à jour son index, calculer des
+   vecteurs ni recréer l'index. GitNexus reste une aide
    facultative selon TESTING.md.
 5. Lire les tests pertinents et les contrats CURRENT propriétaires. La
    découverte ciblée ne dispense ni des lectures intégrales exigées en revue

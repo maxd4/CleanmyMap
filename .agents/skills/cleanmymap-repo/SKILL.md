@@ -22,7 +22,8 @@ read the actual owner contract, implementation, consumers and relevant tests.
 Discover sources in the current checkout with `rg` or `git grep`, then read
 the owning files directly and follow the progressive N0–N5 context retrieval
 in [`agent-memory-governance.md`](../../../documentation/operations/agent-memory-governance.md).
-QMD is no longer maintained or used by default. Apply
+QMD is retired for this repository. Do not invoke it, update its index, embed
+vectors, or recreate its index. Apply
 [`validation-execution-guardrails.md`](../../../documentation/development/validation-execution-guardrails.md)
 to test scope, evidence reuse, retries and final-candidate validation.
 

@@ -486,6 +486,14 @@ extraction métier cohésive, vrai typage ou suppression vérifiée).
 
 ### 15. Prompts correctifs, consolidation et tests
 
+#### Prompts déjà rédigés, file et ordre d'exécution
+
+L'ordre ne crée pas de prérequis, et le statut de file ne prouve pas l'exécution.
+Ne pas réémettre un prompt existant : si le travail restant est couvert, n'en
+rédiger aucun; s'il est terminé, s'arrêter; sinon, émettre seulement le delta
+non couvert sous un identifiant bis. Ne pas redemander le prompt absent de la
+conversation. Si une information, une connexion ou un fichier indispensable manque, signaler ce manque sans inventer ni créer de prompt concurrent et reprendre l'analyse une fois la preuve transmise.
+
 #### 15.1 Déclencheurs obligatoires d'un prompt de correction ou de continuation
 
 Ne jamais conclure `OK` ni se limiter à un simple constat passif lorsque l'un
@@ -516,18 +524,27 @@ borné et prêt à exécuter (bloc `text`) :
   lorsqu'un prompt revient `BLOQUE` (ou qu'un lot substantiel ne modifie que
   0 à 3 fichiers, ce qui signale par défaut un problème : arrêt prématuré,
   blocage artificiel sur l'absence d'un module à créer ou périmètre trop
-  large), ne pas conclure `OK`. Réécrire une version plus précise et plus
-  actionnable en **1 ou 2 prompts autonomes** (en précisant explicitement ce
-  qui doit être créé et en découpant si nécessaire). Si le prompt d'origine
-  n'est pas présent en mémoire dans la conversation, **demander explicitement
-  à l'utilisateur de le renvoyer** avant de le réécrire. Seul un correctif
-  très ciblé ou documentaire dont la `STOP CONDITION` est démontrée atteinte
-  échappe à cette alerte.
+  large), ne pas conclure `OK`. Après rapprochement au prompt existant, préciser
+  uniquement le delta d'action et ce qui reste à créer; conserver l'identifiant
+  du lot, sans répéter corrections ou validations prescrites. Ne pas demander
+  son renvoi pour cause de conversation différente; si un élément indispensable
+  manque dans la file, signaler ce manque sans fabriquer de prompt concurrent.
+  Seul un correctif très ciblé ou documentaire dont la `STOP CONDITION` est
+  démontrée atteinte échappe à cette alerte.
 
 Si plusieurs déclencheurs partagent le même owner et la même cause, les
 consolider dans un seul prompt. Ne pas bloquer ni différer une revue parce
 qu'une CI est `in_progress` ou `queued` : vérifier directement le code publié
 ou local et mentionner simplement le run en cours en note factuelle.
+
+**Exception — commit ou lot uniquement non publié** : vérifier le code, les
+tests et les contrats locaux exactement de la même manière qu'un commit publié.
+Si le code et les preuves sont propres et que le seul écart restant est que le
+commit (ou le lot local) n'est pas encore publié sur `origin/main`, ne **pas**
+émettre de prompt de publication ou de continuation : répondre `OK` avec une
+note factuelle indiquant qu'il reste à publier ultérieurement après déblocage.
+Émettre un prompt uniquement si un défaut de code, une régression, une preuve
+critique manquante ou une implémentation incomplète est réellement constaté.
 
 Avant rédaction, vérifier qu'une action reste nécessaire sur l'état actuel et
 consulter owners, contrats, consommateurs, travaux déjà réalisés et preuves
@@ -621,6 +638,10 @@ Sans demande explicite de rapport détaillé, sélectionner une seule forme :
   [format de prompt applicable](./PROMPT_AUTHORING_PROTOCOL.md#format-démission-pour-codex),
   sans gras ni blocs de code imbriqués. Ajouter après seulement les étapes
   manuelles indispensables.
+- **Commit ou lot local propre mais non publié** : ne pas émettre de prompt si
+  la seule limite est l'absence de publication sur `origin/main` (après revue
+  complète du code et des tests locaux). Répondre `OK` avec une note factuelle
+  mentionnant que le commit ou lot reste local en attente de publication.
 - **CI en cours sur un code déjà vérifié** : ne jamais répondre `EN ATTENTE DE
   PREUVES` ni `EN ATTENTE DE REVUE`. Si le code publié ou local est propre,
   répondre `OK` (avec une ligne factuelle sur le run `in_progress` si utile) ;
