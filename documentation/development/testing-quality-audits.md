@@ -983,6 +983,24 @@ huit obligations avant sa publication :
    `AI_WORKFLOW.md`). Ne lancer les lots de correction des vrais findings
    qu’après stabilisation et calibration de la commande.
 
+`npm run check:publish-readiness -- --files=<chemins>` effectue un pré-vol local
+en lecture seule avant `check:lot-quality` et `publish:main`. Sans `--files`, il
+inspecte uniquement les chemins modifiés, staged et non suivis. Il vérifie le
+whitespace/EOF, les chemins d’environnement ou temporaires à risque, ainsi que
+les tests, la baseline Vercel et le contrat d’autorisation des nouvelles routes
+API. La comparaison à `origin/main` utilise les refs locales sans fetch;
+`--fetch` actualise explicitement cette référence. La commande ne remplace pas
+les hooks Git ni leurs contrôles.
+
+`npm run check:bundle-hotspots` inspecte uniquement les modules TypeScript avec
+la directive `use client`. Il signale les imports Node/serveur, les imports
+namespace Zod et les JSON importés au-dessus de 64 KiB; le seuil JSON se règle
+avec `--json-threshold-kb=<nombre>`. `npm run check:i18n-drift` compare les clés
+des objets structurés `fr.json` et `en.json`, puis signale une courte liste de
+fautes françaises dans les chaînes UI, en excluant les fichiers de test. Ces
+deux rapports sont informatifs par défaut; `--strict` rend leurs findings
+bloquants explicitement.
+
 ### Conseils de marge du gate `check:lot-quality`
 
 `check:lot-quality` affiche des lignes non bloquantes `QUALITY_ADVICE` et
@@ -1024,6 +1042,9 @@ conseils ne changent aucun verdict, seuil, baseline ni le comportement de
   diagnostic AST informatif des échecs silencieux et I/O non bornées sur Web
   et Mobile; `--rule` filtre les deux familles et `--scope` limite les fichiers.
   Il ne participe à aucun gate ni ratchet.
+- `npm run audit:rls-coverage` (`scripts/audits/rls-coverage-audit.mjs`) —
+  matrice informative du RLS, des policies, des grants navigateur et des
+  références pgTAP; le rapport reste statique et ne prouve aucun état distant.
 - **Hors périmètre de ce cahier des charges CLI** :
   - les routes HTTP `GET /api/*` (ex. `GET /api/admin/triage-digest`) relèvent
     de leur owner `apps/web/src/app/api/AGENTS.md` ;
