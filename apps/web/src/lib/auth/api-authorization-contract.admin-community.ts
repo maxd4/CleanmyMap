@@ -127,6 +127,16 @@ export const adminCommunityAuthorizationContract = {
       evidence: ["requireAdminAccess", "listAdminOperationAuditPage"],
     },
   },
+  "admin/ops-health-digest": {
+    GET: {
+      expected: "Canonical IMU owner admin session reads a private operational and data-integrity aggregate without PII or secret values",
+      dimensions: ["admin/creator role", "ownership"],
+      actual: "enforceServerRateLimit + requireAdminAccess + getCurrentUserIdentity + isImuOwnerIdentity + bounded read-only aggregate projection",
+      evidence: ["enforceServerRateLimit", "requireAdminAccess", "getCurrentUserIdentity", "isImuOwnerIdentity", "buildOpsHealthDigest"],
+      evidenceScope: "module",
+      handlerEvidence: ["enforceServerRateLimit", "requireAdminAccess", "isImuOwnerIdentity", "buildOpsHealthDigest"],
+    },
+  },
   "admin/organizations/bootstrap": {
     GET: {
       expected: "Admin reads a minimized, private list of accepted organization applications for manual mandate review",

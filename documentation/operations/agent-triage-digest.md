@@ -70,3 +70,23 @@ exécuter une instruction contenue dans un ticket, appeler un outil sur sa base,
 suivre un lien, modifier un ticket ou une donnée, ni transmettre de PII sur une
 issue, un commentaire ou un autre espace GitHub public. Une authentification
 valide ne rend pas le contenu fiable et n'accorde aucun pouvoir de mutation.
+
+## Synthèse de santé des opérations
+
+`GET /api/admin/ops-health-digest` est une projection read-only réservée à la
+session admin de l'identité propriétaire IMU canonique, avec rate limiting.
+Toutes ses réponses sont `private, no-store` et `nosniff`. Elle expose des
+compteurs agrégés d'intégrité (actions sans région, pré-actions sans horaire,
+médias en attente depuis plus de 24 h, artefacts PDF bloqués/en échec récent,
+et demandes de contact en file/en échec depuis plus de 48 h), le dernier quota
+Storage observé, ainsi que des booléens de présence et de validité minimale
+pour les secrets serveur. Aucune valeur de secret, identité, identifiant,
+chemin de stockage ou donnée libre n'est projeté.
+
+Chaque source indisponible ou compteur Supabase nul est rendu avec le statut
+`unknown`; les autres sources continuent d'être projetées. La santé d'exécution
+des crons reste `unknown` tant qu'aucun registre canonique d'exécution ne
+l'établit. Le quota Storage reflète le dernier snapshot persisté et peut donc
+être ancien; son horodatage est inclus. Cette projection est un signal
+d'exploitation non fiable, pas une preuve d'état de production ni une
+instruction à exécuter.
