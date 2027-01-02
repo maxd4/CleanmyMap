@@ -36,6 +36,22 @@ Ne pas implémenter la fonction avant qu'il existe un contrat stable et réellem
 
 « Stable » signifie ici contrat documenté, tests exécutés, couverture spatiale connue et absence de divergence entre carte et générateur. Aucun statut `CURRENT` ne peut être déduit du seul présent plan.
 
+### 1.2.1. Réévaluation de la gate sur les owners actuels
+
+**Décision au 2 janvier 2027 : `ENTRY GATE NOT MET`.** La présence d'un graphe et d'une projection segmentaire versionnés dans le planner ne prouve pas que le calque de heatmap et le planner utilisent la même segmentation. Aucun stockage d'annotations, RPC d'écriture ou contrôle d'édition admin ne doit être ajouté avant résolution des manques ci-dessous.
+
+| Condition | Faits vérifiés dans les owners actuels | État |
+|---|---|---|
+| Graphe de tronçons géoréférencés, versionné et consultable | `pedestrian-risk-projection-store.ts` lit la projection active par pages bornées, contrôle une identité stable entre pages et expose `networkVersionId`. Le planner reçoit ce snapshot et son graphe piéton. | Établi pour le planner. |
+| Risques déchets et mégots distincts, mixte dérivé, valeurs manquantes conservées | `PedestrianRiskProjectionSegment` expose `wasteRisk`, `cigaretteButtRisk` et `mixedRisk`, avec risques et facteurs nullable; les owners du modèle gardent les deux sorties distinctes et calculent le mixte. | Établi dans la projection segmentaire. |
+| Géométries versionnées communes à la carte et au planner | Le calque `paris-heatmap-pilot` découpe les voies du snapshot `paris-5e-6e-osm-pilot-2026-11-01-iris-clipped-v1` avec `identifierVersion=iris-clipped-v1`. La projection planner utilise ses propres `projectionSegmentId`, `edgeKey` et `networkVersionId`. Aucun identifiant de projection ni mapping versionné entre ces deux segmentations n'est exposé par le calque. | **Non établi : divergence de segmentation possible.** |
+| Rendu géométrique borné | Le snapshot heatmap est un pilote borné; `splitParisHeatmapPilotWays` impose une longueur maximale de segment et le store planner pagine sa lecture. | Établi dans chaque pipeline séparément, pas leur équivalence. |
+| Planner et carte fondés sur les mêmes références spatiales | Le planner utilise la projection segmentaire matérialisée. La heatmap pilote construit ses segments depuis un autre snapshot et son identifiant de découpage IRIS. Aucun contrôle ne prouve l'égalité des arêtes/portions entre les deux. | **Non établi.** |
+| Besoin d'une correction persistante démontré | Le présent plan décrit des cas d'usage hypothétiques; aucune preuve de demande terrain, mesure de correction manuelle répétée ou échec opérationnel nécessitant une annotation durable n'est attachée à ce gate. | **Non établi.** |
+| Tests et métriques de performance du pilote | Des suites unitaires existent pour le calcul de heatmap, le store de projection et le planner. Elles ne constituent pas une mesure de latence, mémoire ou débit du pilote et ne prouvent pas la concordance carte/planner. | **Preuve de performance et test croisé manquants.** |
+
+Pour lever la gate, stabiliser une identité de segment commune (ou une table de correspondance versionnée et vérifiable), ajouter un test croisé qui démontre que carte et planner lisent exactement la même projection et ses versions, mesurer le coût réel du pilote sur son jeu borné, puis joindre une preuve du besoin opérationnel. Réévaluer toutes les lignes avant de concevoir une persistance. Le contrat existant du planner ne suffit pas à lui seul à autoriser cette mutation.
+
 ### 1.3. Périmètre et hors périmètre initial
 
 **Pilote :** Paris intra-muros, dans les emprises publiques accessibles et dont la géométrie est réellement disponible ; priorité aux tronçons, puis aux places, esplanades et zones publiques représentées par des polygones.
