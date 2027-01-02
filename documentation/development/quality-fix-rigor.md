@@ -14,6 +14,15 @@ Avant `npm run publish:main`, lancer `npm run check:lot-quality -- --base-ref=<b
 
 Pour les seuils généraux, viser si le code s’y prête une marge durable d’environ 20–30 %, plutôt que le ras-le-seuil (`20/20`, `119/120`, `15/15`). Un plafond historique bas déjà sain (`6/7`, `53/75`) ne justifie pas de sur-découpage.
 
+Le gate émet `QUALITY_ADVICE` pour aider à lire la distance totale aux cibles
+et proposer une marge durable. Utiliser `current`, `threshold`, `delta` et
+`recommendedTarget` du tableau `advice` dans `LOT_QUALITY_EVIDENCE_JSON` pour
+prioriser une correction cohérente; ne pas découper automatiquement chaque
+finding et ne pas traiter le conseil comme une violation. `null`/`unknown`
+signifie que la mesure manque, jamais zéro. Les mesures de couverture exigent
+`--with-coverage`; les clones ajoutés détectés par l’analyse gaming ne
+remplacent pas une mesure jscpd complète du candidat.
+
 Quand un fichier était déjà au-dessus de son seuil `top-heavy REVIEW` avant le lot et que le lot en réduit la taille mesurée, le gate exige après changement au plus 80 % des plafonds REVIEW en lignes et en octets (par exemple 480/600 lignes runtime ou 960/1 200 lignes de test). Une réduction qui reste au-dessus de cette marge échoue le gate. Une exception doit porter une raison explicite via `qualityDeltaExemptionReason` au publisher; cette raison est conservée dans la preuve d’attribution du lot.
 
 `qualityDeltaExemptionReason` ne concerne que cette marge de refactor

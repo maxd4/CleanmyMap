@@ -17,6 +17,7 @@ import { runCoverageFloor } from "./lot-quality-coverage.mjs";
 import { runBaselineTighten } from "./lot-quality-baseline.mjs";
 import { runTypeSafetyDelta } from "./lot-quality-type-safety.mjs";
 import { withLotQualityLock } from "./lot-quality-queue.mjs";
+import { buildQualityAdvice, formatQualityAdvice } from "./advice-formatter.mjs";
 
 function normalizedFiles(files) {
   return [...new Set(files.map((file) => file.replaceAll("\\", "/").replace(/^\.\//, "")))].sort();
@@ -192,12 +193,93 @@ function appendFindings(violations, result, family) {
   }
 }
 
+export function lotQualityEvidence(report) {
+  return { exemptedFindings: report.exemptedFindings, warnings: report.warnings, advice: report.advice };
+}
+
+export function formatLotQualityEvidence(report) {
+  return `LOT_QUALITY_EVIDENCE_JSON=${JSON.stringify(lotQualityEvidence(report))}`;
+}
+
 export function formatLotQualityViolation(violation) {
   const location = `${violation.file}${violation.line ? `:${violation.line}` : ""}`;
   const value = violation.value ?? "n/a";
   const threshold = violation.threshold ?? "n/a";
   const action = String(violation.reason ?? "resolve the finding").replace(/\s+/g, " ").trim();
   return `${location} | ${violation.family}: ${violation.metric} | ${value} / ${threshold} | ${action}`;
+}
+
+function lotSelection(root, inputFiles, baseRef) {
+  const files = normalizedFiles(inputFiles);
+  if (files.length === 0) throw new Error("LOT_QUALITY_FILES_REQUIRED: pass the exact files attributed to this lot.");
+  const resolvedBase = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", `${baseRef}^{commit}`], {
+    cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+  const existingFiles = files.filter((file) => {
+    const absolute = resolvePathWithinRoot(root, file, { label: "lot quality file" });
+    try { return fs.lstatSync(absolute).isFile(); }
+    catch (error) { if (error?.code === "ENOENT") return false; throw error; }
+  });
+  return { files, resolvedBase, existingFiles, sourceFiles: existingFiles.filter(isComplexitySourcePath) };
+}
+
+function createTimedRunner(timingsEnabled, timings) {
+  return async (name, runner, input) => {
+    const started = process.hrtime.bigint();
+    try { return await runner(input); }
+    finally {
+      if (timingsEnabled) timings.push({ engine: name, milliseconds: Number(process.hrtime.bigint() - started) / 1e6 });
+    }
+  };
+}
+
+async function runInitialEngines({ root, files, existingFiles, sourceFiles, resolvedBase, runners, timed }) {
+  const [complexity, topHeavy, gaming, cycles, deadCode, baselineTighten] = await Promise.all([
+    timed("complexity", runners.complexity, { root, files: sourceFiles, baseRef: resolvedBase }),
+    timed("top-heavy", runners.topHeavy, { root, files: existingFiles, baseRef: resolvedBase }),
+    timed("quality-gaming", runners.gaming, { root, files, baseRef: resolvedBase }),
+    timed("cycles", runners.cycles, { root, files, baseRef: resolvedBase }),
+    timed("dead-code", runners.deadCode, { root, files, baseRef: resolvedBase }),
+    timed("baseline-tighten", runners.baseline, { root, files, baseRef: resolvedBase }),
+  ]);
+  const [unusedVars, lint] = await Promise.all([
+    timed("unused-vars", runners.unusedVars, { root, files, baseRef: resolvedBase }),
+    timed("lint", runners.lint, { root, files, baseRef: resolvedBase }),
+  ]);
+  const typeSafety = await timed("type-safety", runners.typeSafety, { root, files: sourceFiles, baseRef: resolvedBase });
+  return { complexity, topHeavy, gaming, cycles, deadCode, baselineTighten, unusedVars, lint, typeSafety };
+}
+
+function appendComplexityFindings(violations, warnings, complexity, strict) {
+  for (const failure of complexity.result?.failures ?? []) {
+    const report = { family: "complexity", file: failure.path, line: failure.line ?? failure.functionStartLine ?? null,
+      metric: failure.metric, value: failure.value, threshold: failure.ceiling ?? failure.limit ?? null, reason: failure.reason };
+    (strict ? violations : warnings).push(report);
+  }
+  for (const stale of complexity.result?.stale ?? []) {
+    const report = { family: "complexity-baseline", file: stale.path, line: stale.line ?? null,
+      metric: stale.metric, value: null, threshold: null, reason: "stale baseline entry for an attributed file" };
+    (strict ? violations : warnings).push(report);
+  }
+}
+
+function assembleLotQualityReport({ selection, results, coverage, qualityExemptions, qualityDeltaExemptionReason, strict }) {
+  const { files, resolvedBase, existingFiles } = selection;
+  const { complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten, typeSafety } = results;
+  const violations = [];
+  const warnings = [];
+  appendComplexityFindings(violations, warnings, complexity, strict);
+  const marginReason = String(qualityDeltaExemptionReason ?? "").trim();
+  appendTopHeavyViolations(violations, warnings, topHeavy, marginReason, strict);
+  const exemptedFindings = appendGamingFindings(violations, warnings, gaming, qualityExemptions,
+    files, marginReason, topHeavy, strict);
+  for (const [result, family] of [[unusedVars, "unused-vars"], [lint, "lint"], [cycles, "cycles"],
+    [deadCode, "dead-code-delta"], [baselineTighten, "baseline-tighten"], [typeSafety, "type-safety-delta"],
+    [coverage, "coverage-floor-50"]]) appendFindings(violations, result, family);
+  const advice = buildQualityAdvice({ files, complexity, topHeavy, gaming, coverage });
+  return { status: violations.length ? "FAIL" : "PASS", baseRef: resolvedBase, files,
+    measuredFiles: existingFiles, exemptedFindings, warnings, advice,
+    complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten, typeSafety, coverage, violations };
 }
 
 export async function runLotQualityDelta({
@@ -219,73 +301,26 @@ export async function runLotQualityDelta({
   withCoverage,
   strict = false,
 } = {}) {
-  const files = normalizedFiles(inputFiles);
-  if (files.length === 0) throw new Error("LOT_QUALITY_FILES_REQUIRED: pass the exact files attributed to this lot.");
-  const resolvedBase = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", `${baseRef}^{commit}`], {
-    cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
-  const existingFiles = files.filter((file) => {
-    const absolute = resolvePathWithinRoot(root, file, { label: "lot quality file" });
-    try { return fs.lstatSync(absolute).isFile(); }
-    catch (error) { if (error?.code === "ENOENT") return false; throw error; }
-  });
-  const sourceFiles = existingFiles.filter(isComplexitySourcePath);
+  const selection = lotSelection(root, inputFiles, baseRef);
   const timingsEnabled = process.env.LOT_QUALITY_TIMINGS === "1";
   const timings = [];
-  const timed = async (name, runner, input) => {
-    const started = process.hrtime.bigint();
-    try { return await runner(input); }
-    finally {
-      if (timingsEnabled) timings.push({ engine: name, milliseconds: Number(process.hrtime.bigint() - started) / 1e6 });
-    }
-  };
-  const [complexity, topHeavy, gaming, cycles, deadCode, baselineTighten] = await Promise.all([
-    timed("complexity", complexityRunner, { root, files: sourceFiles, baseRef: resolvedBase }),
-    timed("top-heavy", topHeavyRunner, { root, files: existingFiles, baseRef: resolvedBase }),
-    timed("quality-gaming", gamingRunner, { root, files, baseRef: resolvedBase }),
-    timed("cycles", cyclesRunner, { root, files, baseRef: resolvedBase }),
-    timed("dead-code", deadCodeRunner, { root, files, baseRef: resolvedBase }),
-    timed("baseline-tighten", baselineRunner, { root, files, baseRef: resolvedBase }),
-  ]);
-  const [unusedVars, lint] = await Promise.all([
-    timed("unused-vars", unusedVarsRunner, { root, files, baseRef: resolvedBase }),
-    timed("lint", lintRunner, { root, files, baseRef: resolvedBase }),
-  ]);
-  const typeSafety = await timed("type-safety", typeSafetyRunner, { root, files: sourceFiles, baseRef: resolvedBase });
-
-  const violations = [];
-  const warnings = [];
-  for (const failure of complexity.result?.failures ?? []) {
-    const report = { family: "complexity", file: failure.path, line: failure.line ?? failure.functionStartLine ?? null,
-      metric: failure.metric, value: failure.value, threshold: failure.ceiling ?? failure.limit ?? null, reason: failure.reason };
-    (strict ? violations : warnings).push(report);
-  }
-  for (const stale of complexity.result?.stale ?? []) {
-    const report = { family: "complexity-baseline", file: stale.path, line: stale.line ?? null,
-      metric: stale.metric, value: null, threshold: null, reason: "stale baseline entry for an attributed file" };
-    (strict ? violations : warnings).push(report);
-  }
-  const legacyMarginReason = String(qualityDeltaExemptionReason ?? "").trim();
-  appendTopHeavyViolations(violations, warnings, topHeavy, legacyMarginReason, strict);
-  const exemptedFindings = appendGamingFindings(violations, warnings, gaming, qualityExemptions, files, legacyMarginReason, topHeavy, strict);
-
-  appendFindings(violations, unusedVars, "unused-vars");
-  appendFindings(violations, lint, "lint");
-  appendFindings(violations, cycles, "cycles");
-  appendFindings(violations, deadCode, "dead-code-delta");
-  appendFindings(violations, baselineTighten, "baseline-tighten");
-  appendFindings(violations, typeSafety, "type-safety-delta");
+  const timed = createTimedRunner(timingsEnabled, timings);
+  const results = await runInitialEngines({ root, files: selection.files, existingFiles: selection.existingFiles, sourceFiles: selection.sourceFiles,
+    resolvedBase: selection.resolvedBase,
+    runners: { complexity: complexityRunner, topHeavy: topHeavyRunner, gaming: gamingRunner, cycles: cyclesRunner,
+      deadCode: deadCodeRunner, baseline: baselineRunner, unusedVars: unusedVarsRunner, lint: lintRunner, typeSafety: typeSafetyRunner },
+    timed });
   const coverageEnabled = withCoverage ?? coverageRunner !== defaultCoverageRunner;
-  const coverage = violations.length === 0 && coverageEnabled
-    ? await timed("coverage", coverageRunner, { root, files, baseRef: resolvedBase })
-    : { status: "NOT_RUN", findings: [], measuredFiles: [] };
-  appendFindings(violations, coverage, "coverage-floor-50");
+  let coverage = { status: "NOT_RUN", findings: [], measuredFiles: [] };
+  let report = assembleLotQualityReport({ selection, results, coverage, qualityExemptions, qualityDeltaExemptionReason, strict });
+  if (report.violations.length === 0 && coverageEnabled) {
+    coverage = await timed("coverage", coverageRunner, { root, files: selection.files, baseRef: selection.resolvedBase });
+    report = assembleLotQualityReport({ selection, results, coverage, qualityExemptions, qualityDeltaExemptionReason, strict });
+  }
   if (timingsEnabled) {
     for (const timing of timings) console.error(`LOT_QUALITY_TIMING ${timing.engine}: ${timing.milliseconds.toFixed(1)} ms`);
   }
-
-  return { status: violations.length ? "FAIL" : "PASS", baseRef: resolvedBase, files, measuredFiles: existingFiles, exemptedFindings, warnings,
-    complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten, typeSafety, coverage, violations };
+  return report;
 }
 
 function parseArguments(argv) {
@@ -335,10 +370,11 @@ async function main() {
       + `gaming=${report.gaming.findings?.length ?? 0}, `
       + `type-safety=${report.typeSafety.findings?.length ?? 0}.`,
   );
-  console.log(`LOT_QUALITY_EVIDENCE_JSON=${JSON.stringify({ exemptedFindings: report.exemptedFindings, warnings: report.warnings })}`);
+  console.log(formatLotQualityEvidence(report));
   for (const warning of report.warnings) {
     console.warn(`QUALITY_ADVISORY: ${formatLotQualityViolation(warning)}`);
   }
+  for (const line of formatQualityAdvice(report.advice)) console.log(line);
   for (const violation of report.violations) {
     console.error(formatLotQualityViolation(violation));
   }

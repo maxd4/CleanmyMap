@@ -94,12 +94,13 @@ function buildCommand({ root, scope, entries, reportsDirectory, reportFile, work
 
 export function evaluateCoverageFloor({ root = process.cwd(), files = [], coverageSummary = {}, testsFound = true } = {}) {
   const entries = runtimeEntries(files);
-  if (!entries.length) return { status: "NOT_APPLICABLE", findings: [], measuredFiles: [], entries: [] };
+  if (!entries.length) return { status: "NOT_APPLICABLE", findings: [], measuredFiles: [], entries: [], measurements: [] };
   if (!testsFound) {
-    return { status: "NOT_MEASURED", findings: entries.map(({ file }) => failedFinding(file, "NOT_MEASURED", "aucun test Vitest directement lié n’a été découvert")), measuredFiles: [], entries };
+    return { status: "NOT_MEASURED", findings: entries.map(({ file }) => failedFinding(file, "NOT_MEASURED", "aucun test Vitest directement lié n’a été découvert")), measuredFiles: [], entries, measurements: [] };
   }
   const findings = [];
   const measuredFiles = [];
+  const measurements = [];
   for (const entry of entries) {
     const record = summaryEntry(coverageSummary, path.resolve(root, `apps/${entry.scope}`, entry.relativePath));
     if (!record) {
@@ -107,6 +108,8 @@ export function evaluateCoverageFloor({ root = process.cwd(), files = [], covera
       continue;
     }
     measuredFiles.push(entry.file);
+    measurements.push({ file: entry.file, metrics: Object.fromEntries(["statements", "branches", "functions", "lines"]
+      .map((metricName) => [metricName, percent(record[metricName])])) });
     for (const metricName of ["lines", "statements"]) {
       const metric = percent(record[metricName]);
       if (!metric) {
@@ -116,7 +119,7 @@ export function evaluateCoverageFloor({ root = process.cwd(), files = [], covera
       }
     }
   }
-  return { status: findings.length ? "FAIL" : "PASS", findings, measuredFiles, entries };
+  return { status: findings.length ? "FAIL" : "PASS", findings, measuredFiles, entries, measurements };
 }
 
 export async function runCoverageFloor({ root = process.cwd(), files = [], vitestRunner = defaultVitestRunner } = {}) {
@@ -124,6 +127,7 @@ export async function runCoverageFloor({ root = process.cwd(), files = [], vites
   if (!entries.length) return evaluateCoverageFloor({ files });
   const findings = [];
   const measuredFiles = [];
+  const measurements = [];
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-lot-coverage-"));
   try {
     for (const scope of ["web", "mobile"]) {
@@ -156,10 +160,11 @@ export async function runCoverageFloor({ root = process.cwd(), files = [], vites
           coverageSummary: readJson(path.join(reportsDirectory, "coverage-summary.json")), testsFound: true });
         findings.push(...evaluated.findings);
         measuredFiles.push(...evaluated.measuredFiles);
+        measurements.push(...evaluated.measurements);
       }
     }
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });
   }
-  return { status: findings.length ? "FAIL" : "PASS", findings, measuredFiles, entries };
+  return { status: findings.length ? "FAIL" : "PASS", findings, measuredFiles, entries, measurements };
 }

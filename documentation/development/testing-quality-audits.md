@@ -983,6 +983,25 @@ huit obligations avant sa publication :
    `AI_WORKFLOW.md`). Ne lancer les lots de correction des vrais findings
    qu’après stabilisation et calibration de la commande.
 
+### Conseils de marge du gate `check:lot-quality`
+
+`check:lot-quality` affiche des lignes non bloquantes `QUALITY_ADVICE` et
+inclut le tableau `advice` dans `LOT_QUALITY_EVIDENCE_JSON`. Les conseils
+concernent uniquement les chemins attribués au lot et partent des mesures
+totales disponibles : tailles top-heavy, métriques de fonctions au-dessus de
+leurs cibles, détection de clones ajoutés par l’analyse gaming, et quatre
+métriques V8 quand `--with-coverage` est actif. Les champs structurés sont
+`family`, `file`, `symbol`, `current`, `threshold`, `delta`,
+`recommendedTarget`, `source` et `action`.
+
+Une valeur ou un dénominateur absent reste `null`/`unknown`; il n’est jamais
+converti en zéro. La détection gaming de duplication ne représente que les
+clones ajoutés au diff, pas le total jscpd ni toutes les justifications. En
+l’absence d’une mesure jscpd fraîche du même candidat, ces totaux et leur
+distance restent inconnus. La couverture reste `NOT_RUN` par défaut. Les
+conseils ne changent aucun verdict, seuil, baseline ni le comportement de
+`--strict`.
+
 ### Commandes récentes de référence et frontières
 
 - `npm run check:env-health` (`scripts/checks/check-env-health.mjs`) —

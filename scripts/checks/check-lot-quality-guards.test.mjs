@@ -186,6 +186,8 @@ test("coverage floor distinguishes not applicable, unmeasured, exact floor and b
     [path.resolve(file)]: {
       lines: { covered: lines, total: 100 },
       statements: { covered: statements, total: 100 },
+      branches: { covered: 1, total: 4 },
+      functions: { covered: 5, total: 10 },
     },
   });
   assert.equal(evaluateCoverageFloor({ files: [file], coverageSummary: summary(50) }).status, "PASS");
@@ -193,6 +195,8 @@ test("coverage floor distinguishes not applicable, unmeasured, exact floor and b
   assert.equal(low.status, "FAIL");
   assert.equal(low.findings.length, 2);
   assert.match(low.findings[0].reason, /ajouter ou corriger un test directement lié/);
+  assert.deepEqual(low.measurements[0].metrics.branches, { covered: 1, total: 4, pct: 25 });
+  assert.deepEqual(low.measurements[0].metrics.functions, { covered: 5, total: 10, pct: 50 });
 });
 
 test("coverage runner invokes related V8 tests for only the selected runtime file", async (t) => {

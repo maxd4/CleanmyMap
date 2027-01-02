@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { formatLotQualityViolation, identifyNewTopHeavyViolations, parseLotQualityArguments, runLotQualityDelta } from "./check-lot-quality-delta.mjs";
+import { formatLotQualityEvidence, formatLotQualityViolation, identifyNewTopHeavyViolations, lotQualityEvidence, parseLotQualityArguments, runLotQualityDelta } from "./check-lot-quality-delta.mjs";
 import { runScriptLint } from "./lot-quality-style.mjs";
 
 const assignedFile = "apps/web/src/assigned.ts";
@@ -61,6 +61,7 @@ test("clean attributed lot passes the targeted quality delta", async (t) => {
   const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines() });
   assert.equal(report.status, "PASS");
   assert.deepEqual(report.files, [assignedFile]);
+  assert.deepEqual(report.advice, []);
 });
 
 test("new complexity violation is advisory by default and blocks in strict mode", async (t) => {
@@ -90,6 +91,52 @@ test("files outside the exact lot list are never passed to any engine", async (t
   assert.equal(report.status, "PASS");
   assert.ok(seen.every((files) => files.every((file) => file !== foreignFile)));
   assert.equal(report.files.includes(foreignFile), false);
+  assert.equal(report.advice.some((item) => item.file === foreignFile), false);
+});
+
+test("quality advice includes total function metrics and an attributed clone mirror", async (t) => {
+  const root = createRepository(t);
+  const mirrorFile = "apps/web/src/mirror.ts";
+  const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(),
+    complexityRunner: async () => ({ metrics: [
+      { metric: "complexity", path: assignedFile, functionIdentity: "named:flow#1", value: 18, category: "métier/domain pur", key: "complexity:one" },
+      { metric: "functionLength", path: assignedFile, functionIdentity: "named:long#1", value: 75, category: "métier/domain pur", key: "length:one" },
+      { metric: "complexity", path: mirrorFile, functionIdentity: "named:foreign#1", value: 19, category: "métier/domain pur", key: "complexity:foreign" },
+    ], baseline: { entries: [{ key: "complexity:one", ceiling: 18 }] }, result: { failures: [], stale: [] } }),
+    gamingRunner: async () => ({ findings: [{ family: "duplication", code: "normalized-added-clone", path: assignedFile,
+      evidence: `${mirrorFile} ~= ${assignedFile}; tokens=40` }] }),
+  });
+
+  assert.deepEqual(report.advice.map(({ family, file }) => [family, file]), [
+    ["complexity", assignedFile],
+    ["functionLength", assignedFile],
+    ["duplication", assignedFile],
+  ]);
+  assert.equal(report.advice[0].source, "baseline");
+  assert.equal(report.advice[0].current, 18);
+  assert.equal(report.advice[1].delta, 15);
+  assert.match(report.advice[2].action, /src\/mirror\.ts/);
+  assert.equal(report.advice.some((item) => item.file === mirrorFile), false);
+  assert.deepEqual(lotQualityEvidence(report).advice, report.advice);
+  assert.match(formatLotQualityEvidence(report), /^LOT_QUALITY_EVIDENCE_JSON=.*"advice":\[/);
+});
+
+test("quality advice includes four opt-in coverage metrics and preserves missing measurements", async (t) => {
+  const root = createRepository(t);
+  const report = await runLotQualityDelta({ root, files: [assignedFile], ...cleanEngines(), withCoverage: true,
+    coverageRunner: async () => ({ status: "PASS", findings: [], measurements: [{ file: assignedFile, metrics: {
+      statements: { covered: 3, total: 10, pct: 30 },
+      branches: null,
+      functions: { covered: 5, total: 10, pct: 50 },
+      lines: { covered: 2, total: 8, pct: 25 },
+    } }] }),
+  });
+  assert.deepEqual(report.advice.map(({ metric, current }) => [metric, current]), [
+    ["branches", null],
+    ["lines", 25],
+    ["statements", 30],
+  ]);
+  assert.match(report.advice[0].action, /mesure inconnue/);
 });
 
 test("live lot quality reports a quality-gaming signal in an untracked selected file as advisory", async (t) => {
