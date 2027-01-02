@@ -15,6 +15,12 @@ export const FEEDBACK_QUALIFICATION_STATUSES = [
   "rejected",
 ] as const;
 
+export const BUG_REPORT_TYPES = ["bug", "idea", "improvement", "collaboration"] as const;
+export const BUG_REPORT_SOURCES = ["discussion_form", "feedback_section", "feedback_discussion"] as const;
+
+type BugReportType = (typeof BUG_REPORT_TYPES)[number];
+type BugReportSource = (typeof BUG_REPORT_SOURCES)[number];
+
 export type FeedbackQualificationStatus =
   (typeof FEEDBACK_QUALIFICATION_STATUSES)[number];
 
@@ -44,14 +50,14 @@ export type FeedbackTracking = {
 };
 
 export type BugReportInput = {
-  reportType: "bug" | "idea" | "improvement" | "collaboration";
+  reportType: BugReportType;
   title: string;
   description: string;
   pagePath: string | null;
   contextPageId?: string | null;
   contextRevision?: string | null;
   submissionKey?: string | null;
-  source?: "discussion_form" | "feedback_section" | "feedback_discussion";
+  source?: BugReportSource;
   submittedByDisplayName?: string;
   submittedByEmail?: string | null;
   submittedByRole?: string | null;
@@ -64,7 +70,7 @@ export type BugReportRecord = BugReportInput & {
   submittedByDisplayName: string;
   submittedByEmail: string | null;
   submittedByRole: string | null;
-  source: "discussion_form" | "feedback_section" | "feedback_discussion";
+  source: BugReportSource;
   priority: "normal" | "high" | "critical";
   removedAt: string | null;
   removedByUserId: string | null;

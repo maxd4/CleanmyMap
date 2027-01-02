@@ -46,11 +46,17 @@ serveur. Le paramètre `limit` accepte un entier de 1 à 50, avec défaut 25.
 
 `feedbackOpen` contient uniquement le type, la source, le jour UTC de création
 et le statut de qualification des retours actifs `pending`, dans l'ordre récent et
-dans la limite demandée. La requête de base ne sélectionne pas `id`, titre,
+dans la limite demandée. Si plus de retours sont ouverts que la limite, cette
+fenêtre ne garantit pas une projection exhaustive ; le digest n'expose pas de
+curseur de continuation. La requête de base ne sélectionne pas `id`, titre,
 description, chemin ni identité. Aucun texte libre ni chemin de page ne figure
 dans le schéma version 2. `countsOnly.contact` agrège les demandes de contact
-non classées `erasure`; `countsOnly.erasure_rgpd` agrège les demandes
-`erasure`. Ces nombres n'exposent ni texte ni identifiant de demande.
+de types `access`, `rectification`, `portability` et `other`, tous statuts
+confondus ; `countsOnly.erasure_rgpd` agrège séparément les demandes de type
+`erasure`, tous statuts confondus. Ces nombres n'exposent ni texte ni
+identifiant de demande et utilisent des filtres disjoints. Un compteur Supabase
+inconnu (`null`), invalide ou une erreur/expiration de requête produit `503` ;
+un compteur inconnu n'est jamais assimilé à zéro.
 
 ## Frontière de confiance LLM — R02
 
