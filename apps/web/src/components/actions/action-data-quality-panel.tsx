@@ -1,8 +1,11 @@
+"use client";
+
 import type {
   ActionDataAnomaly,
   ActionDataQualitySummary,
 } from "@/lib/actions/quality/data-quality-types";
 import type { ActionWasteMeasurementMethod } from "@/lib/waste/measurement";
+import { useOptionalSiteLocale } from "@/components/ui/site-preferences-provider";
 import { WasteMeasurementDisclosure } from "./waste-measurement-disclosure";
 
 export type ActionQualityField = {
@@ -25,6 +28,19 @@ const CORRECTION_TARGETS: Partial<Record<ActionDataAnomaly["code"], string>> = {
   geometry_without_coordinates: "action-declaration-terrain",
 };
 
+const LEARNING_RESOURCES: Partial<Record<ActionDataAnomaly["code"], {
+  href: string;
+  accessibleName: { fr: string; en: string };
+}>> = {
+  estimated_measure: {
+    href: "/learn/comprendre#learn-comprendre-visual-intro",
+    accessibleName: {
+      fr: "Comprendre la différence entre une mesure et une estimation",
+      en: "Learn the difference between a measurement and an estimate",
+    },
+  },
+};
+
 function correctionHref(
   anomaly: ActionDataAnomaly,
   actionId: string | null | undefined,
@@ -41,11 +57,13 @@ function AnomalyList({
   anomalies,
   actionId,
   localCorrectionTargets,
+  locale,
 }: {
   title: string;
   anomalies: ActionDataAnomaly[];
   actionId?: string | null;
   localCorrectionTargets: boolean;
+  locale: "fr" | "en";
 }) {
   if (anomalies.length === 0) return null;
   return (
@@ -54,10 +72,20 @@ function AnomalyList({
       <ul className="mt-2 space-y-2">
         {anomalies.map((anomaly) => {
           const href = correctionHref(anomaly, actionId, localCorrectionTargets);
+          const learningResource = LEARNING_RESOURCES[anomaly.code];
           return (
             <li key={anomaly.code} className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-800">
               <p>{anomaly.message}</p>
               {href ? <a className="mt-1 inline-flex min-h-11 items-center font-semibold text-emerald-800 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" href={href}>Ouvrir le champ concerné</a> : null}
+              {learningResource ? (
+                <a
+                  className="mt-1 inline-flex min-h-11 items-center rounded font-semibold text-emerald-800 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:text-emerald-300 dark:focus-visible:ring-emerald-300 dark:focus-visible:ring-offset-slate-950"
+                  href={learningResource.href}
+                  aria-label={learningResource.accessibleName[locale]}
+                >
+                  {locale === "fr" ? "Comprendre" : "Learn"}
+                </a>
+              ) : null}
             </li>
           );
         })}
@@ -78,6 +106,7 @@ export function ActionDataQualityPanel({
   correctionActionId?: string | null;
   localCorrectionTargets?: boolean;
 }) {
+  const locale = useOptionalSiteLocale();
   const statusLabel = summary.status === "blocking"
     ? "À corriger avant validation"
     : summary.status === "warning"
@@ -108,9 +137,9 @@ export function ActionDataQualityPanel({
       <p className="text-xs text-slate-700">
         Source des mesures : {summary.provenance.measures}. Source de la carte : {summary.provenance.geometry}.
       </p>
-      <AnomalyList title="Bloquants" anomalies={summary.blockingAnomalies} actionId={correctionActionId} localCorrectionTargets={localCorrectionTargets} />
-      <AnomalyList title="Améliorations facultatives" anomalies={summary.warnings.filter((item) => item.code !== "missing_coordinates" && item.code !== "geometry_without_coordinates")} actionId={correctionActionId} localCorrectionTargets={localCorrectionTargets} />
-      <AnomalyList title="Limites de preuve géographique" anomalies={summary.warnings.filter((item) => item.code === "missing_coordinates" || item.code === "geometry_without_coordinates")} actionId={correctionActionId} localCorrectionTargets={localCorrectionTargets} />
+      <AnomalyList title="Bloquants" anomalies={summary.blockingAnomalies} actionId={correctionActionId} localCorrectionTargets={localCorrectionTargets} locale={locale} />
+      <AnomalyList title="Améliorations facultatives" anomalies={summary.warnings.filter((item) => item.code !== "missing_coordinates" && item.code !== "geometry_without_coordinates")} actionId={correctionActionId} localCorrectionTargets={localCorrectionTargets} locale={locale} />
+      <AnomalyList title="Limites de preuve géographique" anomalies={summary.warnings.filter((item) => item.code === "missing_coordinates" || item.code === "geometry_without_coordinates")} actionId={correctionActionId} localCorrectionTargets={localCorrectionTargets} locale={locale} />
       {summary.anomalies.length === 0 ? <p className="text-sm text-slate-700">Aucune anomalie relevée par le contrôle canonique.</p> : null}
       {!localCorrectionTargets && !correctionActionId && summary.anomalies.length > 0 ? <p className="text-xs text-slate-700">Aucun accès de modification n’est établi pour ce compte ; les champs restent consultables sans lien de correction.</p> : null}
     </section>

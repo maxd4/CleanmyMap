@@ -23,6 +23,7 @@ describe("LearnComprendreVisualIntro", () => {
     );
 
     expect(markup).toContain("Aperçu visuel");
+    expect(markup).toContain('id="learn-comprendre-visual-intro"');
     expect(markup).toContain("Vulgariser avant d");
     expect(markup).toContain("Contexte");
     expect(markup).toContain("Ordres de grandeur");

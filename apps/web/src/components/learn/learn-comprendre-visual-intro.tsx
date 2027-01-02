@@ -20,6 +20,7 @@ const STEPS = [
 
 export function LearnComprendreVisualIntro({ locale, card, question, clue, action, className }: LearnComprendreVisualIntroProps) {
   return (
+    <div id="learn-comprendre-visual-intro">
     <CmmCard tone="family" as="section" className={className}>
       <div className="space-y-2">
         <p className="cmm-text-caption font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">{locale === "fr" ? "Aperçu visuel" : "Visual overview"} · {card.title}</p>
@@ -43,5 +44,6 @@ export function LearnComprendreVisualIntro({ locale, card, question, clue, actio
         <CmmButton href={action.href} tone="secondary" size="sm">{action.label}<ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
       </div>
     </CmmCard>
+    </div>
   );
 }
