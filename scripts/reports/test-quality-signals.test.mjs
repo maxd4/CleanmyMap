@@ -113,3 +113,40 @@ test("analyzeTestProofQuality separates heuristic candidates, static suites, cat
   assert.ok(attestedDiagnostics.some((d) => d.classification === "UNAVAILABLE_MEASUREMENT"));
   assert.ok(attestedDiagnostics.some((d) => d.classification === "HEURISTIC_SIGNAL"));
 });
+
+test("counts flaky and static test signals without treating fake timers or frozen clocks as risks", () => {
+  const files = [
+    "scripts/checks/real-timer.test.mjs",
+    "scripts/checks/fake-timer.test.mjs",
+    "scripts/checks/unfrozen-clock.test.mjs",
+    "scripts/checks/frozen-clock.test.mjs",
+    "scripts/checks/static-source.test.mjs",
+    "scripts/checks/weak-assertion.test.mjs",
+    "scripts/checks/no-assertion.test.mjs",
+    "scripts/checks/strong-assertion.test.mjs",
+  ];
+  const contents = {
+    "scripts/checks/real-timer.test.mjs": "test('waits', () => { setTimeout(() => {}, 10); expect(true).toEqual(true); });\n",
+    "scripts/checks/fake-timer.test.mjs": "vi.useFakeTimers();\ntest('waits', () => { setTimeout(() => {}, 10); expect(true).toEqual(true); });\n",
+    "scripts/checks/unfrozen-clock.test.mjs": "test('reads clock', () => { Date.now(); new Date(); expect(true).toEqual(true); });\n",
+    "scripts/checks/frozen-clock.test.mjs": "vi.setSystemTime(new Date('2027-01-01T00:00:00Z'));\ntest('reads frozen clock', () => { Date.now(); new Date(); expect(true).toEqual(true); });\n",
+    "scripts/checks/static-source.test.mjs": "const source = readFileSync('src/feature.ts', 'utf8');\ntest('checks text', () => { expect(source).toContain('export'); expect(source).toMatch(/feature/); });\n",
+    "scripts/checks/weak-assertion.test.mjs": "test('weak', () => { expect(result).toBeTruthy(); });\n",
+    "scripts/checks/no-assertion.test.mjs": "test('empty', () => { runSubject(); });\n",
+    "scripts/checks/strong-assertion.test.mjs": "test('strong', () => { expect(result).toEqual(expected); });\n",
+  };
+
+  const quality = analyzeTestProofQuality(files, (file) => contents[file] ?? "");
+  const signals = quality.heuristics.flakyTestSignals;
+  assert.equal(signals.realTimerCalls, 1);
+  assert.equal(signals.unfrozenClockCalls, 2);
+  assert.equal(signals.staticSourceAssertions, 2);
+  assert.equal(signals.weakAssertions, 1);
+  assert.equal(signals.assertionlessTestFiles, 1);
+  assert.equal(quality.heuristics.assertionLessCandidateCount, 1);
+  assert.equal(quality.heuristics.weakOrAbsentAssertionCandidateCount, 2);
+  assert.ok(!signals.examples.some((entry) => entry.path === "scripts/checks/fake-timer.test.mjs"));
+  assert.ok(!signals.examples.some((entry) => entry.path === "scripts/checks/frozen-clock.test.mjs"));
+  assert.ok(!signals.examples.some((entry) => entry.path === "scripts/checks/strong-assertion.test.mjs"));
+  assert.ok(signals.examples.every((entry) => entry.scope === "node_scripts"));
+});

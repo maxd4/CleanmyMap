@@ -89,14 +89,14 @@ const CI_WIRING = Object.freeze({
 function countStaticMarkers(content, scope) {
   if (scope === "pgtap_sql") {
     const assertions = (content.match(/\b(?:is|ok|isn_t|throws_ok|lives_ok|results_eq|bag_eq|set_eq|performs_ok|pass|fail)\s*\(/gi) ?? []).length;
-    return { testCases: assertions, assertions, skips: 0, todos: 0, onlys: 0, mocks: 0 };
+    return { testCases: assertions, assertions, skips: 0, todos: 0, onlys: 0, mocks: 0, ...emptyFragilityMarkers() };
   }
   if (scope === "python_pytest") {
     const testCases = (content.match(/^\s*(?:async\s+)?def\s+test_/gm) ?? []).length;
     const assertions = (content.match(/\bassert\b|pytest\.raises\b/g) ?? []).length;
     const skips = (content.match(/@pytest\.mark\.skip\b|pytest\.skip\(/g) ?? []).length;
     const mocks = (content.match(/\b(?:monkeypatch|MagicMock|AsyncMock|patch)\b/g) ?? []).length;
-    return { testCases, assertions, skips, todos: 0, onlys: 0, mocks };
+    return { testCases, assertions, skips, todos: 0, onlys: 0, mocks, ...emptyFragilityMarkers() };
   }
   const testCases = (content.match(/(?:^|\s)(?:it|test)(?:\.(?:only|skip|todo|each))?\s*\(/gm) ?? []).length;
   const assertions = (content.match(/\b(?:expect|assert)\s*(?:\(|\.)/g) ?? []).length;
@@ -104,7 +104,69 @@ function countStaticMarkers(content, scope) {
   const todos = (content.match(/\b(?:it|test|describe)\.todo\s*\(/g) ?? []).length;
   const onlys = (content.match(/\b(?:it|test|describe)\.only\s*\(/g) ?? []).length;
   const mocks = (content.match(/\b(?:vi\.mock|vi\.spyOn|jest\.mock|mockImplementation|mockReturnValue|mockResolvedValue|mockRejectedValue)\b/g) ?? []).length;
-  return { testCases, assertions, skips, todos, onlys, mocks };
+  return { testCases, assertions, skips, todos, onlys, mocks, ...countFragilityMarkers(content, scope, testCases, assertions) };
+}
+
+function emptyFragilityMarkers() {
+  return { realTimerCalls: 0, unfrozenClockCalls: 0, staticSourceAssertions: 0, weakAssertions: 0, assertionlessTestFiles: 0 };
+}
+
+function countFragilityMarkers(content, scope, testCases, assertions) {
+  if (!["web_vitest", "mobile_vitest", "node_scripts", "mobile_node_dedicated"].includes(scope)) {
+    return emptyFragilityMarkers();
+  }
+  let fakeTimersEnabled = false;
+  let clockFrozen = false;
+  let realTimerCalls = 0;
+  let unfrozenClockCalls = 0;
+  const controlAndClockCalls = /\b(?:vi|jest)\.(?<control>useFakeTimers|useRealTimers|setSystemTime)\s*\(|\b(?<timer>setTimeout|sleep)\s*\(|\bDate\.now\s*\(|\bnew\s+Date\s*\(/gu;
+  for (const match of content.matchAll(controlAndClockCalls)) {
+    if (match.groups.control === "useFakeTimers") fakeTimersEnabled = true;
+    else if (match.groups.control === "useRealTimers") { fakeTimersEnabled = false; clockFrozen = false; }
+    else if (match.groups.control === "setSystemTime") clockFrozen = true;
+    else if (match.groups.timer && !fakeTimersEnabled) realTimerCalls += 1;
+    else if (!match.groups.control && !match.groups.timer && !clockFrozen) unfrozenClockCalls += 1;
+  }
+  const readsSourceText = /\breadFileSync\s*\([\s\S]{0,300}?\.(?:[cm]?[jt]sx?)\b/iu.test(content);
+  const textualMatcherCalls = readsSourceText
+    ? (content.match(/\.(?:toContain|toMatch)\s*\(/gu) ?? []).length
+    : 0;
+  const weakAssertions = (content.match(/\.(?:toBeTruthy|toBeFalsy|toBeDefined|toBeUndefined|toBeNull)\s*\(|\bassert\.(?:ok|doesNotThrow)\s*\(/gu) ?? []).length;
+  return {
+    realTimerCalls,
+    unfrozenClockCalls,
+    staticSourceAssertions: textualMatcherCalls,
+    weakAssertions,
+    assertionlessTestFiles: testCases > 0 && assertions === 0 ? 1 : 0,
+  };
+}
+
+function recordFlakyTestSignals(summary, file, scope, markers) {
+  const counts = ["realTimerCalls", "unfrozenClockCalls", "staticSourceAssertions", "weakAssertions", "assertionlessTestFiles"];
+  for (const key of counts) summary[key] += markers[key];
+  if (!counts.some((key) => markers[key] > 0)) return;
+  summary.examples.push({
+    path: file,
+    scope,
+    realTimerCalls: markers.realTimerCalls,
+    unfrozenClockCalls: markers.unfrozenClockCalls,
+    staticSourceAssertions: markers.staticSourceAssertions,
+    weakAssertions: markers.weakAssertions,
+    assertionlessTestFiles: markers.assertionlessTestFiles,
+    classification: "HEURISTIC_SIGNAL",
+  });
+}
+
+function weakOrAbsentAssertionCandidate(file, scope, markers) {
+  if (markers.testCases === 0 || (markers.assertions > 0 && markers.weakAssertions < markers.assertions)) return null;
+  return {
+    path: file,
+    scope,
+    testCases: markers.testCases,
+    assertions: markers.assertions,
+    weakAssertions: markers.weakAssertions,
+    classification: "HEURISTIC_SIGNAL",
+  };
 }
 
 /**
@@ -129,6 +191,11 @@ export function analyzeCampaignCompleteness(allTrackedFiles, readText) {
       runnerIncludedFiles: 0,
       excludedFiles: 0,
       staticTestCases: 0,
+      realTimerCalls: 0,
+      unfrozenClockCalls: 0,
+      staticSourceAssertions: 0,
+      weakAssertions: 0,
+      assertionlessTestFiles: 0,
       skips: 0,
       todos: 0,
       onlys: 0,
@@ -149,6 +216,11 @@ export function analyzeCampaignCompleteness(allTrackedFiles, readText) {
     const content = readText(file);
     const markers = countStaticMarkers(content, info.scope);
     bucket.staticTestCases += markers.testCases;
+    bucket.realTimerCalls += markers.realTimerCalls;
+    bucket.unfrozenClockCalls += markers.unfrozenClockCalls;
+    bucket.staticSourceAssertions += markers.staticSourceAssertions;
+    bucket.weakAssertions += markers.weakAssertions;
+    bucket.assertionlessTestFiles += markers.assertionlessTestFiles;
     bucket.skips += markers.skips;
     bucket.todos += markers.todos;
     bucket.onlys += markers.onlys;
@@ -181,6 +253,11 @@ export function analyzeCampaignCompleteness(allTrackedFiles, readText) {
       totalSkips: Object.values(scopes).reduce((sum, s) => sum + s.skips, 0),
       totalTodos: Object.values(scopes).reduce((sum, s) => sum + s.todos, 0),
       totalOnlys: Object.values(scopes).reduce((sum, s) => sum + s.onlys, 0),
+      totalRealTimerCalls: Object.values(scopes).reduce((sum, s) => sum + s.realTimerCalls, 0),
+      totalUnfrozenClockCalls: Object.values(scopes).reduce((sum, s) => sum + s.unfrozenClockCalls, 0),
+      totalStaticSourceAssertions: Object.values(scopes).reduce((sum, s) => sum + s.staticSourceAssertions, 0),
+      totalWeakAssertions: Object.values(scopes).reduce((sum, s) => sum + s.weakAssertions, 0),
+      totalAssertionlessTestFiles: Object.values(scopes).reduce((sum, s) => sum + s.assertionlessTestFiles, 0),
       filesWithMarkers: skipTodoOnlyFiles.slice(0, 50),
     },
   };
@@ -226,12 +303,19 @@ function classifyCatalogProof(testFiles, mockHeavySet) {
  * critical catalog cross-references (API, permissions, business transitions, SQL/RPC),
  * and existing Stryker mutation evidence.
  */
-export function analyzeTestProofQuality(allTrackedFiles, readText, { mutationBaseline = null, mutationReport = null } = {}) {
+function collectTestProofHeuristics(allTrackedFiles, readText) {
   const assertionLessCandidates = [];
+  const weakOrAbsentAssertionCandidates = [];
   const mockHeavyCandidates = [];
+  const flakyTestSignals = {
+    realTimerCalls: 0,
+    unfrozenClockCalls: 0,
+    staticSourceAssertions: 0,
+    weakAssertions: 0,
+    assertionlessTestFiles: 0,
+    examples: [],
+  };
   const mockHeavySet = new Set();
-  const testFilesByStem = new Map();
-
   for (const rawFile of allTrackedFiles) {
     const file = normalize(rawFile);
     if (!isTrackedTestCandidate(file)) continue;
@@ -239,6 +323,8 @@ export function analyzeTestProofQuality(allTrackedFiles, readText, { mutationBas
     if (!info.included || info.scope === "pgtap_sql") continue;
     const content = readText(file);
     const markers = countStaticMarkers(content, info.scope);
+
+    recordFlakyTestSignals(flakyTestSignals, file, info.scope, markers);
 
     if (markers.testCases > 0 && markers.assertions === 0) {
       assertionLessCandidates.push({
@@ -250,6 +336,8 @@ export function analyzeTestProofQuality(allTrackedFiles, readText, { mutationBas
         note: "Candidate to review: no standard expect/assert call matched statically; helpers or custom assertions may exist.",
       });
     }
+    const weakCandidate = weakOrAbsentAssertionCandidate(file, info.scope, markers);
+    if (weakCandidate) weakOrAbsentAssertionCandidates.push(weakCandidate);
     if (markers.mocks >= 5 && markers.mocks >= markers.assertions) {
       mockHeavySet.add(file);
       mockHeavyCandidates.push({
@@ -262,19 +350,32 @@ export function analyzeTestProofQuality(allTrackedFiles, readText, { mutationBas
       });
     }
 
-    const stem = file.replace(/(?:\.(?:behavior|integration))?\.(?:test|spec)\.[^.]+$/i, "");
-    const existing = testFilesByStem.get(stem) ?? [];
-    existing.push(file);
-    testFilesByStem.set(stem, existing);
   }
+  return { assertionLessCandidates, weakOrAbsentAssertionCandidates, mockHeavyCandidates, flakyTestSignals, mockHeavySet };
+}
 
-  const catalogs = {
+function createTestProofCatalogs() {
+  return {
     apiRoutes: { total: 0, byProofLevel: { STATIC_INTEGRATION_SUITE: 0, STATIC_BEHAVIOR_SUITE: 0, STATIC_OR_UNIT_TEST: 0, MOCK_HEAVY_CANDIDATE: 0, ABSENT: 0 }, unprovedExamples: [] },
     permissionsAndAuth: { total: 0, byProofLevel: { STATIC_INTEGRATION_SUITE: 0, STATIC_BEHAVIOR_SUITE: 0, STATIC_OR_UNIT_TEST: 0, MOCK_HEAVY_CANDIDATE: 0, ABSENT: 0 }, unprovedExamples: [] },
     businessTransitions: { total: 0, byProofLevel: { STATIC_INTEGRATION_SUITE: 0, STATIC_BEHAVIOR_SUITE: 0, STATIC_OR_UNIT_TEST: 0, MOCK_HEAVY_CANDIDATE: 0, ABSENT: 0 }, unprovedExamples: [] },
     sqlMigrationsAndPgTap: { migrationFiles: 0, pgTapFiles: 0, note: "PostgreSQL/RLS/RPC invariants require pgTAP execution (DB_SEMANTICS_NOT_EXECUTED locally)." },
   };
+}
 
+function addRuntimeCatalogProof(catalogs, file, proof) {
+  let catalog;
+  if (/^apps\/web\/src\/app\/api\/.*\/route\.ts$/i.test(file)) catalog = catalogs.apiRoutes;
+  else if (/^apps\/web\/src\/(?:lib\/auth|lib\/authz|proxy\.ts|lib\/actions\/permissions\.ts)/i.test(file)) catalog = catalogs.permissionsAndAuth;
+  else if (/^apps\/web\/src\/lib\/actions\/.*(?:transition|status|workflow|moderation)/i.test(file)) catalog = catalogs.businessTransitions;
+  if (!catalog) return;
+  catalog.total += 1;
+  catalog.byProofLevel[proof] += 1;
+  if (proof === "ABSENT" && catalog.unprovedExamples.length < 25) catalog.unprovedExamples.push(file);
+}
+
+function buildTestProofCatalogs(allTrackedFiles, mockHeavySet, testFilesByStem) {
+  const catalogs = createTestProofCatalogs();
   for (const rawFile of allTrackedFiles) {
     const file = normalize(rawFile);
     if (file.startsWith("apps/web/supabase/migrations/") && /\.sql$/i.test(file)) {
@@ -288,30 +389,38 @@ export function analyzeTestProofQuality(allTrackedFiles, readText, { mutationBas
     if (!file.startsWith("apps/web/src/") || !/\.(?:ts|tsx|js|mjs)$/i.test(file) || isTrackedTestCandidate(file)) continue;
     const stem = file.replace(/\.[^.]+$/, "");
     const directTests = testFilesByStem.get(stem) ?? [];
-    const proof = classifyCatalogProof(directTests, mockHeavySet);
-
-    if (/^apps\/web\/src\/app\/api\/.*\/route\.ts$/i.test(file)) {
-      catalogs.apiRoutes.total += 1;
-      catalogs.apiRoutes.byProofLevel[proof] += 1;
-      if (proof === "ABSENT" && catalogs.apiRoutes.unprovedExamples.length < 25) catalogs.apiRoutes.unprovedExamples.push(file);
-    } else if (/^apps\/web\/src\/(?:lib\/auth|lib\/authz|proxy\.ts|lib\/actions\/permissions\.ts)/i.test(file)) {
-      catalogs.permissionsAndAuth.total += 1;
-      catalogs.permissionsAndAuth.byProofLevel[proof] += 1;
-      if (proof === "ABSENT" && catalogs.permissionsAndAuth.unprovedExamples.length < 25) catalogs.permissionsAndAuth.unprovedExamples.push(file);
-    } else if (/^apps\/web\/src\/lib\/actions\/.*(?:transition|status|workflow|moderation)/i.test(file)) {
-      catalogs.businessTransitions.total += 1;
-      catalogs.businessTransitions.byProofLevel[proof] += 1;
-      if (proof === "ABSENT" && catalogs.businessTransitions.unprovedExamples.length < 25) catalogs.businessTransitions.unprovedExamples.push(file);
-    }
+    addRuntimeCatalogProof(catalogs, file, classifyCatalogProof(directTests, mockHeavySet));
   }
+  return catalogs;
+}
+
+function collectTestFilesByStem(allTrackedFiles) {
+  const testFilesByStem = new Map();
+  for (const rawFile of allTrackedFiles) {
+    const file = normalize(rawFile);
+    if (!isTrackedTestCandidate(file)) continue;
+    const stem = file.replace(/(?:\.(?:behavior|integration))?\.(?:test|spec)\.[^.]+$/i, "");
+    const existing = testFilesByStem.get(stem) ?? [];
+    existing.push(file);
+    testFilesByStem.set(stem, existing);
+  }
+  return testFilesByStem;
+}
+
+export function analyzeTestProofQuality(allTrackedFiles, readText, { mutationBaseline = null, mutationReport = null } = {}) {
+  const heuristics = collectTestProofHeuristics(allTrackedFiles, readText);
+  const catalogs = buildTestProofCatalogs(allTrackedFiles, heuristics.mockHeavySet, collectTestFilesByStem(allTrackedFiles));
 
   return {
     provenance: "git-tracked-tree-static + mutation-artifacts",
     heuristics: {
-      assertionLessCandidateCount: assertionLessCandidates.length,
-      assertionLessCandidates: assertionLessCandidates.slice(0, 30),
-      mockHeavyCandidateCount: mockHeavyCandidates.length,
-      mockHeavyCandidates: mockHeavyCandidates.slice(0, 30),
+      assertionLessCandidateCount: heuristics.assertionLessCandidates.length,
+      assertionLessCandidates: heuristics.assertionLessCandidates.slice(0, 30),
+      weakOrAbsentAssertionCandidateCount: heuristics.weakOrAbsentAssertionCandidates.length,
+      weakOrAbsentAssertionCandidates: heuristics.weakOrAbsentAssertionCandidates.slice(0, 30),
+      flakyTestSignals: { ...heuristics.flakyTestSignals, examples: heuristics.flakyTestSignals.examples.slice(0, 30) },
+      mockHeavyCandidateCount: heuristics.mockHeavyCandidates.length,
+      mockHeavyCandidates: heuristics.mockHeavyCandidates.slice(0, 30),
     },
     catalogs,
     stryker: summarizeMutationEvidence(mutationBaseline, mutationReport),
@@ -322,10 +431,7 @@ export function analyzeTestProofQuality(allTrackedFiles, readText, { mutationBas
  * Build domain-level actionable diagnostics separating demonstrated defects,
  * heuristic signals, and unavailable measurements.
  */
-export function buildDomainTestDiagnostics({ domains, campaignCompleteness, proofQuality }) {
-  const diagnostics = [];
-  const highRisk = new Set(["auth-authz", "api", "account", "actions", "payments", "spogomi", "mobile/services"]);
-
+function addCampaignDiagnostics(diagnostics, campaignCompleteness) {
   if (campaignCompleteness.markers.totalOnlys > 0) {
     diagnostics.push({
       domain: "monorepo",
@@ -348,6 +454,9 @@ export function buildDomainTestDiagnostics({ domains, campaignCompleteness, proo
       recommendedAction: "Raccorder ces fichiers aux globs Vitest/Node ou les reclasser en helpers.",
     });
   }
+}
+
+function addDatabaseDiagnostic(diagnostics, proofQuality) {
   if (proofQuality.catalogs.sqlMigrationsAndPgTap.migrationFiles > 0) {
     diagnostics.push({
       domain: "database/supabase",
@@ -359,7 +468,10 @@ export function buildDomainTestDiagnostics({ domains, campaignCompleteness, proo
       recommendedAction: "Exécuter le workflow e2e-supabase-ephemeral sur candidat exact.",
     });
   }
+}
 
+function addHighRiskCoverageDiagnostics(diagnostics, domains) {
+  const highRisk = new Set(["auth-authz", "api", "account", "actions", "payments", "spogomi", "mobile/services"]);
   for (const [domain, stats] of Object.entries(domains ?? {})) {
     const priority = highRisk.has(domain) ? "P0" : "P2";
     const missingDirect = stats.runtimeFilesWithoutDirectTest ?? 0;
@@ -387,18 +499,39 @@ export function buildDomainTestDiagnostics({ domains, campaignCompleteness, proo
       });
     }
   }
+}
 
-  if (proofQuality.heuristics.assertionLessCandidateCount > 0 || proofQuality.heuristics.mockHeavyCandidateCount > 0) {
+function addTestSuiteHygieneDiagnostic(diagnostics, proofQuality) {
+  const flakySignals = proofQuality.heuristics.flakyTestSignals;
+  const hasTestSuiteSignal = proofQuality.heuristics.assertionLessCandidateCount > 0
+    || proofQuality.heuristics.weakOrAbsentAssertionCandidateCount > 0
+    || proofQuality.heuristics.mockHeavyCandidateCount > 0
+    || flakySignals.realTimerCalls > 0 || flakySignals.unfrozenClockCalls > 0 || flakySignals.staticSourceAssertions > 0;
+  if (hasTestSuiteSignal) {
     diagnostics.push({
       domain: "test-suite-hygiene",
       priority: "P2",
       classification: "HEURISTIC_SIGNAL",
       evidenceLevel: "STATIC_CONTRACT",
       provenance: proofQuality.provenance,
-      detail: `${proofQuality.heuristics.assertionLessCandidateCount} candidat(s) sans assertion standard et ${proofQuality.heuristics.mockHeavyCandidateCount} candidat(s) fortement mockés.`,
-      recommendedAction: "Examiner manuellement ces candidats sans les traiter comme défauts automatiques.",
+      detail: [
+        `${proofQuality.heuristics.assertionLessCandidateCount} candidat(s) sans assertion`,
+        `${proofQuality.heuristics.weakOrAbsentAssertionCandidateCount} candidat(s) aux assertions faibles ou absentes`,
+        `${flakySignals.realTimerCalls} timer(s) réel(s)`,
+        `${flakySignals.unfrozenClockCalls} lecture(s) d’horloge non figée`,
+        `${flakySignals.staticSourceAssertions} assertion(s) textuelle(s) sur du source`,
+        `${proofQuality.heuristics.mockHeavyCandidateCount} candidat(s) fortement mockés.`,
+      ].join(", "),
+      recommendedAction: "Examiner ces signaux heuristiques dans leur contexte; les tests statiques et assertions de présence ne prouvent pas seuls le comportement.",
     });
   }
+}
 
+export function buildDomainTestDiagnostics({ domains, campaignCompleteness, proofQuality }) {
+  const diagnostics = [];
+  addCampaignDiagnostics(diagnostics, campaignCompleteness);
+  addDatabaseDiagnostic(diagnostics, proofQuality);
+  addHighRiskCoverageDiagnostics(diagnostics, domains);
+  addTestSuiteHygieneDiagnostic(diagnostics, proofQuality);
   return diagnostics.sort((a, b) => a.priority.localeCompare(b.priority) || a.domain.localeCompare(b.domain));
 }
