@@ -1,8 +1,6 @@
 "use client";
 
 import type { ChangeEvent, FormEvent, RefObject } from "react";
-import type { LucideIcon } from "lucide-react";
-import type { ChatChannelType } from "@/lib/chat/channels";
 import type { Locale } from "@/lib/ui/preferences";
 import type {
   ChatRelatedEvent,
@@ -10,8 +8,9 @@ import type {
 } from "@/lib/chat/announcements";
 import type { ChatSearchResult } from "@/lib/chat/chat-search";
 import type { ChatFeedState } from "./chat-feed-state";
-import type { ChatEmptyStateCopy, ChatMetaItem } from "./chat-shell.utils";
+import type { ChatEmptyStateCopy } from "./chat-shell.utils";
 import type { ChatMessage, ChatUser } from "./chat-types";
+import type { ChatHeaderProps } from "./chat-header-sections";
 import { ChatHeader } from "./chat-header";
 import { ChatThreadPaneBody } from "./chat-thread-pane-body";
 
@@ -22,20 +21,6 @@ export type ChatThreadPaneProps = {
   tone: "light" | "dark";
   messagerieMode: boolean;
   showThreadOnMobile: boolean;
-  activeChannelType: ChatChannelType;
-  activeChannelLabel: string;
-  activeChannelDescription: string;
-  activeChannelIcon: LucideIcon;
-  metaItems: ChatMetaItem[];
-  viewMode: "messages" | "graph";
-  isBugReportChannel: boolean;
-  selectedRecipient: ChatUser | null;
-  isEditingHandle: boolean;
-  newHandle: string;
-  onViewModeChange: (viewMode: "messages" | "graph") => void;
-  onToggleHandleEditor: () => void;
-  onHandleChange: (value: string) => void;
-  onConfirmHandle: () => Promise<void>;
   isLive: boolean;
   onBackToDmInbox?: () => void;
   onBackToContextList?: () => void;
@@ -99,7 +84,22 @@ export type ChatThreadPaneProps = {
   onInsertLink: (url: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   canSubmit: boolean;
-};
+} & Pick<ChatHeaderProps,
+  | "activeChannelType"
+  | "activeChannelLabel"
+  | "activeChannelDescription"
+  | "activeChannelIcon"
+  | "metaItems"
+  | "viewMode"
+  | "isBugReportChannel"
+  | "selectedRecipient"
+  | "isEditingHandle"
+  | "newHandle"
+  | "onViewModeChange"
+  | "onToggleHandleEditor"
+  | "onHandleChange"
+  | "onConfirmHandle"
+>;
 
 export function ChatThreadPane(props: ChatThreadPaneProps) {
   const { tone, messagerieMode, showThreadOnMobile } = props;

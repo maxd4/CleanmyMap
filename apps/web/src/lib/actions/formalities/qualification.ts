@@ -6,8 +6,6 @@ export type {
   ActionFormalitiesFacts,
   ActionFormalitiesQualification,
   ActionFormality,
-  FormalitiesAuthorityKind,
-  FormalitiesOfficialSource,
   FormalitiesTerritory,
   FormalityProcedureKind,
   FormalityRequirementStatus,

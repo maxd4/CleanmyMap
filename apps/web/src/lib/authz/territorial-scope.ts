@@ -23,7 +23,7 @@ export type TerritorialScopeDecision =
     }
   | { ok: false; status: 403 | 503 };
 
-export function normalizeParisArrondissementCode(
+function normalizeParisArrondissementCode(
   value: string | null,
 ): string | null {
   const normalized = (value ?? "").trim();
