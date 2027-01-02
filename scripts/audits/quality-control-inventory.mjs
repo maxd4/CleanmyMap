@@ -144,6 +144,7 @@ export const QUALITY_COMMAND_DISPOSITIONS = Object.freeze({
 // These audit entry points have independent owners and evidence contracts.
 // The repository dispatcher is mapped separately above.
 export const QUALITY_AUDIT_DISPOSITIONS = Object.freeze({
+  "audit:runtime-hazards": { kind: "diagnostic", reason: "Informational static runtime hazard scan; no gate or threshold" },
   "audit:gitnexus": { kind: "external", reason: "External graph index; import-graph owns canonical source analysis" },
   "audit:gitnexus:cycles": { kind: "external", reason: "External graph diagnostic; cycles owns the canonical gate" },
   "audit:vercel": { kind: "external", reason: "Platform cost and quota evidence" },

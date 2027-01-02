@@ -1020,6 +1020,10 @@ conseils ne changent aucun verdict, seuil, baseline ni le comportement de
   producteur `over-fragmentation` inscrit dans `QUALITY_CONTROL_ROUTES` et
   `QUALITY_CATALOG` (profils `code`, `architecture`, `complexity-top-heavy`,
   politique `informational`).
+- `npm run audit:runtime-hazards` (`scripts/audits/runtime-hazards-audit.mjs`) —
+  diagnostic AST informatif des échecs silencieux et I/O non bornées sur Web
+  et Mobile; `--rule` filtre les deux familles et `--scope` limite les fichiers.
+  Il ne participe à aucun gate ni ratchet.
 - **Hors périmètre de ce cahier des charges CLI** :
   - les routes HTTP `GET /api/*` (ex. `GET /api/admin/triage-digest`) relèvent
     de leur owner `apps/web/src/app/api/AGENTS.md` ;

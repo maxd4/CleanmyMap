@@ -25,6 +25,10 @@ test("every catalog entry resolves to an existing native owner and every check h
     kind: "excluded",
     reason: "Environment health and readiness check with its own acceptance contract",
   });
+  assert.deepEqual(classifyQualityCommand("audit:runtime-hazards", scripts["audit:runtime-hazards"]), {
+    kind: "diagnostic",
+    reason: "Informational static runtime hazard scan; no gate or threshold",
+  });
   const auditsDoc = read("documentation/development/testing-quality-audits.md");
   const scriptsAgents = read("scripts/AGENTS.md");
   assert.ok(auditsDoc.includes("## Cahier des charges d’une nouvelle commande `check:*` ou `audit:*`"));
