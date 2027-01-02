@@ -40,9 +40,11 @@ avec SHA-256 exact. L'export Storage de ce run a trouvé 5 buckets et 2 objets
 
 Ces preuves établissent le transfert et la récupération R2, mais pas un
 déchiffrement local, une restauration à froid depuis R2, ni une reprise
-applicative Web/mobile. La confirmation utilisateur du 16 novembre établit que
-les paramètres R2 de conservation sont configurés à 180 jours de verrouillage
-et 210 jours de lifecycle, et que l'activation mensuelle est effective. Les
+applicative Web/mobile. Une confirmation utilisateur du 16 novembre 2026
+décrivait alors 180 jours de verrouillage et 210 jours de lifecycle. Cette
+indication est historique et est remplacée par le contrat CURRENT ci-dessous :
+aucune configuration R2 distante à 90 jours n'est vérifiée par le dépôt.
+L'activation mensuelle a été confirmée séparément. Les
 permissions exactes du jeton R2, notamment l'absence de `DeleteObject`,
 `ListBucket` et des droits de gestion du bucket, ne sont pas énumérées par ces
 runs et ne doivent pas être présentées comme vérifiées.
@@ -126,10 +128,12 @@ configurés.
 #### Configuration R2 recommandée et état de vérification
 
 `CURRENT` — le transfert et la récupération des objets R2 sont établis par les
-runs `43868255913` et `43863350721`. La configuration de conservation à 180
-jours de verrouillage puis 210 jours de lifecycle et l'activation mensuelle ont
-été confirmées par l'utilisateur le 16 novembre 2026 ; elles ne sont pas
-modifiées par le workflow.
+runs `43868255913` et `43863350721`. La rétention maximale des archives R2 et de
+leurs `.sha256` est de 90 jours. La règle Cloudflare R2 qui expire les objets à
+90 jours doit être configurée manuellement par le propriétaire ; son activation
+effective n'est pas vérifiée à distance par le dépôt ni modifiée par le
+workflow. Toute règle de verrouillage doit respecter cette limite et ne pas
+prolonger la période pendant laquelle un objet est restaurable.
 
 `PLAN` — maintenir un bucket privé **Standard** de juridiction **European Union
 (EU)** avec l'endpoint S3 juridictionnel
@@ -176,9 +180,10 @@ branche `main` et saisir exactement `BACKUP_PRODUCTION_NOW` pour un run manuel.
 Toute autre branche ou valeur arrête le job avant l'export. Le déclencheur
 mensuel du premier jour à 02:17 UTC exige
 `SUPABASE_BACKUP_MONTHLY_ENABLED=true`. Le job est séquentiel ; l'artefact
-GitHub est conservé trois jours et l'archive est destinée à la conservation
-pérenne dans R2. L'activation mensuelle a été confirmée par l'utilisateur le
-16 novembre 2026 ; l'observation d'un run effectivement déclenché par le
+GitHub est conservé trois jours et l'archive est destinée à une rétention R2
+maximale de 90 jours, sous réserve de l'activation manuelle de la règle
+lifecycle par le propriétaire. L'activation mensuelle a été confirmée par
+l'utilisateur le 16 novembre 2026 ; l'observation d'un run effectivement déclenché par le
 planning reste à faire séparément.
 
 Le workflow vérifie que le dump de rôles, de schéma, de données et l'inventaire
@@ -235,8 +240,11 @@ de conservation.
 
 ### Verrou d'effacement avant remise en service
 
-Les archives R2 sont conservées de manière pérenne. Le contrôle actuel de
-restauration prouve le rejeu isolé du dump et des autorisations, mais il ne
+Les archives chiffrées R2 et leurs `.sha256` sont conservées au maximum
+90 jours. Passé ce délai, une archive expirée n'est plus restaurable. Le
+propriétaire doit activer manuellement la règle lifecycle Cloudflare R2 ; son
+état effectif n'est pas vérifié par le dépôt. Le contrôle actuel de restauration
+prouve le rejeu isolé du dump et des autorisations, mais il ne
 rejoue aucun registre externe d'effacement. Il n'existe pas encore de registre
 de tombstones durable hors de l'archive ni de preuve de suppression post-restore
 des comptes, objets Storage, jobs et accès fournisseurs. Le registre
@@ -247,11 +255,16 @@ En conséquence, toute cible restaurée reste isolée et ne peut pas être remis
 en service tant que le responsable n'a pas fourni un registre protégé, son
 empreinte/version, sa période de couverture et une preuve de rejeu idempotent
 qui vérifie aussi l'absence des données et tâches associées. Un HMAC d'identité
-reste une donnée pseudonymisée et ne constitue pas un identifiant anonyme. La
-durée de conservation du registre doit couvrir les archives restaurables; avec
-des archives pérennes, aucune durée bornée n'est actuellement justifiée. Il
-faut d'abord décider une échéance d'archive ou une conservation durable et
-protégée du registre. Cette étape n'est pas couverte par `RESTORE_VERIFIED`.
+reste une donnée pseudonymisée et ne constitue pas un identifiant anonyme. Le
+registre protégé `restoration-suppression` est conservé au maximum 90 jours et
+doit couvrir toute la période où une archive contenant potentiellement les
+données effacées reste restaurable. Aucune archive ne peut être restaurée après
+l'expiration de son registre de suppression correspondant. Le lifecycle R2 et
+l'expiration du registre doivent donc être alignés ; une archive expirée au-delà
+de 90 jours n'est plus restaurable. Cette règle R2 doit être activée
+manuellement par le propriétaire et son état effectif reste `NOT_VERIFIED` tant
+qu'il n'a pas été observé. Cette étape n'est pas couverte par
+`RESTORE_VERIFIED`.
 
 Le moteur d'orchestration d'effacement exige un handler
 `restoration-suppression`; son absence bloque la clôture. Il n'est raccordé à
@@ -440,11 +453,12 @@ Aucun SQL, objet Storage, secret ou fichier déchiffré ne doit être publié da
 
 Les archives doivent être conservées hors de Supabase, dans un stockage privé utilisant une frontière administrative indépendante.
 
-**Politique cible initiale :**
+**Politique CURRENT :**
 
 - une sauvegarde mensuelle, activée par `SUPABASE_BACKUP_MONTHLY_ENABLED=true` ;
-- conservation pérenne des archives et de leurs `.sha256` dans le bucket R2 privé ;
-- règles de rétention, verrouillage et éventuelle immutabilité configurés hors de GitHub Actions ;
+- rétention maximale de 90 jours pour chaque archive et son `.sha256` dans le bucket R2 privé ;
+- règle lifecycle Cloudflare R2 d'expiration à 90 jours, configurée manuellement par le propriétaire ; son activation effective n'est pas vérifiée par le dépôt ;
+- règles de verrouillage et d'éventuelle immutabilité configurées hors de GitHub Actions sans prolonger la restaurabilité au-delà de 90 jours ;
 - vérifier puis limiter les permissions CI ; l'objectif est d'exclure la
   suppression, le listing global et la modification des règles de rétention R2,
   sans considérer ces droits comme absents avant revue de la politique effective ;
@@ -456,7 +470,9 @@ L'identité qui produit et téléverse les archives doit avoir les permissions m
 
 La clé privée GPG et sa phrase secrète restent hors CI et hors GitHub. Elles doivent être récupérables après une panne ou une perte du poste principal, avec une copie sécurisée indépendante.
 
-La rétention GitHub Actions de trois jours actuellement configurée ne satisfait pas cette cible ; elle reste seulement une copie courte de dépannage. R2 est la conservation pérenne attendue.
+La rétention GitHub Actions de trois jours actuellement configurée reste une
+copie courte de dépannage. La rétention R2 maximale est de 90 jours et dépend
+de l'activation manuelle de la règle lifecycle par le propriétaire.
 
 ### 5. Restauration vérifiée
 
@@ -538,8 +554,9 @@ Un test réussi sur une fixture synthétique ne vaut pas restauration d'une arch
 
 ### 8. Objectifs de continuité
 
-La fréquence mensuelle vise une archive pérenne par mois en fonctionnement
-nominal. Le transfert R2 et la récupération avec SHA-256 exact sont démontrés
+La fréquence mensuelle vise une archive par mois, chacune restaurable au plus
+90 jours sous réserve de la règle lifecycle R2 activée manuellement. Le
+transfert R2 et la récupération avec SHA-256 exact sont démontrés
 par le run Production `43868255913`; l'activation mensuelle est confirmée par
 l'utilisateur le 16 novembre 2026. Un run effectivement déclenché par le
 planning n'a pas encore été observé séparément.

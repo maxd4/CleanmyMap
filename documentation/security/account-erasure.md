@@ -143,6 +143,17 @@ Recenser les fournisseurs effectivement utilisés (Clerk, Supabase, PostHog, Ver
 
 Les exceptions légales ne sont pas présumées par fournisseur : le responsable doit enregistrer le jeu de données minimal, le fondement, l'accès restreint, l'échéance et la preuve de purge. Répondre à la demande sans retard indu et au plus tard dans le mois; une prolongation de deux mois supplémentaires n'est recevable que si nécessaire compte tenu de la complexité ou du nombre de demandes, avec motifs communiqués dans le premier mois ([RGPD, article 12, paragraphe 3](https://eur-lex.europa.eu/eli/reg/2016/679/2016-05-04/eng/pdf#page=12)). Ce délai de réponse ne définit pas la durée de conservation des tombstones.
 
+Le registre protégé de non-réapparition `restoration-suppression` a une durée
+maximale de conservation de 90 jours. Cette fenêtre doit rester strictement
+alignée sur la durée maximale pendant laquelle les archives R2 correspondantes
+sont restaurables : aucune archive ne peut être restaurée après l'expiration du
+registre qui supprime les identités effacées qu'elle pourrait réintroduire. Un
+HMAC d'identité demeure une donnée personnelle pseudonymisée, pas une donnée
+anonyme, et suit cette même limite de conservation. La règle lifecycle R2 à
+90 jours est configurée manuellement par le propriétaire ; son activation
+effective n'est pas vérifiée par le dépôt. La durée documentée ne prouve donc
+pas à elle seule une purge effective.
+
 Le moteur `closure.ts` séquence les handlers requis, vérifie chacun, révoque les sessions, puis demande la suppression du profil et enfin de Clerk. Il reste inaccessible en production via `assertDestructiveExecutionDisabled()`; son seam ne fonctionne qu'avec dépôt et finaliseur synthétiques. Le registre de production est volontairement incomplet : `collective-data`, `message-data`, `provider-data`, `report-data` et `restoration-suppression` doivent être raccordés aux owners reçus avant toute clôture. Le trigger actuel de gel empêche aussi le `DELETE` du profil pendant `verifying`; aucune migration ne l'assouplit dans ce lot.
 
 ## 8. Séquencement et réception
