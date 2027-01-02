@@ -1,7 +1,7 @@
 import { getComplexityTarget } from "./complexity-policy.mjs";
 import { FILE_KIND_POLICY } from "./top-heavy-policy.mjs";
 
-const FAMILY_ORDER = ["top-heavy", "complexity", "functionLength", "duplication", "coverage"];
+const FAMILY_ORDER = ["top-heavy", "complexity", "functionLength", "duplication", "coverage", "cycles", "type-safety", "documentation-maintainability", "over-fragmentation"];
 
 function finite(value) {
   return Number.isFinite(value) ? value : null;
@@ -12,9 +12,65 @@ function round(value, places = 2) {
   return Math.round(value * scale) / scale;
 }
 
-function entry({ family, file, symbol = null, metric = null, current, threshold, delta, recommendedTarget, source, action }) {
+function entry({ family, file, symbol = null, metric = null, current, threshold, delta, recommendedTarget, source, action, status = null, details = undefined }) {
   return { family, file, symbol, metric, current: finite(current), threshold: finite(threshold), delta: finite(delta),
-    recommendedTarget: finite(recommendedTarget), source, action };
+    recommendedTarget: finite(recommendedTarget), source, action, ...(status ? { status } : {}), ...(details ? { details } : {}) };
+}
+
+function notMeasured(family, file, metric, action) {
+  return entry({ family, file, metric, current: null, threshold: null, delta: null, recommendedTarget: null,
+    source: "unavailable", status: "NOT_MEASURED", action });
+}
+
+export function cyclesAdvice({ file, status, cyclePath = null }) {
+  if (status !== "MEASURED") return [notMeasured("cycles", file, "cycle", "mesure du graphe indisponible; aucun zéro n'est supposé")];
+  if (!Array.isArray(cyclePath) || cyclePath.length < 2) return [];
+  return [entry({ family: "cycles", file, symbol: cyclePath[0], metric: "cycle-edges", current: cyclePath.length - 1,
+    threshold: null, delta: cyclePath.length - 1, recommendedTarget: null, source: "current-total",
+    action: `${cyclePath.join(" -> ")}; couper au minimum 1 arête` })];
+}
+
+export function typeSafetyAdvice({ file, status, current = null, baseline = null, delta = null }) {
+  if (status !== "MEASURED" || !current || !baseline || !delta) {
+    return [notMeasured("type-safety", file, "any/as-unknown-as/non-null", "mesure syntaxique indisponible; aucun zéro n'est supposé")];
+  }
+  const categories = ["any", "doubleAssertion", "nonNull"];
+  const total = categories.reduce((sum, key) => sum + current[key], 0);
+  if (total === 0) return [];
+  const summary = categories.map((key) => `${key} ${current[key]} (${delta[key] > 0 ? "+" : ""}${delta[key]})`).join(", ");
+  return [entry({ family: "type-safety", file, metric: "unsafe-constructs", current: total, threshold: null,
+    delta: categories.reduce((sum, key) => sum + delta[key], 0), recommendedTarget: null, source: "current-total",
+    action: `${summary}; remplacer par des types explicites ou une garde validée`,
+    details: { current, baseline, delta } })];
+}
+
+export function documentationMaintainabilityAdvice({ file, status, currentLines = null, thresholdLines = null,
+  baselineLines = null, currentBytes = null, baselineBytes = null }) {
+  if (status !== "MEASURED" || !Number.isFinite(currentLines) || !Number.isFinite(thresholdLines)) {
+    return [notMeasured("documentation-maintainability", file, "markdown-size", "mesure de taille indisponible; aucun zéro n'est supposé")];
+  }
+  const overLines = currentLines - thresholdLines;
+  if (overLines <= 0) return [];
+  const deltaBytes = Number.isFinite(currentBytes) && Number.isFinite(baselineBytes) ? currentBytes - baselineBytes : null;
+  const byteText = deltaBytes === null ? "Ko net inconnus" : `${(deltaBytes / 1024).toFixed(2)} Ko nets`;
+  return [entry({ family: "documentation-maintainability", file, metric: "markdown-lines", current: currentLines,
+    threshold: thresholdLines, delta: overLines, recommendedTarget: thresholdLines,
+    source: Number.isFinite(baselineLines) ? "baseline" : "target",
+    action: `réduire de ${overLines} ligne(s) au budget (${byteText}); budget en octets non défini` })];
+}
+
+export function overFragmentationAdvice({ file, findings = [], status = "MEASURED" }) {
+  if (status !== "MEASURED") return [notMeasured("over-fragmentation", file, "active-signals", "analyse indisponible; aucun zéro n'est supposé")];
+  return findings.flatMap((finding) => {
+    const trivial = finding.rule === "TRIVIAL_WRAPPER" && finding.confidence === "high";
+    const singleUse = finding.rule === "SINGLE_USE_TRIVIAL_HELPER" && finding.confidence === "medium" && finding.instructionCount === 1;
+    const chain = finding.callChain;
+    if ((!trivial && !singleUse) || !Array.isArray(chain) || chain.length < 2) return [];
+    const direct = `${chain[0]} -> ${chain[1]}`;
+    return [entry({ family: "over-fragmentation", file, symbol: finding.function, metric: finding.rule,
+      current: finding.instructionCount, threshold: null, delta: 0, recommendedTarget: null, source: "current-total",
+      action: `délégation directe ${direct}; examiner l'inlining` })];
+  });
 }
 
 export function topHeavyAdvice({ file, currentLines, reviewLines, hardLines, baselineLines = null, kind = "runtime" }) {
@@ -141,12 +197,26 @@ function adviceForCoverage(files, report) {
     .flatMap((measurement) => coverageAdvice({ file: measurement.file, metrics: measurement.metrics }));
 }
 
-export function buildQualityAdvice({ files = [], complexity = {}, topHeavy = {}, gaming = {}, coverage = {} } = {}) {
+export function buildQualityAdvice({ files = [], complexity = {}, topHeavy = {}, gaming = {}, coverage = {}, cycles = {},
+  typeSafety = {}, documentation = {}, overFragmentation = {} } = {}) {
+  const attributed = new Set(files);
+  const cycleMeasurements = new Map((cycles.cycleMeasurements ?? cycles.measurements ?? []).map((item) => [item.file, item]));
+  const typeMeasurements = new Map((typeSafety.measurements ?? []).map((item) => [item.file, item]));
+  const missingCycles = cycles.status === "NOT_APPLICABLE" ? [] : files
+    .filter((file) => /\.(?:[cm]?[jt]sx?)$/i.test(file) && !cycleMeasurements.has(file))
+    .map((file) => ({ file, status: "NOT_MEASURED" }));
+  const missingTypeSafety = files.filter((file) => /^apps\/(?:web|mobile)\//.test(file)
+    && /\.(?:[cm]?[jt]sx?)$/i.test(file) && !typeMeasurements.has(file))
+    .map((file) => ({ file, status: "NOT_MEASURED" }));
   return sortQualityAdvice([
     ...adviceForTopHeavy(files, topHeavy),
     ...adviceForComplexity(files, complexity),
     ...adviceForDuplication(files, gaming),
     ...adviceForCoverage(files, coverage),
+    ...[...(cycles.cycleMeasurements ?? cycles.measurements ?? []), ...missingCycles].filter((item) => attributed.has(item.file)).flatMap(cyclesAdvice),
+    ...[...(typeSafety.measurements ?? []), ...missingTypeSafety].filter((item) => attributed.has(item.file)).flatMap(typeSafetyAdvice),
+    ...(documentation.measurements ?? []).filter((item) => attributed.has(item.file)).flatMap(documentationMaintainabilityAdvice),
+    ...(overFragmentation.measurements ?? []).filter((item) => attributed.has(item.file)).flatMap((item) => overFragmentationAdvice(item)),
   ]);
 }
 
@@ -156,6 +226,7 @@ export function formatQualityAdvice(items = []) {
     const current = item.current === null ? "unknown" : String(item.current);
     const threshold = item.threshold === null ? "unknown" : String(item.threshold);
     const delta = item.delta === null ? "distance inconnue" : `distance ${item.delta > 0 ? "+" : ""}${item.delta}`;
-    return `QUALITY_ADVICE [${item.family}] ${target} : ${current} / ${threshold} (${delta}) — ${item.action}`;
+    const state = item.status === "NOT_MEASURED" ? " NOT_MEASURED;" : "";
+    return `QUALITY_ADVICE [${item.family}] ${target} :${state} ${current} / ${threshold} (${delta}) — ${item.action}`;
   });
 }

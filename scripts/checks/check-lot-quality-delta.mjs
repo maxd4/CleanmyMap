@@ -8,7 +8,7 @@ import { analyzeQualityGaming, collectChangedRecords } from "./check-quality-gam
 import { runComplexityPolicy, isComplexitySourcePath } from "./check-complexity-policy.mjs";
 import { runTopHeavyPolicy } from "./check-top-heavy-files.mjs";
 import { createRepositoryView } from "./repository-view.mjs";
-import { collectMeasuredRows } from "./top-heavy-measurement.mjs";
+import { collectMeasuredRows, measureContent } from "./top-heavy-measurement.mjs";
 import { FILE_KIND_POLICY } from "./top-heavy-policy.mjs";
 import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { runUnusedVars, runLotLint } from "./lot-quality-style.mjs";
@@ -18,6 +18,9 @@ import { runBaselineTighten } from "./lot-quality-baseline.mjs";
 import { runTypeSafetyDelta } from "./lot-quality-type-safety.mjs";
 import { withLotQualityLock } from "./lot-quality-queue.mjs";
 import { buildQualityAdvice, formatQualityAdvice } from "./advice-formatter.mjs";
+import { analyzeSources } from "../audits/over-fragmentation-diagnostic.mjs";
+import { DOCUMENTATION_THRESHOLDS } from "../audits/documentation-maintainability.mjs";
+import documentationBaseline from "../audits/documentation-maintainability-baseline.json" with { type: "json" };
 
 function normalizedFiles(files) {
   return [...new Set(files.map((file) => file.replaceAll("\\", "/").replace(/^\.\//, "")))].sort();
@@ -173,6 +176,39 @@ const defaultCyclesRunner = detectNewImportCycles;
 const defaultDeadCodeRunner = detectNewDeadExports;
 const defaultCoverageRunner = runCoverageFloor;
 const defaultBaselineRunner = runBaselineTighten;
+const MARKDOWN_FILE = /\.md$/i;
+const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/i;
+
+function documentationMeasurements({ root, files, baseRef }) {
+  const selected = files.filter((file) => MARKDOWN_FILE.test(file));
+  if (!selected.length) return [];
+  const base = createRepositoryView({ root, ref: baseRef });
+  const budgets = new Map([...(documentationBaseline.currentGrowth ?? []), ...(documentationBaseline.existingOversized ?? [])]
+    .map((item) => [item.path, item.maxLines]));
+  return selected.map((file) => {
+    const absolute = resolvePathWithinRoot(root, file, { label: "documentation advice file" });
+    if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) return { file, status: "NOT_MEASURED" };
+    const current = measureContent(fs.readFileSync(absolute));
+    const baseBytes = base.isFile(file) ? base.readBinary(file) : Buffer.alloc(0);
+    const previous = measureContent(baseBytes);
+    return { file, status: "MEASURED", currentLines: current.lines,
+      thresholdLines: budgets.get(file) ?? DOCUMENTATION_THRESHOLDS.surveillance,
+      baselineLines: base.isFile(file) ? previous.lines : 0,
+      currentBytes: current.bytes, baselineBytes: previous.bytes };
+  });
+}
+
+function overFragmentationMeasurements({ root, files }) {
+  const selected = files.filter((file) => SOURCE_FILE.test(file));
+  if (!selected.length) return [];
+  const sources = new Map(selected.flatMap((file) => {
+    const absolute = resolvePathWithinRoot(root, file, { label: "over-fragmentation advice file" });
+    return fs.existsSync(absolute) && fs.statSync(absolute).isFile() ? [[file, fs.readFileSync(absolute, "utf8")]] : [];
+  }));
+  const report = analyzeSources(sources);
+  return selected.map((file) => ({ file, status: sources.has(file) ? "MEASURED" : "NOT_MEASURED",
+    findings: (report.findings ?? []).filter((finding) => finding.file === file && !finding.status) }));
+}
 
 function appendFindings(violations, result, family) {
   const findings = result?.findings ?? [];
@@ -263,7 +299,7 @@ function appendComplexityFindings(violations, warnings, complexity, strict) {
   }
 }
 
-function assembleLotQualityReport({ selection, results, coverage, qualityExemptions, qualityDeltaExemptionReason, strict }) {
+function assembleLotQualityReport({ selection, results, coverage, documentation, overFragmentation, qualityExemptions, qualityDeltaExemptionReason, strict }) {
   const { files, resolvedBase, existingFiles } = selection;
   const { complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten, typeSafety } = results;
   const violations = [];
@@ -276,7 +312,8 @@ function assembleLotQualityReport({ selection, results, coverage, qualityExempti
   for (const [result, family] of [[unusedVars, "unused-vars"], [lint, "lint"], [cycles, "cycles"],
     [deadCode, "dead-code-delta"], [baselineTighten, "baseline-tighten"], [typeSafety, "type-safety-delta"],
     [coverage, "coverage-floor-50"]]) appendFindings(violations, result, family);
-  const advice = buildQualityAdvice({ files, complexity, topHeavy, gaming, coverage });
+  const advice = buildQualityAdvice({ files, complexity, topHeavy, gaming, coverage, cycles,
+    typeSafety, documentation: { measurements: documentation }, overFragmentation: { measurements: overFragmentation } });
   return { status: violations.length ? "FAIL" : "PASS", baseRef: resolvedBase, files,
     measuredFiles: existingFiles, exemptedFindings, warnings, advice,
     complexity, topHeavy, gaming, unusedVars, lint, cycles, deadCode, baselineTighten, typeSafety, coverage, violations };
@@ -310,12 +347,14 @@ export async function runLotQualityDelta({
     runners: { complexity: complexityRunner, topHeavy: topHeavyRunner, gaming: gamingRunner, cycles: cyclesRunner,
       deadCode: deadCodeRunner, baseline: baselineRunner, unusedVars: unusedVarsRunner, lint: lintRunner, typeSafety: typeSafetyRunner },
     timed });
+  const documentation = documentationMeasurements({ root, files: selection.files, baseRef: selection.resolvedBase });
+  const overFragmentation = overFragmentationMeasurements({ root, files: selection.files });
   const coverageEnabled = withCoverage ?? coverageRunner !== defaultCoverageRunner;
   let coverage = { status: "NOT_RUN", findings: [], measuredFiles: [] };
-  let report = assembleLotQualityReport({ selection, results, coverage, qualityExemptions, qualityDeltaExemptionReason, strict });
+  let report = assembleLotQualityReport({ selection, results, coverage, documentation, overFragmentation, qualityExemptions, qualityDeltaExemptionReason, strict });
   if (report.violations.length === 0 && coverageEnabled) {
     coverage = await timed("coverage", coverageRunner, { root, files: selection.files, baseRef: selection.resolvedBase });
-    report = assembleLotQualityReport({ selection, results, coverage, qualityExemptions, qualityDeltaExemptionReason, strict });
+    report = assembleLotQualityReport({ selection, results, coverage, documentation, overFragmentation, qualityExemptions, qualityDeltaExemptionReason, strict });
   }
   if (timingsEnabled) {
     for (const timing of timings) console.error(`LOT_QUALITY_TIMING ${timing.engine}: ${timing.milliseconds.toFixed(1)} ms`);

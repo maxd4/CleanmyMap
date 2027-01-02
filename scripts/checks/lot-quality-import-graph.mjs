@@ -319,6 +319,34 @@ function cycleComponents(graph) {
   return cycles.map((cycle) => cycle.join(" -> ")).sort();
 }
 
+function shortestPath(from, target, graph) {
+  const queue = [{ node: from, path: [from] }];
+  const visited = new Set([from]);
+  for (let index = 0; index < queue.length; index += 1) {
+    const current = queue[index];
+    if (current.node === target) return current.path;
+    for (const next of [...(graph.get(current.node) ?? [])].sort()) {
+      if (visited.has(next)) continue;
+      visited.add(next);
+      queue.push({ node: next, path: [...current.path, next] });
+    }
+  }
+  return null;
+}
+
+function shortestCycleThrough(start, graph) {
+  let best = null;
+  for (const neighbor of [...(graph.get(start) ?? [])].sort()) {
+    const returnPath = neighbor === start ? [start] : shortestPath(neighbor, start, graph);
+    if (!returnPath) continue;
+    const candidate = [start, ...returnPath];
+    if (!best || candidate.length < best.length || (candidate.length === best.length && candidate.join("\0").localeCompare(best.join("\0")) < 0)) {
+      best = candidate;
+    }
+  }
+  return best;
+}
+
 export function detectNewImportCycles({ root = process.cwd(), files = [], baseRef = "HEAD", candidateRef = null, readCurrent = null } = {}) {
   const roots = files.filter((file) => CODE_FILE.test(file)).map((file) => path.resolve(root, file));
   if (!roots.length) return { status: "NOT_APPLICABLE", findings: [] };
@@ -332,6 +360,11 @@ export function detectNewImportCycles({ root = process.cwd(), files = [], baseRe
       readText: (file) => previousView.isFile(relative(file)) ? previousView.readText(relative(file)) : null });
     const current = graphFromRoots({ root, roots, view: readCurrent ? null : currentView,
       readText: readCurrent ?? ((file) => currentView.isFile(relative(file)) ? currentView.readText(relative(file)) : null) });
+  const cycleMeasurements = roots.map((rootFile) => ({
+    file: relative(rootFile),
+    status: current.runtimeGraph.has(rootFile) ? "MEASURED" : "NOT_MEASURED",
+    cyclePath: current.runtimeGraph.has(rootFile) ? shortestCycleThrough(rootFile, current.runtimeGraph)?.map(relative) ?? null : null,
+  }));
   const oldCycles = new Set(cycleComponents(previous.runtimeGraph));
   const findings = cycleComponents(current.runtimeGraph).filter((cycle) => !oldCycles.has(cycle)
     && roots.some((rootFile) => cycle.includes(rootFile))).map((cycle) => ({
@@ -344,7 +377,7 @@ export function detectNewImportCycles({ root = process.cwd(), files = [], baseRe
     findings.push({ family: "cycles", file: path.relative(root, file).replaceAll("\\", "/"), value: specifier,
       threshold: "resolved internal import", reason: `new unresolved internal import '${specifier}' prevents a complete cycle check` });
   }
-  return { status: findings.length ? "FAIL" : "PASS", findings,
+  return { status: findings.length ? "FAIL" : "PASS", findings, cycleMeasurements,
     measuredFiles: [...new Set([...previous.graph.keys(), ...current.graph.keys()])].length };
   } finally {
     isolated?.cleanup();

@@ -48,11 +48,15 @@ function cleanEngines() {
     gamingRunner: async ({ files }) => ({ files, findings: [] }),
     unusedVarsRunner: async () => ({ status: "PASS", findings: [] }),
     lintRunner: async () => ({ status: "PASS", findings: [] }),
-    cyclesRunner: async () => ({ status: "PASS", findings: [] }),
+    cyclesRunner: async ({ files }) => ({ status: "PASS", findings: [], cycleMeasurements: files
+      .filter((file) => /\.(?:[cm]?[jt]sx?)$/i.test(file)).map((file) => ({ file, status: "MEASURED", cyclePath: null })) }),
     deadCodeRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
     coverageRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
     baselineRunner: async () => ({ status: "NOT_APPLICABLE", findings: [] }),
-    typeSafetyRunner: async () => ({ status: "PASS", findings: [] }),
+    typeSafetyRunner: async ({ files }) => ({ status: "PASS", findings: [], measurements: files
+      .filter((file) => /^apps\/(?:web|mobile)\//.test(file) && /\.(?:[cm]?[jt]sx?)$/i.test(file))
+      .map((file) => ({ file, status: "MEASURED", current: { any: 0, doubleAssertion: 0, nonNull: 0 },
+        baseline: { any: 0, doubleAssertion: 0, nonNull: 0 }, delta: { any: 0, doubleAssertion: 0, nonNull: 0 } })) }),
   };
 }
 
@@ -137,6 +141,31 @@ test("quality advice includes four opt-in coverage metrics and preserves missing
     ["statements", 30],
   ]);
   assert.match(report.advice[0].action, /mesure inconnue/);
+});
+
+test("new family advice stays on attributed paths and exposes total rather than added-only measurements", async (t) => {
+  const root = createRepository(t);
+  const doc = "documentation/current.md";
+  fs.mkdirSync(path.dirname(path.join(root, doc)), { recursive: true });
+  fs.writeFileSync(path.join(root, doc), `${"line\n".repeat(602)}`);
+  const report = await runLotQualityDelta({ root, files: [assignedFile, doc], ...cleanEngines(),
+    cyclesRunner: async () => ({ status: "PASS", findings: [], cycleMeasurements: [
+      { file: assignedFile, status: "MEASURED", cyclePath: [assignedFile, "apps/web/src/other.ts", assignedFile] },
+    ] }),
+    typeSafetyRunner: async () => ({ status: "PASS", findings: [], measurements: [
+      { file: assignedFile, status: "MEASURED", current: { any: 2, doubleAssertion: 1, nonNull: 1 },
+        baseline: { any: 1, doubleAssertion: 0, nonNull: 1 }, delta: { any: 1, doubleAssertion: 1, nonNull: 0 } },
+    ] }),
+  });
+  assert.deepEqual([...new Set(report.advice.map((item) => item.family))].sort(),
+    ["cycles", "documentation-maintainability", "type-safety"]);
+  assert.ok(report.advice.every((item) => [assignedFile, doc].includes(item.file)));
+  const typeAdvice = report.advice.find((item) => item.family === "type-safety");
+  assert.equal(typeAdvice.current, 4);
+  assert.deepEqual(typeAdvice.details.current, { any: 2, doubleAssertion: 1, nonNull: 1 });
+  assert.equal(report.advice.find((item) => item.family === "cycles").current, 2);
+  assert.equal(report.advice.find((item) => item.family === "documentation-maintainability").delta, 2);
+  assert.deepEqual(lotQualityEvidence(report).advice, report.advice);
 });
 
 test("live lot quality reports a quality-gaming signal in an untracked selected file as advisory", async (t) => {

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
 import { analyzeTypeSafetySources } from "./check-type-safety.mjs";
 import { createRepositoryView } from "./repository-view.mjs";
@@ -29,6 +30,32 @@ function collectSnapshotSources({ root, files, readText }) {
     if (source !== null) entries.push(sourceEntry(root, file, source));
   }
   return entries;
+}
+
+function countUnsafeSyntax(source) {
+  const counts = { any: 0, doubleAssertion: 0, nonNull: 0 };
+  const file = ts.createSourceFile("selected.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const visit = (node) => {
+    if (ts.isKeywordTypeNode(node) && node.kind === ts.SyntaxKind.AnyKeyword) counts.any += 1;
+    if (ts.isAsExpression(node) && ts.isAsExpression(node.expression)
+      && node.expression.type.kind === ts.SyntaxKind.UnknownKeyword) counts.doubleAssertion += 1;
+    if (ts.isNonNullExpression(node)) counts.nonNull += 1;
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return counts;
+}
+
+function typeSafetyMeasurements(files, beforeEntries, afterEntries) {
+  const before = new Map(beforeEntries.map((entry) => [entry.path, entry.source]));
+  const after = new Map(afterEntries.map((entry) => [entry.path, entry.source]));
+  return files.map((file) => {
+    if (!after.has(file)) return { file, status: "NOT_MEASURED", current: null, baseline: null, delta: null };
+    const current = countUnsafeSyntax(after.get(file));
+    const baseline = before.has(file) ? countUnsafeSyntax(before.get(file)) : { any: 0, doubleAssertion: 0, nonNull: 0 };
+    return { file, status: "MEASURED", current, baseline,
+      delta: Object.fromEntries(Object.keys(current).map((key) => [key, current[key] - baseline[key]])) };
+  });
 }
 
 function findingsByFile(report) {
@@ -97,11 +124,12 @@ export async function runTypeSafetyDelta({
   createBaseView = createRepositoryView,
 } = {}) {
   const selectedFiles = normalizedFiles(files);
-  if (selectedFiles.length === 0) return { status: "PASS", findings: [], files: [] };
+  if (selectedFiles.length === 0) return { status: "PASS", findings: [], files: [], measurements: [] };
   if (!baseRef) throw new Error("LOT_TYPE_SAFETY_BASE_REQUIRED: pass the resolved baseRef.");
   const baseView = createBaseView({ root, ref: baseRef });
   const beforeEntries = collectSnapshotSources({ root, files: selectedFiles, readText: (file) => baseView.isFile(file) ? baseView.readText(file) : null });
   const afterEntries = collectSnapshotSources({ root, files: selectedFiles, readText: readCurrent });
+  const measurements = typeSafetyMeasurements(selectedFiles, beforeEntries, afterEntries);
   const beforeByFile = new Map(beforeEntries.map((entry) => [entry.path, entry]));
   const changedAfterEntries = afterEntries.filter((entry) => beforeByFile.get(entry.path)?.source !== entry.source);
   const emptyReport = () => ({ findings: [], diagnostics: [], summary: { filesMeasured: 0, measuredFilePaths: [] } });
@@ -118,6 +146,6 @@ export async function runTypeSafetyDelta({
     ...measurementFindings(after, changedAfterEntries),
     ...regressionFindings(before, after),
   ];
-  return { status: findings.length ? "FAIL" : "PASS", findings, files: selectedFiles,
+  return { status: findings.length ? "FAIL" : "PASS", findings, files: selectedFiles, measurements,
     beforeFindings: before.findings?.length ?? 0, afterFindings: after.findings?.length ?? 0 };
 }

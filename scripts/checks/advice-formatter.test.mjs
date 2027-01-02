@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { complexityAdvice, coverageAdvice, duplicationAdvice, formatQualityAdvice, sortQualityAdvice, topHeavyAdvice } from "./advice-formatter.mjs";
+import { complexityAdvice, coverageAdvice, cyclesAdvice, documentationMaintainabilityAdvice, duplicationAdvice,
+  formatQualityAdvice, overFragmentationAdvice, sortQualityAdvice, topHeavyAdvice, typeSafetyAdvice } from "./advice-formatter.mjs";
 
 test("top-heavy advice uses the total file size and a durable review margin", () => {
   assert.deepEqual(topHeavyAdvice({ file: "src/large.ts", currentLines: 720, reviewLines: 600, hardLines: 1000,
@@ -63,4 +64,50 @@ test("advice sorting and compact output are deterministic", () => {
   const sorted = sortQualityAdvice(items);
   assert.deepEqual(sorted.map((item) => item.family), ["top-heavy", "complexity", "duplication"]);
   assert.match(formatQualityAdvice(sorted)[0], /^QUALITY_ADVICE \[top-heavy\] b\.ts : 700 \/ 600 \(distance \+100\) — /);
+});
+
+test("cycle advice reports a shortest path and does not invent an unavailable graph", () => {
+  const measured = cyclesAdvice({ file: "src/a.ts", status: "MEASURED", cyclePath: ["src/a.ts", "src/b.ts", "src/a.ts"] });
+  assert.equal(measured.length, 1);
+  assert.equal(measured[0].current, 2);
+  assert.match(formatQualityAdvice(measured)[0], /src\/a\.ts -> src\/b\.ts -> src\/a\.ts; couper au minimum 1 arête/);
+  assert.deepEqual(cyclesAdvice({ file: "src/a.ts", status: "MEASURED", cyclePath: null }), []);
+  assert.match(formatQualityAdvice(cyclesAdvice({ file: "src/a.ts", status: "NOT_MEASURED" }))[0], /NOT_MEASURED/);
+});
+
+test("type-safety advice displays total counts, net categories, and explicit unknown state", () => {
+  const advice = typeSafetyAdvice({ file: "src/a.ts", status: "MEASURED",
+    current: { any: 2, doubleAssertion: 1, nonNull: 3 },
+    baseline: { any: 1, doubleAssertion: 0, nonNull: 4 },
+    delta: { any: 1, doubleAssertion: 1, nonNull: -1 } });
+  assert.equal(advice[0].current, 6);
+  assert.deepEqual(advice[0].details.delta, { any: 1, doubleAssertion: 1, nonNull: -1 });
+  assert.match(advice[0].action, /any 2 \(\+1\), doubleAssertion 1 \(\+1\), nonNull 3 \(-1\)/);
+  assert.deepEqual(typeSafetyAdvice({ file: "src/clean.ts", status: "MEASURED",
+    current: { any: 0, doubleAssertion: 0, nonNull: 0 }, baseline: { any: 0, doubleAssertion: 0, nonNull: 0 },
+    delta: { any: 0, doubleAssertion: 0, nonNull: 0 } }), []);
+  assert.match(formatQualityAdvice(typeSafetyAdvice({ file: "src/a.ts", status: "NOT_MEASURED" }))[0], /NOT_MEASURED/);
+});
+
+test("documentation advice uses the line budget and reports net bytes without inventing a byte budget", () => {
+  const advice = documentationMaintainabilityAdvice({ file: "docs/current.md", status: "MEASURED", currentLines: 640,
+    thresholdLines: 601, baselineLines: 620, currentBytes: 65536, baselineBytes: 61440 });
+  assert.equal(advice[0].delta, 39);
+  assert.match(advice[0].action, /39 ligne\(s\).*4\.00 Ko nets/);
+  assert.deepEqual(documentationMaintainabilityAdvice({ file: "docs/small.md", status: "MEASURED", currentLines: 600,
+    thresholdLines: 601, baselineLines: 580, currentBytes: 100, baselineBytes: 90 }), []);
+  assert.match(formatQualityAdvice(documentationMaintainabilityAdvice({ file: "docs/missing.md", status: "NOT_MEASURED" }))[0], /NOT_MEASURED/);
+});
+
+test("over-fragmentation advice limits output to the calibrated high and one-instruction medium signals", () => {
+  const advice = overFragmentationAdvice({ file: "src/a.ts", findings: [
+    { rule: "TRIVIAL_WRAPPER", confidence: "high", function: "wrap", instructionCount: 1, callChain: ["wrap", "target"] },
+    { rule: "SINGLE_USE_TRIVIAL_HELPER", confidence: "medium", function: "alias", instructionCount: 1, callChain: ["alias", "direct"] },
+    { rule: "SINGLE_USE_TRIVIAL_HELPER", confidence: "low", function: "multi", instructionCount: 2, callChain: ["multi", "target"] },
+    { rule: "SINGLE_USE_SMALL_EXTRACTION", confidence: "low", function: "small", instructionCount: 2, callChain: ["small", "target"] },
+  ] });
+  assert.equal(advice.length, 2);
+  assert.match(advice[0].action, /->/);
+  assert.deepEqual(overFragmentationAdvice({ file: "src/empty.ts", findings: [] }), []);
+  assert.match(formatQualityAdvice(overFragmentationAdvice({ file: "src/a.ts", status: "NOT_MEASURED" }))[0], /NOT_MEASURED/);
 });
