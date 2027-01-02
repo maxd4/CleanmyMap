@@ -4,6 +4,15 @@ Cette arborescence porte la création d’itinéraires et ses contrats. Elle ne
 mesure pas directement la pollution : elle combine des signaux disponibles
 pour produire une décision de planner contrainte et explicable.
 
+Les snapshots contextuels ADEME/SINOE, Dans Ma Rue et OSM ne sont pas joints à
+la projection de potentiel pollution ni aux cibles du planner. Les équipements
+sont de l’infrastructure, les voies OSM un contexte de routage, et les lignes
+Dans Ma Rue des signalements datés avec retard de publication ; aucune de ces
+catégories ne démontre la présence actuelle de déchets. Leur présence sur une
+carte logistique ou contextuelle ne crée donc ni une seconde formule de risque
+ni un effet sur la sélection d’itinéraire. Le planner continue de consommer ses
+projections versionnées et leur statut de disponibilité propres.
+
 - `route-response-contract.ts` : contrats HTTP request/response partagés par
   l’API et l’UI ; les types d’état ou de rendu restent dans le domaine UI.
 - `route-planner.ts` : sélection déterministe sous contraintes de budget,

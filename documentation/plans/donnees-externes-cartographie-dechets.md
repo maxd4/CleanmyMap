@@ -131,6 +131,16 @@ La ressource OSPAR [« Beach Litter Data Results » publiée dans ODIMS](https:/
 
 À ce jour, aucun jeu littoral n'est intégré au snapshot parisien ou au calque Plastic Origins. Le snapshot et l'export locaux existants restent les seuls owners concernés ; cette qualification ne crée pas de stockage, de connecteur ou de nouvel accès. Toute intégration future doit réutiliser ces owners et passer par l'audit exact de la ressource avant activation.
 
+### Consommateurs actuels et frontières de projection
+
+| Consommateur | Données externes déjà admissibles | Limite de projection |
+|---|---|---|
+| Carte logistique/contextuelle | Snapshots locaux ADEME/SINOE et Paris Data ; le calque de pression OSM est un pilote distinct. Les tooltips exposent attribution/licence des lieux, et les états de snapshot exposent date de collecte, fenêtre d'observation ou ancienneté. | Les équipements restent des infrastructures ; les lignes Dans Ma Rue restent des signalements datés. Une source invalide/ancienne n'est pas assimilée à une action CleanMyMap ni à un déchet actuel. |
+| Planner d'itinéraires | Projections versionnées et graphe piéton selon leurs contrats propres. | Les snapshots ADEME/SINOE, Dans Ma Rue et OSM contextuels ne sont pas joints aux cibles ni au potentiel pollution : aucun signal externe de ces familles ne prouve une présence actuelle. |
+| API / page Open Data | Types natifs `action`, `spot`, `clean_place` de la projection publique existante. | Les snapshots tiers ne sont pas redistribués via `/api/actions/map`. Licence d'accès à une ressource et compatibilité avec cette projection publique sont deux vérifications distinctes. |
+
+Cette séparation est le comportement actuel et évite le double comptage avec les actions natives. Elle ne constitue pas un connecteur ni une promesse de projection externe future. Une extension publique ou planner exige d'abord une ressource exacte autorisée, une provenance et une couverture vérifiables, des champs minimisés, puis un contrat dédié sans effet implicite sur les formules existantes.
+
 ### Plateformes partenaires et équivalentes
 
 | Source et catégorie | Droits, accès et statut | Granularité, fraîcheur, volume et format | PII/médias, échantillon et déduplication |

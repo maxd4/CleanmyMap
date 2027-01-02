@@ -17,4 +17,11 @@ describe("Open Data public contract",()=>{
     expect(doc).toContain("licence");
     expect(doc).toContain("isTruncated");
   });
+  it("keeps third-party snapshots separate from the public native API and planner",()=>{
+    const doc=read("../../../../../../documentation/pages_site/routes/04-reseau-discussions/open-data/open-data-presentation-detaillee.md");
+    const route=read("../../../lib/route/README.md");
+    expect(doc).toContain("Les snapshots tiers");
+    expect(doc).toContain("n’y sont pas injectés");
+    expect(route).toContain("ne sont pas joints à");
+  });
 });
