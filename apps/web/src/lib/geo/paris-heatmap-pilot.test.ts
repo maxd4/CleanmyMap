@@ -177,4 +177,52 @@ describe("paris predictive polarized heatmap pilot", () => {
     expect(unavailable.microPlaces).toEqual([]);
     expect(unavailable.warnings[0]).toContain("tronçons OSM");
   });
+
+  it("fails closed when the OSM license or attribution is absent", () => {
+    const unavailable = buildParisHeatmapPilot({
+      snapshot: { ...pilotData, license: "withdrawn" } as unknown as ParisHeatmapPilotSnapshot,
+    });
+
+    expect(unavailable.status).toBe("unavailable");
+    expect(unavailable.segments).toEqual([]);
+    expect(unavailable.microPlaces).toEqual([]);
+    expect(unavailable.warnings[0]).toContain("licence ou attribution");
+  });
+
+  it("keeps stable OSM identities on repeat projection and rejects duplicate or invalid geometry", () => {
+    type PilotWay = NonNullable<Parameters<typeof splitParisHeatmapPilotWays>[0]>[number];
+    const ways = pilotData.ways.slice(0, 1) as unknown as PilotWay[];
+    const baseline = splitParisHeatmapPilotWays(ways);
+    const repeated = splitParisHeatmapPilotWays([...ways, ways[0]!]);
+    const invalidWay: PilotWay = {
+      ...ways[0]!,
+      id: "invalid-coordinate-way",
+      geometry: [[Number.NaN, 2.35], [48.85, 2.36]] as unknown as PilotWay["geometry"],
+    };
+    const invalid = splitParisHeatmapPilotWays([...ways, invalidWay]);
+    const first = buildParisHeatmapPilot();
+    const second = buildParisHeatmapPilot();
+
+    expect(repeated).toEqual(baseline);
+    expect(invalid).toEqual(baseline);
+    expect(new Set(first.segments.map((segment) => segment.id)).size).toBe(first.segments.length);
+    expect(second).toEqual(first);
+  });
+
+  it("filters duplicate and invalid OSM micro-place coordinates", () => {
+    const firstPlace = pilotData.pois.find((place) => ["bar", "cafe", "pub"].includes(place.kind));
+    if (!firstPlace) throw new Error("OSM micro-place fixture is missing.");
+    const snapshot = {
+      ...pilotData,
+      pois: [
+        ...pilotData.pois,
+        { ...firstPlace },
+        { ...firstPlace, id: "invalid-coordinate-poi", lat: 999 },
+      ],
+    } as unknown as ParisHeatmapPilotSnapshot;
+    const layer = buildParisHeatmapPilot({ snapshot });
+
+    expect(layer.microPlaces.some((place) => place.id === "invalid-coordinate-poi")).toBe(false);
+    expect(new Set(layer.microPlaces.map((place) => place.id)).size).toBe(layer.microPlaces.length);
+  });
 });

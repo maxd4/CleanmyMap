@@ -5,9 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { runTypeSafetyDelta } from "./lot-quality-type-safety.mjs";
+import { countUnsafeSyntax, runTypeSafetyDelta } from "./lot-quality-type-safety.mjs";
 
 const target = "apps/web/src/sensitive.ts";
+
+test("counts TypeScript any keywords with the supported compiler API", () => {
+  assert.deepEqual(countUnsafeSyntax("const label = 'any'; type Safe = unknown; type Unsafe = any;"), {
+    any: 1,
+    doubleAssertion: 0,
+    nonNull: 0,
+  });
+});
 
 function createRepository(t, initial = "export const value = 1;\n", extraFiles = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lot-quality-type-safety-"));

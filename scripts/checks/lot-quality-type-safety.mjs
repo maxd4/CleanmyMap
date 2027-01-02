@@ -32,11 +32,11 @@ function collectSnapshotSources({ root, files, readText }) {
   return entries;
 }
 
-function countUnsafeSyntax(source) {
+export function countUnsafeSyntax(source) {
   const counts = { any: 0, doubleAssertion: 0, nonNull: 0 };
   const file = ts.createSourceFile("selected.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const visit = (node) => {
-    if (ts.isKeywordTypeNode(node) && node.kind === ts.SyntaxKind.AnyKeyword) counts.any += 1;
+    if (node.kind === ts.SyntaxKind.AnyKeyword) counts.any += 1;
     if (ts.isAsExpression(node) && ts.isAsExpression(node.expression)
       && node.expression.type.kind === ts.SyntaxKind.UnknownKeyword) counts.doubleAssertion += 1;
     if (ts.isNonNullExpression(node)) counts.nonNull += 1;

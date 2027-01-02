@@ -277,11 +277,15 @@ function buildReferenceZones(data: PilotSnapshot): ParisPressureZone[] {
 }
 
 function buildMicroPlaces(data: PilotSnapshot): ParisHeatmapPilotMicroPlace[] {
+  const seenSourceIds = new Set<string>();
   const candidates = data.pois.flatMap((place) => {
     const definition = microPlaceDefinitions[place.kind];
-    if (!definition) return [];
+    const sourceId = typeof place.id === "string" ? place.id.trim() : "";
+    if (!definition || !sourceId || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)
+      || place.lat < -90 || place.lat > 90 || place.lon < -180 || place.lon > 180 || seenSourceIds.has(sourceId)) return [];
+    seenSourceIds.add(sourceId);
     return [{
-      id: place.id,
+      id: sourceId,
       coordinate: [place.lat, place.lon] as [number, number],
       name: place.name ?? definition.label,
       kind: place.kind,
@@ -326,7 +330,14 @@ export function splitParisHeatmapPilotWays(
     lengthKm: number;
     irisReferenceId: string | null;
   }> = [];
+  const seenSourceIds = new Set<string>();
   for (const way of ways) {
+    const sourceWayId = way.sourceWayId ?? way.id;
+    if (typeof sourceWayId !== "string" || !sourceWayId.trim() || seenSourceIds.has(sourceWayId.trim()) || !Array.isArray(way.geometry)
+      || way.geometry.length < 2 || way.geometry.some((point) => !Array.isArray(point) || point.length < 2
+        || !Number.isFinite(point[0]) || !Number.isFinite(point[1]) || point[0] < -90 || point[0] > 90 || point[1] < -180 || point[1] > 180)) continue;
+    const stableSourceWayId = sourceWayId.trim();
+    seenSourceIds.add(stableSourceWayId);
     let referenceIndex = 0;
     for (let edgeIndex = 0; edgeIndex < way.geometry.length - 1; edgeIndex += 1) {
       const start = way.geometry[edgeIndex]!;
@@ -337,7 +348,7 @@ export function splitParisHeatmapPilotWays(
         const last = lerp(start, end, (partIndex + 1) / parts);
         output.push({
           id: `${identifierVersion ?? "legacy"}:${way.id}:${edgeIndex}:${partIndex}`,
-          osmWayId: way.sourceWayId ?? way.id,
+          osmWayId: stableSourceWayId,
           name: way.name ?? "Voie sans nom",
           geometry: [first, last],
           midpoint: lerp(first, last, 0.5),
@@ -445,6 +456,18 @@ export function buildParisHeatmapPilot(options: {
   snapshot?: PilotSnapshot;
 } = {}): ParisHeatmapPilotLayer {
   const data = options.snapshot ?? rawPilotData;
+  const mode = options.mode ?? "mixed";
+  if (data.license !== "ODbL-1.0" || typeof data.source?.provider !== "string"
+    || (data.source.provider !== "OSM" && !/openstreetmap/i.test(data.source.provider))) {
+    return {
+      mode,
+      status: "unavailable",
+      segments: [],
+      microPlaces: [],
+      source: buildLayerSource(data),
+      warnings: ["Projection OSM inactive : licence ou attribution source non vérifiée."],
+    };
+  }
   const referenceZones = buildReferenceZones(data);
   const riskSnapshot = asRiskSnapshot(data, referenceZones);
   const estimates = new Map(referenceZones.map((zone) => [
@@ -503,7 +526,7 @@ export function buildParisHeatmapPilot(options: {
   });
   const available = segments.some((segment) => segment.status === "predicted");
   return {
-    mode: options.mode ?? "mixed",
+    mode,
     status: available ? "predicted" : "unavailable",
     segments,
     microPlaces: available ? microPlaces : [],
