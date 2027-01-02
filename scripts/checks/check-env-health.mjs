@@ -28,30 +28,50 @@ const PLACEHOLDER_VALUE = /(?:placeholder|your-project|example\.test|<[^>]+>|cha
 
 function parseEnvAssignments(source) {
   return String(source ?? "").split(/\r?\n/).flatMap((line, index) => {
-    const match = line.match(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=\s*(.*)$/);
-    if (!match) return [];
-    let value = match[2].trim();
-    if (value.startsWith("\"") || value.startsWith("'")) {
-      const quote = value[0];
-      const end = value.lastIndexOf(quote);
-      value = end > 0 ? value.slice(1, end) : value.slice(1);
-    } else {
-      value = value.replace(/\s+#.*$/, "").trim();
-    }
-    return [{ key: match[1], value, line: index + 1 }];
+    const parsed = parseEnvLine(line, index + 1);
+    return parsed?.entry ? [parsed.entry] : [];
   });
 }
 
 function parseArgs(argv) {
-  const options = { envFile: null, outputDir: null, strict: false, probe: false };
+  const options = { envFile: null, outputDir: null, strict: false, probe: false, help: false };
   for (const arg of argv) {
-    if (arg.startsWith("--env-file=")) options.envFile = arg.slice("--env-file=".length);
-    else if (arg.startsWith("--output-dir=")) options.outputDir = arg.slice("--output-dir=".length);
+    if (arg.startsWith("--env-file=")) {
+      options.envFile = arg.slice("--env-file=".length);
+      if (!options.envFile.trim()) throw new Error("ENV_HEALTH_ARGUMENT_INVALID");
+    } else if (arg.startsWith("--output-dir=")) {
+      options.outputDir = arg.slice("--output-dir=".length);
+      if (!options.outputDir.trim()) throw new Error("ENV_HEALTH_ARGUMENT_INVALID");
+    }
     else if (arg === "--strict") options.strict = true;
     else if (arg === "--probe") options.probe = true;
+    else if (arg === "--help" || arg === "-h") options.help = true;
     else throw new Error("ENV_HEALTH_ARGUMENT_INVALID");
   }
   return options;
+}
+
+function parseEnvLine(line, lineNumber) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith("#")) return null;
+  const match = line.match(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=\s*(.*)$/);
+  if (!match) return { invalid: true };
+  let value = match[2].trim();
+  if (value.startsWith("\"") || value.startsWith("'")) {
+    const quote = value[0];
+    let end = -1;
+    for (let index = 1; index < value.length; index += 1) {
+      if (value[index] === "\\") { index += 1; continue; }
+      if (value[index] === quote) { end = index; break; }
+    }
+    if (end < 0) return { invalid: true };
+    const remainder = value.slice(end + 1).trim();
+    if (remainder && !remainder.startsWith("#")) return { invalid: true };
+    value = value.slice(1, end);
+  } else {
+    value = value.replace(/\s+#.*$/, "").trim();
+  }
+  return { entry: { key: match[1], value, line: lineNumber } };
 }
 
 function assignmentMap(source) {
@@ -65,10 +85,8 @@ function assignmentMap(source) {
 }
 
 function invalidAssignmentLines(source) {
-  return String(source ?? "").split(/\r?\n/).flatMap((line, index) => {
-    const trimmed = line.trim();
-    return trimmed && !trimmed.startsWith("#") && !/^\s*(?:export\s+)?[A-Z][A-Z0-9_]*\s*=/.test(line) ? [index + 1] : [];
-  });
+  return String(source ?? "").split(/\r?\n/).flatMap((line, index) =>
+    parseEnvLine(line, index + 1)?.invalid ? [index + 1] : []);
 }
 
 function statusOf(entries) {
@@ -121,25 +139,34 @@ function isNonPublicAddress(address) {
   const version = isIP(address);
   if (version === 4) return isNonPublicIpv4(address);
   if (version !== 6) return false;
-  const normalized = address.toLowerCase();
-  const mappedIpv4 = ipv4FromMappedIpv6(normalized);
+  const words = expandIpv6(address);
+  if (!words) return true;
+  const mappedIpv4 = ipv4FromMappedIpv6Words(words);
   if (mappedIpv4) return isNonPublicIpv4(mappedIpv4);
-  return /^(?:::|::1|fc|fd|fe[89ab]|ff)/i.test(normalized);
+  if (words.every((word) => word === 0) || words.slice(0, 7).every((word) => word === 0) && words[7] === 1) return true;
+  const first = words[0];
+  if (first < 0x2000 || first > 0x3fff) return true;
+  if (first === 0x2001 && (words[1] === 0 || words[1] === 0x0db8 || (words[1] & 0xfff0) === 0x0020)) return true;
+  return first === 0x2002 || (first === 0x3fff && words[1] < 0x1000);
 }
 
-function ipv4FromMappedIpv6(address) {
-  const expandedTail = address.includes(".")
+function expandIpv6(address) {
+  const ipv4Tail = address.includes(".")
     ? address.replace(/(\d{1,3}(?:\.\d{1,3}){3})$/, (ipv4) => {
       const octets = ipv4.split(".").map(Number);
       return `${((octets[0] << 8) | octets[1]).toString(16)}:${((octets[2] << 8) | octets[3]).toString(16)}`;
     })
     : address;
-  const parts = expandedTail.split("::");
+  const parts = ipv4Tail.split("::");
   const left = parts[0] ? parts[0].split(":") : [];
   const right = parts.length > 1 && parts[1] ? parts[1].split(":") : [];
   const missing = parts.length > 1 ? 8 - left.length - right.length : 0;
   const words = [...left, ...Array(missing).fill("0"), ...right].map((part) => Number.parseInt(part, 16));
-  if (words.length !== 8 || words.slice(0, 5).some((part) => part !== 0) || words[5] !== 0xffff) return null;
+  return words.length === 8 && words.every((word) => Number.isInteger(word) && word >= 0 && word <= 0xffff) ? words : null;
+}
+
+function ipv4FromMappedIpv6Words(words) {
+  if (words.slice(0, 5).some((part) => part !== 0) || words[5] !== 0xffff) return null;
   return [words[6] >> 8, words[6] & 0xff, words[7] >> 8, words[7] & 0xff].join(".");
 }
 
@@ -198,10 +225,17 @@ function findDeclaredHealth({ contractKeys, selectedMap, templateMap, processEnv
       if (record.status !== "DUPLICATE_IN_FILE") record.status = "FORMAT_WARNING";
     }
     if (SECRET_MINIMUM_KEYS.has(record.key)) {
-      const candidates = [selectedMap.get(record.key)?.[0]?.value, templateMap.get(record.key)?.[0]?.value, processEnv[record.key]]
-        .filter((value) => typeof value === "string" && value.length > 0 && !PLACEHOLDER_VALUE.test(value));
-      if (candidates.some((value) => value.length < 32)) {
-        addIssue(issues, "SECRET_TOO_SHORT", record.key, "warning", [...(selectedMap.get(record.key) ?? []).map(({ line }) => line), ...(templateMap.get(record.key) ?? []).map(({ line }) => line)]);
+      const candidates = [
+        { source: "selected", value: selectedMap.get(record.key)?.[0]?.value, lines: (selectedMap.get(record.key) ?? []).map(({ line }) => line) },
+        { source: "template", value: templateMap.get(record.key)?.[0]?.value, lines: (templateMap.get(record.key) ?? []).map(({ line }) => line) },
+        { source: "processEnv", value: processEnv[record.key], lines: [] },
+      ];
+      const shortSources = candidates.filter(({ value }) => typeof value === "string" && value.length > 0
+        && value.length < 32 && !PLACEHOLDER_VALUE.test(value));
+      if (shortSources.length > 0) {
+        for (const candidate of shortSources) {
+          addIssue(issues, "SECRET_TOO_SHORT", record.key, "warning", candidate.lines, candidate.source);
+        }
         if (record.status !== "DUPLICATE_IN_FILE") record.status = "FORMAT_WARNING";
       }
     }
@@ -300,8 +334,10 @@ async function probeEndpoints({ selectedMap, processEnv, requestImpl = requestPi
       if (!configured) continue;
       const endpoint = normalizeConfiguredUrl(configured);
       if (!allowedProbeProtocol(endpoint)) throw new Error("PROBE_TARGET_NOT_AUTHORIZED");
-      await withTimeout(lookupHost(endpoint.hostname, { all: true, verbatim: true }), 5000);
-      probes.push({ key, status: "DNS_RESOLVED" });
+      const addresses = await withTimeout(lookupHost(endpoint.hostname, { all: true, verbatim: true }), 5000);
+      if (!Array.isArray(addresses) || addresses.length === 0) throw new Error("DNS_RESOLUTION_EMPTY");
+      probes.push({ key, status: addresses.some(({ address }) => isNonPublicAddress(address))
+        ? "DNS_NON_PUBLIC_ADDRESS" : "DNS_RESOLVED" });
     } catch {
       probes.push({ key, status: "DNS_RESOLUTION_FAILED" });
     }
@@ -322,16 +358,31 @@ function redactSecretValues(output, values) {
     .reduce((text, value) => text.replaceAll(value, "[REDACTED]"), String(output));
 }
 
+export function redactReportValues(report, values) {
+  const visit = (value, key = null) => {
+    if (typeof value === "string") return key === "environment" ? value : redactSecretValues(value, values);
+    if (Array.isArray(value)) return value.map((entry) => visit(entry));
+    if (value && typeof value === "object") {
+      return Object.fromEntries(Object.entries(value).map(([entryKey, entryValue]) => [entryKey, visit(entryValue, entryKey)]));
+    }
+    return value;
+  };
+  return visit(report);
+}
+
 function renderMarkdown(report) {
   const rows = report.keys.map(({ key, status, lines }) => `| \`${key}\` | ${status} | ${lines.selected.join(", ") || "—"} | ${lines.template.join(", ") || "—"} |`);
   const findings = report.issues.length ? report.issues.map(({ code, key, severity, source, lineNumbers }) => `- **${code}** — \`${key}\` (${severity}${source ? `; ${source}` : ""}${lineNumbers.length ? `; lignes ${lineNumbers.join(", ")}` : ""})`).join("\n") : "Aucun finding.";
   const probes = report.probes.length ? report.probes.map(({ key, status }) => `- \`${key}\`: ${status}`).join("\n") : "Non exécutées (`--probe` absent).";
+  const contractViolations = report.contractViolations.length ? report.contractViolations.map((violation) => `- ${violation}`).join("\n") : "Aucune.";
+  const aliases = report.aliases.length ? report.aliases.map(({ code, keys }) => `- **${code}** — ${keys.map((key) => `\`${key}\``).join(" / ")}`).join("\n") : "Aucun.";
   return [
     "# Audit local de santé des variables d’environnement",
     "",
     `Généré le : ${report.generatedAt}`,
     `Mode : ${report.environment}`,
     `Sonde réseau : ${report.probeEnabled ? "activée" : "désactivée"}`,
+    `Échec strict : ${report.strictFailed ? "oui" : "non"}`,
     "",
     "## Variables",
     "",
@@ -346,6 +397,14 @@ function renderMarkdown(report) {
     "## Sondes",
     "",
     probes,
+    "",
+    "## Violations du contrat",
+    "",
+    contractViolations,
+    "",
+    "## Alias",
+    "",
+    aliases,
     "",
     "Les valeurs ne sont pas incluses. Les résultats décrivent seulement la configuration locale et les sondes explicitement activées.",
   ].join("\n");
@@ -389,7 +448,7 @@ async function runEnvHealthInternal({ repositoryRoot = REPO_ROOT, envFile = null
 
   const processMap = new Map(Object.entries(declaredProcessEnv).map(([key, value]) => [key, [{ value }]]));
   const redactionValues = collectRedactionValues(selectedMap, templateMap, processMap);
-  const safeReport = JSON.parse(redactSecretValues(JSON.stringify(report), redactionValues));
+  const safeReport = redactReportValues(report, redactionValues);
   const canonicalOutput = path.join(repositoryRoot, "artifacts", "env-health", `env-health-${timestamp}.json`);
   const ignoreCheck = spawnSync("git", ["check-ignore", "--quiet", "artifacts/env-health/env-health-generated.json"], {
     cwd: repositoryRoot, encoding: "utf8", windowsHide: true,
@@ -407,7 +466,11 @@ async function runEnvHealthInternal({ repositoryRoot = REPO_ROOT, envFile = null
   const jsonPath = path.join(destination, `env-health-${timestamp}.json`);
   const markdownPath = path.join(destination, `env-health-${timestamp}.md`);
   fs.writeFileSync(jsonPath, `${JSON.stringify(safeReport, null, 2)}\n`, "utf8");
-  fs.writeFileSync(markdownPath, redactSecretValues(renderMarkdown(safeReport), redactionValues), "utf8");
+  const markdown = renderMarkdown(safeReport);
+  const protectedMode = `Mode : ${safeReport.environment}`;
+  const modeMarker = "Mode : __ENV_HEALTH_MODE__";
+  const safeMarkdown = redactSecretValues(markdown.replace(protectedMode, modeMarker), redactionValues).replace(modeMarker, protectedMode);
+  fs.writeFileSync(markdownPath, safeMarkdown, "utf8");
   return { report: safeReport, jsonPath, markdownPath, redactionValues };
 }
 
@@ -420,6 +483,10 @@ async function main(argv = process.argv.slice(2), dependencies = {}) {
   let redactionValues = [];
   try {
     const options = parseArgs(argv);
+    if (options.help) {
+      process.stdout.write("Usage: check-env-health [--env-file=<path>] [--output-dir=<ignored-path>] [--strict] [--probe] [--help]\n");
+      return 0;
+    }
     const result = await runEnvHealthInternal({ ...options, ...dependencies });
     redactionValues = result.redactionValues;
     const output = redactSecretValues(JSON.stringify({
@@ -432,8 +499,14 @@ async function main(argv = process.argv.slice(2), dependencies = {}) {
     }), redactionValues);
     process.stdout.write(`${output}\n`);
     return result.report.strictFailed ? 1 : 0;
-  } catch {
-    process.stderr.write(`${redactSecretValues("ENV_HEALTH_EXECUTION_FAILED\n", redactionValues)}`);
+  } catch (error) {
+    const safeCodes = new Set([
+      "ENV_HEALTH_ARGUMENT_INVALID",
+      "ENV_HEALTH_ARTIFACT_PATH_NOT_IGNORED",
+      "ENV_HEALTH_OUTPUT_DIR_NOT_IGNORED",
+    ]);
+    const code = error instanceof Error && safeCodes.has(error.message) ? error.message : "ENV_HEALTH_EXECUTION_FAILED";
+    process.stderr.write(`${redactSecretValues(`${code}\n`, redactionValues)}`);
     return 1;
   }
 }

@@ -5,16 +5,16 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { runEnvHealth } from "./check-env-health.mjs";
+import { redactReportValues, runEnvHealth } from "./check-env-health.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const scriptPath = path.join(repositoryRoot, "scripts", "checks", "check-env-health.mjs");
 const fixtureRoots = [];
 
-function fixture(contents) {
+function fixture(contents, filename = ".env.test") {
   const root = mkdtempSync(path.join(os.tmpdir(), "cleanmymap-env-health-"));
   fixtureRoots.push(root);
-  const envFile = path.join(root, ".env.test");
+  const envFile = path.join(root, filename);
   const outputDir = path.join(root, "reports");
   writeFileSync(envFile, contents, "utf8");
   return { envFile, outputDir };
@@ -139,16 +139,107 @@ test("keeps safe environment, contract counts, aliases, and disabled probes", as
   assert.doesNotMatch(`${JSON.stringify(result)}\n${JSON.stringify(report)}\n${markdown}`, new RegExp(sentinel));
 });
 
-test("still redacts a secret when it matches the environment indicator in report text", async () => {
-  const files = fixture("NEXT_PUBLIC_SENTRY_ENVIRONMENT=development\nCLERK_SECRET_KEY=development\n");
+test("redacts free report fields while preserving the environment indicator", async () => {
+  const files = fixture("NEXT_PUBLIC_SENTRY_ENVIRONMENT=development\nCLERK_SECRET_KEY=development\n", "development");
   const result = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {} });
   const json = readFileSync(result.jsonPath, "utf8");
   const markdown = readFileSync(result.markdownPath, "utf8");
 
-  assert.equal(result.report.environment, "[REDACTED]");
-  assert.equal(JSON.parse(json).environment, "[REDACTED]");
-  assert.match(markdown, /Mode : \[REDACTED\]/);
-  assert.doesNotMatch(`${JSON.stringify(result)}\n${json}\n${markdown}`, /development/);
+  assert.equal(result.report.environment, "development");
+  assert.equal(JSON.parse(json).environment, "development");
+  assert.equal(JSON.parse(json).selectedFile, "[REDACTED]");
+  assert.match(markdown, /Mode : development/);
+  assert.doesNotMatch(json, /"selectedFile": "development"/);
+});
+
+test("structured redaction preserves JSON strings with quotes and backslashes", () => {
+  const secret = 'fixture"quoted\\secret-value';
+  const report = { environment: "development", freeText: secret, nested: { note: `before ${secret} after` } };
+  const safe = redactReportValues(report, [secret]);
+  const serialized = JSON.stringify(safe);
+
+  assert.deepEqual(JSON.parse(serialized), {
+    environment: "development",
+    freeText: "[REDACTED]",
+    nested: { note: "before [REDACTED] after" },
+  });
+  assert.doesNotMatch(serialized, /fixture/);
+});
+
+test("quoted values ignore quoted comments and malformed assignments report exact lines", async () => {
+  const files = fixture([
+    'CONTACT_EMAIL="shared@example.test" # note "quoted"',
+    "CREATOR_INBOX_EMAIL=shared@example.test",
+    "this is not an assignment",
+  ].join("\n"));
+  const result = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {} });
+
+  assert.ok(result.report.aliases.some(({ code, keys }) => code === "ALIAS_REDUNDANT"
+    && keys.includes("CONTACT_EMAIL") && keys.includes("CREATOR_INBOX_EMAIL")));
+  assert.ok(result.report.issues.some(({ code, lineNumbers }) => code === "INVALID_ENV_LINE" && lineNumbers.includes(3)));
+});
+
+test("attributes short secrets to each source with source-specific line numbers", async () => {
+  const files = fixture("TRIAGE_AGENT_READ_TOKEN=selected-short\n");
+  const result = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir,
+    processEnv: { TRIAGE_AGENT_READ_TOKEN: "runtime-short" } });
+  const findings = result.report.issues.filter(({ code }) => code === "SECRET_TOO_SHORT");
+
+  assert.deepEqual(findings.map(({ source, lineNumbers }) => ({ source, lineNumbers })), [
+    { source: "selected", lineNumbers: [1] },
+    { source: "processEnv", lineNumbers: [] },
+  ]);
+});
+
+test("production rejects invalid URLs and Stripe test keys", async () => {
+  const files = fixture("NODE_ENV=production\nNEXT_PUBLIC_APP_URL=%%%\nSTRIPE_SECRET_KEY=sk_test_fixture_value\n");
+  const result = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {} });
+
+  assert.ok(result.report.issues.some(({ code, key }) => code === "INVALID_URL" && key === "NEXT_PUBLIC_APP_URL"));
+  assert.ok(result.report.issues.some(({ code, key }) => code === "MODE_MISMATCH" && key === "STRIPE_SECRET_KEY"));
+});
+
+test("CLI help is available and invalid arguments keep their safe error code", () => {
+  const help = spawnSync(process.execPath, ["--", scriptPath, "--help"], { cwd: repositoryRoot, encoding: "utf8", timeout: 10000, windowsHide: true });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /Usage: check-env-health/);
+  for (const argument of ["--env-file=", "--output-dir=", "--unknown-option"]) {
+    const result = spawnSync(process.execPath, ["--", scriptPath, argument], {
+      cwd: repositoryRoot, encoding: "utf8", timeout: 10000, windowsHide: true,
+    });
+    assert.equal(result.status, 1, argument);
+    assert.equal(result.stderr.trim(), "ENV_HEALTH_ARGUMENT_INVALID");
+    assert.equal(result.stdout, "");
+  }
+});
+
+test("CLI rejects output directories that are not ignored", () => {
+  const files = fixture("NEXT_PUBLIC_APP_URL=https://app.example.test\n");
+  const result = spawnSync(process.execPath, [scriptPath, `--env-file=${files.envFile}`, "--output-dir=scripts/checks"], {
+    cwd: repositoryRoot, encoding: "utf8", timeout: 10000, windowsHide: true,
+  });
+
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr.trim(), "ENV_HEALTH_OUTPUT_DIR_NOT_IGNORED");
+  assert.equal(result.stdout, "");
+});
+
+test("Markdown includes contract, alias, and strict status sections without values", async () => {
+  const files = fixture([
+    "NODE_ENV=production",
+    "NEXT_PUBLIC_APP_URL=http://app.example.test",
+    "CONTACT_EMAIL=one@example.test",
+    "CREATOR_INBOX_EMAIL=two@example.test",
+  ].join("\n"));
+  const result = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir,
+    processEnv: {}, strict: true });
+  const markdown = readFileSync(result.markdownPath, "utf8");
+
+  assert.match(markdown, /Échec strict : oui/);
+  assert.match(markdown, /## Violations du contrat/);
+  assert.match(markdown, /## Alias/);
+  assert.match(markdown, /ALIAS_CONFLICT/);
+  assert.doesNotMatch(markdown, /one@example\.test|two@example\.test/);
 });
 
 test("strict mode exits nonzero for critical findings while keeping the report redacted", () => {
@@ -203,7 +294,7 @@ test("does not probe by default; the opted-in request uses the checked public ad
 
 test("rejects private IPv4-mapped IPv6 DNS answers before request", async () => {
   const files = fixture("NEXT_PUBLIC_APP_URL=https://app.example.test\n");
-  for (const address of ["::ffff:10.0.0.8", "::ffff:a00:8", "0:0:0:0:0:ffff:0a00:0008", "::ffff:192.168.1.9"]) {
+  for (const address of ["::ffff:10.0.0.8", "::ffff:a00:8", "0:0:0:0:0:ffff:0a00:0008", "::ffff:192.168.1.9", "0:0:0:0:0:0:0:1"]) {
     let requests = 0;
     const result = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {}, probe: true,
       requestImpl: async () => { requests += 1; return { ok: true }; },
@@ -253,4 +344,10 @@ test("reports DNS-only endpoint checks separately from HTTP health", async () =>
   assert.equal(failed.report.probes.find((probe) => probe.key === key).status, "DNS_RESOLUTION_FAILED");
   assert.equal(JSON.parse(readFileSync(failed.jsonPath, "utf8")).probes.find((probe) => probe.key === key).status, "DNS_RESOLUTION_FAILED");
   assert.match(readFileSync(failed.markdownPath, "utf8"), /`NEXT_PUBLIC_SUPABASE_URL`: DNS_RESOLUTION_FAILED/);
+
+  const nonPublic = await runEnvHealth({ repositoryRoot, envFile: files.envFile, outputDir: files.outputDir, processEnv: {}, probe: true,
+    requestImpl: async () => { requests += 1; return { ok: true }; },
+    lookupHost: async () => [{ address: "0:0:0:0:0:0:0:1", family: 6 }] });
+  assert.equal(requests, 0);
+  assert.equal(nonPublic.report.probes.find((probe) => probe.key === key).status, "DNS_NON_PUBLIC_ADDRESS");
 });

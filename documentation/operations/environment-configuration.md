@@ -48,6 +48,13 @@ Pour examiner un fichier précis sans le modifier :
 npm run check:env-health -- --env-file=apps/web/.env.local.example
 ```
 
+`--help` affiche les options `--env-file=<path>`, `--output-dir=<ignored-path>`,
+`--strict` et `--probe`. Les options de chemin vides et les arguments inconnus
+retournent `ENV_HEALTH_ARGUMENT_INVALID`; une destination suivie ou non ignorée
+retourne `ENV_HEALTH_OUTPUT_DIR_NOT_IGNORED`. Les erreurs internes non
+répertoriées restent `ENV_HEALTH_EXECUTION_FAILED` sans détail de chemin ou de
+valeur.
+
 `--strict` retourne 1 sur un finding critique, un doublon, un mode incohérent
 ou un nom de secret sous `NEXT_PUBLIC_`. Sans `--strict`, le rapport reste
 consultatif et la commande retourne 0 si l'audit a pu s'exécuter.
@@ -63,7 +70,9 @@ redirections ne sont pas suivies.
 Les autres variables d'endpoint configurées sont seulement résolues par DNS;
 aucun service n'est appelé. Le JSON et le Markdown marquent ces contrôles
 `DNS_RESOLVED` après une résolution réussie et `DNS_RESOLUTION_FAILED` si elle
-échoue. Ces statuts ne mesurent jamais la disponibilité HTTP du service.
+échoue. `DNS_NON_PUBLIC_ADDRESS` signale séparément une résolution contenant
+une adresse non publique. Ces statuts ne mesurent jamais la disponibilité HTTP
+du service.
 Chaque opération est limitée à cinq secondes. Les erreurs ne contiennent ni
 valeur de configuration ni détail de réponse.
 
