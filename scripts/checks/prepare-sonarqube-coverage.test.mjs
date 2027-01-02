@@ -55,6 +55,8 @@ function ensureProperties(root) {
   const propertiesPath = path.join(root, "sonar-project.properties");
   fs.writeFileSync(propertiesPath, [
     "sonar.projectKey=fixture",
+    "sonar.sources=.",
+    "sonar.exclusions=apps/web/public/report-reference-templates/source/multi-action.html,apps/web/public/report-reference-templates/source/single-action.html,apps/web/public/report-reference-templates/source/one-page-summary.html,documentation/features/reports/reference-templates/source/multi-action.html,documentation/features/reports/reference-templates/source/single-action.html,documentation/features/reports/reference-templates/source/one-page-summary.html",
     "sonar.javascript.lcov.reportPaths=apps/web/coverage/lcov.info,apps/mobile/coverage/lcov.info,scripts/coverage/lcov.info",
     "sonar.python.coverage.reportPaths=maintenance/python/coverage.xml",
     "",
@@ -304,6 +306,8 @@ test("imports four validated reports and produces a complete SonarQube manifest"
   assert.equal(manifest.reports.filter((report) => report.imported).length, 4);
   assert.match(fs.readFileSync(path.join(root, "artifacts", "sonar-project.properties"), "utf8"), /sonar\.javascript\.lcov\.reportPaths=.*apps\/web\/coverage\/lcov\.info/);
   assert.match(fs.readFileSync(path.join(root, "artifacts", "sonar-project.properties"), "utf8"), /sonar\.python\.coverage\.reportPaths=maintenance\/python\/coverage\.xml/);
+  assert.match(fs.readFileSync(path.join(root, "artifacts", "sonar-project.properties"), "utf8"), /^sonar\.sources=\.$/m);
+  assert.match(fs.readFileSync(path.join(root, "artifacts", "sonar-project.properties"), "utf8"), /^sonar\.exclusions=apps\/web\/public\/report-reference-templates\/source\/multi-action\.html,apps\/web\/public\/report-reference-templates\/source\/single-action\.html,apps\/web\/public\/report-reference-templates\/source\/one-page-summary\.html,documentation\/features\/reports\/reference-templates\/source\/multi-action\.html,documentation\/features\/reports\/reference-templates\/source\/single-action\.html,documentation\/features\/reports\/reference-templates\/source\/one-page-summary\.html$/m);
   const fullResultsDir = writeProducerResults(root, { analyzedSha: "a".repeat(40) });
   assert.equal(prepareSonarFullCoverage({
     root,

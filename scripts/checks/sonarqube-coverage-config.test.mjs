@@ -50,6 +50,35 @@ test("SonarQube receives Web, mobile and Node LCOV plus Python coverage", () => 
   assert.match(properties, /\*\*\/__tests__\/\*\*/);
 });
 
+test("Sonar excludes only the six static reference templates and keeps active source scope", () => {
+  const properties = read("sonar-project.properties");
+  const exclusionsLine = properties.match(/^sonar\.exclusions=(.*)$/m)?.[1];
+  assert.ok(exclusionsLine);
+  const exclusions = exclusionsLine.split(",");
+  const expectedTemplates = [
+    "apps/web/public/report-reference-templates/source/multi-action.html",
+    "apps/web/public/report-reference-templates/source/single-action.html",
+    "apps/web/public/report-reference-templates/source/one-page-summary.html",
+    "documentation/features/reports/reference-templates/source/multi-action.html",
+    "documentation/features/reports/reference-templates/source/single-action.html",
+    "documentation/features/reports/reference-templates/source/one-page-summary.html",
+  ];
+  for (const template of expectedTemplates) assert.ok(exclusions.includes(template), `${template} must be excluded`);
+  assert.match(properties, /^sonar\.sources=\.$/m);
+  assert.match(properties, /^sonar\.tests=\.$/m);
+  const matchesSonarGlob = (pattern, filePath) => {
+    const expression = pattern
+      .replace(/[|\\{}()[\]^$+?.]/g, "\\$&")
+      .replaceAll("**", "\u0000")
+      .replaceAll("*", "[^/]*")
+      .replaceAll("\u0000", ".*");
+    return new RegExp(`^${expression}$`).test(filePath);
+  };
+  for (const activePath of ["apps/web/src/app/page.tsx", "apps/mobile/src/app/index.tsx", "scripts/checks/example.mjs"]) {
+    assert.equal(exclusions.some((pattern) => matchesSonarGlob(pattern, activePath)), false, `${activePath} must remain in scope`);
+  }
+});
+
 test("the workflow reuses exact-SHA CI coverage and gates best-effort imports", () => {
   const parsed = workflow();
   const preparation = parsed.jobs["coverage-preparation"];
@@ -139,6 +168,7 @@ test("the canonical analysis job scans with partial coverage and finalizes indep
   assert.match(preparation.run, /--manifestOut=artifacts\/sonarqube-manifest\.json/);
   assert.match(scanner.if, /steps\.full\.outcome == 'success'/);
   assert.match(scanner.with.args, /-Dproject\.settings=artifacts\/sonar-project\.properties/);
+  assert.match(scanner.with.args, /-Dsonar\.scanner\.responseTimeout=180/);
   assert.match(finalizer.run, /--mode=FINALIZE/);
   assert.match(finalizer.env.SONAR_PREPARATION_OUTCOME, /steps\.full\.outcome/);
   assert.match(read(".github/workflows/sonarqube-manual.yml"), /uses: actions\/setup-python@[0-9a-f]{40}/);
